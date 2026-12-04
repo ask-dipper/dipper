@@ -1,0 +1,104 @@
+// A small row of mutually exclusive controls.
+import { RadioGroup } from "radix-ui";
+import type { ReactNode } from "react";
+import { cn } from "../../vendor/shadcn/utils.ts";
+
+export const TOGGLE =
+  "h-7 min-w-8 rounded-sm px-2 text-sm font-medium text-fg-2 hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground";
+
+export interface Choice<T extends string> {
+  readonly value: T;
+  readonly label: string;
+  readonly hint?: string;
+}
+
+interface SegmentedProps<T extends string> {
+  readonly choices: readonly Choice<T>[];
+  readonly value: T;
+  readonly onChange: (value: T) => void;
+  readonly label?: string;
+  readonly look?: "edit" | "view" | "range";
+}
+
+const GROUP = {
+  edit: "inline-flex rounded-md border border-input p-0.5",
+  view: "flex gap-0.5 rounded-control bg-sunken p-0.5",
+  range: "inline-flex max-w-full shrink-0 flex-wrap gap-0.5 rounded-md bg-sunken p-0.5",
+};
+
+const VIEW_BUTTON =
+  "flex h-7 items-center rounded-chip px-3 text-[12.5px] font-medium capitalize outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+const RANGE_BUTTON =
+  "h-[26px] rounded-chip px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+const UNSELECTED = "text-fg-2 hover:text-foreground";
+
+function Ranges<T extends string>({
+  choices,
+  value,
+  onChange,
+  label,
+}: SegmentedProps<T>): ReactNode {
+  return (
+    <RadioGroup.Root
+      aria-label={label}
+      className={GROUP.range}
+      value={value}
+      onValueChange={(next) => {
+        const picked = choices.find((choice) => choice.value === next);
+        if (picked !== undefined) {
+          onChange(picked.value);
+        }
+      }}
+    >
+      {choices.map((choice) => (
+        <RadioGroup.Item
+          key={choice.value}
+          value={choice.value}
+          className={cn(
+            RANGE_BUTTON,
+            value === choice.value ? "bg-card text-foreground dark:bg-hover" : UNSELECTED,
+          )}
+        >
+          {choice.label}
+        </RadioGroup.Item>
+      ))}
+    </RadioGroup.Root>
+  );
+}
+
+export function Segmented<T extends string>(props: SegmentedProps<T>): ReactNode {
+  const { choices, value, onChange, label, look = "edit" } = props;
+  if (look === "range") {
+    return <Ranges {...props} />;
+  }
+  return (
+    <div
+      role={label === undefined ? undefined : "group"}
+      aria-label={label}
+      className={GROUP[look]}
+    >
+      {choices.map((choice) => (
+        <button
+          key={choice.value}
+          type="button"
+          title={choice.hint}
+          aria-label={choice.hint}
+          aria-pressed={choice.value === value}
+          className={
+            look === "edit"
+              ? TOGGLE
+              : cn(
+                  VIEW_BUTTON,
+                  choice.value === value ? "bg-card text-foreground shadow-card" : UNSELECTED,
+                )
+          }
+          onClick={() => {
+            onChange(choice.value);
+          }}
+        >
+          {choice.label}
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,9 @@
+# Reviewed false positives. Each line is a finding's fingerprint: commit:file:rule:line.
+# The first spec named a 1Password item (acme/motherduck), not a secret value.
+1ffb0d21297a53e33cd333d93fa70a2dc8f5fb32:concept/hosting.md:generic-api-key:43
+# The vendored Bklit chart code's registry-sources.json lists upstream file checksums, not secret values.
+prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:150
+prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:151
+prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:152
+prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:153
+prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:154

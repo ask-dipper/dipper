@@ -1,0 +1,97 @@
+cubes:
+  - name: store_inventory
+    description: >-
+      Current SKU-by-location Shopify inventory positions joined with 30-day trailing product
+      velocity and reorder health classification.
+    sql_table: lake.marts.fct_inventory_snapshot
+    meta: { sources: [shopify_inventory, shopify_products, shopify_orders] }
+    measures:
+      - name: sku_count
+        title: Inventory positions
+        description: Count of SKU-location inventory records.
+        type: count
+      - name: available_units
+        title: Available units
+        description: Sellable units currently available for purchase.
+        sql: available_quantity
+        type: sum
+        meta: { better: higher }
+      - name: on_hand_units
+        title: On-hand units
+        description: Total physical units on hand across locations.
+        sql: on_hand_quantity
+        type: sum
+      - name: incoming_units
+        title: Incoming units
+        description: Purchase order units in transit.
+        sql: incoming_quantity
+        type: sum
+      - name: inventory_value
+        title: Inventory value at cost
+        description: On-hand quantity valued at item unit cost.
+        sql: inventory_value
+        type: sum
+        format: currency
+      - name: units_sold_30d
+        title: Units sold (30d)
+        description: Trailing 30-day unit velocity across the catalog.
+        sql: units_sold_30d
+        type: sum
+      - name: out_of_stock_skus
+        title: Out-of-stock SKUs
+        description: Inventory positions with zero available stock.
+        type: count
+        filters:
+          - sql: "{CUBE}.stock_status = 'Out of Stock'"
+        meta: { better: lower }
+      - name: low_stock_skus
+        title: Low-stock SKUs
+        description: Inventory positions with fewer than 14 days of supply.
+        type: count
+        filters:
+          - sql: "{CUBE}.stock_status = 'Low Stock (<14d)'"
+        meta: { better: lower }
+      - name: avg_days_of_supply
+        title: Avg days of supply
+        description: Average days of cover among active SKUs with recent sales.
+        sql: days_of_supply
+        type: avg
+    dimensions:
+      - name: inventory_level_id
+        sql: inventory_level_id
+        type: string
+        primary_key: true
+        public: false
+      - name: sku
+        title: SKU
+        description: Variant SKU code.
+        sql: sku
+        type: string
+      - name: product_title
+        title: Product
+        description: Product title.
+        sql: product_title
+        type: string
+      - name: variant_title
+        title: Variant
+        description: Variant or size label.
+        sql: variant_title
+        type: string
+      - name: product_type
+        title: Product type
+        description: Product category.
+        sql: product_type
+        type: string
+      - name: location_name
+        title: Location
+        description: Fulfillment 3PL or retail store location.
+        sql: location_name
+        type: string
+      - name: stock_status
+        title: Stock status
+        description: Reorder classification based on trailing 30-day velocity.
+        sql: stock_status
+        type: string
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }

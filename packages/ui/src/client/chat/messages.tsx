@@ -1,0 +1,420 @@
+// The pieces of a conversation as the chat draws them (prototypes/look-and-feel/src/chat): the
+// person's bubbles, the agent's answers in Markdown, one line for the commands it runs, and a line
+// for what went wrong.
+import { counted } from "../data/format.ts";
+import { useChatCatalog } from "./chat-catalog.ts";
+import { MENTION_TAGS, type AnalysisResult } from "@dipper/core/browser";
+import { ChevronRightIcon, CircleAlertIcon, RotateCwIcon, SparklesIcon } from "lucide-react";
+import { Fragment, lazy, Suspense, useState, type ComponentProps, type ReactNode } from "react";
+import type { Streamdown } from "streamdown";
+import { ShimmeringText } from "./shimmering-text.tsx";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { cn } from "../../vendor/shadcn/utils.ts";
+import { Bird } from "../brand/bird.tsx";
+
+import { AnswerMention, MentionTag } from "./mention-tag.tsx";
+import { tagged } from "./answer-tags.ts";
+import { MetricTag } from "./metric-tag.tsx";
+import { NumberTag } from "./number-tag.tsx";
+import { AnswerPlaceProvider, ComponentPointer } from "./point.tsx";
+import type { Step } from "./rows.ts";
+import { skillRun, skillTitle } from "./skills.ts";
+import { activityLines } from "./steps.ts";
+import { BarChip, NodeChip } from "./selection-chip.tsx";
+import { FileChip } from "./attachments.tsx";
+import type { BarSelection, DriverNodeSelection, FileRef, Script } from "@dipper/agent/browser";
+
+// The Markdown renderer is a large part of the app's code and only an answer draws with it, so it
+// loads with the first answer and not with the page. Once loaded, an answer draws with it at once.
+const AnalysisCard = lazy(async () => ({ default: (await import("./analysis.tsx")).AnalysisCard }));
+const ScriptCard = lazy(async () => ({ default: (await import("./script.tsx")).ScriptCard }));
+
+type Renderer = typeof Streamdown;
+
+let renderer: Renderer | undefined;
+
+async function load(): Promise<Renderer> {
+  const loaded = (await import("streamdown")).Streamdown;
+  renderer = loaded;
+  return loaded;
+}
+
+/** Loads the Markdown renderer ahead of the first answer. */
+export async function loadMarkdown(): Promise<void> {
+  await load();
+}
+
+const Arriving = lazy(async () => ({ default: await load() }));
+
+/** An answer's Markdown, which is empty for the moment the renderer takes to load. */
+function Markdown(props: ComponentProps<Renderer>): ReactNode {
+  // Keep the chosen component type for this answer, including when its lazy load resolves.
+  const [Drawn] = useState(() => renderer ?? Arriving);
+  return (
+    <Suspense fallback={null}>
+      <Drawn {...props} />
+    </Suspense>
+  );
+}
+
+interface PersonBubbleProps {
+  readonly children: string;
+  /** Where the message's images are drawn from: this page, or Dipper's own server. */
+  readonly images?: readonly string[] | undefined;
+  /** The message's CSV files, by name and size. */
+  readonly files?: readonly FileRef[] | undefined;
+  readonly bar?: BarSelection | undefined;
+  readonly node?: DriverNodeSelection | undefined;
+  /**
+   * Takes back a message sent while the agent works. A message with one waits for the agent to
+   * read it, and is drawn faded with a note that says so.
+   */
+  readonly onRemove?: (() => void) | undefined;
+}
+
+/** A message's images, above its words. */
+function SentImages({ images }: { readonly images: readonly string[] }): ReactNode {
+  return (
+    <ul aria-label="Images" className="flex max-w-[85%] flex-wrap justify-end gap-2">
+      {images.map((src, index) => (
+        // The same image may be sent twice in one message, so its place tells them apart.
+        <li key={`${String(index)} ${src.slice(-32)}`} className="max-w-full">
+          <img
+            src={src}
+            alt={`Image ${String(index + 1)}`}
+            className="max-h-48 max-w-full rounded-xl border object-contain"
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A message's CSV files, above its words. */
+function SentFiles({ files }: { readonly files: readonly FileRef[] }): ReactNode {
+  return (
+    <ul aria-label="Files" className="flex max-w-[85%] flex-wrap justify-end gap-2">
+      {files.map((file, index) => (
+        // The same file may be sent twice in one message, so its place tells them apart.
+        <li key={`${String(index)} ${file.name}`} className="max-w-full">
+          <FileChip name={file.name} bytes={file.bytes} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * A screenshot the agent took of an app or a component (concept/chat.md#screenshots): the same
+ * picture its AI model looked at. It opens full size in a new tab.
+ */
+export function AgentScreenshot({ src }: { readonly src: string }): ReactNode {
+  return (
+    <figure className="flex min-w-0 flex-col gap-1">
+      <a href={src} target="_blank" rel="noreferrer" className="block max-w-full">
+        <img
+          src={src}
+          alt="Screenshot the agent took"
+          className="max-h-80 max-w-full rounded-xl border object-contain object-left-top"
+        />
+      </a>
+      <figcaption className="text-[12px] text-fg-3">What the agent looked at</figcaption>
+    </figure>
+  );
+}
+
+export function PersonBubble(props: PersonBubbleProps): ReactNode {
+  const { children, images = [], files = [], bar, node, onRemove } = props;
+  return (
+    <div className="flex min-w-0 flex-col items-end gap-1.5">
+      <div
+        className={cn(
+          "flex w-full min-w-0 flex-col items-end gap-1.5",
+          onRemove !== undefined && "opacity-60",
+        )}
+      >
+        {images.length === 0 ? null : <SentImages images={images} />}
+        {files.length === 0 ? null : <SentFiles files={files} />}
+        {bar === undefined ? null : <BarChip bar={bar} />}
+        {node === undefined ? null : <NodeChip node={node} />}
+        {children === "" ? null : <PersonWords>{children}</PersonWords>}
+      </div>
+      {onRemove === undefined ? null : <WaitingNote onRemove={onRemove} />}
+    </div>
+  );
+}
+
+/** Under a message the agent hasn't read yet: when it will, and a way to take it back. */
+function WaitingNote({ onRemove }: { readonly onRemove: () => void }): ReactNode {
+  return (
+    <p className="flex items-center gap-1.5 text-[12px] text-fg-3">
+      <span>Reads after this step</span>
+      <span aria-hidden="true">·</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="rounded-sm text-fg-2 underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        Remove
+      </button>
+    </p>
+  );
+}
+
+/**
+ * A message that runs a skill shows the skill by its title, with the answers under it. The /name
+ * stays in the message, which is what runs it.
+ */
+function PersonWords({ children }: { readonly children: string }): ReactNode {
+  const run = skillRun(children, useChatCatalog().skills);
+  if (run === undefined) {
+    return <PersonText>{children}</PersonText>;
+  }
+  return (
+    <div className="flex w-full min-w-0 flex-col items-end gap-1.5">
+      <span
+        title={`/${run.skill.name}`}
+        className="flex max-w-full items-center gap-1.5 rounded-full bg-bubble px-3 py-1.5 text-[13px] font-medium text-foreground"
+      >
+        <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
+        <span className="min-w-0 wrap-anywhere">{skillTitle(run.skill.name)}</span>
+      </span>
+      {run.rest === "" ? null : <PersonText>{run.rest}</PersonText>}
+    </div>
+  );
+}
+
+function PersonText({ children }: { readonly children: string }): ReactNode {
+  // split puts each tag's words, kind, and what it names between the text around it.
+  const parts = children.split(MENTION_TAGS);
+  // The bubble sits straight in PersonBubble's column: its widest is a share of the chat's width.
+  // Inside a wrapper as wide as its own words, that share would wrap every message's last words.
+  return (
+    <p className="max-w-[min(85%,36rem)] rounded-[20px] rounded-br-md bg-bubble px-4 py-2.5 text-[14px] wrap-anywhere whitespace-pre-wrap text-foreground">
+      {parts.map((part, index) => {
+        const key = `${String(index)} ${part}`;
+        if (index % 4 === 0) {
+          return <Fragment key={key}>{part}</Fragment>;
+        }
+        return index % 4 === 1 ? (
+          <MentionTag
+            key={key}
+            words={part}
+            kind={parts[index + 1] ?? ""}
+            named={parts[index + 2] ?? ""}
+          />
+        ) : null;
+      })}
+    </p>
+  );
+}
+
+/** A speech-bubble tail from the newest answer down to the bird's beak. */
+function Tail(): ReactNode {
+  return (
+    <svg
+      width="32"
+      height="22"
+      viewBox="0 0 32 22"
+      aria-hidden
+      className="absolute top-full left-[50px] overflow-visible"
+    >
+      {/* The fill starts above the bubble's edge to hide its border where the tail joins. */}
+      <path d="M8,-2 L30,-2 L30,0 C24,10 14,18 0,22 C7,16 10,9 8,0 Z" fill="var(--card)" />
+      <path
+        d="M30,0 C24,10 14,18 0,22 C7,16 10,9 8,0"
+        fill="none"
+        stroke="var(--border)"
+        strokeWidth="1"
+      />
+    </svg>
+  );
+}
+
+/** The elements an answer may hold beyond Markdown's, each with what it names. */
+const ALLOWED_TAGS = {
+  metric: ["member"],
+  pointer: ["to", "n"],
+  quoted: ["at", "says"],
+  mention: ["to"],
+};
+
+/** Their words are text, not Markdown. */
+const LITERAL_TAGS = ["metric", "pointer", "quoted", "mention"];
+
+/**
+ * An image as its alt text alone. A reply loads no images, Markdown or raw HTML, since an image's
+ * address could carry data out as soon as the reply draws (concept/agent-runtime.md).
+ */
+function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
+  return alt;
+}
+
+/** A picture's other sources, which name image addresses too, are left out. */
+const Nothing = (): ReactNode => null;
+
+const COMPONENTS = {
+  img: AltText,
+  source: Nothing,
+  metric: MetricTag,
+  pointer: ComponentPointer,
+  quoted: NumberTag,
+  mention: AnswerMention,
+};
+
+interface AnswerProps {
+  readonly text: string;
+  /** The newest answer speaks from the bird's beak. */
+  readonly newest?: boolean;
+  /** Still arriving, so half-finished Markdown is drawn as it will end. */
+  readonly streaming?: boolean;
+  /** Its place among the answers of the newest reply, when it is one of them (rows.ts). */
+  readonly place?: number | undefined;
+}
+
+/** The agent's answer, in Markdown. */
+export function AgentAnswer(props: AnswerProps): ReactNode {
+  const { text, newest = false, streaming = false, place } = props;
+  return (
+    // At most 48rem wide, so its lines stay easy to read in the chat as a full page.
+    <div className="flex min-w-0 max-w-3xl flex-col">
+      <article className="relative min-w-0 rounded-[20px] border bg-card p-4 shadow-card">
+        <AnswerPlaceProvider value={place}>
+          <Markdown
+            mode={streaming ? "streaming" : "static"}
+            controls={false}
+            components={COMPONENTS}
+            allowedTags={ALLOWED_TAGS}
+            literalTagContent={LITERAL_TAGS}
+            className="text-[14px] leading-relaxed wrap-anywhere text-foreground [&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc"
+          >
+            {tagged(text)}
+          </Markdown>
+        </AnswerPlaceProvider>
+        {newest ? <Tail /> : null}
+      </article>
+      {/* The bird's beak tip meets the tail's tip. */}
+      {newest ? <Bird size={48} blinks className="mt-[-2px] ml-1.5" /> : null}
+    </div>
+  );
+}
+
+/** The one line while the agent works, such as "Querying the data…". The bird dips beside it. */
+export function ProgressLine({ text }: { readonly text: string }): ReactNode {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5" role="status" aria-live="polite">
+      <Bird size={32} title="Dipper is working" working />
+      <ShimmeringText text={text} className="min-w-0 flex-1 text-[14px] italic" />
+    </div>
+  );
+}
+
+/**
+ * Dipper's own line, such as "Check of dbt model orders failed." when a run the agent started
+ * ended (concept/chat.md#a-followed-run). It is Dipper's, never the person's, so it sits on the
+ * agent's side, small and still.
+ */
+export function DipperLine({ text }: { readonly text: string }): ReactNode {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 text-[13px] text-fg-2">
+      <Bird size={24} title="Dipper" />
+      <p className="min-w-0 flex-1 wrap-anywhere">{text}</p>
+    </div>
+  );
+}
+
+/** The commands a finished answer ran, folded into one line that opens to list them. */
+interface ActivityProps {
+  readonly steps: readonly Step[];
+  /** What the statistics commands among the steps found. */
+  readonly analyses?: readonly AnalysisResult[] | undefined;
+  /** The code runs among the steps, with their scripts. */
+  readonly scripts?: readonly Script[] | undefined;
+}
+
+interface Found {
+  readonly analyses: readonly AnalysisResult[];
+  readonly scripts: readonly Script[];
+}
+
+/** What the steps found, none when they found nothing. */
+function foundIn({ analyses = [], scripts = [] }: Omit<ActivityProps, "steps">): Found {
+  return { analyses, scripts };
+}
+
+/** What the steps found, each on a card: statistics commands' results, then code runs'. */
+function ActivityCards({ analyses, scripts }: Found): ReactNode {
+  return (
+    <>
+      {analyses.map((analysis) => (
+        <Suspense key={`${analysis.method.name}: ${analysis.verdict}`} fallback={null}>
+          <AnalysisCard result={analysis} />
+        </Suspense>
+      ))}
+      {scripts.map((script) => (
+        <Suspense key={`${String(script.result.ms)} ${script.code}`} fallback={null}>
+          <ScriptCard script={script} />
+        </Suspense>
+      ))}
+    </>
+  );
+}
+
+export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
+  const [open, setOpen] = useState(false);
+  const found = foundIn(props);
+  const count = steps.length;
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 max-w-full flex-col gap-1",
+        open && found.analyses.length + found.scripts.length > 0 ? "" : "self-start",
+      )}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+        className="flex max-w-full items-center gap-1 self-start text-[12.5px] text-fg-3 hover:text-foreground"
+      >
+        <ChevronRightIcon
+          className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
+        />
+        View activity · {counted(count, "step")}
+      </button>
+      {open ? (
+        <ul className="ml-5 flex min-w-0 flex-col gap-0.5 text-[12.5px] wrap-anywhere text-fg-2">
+          {activityLines(steps).map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ul>
+      ) : null}
+      {open ? <ActivityCards {...found} /> : null}
+    </div>
+  );
+}
+
+interface ProblemProps {
+  readonly message: string;
+  /** Sends the person's last message again. */
+  readonly onRetry?: (() => void) | undefined;
+}
+
+export function ProblemLine({ message, onRetry }: ProblemProps): ReactNode {
+  return (
+    <div
+      role="alert"
+      className="flex min-w-0 items-start gap-2 rounded-control bg-bad-bg px-3 py-2.5 text-[13.5px] text-bad"
+    >
+      <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
+      <p className="min-w-0 flex-1 wrap-anywhere">{message}</p>
+      {onRetry === undefined ? null : (
+        <Button variant="ghost" size="xs" onClick={onRetry} className="shrink-0 text-bad">
+          <RotateCwIcon /> Try again
+        </Button>
+      )}
+    </div>
+  );
+}

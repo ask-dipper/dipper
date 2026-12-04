@@ -1,0 +1,94 @@
+// export.app and view.screenshot end to end: the web server draws the fixture app over the local
+// Cube, and Chromium captures it once the page marks itself ready.
+import type { Server } from "node:http";
+import { contextFor, readTestStack, runCommand, type Config } from "@dipper/core";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { portOf } from "../../test/server/http-harness.ts";
+import { startServer } from "./server.ts";
+
+const settings = readTestStack();
+
+const File = Type.Object({ filename: Type.String(), type: Type.String(), base64: Type.String() });
+// Three weeks of Acme's made-up orders (`pnpm acme`).
+const inputs = { range: { operator: "between", start: "2025-02-24", end: "2025-03-16" } };
+
+let server: Server;
+let config: Config;
+
+beforeAll(async () => {
+  // Port 0 picks a free port; export.app then opens pages on the port the server got.
+  server = await startServer({ ...settings, webUrl: "http://127.0.0.1:0" }, { dev: true });
+  const port = portOf(server);
+  config = { ...settings, webUrl: `http://127.0.0.1:${String(port)}` };
+}, 60_000);
+
+afterAll(() => {
+  server.close();
+});
+
+async function exportAs(email: string, input: object) {
+  return runCommand("export.app", input, await contextFor(config, email, { name: "cli" }));
+}
+
+async function exported(email: string, input: object) {
+  const envelope = await exportAs(email, input);
+  if (!envelope.ok || !Value.Check(File, envelope.result)) {
+    throw new Error(`export.app failed: ${JSON.stringify(envelope)}`);
+  }
+  return { ...envelope.result, bytes: Buffer.from(envelope.result.base64, "base64") };
+}
+
+describe("export.app", () => {
+  it("renders the app as a PDF once the page is ready", async () => {
+    const file = await exported("sam@acme.com", { app: "weekly-sales", inputs, format: "pdf" });
+    expect(file).toMatchObject({ filename: "weekly-sales.pdf", type: "application/pdf" });
+    expect(file.bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  }, 120_000);
+
+  it("renders the app, and one component, as PNGs", async () => {
+    const app = await exported("sam@acme.com", { app: "weekly-sales", inputs, format: "png" });
+    const tile = await exported("sam@acme.com", {
+      app: "weekly-sales",
+      inputs,
+      format: "png",
+      component: "rev",
+    });
+    const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    expect(app).toMatchObject({ filename: "weekly-sales.png", type: "image/png" });
+    expect(app.bytes.subarray(0, 4)).toEqual(signature);
+    expect(tile.filename).toBe("weekly-sales-rev.png");
+    expect(tile.bytes.subarray(0, 4)).toEqual(signature);
+    // The tile is a part of the page, so its image is smaller.
+    expect(tile.bytes.length).toBeLessThan(app.bytes.length);
+  }, 120_000);
+
+  it("answers not_found for an app outside the person's groups", async () => {
+    await expect(
+      exportAs("sam@acme.com", { app: "margins", format: "pdf" }),
+    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+});
+
+describe("view.screenshot", () => {
+  it("draws the app and one component as JPEGs small enough for the AI model", async () => {
+    const Shot = Type.Object({ mimeType: Type.Literal("image/jpeg"), base64: Type.String() });
+    const context = await contextFor(config, "sam@acme.com", { name: "chat" });
+    const sizes: number[] = [];
+    for (const input of [
+      { app: "weekly-sales", inputs },
+      { app: "weekly-sales", inputs, component: "rev" },
+    ]) {
+      const envelope = await runCommand("view.screenshot", input, context);
+      if (!envelope.ok || !Value.Check(Shot, envelope.result)) {
+        throw new Error(`view.screenshot failed: ${JSON.stringify(envelope)}`);
+      }
+      const bytes = Buffer.from(envelope.result.base64, "base64");
+      expect(bytes.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+      expect(bytes.length).toBeLessThanOrEqual(1_500_000);
+      sizes.push(bytes.length);
+    }
+    expect(sizes[1]).toBeLessThan(sizes[0] ?? 0);
+  }, 120_000);
+});

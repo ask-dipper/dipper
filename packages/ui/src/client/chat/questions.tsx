@@ -1,0 +1,348 @@
+// The agent's questions (concept/chat.md#asking-questions): tabs labeled by their headers, buttons
+// for a single choice, checkboxes for several, an "Other" box, and Submit. With several questions,
+// Next moves to the following one and the last one has Submit. A single-choice question answers on
+// one click when it is the only question, or the last one with every earlier question answered;
+// the last one keeps Submit so it can be left blank. A question left blank is sent as left blank.
+// The form takes one answer, and another only if the first didn't reach the server. When the form
+// appears, its first option takes keyboard focus, so Enter picks it, unless the person is typing
+// somewhere.
+import { CheckIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { cn } from "../../vendor/shadcn/utils.ts";
+import { Problem } from "../components/problem.tsx";
+import { useAction } from "../data/action.ts";
+import type { Answer, OpenQuestions, Question } from "@dipper/agent/browser";
+
+interface Choice {
+  readonly picked: readonly string[];
+  /** The text typed under Other, or undefined while Other isn't chosen. */
+  readonly other: string | undefined;
+}
+
+const NONE: Choice = { picked: [], other: undefined };
+
+/** The answers to send: one for each question with a choice. */
+function answersOf(choices: readonly Choice[]): Answer[] {
+  return choices.flatMap((choice, question) => {
+    const other = choice.other?.trim();
+    const typed = other === undefined || other === "" ? {} : { other };
+    return choice.picked.length === 0 && !("other" in typed)
+      ? []
+      : [
+          {
+            question,
+            ...(choice.picked.length === 0 ? {} : { picked: [...choice.picked] }),
+            ...typed,
+          },
+        ];
+  });
+}
+
+/** The choice after clicking an option: one replaces another, or several toggle. */
+function pick(question: Question, choice: Choice, label: string): Choice {
+  if (question.multiSelect !== true) {
+    return { picked: [label], other: undefined };
+  }
+  const has = choice.picked.includes(label);
+  return {
+    ...choice,
+    picked: has ? choice.picked.filter((each) => each !== label) : [...choice.picked, label],
+  };
+}
+
+/** Whether the shown question's new choice, an option and not Other, sends the answers. */
+function sendsOnClick(
+  questions: readonly Question[],
+  shown: number,
+  choices: readonly Choice[],
+): boolean {
+  const choice = choices[shown];
+  const picked = choice?.other === undefined && (choice?.picked.length ?? 0) > 0;
+  if (!picked || questions[shown]?.multiSelect === true || shown !== questions.length - 1) {
+    return false;
+  }
+  const answered = new Set(answersOf(choices).map((answer) => answer.question));
+  return questions.every((_, index) => index >= shown || answered.has(index));
+}
+
+interface OptionProps {
+  readonly label: string;
+  readonly description?: string;
+  readonly chosen: boolean;
+  readonly multi: boolean;
+  readonly onClick: () => void;
+}
+
+function OptionButton({ label, description, chosen, multi, onClick }: OptionProps): ReactNode {
+  return (
+    <button
+      type="button"
+      role={multi ? "checkbox" : "radio"}
+      aria-checked={chosen}
+      onClick={onClick}
+      className={cn(
+        "flex w-full min-w-0 items-start gap-2.5 rounded-control border bg-card px-3 py-2 text-left outline-none hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
+        chosen && "border-brand bg-brand-tint hover:bg-brand-tint",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "mt-0.5 flex size-4 shrink-0 items-center justify-center border",
+          multi ? "rounded-sm" : "rounded-full",
+          chosen && "border-brand bg-brand text-brand-foreground",
+        )}
+      >
+        {chosen ? <CheckIcon className="size-3" strokeWidth={3} /> : null}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[13.5px] font-medium wrap-anywhere">{label}</span>
+        {description === undefined || description === "" ? null : (
+          <span className="max-h-60 overflow-y-auto text-[12.5px] wrap-anywhere whitespace-pre-line text-fg-2">
+            {description}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+interface QuestionProps {
+  readonly question: Question;
+  readonly choice: Choice;
+  readonly onChange: (choice: Choice) => void;
+  /** Shows the following question, or undefined on the last one. */
+  readonly onNext: (() => void) | undefined;
+  readonly disabled: boolean;
+}
+
+function QuestionFields(props: QuestionProps): ReactNode {
+  const { question, choice, onChange, onNext, disabled } = props;
+  const multi = question.multiSelect === true;
+  return (
+    // A fieldset is never narrower than its longest line unless told it may be.
+    <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-2">
+      <legend className="mb-2 max-w-full text-[14px] font-medium wrap-anywhere">
+        {question.question}
+      </legend>
+      <div role={multi ? "group" : "radiogroup"} className="flex min-w-0 flex-col gap-1.5">
+        {question.options.map((option) => (
+          <OptionButton
+            key={option.label}
+            label={option.label}
+            description={option.description}
+            chosen={choice.picked.includes(option.label)}
+            multi={multi}
+            onClick={() => {
+              onChange(pick(question, choice, option.label));
+            }}
+          />
+        ))}
+        <OptionButton
+          label="Other"
+          chosen={choice.other !== undefined}
+          multi={multi}
+          onClick={() => {
+            const on = choice.other === undefined;
+            onChange({ picked: multi ? choice.picked : [], other: on ? "" : undefined });
+          }}
+        />
+      </div>
+      {choice.other === undefined ? null : (
+        <input
+          aria-label={`Other answer to: ${question.question}`}
+          value={choice.other}
+          onChange={(event) => {
+            onChange({ ...choice, other: event.target.value });
+          }}
+          // Enter in a form's text box submits the form. Before the last question it means Next.
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && onNext !== undefined) {
+              event.preventDefault();
+              onNext();
+            }
+          }}
+          className="h-9 w-full min-w-0 rounded-control border bg-card px-3 text-[13.5px] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
+          placeholder="Type your answer"
+        />
+      )}
+    </fieldset>
+  );
+}
+
+interface TabsProps {
+  readonly questions: readonly Question[];
+  readonly shown: number;
+  readonly answered: (index: number) => boolean;
+  readonly onShow: (index: number) => void;
+}
+
+function HeaderTabs({ questions, shown, answered, onShow }: TabsProps): ReactNode {
+  return (
+    <div role="tablist" className="flex flex-wrap gap-1.5">
+      {questions.map((question, index) => (
+        <button
+          key={question.header}
+          type="button"
+          role="tab"
+          aria-selected={index === shown}
+          onClick={() => {
+            onShow(index);
+          }}
+          className={cn(
+            "flex h-7 max-w-full items-center gap-1 rounded-chip border px-2.5 text-[12.5px] font-medium text-fg-2 hover:bg-hover",
+            index === shown && "border-line-strong bg-sunken text-foreground",
+          )}
+        >
+          {answered(index) ? <CheckIcon className="size-3 shrink-0" /> : null}
+          <span className="min-w-0 truncate">{question.header}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+interface QuestionsFormProps {
+  readonly open: OpenQuestions;
+  /** Rejects when the answer didn't reach the server. */
+  readonly onAnswer: (answers: Answer[]) => Promise<void>;
+}
+
+/** Whether the focused element is a box that holds text the person typed. */
+function typing(): boolean {
+  const active = document.activeElement;
+  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+    return active.value !== "";
+  }
+  return (
+    active instanceof HTMLElement && active.isContentEditable && active.textContent.trim() !== ""
+  );
+}
+
+/** A ref for the form, whose first option takes focus when the form appears. */
+function useFocusFirstOption(): RefObject<HTMLFormElement | null> {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!typing()) {
+      form.current?.querySelector<HTMLElement>('[role="radio"], [role="checkbox"]')?.focus();
+    }
+  }, []);
+  return form;
+}
+
+interface StepProps {
+  /** Shows the following question, or undefined on the last one, which submits. */
+  readonly onNext: (() => void) | undefined;
+  readonly disabled: boolean;
+}
+
+/**
+ * Next on every question but the last, and Submit on the last. The keys make them two buttons on
+ * the page: were Next to turn into Submit during its own click, the browser would finish that
+ * click on a submit button and send the form.
+ */
+function StepButton({ onNext, disabled }: StepProps): ReactNode {
+  return onNext === undefined ? (
+    <Button key="submit" type="submit" size="sm" className="self-end" disabled={disabled}>
+      Submit
+    </Button>
+  ) : (
+    <Button
+      key="next"
+      type="button"
+      size="sm"
+      className="self-end"
+      disabled={disabled}
+      onClick={onNext}
+    >
+      Next
+    </Button>
+  );
+}
+
+/** Shows the question after `shown`, or undefined on the last one. */
+function nextStep(
+  shown: number,
+  count: number,
+  show: (index: number) => void,
+): (() => void) | undefined {
+  return shown < count - 1
+    ? () => {
+        show(shown + 1);
+      }
+    : undefined;
+}
+
+function ChoiceProblem({ problem }: { readonly problem: string | undefined }): ReactNode {
+  if (problem === undefined) {
+    return null;
+  }
+  return (
+    <Problem
+      text={`Couldn’t send your choice. Try submitting it again. ${problem}`}
+      className="text-sm"
+    />
+  );
+}
+
+export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode {
+  const { questions } = open;
+  const [choices, setChoices] = useState<Choice[]>(() => questions.map(() => NONE));
+  const [shown, setShown] = useState(0);
+  const { busy: sent, problem, run } = useAction();
+  const submit = (answers: Answer[]): void => {
+    run(async () => onAnswer(answers));
+  };
+  const form = useFocusFirstOption();
+  const question = questions[shown];
+  if (question === undefined) {
+    return null;
+  }
+  // One single-choice question has no Submit, since a click answers it, unless Other needs typing.
+  const oneClick = questions.length === 1 && question.multiSelect !== true;
+  const change = (choice: Choice): void => {
+    const next = choices.map((each, index) => (index === shown ? choice : each));
+    if (sendsOnClick(questions, shown, next)) {
+      run(async () => {
+        setChoices(next);
+        await onAnswer(answersOf(next));
+      });
+    } else {
+      setChoices(next);
+    }
+  };
+  const answers = answersOf(choices);
+  const next = nextStep(shown, questions.length, setShown);
+  return (
+    <form
+      ref={form}
+      aria-label="The agent's questions"
+      className="flex min-w-0 flex-col gap-3 rounded-[20px] border bg-card p-4 shadow-card"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(answers);
+      }}
+    >
+      {questions.length > 1 ? (
+        <HeaderTabs
+          questions={questions}
+          shown={shown}
+          answered={(index) => answers.some((answer) => answer.question === index)}
+          onShow={setShown}
+        />
+      ) : null}
+      <QuestionFields
+        question={question}
+        choice={choices[shown] ?? NONE}
+        onChange={change}
+        onNext={next}
+        disabled={sent}
+      />
+      <ChoiceProblem problem={problem} />
+      {oneClick && choices[shown]?.other === undefined ? null : (
+        <StepButton onNext={next} disabled={sent || (next === undefined && answers.length === 0)} />
+      )}
+    </form>
+  );
+}

@@ -1,0 +1,26 @@
+// The page context a component reads outside an app page (page.ts), for stories of one component.
+import type { DatasetResult } from "@dipper/core/browser";
+import type { ReactNode } from "react";
+import type { Load } from "../src/client/data/load.ts";
+import { PageProvider, type Page } from "../src/client/page.ts";
+import { sampleApi, WEEKLY_SALES } from "./sample.ts";
+
+interface SamplePageProps {
+  /** The state of each dataset the story's components read, by name. */
+  readonly datasets?: Readonly<Record<string, Load<DatasetResult>>>;
+  readonly children: ReactNode;
+}
+
+/** Draws `children` as if on Acme's weekly sales app, with these datasets. */
+export function SamplePage({ datasets = {}, children }: SamplePageProps): ReactNode {
+  const page: Page = {
+    app: WEEKLY_SALES,
+    inputs: {},
+    api: sampleApi(),
+    slotMap: {},
+    datasets: new Map(Object.entries(datasets)),
+    weekStart: "monday",
+    timezone: "America/New_York",
+  };
+  return <PageProvider value={page}>{children}</PageProvider>;
+}

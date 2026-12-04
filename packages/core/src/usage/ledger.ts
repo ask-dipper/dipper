@@ -1,0 +1,95 @@
+// The usage ledger (concept/models-and-usage.md#measuring-use): one row for each run of the in-app
+// agent, with its AI model cost in US dollars at list price and its tokens, by person, surface, and
+// month in the client's time zone. A row holds no text of the conversation.
+import Type, { type Static } from "typebox";
+import { todayIn } from "../dates/calendar.ts";
+
+/** An email as Dipper compares them, and as the ledger keeps a person. */
+export function personKey(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/** One run's AI model use on one AI model. */
+export interface LedgerRun {
+  /** When the run ended, as an ISO 8601 instant. */
+  readonly at: string;
+  /** The month the run ended in, in the client's time zone, such as 2026-11. */
+  readonly month: string;
+  /** The person whose conversation it was, in lowercase. */
+  readonly person: string;
+  readonly surface: "chat";
+  readonly conversation: string;
+  /** The AI model as provider/model, or tool:<name> for use a tool reported. */
+  readonly model: string;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+  readonly costUsd: number;
+}
+
+/** What a run used, as the ledger adds it up. */
+export const LedgerTotals = Type.Object({
+  costUsd: Type.Number(),
+  inputTokens: Type.Integer(),
+  outputTokens: Type.Integer(),
+  cacheReadTokens: Type.Integer(),
+  cacheWriteTokens: Type.Integer(),
+});
+export type LedgerTotals = Static<typeof LedgerTotals>;
+
+/** One person's spend in a month. */
+export const PersonSpend = Type.Object({
+  person: Type.String(),
+  costUsd: Type.Number(),
+  runs: Type.Integer(),
+});
+export type PersonSpend = Static<typeof PersonSpend>;
+
+/** The month's spend just before and just after a record's rows, as the write that added them saw. */
+interface Booked {
+  readonly before: number;
+  readonly after: number;
+}
+
+/** The usage ledger: in the stack's Postgres (sql.ts), or in memory where there is none. */
+export interface UsageLedger {
+  /** Whether its rows outlast the process. The ledger in memory's go with it. */
+  readonly lasts: boolean;
+  readonly add: (run: LedgerRun) => Promise<void>;
+  /**
+   * Writes one record's rows, all of one month, and returns the month's spend around them.
+   * Records of one month book one at a time, from any process, so no two see the same spend
+   * before them, and each crossing of a cap is seen once.
+   */
+  readonly book: (runs: readonly LedgerRun[]) => Promise<Booked>;
+  /** Each person's spend in the month, most first. */
+  readonly spend: (month: string) => Promise<PersonSpend[]>;
+  /** What the conversation's rows add up to, by model, so a run's row holds only its own use. */
+  readonly conversation: (conversation: string) => Promise<Record<string, LedgerTotals>>;
+}
+
+/** The month of the instant in the time zone, such as 2026-11. */
+export function monthIn(timezone: string, now: Date): string {
+  return todayIn(timezone, now).slice(0, 7);
+}
+
+/** The one month a record's rows are in. Throws for no rows, or rows of more than one month. */
+export function bookedMonth(runs: readonly LedgerRun[]): string {
+  const months = new Set(runs.map(({ month }) => month));
+  const [month] = months;
+  if (month === undefined || months.size > 1) {
+    throw new Error(`A record books rows of one month, not ${[...months].join(", ") || "none"}.`);
+  }
+  return month;
+}
+
+/** What the rows cost together. */
+export function costOf(runs: readonly LedgerRun[]): number {
+  return runs.reduce((sum, { costUsd }) => sum + costUsd, 0);
+}
+
+/** What everyone spent in the month. */
+export async function monthSpend(ledger: UsageLedger, month: string): Promise<number> {
+  return (await ledger.spend(month)).reduce((sum, { costUsd }) => sum + costUsd, 0);
+}

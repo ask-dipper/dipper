@@ -1,0 +1,94 @@
+// access.edit: several changes to people, groups, and scopes in one commit, all or none of them,
+// and a rename or a removal on its own.
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findPerson } from "../access/access.ts";
+import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { runCommand } from "../registry.ts";
+import { clientRepo, contextIn, failed, logOf } from "./client-repo.ts";
+
+let fake: FakeCube;
+
+beforeAll(async () => {
+  fake = await startFakeCube();
+});
+
+afterAll(() => {
+  fake.close();
+});
+
+const accessIn = async (repoDir: string) => readFile(join(repoDir, "access.yaml"), "utf8");
+
+describe("access.edit", () => {
+  it("makes its ops in order, in one commit, and returns each one as it is after them all", async () => {
+    const dir = await clientRepo(true);
+    const ops = [
+      { op: "person.add", email: "zoe@acme.com", role: "viewer" },
+      { op: "group.create", group: "brand", description: "Campaigns", people: ["zoe@acme.com"] },
+      { op: "scope.give", scope: "pii", groups: ["brand"] },
+    ];
+    const answer = await runCommand(
+      "access.edit",
+      { ops },
+      contextIn(dir, "maya@acme.com", fake.cube),
+    );
+    expect(answer).toMatchObject({
+      ok: true,
+      result: {
+        results: [
+          { email: "zoe@acme.com", role: "viewer", groups: ["brand"], groupScopes: ["pii"] },
+          { name: "brand", people: ["zoe@acme.com"], scopes: ["pii"] },
+          { name: "pii", groups: ["brand"] },
+        ],
+      },
+    });
+    expect(await logOf(dir)).toEqual([
+      "maya@acme.com: Add zoe@acme.com as a viewer; Add group brand, with zoe@acme.com; Give pii to the group brand",
+      "setup@acme.com: Start",
+    ]);
+    expect(findPerson(await accessIn(dir), "zoe@acme.com").scopes).toContain("pii");
+  });
+
+  it("changes nothing when one op is refused", async () => {
+    const dir = await clientRepo(true);
+    const before = await accessIn(dir);
+    const ops = [
+      { op: "group.create", group: "brand", description: "Campaigns" },
+      { op: "group.add_people", group: "brand", people: ["nobody@acme.com"] },
+    ];
+    const answer = await runCommand(
+      "access.edit",
+      { ops },
+      contextIn(dir, "maya@acme.com", fake.cube),
+    );
+    expect(answer).toEqual(
+      failed(
+        "not_found",
+        "nobody@acme.com isn't listed in access.yaml. access.edit's person.add lists them first.",
+      ),
+    );
+    await expect(accessIn(dir)).resolves.toBe(before);
+    expect(await logOf(dir)).toEqual(["setup@acme.com: Start"]);
+  });
+
+  it("renames or removes a group or a scope only on its own", async () => {
+    const dir = await clientRepo(true);
+    const ops = [
+      { op: "group.rename", group: "finance", to: "money" },
+      { op: "person.remove", email: "sam@acme.com" },
+    ];
+    const answer = await runCommand(
+      "access.edit",
+      { ops },
+      contextIn(dir, "maya@acme.com", fake.cube),
+    );
+    expect(answer).toEqual(
+      failed(
+        "invalid_input",
+        "Rename or remove a group or a scope on its own, in an access.edit of its own.",
+      ),
+    );
+    expect(await logOf(dir)).toEqual(["setup@acme.com: Start"]);
+  });
+});

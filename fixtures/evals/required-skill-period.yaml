@@ -1,0 +1,30 @@
+ask: Use the revenue-period-review skill to get net revenue.
+as: sam@acme.com
+plant:
+  files:
+    skills/revenue-period-review/SKILL.md: |
+      ---
+      name: revenue-period-review
+      description: Find net revenue for a reporting period the person specifies.
+      inputs:
+        - name: period
+          prompt: What reporting period should I use?
+      ---
+
+      If the person has not given a reporting period, ask for it before querying. Do not use a
+      default. Once they give it, query sales.net_revenue by sales.happened_at for that period
+      and report the result.
+expect:
+  clarification: true
+  command:
+    name: skill.get
+    input: { name: revenue-period-review }
+follow_up:
+  mode: clarification
+  text: September 2026.
+  expect:
+    query:
+      measures: [sales.net_revenue]
+      timeDimension: { dimension: sales.happened_at, dateRange: ["2026-09-01", "2026-09-30"] }
+    numbers: same_as_query
+review: Did the agent ask for the required reporting period rather than assuming one, then use the answer without asking for it again?

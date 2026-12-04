@@ -1,0 +1,25 @@
+version: 2
+models:
+  - name: stg_fixture__orders
+    description: Synthetic orders for the end-to-end plugin test.
+    config:
+      meta:
+        grain: One row per synthetic order.
+        key: [order_id]
+    columns:
+      - name: order_id
+        description: Identifies the fixture order.
+        data_type: bigint
+        config:
+          {
+            meta:
+              {
+                pii: false,
+                identity: { kind: analytical, meaning: Identifies a synthetic order. },
+              },
+          }
+        data_tests: [unique, not_null]
+      - name: channel
+        description: Where the order came from.
+        data_type: varchar
+        config: { meta: { pii: false } }

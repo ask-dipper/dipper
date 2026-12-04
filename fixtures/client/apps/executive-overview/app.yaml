@@ -1,0 +1,114 @@
+id: executive-overview
+title: Executive overview
+icon: layout-dashboard
+color: sky
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default:
+      { operator: in_last, count: 12, unit: month, completed: true, compare: previous_period }
+datasets:
+  totals:
+    measures:
+      - blended_performance.net_revenue
+      - blended_performance.total_ad_spend
+      - blended_performance.mer
+      - blended_performance.ncac
+      - blended_performance.contribution_margin
+      - blended_performance.new_customer_share
+    timeDimension: { dimension: blended_performance.day, dateRange: $range }
+    compare: true
+  monthly_blended:
+    measures:
+      - blended_performance.net_revenue
+      - blended_performance.total_ad_spend
+      - blended_performance.mer
+      - blended_performance.contribution_margin
+    timeDimension: { dimension: blended_performance.day, granularity: month, dateRange: $range }
+    order: [[blended_performance.day, asc]]
+  monthly_platform_spend:
+    measures: [paid_ads.spend]
+    dimensions: [paid_ads.platform]
+    timeDimension: { dimension: paid_ads.report_date, granularity: month, dateRange: $range }
+    order: [[paid_ads.report_date, asc]]
+  weekly_trend:
+    measures:
+      - blended_performance.net_revenue
+      - blended_performance.contribution_margin
+    timeDimension: { dimension: blended_performance.day, granularity: week, dateRange: $range }
+    compare: true
+    order: [[blended_performance.day, asc]]
+layout:
+  - id: rev
+    type: kpi
+    at: { x: 0, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: blended_performance.net_revenue
+    sparkline: true
+  - id: spend
+    type: kpi
+    at: { x: 3, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: blended_performance.total_ad_spend
+    sparkline: true
+  - id: mer
+    type: kpi
+    at: { x: 6, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: blended_performance.mer
+    sparkline: true
+  - id: ncac
+    type: kpi
+    at: { x: 9, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: blended_performance.ncac
+    sparkline: true
+  - id: contrib
+    type: kpi
+    at: { x: 0, y: 8, w: 3, h: 8 }
+    dataset: totals
+    field: blended_performance.contribution_margin
+    sparkline: true
+  - id: new_share
+    type: kpi
+    at: { x: 3, y: 8, w: 3, h: 8 }
+    dataset: totals
+    field: blended_performance.new_customer_share
+    sparkline: true
+  - id: exec_notes
+    type: markdown
+    at: { x: 6, y: 8, w: 6, h: 8 }
+    text: |
+      # Blended P&L
+
+      MER divides total Shopify net revenue by combined Meta, Google, and TikTok spend.
+      Contribution margin deducts paid media spend from Shopify gross profit on costed items.
+  - id: monthly_rev_spend
+    type: combo
+    title: Monthly revenue, spend & MER
+    at: { x: 0, y: 16, w: 7, h: 20 }
+    dataset: monthly_blended
+    x: blended_performance.day
+    bars: [blended_performance.net_revenue, blended_performance.total_ad_spend]
+    lines: [blended_performance.mer]
+  - id: platform_mix
+    type: stacked_bar
+    title: Monthly spend by platform
+    at: { x: 7, y: 16, w: 5, h: 20 }
+    dataset: monthly_platform_spend
+    x: paid_ads.report_date
+    y: [paid_ads.spend]
+  - id: weekly_rev_margin
+    type: line
+    title: Weekly net revenue vs contribution
+    at: { x: 0, y: 36, w: 6, h: 18 }
+    dataset: weekly_trend
+    x: blended_performance.day
+    y: [blended_performance.net_revenue, blended_performance.contribution_margin]
+  - id: scorecard
+    type: table
+    title: Monthly scorecard
+    at: { x: 6, y: 36, w: 6, h: 18 }
+    dataset: monthly_blended

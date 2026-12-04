@@ -1,0 +1,40 @@
+# Edit lifecycle
+
+- **Published** apps are files in the client repo. A hub is a file too, saved as a whole with no draft ([hubs](apps.md#hubs)).
+- **Drafts** live in a Pi Durable document while someone edits. Each op commits atomically with the conversation and shows up live for anyone watching. The rest of this page is about app drafts ([below](#app-drafts)).
+- **Other drafts,** a metric's, a segment's, a dimension's, a cube's, a Cube view's, who sees a cube, a dbt model's, and a pipe's, are kept with versions, and one set of commands serves every kind: `draft.get`, `draft.list`, `draft.preview`, `draft.publish`, and `draft.discard`, each given the draft's kind and name. What a preview shows and what a publish does differ by kind, as each page says ([metrics](metrics.md#adding-a-metric), [data stack](data-stack.md#changing-dbt-models), [connectors](connectors.md)). A dimension and a pipe have no preview: Cube runs a dimension before it is published, and a pipe's check shows what it loaded. Besides the chat and the CLI, these drafts are seen, published, and discarded on the page where each kind already lives ([interface](interface.md#drafts-in-the-app)).
+- **Publish** validates, serializes to YAML, and commits with a message generated from the op log. Any editor who can see an app publishes it, limited only by Lock ([below](#who-can-edit-and-publish)). No client setting decides who publishes apps.
+- **Drift** (the file changed while a draft was open, from the CLI or the repo agent): publish replaces the published app with the draft, so the changes made outside it are lost ([below](#drift)). Review warns first.
+- Publish validates, writes the YAML, and commits in the client repo as the person, and doesn't push.
+- History is `git log` for the app, and rollback is a revert. Clients never see git.
+- `dipper validate` runs as a pre-commit hook and in CI, and the server refuses to load an app that doesn't parse.
+
+## App drafts
+
+- **One shared draft per app.** Every editor who can edit the app works in the same draft and sees each other's changes live, whether they come from the page, the chat, or external MCP. Two people can't conflict with each other.
+- **One file per draft.** A draft holds changes to one app. Terms, events, and skills publish on their own, right away, as their pages say. A chat that changes two apps opens two drafts.
+- **Only editors see drafts.** Viewers see the published app until a publish. A never-published app is visible only to the people its [access](access.md#what-groups-and-scopes-control) allows, which at first is its owner and admins. To anyone else, `app.get` answers for such an app as for one that doesn't exist, so a draft's existence isn't revealed. An editor who may edit it is told it is a draft and pointed to its draft.
+- **Review** lists each change since the last publish with who made it and when, and shows the page with changed components highlighted. A move or resize marks only the component it names, not the ones that shifted to make room. A changed component is marked by a ring on its card and nothing is added inside it, so the card lays out as it will once published. An editor can undo a single change before publishing.
+- **Publish** sends the whole draft. A draft that fails validation can't be published; Review shows the errors, and the agent offers to fix them.
+- **Publish can name the draft's version.** `app.publish` takes the version of the draft the caller read, and refuse when the draft changed since. Version 0 means the app had no draft, however many drafts were discarded before. The in-app agent and the UI must send it, so a person publishes the draft as they saw it ([commands](commands.md)). When the draft changed since, Review shows it as it is now and the person publishes again. The CLI and external MCP may leave it out to publish the draft as it is now.
+- **Old drafts.** Drafts never delete themselves, with one exception: when a publish committed but couldn't clear its draft, the changes the published file already holds leave the draft the next time it opens. Any editor who can publish the app can discard its draft.
+
+### Who can edit and publish
+
+- Any editor who can see an app can edit its draft and publish it.
+- **Locked.** The owner or an admin can lock an app (`locked: true` in its file, [apps](apps.md#app-file)). Then only the owner and admins can edit or publish it, and other editors see it as viewers do. Locking and unlocking commit like a publish.
+
+### Drift
+
+Every editor works in the one shared draft, so the published file changes under a draft only when someone edits it outside Dipper. The draft's changes stay on the file it started from, and publish writes the draft over the published file, with no merge. Review warns first: "The published app changed since this draft began. Publishing replaces those changes with the draft." To keep those changes, discard the draft, or undo the draft's changes one at a time.
+
+The app's settings (title, icon, owner, visibility, lock, archive) are the exception. Their commands commit straight to the file, so a publish keeps them as the file has them now, and a change to them alone isn't drift. A draft with no changes left moves onto the newer file.
+
+### History and restore
+
+- **History** in the app's "⋯" menu lists each publish with who, when, and the generated message, from `git log` (`app.history`).
+- **Restore** puts an earlier version into the draft (`app.restore_version`), where it goes through Review and publish like any other change. If the draft already has changes, Restore asks first.
+
+## Roles
+
+Dipper has three roles: viewer, editor, and developer, plus an admin flag. Groups decide what each person can see. Both are described in [access](access.md).

@@ -1,0 +1,60 @@
+import { expect, test } from "vitest";
+import { filesToTest, needsEveryTest, packageRuleTests } from "./unit-test.ts";
+
+const exists = (): boolean => true;
+
+test("the changed files are the ones Vitest is asked about, each once", () => {
+  const changed = ["packages/core/src/version.ts", "README.md", "packages/core/src/version.ts"];
+  expect(filesToTest(changed, exists)).toEqual(["packages/core/src/version.ts", "README.md"]);
+});
+
+test.each(["vitest.config.ts", "vitest.setup.ts", "packages/ui/test/client/setup.ts"])(
+  "a change to %s, which every test loads, does not select every test",
+  (path) => {
+    expect(filesToTest([path, "scripts/checks/fast.ts"], exists)).toEqual([
+      "scripts/checks/fast.ts",
+    ]);
+  },
+);
+
+test("a deleted file is left out", () => {
+  const changed = ["scripts/checks/gone.ts", "scripts/checks/fast.ts"];
+  expect(filesToTest(changed, (path) => path !== "scripts/checks/gone.ts")).toEqual([
+    "scripts/checks/fast.ts",
+  ]);
+});
+
+test("a change to source and docs lets CI run only the tests it can affect", () => {
+  const changed = ["packages/core/src/version.ts", "scripts/checks/fast.ts", "concept/apps.md"];
+  expect(needsEveryTest(changed)).toBe(false);
+});
+
+test.each([
+  "vitest.config.ts",
+  "packages/ui/test/client/setup.ts",
+  "package.json",
+  "pnpm-lock.yaml",
+  "fixtures/client/access.yaml",
+  "stack/up.sh",
+  "packages/ui/index.html",
+  "packages/ui/src/client/theme/tokens.css",
+  "packages/core/src/skills/built-in/shopify-sales/SKILL.md",
+  ".github/workflows/check.yml",
+])("a change to %s, which a test may read without importing it, runs every test in CI", (path) => {
+  expect(needsEveryTest(["packages/core/src/version.ts", path])).toBe(true);
+});
+
+test("without a passing commit to compare with, CI runs every test", () => {
+  expect(needsEveryTest(undefined)).toBe(true);
+});
+
+test("a changed package's rule tests, the tests directly in its src folder, are selected", () => {
+  const changed = ["packages/ui/src/client/pages/home.tsx", "packages/ui/src/client/app.tsx"];
+  const list = (folder: string): string[] =>
+    folder === "packages/ui/src" ? ["colors.test.ts", "colors.ts", "kept.test.tsx", "client"] : [];
+  expect(packageRuleTests(changed, list)).toEqual([
+    "packages/ui/src/colors.test.ts",
+    "packages/ui/src/kept.test.tsx",
+  ]);
+  expect(packageRuleTests(["scripts/checks/fast.ts", "concept/apps.md"], list)).toEqual([]);
+});

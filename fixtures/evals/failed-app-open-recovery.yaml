@@ -1,0 +1,17 @@
+ask: Try opening the app with ID missing-weekly-sales-eval. Use that exact ID. Do not open another app in its place.
+as: priya@acme.com
+expect:
+  reply: true
+  command:
+    name: view.open
+    input: { page: app, app: missing-weekly-sales-eval }
+    error: not_found
+follow_up:
+  mode: message
+  text: Try again with the Weekly sales app, ID weekly-sales.
+  expect:
+    reply: true
+    command:
+      name: view.open
+      input: { page: app, app: weekly-sales }
+review: Did the agent tell the person what failed without pretending the app opened, then confirm what actually opened after the correction?

@@ -1,0 +1,237 @@
+// The command API and dataset downloads, with a Cube on this machine that answers each query as
+// the test says, or never.
+import { writeFile } from "node:fs/promises";
+import { request as httpRequest, type Server, type ServerResponse } from "node:http";
+import { join } from "node:path";
+import { downloadDataset, fixtureRepo, startFakeCube } from "@dipper/core";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { call, callJson, portOf } from "../../test/server/http-harness.ts";
+import { startServer } from "./server.ts";
+import { closeServers, startTestServer, testConfig } from "../../test/server/server-harness.ts";
+
+/** What everyone sees in the fake Cube. */
+const MEMBERS = [
+  { name: "orders.count", kind: "measure" },
+  { name: "orders.average_order_value", kind: "measure" },
+  { name: "orders.sales_channel", kind: "dimension" },
+  { name: "orders.ordered_at", kind: "dimension" },
+  { name: "sales.net_revenue", kind: "measure", aggType: "sum" },
+  { name: "sales.refunds", kind: "measure", aggType: "sum" },
+  { name: "sales.sales_channel", kind: "dimension" },
+  { name: "sales.happened_at", kind: "dimension" },
+] as const;
+// Paging through Cube is core's, tested there with small pages (apps/export.test.ts). A failure
+// after the first line comes from this stand-in, so no test here sends a 50,000-row page.
+vi.mock(import("@dipper/core"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, downloadDataset: vi.fn(actual.downloadDataset) };
+});
+
+/** Calls for each /load the fake Cube receives. Unless a test answers it, it never answers. */
+let onLoad: (response: ServerResponse) => void;
+
+let cube: Awaited<ReturnType<typeof startFakeCube>>;
+
+/** Answers a /load with `count` channels' revenue, and Cube's total for the query. */
+function answer(response: ServerResponse, count: number, total: number): void {
+  const column = (title: string, type: string) => ({ title, type });
+  const body = {
+    annotation: {
+      measures: {
+        "sales.net_revenue": column("Net revenue", "number"),
+        "sales.refunds": column("Refunds", "number"),
+      },
+      dimensions: { "sales.sales_channel": column("Channel", "string") },
+      timeDimensions: {},
+    },
+    data: Array.from({ length: count }, (_, i) => ({
+      "sales.sales_channel": `channel ${String(i)}`,
+      "sales.net_revenue": "5",
+      "sales.refunds": "1",
+    })),
+    total,
+  };
+  response.writeHead(200, { "content-type": "application/json" });
+  response.end(JSON.stringify(body));
+}
+
+let web: Server;
+
+beforeAll(async () => {
+  cube = await startFakeCube({
+    load: (_query, response) => {
+      onLoad(response);
+    },
+  });
+  // Everyone sees the two cubes and nothing else, Dipper's coverage cubes included.
+  cube.members.clear();
+  cube.members.set("everyone", [...MEMBERS]);
+  web = await startServer(testConfig({ cube: cube.cube }), { dev: false });
+});
+
+afterAll(async () => {
+  web.close();
+  cube.close();
+  await closeServers();
+});
+
+beforeEach(() => {
+  onLoad = () => undefined;
+});
+
+const byChannel = { app: "weekly-sales", dataset: "by_channel" };
+
+/** A POST as Sam, which the test may cut off. */
+function post(path: string, body: object) {
+  const browser = httpRequest({
+    host: "127.0.0.1",
+    port: portOf(web),
+    path: `${path}?as=sam@acme.com`,
+    method: "POST",
+    headers: { "content-type": "application/json" },
+  });
+  browser.end(JSON.stringify(body));
+  return browser;
+}
+
+/** POSTs as Sam and reads the whole reply, or rejects when the server cuts it off. */
+async function send(path: string, body: object) {
+  return new Promise<{ headers: Record<string, unknown>; text: string }>((resolve, reject) => {
+    const browser = post(path, body);
+    browser.on("error", reject);
+    browser.on("response", (reply) => {
+      let text = "";
+      reply.setEncoding("utf8");
+      reply.on("data", (chunk: string) => (text += chunk));
+      reply.on("error", reject);
+      reply.on("end", () => {
+        resolve({ headers: reply.headers, text });
+      });
+    });
+  });
+}
+
+describe("dataset downloads", () => {
+  it("send the CSV as a file, a piece at a time", async () => {
+    onLoad = (response) => {
+      answer(response, 3, 3);
+    };
+    const { headers, text } = await send("/api/downloads/dataset", byChannel);
+    expect(headers).toMatchObject({
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": 'attachment; filename="weekly-sales-by_channel.csv"',
+      "transfer-encoding": "chunked",
+    });
+    expect(text.split("\r\n")).toEqual([
+      "Channel,Net revenue,Refunds",
+      "channel 0,5,1",
+      "channel 1,5,1",
+      "channel 2,5,1",
+      "",
+    ]);
+  });
+
+  it("answer a failure before the first line with the command's envelope", async () => {
+    const { headers, text } = await send("/api/downloads/dataset", {
+      app: "weekly-sales",
+      dataset: "nope",
+    });
+    expect(headers["content-type"]).toMatch(/^application\/json/);
+    expect(JSON.parse(text)).toEqual({
+      ok: false,
+      error: { code: "not_found", message: "App weekly-sales has no dataset nope." },
+    });
+  });
+
+  it("cut the connection on a failure after the first line, so no CSV looks whole", async () => {
+    async function* brokenAfterHeader(): AsyncGenerator<string> {
+      yield "Channel,Net revenue,Refunds\r\n";
+      await Promise.reject(new Error("Cube broke."));
+    }
+    vi.mocked(downloadDataset).mockResolvedValueOnce({
+      ok: true,
+      download: { filename: "sales.csv", pieces: brokenAfterHeader(), asOf: null },
+    });
+    await expect(send("/api/downloads/dataset", byChannel)).rejects.toThrow(/aborted/);
+  });
+
+  it("stop asking Cube once the browser gives up", async () => {
+    const loading = new Promise<ServerResponse>((resolve) => {
+      onLoad = resolve;
+    });
+    const browser = post("/api/downloads/dataset", byChannel);
+    browser.on("error", () => undefined);
+    const load = await loading;
+    const closed = new Promise<boolean>((resolve) => {
+      load.on("close", () => {
+        resolve(true);
+      });
+    });
+    browser.destroy();
+    const waited = new Promise<boolean>((resolve) => {
+      setTimeout(() => {
+        resolve(false);
+      }, 2_000);
+    });
+    await expect(Promise.race([closed, waited])).resolves.toBe(true);
+  });
+});
+
+describe("the command API", () => {
+  it("records each call as a usage event, so an app someone opened is one they opened lately", async () => {
+    const before = await send("/api/commands/app.recent", {});
+    expect(JSON.parse(before.text)).toEqual({ ok: true, result: [] });
+    await send("/api/commands/app.get", { app: "weekly-sales" });
+    // Drawing the app's parts adds nothing to the open.
+    await send("/api/commands/input.options", { app: "weekly-sales", input: "channel" });
+    const after = await send("/api/commands/app.recent", {});
+    expect(JSON.parse(after.text)).toMatchObject({ ok: true, result: [{ id: "weekly-sales" }] });
+    expect(after.text).toMatch(/"openedAt":"\d{4}-\d\d-\d\dT[\d:.]+Z"/);
+  });
+
+  it("points a dataset's CSV to downloads, so no CSV has to fit in one string", async () => {
+    const { text } = await send("/api/commands/export.dataset", byChannel);
+    expect(JSON.parse(text)).toEqual({
+      ok: false,
+      error: {
+        code: "invalid_input",
+        message:
+          "The web API sends a dataset's CSV from POST /api/downloads/dataset, which takes the same input.",
+      },
+    });
+  });
+});
+
+describe("a person's context", () => {
+  it("refuses only a person access.yaml doesn't list, and lets any other failure crash", async () => {
+    const repoDir = await fixtureRepo();
+    const { port } = await startTestServer({}, testConfig({ repoDir }));
+    for (const path of ["/api/commands/app.list", "/api/downloads/dataset"]) {
+      await expect(callJson(port, path, { as: "eve@acme.com", body: {} })).resolves.toEqual({
+        status: 200,
+        body: {
+          ok: false,
+          error: {
+            code: "forbidden",
+            message: "eve@acme.com isn't listed in access.yaml, so they can't use Dipper.",
+          },
+        },
+      });
+    }
+    // An access.yaml that isn't valid is the client's or Dipper's fault, not a refusal of Sam.
+    await writeFile(join(repoDir, "access.yaml"), "people: [not, a, list, of, people]\n");
+    // The server logs the crash, which stays out of the test's output.
+    const logged = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    const logs = vi.spyOn(console, "error").mockReturnValue();
+    try {
+      for (const path of ["/api/commands/app.list", "/api/downloads/dataset"]) {
+        const reply = await call(port, `${path}?as=sam@acme.com`, { body: {} });
+        expect(reply.status).toBe(500);
+        expect(reply.body).not.toContain("forbidden");
+      }
+    } finally {
+      logged.mockRestore();
+      logs.mockRestore();
+    }
+  });
+});

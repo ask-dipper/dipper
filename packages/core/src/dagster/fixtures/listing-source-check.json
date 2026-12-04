@@ -1,0 +1,61 @@
+{
+  "data": {
+    "repositoriesOrError": {
+      "__typename": "RepositoryConnection",
+      "nodes": [
+        {
+          "name": "__repository__",
+          "location": {
+            "name": "ingestion"
+          },
+          "partitionSets": [],
+          "pipelines": [
+            {
+              "name": "source_check",
+              "description": "Check a draft of a client's own pipe from a branch or commit of its repository.",
+              "tags": [
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                },
+                {
+                  "key": "dagster/max_retries",
+                  "value": "0"
+                }
+              ],
+              "runs": [],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "check_source_draft",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": [
+                            {
+                              "name": "name",
+                              "description": "The pipe's name: its file is pipes/<name>.yaml and its settings file <name>.json. Lowercase letters, digits and underscores.",
+                              "isRequired": true,
+                              "configTypeKey": "StringSourceType"
+                            },
+                            {
+                              "name": "ref",
+                              "description": "The branch, tag or commit ID in the client repository that holds the draft.",
+                              "isRequired": true,
+                              "configTypeKey": "StringSourceType"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# `pnpm client:restart <client>`: restarts all one client runs on this laptop, in order: its
+# Pipelines stack (Dagster and the lake), its Dipper stack (`pnpm stack`), and then the web app
+# with chat (`pnpm web:chat`) in the background, which logs to the client's data folder.
+# <client> is the client's folder, or its name in the clients/ folder beside this repo. Its
+# Pipelines settings are in ~/.dipper/clients/<client>/pipelines (docs/new-client.md), and the
+# Pipelines checkout is the one beside this repo unless DIPPER_PIPELINES_DIR names another.
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+web_port=5173
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: pnpm client:restart <client folder, or its name in ../clients>" >&2
+  exit 2
+fi
+dir=$1
+if [[ $dir != */* && ! -d $dir ]]; then
+  dir=$root/../clients/$dir
+fi
+if ! dir=$(cd "$dir" 2>/dev/null && pwd); then
+  echo "$1 is not a client folder, and there is no $root/../clients/$1." >&2
+  exit 2
+fi
+name=$(basename "$dir")
+pipelines=${DIPPER_PIPELINES_DIR:-$root/../pipelines}
+env_file=$HOME/.dipper/clients/$name/pipelines/pipelines.env
+if [[ ! -x $pipelines/scripts/platform ]]; then
+  echo "No Pipelines checkout at $pipelines. Set DIPPER_PIPELINES_DIR to one." >&2
+  exit 2
+fi
+if [[ ! -f $env_file ]]; then
+  echo "No $env_file. docs/new-client.md says how to make it." >&2
+  exit 2
+fi
+export DIPPER_CLIENT_DIR=$dir
+# stack/client.sh checks the folder and reads its settings, without printing any secret.
+data_dir=$("$root/stack/client.sh" printenv DIPPER_DATA_DIR)
+
+
+export ANALYTICS_PROJECT
+ANALYTICS_PROJECT=analytics-$(tr '[:upper:]' '[:lower:]' <<<"$name" | tr -c 'a-z0-9_\n-' -)
+
+check_runs() {
+  local containers server address query runs jobs
+  containers=$(docker ps -q --filter "label=com.docker.compose.project=$ANALYTICS_PROJECT")
+  [[ -n $containers ]] || return 0
+  query='{"query":"{ runsOrError(filter: {statuses: [QUEUED, NOT_STARTED, STARTING, STARTED, CANCELING]}) { ... on Runs { results { jobName } } } }"}'
+  server=$(docker ps -q --filter "label=com.docker.compose.project=$ANALYTICS_PROJECT" --filter label=com.docker.compose.service=webserver)
+  if [[ ! $server =~ ^[[:alnum:]]+$ ]] || ! address=$(docker port "$server" 3000/tcp) ||
+    [[ ! $address =~ ^127\.0\.0\.1:[0-9]+$ ]] || ! runs=$(curl --fail --silent --show-error --max-time 10 \
+    --header 'Content-Type: application/json' --data "$query" "http://$address/graphql") ||
+    ! jq -se 'length == 1 and (.[0] | .errors == null and (.data.runsOrError.results | type == "array"))' <<<"$runs" >/dev/null; then
+    echo "Cannot verify whether Dagster has active runs; not restarting." >&2
+    exit 1
+  fi
+  if ! jq -e '.data.runsOrError.results == []' <<<"$runs" >/dev/null; then
+    jobs=$(jq -r '[.data.runsOrError.results[].jobName] | join(", ")' <<<"$runs")
+    echo "Runs are queued or running ($jobs); wait or cancel them before restarting." >&2
+    exit 1
+  fi
+}
+check_runs
+
+# Run the same release in Dagster services, queued run containers and Dipper. The
+# release images carry the source commit; VERSION alone can also match unreleased main.
+version=$(sed -n 's/^TOOLKIT_VERSION=//p' "$dir/toolkit.env")
+if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Expected TOOLKIT_VERSION=MAJOR.MINOR.PATCH in $dir/toolkit.env" >&2
+  exit 2
+fi
+revision=
+for service in ingestion control-plane transformations; do
+  image=analytics-$service:$version
+  rev=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
+  if [[ ! $rev =~ ^[0-9a-f]{40}$ || $rev != "${revision:-$rev}" ]]; then
+    echo "Missing or inconsistent release revision on $image." >&2
+    exit 2
+  fi
+  revision=$rev
+done
+if [[ $(git -C "$pipelines" show "$revision:VERSION") != "$version" ]]; then
+  echo "The release commit does not match toolkit $version." >&2
+  exit 2
+fi
+warehouse=$(sed -n "s/^warehouse:[[:space:]]*[\"']\{0,1\}\\([a-z]*\\).*/\\1/p" "$dir/client.yaml")
+case $warehouse in ducklake|snowflake) ;; *) echo 'Unknown warehouse in client.yaml.' >&2; exit 2 ;; esac
+# Keep pinned Compose bind mounts and the contract available after this command exits.
+release=$data_dir/toolkit/$revision
+if [[ ! -d $release ]]; then
+  mkdir -p "$data_dir/toolkit"
+  stage=$(mktemp -d "$data_dir/toolkit/export.XXXXXXXX")
+  trap 'rm -rf "$stage"' EXIT
+  git -C "$pipelines" archive "$revision" contract.json deploy/compose scripts/run_context.py | tar -x -C "$stage"
+  mv "$stage" "$release"
+  trap - EXIT
+fi
+export DIPPER_PIPELINES_CONTRACT=$release/contract.json
+# toolkit.get reads the notes of releases newer than the pin from the checkout as it is now.
+DIPPER_PIPELINES_CHANGELOG=$(cd "$pipelines" && pwd)/CHANGELOG.md
+export DIPPER_PIPELINES_CHANGELOG
+export TOOLKIT_VERSION=$version TOOLKIT_REVISION=$revision CLIENT_DIR=$dir CLIENT_REPO_HOST_DIR=$dir
+export ANALYTICS_ENVIRONMENT=development INGESTION_IMAGE=analytics-ingestion:$version
+client_compose=(docker compose --env-file "$dir/toolkit.env" -f "$dir/compose.yaml")
+TRANSFORMATIONS_IMAGE=$("${client_compose[@]}" config --images transformations-check)
+export TRANSFORMATIONS_IMAGE
+"${client_compose[@]}" build transformations-check
+
+# Only stop a listener that this command started for this client. Include the start
+# time so that an old record cannot identify a process that reused the same PID.
+owner=$data_dir/web.listener
+command -v lsof >/dev/null
+listener() { lsof -nP -ti "tcp:$web_port" -sTCP:LISTEN; }
+identity() { ps -p "$1" -o pid=,lstart=; }
+descends_from_web() {
+  local pid=$1
+  while [[ $pid =~ ^[0-9]+$ && $pid -gt 1 ]]; do
+    [[ $pid != "$web" ]] || return 0
+    pid=$(ps -p "$pid" -o ppid= | tr -d ' ') || return 1
+  done
+  return 1
+}
+check_runs
+if pid=$(listener); then
+  if [[ ! $pid =~ ^[0-9]+$ || ! -s $owner ]] || ! current=$(identity "$pid") ||
+    [[ $current != "$(<"$owner")" ]]; then
+    echo "Another process owns port $web_port; stop it yourself before restarting." >&2
+    exit 1
+  fi
+  kill "$pid"
+  for _ in {1..20}; do
+    listener >/dev/null || break
+    sleep 0.5
+  done
+  if listener >/dev/null; then echo "Port $web_port is still busy." >&2; exit 1; fi
+fi
+
+check_runs
+echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
+(cd "$release" && python3 scripts/run_context.py --env-file "$env_file" --project-name "$ANALYTICS_PROJECT" \
+  -f deploy/compose/compose.yaml -f deploy/compose/host.yaml -f deploy/compose/development.yaml \
+  -f "deploy/compose/$warehouse.yaml" -f deploy/compose/release.yaml -- up --no-build \
+  --detach --wait --wait-timeout 240 --force-recreate)
+
+echo "Restarting Dipper's stack."
+(cd "$root" && pnpm stack)
+
+log=$data_dir/web.log
+mkdir -p "$data_dir"
+echo "Starting the web app with chat."
+# It holds none of this script's output open, so a caller reading that output stops waiting.
+set -m
+(cd "$root" && exec nohup pnpm web:chat --fixed-port) </dev/null >"$log" 2>&1 &
+web=$!
+set +m
+trap 'kill -TERM -- "-$web" 2>/dev/null || true' EXIT
+for _ in {1..120}; do
+  if ! kill -0 "$web" 2>/dev/null; then break; fi
+  if pid=$(listener) && descends_from_web "$pid" &&
+    curl --fail --silent --output /dev/null --max-time 2 "http://127.0.0.1:$web_port" &&
+    [[ $(listener) == "$pid" ]] && descends_from_web "$pid"; then
+    identity "$pid" >"$owner"
+    trap - EXIT
+    echo "Dipper for $name is at http://127.0.0.1:$web_port. Its log is $log."
+    exit 0
+  fi
+  sleep 1
+done
+echo "The web app didn't answer in 2 minutes. Its log is $log." >&2
+exit 1

@@ -1,0 +1,90 @@
+// @vitest-environment happy-dom
+// A series chart's draw-in (DESIGN.md, "Motion"): a line is uncovered from the left and bars grow
+// from the axis, once on a page, and not at all with reduced motion on.
+import { render, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { ChartData } from "../data/series.ts";
+import { DrawnProvider } from "./draw-in.tsx";
+import { SeriesChart } from "./series-chart.tsx";
+import { holdMotion } from "../../../test/client/components/held-motion.ts";
+import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
+import { sizeCharts } from "../../../test/client/components/sized-observer.ts";
+import { revenue } from "../../../test/client/components/columns.ts";
+
+beforeEach(() => {
+  sizeCharts();
+  holdMotion();
+});
+
+const data: ChartData = {
+  time: true,
+  series: [{ key: "s0", label: "Online", column: revenue, color: "var(--chart-1)" }],
+  rows: [1, 2, 3].map((day) => ({
+    date: new Date(2026, 1, day),
+    label: `Feb ${String(day)}, 2026`,
+    s0: day * 10,
+  })),
+};
+
+/** A size the chart wrote on a mark, in pixels, such as "0px" while it moves or "336" at rest. */
+const sizes = (marks: NodeListOf<Element>, side: "width" | "height"): number[] =>
+  [...marks].map((mark) => Number.parseFloat(mark.getAttribute(side) ?? ""));
+
+/** The widths of what covers the chart's marks. A cover of no width hides them all. */
+const covers = (container: HTMLElement): number[] =>
+  sizes(container.querySelectorAll("clipPath rect"), "width");
+
+/** The heights of the chart's bars. */
+const bars = (container: HTMLElement): number[] =>
+  sizes(container.querySelectorAll('rect[fill="var(--chart-1)"]'), "height");
+
+/** The chart's line, once the chart has its size. */
+async function line(container: HTMLElement): Promise<void> {
+  await waitFor(() => {
+    expect(container.querySelector('path[stroke="var(--chart-1)"]')).not.toBeNull();
+  });
+}
+
+async function drawnBars(container: HTMLElement): Promise<number[]> {
+  await waitFor(() => {
+    expect(bars(container)).toHaveLength(3);
+  });
+  return bars(container);
+}
+
+describe("a series chart's draw-in", () => {
+  it("uncovers a line from the left", async () => {
+    const { container } = render(<SeriesChart kind="line" data={data} />);
+    await line(container);
+    expect(covers(container)).toContain(0);
+  });
+
+  it("grows bars from the axis", async () => {
+    const { container } = render(<SeriesChart kind="bar" data={data} />);
+    expect(await drawnBars(container)).toEqual([0, 0, 0]);
+  });
+
+  it("draws a line and bars whole with reduced motion on", async () => {
+    reduceMotion();
+    const { container, rerender } = render(<SeriesChart kind="line" data={data} />);
+    await line(container);
+    expect(covers(container)).not.toContain(0);
+    rerender(<SeriesChart kind="bar" data={data} />);
+    for (const height of await drawnBars(container)) {
+      expect(height).toBeGreaterThan(0);
+    }
+  });
+
+  it("draws bars whole when the chart comes back, as after its dataset loads again", async () => {
+    const page = (chart: ReactNode): ReactNode => <DrawnProvider>{chart}</DrawnProvider>;
+    const chart = <SeriesChart id="by_day" kind="bar" data={data} />;
+    const { container, rerender } = render(page(chart));
+    expect(await drawnBars(container)).toEqual([0, 0, 0]);
+    rerender(page(null));
+    rerender(page(chart));
+    for (const height of await drawnBars(container)) {
+      expect(height).toBeGreaterThan(0);
+    }
+  });
+});

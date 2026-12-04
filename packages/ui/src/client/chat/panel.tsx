@@ -1,0 +1,588 @@
+// The chat panel (concept/chat.md): docked on the right, so the app narrows instead of being
+// covered, with its width set by dragging its edge. Expand turns it into a full-page view of the
+// same conversation. The look is prototypes/look-and-feel/src/chat/ChatPanel.tsx.
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { ArrowRightIcon } from "lucide-react";
+import { cn } from "../../vendor/shadcn/utils.ts";
+import { Pond } from "../brand/pond.tsx";
+import { useChatChord } from "../shell/go-hint.tsx";
+import { Kbd } from "../shell/kbd.tsx";
+import { chatKeys } from "../shell/keys.ts";
+import { AnsweredQuestions } from "./answered.tsx";
+import { AnswerCard } from "./answer-card.tsx";
+import type { ChatApi } from "./chat-api.ts";
+import type { DraftPreview } from "@dipper/core/browser";
+import { CubePreviewCard } from "./cube-preview.tsx";
+import { KeyFormCard } from "./key-form.tsx";
+import { PlanCard } from "./plan.tsx";
+import { MetricPreviewCard } from "./metric-preview.tsx";
+import { SegmentPreviewCard } from "./segment-preview.tsx";
+import { AskBox, type About } from "./ask-box.tsx";
+import { AnswerFeedback } from "./feedback.tsx";
+import { useExpand, useStillPage } from "./expand.ts";
+import { ChatHeader } from "./header.tsx";
+import { PendingFollowUpList } from "./pending-follow-up.tsx";
+import { ActiveRoutineHeader } from "./routine-header.tsx";
+import type { TranscriptEntry } from "./routine-runs.ts";
+import { DateDivider, RoutineTranscriptBlocks } from "./routine-transcript.tsx";
+import {
+  AgentAnswer,
+  AgentScreenshot,
+  ActivityLine,
+  DipperLine,
+  PersonBubble,
+  ProblemLine,
+  ProgressLine,
+} from "./messages.tsx";
+import { QueriesProvider } from "./number-tag.tsx";
+import { queriesOf } from "./numbers.ts";
+import { QuestionsForm } from "./questions.tsx";
+import { historyRows, keyedRows, ratedRows, replyPlaces, rowsOf, type Row } from "./rows.ts";
+import type { ChatController } from "./use-chat.ts";
+import { WaitingLine } from "./waiting.tsx";
+import { useDocks, WidthHandle, useWidth } from "./width.tsx";
+import { starterLabel } from "./skills.ts";
+
+const STOPPED =
+  "The agent stopped after many steps without an answer. Ask again, or narrow the question.";
+
+interface EmptyProps {
+  /** Questions to press instead of typing (concept/chat.md#starters), picked by a roll. */
+  readonly starters: Starters;
+  readonly onPick: (starter: string) => void;
+}
+
+/** A new conversation: the bird at its pond, one warm line, and a few starters. */
+function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
+  // One roll for each empty chat, so the names stay put while it is open and change with the next.
+  const [roll] = useState(Math.random);
+  const starters = startersFor(roll);
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 pb-6 text-center">
+      <Pond />
+      <div className="flex flex-col gap-1">
+        <p className="text-[18px] font-semibold tracking-tight">What should we dig into?</p>
+        <p className="text-[13.5px] text-fg-2">
+          Ask about your brand’s data, or find an app.
+          {starters.length === 0 ? null : " Choose a starter to send it."}
+        </p>
+      </div>
+      {starters.length === 0 ? null : (
+        <div
+          role="group"
+          aria-label="Send a starter"
+          className="flex w-full max-w-sm flex-col gap-1.5"
+        >
+          {starters.map((starter) => (
+            <button
+              key={starter}
+              type="button"
+              onClick={() => {
+                onPick(starter);
+              }}
+              className="group/starter flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-foreground focus-visible:text-foreground"
+              title={starterLabel(starter)}
+            >
+              <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
+                {starterLabel(starter)}
+              </span>
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-water-deep opacity-0 group-hover/starter:opacity-100 group-focus-visible/starter:opacity-100"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type CardApi = Pick<ChatApi, "getRun" | "loadHistory" | "setSourceKey">;
+
+interface RowViewProps {
+  readonly api: CardApi;
+  readonly row: Row;
+  readonly newest: boolean;
+  /** An answer's place among the answers of the newest reply. */
+  readonly place?: number | undefined;
+  /** Takes back a message the agent hasn't read yet, by the ID it was sent with. */
+  readonly onWithdraw: (requestId: string) => void;
+  /** Reads the conversation again once the runs Dipper waits on have ended. */
+  readonly onRunsEnded: () => void;
+}
+
+/** A new metric's or a new segment's preview. Only a segment's says which rows it matched. */
+function DraftPreviewCard({ preview }: { readonly preview: DraftPreview }): ReactNode {
+  return "matched" in preview ? (
+    <SegmentPreviewCard preview={preview} />
+  ) : (
+    <MetricPreviewCard preview={preview} />
+  );
+}
+
+/** A card a command's result drew: a draft's preview, or a source's key form. */
+type CardRow = Extract<Row, { kind: "preview" | "cube" | "keyForm" | "plan" }>;
+
+const isCard = (row: Row): row is CardRow =>
+  row.kind === "preview" || row.kind === "cube" || row.kind === "keyForm" || row.kind === "plan";
+
+function CardView({ row, api }: { readonly row: CardRow; readonly api: CardApi }): ReactNode {
+  switch (row.kind) {
+    case "preview":
+      return <DraftPreviewCard preview={row.preview} />;
+    case "cube":
+      return <CubePreviewCard preview={row.preview} />;
+    case "keyForm":
+      return <KeyFormCard form={row.form} setKey={api.setSourceKey} />;
+    case "plan":
+      return <PlanCard plan={row.plan} getRun={api.getRun} />;
+  }
+}
+
+type PersonRow = Extract<Row, { kind: "person" }>;
+
+/** The person's message, which they can take back while the agent hasn't read it. */
+function PersonRowView({
+  row,
+  onWithdraw,
+}: {
+  readonly row: PersonRow;
+  readonly onWithdraw: (requestId: string) => void;
+}): ReactNode {
+  const { waiting } = row;
+  return (
+    <PersonBubble
+      images={row.images}
+      files={row.files}
+      bar={row.bar}
+      node={row.node}
+      onRemove={
+        waiting === undefined
+          ? undefined
+          : () => {
+              onWithdraw(waiting);
+            }
+      }
+    >
+      {row.text}
+    </PersonBubble>
+  );
+}
+
+/** A line of Dipper's own: what the agent is doing, Dipper's news, or the runs it waits on. */
+type LineRow = Extract<Row, { kind: "progress" | "dipper" | "waiting" }>;
+
+const isLine = (row: Row): row is LineRow =>
+  row.kind === "progress" || row.kind === "dipper" || row.kind === "waiting";
+
+function LineView({
+  row,
+  api,
+  onRunsEnded,
+}: Pick<RowViewProps, "api" | "onRunsEnded"> & { readonly row: LineRow }): ReactNode {
+  switch (row.kind) {
+    case "progress":
+      return <ProgressLine text={row.text} />;
+    case "dipper":
+      return <DipperLine text={row.text} />;
+    case "waiting":
+      // Last in the chat, it takes the newest answer's bird.
+      return <WaitingLine runs={row.runs} api={api} onEnded={onRunsEnded} />;
+  }
+}
+
+function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewProps): ReactNode {
+  if (isCard(row)) {
+    return <CardView row={row} api={api} />;
+  }
+  if (isLine(row)) {
+    return <LineView row={row} api={api} onRunsEnded={onRunsEnded} />;
+  }
+  switch (row.kind) {
+    case "shown":
+      return <AnswerCard answer={row.answer} callId={row.callId} />;
+    case "screenshot":
+      return <AgentScreenshot src={row.src} />;
+    case "person":
+      return <PersonRowView row={row} onWithdraw={onWithdraw} />;
+    case "answer":
+      return (
+        <AgentAnswer text={row.text} streaming={row.streaming} newest={newest} place={place} />
+      );
+    case "steps":
+      return <ActivityLine steps={row.steps} analyses={row.analyses} scripts={row.scripts} />;
+    case "answers":
+      return <AnsweredQuestions sets={row.sets} />;
+    case "divider":
+      return <DateDivider label={row.text} />;
+  }
+}
+
+/** Follow a growing reply until the person scrolls away from the bottom. */
+function useFollowReply(view: ChatController["view"]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const follows = useRef(true);
+  const { conversation } = view;
+  useLayoutEffect(() => {
+    follows.current = true;
+  }, [conversation]);
+  useLayoutEffect(() => {
+    if (follows.current && ref.current !== null) {
+      ref.current.scrollTo({ top: ref.current.scrollHeight });
+    }
+  }, [view]);
+  const onScroll = ({ currentTarget }: { currentTarget: HTMLDivElement }): void => {
+    const { scrollHeight, clientHeight, scrollTop } = currentTarget;
+    // scrollTop can be fractional even when the other measurements are rounded.
+    follows.current = scrollHeight - clientHeight - scrollTop <= 2;
+  };
+  return { ref, onScroll };
+}
+
+interface TranscriptProps {
+  readonly api: CardApi;
+  readonly chat: ChatController;
+  readonly rows: Row[];
+}
+
+const settingDisabled = (chat: ChatController): boolean =>
+  chat.thinking?.disabled === true || chat.fast?.disabled === true;
+
+interface EntryRenderProps {
+  readonly api: CardApi;
+  readonly chat: ChatController;
+  readonly entry: TranscriptEntry;
+  readonly newest: boolean;
+  readonly revealOnHover: boolean;
+  readonly answer: number | undefined;
+  readonly place: number | undefined;
+}
+
+function EntryRow({
+  api,
+  chat,
+  entry,
+  newest,
+  revealOnHover,
+  answer,
+  place,
+}: EntryRenderProps): ReactNode {
+  const { row } = entry;
+  return (
+    <>
+      <RowView
+        row={row}
+        api={api}
+        newest={newest}
+        place={place}
+        onWithdraw={chat.withdraw}
+        onRunsEnded={chat.readAgain}
+      />
+      {answer === undefined || row.kind !== "answer" ? null : (
+        <AnswerFeedback
+          answer={answer}
+          text={row.text}
+          besideBird={newest}
+          revealOnHover={revealOnHover}
+        />
+      )}
+    </>
+  );
+}
+
+function Transcript({ api, chat, rows }: TranscriptProps) {
+  const { view, current } = chat;
+  const scroll = useFollowReply(view);
+  const rated = ratedRows(rows, view.running);
+  const latest = [...rated.keys()].at(-1);
+  const places = replyPlaces(rows);
+  const entries = useMemo(
+    () => keyedRows(rows, current).map((item, index) => ({ ...item, index })),
+    [rows, current],
+  );
+  const renderEntry = (entry: TranscriptEntry, quiet: boolean): ReactNode => (
+    <EntryRow
+      entry={entry}
+      api={api}
+      chat={chat}
+      newest={!quiet && entry.index === rows.length - 1}
+      revealOnHover={quiet || entry.index !== latest}
+      answer={rated.get(entry.index)}
+      place={places.get(entry.index)}
+    />
+  );
+  return (
+    // relative keeps hidden screen-reader text inside the scroller, so it can't stretch the page.
+    // It scrolls up and down only: anything wider scrolls sideways in its own card. At either end,
+    // a scroll stops here instead of moving the page.
+    <div
+      {...scroll}
+      className="relative flex flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
+    >
+      <RoutineTranscriptBlocks conversation={current} entries={entries} renderEntry={renderEntry} />
+      {view.retrying === undefined ? null : (
+        <ProgressLine text="The AI model is busy. Trying again…" />
+      )}
+      {view.questions.map((open) => (
+        <QuestionsForm
+          key={open.id}
+          open={open}
+          onAnswer={async (answers) => chat.answer(open.id, answers)}
+        />
+      ))}
+      {view.problem === undefined || view.problem === "" ? null : (
+        <ProblemLine
+          message={view.problem}
+          // While the agent works, only a message that waited for it can be sent again.
+          onRetry={
+            (view.running && view.unsent === undefined) || settingDisabled(chat)
+              ? undefined
+              : chat.retry
+          }
+        />
+      )}
+      {view.stopped === "turn_limit" ? <ProblemLine message={STOPPED} /> : null}
+    </div>
+  );
+}
+
+interface ComposerProps {
+  readonly chat: ChatController;
+  readonly empty: boolean;
+  readonly about: About | undefined;
+  readonly expanded: boolean;
+  readonly fresh: number;
+  readonly now?: Date | undefined;
+  /** Escape in the ask box with no menu open over it. */
+  readonly onEscape: () => void;
+}
+
+function composerPlaceholder(running: boolean, empty: boolean, hasRoutine: boolean): string {
+  if (running) {
+    return "Add to your question…";
+  }
+  if (empty) {
+    return "Ask a question…";
+  }
+  return hasRoutine ? "Steer this routine…" : "Ask a follow-up…";
+}
+
+function Composer({ chat, empty, about, expanded, fresh, now, onEscape }: ComposerProps) {
+  const { running, history, sent, waiting, starting } = chat.view;
+  const chord = useChatChord();
+  const { routines } = chat;
+  // The person's questions so far, whose tags say what they chose each word to mean.
+  const said = useMemo(
+    () => [
+      ...history.flatMap((item) => (item.type === "person" ? [item.text] : [])),
+      ...(sent === undefined ? [] : [sent.message.text]),
+      ...waiting.map(({ message }) => message.text),
+    ],
+    [history, sent, waiting],
+  );
+  const placeholder = composerPlaceholder(running, empty, routines?.current !== undefined);
+  return (
+    <div className="min-w-0 shrink-0 px-4 pt-1 pb-5">
+      {routines === undefined ? null : (
+        <PendingFollowUpList
+          followUps={routines.pendingFollowUps}
+          busy={routines.busy}
+          error={routines.current === undefined ? routines.error : undefined}
+          now={now}
+          onCancel={routines.remove}
+        />
+      )}
+      <AskBox
+        placeholder={placeholder}
+        onSend={chat.send}
+        onNew={chat.startNew}
+        blocked={starting === true || settingDisabled(chat)}
+        said={said}
+        about={about}
+        // The panel is there to type in: opening, expanding, or docking it readies the box, and
+        // so does each ask for a new conversation.
+        focusOn={chord ? undefined : `${expanded ? "expanded" : "docked"} ${String(fresh)}`}
+        onEscape={onEscape}
+        thinking={chat.thinking}
+        {...(running ? { onStop: chat.stop } : {})}
+      />
+      <p className="mt-2 flex items-center justify-center gap-1.5 text-[12.5px] text-fg-3">
+        {starting === true ? (
+          "Sending your first message…"
+        ) : (
+          <>
+            <Kbd>{chatKeys()}</Kbd> opens and closes this panel
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+interface ChatPanelProps {
+  readonly copyId?: boolean;
+  readonly api: CardApi;
+  readonly chat: ChatController;
+  readonly onClose: () => void;
+  /** A component or bar to put in the ask box, to ask about it. */
+  readonly about?: About | undefined;
+  /** What an empty chat offers to ask. None lists nothing. */
+  readonly starters?: Starters;
+  /**
+   * Escape in the docked panel, which leaves it open and hands the keyboard to the page. In the
+   * expanded panel, which covers the page, Escape gives the keyboard to the panel itself.
+   */
+  readonly onLeave?: (() => void) | undefined;
+  /** Counts the asks for a new conversation, each of which readies the ask box. */
+  readonly fresh?: number;
+  /** Reference time for relative routine timestamps; stories and tests pin it. */
+  readonly now?: Date | undefined;
+}
+
+/**
+ * Whether Escape is the panel's own to act on. A menu, a dialog, or a drag of the panel's edge
+ * that ended on it has already taken it (defaultPrevented), as the ask box takes each of its own
+ * and leaves through onEscape. One that confirms an IME word isn't an Escape at all.
+ */
+function leaves(event: KeyboardEvent<HTMLElement>): boolean {
+  return event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing;
+}
+
+/** Takes the keyboard out of the ask box on Escape: `leave` for the box's own, and the panel's key. */
+function useLeave(
+  panel: RefObject<HTMLElement | null>,
+  expanded: boolean,
+  onLeave: (() => void) | undefined,
+) {
+  const leave = (): void => {
+    // Expanded, the panel covers the page, so the keyboard stays in the panel.
+    if (expanded) {
+      panel.current?.focus({ preventScroll: true });
+    } else {
+      onLeave?.();
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (leaves(event) && (expanded || onLeave !== undefined)) {
+      event.preventDefault();
+      leave();
+    }
+  };
+  return { leave, onKeyDown };
+}
+
+/** The starters for a roll from 0 up to 1, which picks the names in them. */
+export type Starters = (roll: number) => readonly string[];
+
+const NO_STARTERS: Starters = () => [];
+
+/**
+ * Whether the panel fills the page, and the way to change that. A window too narrow to dock in
+ * shows the chat as a full page, with no way to dock it.
+ */
+function useSize(
+  panel: RefObject<HTMLElement | null>,
+  conversation: string | undefined,
+): {
+  readonly expanded: boolean;
+  readonly onExpand: (() => void) | undefined;
+} {
+  const { expanded, toggle } = useExpand(panel, conversation);
+  const room = useDocks();
+  const full = expanded || !room;
+  useStillPage(full);
+  return { expanded: full, onExpand: room ? toggle : undefined };
+}
+
+/** The conversation's column. As a full page, two thirds of the window, and never under 48rem. */
+const column = (expanded: boolean): string =>
+  cn(
+    "flex min-h-0 min-w-0 flex-1 flex-col",
+    expanded && "mx-auto w-full max-w-[max(48rem,66.667%)]",
+  );
+
+const panelClass = (expanded: boolean): string =>
+  cn(
+    "flex shrink-0 flex-col border-l bg-background outline-none",
+    expanded
+      ? "fixed inset-x-0 top-(--chrome) bottom-0 z-20"
+      : "sticky top-(--chrome) h-[calc(100dvh-var(--chrome))] shadow-panel",
+  );
+
+function useTranscript(view: ChatController["view"]) {
+  const { history, live, conversation } = view;
+  const stored = useMemo(() => historyRows(history, conversation ?? ""), [history, conversation]);
+  const rows = useMemo(() => rowsOf(view, stored), [view, stored]);
+  const queries = useMemo(() => queriesOf({ history, live }), [history, live]);
+  const empty = rows.length === 0 && view.questions.length === 0 && view.problem === undefined;
+  return { rows, queries, empty };
+}
+
+export function ChatPanel({
+  api,
+  chat,
+  onClose,
+  about,
+  starters = NO_STARTERS,
+  onLeave,
+  fresh = 0,
+  copyId = false,
+  now,
+}: ChatPanelProps): ReactNode {
+  const panel = useRef<HTMLElement>(null);
+  const { expanded, onExpand } = useSize(panel, chat.current);
+  const { width, handle } = useWidth(panel);
+  const { rows, empty, queries } = useTranscript(chat.view);
+  const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);
+  const sendStarter = (text: string): void => {
+    chat.send({ text });
+  };
+  return (
+    <aside
+      ref={panel}
+      aria-label="Ask Dipper"
+      style={expanded ? undefined : { width }}
+      // Takes the keyboard out of the ask box, so letters are G keys again.
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      className={panelClass(expanded)}
+    >
+      {expanded ? null : <WidthHandle {...handle} />}
+      <ChatHeader
+        copyId={copyId}
+        chat={chat}
+        expanded={expanded}
+        onExpand={onExpand}
+        onClose={onClose}
+      />
+      <ActiveRoutineHeader routines={chat.routines} running={chat.view.running} now={now} />
+      <div className={column(expanded)}>
+        {empty ? (
+          <Empty starters={starters} onPick={sendStarter} />
+        ) : (
+          <QueriesProvider value={queries}>
+            <Transcript api={api} chat={chat} rows={rows} />
+          </QueriesProvider>
+        )}
+        <Composer
+          chat={chat}
+          empty={empty}
+          about={about}
+          expanded={expanded}
+          fresh={fresh}
+          now={now}
+          onEscape={leave}
+        />
+      </div>
+    </aside>
+  );
+}

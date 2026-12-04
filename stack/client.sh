@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Runs a command with the settings of the local stack (compose.yaml) for one client folder:
+# `pnpm stack`, `pnpm dipper`, `pnpm web`, `pnpm agent:ask`, and `pnpm tunnel` all go through it.
+# DIPPER_CLIENT_DIR names the folder, laid out as in concept/hosting.md#repos and its own git repo,
+# which is used in place. Unset, the client is Acme: its repo in ~/.dipper/acme/repo, made by
+# `pnpm stack` from fixtures/client, with today's local-only Cube secret.
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
+  if ! dir=$(cd "$DIPPER_CLIENT_DIR" 2>/dev/null && pwd); then
+    echo "DIPPER_CLIENT_DIR names $DIPPER_CLIENT_DIR, which is not a folder." >&2
+    exit 2
+  fi
+  if [[ ! -f $dir/cube.js || ! -d $dir/model ]]; then
+    echo "$dir needs a cube.js and a model/ folder for Cube (concept/hosting.md#repos)." >&2
+    exit 2
+  fi
+  if ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+    echo "$dir must be a git repo, where Dipper commits changes." >&2
+    exit 2
+  fi
+  export DIPPER_CLIENT_DIR=$dir
+fi
+
+# The settings in the client's .env and this repo's .env, which nothing below replaces.
+# shellcheck source=stack/env.sh
+source "$root/stack/env.sh"
+
+if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
+  # Cube and Dipper share one secret, so the client's .env may set CUBEJS_API_SECRET alone.
+  if [[ -z ${DIPPER_CUBE_SECRET:-${CUBEJS_API_SECRET:-}} ]]; then
+    echo "Set CUBEJS_API_SECRET in $DIPPER_CLIENT_DIR/.env. .env.example shows how." >&2
+    exit 2
+  fi
+  # Each client's stack runs beside Acme's and every other's, on Acme's ports plus its offset.
+  if [[ ! ${DIPPER_PORT_OFFSET:-} =~ ^[1-9][0-9]?$ ]]; then
+    echo "Set DIPPER_PORT_OFFSET in $DIPPER_CLIENT_DIR/.env to a number from 1 to 99 that no other client uses." >&2
+    exit 2
+  fi
+  name=$(basename "$DIPPER_CLIENT_DIR" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' -)
+  export COMPOSE_PROJECT_NAME=dipper-$name
+  export DIPPER_REPO=$DIPPER_CLIENT_DIR
+  # Each client's drafts and conversations stay apart from every other's.
+  export DIPPER_DATA_DIR=${DIPPER_DATA_DIR:-$HOME/.dipper/clients/$(basename "$DIPPER_CLIENT_DIR")}
+  export DIPPER_CUBE_SECRET=${DIPPER_CUBE_SECRET:-$CUBEJS_API_SECRET}
+  export COMPOSE_FILE=$root/compose.yaml
+  # A lake that another stack loads, such as Pipelines' with DuckLake: its data files' volume and
+  # the network its catalog answers on (stack/lake.compose.yaml).
+  if [[ -n ${DIPPER_LAKE_VOLUME:-}${DIPPER_LAKE_NETWORK:-} ]]; then
+    if [[ -z ${DIPPER_LAKE_VOLUME:-} || -z ${DIPPER_LAKE_NETWORK:-} ]]; then
+      echo "Set both DIPPER_LAKE_VOLUME and DIPPER_LAKE_NETWORK in $DIPPER_CLIENT_DIR/.env, or neither." >&2
+      exit 2
+    fi
+    export COMPOSE_FILE=$COMPOSE_FILE:$root/stack/lake.compose.yaml
+  fi
+  offset=$DIPPER_PORT_OFFSET
+else
+  export COMPOSE_PROJECT_NAME=dipper
+  export DIPPER_REPO=$HOME/.dipper/acme/repo DIPPER_DATA_DIR=$HOME/.dipper/acme
+  export DIPPER_CUBE_SECRET=local-dev-only
+  # Acme's warehouse settings and lake (stack/acme.compose.yaml).
+  export COMPOSE_FILE=$root/compose.yaml:$root/stack/acme.compose.yaml
+  # What warehouse.get says of Acme's lake, as stack/acme.compose.yaml sets it for Cube.
+  export CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake
+  offset=0
+fi
+# The ports compose.yaml publishes the stack on, and the addresses Dipper reaches it at.
+export DIPPER_CUBE_PORT=$((4000 + offset)) DIPPER_POSTGRES_PORT=$((5432 + offset))
+export DIPPER_PROXY_PORT=$((4750 + offset))
+export DIPPER_CUBE_URL=http://localhost:$DIPPER_CUBE_PORT/cubejs-api/v1
+export DIPPER_OUTBOUND_PROXY_URL=http://127.0.0.1:$DIPPER_PROXY_PORT
+# Every client's code runs and statistics start from the same image, which stack/up.sh builds.
+export DIPPER_SANDBOX_IMAGE=${DIPPER_SANDBOX_IMAGE:-dipper-sandbox:local}
+# Local Docker has no gVisor runtime by default; opt in unless a runtime is configured.
+if [[ -z ${DIPPER_SANDBOX_RUNTIME:-} ]]; then
+  export DIPPER_SANDBOX_ALLOW_NO_RUNTIME=${DIPPER_SANDBOX_ALLOW_NO_RUNTIME:-1}
+fi
+if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
+  # A client's own Postgres keeps its sign-ins, usage, and pins. Acme's URL is in this repo's .env.
+  export DIPPER_AUTH_DATABASE_URL=postgres://dipper:local-dev-only@127.0.0.1:$DIPPER_POSTGRES_PORT/dipper
+fi
+
+exec "$@"

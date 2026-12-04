@@ -1,0 +1,226 @@
+// The alert commands (concept/alerts.md): each person makes and runs their own alerts, and admins
+// see, pause, and remove everyone's without reading their results. Nothing here runs on a
+// schedule: a check runs when its owner asks.
+import { randomUUID } from "node:crypto";
+import Type, { type Static } from "typebox";
+import { runCheck } from "../alerts/check.ts";
+import { nextRun, parseCron } from "../schedule/cron.ts";
+import {
+  AlertSettings,
+  AlertView,
+  MAX_ACTIVE,
+  RemovedAlert,
+  type Alert,
+} from "../alerts/schema.ts";
+import { scheduleInWords } from "../schedule/words.ts";
+import type { AlertStore, StoredAlert } from "../alerts/store.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { kept } from "../kept.ts";
+import { personOf } from "./person.ts";
+
+export const alertsOf = (context: Context): AlertStore => kept(context.alerts, "Alerts are");
+
+const Settings = Type.Object(AlertSettings, { additionalProperties: false });
+type AlertChanges = Static<typeof Settings>;
+
+const OneAlert = Type.Object({ id: Type.String() }, { additionalProperties: false });
+
+/**
+ * The alert, for its owner or an admin. Anyone else gets the answer for an alert that doesn't
+ * exist, so an id can't be tried to learn who has alerts.
+ */
+async function found(context: Context, id: string): Promise<Alert> {
+  const alert = await alertsOf(context).get(id);
+  if (alert === undefined || !(alert.owner === personOf(context) || context.person.admin)) {
+    throw new CommandError("not_found", `There is no alert ${id}.`);
+  }
+  return alert;
+}
+
+/** The alert, for its owner only: its settings and results are theirs. */
+export async function owned(context: Context, id: string, doing: string): Promise<Alert> {
+  const alert = await found(context, id);
+  if (alert.owner !== personOf(context)) {
+    throw new CommandError("forbidden", `Only an alert's owner can ${doing}.`);
+  }
+  return alert;
+}
+
+/** Refuses one more active alert for a person who has the most allowed. */
+async function checkRoom(context: Context): Promise<void> {
+  const mine = await alertsOf(context).list(personOf(context));
+  if (mine.filter(({ state }) => state === "active").length >= MAX_ACTIVE) {
+    throw new CommandError(
+      "invalid_input",
+      `You have ${String(MAX_ACTIVE)} active alerts, the most a person can have. Pause or remove one first.`,
+    );
+  }
+}
+
+/** The alert as a person reads it: with its schedule in words, and when it next runs. */
+function viewOf(context: Context, alert: Alert): AlertView {
+  const settings = { timezone: context.timezone, quiet: context.alertSettings?.quiet };
+  let next: Date | undefined;
+  if (alert.state === "active") {
+    try {
+      next = nextRun(parseCron(alert.schedule), settings, context.now());
+    } catch (error) {
+      // An alert kept with a schedule Dipper can't read has no next run, and the scheduler pauses it.
+      if (!(error instanceof CommandError)) {
+        throw error;
+      }
+    }
+  }
+  return {
+    ...alert,
+    scheduleInWords: scheduleInWords(alert.schedule),
+    nextRunAt: next?.toISOString() ?? null,
+  };
+}
+
+async function write(context: Context, alert: StoredAlert): Promise<AlertView> {
+  const store = alertsOf(context);
+  const written = { ...alert, updatedAt: context.now().toISOString() };
+  await store.update(written);
+  return viewOf(context, (await store.get(alert.id)) ?? { ...written, lastRun: null });
+}
+
+/** The alert with the settings a person gave, each trimmed as alert.create trims it. */
+function withChanges(alert: StoredAlert, changes: Partial<AlertChanges>): StoredAlert {
+  const changed = { ...alert, ...changes };
+  return { ...changed, name: changed.name.trim(), schedule: changed.schedule.trim() };
+}
+
+export const alertList = defineCommand({
+  name: "alert.list",
+  description:
+    "Lists your alerts, or everyone's for an admin, each with its state, schedule, and newest run.",
+  input: Type.Object(
+    {
+      everyone: Type.Optional(Type.Boolean({ description: "Every person's alerts. Admins only." })),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Array(AlertView),
+  effects: "read",
+  role: "viewer",
+  run: async ({ everyone = false }, context) => {
+    if (everyone && !context.person.admin) {
+      throw new CommandError("forbidden", "Only admins can list everyone's alerts.");
+    }
+    const alerts = await alertsOf(context).list(everyone ? undefined : personOf(context));
+    return { result: alerts.map((alert) => viewOf(context, alert)) };
+  },
+});
+
+export const alertGet = defineCommand({
+  name: "alert.get",
+  description: "Reads one of your alerts, or anyone's for an admin.",
+  input: OneAlert,
+  output: AlertView,
+  effects: "read",
+  role: "viewer",
+  run: async ({ id }, context) => ({ result: viewOf(context, await found(context, id)) }),
+});
+
+export const alertCreate = defineCommand({
+  name: "alert.create",
+  description:
+    "Makes an alert for you: a query, a check over its rows, and a schedule. The check runs once first, as you, and a check that fails is refused. Use alert.preview to see what a check finds before making it.",
+  input: Settings,
+  output: AlertView,
+  effects: "write",
+  role: "viewer",
+  run: async (input, context) => {
+    const store = alertsOf(context);
+    await checkRoom(context);
+    parseCron(input.schedule);
+    await runCheck(context, input);
+    const at = context.now().toISOString();
+    const alert: StoredAlert = {
+      id: randomUUID(),
+      owner: personOf(context),
+      name: input.name.trim(),
+      note: input.note ?? null,
+      query: input.query,
+      sql: input.sql,
+      schedule: input.schedule.trim(),
+      channel: "email",
+      options: input.options ?? {},
+      app: input.app ?? null,
+      state: "active",
+      pausedReason: null,
+      createdAt: at,
+      updatedAt: at,
+    };
+    await store.create(alert);
+    return { result: viewOf(context, { ...alert, lastRun: null }) };
+  },
+});
+
+export const alertUpdate = defineCommand({
+  name: "alert.update",
+  description:
+    "Changes one of your alerts. Only the settings given change. A new query or check runs once first, and one that fails is refused.",
+  input: Type.Object(
+    { id: Type.String(), ...Type.Partial(Type.Object(AlertSettings)).properties },
+    { additionalProperties: false },
+  ),
+  output: AlertView,
+  effects: "write",
+  role: "viewer",
+  run: async ({ id, ...changes }, context) => {
+    const { lastRun: _lastRun, ...alert } = await owned(context, id, "change it");
+    const changed = withChanges(alert, changes);
+    parseCron(changed.schedule);
+    if (changes.query !== undefined || changes.sql !== undefined) {
+      await runCheck(context, changed);
+    }
+    return { result: await write(context, changed) };
+  },
+});
+
+export const alertPause = defineCommand({
+  name: "alert.pause",
+  description:
+    "Pauses one of your alerts, or anyone's for an admin. It keeps its settings and runs, and its check stops running.",
+  input: OneAlert,
+  output: AlertView,
+  effects: "write",
+  role: "viewer",
+  run: async ({ id }, context) => {
+    const { lastRun: _lastRun, ...alert } = await found(context, id);
+    return { result: await write(context, { ...alert, state: "paused", pausedReason: null }) };
+  },
+});
+
+export const alertResume = defineCommand({
+  name: "alert.resume",
+  description: "Turns one of your paused or expired alerts back on.",
+  input: OneAlert,
+  output: AlertView,
+  effects: "write",
+  role: "viewer",
+  run: async ({ id }, context) => {
+    const { lastRun: _lastRun, ...alert } = await owned(context, id, "turn it back on");
+    if (alert.state !== "active") {
+      await checkRoom(context);
+    }
+    return { result: await write(context, { ...alert, state: "active", pausedReason: null }) };
+  },
+});
+
+export const alertRemove = defineCommand({
+  name: "alert.remove",
+  description: "Removes one of your alerts, or anyone's for an admin, with its runs.",
+  input: OneAlert,
+  output: RemovedAlert,
+  effects: "write",
+  role: "viewer",
+  run: async ({ id }, context) => {
+    await found(context, id);
+    await alertsOf(context).remove(id);
+    return { result: { id } };
+  },
+});

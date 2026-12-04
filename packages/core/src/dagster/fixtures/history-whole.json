@@ -1,0 +1,27 @@
+{
+  "data": {
+    "assetNodes": [
+      {
+        "assetKey": {
+          "path": ["raw", "whole", "rows"]
+        },
+        "partitionDefinition": null,
+        "backfillPolicy": null,
+        "assetPartitionStatuses": {
+          "__typename": "DefaultPartitionStatuses"
+        }
+      }
+    ],
+    "pipelineOrError": {
+      "__typename": "Pipeline",
+      "partitionKeysOrError": {
+        "__typename": "PartitionKeys",
+        "partitionKeys": []
+      }
+    },
+    "partitionSetOrError": {
+      "__typename": "PartitionSetNotFoundError",
+      "message": "Partition set whole_load_partition_set could not be found."
+    }
+  }
+}

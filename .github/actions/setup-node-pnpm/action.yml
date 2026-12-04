@@ -1,0 +1,30 @@
+name: Set up Node and cached pnpm
+description: Installs Node 24, activates pinned pnpm, restores the pnpm store cache, and optionally installs dependencies.
+inputs:
+  install:
+    description: Whether to run `pnpm install --frozen-lockfile --ignore-scripts`
+    required: false
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7.1.0
+      with:
+        node-version: 24
+    - id: pnpm-store
+      shell: bash
+      run: |
+        corepack enable
+        corepack prepare --activate >/dev/null 2>&1 || true
+        echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ${{ steps.pnpm-store.outputs.path }}
+          ~/.cache/pnpm
+        key: pnpm-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          pnpm-v2-${{ runner.os }}-${{ runner.arch }}-
+    - if: inputs.install == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile --ignore-scripts

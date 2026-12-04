@@ -1,0 +1,262 @@
+{
+  "data": {
+    "repositoriesOrError": {
+      "__typename": "RepositoryConnection",
+      "nodes": [
+        {
+          "name": "__repository__",
+          "location": {
+            "name": "defs.py"
+          },
+          "partitionSets": [],
+          "pipelines": [
+            {
+              "name": "__ASSET_JOB",
+              "description": null,
+              "tags": [],
+              "runs": [],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "raw__mail__profiles_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                },
+                {
+                  "solid": {
+                    "name": "raw__shop__history_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                },
+                {
+                  "solid": {
+                    "name": "raw__shop__orders_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": [
+                            {
+                              "name": "end",
+                              "description": "End of the run. Defaults to now.",
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.StringSourceType"
+                            },
+                            {
+                              "name": "restart",
+                              "description": "Start over from nothing.",
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.BoolSourceType"
+                            },
+                            {
+                              "name": "start",
+                              "description": "Start of a window to reread.",
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.StringSourceType"
+                            },
+                            {
+                              "name": "workers",
+                              "description": "Concurrent readers, at least 1.",
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.IntSourceType"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "mail_profiles_load",
+              "description": "Load every profile.",
+              "tags": [
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                }
+              ],
+              "runs": [],
+              "schedules": [
+                {
+                  "name": "mail_profiles_refresh_schedule",
+                  "cronSchedule": "0 6 * * *",
+                  "executionTimezone": "America/New_York",
+                  "description": null,
+                  "tags": [],
+                  "scheduleState": {
+                    "id": "7480a0fdaa88d175e8571c1d83f5ca89da17ed98::9ff5b208b33ff8dbc866ceeb43e2c10831c707f1",
+                    "status": "STOPPED"
+                  },
+                  "futureTicks": {
+                    "results": [
+                      {
+                        "timestamp": 1794913200
+                      }
+                    ]
+                  }
+                }
+              ],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "raw__mail__profiles_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "shop_orders_history",
+              "description": null,
+              "tags": [],
+              "runs": [],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "raw__shop__history_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "shop_orders_load",
+              "description": "Keep raw orders current: refresh from the cursor, or reread a window.",
+              "tags": [
+                {
+                  "key": "analytics/dataset",
+                  "value": "raw_shop_orders"
+                },
+                {
+                  "key": "analytics/exclusive-resource",
+                  "value": "shop-orders"
+                },
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                }
+              ],
+              "runs": [
+                {
+                  "runId": "df4c8974-77d4-4cfd-bb0c-824650d6e330",
+                  "status": "SUCCESS",
+                  "startTime": 1794888059.080754,
+                  "endTime": 1794888060.674769
+                }
+              ],
+              "schedules": [
+                {
+                  "name": "shop_orders_lookback_schedule",
+                  "cronSchedule": "30 1 * * *",
+                  "executionTimezone": "America/New_York",
+                  "description": "Reread the last day of orders.",
+                  "tags": [],
+                  "scheduleState": {
+                    "id": "2b7af9ff2aa1dbd31028eb7b4b183a8a63a40673::04259a1c8fc66137b3af3f8ebaa3884affc5867e",
+                    "status": "RUNNING"
+                  },
+                  "futureTicks": {
+                    "results": [
+                      {
+                        "timestamp": 1794897000
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "shop_orders_refresh_schedule",
+                  "cronSchedule": "7 * * * *",
+                  "executionTimezone": "America/New_York",
+                  "description": "Bring orders up to date.",
+                  "tags": [
+                    {
+                      "key": "analytics/cadence-setting",
+                      "value": "sources.shop_orders.schedule.refresh"
+                    },
+                    {
+                      "key": "analytics/cadences",
+                      "value": "every_5_minutes every_15_minutes hourly daily weekly"
+                    },
+                    {
+                      "key": "analytics/time-setting",
+                      "value": "sources.shop_orders.schedule.at"
+                    }
+                  ],
+                  "scheduleState": {
+                    "id": "27adb9df9492692230c955226e95f28de901a2e1::4e89256c411488f0570bf9d29ba15d52846480f6",
+                    "status": "RUNNING"
+                  },
+                  "futureTicks": {
+                    "results": [
+                      {
+                        "timestamp": 1794888420
+                      }
+                    ]
+                  }
+                }
+              ],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "raw__shop__orders_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": [
+                            {
+                              "name": "end",
+                              "description": "End of the run. Defaults to now.",
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.StringSourceType"
+                            },
+                            {
+                              "name": "restart",
+                              "description": "Start over from nothing.",
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.BoolSourceType"
+                            },
+                            {
+                              "name": "start",
+                              "description": "Start of a window to reread.",
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.StringSourceType"
+                            },
+                            {
+                              "name": "workers",
+                              "description": "Concurrent readers, at least 1.",
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.IntSourceType"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

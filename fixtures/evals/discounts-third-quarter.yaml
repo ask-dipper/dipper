@@ -1,0 +1,9 @@
+# Discounts are stored as a positive amount taken off gross sales, so the answer says them as
+# they are.
+ask: How much did we give away in discounts in the third quarter of 2026?
+as: sam@acme.com
+expect:
+  query:
+    measures: [sales.discounts]
+    timeDimension: { dimension: sales.happened_at, dateRange: ["2026-07-01", "2026-09-30"] }
+  numbers: same_as_query

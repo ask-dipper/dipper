@@ -1,0 +1,38 @@
+{
+  "data": {
+    "runsOrError": {
+      "__typename": "Runs",
+      "results": [
+        {
+          "runId": "ee5522bd-3706-4701-afab-545d5588ce4f",
+          "status": "NOT_STARTED",
+          "startTime": null,
+          "endTime": null,
+          "tags": [
+            {
+              "key": "dipper/dbt-draft",
+              "value": "fct_waiting"
+            },
+            {
+              "key": "dipper/dbt-draft-version",
+              "value": "3"
+            },
+            {
+              "key": "dipper/started-by",
+              "value": "sam@acme.com"
+            },
+            {
+              "key": "dipper/surface",
+              "value": "cli"
+            }
+          ],
+          "eventConnection": {
+            "hasMore": false,
+            "cursor": "",
+            "events": []
+          }
+        }
+      ]
+    }
+  }
+}

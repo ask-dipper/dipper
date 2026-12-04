@@ -1,0 +1,17 @@
+# This prototype is its own pnpm project with its own lockfile, outside the repo's workspace.
+# It keeps the repo's supply-chain rules (see the root pnpm-workspace.yaml).
+packages: []
+
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+# Reviewed exceptions. Each is an old, widely used release published before its line had provenance.
+trustPolicyExclude:
+  # Reached through Babel (Storybook's React docs and @vitejs/plugin-react); published 2023-07.
+  - semver@6.3.1
+trustPolicyExcludePrune: true
+# Install scripts stay off. A package that needs one is reviewed and listed here.
+allowBuilds:
+  esbuild: false
+
+saveExact: true
+engineStrict: true

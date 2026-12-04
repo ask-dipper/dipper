@@ -1,0 +1,24 @@
+# stack
+
+The scripts and Docker files behind `pnpm stack`, `pnpm e2e`, and every `pnpm` command that
+runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
+
+- `client.sh` picks the client (`DIPPER_CLIENT_DIR`, or Acme) and its ports, then runs the
+  command it is given. Acme uses Cube 4000, Postgres 5432, and Smokescreen 4750;
+  another client adds its `DIPPER_PORT_OFFSET`, so stacks run side by side.
+- `env.sh` loads the client's `.env`, then this repo's. Only the child process sees the values:
+  never print them or read `.env` yourself.
+- `up.sh` is `pnpm stack`: for Acme it rebuilds the lake and the repo copy first, then starts
+  `compose.yaml` (at the repo root) and builds the sandbox image, which code runs and the
+  statistics commands start from.
+- `restart.sh` is `pnpm client:restart <client>`: it restarts a client's Pipelines stack, its
+  Dipper stack, and the web app with chat, in the background, unless a load is running.
+- `web.sh` is `pnpm web [--chat] [client]` and `pnpm web:chat [client]`: it resolves a client
+  folder or name in `../clients`, builds the MCP view, and starts the dev web server through
+  `client.sh`.
+- `e2e.sh` is `pnpm e2e` ([docs/end-to-end-check.md](../docs/end-to-end-check.md)); `e2e/client`
+  is the scratch client repo it starts from.
+- `cube/`, `sandbox/`, and `smokescreen/` hold each service's Docker files.
+  `lake.compose.yaml` lets a client's Cube read a lake another stack loads.
+- After changing anything here, run `pnpm test:stack`. Shell scripts must pass ShellCheck
+  (`pnpm check:shell`).

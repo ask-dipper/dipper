@@ -1,0 +1,19 @@
+# Pipelines publishes how far each source's data is known to be complete. Dipper uses the
+# oldest time among the sources a query reads. Only Dipper's own group sees this cube.
+cubes:
+  - name: coverage
+    description: One row per data source, showing the time through which its data is complete.
+    sql_table: lake.pipelines.coverage
+    dimensions:
+      - name: source
+        sql: source
+        type: string
+        primary_key: true
+        public: true
+      - name: complete_until
+        description: Every change before this time is in the lake, as an ISO instant in UTC.
+        sql: "strftime(timezone('UTC', complete_until), '%Y-%m-%dT%H:%M:%SZ')"
+        type: string
+    access_policy:
+      - group: dipper
+        member_level: { includes: "*" }

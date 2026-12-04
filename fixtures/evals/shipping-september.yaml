@@ -1,0 +1,7 @@
+ask: How much shipping did customers pay in September 2026?
+as: priya@acme.com
+expect:
+  query:
+    measures: [sales.shipping]
+    timeDimension: { dimension: sales.happened_at, dateRange: ["2026-09-01", "2026-09-30"] }
+  numbers: same_as_query

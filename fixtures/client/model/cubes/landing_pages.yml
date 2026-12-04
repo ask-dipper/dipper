@@ -1,0 +1,152 @@
+# The starter definitions for the pages online store visits start on, on the dbt marts
+# fct_landing_pages and dim_product_pages (concept/connectors.md#shopify). Every stack with a
+# Shopify lake uses them, and nothing in them is specific to a brand. Bots stay out, as in
+# Shopify's reports. The counts are by the page each session started on, so a product's page
+# views include the other pages its visitors went on to view.
+cubes:
+  - name: landing_pages
+    description: >-
+      Daily online store visits grouped by the first page visitors saw. Includes bounce and
+      checkout activity for visits that started on that page. Excludes bots.
+    sql: >-
+      select pages.*, products.product_title, products.product_type
+      from lake.marts.fct_landing_pages as pages
+      left join lake.marts.dim_product_pages as products
+        on pages.shop_id = products.shop_id and pages.product_handle = products.handle
+    # Product labels come from the current catalog.
+    meta: { sources: [shopify_landing_pages, shopify_products], date: visited_at }
+    measures:
+      - name: sessions
+        title: Landing sessions
+        description: Visits by people that started on the page.
+        sql: sessions
+        type: sum
+        meta:
+          icon: mouse-pointer-click
+          aliases: [entrances, landings, landing page sessions, page sessions]
+          better: higher
+          agent_note: >-
+            These load once a night, so today and often yesterday are missing or partial.
+            Leave them out or say so. For all visits by hour, use visits.sessions instead.
+      - name: bounce_rate
+        title: Bounce rate
+        description: The share of sessions that left after viewing only the page they started on.
+        sql: "{bounces} / NULLIF({sessions}, 0)"
+        type: number
+        format: percent
+        meta:
+          aliases: [bounces, bounce]
+          better: lower
+      - name: bounces
+        title: Bounces
+        description: Sessions that left after viewing only the page they started on.
+        sql: bounces
+        type: sum
+        public: false
+      - name: pageviews_per_session
+        title: Pages per session
+        description: >-
+          Pages viewed by each session that started on the page, on average, the page itself
+          included.
+        sql: "{pageviews} / NULLIF({sessions}, 0)"
+        type: number
+        meta:
+          aliases: [pages per visit, depth]
+          better: higher
+      - name: pageviews
+        title: Page views
+        description: >-
+          Pages viewed in the sessions that started on the page, the page itself and every later
+          one. Not the views of the page itself.
+        sql: pageviews
+        type: sum
+        meta:
+          agent_note: >-
+            Counts every page the sessions viewed after landing, so it is not how often a
+            product's page was viewed. No measure here counts that.
+      - name: add_to_cart_rate
+        title: Add to cart rate
+        description: The share of sessions started on the page that added an item to the cart.
+        sql: "{sessions_with_cart_additions} / NULLIF({sessions}, 0)"
+        type: number
+        format: percent
+        meta:
+          aliases: [ATC rate, cart rate]
+          better: higher
+      - name: sessions_with_cart_additions
+        title: Landing sessions with cart additions
+        description: Sessions started on the page that added at least one item to the cart.
+        sql: sessions_with_cart_additions
+        type: sum
+        meta:
+          better: higher
+      - name: conversion_rate
+        title: Landing conversion rate
+        description: >-
+          The share of sessions started on the page that completed a checkout, as Shopify's
+          reports define conversion.
+        sql: "{sessions_that_completed_checkout} / NULLIF({sessions}, 0)"
+        type: number
+        format: percent
+        meta:
+          icon: percent
+          aliases: [landing page conversion, page conversion rate, PDP conversion]
+          better: higher
+      - name: sessions_that_completed_checkout
+        title: Landing sessions that completed checkout
+        description: Sessions started on the page that ended in a purchase.
+        sql: sessions_that_completed_checkout
+        type: sum
+        meta:
+          better: higher
+    dimensions:
+      - name: key
+        sql: "shop_id || day || coalesce(landing_page_type, '') || coalesce(landing_page_path, '')"
+        type: string
+        primary_key: true
+        public: false
+      - name: landing_page
+        title: Landing page
+        description: >-
+          The page's path, such as /products/mug. Empty for pages that could name a shopper,
+          such as order status pages.
+        sql: landing_page_path
+        type: string
+        meta: { aliases: [entry page, page, URL, PDP] }
+      - name: landing_page_type
+        title: Landing page type
+        description: Shopify's kind of page, such as Homepage, Product, or Collection.
+        sql: landing_page_type
+        type: string
+        meta: { aliases: [page type] }
+      - name: product
+        title: Product
+        description: >-
+          The product a product page shows, by its name now. Empty on other pages and for
+          products since deleted.
+        sql: product_title
+        type: string
+      - name: product_type
+        title: Product type
+        description: The type of the product a product page shows, such as Apparel.
+        sql: product_type
+        type: string
+        meta: { aliases: [category, product category] }
+      - name: visited_at
+        title: Visit date
+        description: The day the sessions started, in the store's time zone.
+        sql: day_start
+        type: time
+        # Cube's own week starts on Monday. Brands whose weeks start on Sunday get this one
+        # (week_start in dipper.config.yaml, concept/datasets.md#dates).
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+    joins:
+      - name: calendar
+        sql: CAST(timezone('America/New_York', {CUBE}.day_start::TIMESTAMPTZ) AS DATE) = {calendar}.date_key
+        relationship: many_to_one

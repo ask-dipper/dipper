@@ -1,0 +1,699 @@
+/*
+  Dipper's look (concept/interface.md, concept/themes.md): one set of --theme-* tokens for the
+  interface and the charts. The values are the look-and-feel prototype's default theme, "soft
+  modern". This is the only file that writes a color; colors.test.ts fails on one anywhere else,
+  and on one here outside a --theme-* token.
+
+  Rules the values keep:
+  - The accent is for the bird, focus rings, and small marks, and a pale wash of it colors the
+    person's own chat messages. It never appears in charts or number tiles. Each person picks it from the presets below (theme/accent.ts); coral is the default.
+  - "Bad" is a clearer red than the accent, and always comes with an arrow or sign.
+  - Text has 4.5:1 contrast on every surface, and each series color 3:1 on cards.
+*/
+@import "tailwindcss";
+
+@source "../vendor";
+/* Streamdown draws the chat's Markdown with Tailwind classes of its own. */
+@source "../../node_modules/streamdown/dist";
+
+/* Dark mode is the `dark` class on <html>, which theme/mode.ts sets. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --theme-page: #f6f9fc;
+  --theme-card: #ffffff;
+  --theme-popover: #ffffff;
+  --theme-hover: #eff3f8;
+  --theme-selected: #e3eefb;
+  --theme-sunken: #edf1f6;
+  /* The veil over the page behind an open dialog or the search. */
+  --theme-scrim: rgb(16 24 40 / 0.18);
+
+  /* Text, three strengths */
+  --theme-text: #1f2430;
+  --theme-text-2: #545b69;
+  --theme-text-3: #636c7c;
+
+  /* Borders, faintest to strongest */
+  --theme-border-faint: #edf1f6;
+  --theme-border: #e2e7ee;
+  --theme-border-strong: #cbd3de;
+
+  /* The accent presets: the color, what's drawn on it, the shade that passes 4.5:1 as text, and
+     the tint behind a highlighted row. accents.test.ts checks each one's contrast in both modes. */
+  --theme-accent-coral: #d9574f;
+  --theme-accent-coral-foreground: #ffffff;
+  --theme-accent-coral-strong: #b8423b;
+  --theme-accent-coral-tint: #fcebe9;
+  --theme-accent-tangerine: #db640e;
+  --theme-accent-tangerine-foreground: #ffffff;
+  --theme-accent-tangerine-strong: #ab4c12;
+  --theme-accent-tangerine-tint: #ffece0;
+  --theme-accent-forest: #0c736a;
+  --theme-accent-forest-foreground: #ffffff;
+  --theme-accent-forest-strong: #0a6961;
+  --theme-accent-forest-tint: #dff6f2;
+  --theme-accent-ocean: #337ad4;
+  --theme-accent-ocean-foreground: #ffffff;
+  --theme-accent-ocean-strong: #2d68b8;
+  --theme-accent-ocean-tint: #e7f1ff;
+  --theme-accent-grape: #7b5bcd;
+  --theme-accent-grape-foreground: #ffffff;
+  --theme-accent-grape-strong: #694bb4;
+  --theme-accent-grape-tint: #f0eeff;
+  --theme-accent-graphite: #30363f;
+  --theme-accent-graphite-foreground: #ffffff;
+  --theme-accent-graphite-strong: #30363f;
+  --theme-accent-graphite-tint: #eceef3;
+
+  /* The accent: the bird, focus rings, and small marks. Coral, unless <html data-accent> names
+     another preset (the blocks after .dark). */
+  --theme-accent: var(--theme-accent-coral);
+  --theme-accent-foreground: var(--theme-accent-coral-foreground);
+  --theme-accent-strong: var(--theme-accent-coral-strong);
+  --theme-accent-tint: var(--theme-accent-coral-tint);
+  /* The person's chat bubble: the page with a wash of the accent. accents.test.ts checks its text. */
+  --theme-bubble-wash: 13%;
+  --theme-bubble: color-mix(
+    in srgb,
+    var(--theme-accent) var(--theme-bubble-wash),
+    var(--theme-page)
+  );
+
+  /* The bird's eye and pupil, the same in both modes. */
+  --theme-bird-eye: #ffffff;
+  --theme-bird-pupil: #16181d;
+
+  /* Filled buttons, and destructive ones. */
+  --theme-primary: #1f2430;
+  --theme-primary-foreground: #ffffff;
+  --theme-destructive: #c62f2b;
+  --theme-destructive-foreground: #ffffff;
+
+  /* Good and bad, judged by each measure's direction, not by up or down. */
+  --theme-good: #1d7a45;
+  --theme-good-bg: #e2f4e8;
+  --theme-bad: #c62f2b;
+  --theme-bad-bg: #fde6e4;
+  --theme-neutral: #5b6170;
+  --theme-neutral-bg: #edf1f6;
+  --theme-warning: #9a6200;
+  --theme-warning-bg: #fdf1dc;
+  --theme-info: #2867b2;
+  --theme-info-bg: #e3eefb;
+  /* Water, fixed across accents: the working bird's ripple and the water that rises in a
+     loading block. Water-deep is the first chart series. */
+  --theme-water: #4a8fdc;
+  --theme-water-deep: #1f5fae;
+  --theme-band: #d6e6f7;
+  /* The reeds at the edge of the empty app's pond. */
+  --theme-reed: #5f8c50;
+
+  /* Chart series: eight plus Other. A copy of core's dipper palette (core/src/theme/palette.ts),
+     which series.test.ts keeps equal; theme.get's palette replaces them on an app's root. */
+  --theme-series-1: #1f5fae; /* water blue */
+  --theme-series-2: #b8801f; /* honey */
+  --theme-series-3: #548264; /* sage */
+  --theme-series-4: #7277b5; /* lavender */
+  --theme-series-5: #3c8d90; /* teal */
+  --theme-series-6: #995b9d; /* plum */
+  --theme-series-7: #5c6a7d; /* slate */
+  --theme-series-8: #8a7a3a; /* olive */
+  --theme-series-other: #8e949d;
+  /* Prior-period and budget lines, drawn dashed. */
+  --theme-prior: #8f95a0;
+  --theme-chart-grid: #eceef2;
+
+  /* Shape and depth */
+  --theme-radius-card: 16px;
+  --theme-radius-control: 12px;
+  --theme-radius-chip: 8px;
+  --theme-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.06);
+  --theme-shadow-pop: 0 4px 12px rgb(16 24 40 / 0.08), 0 16px 40px rgb(16 24 40 / 0.12);
+  --theme-shadow-panel: -8px 0 24px rgb(16 24 40 / 0.06);
+
+  /* Type. The numbers font must have tabular figures (the `tnum` feature). */
+  --theme-font: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --theme-font-numbers: var(--theme-font);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Stronger than in light mode, where a thin wash on a dark page goes muddy. */
+  --theme-bubble-wash: 19%;
+
+  --theme-page: #0e1117;
+  --theme-card: #171a20;
+  --theme-popover: #1d2027;
+  --theme-hover: #22262d;
+  --theme-selected: #1b2a3d;
+  --theme-sunken: #1d2027;
+  --theme-scrim: rgb(0 0 0 / 0.5);
+
+  --theme-text: #eceef2;
+  --theme-text-2: #b0b6c1;
+  --theme-text-3: #959caa;
+
+  --theme-border-faint: #20242b;
+  --theme-border: #2a2e36;
+  --theme-border-strong: #3a3f49;
+
+  --theme-accent-coral: #e2665e;
+  --theme-accent-coral-foreground: #ffffff;
+  --theme-accent-coral-strong: #f08a80;
+  --theme-accent-coral-tint: #3a1f1d;
+  --theme-accent-tangerine: #dd6f23;
+  --theme-accent-tangerine-foreground: #ffffff;
+  --theme-accent-tangerine-strong: #f2a26a;
+  --theme-accent-tangerine-tint: #3b2010;
+  --theme-accent-forest: #2ea095;
+  --theme-accent-forest-foreground: #ffffff;
+  --theme-accent-forest-strong: #6ecac0;
+  --theme-accent-forest-tint: #0a2d29;
+  --theme-accent-ocean: #5593e6;
+  --theme-accent-ocean-foreground: #ffffff;
+  --theme-accent-ocean-strong: #82b4f6;
+  --theme-accent-ocean-tint: #15273e;
+  --theme-accent-grape: #947be1;
+  --theme-accent-grape-foreground: #ffffff;
+  --theme-accent-grape-strong: #b4a4f1;
+  --theme-accent-grape-tint: #282041;
+  --theme-accent-graphite: #c9ced6;
+  --theme-accent-graphite-foreground: #14161b;
+  --theme-accent-graphite-strong: #d4d8de;
+  --theme-accent-graphite-tint: #292b30;
+
+  --theme-primary: #eceef2;
+  --theme-primary-foreground: #14161b;
+  --theme-destructive: #ff6b63;
+  --theme-destructive-foreground: #ffffff;
+
+  --theme-good: #4cc07a;
+  --theme-good-bg: #133022;
+  --theme-bad: #ff7a72;
+  --theme-bad-bg: #3b1a19;
+  --theme-neutral: #b0b6c1;
+  --theme-neutral-bg: #22262d;
+  --theme-warning: #e9a93a;
+  --theme-warning-bg: #33260f;
+  --theme-info: #4f9ef0;
+  --theme-info-bg: #1b2a3d;
+  --theme-water: #6fb0f5;
+  --theme-water-deep: #4f9ef0;
+  --theme-band: #14243a;
+  --theme-reed: #7fb06e;
+
+  --theme-series-1: #4f9ef0;
+  --theme-series-2: #daa442;
+  --theme-series-3: #54946f;
+  --theme-series-4: #b2b7fa;
+  --theme-series-5: #5fc2c8;
+  --theme-series-6: #c07fc4;
+  --theme-series-7: #8c9bb2;
+  --theme-series-8: #b0a25e;
+  --theme-series-other: #606773;
+  --theme-prior: #6b7280;
+  --theme-chart-grid: #252930;
+
+  --theme-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+  --theme-shadow-pop: 0 4px 12px rgb(0 0 0 / 0.35), 0 16px 40px rgb(0 0 0 / 0.4);
+  --theme-shadow-panel: -8px 0 24px rgb(0 0 0 / 0.3);
+}
+
+/* The accent a person picked (theme/accent.ts). The preset tokens already differ by mode, so one
+   block serves both. */
+[data-accent="tangerine"] {
+  --theme-accent: var(--theme-accent-tangerine);
+  --theme-accent-foreground: var(--theme-accent-tangerine-foreground);
+  --theme-accent-strong: var(--theme-accent-tangerine-strong);
+  --theme-accent-tint: var(--theme-accent-tangerine-tint);
+}
+
+[data-accent="forest"] {
+  --theme-accent: var(--theme-accent-forest);
+  --theme-accent-foreground: var(--theme-accent-forest-foreground);
+  --theme-accent-strong: var(--theme-accent-forest-strong);
+  --theme-accent-tint: var(--theme-accent-forest-tint);
+}
+
+[data-accent="ocean"] {
+  --theme-accent: var(--theme-accent-ocean);
+  --theme-accent-foreground: var(--theme-accent-ocean-foreground);
+  --theme-accent-strong: var(--theme-accent-ocean-strong);
+  --theme-accent-tint: var(--theme-accent-ocean-tint);
+}
+
+[data-accent="grape"] {
+  --theme-accent: var(--theme-accent-grape);
+  --theme-accent-foreground: var(--theme-accent-grape-foreground);
+  --theme-accent-strong: var(--theme-accent-grape-strong);
+  --theme-accent-tint: var(--theme-accent-grape-tint);
+}
+
+[data-accent="graphite"] {
+  --theme-accent: var(--theme-accent-graphite);
+  --theme-accent-foreground: var(--theme-accent-graphite-foreground);
+  --theme-accent-strong: var(--theme-accent-graphite-strong);
+  --theme-accent-tint: var(--theme-accent-graphite-tint);
+}
+
+/* Everything below derives from the tokens above, so one theme change carries through. */
+:root {
+  /* What the vendored shadcn components read. */
+  --radius: var(--theme-radius-control);
+  --background: var(--theme-page);
+  --foreground: var(--theme-text);
+  --card: var(--theme-card);
+  --card-foreground: var(--theme-text);
+  --popover: var(--theme-popover);
+  --popover-foreground: var(--theme-text);
+  --primary: var(--theme-primary);
+  --primary-foreground: var(--theme-primary-foreground);
+  --secondary: var(--theme-hover);
+  --secondary-foreground: var(--theme-text);
+  --muted: var(--theme-hover);
+  --muted-foreground: var(--theme-text-2);
+  /* shadcn's "accent" is its hover background, not Dipper's accent color. */
+  --accent: var(--theme-hover);
+  --accent-foreground: var(--theme-text);
+  --destructive: var(--theme-destructive);
+  --destructive-foreground: var(--theme-destructive-foreground);
+  --border: var(--theme-border);
+  --input: var(--theme-border);
+  --ring: var(--theme-accent);
+
+  /* What the vendored Bklit charts read. theme.get's series colors (--chart-1 to --chart-8 and
+     --chart-other) are set on an app's root element and replace the ones here. */
+  --chart-1: var(--theme-series-1);
+  --chart-2: var(--theme-series-2);
+  --chart-3: var(--theme-series-3);
+  --chart-4: var(--theme-series-4);
+  --chart-5: var(--theme-series-5);
+  --chart-6: var(--theme-series-6);
+  --chart-7: var(--theme-series-7);
+  --chart-8: var(--theme-series-8);
+  --chart-other: var(--theme-series-other);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--theme-prior);
+  --chart-background: var(--theme-card);
+  --chart-foreground: var(--theme-text);
+  --chart-grid: var(--theme-chart-grid);
+  --chart-crosshair: var(--theme-border-strong);
+  --chart-tooltip-background: var(--theme-popover);
+  --chart-tooltip-foreground: var(--theme-text);
+  --chart-tooltip-border: var(--theme-border);
+  --chart-indicator-color: var(--theme-text);
+  --chart-marker-background: var(--theme-card);
+  --chart-marker-border: var(--theme-border);
+  --chart-marker-foreground: var(--theme-text);
+  --chart-marker-badge-background: var(--theme-text);
+  --chart-marker-badge-foreground: var(--theme-card);
+}
+
+/* Home's sky follows the viewer's local hour in light mode. Dark mode stays moonlit. */
+[data-sky] {
+  --theme-home-sun: linear-gradient(155deg, #ffdc85, #efa638);
+  --theme-home-glow: rgb(246 183 68 / 15%);
+}
+[data-sky="morning"] {
+  --theme-home-sky: #d6eafb;
+  --theme-home-horizon: #f9e9d7;
+  --theme-home-sky-base: #edf5fb;
+}
+[data-sky="noon"] {
+  --theme-home-sky: #d2e9fa;
+  --theme-home-horizon: #e6f5fc;
+  --theme-home-sky-base: #eaf4fb;
+}
+[data-sky="dusk"] {
+  --theme-home-sky: #e8def4;
+  --theme-home-horizon: #f8dfd5;
+  --theme-home-sky-base: #f4edf8;
+}
+.dark [data-sky] {
+  --theme-home-sky: #141b34;
+  --theme-home-horizon: #262940;
+  --theme-home-sky-base: #131a2b;
+}
+
+/* Home's sky needs stronger quiet text. Resolve the vendor aliases again there, since
+   custom properties that inherit from :root have already resolved to the root color. */
+[data-sky] {
+  --theme-text-3: var(--theme-text-2);
+}
+
+:root,
+[data-sky] {
+  --chart-foreground-muted: var(--theme-text-3);
+  --chart-label: var(--theme-text-3);
+  --chart-tooltip-muted: var(--theme-text-3);
+  --shimmering-color: var(--theme-text-3);
+}
+
+/* Tailwind names for the tokens. Components use these utilities, never a color of their own. */
+@theme inline {
+  --font-sans: var(--theme-font);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-card: var(--theme-radius-card);
+  --radius-control: var(--theme-radius-control);
+  --radius-chip: var(--theme-radius-chip);
+
+  --shadow-card: var(--theme-shadow-card);
+  --shadow-pop: var(--theme-shadow-pop);
+  --shadow-panel: var(--theme-shadow-panel);
+
+  /* A loading line shows only once a load takes a moment, so a quick one doesn't flash
+     (states/skeleton.tsx, LoadingLine). */
+  --animate-late: late 150ms ease-out 400ms both;
+  @keyframes late {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* A toast rises in, stays, and fades out. The toast sets how long (components/toast.tsx). */
+  --animate-toast: toast 4s ease-in-out both;
+  @keyframes toast {
+    0% {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    5%,
+    85% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(0);
+    }
+  }
+
+  /* The G hint (shell/go-hint.tsx) rises in, its empty key's caret blinks, and the bar under it
+     runs out over the moment the next letter still counts (shell/keys.ts, GO_MS). The key just
+     pressed springs back up. */
+  --animate-go-in: go-in 140ms ease-out both;
+  --animate-go-caret: go-caret 1s ease-in-out infinite;
+  --animate-go-drain: go-drain 1800ms linear both;
+  --animate-go-press: go-press 220ms ease-out both;
+  @keyframes go-press {
+    from {
+      transform: translateY(5px);
+      border-bottom-width: 2px;
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes go-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes go-caret {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes go-drain {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  /* The working bird (brand/bird.tsx). Three loops of different lengths, so they drift against
+     each other and the whole takes minutes to repeat:
+     - The dips, 12 seconds: it tilts back to think, dips, waits, dips twice close together, and
+       thinks again. The ripple shares this loop, so each one starts as the beak touches down
+       (19%, 51%, and 67%).
+     - The glances, 17 seconds: the pupil looks up, then left, then left again.
+     - The blinks, 7 seconds while it works, and 14 for an idle bird: a blink, a long gap, then
+       two close together. */
+  --animate-bird-work: bird-work 12s ease-in-out infinite;
+  --animate-bird-ripple: bird-ripple 12s ease-out infinite;
+  /* Water rising through a loading block, then clearing (states/skeleton.tsx). */
+  --animate-water-rise: water-rise 2.6s ease-in-out infinite;
+  /* A ring spreading across the empty app's pond (brand/pond.tsx). */
+  --animate-pond-ring: pond-ring 3s ease-out infinite;
+  @keyframes pond-ring {
+    from {
+      opacity: 0.8;
+      transform: scale(0.4);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2.4);
+    }
+  }
+  @keyframes water-rise {
+    0% {
+      opacity: 1;
+      transform: scaleY(0.05);
+    }
+    60%,
+    100% {
+      opacity: 0;
+      transform: scaleY(1);
+    }
+  }
+  --animate-bird-glance: bird-glance 17s ease-in-out infinite;
+  --animate-bird-work-blink: bird-work-blink 7s ease-in-out infinite;
+  --animate-bird-blink: bird-blink 14s ease-in-out infinite;
+  @keyframes bird-work-blink {
+    0%,
+    40%,
+    44%,
+    100% {
+      transform: scaleY(1);
+    }
+    42% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes bird-blink {
+    0%,
+    20%,
+    22%,
+    57%,
+    59%,
+    61%,
+    63%,
+    100% {
+      transform: scaleY(1);
+    }
+    21%,
+    58%,
+    62% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes bird-work {
+    0%,
+    29%,
+    46%,
+    59%,
+    62%,
+    76%,
+    100% {
+      transform: rotate(0deg);
+    }
+    3%,
+    13%,
+    81%,
+    94% {
+      transform: rotate(-9deg);
+    }
+    19%,
+    23%,
+    51%,
+    54%,
+    67%,
+    70% {
+      transform: rotate(55deg);
+    }
+  }
+  @keyframes bird-glance {
+    0%,
+    6%,
+    20%,
+    44%,
+    56%,
+    78%,
+    88%,
+    100% {
+      transform: translate(0, 0);
+    }
+    9%,
+    17% {
+      transform: translate(2px, -3px);
+    }
+    47%,
+    53%,
+    81%,
+    85% {
+      transform: translate(-3.5px, -1px);
+    }
+  }
+  @keyframes bird-ripple {
+    0%,
+    18.9%,
+    28.1%,
+    50.9%,
+    60.1%,
+    66.9%,
+    76.1%,
+    100% {
+      opacity: 0;
+      transform: scale(0.15);
+    }
+    19%,
+    51%,
+    67% {
+      opacity: 1;
+      transform: scale(0.15);
+    }
+    28%,
+    60%,
+    76% {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
+
+  /* shadcn's names */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  /* Muted aliases are for vendor styles. App components use hover and fg-2. */
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Dipper's names. "brand" is the accent color, since shadcn took "accent". */
+  --color-hover: var(--theme-hover);
+  --color-selected: var(--theme-selected);
+  --color-sunken: var(--theme-sunken);
+  --color-bubble: var(--theme-bubble);
+  --color-scrim: var(--theme-scrim);
+  --color-fg-2: var(--theme-text-2);
+  --color-fg-3: var(--theme-text-3);
+  --color-line-faint: var(--theme-border-faint);
+  --color-line-strong: var(--theme-border-strong);
+  --color-brand: var(--theme-accent);
+  --color-brand-foreground: var(--theme-accent-foreground);
+  --color-brand-strong: var(--theme-accent-strong);
+  --color-brand-tint: var(--theme-accent-tint);
+  --color-bird-eye: var(--theme-bird-eye);
+  --color-bird-pupil: var(--theme-bird-pupil);
+  --color-good: var(--theme-good);
+  --color-good-bg: var(--theme-good-bg);
+  --color-bad: var(--theme-bad);
+  --color-bad-bg: var(--theme-bad-bg);
+  --color-neutral: var(--theme-neutral);
+  --color-neutral-bg: var(--theme-neutral-bg);
+  --color-warning: var(--theme-warning);
+  --color-warning-bg: var(--theme-warning-bg);
+  --color-info: var(--theme-info);
+  --color-info-bg: var(--theme-info-bg);
+  /* The colors an app or a hub's icon wears: the series colors, by name. */
+  --color-look-sky: var(--theme-series-1);
+  --color-look-honey: var(--theme-series-2);
+  --color-look-sage: var(--theme-series-3);
+  --color-look-lavender: var(--theme-series-4);
+  --color-look-teal: var(--theme-series-5);
+  --color-look-plum: var(--theme-series-6);
+  --color-look-slate: var(--theme-series-7);
+  --color-look-olive: var(--theme-series-8);
+  --color-water: var(--theme-water);
+  --color-water-deep: var(--theme-water-deep);
+  --color-band: var(--theme-band);
+  --color-reed: var(--theme-reed);
+  --color-prior: var(--theme-prior);
+
+  /* The Bklit classes for axis labels, the hover tooltip, and the date ticker under the
+     crosshair. */
+  --color-chart-label: var(--chart-label);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-chart-tooltip-border: var(--chart-tooltip-border);
+  --color-chart-ticker: var(--foreground);
+  --color-chart-ticker-foreground: var(--card);
+  --radius-chart-ticker: var(--theme-radius-chip);
+  --shadow-chart-tooltip: var(--theme-shadow-pop);
+  --text-chart-body: 0.8125rem;
+  --text-chart-body--line-height: 1.4;
+  --text-chart-caption: 0.75rem;
+  --text-chart-caption--line-height: 1.35;
+  --font-weight-chart-strong: 600;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background font-sans text-sm text-foreground antialiased;
+  }
+  /* The chat as a full page (chat/expand.ts): the page under it neither scrolls nor bounces. */
+  html[data-chat-page] {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  /* Numbers line up in tiles, tables, and chart axes. */
+  .tabular-nums,
+  table,
+  svg text {
+    font-family: var(--theme-font-numbers);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * What a sketch's placeholder fills its shapes with (concept/apps.md#sketches): the faintest
+ * hatch, so a shape reads as a stand-in and never as a value or as a page still loading.
+ */
+@utility sketch-hatch {
+  background-color: var(--theme-sunken);
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 4px,
+    var(--theme-border) 4px 5.5px
+  );
+}

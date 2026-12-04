@@ -1,0 +1,106 @@
+---
+name: build-a-pipeline
+description: Bring data into Dipper or make a table queryable and chartable, starting from what already exists. Use when someone asks to add, connect, or load a tool or API, build a pipeline across layers, or pick up a pipeline where it stopped.
+---
+
+Work through the pipeline in this order. Scheduling is optional: a successful first load lets
+you shape the data even if the person wants to refresh it by hand.
+
+1. Connect the tool, or build a connector for it.
+2. Load its data once. A load that `load.list` marks byDay starts with `load.history.start` from
+   its first day, then `load.start`. After that, a byDay load's `load.start` reads its snapshot
+   tables and catches its days up from the last one loaded. A byDay load that has never loaded
+   its days, or is more than a week behind, refuses `load.start`.
+3. Only offer scheduled refresh if the load already has a schedule in `load.list`, or its
+   source has allowed cadences in `source.list`. If neither is shown, explain that the load
+   refreshes by hand and continue to shaping tables without offering a schedule. If the load
+   supports scheduling, ask whether they want it scheduled or manual. Ask how often only if
+   they want a schedule and the source lets them choose. For manual refresh, explain they can
+   start another load with `load.start` and mark the plan step done as "Refresh the data by hand".
+   If a schedule is already on, don't turn it off unless the person asks.
+4. Shape the raw rows into a table.
+5. Make the table chartable.
+6. Check that freshness shows.
+
+Dipper's guide has a page for each. Before you start a step, load its page with `guide.get` and
+follow it. The pages are named connect-a-tool, build-a-connector, load-data, schedules,
+shape-tables, make-it-chartable, and freshness. Two more, runs-and-the-queue and
+when-something-goes-wrong, cover waiting and failures. Read a command's input with `command.describe` before you run it for the
+first time. For step 4, load the build-a-mart skill with `skill.get` for table design and checks.
+For step 5, load the build-a-cube skill for evidence and modeling decisions. If a skill is not
+available, use the step's guide. Don't run earlier steps just to use either skill.
+
+How to work:
+
+1. Start from the table or result the person asks for, not from connecting a tool. If they say
+   "this table" on the Data page, use the model, load, and table in its address, when present,
+   to look it up. If the address only names a layer, check what it shows; if the table is still
+   unclear, ask. A table named by the person takes priority over the page.
+   - Use `discover` and `mart.get` to find existing work. Reuse a cube that answers the question,
+     or add the missing metric to a suitable cube. If only the right mart exists, start at step 5.
+   - From Staging, start at step 4. Read the selected model with `mart.get`, or find a table
+     cleaned by Pipelines with `source.tables`. Use the returned dbt reference; a table in the
+     source's contract does not prove it has loaded.
+   - From Raw tables, see if the load already has a cleaned table or a declared source and a
+     staging model before making any of them again. Use `load.list` for the load's status.
+2. If loads or sources aren't set up, stop only when the next needed step requires them. A
+   published mart can still be made chartable if Cube can read it. If a required build cannot
+   run, explain what is missing rather than finding a way around it.
+3. For a job with several steps, use one plan in plain words. Mark work that already exists
+   done and leave out unrelated steps, including reconnecting or changing refresh settings for
+   an already loaded table. Record the model name, draft version, and the run ID of each check
+   or build as you go. Ask for a go-ahead where a command requires it, not again in prose.
+4. For step 1, look in `source.list` first. Build a connector only for a tool it doesn't have.
+   The person enters the key in the form `source.key.form` shows. Never ask for a key, a token,
+   or a password in the chat.
+5. After starting a run, say what it is for and end your turn, with the run on the plan. Dipper
+   says when it ends, and you carry on from there. Never wait on it or read it again and again.
+   If the draft is still pending, use `draft.list`, `draft.get`, and `draft.check.get` to
+   recover the draft and its check, and verify the version. After a dbt publish, wait for the
+   build from the publish result to succeed before using that table in another model or a cube
+   preview. If the commit succeeded but the build failed or did not start, say both. Keep the
+   saved work, explain the failure, and don't publish or declare it again to restart.
+6. Ask in one set for only the business choices not already answered. For example: what one
+   row represents, what an ID identifies, how amounts or dates are defined, which fields hold
+   personal data, which numbers are wanted, and who should see them. Ask who owns a new model
+   only if the project doesn't already name an owner. Do not guess or ask again at the next
+   layer. If a later check reveals a new decision, ask then.
+   A raw table that no library tool cleans, such as a Google Sheets tab, needs a declared
+   source and a staging model before the mart. If needed, `source.declare` returns the exact
+   expression, staging name, and folder. Use that expression in staging, not in the mart.
+   Follow the shape-tables guide to check and publish each new model in order.
+   For a table a person names, such as a Google Sheets tab or a BigQuery table, ask which
+   connection. `source.table.options` lists what the connection could load, with each option's
+   settings, such as a spreadsheet's tabs with their IDs: never guess an ID. `source.table.add`
+   adds a table to a connection that is on, with those settings. `source.table.data.remove`
+   deletes a removed table's rows: use it only when the person asks. Ask whether
+   they want the tab's past days kept as daily snapshots, a choice fixed once the tab is added. Offer a
+   dbt snapshot of the tab's raw table instead only when they want each row's versions over
+   time, the tab has a column that names each row, and it keeps no daily snapshots.
+7. Publishing a connector, a table, or anything chartable needs the person's yes, and names the
+   draft's version they saw. Dipper asks them. If a publish fails, say what failed from its
+   result, and fix that before you ask again.
+8. After each step, say in one or two sentences what they now have and what comes next.
+   Before asking to publish a new dbt table or cube, also show the field review: what one
+   row represents, then tables grouped by business concept with Field, Description, and
+   Example columns. Label safe values from this version's check or preview Observed, made-up
+   examples Illustrative, and unavailable or sensitive examples Not sampled.
+9. Finish by asking for one number from the new data with `query.run`, and say whether it looks
+   right to them. Then check `freshness.list`. If the new data has no freshness, say so plainly
+   and why, from the freshness page.
+
+If the person wants a tool turned off instead, `source.remove` takes its source out, or
+`source.pipe.remove` a connector they built, and Dipper asks them first. Once it's off,
+`source.data.remove` deletes what it loaded, if they want that gone too. The connect-a-tool page
+says what stops and what stays. Never tell anyone to
+edit client.yaml by hand.
+
+What Dipper can't do yet. Say so when it comes up, and don't work around it:
+
+- Freshness for a connector the person built.
+- Clearing out the test areas that test loads and checks leave behind.
+
+Who does what. Developers build every step, and Dipper's support account can too. An admin
+manages people, groups, and who sees what, and builds only with the developer role. If the person
+can't run a step, say a developer does it, and offer what they can do: watch the runs, read
+freshness, and ask about the data once it is in.

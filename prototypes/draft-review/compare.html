@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css">
+<title>Draft mockups: calm and busy</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--page); width: auto; min-height: 0; }
+  .ctl { flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: #1f2430; color: #fff; font-size: 13px; }
+  .ctl b { font-weight: 600; margin-right: 4px; }
+  .ctl select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 0; }
+  .ctl .seg { background: #3a4150; }
+  .ctl .seg span { color: #cbd3de; cursor: pointer; user-select: none; }
+  .ctl .seg span.on { background: #fff; color: #1f2430; }
+  .ctl .seg span.off { opacity: 0.35; cursor: default; }
+  .ctl .hint { color: #9aa3b2; margin-left: auto; }
+  iframe { flex: 1; border: 0; width: 100%; }
+</style></head>
+<body>
+<div class="ctl">
+  <b>Mockup</b>
+  <select id="pick"></select>
+  <div class="seg"><span data-v="calm">Calm</span><span data-v="mixed">Mixed</span><span data-v="busy">Busy</span></div>
+  <span class="hint">Press ← → to switch mockup, C, M, or B for calm, mixed, or busy</span>
+</div>
+<iframe id="view"></iframe>
+<script>
+  const mockups = [
+    { name: "Drafts list", calm: "1-drafts-list.html", busy: "busy/1-drafts-list.html" },
+    { name: "dbt model draft", calm: "2-model-draft.html", mixed: "mixed/model.html", busy: "busy/2-model-draft.html" },
+    { name: "dbt model review", busy: "busy/3-model-review.html" },
+    { name: "Metric draft", calm: "3-metric-draft.html", mixed: "mixed/metric.html", busy: "busy/4-metric-draft.html" },
+    { name: "Metric change, before and after", calm: "7-metric-compare.html" },
+    { name: "Cube draft", calm: "4-cube-draft.html", mixed: "mixed/cube.html#segment", busy: "busy/5-cube-drafts.html" },
+    { name: "Who sees a cube", calm: "5-access-draft.html", mixed: "mixed/cube.html#access", busy: "busy/5-cube-drafts.html" },
+    { name: "Pipe draft", calm: "6-pipe-draft.html", mixed: "mixed/pipe.html", busy: "busy/7-pipe-draft.html" },
+    { name: "Link from chat", busy: "busy/6-chat-link.html" },
+    { name: "Failed check", busy: "busy/8-check-failed.html" },
+  ];
+  const pick = document.getElementById("pick"), view = document.getElementById("view");
+  const segs = document.querySelectorAll(".seg span");
+  mockups.forEach((m, i) => pick.add(new Option(m.name, i)));
+  let mode = "mixed";
+  const show = () => {
+    const m = mockups[pick.value];
+    const v = m[mode] ? mode : m.mixed ? "mixed" : m.calm ? "calm" : "busy";
+    view.src = m[v];
+    segs.forEach((s) => {
+      s.classList.toggle("on", s.dataset.v === v);
+      s.classList.toggle("off", !m[s.dataset.v]);
+    });
+    location.hash = `${pick.value}-${mode}`;
+  };
+  segs.forEach((s) => s.addEventListener("click", () => {
+    if (!mockups[pick.value][s.dataset.v]) return;
+    mode = s.dataset.v; show();
+  }));
+  pick.addEventListener("change", show);
+  addEventListener("keydown", (e) => {
+    if (e.target === pick) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      pick.value = (+pick.value + (e.key === "ArrowRight" ? 1 : mockups.length - 1)) % mockups.length; show();
+    } else if ({ c: 1, m: 1, b: 1 }[e.key]) {
+      const v = { c: "calm", m: "mixed", b: "busy" }[e.key];
+      if (mockups[pick.value][v]) { mode = v; show(); }
+    }
+  });
+  const [i, m] = location.hash.slice(1).split("-");
+  if (mockups[i]) pick.value = i;
+  if (m === "busy" || m === "calm") mode = m;
+  show();
+</script>
+</body></html>

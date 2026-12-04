@@ -1,0 +1,112 @@
+# The starter definitions for online store visits, on the dbt mart fct_sessions
+# (concept/connectors.md#shopify). Every stack with a Shopify lake uses them, and nothing in them
+# is specific to a brand. Bots stay out, and conversion rate is Shopify's, so the numbers match
+# Shopify's sessions report.
+cubes:
+  - name: visits
+    description: >-
+      Hourly online store visits grouped by device, country, traffic type, and marketing channel.
+      Includes cart and checkout activity. Excludes bots.
+    sql_table: lake.marts.fct_sessions
+    # Each result's asOf comes from the coverage of the sources its cubes read (coverage.yml).
+    # `date` is the time dimension its metrics are counted by, as on Home (concept/metrics.md).
+    meta: { sources: [shopify_sessions], date: visited_at }
+    measures:
+      - name: sessions
+        title: Sessions
+        description: >-
+          Visits to the online store by people, not bots. A visitor who comes back later starts a
+          new session.
+        sql: sessions
+        type: sum
+        meta:
+          icon: mouse-pointer-click
+          aliases: [visits, traffic, online store sessions]
+          better: higher
+          agent_note: >-
+            Shopify changed how it counts sessions on September 21, 2026, and labels bots only
+            from October 7, 2025, without recounting earlier days. A comparison across either
+            date shows a change in measurement as well as in traffic; say so.
+      - name: sessions_with_cart_additions
+        title: Sessions with cart additions
+        description: Sessions in which the visitor added at least one item to the cart.
+        sql: sessions_with_cart_additions
+        type: sum
+        meta:
+          aliases: [added to cart, add to cart]
+          better: higher
+      - name: sessions_that_reached_checkout
+        title: Sessions that reached checkout
+        description: Sessions that reached checkout, whether or not they completed it.
+        sql: sessions_that_reached_checkout
+        type: sum
+        meta:
+          aliases: [reached checkout]
+          better: higher
+      - name: sessions_that_completed_checkout
+        title: Sessions that completed checkout
+        description: >-
+          Sessions that ended in a purchase. A session that placed two orders counts once.
+        sql: sessions_that_completed_checkout
+        type: sum
+        meta:
+          aliases: [converted sessions, completed checkout]
+          better: higher
+          agent_note: >-
+            Not online store orders: one session can place several orders, and orders from other
+            channels have no session. Use orders.count filtered to the web sales channel for
+            orders.
+      - name: conversion_rate
+        title: Conversion rate
+        description: >-
+          The share of sessions that completed a checkout, as Shopify's reports define it.
+        sql: "{sessions_that_completed_checkout} / NULLIF({sessions}, 0)"
+        type: number
+        format: percent
+        meta:
+          icon: percent
+          aliases: [CVR, conversion, online store conversion rate]
+          better: higher
+          agent_note: >-
+            Sessions that completed checkout divided by sessions, not orders divided by
+            sessions. Shopify changed how it counts sessions on September 21, 2026, and labels
+            bots only from October 7, 2025, so a rate across either date can move with no real
+            change; say so.
+    dimensions:
+      - name: device_type
+        title: Device type
+        description: The visitor's device, such as desktop, mobile, or tablet. Empty if unknown.
+        sql: device_type
+        type: string
+      - name: visitor_country
+        title: Visitor country
+        description: The country the visit came from, as a two-letter code. Empty if unknown.
+        sql: country_code
+        type: string
+      - name: traffic_type
+        title: Traffic type
+        description: >-
+          How the visitor arrived, as Shopify judges it: direct, organic, paid, or unknown.
+        sql: traffic_type
+        type: string
+      - name: marketing_channel
+        title: Marketing channel
+        description: >-
+          The channel Shopify credits for the visit, such as Google Ads or Instagram: the ad
+          product for a visit matched to an ad, or else the site or app that referred it.
+        sql: marketing_channel
+        type: string
+      - name: visited_at
+        title: Visit date
+        description: When the session started, to the hour.
+        sql: hour
+        type: time
+        # Cube's own week starts on Monday. Brands whose weeks start on Sunday get this one
+        # (week_start in dipper.config.yaml, concept/datasets.md#dates).
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dipper</title>
+    <!-- The bird, which src/client/brand/tab-icon.ts draws in the theme's accent color. -->
+    <link rel="icon" href="data:," />
+    <!-- Shows the person's light or dark mode and accent color before the first paint, so the page
+         never flashes the wrong ones. src/client/theme/mode.ts and accent.ts keep them up to date
+         after, and their tests check that each agrees with this script. -->
+    <script>
+      (function () {
+        var mode = null;
+        var accent = null;
+        try {
+          mode = localStorage.getItem("dipper.mode");
+          accent = localStorage.getItem("dipper.accent");
+        } catch (error) {
+          // A browser that blocks storage follows the computer's setting, in coral.
+        }
+        var system = matchMedia("(prefers-color-scheme: dark)").matches;
+        if (mode === "dark" || (mode !== "light" && system)) {
+          document.documentElement.classList.add("dark");
+        }
+        // Coral, the default, is no attribute.
+        if (["tangerine", "forest", "ocean", "grape", "graphite"].indexOf(accent) !== -1) {
+          document.documentElement.setAttribute("data-accent", accent);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/client/main.tsx"></script>
+  </body>
+</html>

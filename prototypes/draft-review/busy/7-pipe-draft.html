@@ -1,0 +1,60 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css">
+<style>
+  .page { width: 1152px; margin: 0 auto; padding: 36px 0; }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
+  .sec { padding: 22px 24px; margin-top: 24px; }
+  .sec h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  td, th { padding-left: 0; }
+  tr.drow > td { background: color-mix(in srgb, var(--warning-bg) 45%, transparent); }
+  tr.drow > td:first-child { box-shadow: inset 3px 0 0 var(--warning); padding-left: 12px; }
+  .inner { margin: 4px 0 6px; padding: 12px 14px; background: var(--card); border-radius: 12px; border: 1px solid var(--b); }
+  .inner table td { border-bottom: 1px solid var(--bf); padding: 7px 10px 7px 0; font-size: 13px; }
+  .inner table tr:last-child td { border-bottom: 0; }
+</style></head>
+<body>
+<script src="../icons.js"></script>
+<div class="topbar">
+  <div class="bird"><i></i><b></b><em></em></div>
+  <div class="search"><svg class="svg"><use href="#i-search"/></svg>Ask dipper or search…</div>
+  <div class="navlinks"><span>Home</span><span>Apps</span><span>Conversations</span></div>
+  <div class="avatar">MK</div>
+</div>
+<div class="page">
+  <h1>Data health</h1>
+  <div class="t2" style="margin-top: 8px">How the loads that bring this Dipper's data in are running.</div>
+  <div class="card sec">
+    <h2>Loads</h2>
+    <div class="cap" style="margin-top: 4px">What brings data in, and each way it runs. Average is over a schedule's last 20 runs.</div>
+    <table style="margin-top: 14px">
+      <thead><tr><th style="width: 270px">Load</th><th>Schedule</th><th>How often</th><th>Last run</th><th>Next run</th><th style="text-align:right">Took</th></tr></thead>
+      <tbody>
+        <tr class="drow">
+          <td><div style="display:flex; gap: 8px; align-items:center"><b style="font-weight:500">Klaviyo</b><span class="draft">Draft pipe</span></div>
+            <div class="cap" style="margin-top:3px">Profiles, lists, and campaigns.</div></td>
+          <td colspan="5">
+            <div style="display:flex; align-items:center; gap: 10px">
+              <svg class="svg" style="color: var(--good)"><use href="#i-check"/></svg>
+              <span><b style="font-weight:600">Check loaded 3 tables</b>, 9 minutes ago. Nothing runs on a schedule until you publish.</span>
+              <span class="grow"></span><span class="btn">Discard</span><span class="btn ink">Publish</span>
+            </div>
+            <div class="inner">
+              <table>
+                <tr><td class="t3" style="width:180px">Raw table</td><td class="t3" style="width:120px; text-align:right">Rows loaded</td><td class="t3" style="padding-left: 24px">Personal data</td></tr>
+                <tr><td>klaviyo.profiles</td><td style="text-align:right">1,204</td><td style="padding-left: 24px" class="t2">email, phone_number</td></tr>
+                <tr><td>klaviyo.lists</td><td style="text-align:right">18</td><td style="padding-left: 24px" class="t2">None</td></tr>
+                <tr><td>klaviyo.campaigns</td><td style="text-align:right">96</td><td style="padding-left: 24px" class="t2">None</td></tr>
+              </table>
+            </div>
+            <div class="cap">Publishing turns the pipe on in production with its first schedule, Keep up to date, hourly.</div>
+          </td>
+        </tr>
+        <tr><td><b style="font-weight:500">Shopify orders</b><div class="cap" style="margin-top:3px">Keep raw orders current.</div></td>
+          <td>Keep up to date</td><td>Hourly</td><td>✓ 9:07 AM</td><td>10:07 AM</td><td style="text-align:right">39 sec</td></tr>
+        <tr><td><b style="font-weight:500">Shopify products</b><div class="cap" style="margin-top:3px">Keep the catalog current.</div></td>
+          <td>Keep up to date</td><td>Daily</td><td>✓ 3:00 AM</td><td>Tomorrow, 3:00 AM</td><td style="text-align:right">12 sec</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body></html>

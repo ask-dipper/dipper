@@ -1,0 +1,150 @@
+# Dagster conventions
+
+Dipper ships no loaders or Dagster service. It can list and start tagged jobs, load their past days, and switch their schedules on and off, through the API of an external [Dagster](https://dagster.io) instance. The operator owns the jobs, schedules, and source credentials.
+
+This page says how to connect one. If you leave `DIPPER_DAGSTER_URL` unset, `load.*` commands say loads aren't set up. Queries and freshness still work through Cube ([Cube conventions](cube-conventions.md)).
+
+[Pipelines](https://github.com/ask-dipper/pipelines) follows these conventions. Any external Dagster that follows them works the same way.
+
+| Convention | What it gives | Without it |
+| --- | --- | --- |
+| [Connection](#connection) | Dipper can list and start loads | `load.*` says loads aren't set up |
+| [The startable tag](#the-startable-tag) | The job shows as a load | Dipper never lists or starts the job |
+| [Descriptions](#descriptions) | People and the agent know what a load and each setting does | Names alone |
+| [Settings](#settings) | A run can be given a window or another choice | The load takes no settings |
+| [The dataset tag](#the-dataset-tag) | People and the agent know where a load's rows land | The load names no dataset |
+| [Runs](#runs) | A queued run says why it waits and behind what | It says only that it is queued |
+| [History](#history) | Dipper loads a load's past days and skips those loaded | The load has no history to load from Dipper |
+
+## Connection
+
+- **Address.** Set `DIPPER_DAGSTER_URL` to the Dagster webserver's address, such as `http://127.0.0.1:3000`. Dipper calls `/graphql` under it.
+- **Keep the API private.** Open-source Dagster's API has no sign-in: whoever reaches it can start any job. Publish it only where the app server reaches it, never on a public address. Dipper's own roles decide who starts a load.
+- **Version.** Dipper is tested against Dagster 1.13.
+
+## The startable tag
+
+A job that a person or a tool may start by hand carries this tag:
+
+```python
+tags = {"analytics/startable": "true"}
+```
+
+- **Tag only what is safe to repeat.** A load that brings a source up to date is, partitioned or not, when a run started with no partition does the obvious thing. A job that purges records, or one that can't run without a partition, is not.
+- **Trimming history is maintenance, not a load.** Dipper starts `source_history_trim` with a source, cutoff, and mode, never SQL or table names. For apply it passes the run IDs of the successful preview and `dbt_history_trim_check`. The contract lists each supported source's exclusive-resource tag. Both trim modes are excluded from the general build sensor. Dipper tags apply runs with `dipper/trim-apply=<source>/<cutoff>` to rediscover their status when History reopens. Dipper starts the linked `dbt_build` tagged `dipper/after-trim` with the committed receipt's run ID.
+- **Deletions by name are the exception.** A job that deletes data may be tagged when it takes a name, never a table or SQL, refuses while anything still uses what it would delete, and `contract.json` lists it by name: Pipelines' `source_drop`, `source_table_drop`, `source_check_drop`, `dbt_check_drop`, and `dbt_model_drop` (Pipelines' ADRs 0061 and 0068). Dipper never lists them as loads, and starts one only from the command that owns it, such as `source.data.remove` or `draft.discard`.
+- **Nothing else is offered.** Dipper lists the tagged jobs of every code location and repository, and refuses to start any other job, even by name.
+- **No names in Dipper.** A new source's load appears as soon as its job is tagged.
+- **Keep checked dbt files unchanged when Git commits them.** `draft.check` gives Pipelines the drafted files before Git applies any working-tree filters. Client repos must not use Git filters or other commit-time conversions that change the contents of those files.
+- **One name, `dbt_check`.** Dipper's draft and plugin checks start this job; it is never listed as a load. Its op takes `ref` and `name` and reports `commit`, `namespace`, `failed`, and `nodes` on success or failure.
+
+## Descriptions
+
+Give each tagged job a description, and each of its settings one. `load.list` returns them as written, and they are what a person reads before starting a load and what the agent reads to choose one.
+
+## Settings
+
+A load's settings are the config fields of the job's ops. Dipper reads each field's name, description, kind, and whether it is required.
+
+```python
+class LoadConfig(dg.Config):
+    start: str | None = Field(default=None, description="Start of a window to reread.")
+    workers: int | None = Field(default=None, description="Concurrent readers, at least 1.")
+```
+
+- **Kinds.** Dipper passes text, numbers, and true or false. A field of another kind, such as a list, can't be set from Dipper.
+- **Make the bare run useful.** A load started with no settings should do the obvious thing, such as reading from where the last run stopped until now.
+- **Flat names.** People give settings by name, and Dipper places each under the op that takes it. Two ops that take a setting of the same name both receive the value.
+- **Bad values.** Dipper refuses a setting the load doesn't take, or a value of the wrong kind, before it asks Dagster. When Dagster refuses a run's settings, Dipper names the settings and never their values.
+
+## The dataset tag
+
+A load can name the dataset its rows land in, which is the schema's name in the warehouse:
+
+```python
+tags = {"analytics/startable": "true", "analytics/dataset": "raw_klaviyo"}
+```
+
+- **A plain name only.** Letters, digits, and underscores. Dipper leaves out any other value, so the tag never carries an address or a login.
+- **`load.list` returns it** as the load's `dataset`. The database it is in is the warehouse's ([data stack](../concept/data-stack.md#what-dipper-knows-of-the-warehouse)).
+
+## Schedules
+
+Dipper lists each schedule of a load's job with its name, description, cron line, time zone, and whether it is running, and switches it on or off (`load.schedule`), for developers. It never switches a schedule whose job isn't a load.
+
+- **Describe each schedule.** People read the description to tell a refresh from a daily or weekly audit before they switch or inspect one.
+- **Stopped schedules show as Off.** A schedule shipped stopped is switched on from the Data health page or the chat when the client is ready.
+- **A run started by hand ends now.** `load.start` with a schedule starts the run that schedule would start. Dagster works its settings out for the schedule's next tick, a time still to come, and Dipper starts it at once. A schedule that hands its tick to the run as the end of a window must use now when the tick is later than now, or the run saves progress past rows that don't exist yet.
+- **Next run.** A load's next run is the earliest next tick among the job's schedules that are running. A stopped schedule counts for nothing, so a load whose schedules are all stopped reads "Not scheduled" on the Data health page.
+
+Dipper reads `analytics/schedule-role` (`refresh`, `daily_audit`, `weekly_audit`) to order schedules on a load and keep paired audits on and off with their refresh schedule (`load.schedule`, and turning on newly materialized audit schedules when `load.cadence.set` speeds an enabled load past `daily`). It changes how often a schedule runs ([data stack](../concept/data-stack.md#changing-how-often-a-load-runs)) only where `analytics/cadence-setting` and `analytics/cadences` say `client.yaml` sets it, and its time of day ([data stack](../concept/data-stack.md#changing-when-a-load-runs)) where `analytics/time-setting` names either a timed refresh's `at` or an audit schedule's `audits.<slot>.at`:
+
+| Tag | Value |
+| --- | --- |
+| `analytics/schedule-role` | Optional schedule role: `refresh`, `daily_audit`, or `weekly_audit` |
+| `analytics/cadence-setting` | The setting's path, such as `sources.shopify_orders.schedule.refresh` |
+| `analytics/cadences` | The cadences the client may name, fastest first, separated by spaces |
+| `analytics/time-setting` | Where the time of day goes, such as `sources.shopify_orders.schedule.at` or `sources.shopify_orders.schedule.audits.daily.at` (`HH:MM`, quoted, in the reporting time zone) |
+
+- **Reload reads the file.** Dipper commits `client.yaml` and reloads the schedule's code location. Run the location with `dagster code-server start`: `dagster api grpc` reloads without reading its definitions again, and Dipper then puts the old cadence back.
+
+## What Dipper adds to a run
+
+Each run Dipper starts carries two tags, so Dagster's run history shows who started it and from where:
+
+| Tag | Value |
+| --- | --- |
+| `dipper/started-by` | The person's email |
+| `dipper/surface` | `web`, `chat`, `mcp`, or `cli` |
+
+The run waits its turn in Dagster's queue like any other.
+
+## History
+
+Dipper loads a load's past days (`load.history`, `load.history.start`, `load.history.cancel`, [data stack](../concept/data-stack.md#history)) where the load's job keeps tables by day:
+
+- **Daily partitions.** Give the job's assets that are kept by day a daily time-window partition, keyed `YYYY-MM-DD`, in the client's reporting time zone. Dipper reads the days as the job's partition keys, first to last, and never works out a date itself, so today is a day only when the partitions include it (`end_offset=1`). A job with no daily partitions has no history in Dipper. `load.list` marks a load `byDay` when its repository has a partition set for its job, which Dagster makes for a job with partitioned assets, so give partitions only to jobs that keep tables by day.
+- **Days per run.** A backfill policy on those assets sets the most days one run loads, such as `dg.BackfillPolicy.multi_run(7)`. Without one, each run loads one day.
+- **Only the tables kept by day.** A history load selects only the job's assets with daily partitions. Tables the job reads whole, in the same job, are left to the load's own runs.
+- **Loaded means materialized.** A day is loaded when every asset of the job with daily partitions has it materialized.
+- **Tags.** Dipper adds `dipper/started-by` and `dipper/surface` to the backfill, as to a run ([above](#what-dipper-adds-to-a-run)), and Dagster puts them on each of its runs. Its title names the load, and its description the days.
+- **Stopping.** Dagster's cancel of a backfill only stops new runs. Dipper also stops the backfill's queued and running runs.
+- **The schedule.** A refresh schedule that skips its tick while a run of its job is queued or running, as Pipelines' does, waits for the history load to end.
+
+## Sources from the library
+
+Dipper turns sources from Pipelines' standard library on and off (`source.list`, `source.key.form`, `source.add`, `source.remove`), for developers, when two settings name where the library is:
+
+| Setting | Value |
+| --- | --- |
+| `DIPPER_PIPELINES_CONTRACT` | The `contract.json` of the toolkit version the client pins, such as `/opt/analytics/contract.json` from its image |
+| `DIPPER_SOURCE_SETTINGS_DIR` | Pipelines' settings folder as the app server sees it: the folder mounted at `/run/secrets/sources` (`SOURCE_SETTINGS_HOST_DIR` in Pipelines' compose files) |
+
+- **The library.** Dipper lists the sources `client_yaml.settings.sources` names, each with its settings file from `secrets_folder.files`, its form from `secrets_folder.forms`, and the shape of its block in `client.yaml` from `client_yaml.blocks` (Pipelines' ADR 0048). A file with no form is set up by hand.
+- **Named connections.** A source whose file is `<source>_<connection>.json`, such as BigQuery, VeraCore, or Google Sheets, is set up one connection at a time: `source.key.form`, `source.key.set`, and `source.add` take the connection's name, which fills in its file (`bigquery_vendor.json`), its block (`sources.bigquery.vendor`), and its load (`bigquery_vendor_load`).
+- **The key.** The form names the hosts the key goes to. What a person enters goes from the form to `source.key.set` and into the settings file, readable by its owner alone, and nowhere else: the agent, external MCP, and logs never see it. Beside it, `.dipper/<file>` notes who set it, when, and the hosts they confirmed, which is all Dipper shows. `source.key.remove` deletes both, a pipe's too once `source.pipe.remove` has unpublished it, and is refused while `client.yaml` turns on a source or lists a pipe that reads the file.
+- **Turning one on.** The key comes first: Dagster refuses to load a code location where `client.yaml` turns on a source without its settings file. `source.add` then adds the source's block to `client.yaml` with its settings (such as Loop Returns' `shop_id`, a BigQuery connection's tables, or the Google Sheets tabs) and its schedule, off as Pipelines ships it. It checks the block against its shape before it commits as the person, so a wrong value is refused with the setting's path, then reloads the code location the other loads live in until the source's load shows. Where Dagster still can't load it, Dipper takes the block back out.
+- **Turning one off.** `source.remove` takes the source's block out of `client.yaml`, commits as the person, and reloads until the source's load is gone. Where Dagster can't load the client without it, Dipper puts the block back. It relies on Pipelines for three things. A source's jobs and schedules leave Dagster with its block. Its staging models are enabled by `'<source>' in env_var('ANALYTICS_ENABLED_SOURCES').split(',')`, where `<source>` is the block's name, such as `shopify_orders` or `bigquery.goodday`, and `staging.by_source` keys them by the source, or by the connection for a named one. A source with named connections may instead have one set of staging tables for all of them, keyed by the source, such as VeraCore's `stg_veracore__*` with a `connection` column: those stop building only with the source's last connection, so Dipper checks the models that read them only then. Its jobs are its loads in `startable_jobs.by_source` or are named `<source>_…` or `<source>_<connection>_…`, such as `shopify_orders_history`. Dipper refuses while a run of those jobs is queued or running, or while a client model reads the staging tables, unless the model's SQL config uses the same `enabled` test.
+- **Per-tab jobs.** Use the installed contract, not the toolkit version string. With `google_sheets_<connection>_load`, one job runs the whole connection. With `google_sheets_<connection>_<table>_load`, match the *configured pair* in `client.yaml`, not the longest job prefix. If two pairs generate the same job name, a change that relies on its ownership is refused. A tab inherits the connection schedule until its own `tables.<table>.schedule` replaces the whole schedule. The cadence/time tags point to the tab settings. On table removal its job disappears; on addition the new job appears.
+- **The tables of a connection.** A source that loads tables a person names lists them as `tables` in its block, `sources.<source>` or `sources.<source>.<connection>`, one entry per raw table holding that table's settings: a BigQuery or Snowflake table's window column and key, a Google Sheets tab's `spreadsheet_id` and `tab_id`, with an optional `daily_snapshots`. `source.table.add` and `source.table.remove` change only that map, check the block against its shape, commit as the person, and reload every code location. Dagster accepts the change when each reloads without error and either the connection-wide load is still listed or, for per-tab loads, the added job appears or the removed job disappears; otherwise Dipper restores `client.yaml`. `source.table.data.remove` starts `source_table_drop` with `table`, written `<source>.<connection>.<table>`, once the source no longer lists the table. A lookup job says what a connection could load: `google_sheets_tabs` is startable, is never listed as a load, and exists whether or not `client.yaml` lists the connection. Its op takes `connection` and `spreadsheet_id`, reads with that connection's key, and reports `tabs`, a JSON list of `{tab_id, title}`, as metadata; a failure's description says why, such as a spreadsheet not shared with the key's account. `source.table.options` starts it as the person and reads that run by its ID. Where the block's shape has no `tables`, or Dagster has no such job, the commands say to upgrade Pipelines.
+
+## Toolkit versions
+
+`toolkit.get` tells a developer the toolkit version the client pins, from `TOOLKIT_VERSION` in the client repo's `toolkit.env`, and the release notes of each newer version. The notes come from Pipelines' `CHANGELOG.md`, at the path `DIPPER_PIPELINES_CHANGELOG` names. Unset, `toolkit.get` gives the pinned version alone.
+
+- **What Dipper reads.** Each `## MAJOR.MINOR.PATCH` heading is a release, and the text under it is that release's notes, passed on as written. Pipelines' release command refuses a version without that heading. Any other section, such as `## Unreleased`, is left out.
+- **Breaking.** A release is breaking when one of its notes starts with `- Breaking:` (Pipelines' `engineering-standards.md`).
+- **Which file.** The file must hold versions newer than the pin, so it is the changelog of Pipelines' latest release or its main branch, never the one from the pinned version's commit.
+
+## Recovery after a refused reload
+
+When Dagster refuses a preset, a newly listed pipe, or a cadence change, Dipper tries to undo the edit in `client.yaml` and reload Dagster. The command reports Dagster's first refusal, whether the file was restored, and whether the recovery reload succeeded, failed, or was skipped. If the file was restored and the recovery reload failed, Dagster's running configuration is unconfirmed. A refused pipe publish keeps its file and draft available for retry and preserves any listing that existed before publish.
+
+## Runs
+
+Dipper lists every run Dagster has in flight, of any job, and says why a queued one waits (`run.list`, [data stack](../concept/data-stack.md#runs)). It also cancels a run (`run.cancel`), for developers. Neither needs the startable tag: a run waits behind backfills and checks too.
+
+- **Use the queued run coordinator.** Dipper reads the queue's limits from Dagster's API: `max_concurrent_runs` and `tag_concurrency_limits`. It works out the order as the coordinator does, by the `dagster/priority` tag, then oldest first. With another coordinator, runs don't queue in Dagster and Dipper has nothing to explain.
+- **Tags say what a run is for.** Dipper reads `dagster/partition`, `dagster/backfill`, `dagster/schedule_name`, and `dagster/sensor_name`, which Dagster sets, and the `dipper/…` tags it puts on runs it starts.
+- **Log what a person would ask about.** `run.logs` shows developers a run's events: step starts and ends, what the code logged through Dagster's logger, and a failed step's error. A step that logs nothing while it works reads as silent, so log progress, such as rows loaded so far, where a step runs long. Never log a secret: Dipper masks what looks like one, as a second guard, not the first.
+- **Waits are guesses.** How long a job takes is how long its last run that succeeded took. A job that has never succeeded has no guess.

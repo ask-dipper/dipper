@@ -1,0 +1,93 @@
+id: storefront-funnel
+title: Storefront funnel
+icon: funnel
+color: teal
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default: { operator: in_last, count: 12, unit: week, completed: true, compare: previous_period }
+datasets:
+  totals:
+    measures:
+      - visits.sessions
+      - visits.sessions_with_cart_additions
+      - visits.sessions_that_reached_checkout
+      - visits.conversion_rate
+    timeDimension: { dimension: visits.visited_at, dateRange: $range }
+    compare: true
+  weekly_funnel:
+    measures: [visits.sessions, visits.conversion_rate]
+    timeDimension: { dimension: visits.visited_at, granularity: week, dateRange: $range }
+    order: [[visits.visited_at, asc]]
+  weekly_channel:
+    measures: [visits.sessions]
+    dimensions: [visits.marketing_channel]
+    timeDimension: { dimension: visits.visited_at, granularity: week, dateRange: $range }
+    order: [[visits.visited_at, asc]]
+  by_device:
+    measures: [visits.sessions, visits.conversion_rate]
+    dimensions: [visits.device_type]
+    timeDimension: { dimension: visits.visited_at, dateRange: $range }
+    order: [[visits.sessions, desc]]
+  top_pages:
+    measures:
+      - landing_pages.sessions
+      - landing_pages.bounce_rate
+      - landing_pages.add_to_cart_rate
+      - landing_pages.conversion_rate
+    dimensions: [landing_pages.landing_page_type, landing_pages.landing_page]
+    timeDimension: { dimension: landing_pages.visited_at, dateRange: $range }
+    order: [[landing_pages.sessions, desc]]
+    limit: 12
+layout:
+  - id: funnel_sessions
+    type: kpi
+    at: { x: 0, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: visits.sessions
+    sparkline: true
+  - id: funnel_atc
+    type: kpi
+    at: { x: 3, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: visits.sessions_with_cart_additions
+    sparkline: true
+  - id: funnel_checkout
+    type: kpi
+    at: { x: 6, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: visits.sessions_that_reached_checkout
+    sparkline: true
+  - id: funnel_cvr
+    type: kpi
+    at: { x: 9, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: visits.conversion_rate
+    sparkline: true
+  - id: sessions_cvr
+    type: combo
+    title: Weekly sessions & conversion rate
+    at: { x: 0, y: 8, w: 7, h: 20 }
+    dataset: weekly_funnel
+    x: visits.visited_at
+    bars: [visits.sessions]
+    lines: [visits.conversion_rate]
+  - id: channel_mix
+    type: stacked_bar
+    title: Weekly sessions by channel
+    at: { x: 7, y: 8, w: 5, h: 20 }
+    dataset: weekly_channel
+    x: visits.visited_at
+    y: [visits.sessions]
+  - id: devices_table
+    type: table
+    title: Conversion by device
+    at: { x: 0, y: 28, w: 4, h: 20 }
+    dataset: by_device
+  - id: landing_table
+    type: table
+    title: Top landing pages
+    at: { x: 4, y: 28, w: 8, h: 20 }
+    dataset: top_pages

@@ -1,0 +1,202 @@
+# Runs the full gate (`pnpm check`) as two parallel jobs: `checks` for everything but the unit tests,
+# and `test` for the unit tests. They run on GitHub's Ubuntu image
+# while the org has free minutes left this month, and on a Blacksmith ARM runner after that.
+#
+# Each job is billed in whole minutes and pays for its own setup, so the tests run on one machine:
+# three shards and a job to merge their coverage finished sooner and billed about a third more.
+name: check
+
+# Runs on a push to main. A pushed branch starts nothing, to save runner minutes: work merges to
+# main locally (AGENTS.md), so nobody waits on a branch's run. Start one by hand to check a branch.
+#
+# A push is compared with the last commit whose push passed here, which `pick-runner` looks up, so
+# a failed or cancelled run's changes are checked again by the next one. When the push changed only
+# source and docs, `test` runs the unit tests those files can affect, without coverage. Any other
+# push, a run started by hand, and the nightly run on main run every unit test and enforce the
+# coverage thresholds (scripts/checks/unit-test.ts). The nightly run is what catches a test the
+# selection missed, a day late at most, and it skips a day with no commit.
+#
+# `pick-runner` runs first on a self-hosted Dipper runner on lyon-server and reads the org's Actions minutes for
+# this month from the billing API, with the `ACTIONS_BILLING_TOKEN` org secret: a fine-grained
+# token with read access to the org's Administration, since the workflow's own token can't read
+# billing.
+# Below STOP_AT minutes, the jobs run on GitHub's Ubuntu image, and at or above it on Blacksmith's
+# 4-core ARM machine. The Team plan includes 3,000 minutes, and usage is reported late, so STOP_AT
+# leaves some spare. A missing or rejected token, or any API error, picks Blacksmith with a
+# warning. A manual run can choose the runner with the `runner` input. Blacksmith bills its own
+# minutes, free each month up to its allowance and then paid, so they don't count toward STOP_AT.
+#
+# "Re-run failed jobs" reuses the runner `pick-runner` chose before, so a hosted run that failed
+# because the minutes ran out fails again. "Re-run all jobs" asks the billing API again.
+on:
+  push:
+    branches: [main]
+  schedule:
+    # 09:47 UTC, in the night in the Americas.
+    - cron: "47 9 * * *"
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Where `check` runs
+        type: choice
+        options: [auto, github-hosted, blacksmith]
+        default: auto
+
+concurrency:
+  # The nightly run and a push to main do not cancel each other.
+  group: check-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || 'push' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # Reads the last run that passed on main.
+  actions: read
+
+jobs:
+  pick-runner:
+    runs-on: [self-hosted, linux, x64, dipper]
+    timeout-minutes: 2
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+      passed: ${{ steps.passed.outputs.sha }}
+    steps:
+      - id: passed
+        if: github.event_name == 'push'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...context.repo,
+              workflow_id: "check.yml",
+              branch: "main",
+              event: "push",
+              status: "success",
+              per_page: 1,
+            });
+            const sha = data.workflow_runs[0]?.head_sha ?? "";
+            core.info(sha === "" ? "No push to main has passed yet." : `The last push that passed is ${sha}.`);
+            core.setOutput("sha", sha);
+      - id: pick
+        uses: actions/github-script@v8
+        env:
+          BILLING_TOKEN: ${{ secrets.ACTIONS_BILLING_TOKEN }}
+          CHOICE: ${{ inputs.runner || 'auto' }}
+        with:
+          script: |
+            const STOP_AT = 2900;
+            const HOSTED = "ubuntu-24.04";
+            const BLACKSMITH = "blacksmith-4vcpu-ubuntu-2404-arm";
+
+            async function minutesUsed() {
+              const now = new Date();
+              const query = new URLSearchParams({
+                year: String(now.getUTCFullYear()),
+                month: String(now.getUTCMonth() + 1),
+                product: "actions",
+              });
+              const url = `${process.env.GITHUB_API_URL}/organizations/${context.repo.owner}/settings/billing/usage/summary?${query}`;
+              const response = await fetch(url, {
+                headers: {
+                  Accept: "application/vnd.github+json",
+                  Authorization: `Bearer ${process.env.BILLING_TOKEN}`,
+                  "X-GitHub-Api-Version": "2022-11-28",
+                },
+              });
+              if (!response.ok) throw new Error(`HTTP ${response.status}`);
+              const data = await response.json();
+              if (!Array.isArray(data.usageItems)) throw new Error("the response has no usageItems");
+              return data.usageItems
+                .filter((item) => item.product?.toLowerCase() === "actions" && item.unitType === "minutes")
+                .reduce((sum, item) => sum + Number(item.grossQuantity), 0);
+            }
+
+            async function pick() {
+              const choice = process.env.CHOICE;
+              if (choice === "github-hosted") return { runner: HOSTED, reason: "chosen by hand" };
+              if (choice === "blacksmith") return { runner: BLACKSMITH, reason: "chosen by hand" };
+              if (!process.env.BILLING_TOKEN) {
+                core.warning("No ACTIONS_BILLING_TOKEN secret, so check runs on Blacksmith.");
+                return { runner: BLACKSMITH, reason: "no billing token" };
+              }
+              try {
+                const used = await minutesUsed();
+                if (!Number.isFinite(used)) throw new Error("the minutes used are not a number");
+                const runner = used < STOP_AT ? HOSTED : BLACKSMITH;
+                return { runner, used, reason: `${used} of ${STOP_AT} minutes used this month` };
+              } catch (error) {
+                core.warning(`Could not read Actions minutes (${error.message}), so check runs on Blacksmith.`);
+                return { runner: BLACKSMITH, reason: `billing API error: ${error.message}` };
+              }
+            }
+
+            const { runner, reason } = await pick();
+            core.info(`check runs on ${runner}: ${reason}.`);
+            core.setOutput("runs-on", runner);
+            await core.summary.addRaw(`check runs on ${runner}: ${reason} (limit ${STOP_AT}).`, true).write();
+
+  checks:
+    # The nightly run is for the unit tests alone: these checks ran on the push.
+    if: github.event_name != 'schedule'
+    needs: pick-runner
+    runs-on: ${{ needs.pick-runner.outputs.runs-on }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # check:secrets scans the full history, and check:py-test compares with main.
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-node-pnpm
+        with:
+          install: "false"
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.duckdb/extensions
+          key: duckdb-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('uv.lock') }}
+      - run: bash scripts/cloud-setup.sh
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.prettierignore') }}-${{ github.sha }}
+          restore-keys: |
+            prettier-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.prettierignore') }}-
+      # Records the commit a push is compared with. Without one, check:py-test compares with main as it is.
+      - env:
+          PASSED: ${{ needs.pick-runner.outputs.passed }}
+        run: |
+          git update-ref -d refs/dipper/pushed-from
+          if [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
+            git update-ref refs/dipper/pushed-from "$PASSED"
+          fi
+      - name: Run non-test checks
+        run: |
+          pattern=$(node -e 'const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && k !== "check:test").map((k) => k.slice(6)); console.log(`/^check:(${s.join("|")})$/`)')
+          pnpm run --no-bail "$pattern"
+
+  test:
+    needs: pick-runner
+    runs-on: ${{ needs.pick-runner.outputs.runs-on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-node-pnpm
+      # Records the commit a push is compared with. Without one, every unit test runs.
+      - env:
+          PASSED: ${{ needs.pick-runner.outputs.passed }}
+        run: |
+          git update-ref -d refs/dipper/pushed-from
+          if [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
+            git update-ref refs/dipper/pushed-from "$PASSED"
+          fi
+      - name: Run the unit tests
+        env:
+          CI: "1"
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = schedule ] && [ -z "$(git log -1 --since='25 hours ago' --format=%H)" ]; then
+            echo 'main has not changed since the last nightly run.'
+            exit 0
+          fi
+          pnpm exec node scripts/checks/unit-test.ts --ci

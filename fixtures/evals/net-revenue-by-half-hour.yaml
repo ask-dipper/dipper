@@ -1,0 +1,11 @@
+# Cube has no 30-minute bucket of its own. Acme's model gives sales.happened_at one, minute_30.
+ask: Show me a line chart of net revenue in 30-minute windows on October 12, 2026.
+as: priya@acme.com
+expect:
+  chart: line
+  query:
+    measures: [sales.net_revenue]
+    timeDimension:
+      dimension: sales.happened_at
+      granularity: minute_30
+      dateRange: ["2026-10-12", "2026-10-12"]

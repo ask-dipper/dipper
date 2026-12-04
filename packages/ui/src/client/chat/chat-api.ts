@@ -1,0 +1,241 @@
+// The chat's calls to Dipper's server (packages/ui/src/server/chat.ts): JSON routes through api.ts,
+// and a conversation's events through the browser's EventSource, which reconnects by itself.
+import {
+  ExportedFile,
+  lookOf,
+  Rated,
+  type AppSummary,
+  type AnswerParts,
+  type Metric,
+  type Rating,
+  type SkillSummary,
+} from "@dipper/core/browser";
+import Type from "typebox";
+import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
+import type { Message } from "../page-chat.ts";
+import type { EditableApp, Look } from "./answer-tools.ts";
+import type { Named, Places } from "./at-menu.ts";
+import {
+  ChatStatus,
+  ConversationDetail,
+  ConversationSummary,
+  eventOf,
+  type StreamEvent,
+  type Answer,
+  type PageContext,
+  type ThinkingLevel,
+  type ThinkingOptions,
+} from "@dipper/agent/browser";
+
+export type { Message } from "../page-chat.ts";
+
+export interface OutgoingMessage extends Message {
+  readonly page?: PageContext;
+  /** Sending again with the same ID sends nothing twice. */
+  readonly requestId: string;
+}
+
+export interface Watcher {
+  readonly onEvent: (event: StreamEvent) => void;
+  /** The stream opened, first or again after a drop. */
+  readonly onOpen: () => void;
+  /**
+   * The stream dropped. The browser tries again by itself, unless the server refused the stream,
+   * as it does once a sign-in has ended: then it is closed for good.
+   */
+  readonly onDrop: (closed: boolean) => void;
+}
+
+/** A thumbs up or down, with what the person wrote about it. */
+interface NewRating {
+  readonly rating: Rating;
+  readonly comment: string;
+}
+
+/** What the @ menu reads of an app or a hub. */
+type Shown = Pick<AppSummary, "id" | "title" | "icon" | "color">;
+
+/** What the chat asks of the server. Stories and tests pass their own. */
+export interface ChatApi extends Pick<
+  Api,
+  | "getRun"
+  | "loadHistory"
+  | "setSourceKey"
+  | "listRoutines"
+  | "pauseRoutine"
+  | "resumeRoutine"
+  | "runRoutine"
+  | "removeRoutine"
+  | "revokeRoutineGrant"
+> {
+  /** Whether chat is set up, with an AI model to answer. */
+  readonly available: () => Promise<boolean>;
+  /** Whether the AI model reads images. */
+  readonly images: () => Promise<boolean>;
+  readonly canUseFast: () => Promise<boolean>;
+  readonly thinking: () => Promise<ThinkingOptions | undefined>;
+  readonly list: () => Promise<ConversationSummary[]>;
+  readonly create: (options?: {
+    readonly fast?: boolean;
+    readonly thinking?: ThinkingLevel;
+  }) => Promise<ConversationSummary>;
+  readonly setFast: (id: string, fast: boolean) => Promise<void>;
+  readonly setThinking: (id: string, thinking: ThinkingLevel) => Promise<void>;
+  readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
+  readonly remove: (id: string) => Promise<void>;
+  readonly send: (id: string, message: OutgoingMessage) => Promise<void>;
+  readonly answer: (id: string, questionsId: string, answers: readonly Answer[]) => Promise<void>;
+  readonly abort: (id: string) => Promise<void>;
+  /** Takes back a message the agent hasn't read yet, by the ID it was sent with. */
+  readonly withdraw: (id: string, requestId: string) => Promise<void>;
+  /** Marks the conversation's replies as read. */
+  readonly read: (id: string) => Promise<void>;
+  /** Sends the conversation's events to the watcher until the returned function is called. */
+  readonly watch: (id: string, watcher: Watcher) => () => void;
+  /** How the client's charts look, for an answer's card. */
+  readonly look: () => Promise<Look>;
+  /** The person's ratings of the conversation's answers. */
+  readonly ratings: (id: string) => Promise<Rated[]>;
+  /** Rates an answer, by its place among the conversation's answers. */
+  readonly rate: (id: string, answer: number, feedback: NewRating) => Promise<void>;
+  /** The metrics the person can query, for the cards of the ones an answer names. */
+  readonly metrics: () => Promise<readonly Metric[]>;
+  /** The apps and hubs the person can open, for the ask box's @ menu. */
+  readonly places: () => Promise<Places>;
+  /** The skills the person can run, for the ask box's / menu. */
+  readonly skills: () => Promise<readonly SkillSummary[]>;
+  /** A PNG of the answer a call made. */
+  readonly answerPng: (id: string, callId: string) => Promise<ExportedFile>;
+  /** The apps the person may edit, for Add to app. */
+  readonly editableApps: () => Promise<readonly EditableApp[]>;
+  /** Adds an answer's parts to an app's draft, and returns the app and the new component's ID. */
+  readonly addAnswer: (
+    to: AddTo,
+    answer: AnswerParts,
+  ) => Promise<{ readonly app: string; readonly component: string }>;
+}
+
+const readStatus = async (): Promise<ChatStatus> =>
+  parsed(ChatStatus, await callRoute("/api/chat", "GET"));
+
+let reading: Promise<ChatStatus> | undefined;
+
+/**
+ * Whether chat is set up, reads images, and offers Fast, read once for the page and shared by
+ * everything that asks: it changes only with a new page, as switching people loads one. A read
+ * that failed is asked again.
+ */
+async function status(): Promise<ChatStatus> {
+  reading ??= readStatus().catch((error: unknown) => {
+    reading = undefined;
+    throw error;
+  });
+  return reading;
+}
+
+const path = (id: string, rest = ""): string =>
+  `/api/chat/conversations/${encodeURIComponent(id)}${rest}`;
+
+/** The event's JSON. One the page can't read is skipped, like an event it doesn't know. */
+function jsonOf(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function watch(id: string, watcher: Watcher): () => void {
+  return watchRoute(path(id, "/events"), {
+    onOpen: watcher.onOpen,
+    onDrop: watcher.onDrop,
+    onMessage: (data) => {
+      const event = eventOf(typeof data === "string" ? jsonOf(data) : undefined);
+      if (event !== undefined) {
+        watcher.onEvent(event);
+      }
+    },
+  });
+}
+
+export const chatApi: ChatApi = {
+  getRun: api.getRun,
+  loadHistory: api.loadHistory,
+  setSourceKey: api.setSourceKey,
+  listRoutines: api.listRoutines,
+  pauseRoutine: api.pauseRoutine,
+  resumeRoutine: api.resumeRoutine,
+  runRoutine: api.runRoutine,
+  removeRoutine: api.removeRoutine,
+  revokeRoutineGrant: api.revokeRoutineGrant,
+  available: async () => (await status()).available,
+  images: async () => (await status()).images,
+  canUseFast: async () => (await status()).fast === true,
+  thinking: async () => (await status()).thinking,
+  list: async () =>
+    parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
+  create: async (options = {}) => {
+    const body = {
+      ...(options.fast === true ? { fast: true } : {}),
+      ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
+    };
+    return parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", body));
+  },
+  setFast: async (id, fast) => {
+    await callRoute(path(id), "PATCH", { fast });
+  },
+  setThinking: async (id, thinking) => {
+    await callRoute(path(id), "PATCH", { thinking });
+  },
+  get: async (id, signal) =>
+    parsed(ConversationDetail, await callRoute(path(id), "GET", undefined, signal)),
+  remove: async (id) => {
+    await callRoute(path(id), "DELETE");
+  },
+  send: async (id, message) => {
+    await callRoute(path(id, "/messages"), "POST", message);
+  },
+  answer: async (id, questionsId, answers) => {
+    await callRoute(path(id, "/answers"), "POST", { questionsId, answers });
+  },
+  abort: async (id) => {
+    await callRoute(path(id, "/abort"), "POST", {});
+  },
+  withdraw: async (id, requestId) => {
+    await callRoute(path(id, `/messages/${encodeURIComponent(requestId)}/withdraw`), "POST", {});
+  },
+  read: async (id) => {
+    await callRoute(path(id, "/read"), "POST", {});
+  },
+  watch,
+  look: async () => {
+    const [theme, { weekStart, timezone }] = await Promise.all([api.theme(), api.calendar()]);
+    return { theme, weekStart, timezone };
+  },
+  ratings: async (id) => parsed(Type.Array(Rated), await callRoute(path(id, "/feedback"), "GET")),
+  rate: async (id, answer, feedback) => {
+    await callRoute(path(id, `/feedback/${String(answer)}`), "POST", feedback);
+  },
+  metrics: async () => (await api.listMetrics()).metrics,
+  places: async () => {
+    const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
+    const named = ({ id, title, icon, color }: Shown): Named => ({
+      id,
+      title,
+      look: lookOf({ icon, color }),
+    });
+    return { apps: apps.map(named), hubs: hubs.map(named) };
+  },
+  skills: api.listSkills,
+  answerPng: async (id, callId) =>
+    parsed(
+      ExportedFile,
+      await callRoute(path(id, `/answers/${encodeURIComponent(callId)}/png`), "GET"),
+    ),
+  editableApps: async () =>
+    (await api.listApps()).flatMap(({ id, title, can }) => (can.edit ? [{ id, title }] : [])),
+  addAnswer: async (to, answer) => {
+    const { draft, component } = await api.addAnswer(to, answer);
+    return { app: draft.id, component };
+  },
+};

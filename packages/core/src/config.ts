@@ -1,0 +1,334 @@
+// The only module that reads environment variables (oxlint.config.ts). Every setting a command
+// needs is required: a missing one fails at startup instead of falling back to a default meant for
+// another place. DIPPER_WEB_URL is optional, since only export.app and the web server use it.
+// DIPPER_PUBLIC_URL is optional too, and only scripts/tunnel.sh sets it (concept/external-mcp.md).
+// Sign-in is optional too: with no DIPPER_AUTH_SECRET, the web server on this machine uses the
+// picker alone. With it, usage events and pins live in the sign-in database too. DIPPER_CLIENT
+// and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
+// conversations live in memory and app drafts have nowhere to live, and DIPPER_PI_AUTH_FILE is only for a developer's own AI model
+// login on this machine (concept/models-and-usage.md). DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages.
+// So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. And so is
+// DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
+// without it code.run and the stats.* commands run nothing; with it, DIPPER_SANDBOX_RUNTIME (such
+// as runsc for gVisor) is required unless DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 opts out for local dev.
+// The DIPPER_PIPELINES_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR pair is optional as well: without it
+// source.* says sources aren't set up. DIPPER_PIPELINES_CHANGELOG is optional too: without it
+// toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
+// Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
+// CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
+import type { CubeConnection, Warehouse } from "./cube/client.ts";
+import type { SandboxConfig } from "./sandbox/docker.ts";
+import type { SourceSetup } from "./sources/library.ts";
+import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
+
+/** Sign-in for the web app, through Better Auth (concept/hosting.md). */
+export interface AuthConfig {
+  /** Signs sessions. At least 32 characters. */
+  readonly secret: string;
+  /** The Postgres database that holds sign-ins and sessions. */
+  readonly databaseUrl: string;
+  /** Sign-in with Google, when its OAuth client is set. */
+  readonly google?: { readonly clientId: string; readonly clientSecret: string };
+  /** Sign-in with an emailed link, sent through Postmark, when its token is set. */
+  readonly email?: { readonly postmarkToken: string; readonly from: string };
+}
+
+export interface Config {
+  /** The client repo that holds access.yaml and dipper.config.yaml. */
+  readonly repoDir: string;
+  readonly cube: CubeConnection;
+  /**
+   * Smokescreen, the stack's outbound proxy, such as http://127.0.0.1:4750. web.read sends every
+   * request through it. Unset, web.read reads nothing (concept/agent-runtime.md#untrusted-content).
+   */
+  readonly outboundProxyUrl?: string;
+  /**
+   * The stack's Dagster webserver, such as http://127.0.0.1:3000. load.* lists and starts loads
+   * through it. Its API has no sign-in, so the address is one only the stack's network reaches.
+   * Unset, load.* says loads aren't set up (concept/data-stack.md#loading).
+   */
+  readonly dagsterUrl?: string;
+  /** Show Acme's sample runs and loads in the browser when Dagster is not connected. */
+  readonly sampleDataHealth?: true;
+  /**
+   * The Docker image code runs use, and the runtime they run under. Unset, code.run says code runs
+   * aren't set up (concept/sandbox.md).
+   */
+  readonly sandbox?: SandboxConfig;
+  /** Dipper's web server, such as http://127.0.0.1:5173. export.app opens its pages there. */
+  readonly webUrl?: string;
+  /**
+   * The address people reach the web server at, such as the tunnel's, when it isn't webUrl. Sign-in
+   * and /mcp use it, and the picker is off.
+   */
+  readonly publicUrl?: string;
+  /** Sign-in for the web app. Unset, the web server works only on this machine. */
+  readonly auth?: AuthConfig;
+  /** The client this stack serves, such as acme. Feedback issues and alerts' log lines name it. */
+  readonly client?: string;
+  /** The deployed version, such as a git commit. Feedback issues name it. */
+  readonly release?: string;
+  /**
+   * Where the stack keeps its own files, such as the agent's conversations and app drafts in
+   * <dataDir>/drafts. Unset, nothing is kept, and the draft commands say they need it.
+   */
+  readonly dataDir?: string;
+  /**
+   * Pi's login file, whose sign-ins pi-ai reads and refreshes itself, such as ~/.pi/agent/auth.json.
+   * Only for a developer's own subscription on this machine. Unset, AI models use API keys.
+   */
+  readonly piAuthFile?: string;
+  /**
+   * Where feedback.file files issues: a GitHub token that may write issues in the repo, named as
+   * owner/name. Unset, feedback.file says it isn't set up.
+   */
+  readonly feedback?: { readonly token: string; readonly repo: string };
+  /**
+   * Pipelines' library and settings folder (concept/connectors.md#adding-an-api-source): the
+   * contract.json of the toolkit the client pins, and the folder its loaders read keys from. Unset,
+   * source.* says sources aren't set up.
+   */
+  readonly sources?: SourceSetup;
+  /**
+   * Pipelines' CHANGELOG.md, with a section for each released toolkit version, newer than the
+   * pinned one included. Unset, toolkit.get gives no release notes.
+   */
+  readonly pipelinesChangelog?: string;
+  /**
+   * What warehouse.get may say of the warehouse: its kind and the name of the database Cube reads,
+   * from Cube's own settings, and nothing that signs in to it (warehouse/settings.ts).
+   */
+  readonly warehouse?: WarehouseFacts;
+}
+
+/**
+ * The addresses the web server answers at, the one people reach it at first: DIPPER_PUBLIC_URL,
+ * such as the tunnel's, then DIPPER_WEB_URL. Sign-in names the first in links and in the tokens it
+ * gives apps, and the browser routes and /mcp accept each of them.
+ */
+export function serverAddresses(config: Pick<Config, "webUrl" | "publicUrl">): string[] {
+  const { publicUrl, webUrl } = config;
+  return [...new Set([publicUrl, webUrl].filter((url) => url !== undefined))];
+}
+
+/** Hostnames of this machine, as URL writes them. */
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/**
+ * Whether the web server's picker works: only when its address is this machine, and no other. Only
+ * then does a page opened with `?as=` draw as that person, as export.app needs.
+ */
+export function pickerIsOn(config: Config): boolean {
+  return (
+    config.publicUrl === undefined &&
+    config.webUrl !== undefined &&
+    LOCAL_HOSTS.has(new URL(config.webUrl).hostname)
+  );
+}
+
+const NAMES = ["DIPPER_REPO", "DIPPER_CUBE_URL", "DIPPER_CUBE_SECRET"] as const;
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/**
+ * The environment git runs in: this process's, without the GIT_ variables. A git hook sets them
+ * for its own repo, and they would point Dipper's git at that repo instead of the client repo.
+ */
+export function gitEnv(env: Env = process.env): Env {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("GIT_")));
+}
+
+export function readConfig(env: Env = process.env): Config {
+  const missing = NAMES.filter((name) => (env[name] ?? "") === "");
+  if (missing.length > 0) {
+    throw new Error(
+      `Set ${missing.join(", ")}. The root package.json's dipper script shows local values.`,
+    );
+  }
+  const [repoDir = "", apiUrl = "", secret = ""] = NAMES.map((name) => env[name]);
+  const warehouse = warehouseSettings(env);
+  const dagster = optionalUrl(env, "DIPPER_DAGSTER_URL", "dagsterUrl");
+  const sampleDataHealth =
+    env["DIPPER_SAMPLE_DATA_HEALTH"] === "1" && dagster.dagsterUrl === undefined;
+  const cubeSql: Warehouse | undefined = warehouse.kind === "snowflake" ? "snowflake" : undefined;
+  return {
+    repoDir,
+    cube: {
+      apiUrl: httpUrl("DIPPER_CUBE_URL", apiUrl),
+      secret,
+      ...(cubeSql === undefined ? {} : { warehouse: cubeSql }),
+    },
+    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl"),
+    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl"),
+    ...authSettings(env),
+    ...deploymentSettings(env),
+    ...agentSettings(env),
+    ...optionalUrl(env, "DIPPER_OUTBOUND_PROXY_URL", "outboundProxyUrl"),
+    ...dagster,
+    ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
+    ...feedbackSettings(env),
+    ...sourceSettings(env),
+    ...changelogSettings(env),
+    ...sandboxSettings(env),
+    warehouse,
+  };
+}
+
+/** An image name or runtime, never one docker could read as an option. */
+const DOCKER_NAME = /^[\w][\w./:@-]*$/;
+
+/** Where code runs, left out when DIPPER_SANDBOX_IMAGE is unset. */
+function sandboxSettings(env: Env): Pick<Config, "sandbox"> {
+  const image = env["DIPPER_SANDBOX_IMAGE"] ?? "";
+  if (image === "") {
+    return {};
+  }
+  if (!DOCKER_NAME.test(image)) {
+    throw new Error(`DIPPER_SANDBOX_IMAGE isn't a Docker name: ${image}`);
+  }
+  const runtime = env["DIPPER_SANDBOX_RUNTIME"] ?? "";
+  if (runtime !== "") {
+    if (!DOCKER_NAME.test(runtime)) {
+      throw new Error(`DIPPER_SANDBOX_RUNTIME isn't a Docker name: ${runtime}`);
+    }
+    return { sandbox: { image, runtime } };
+  }
+  if (env["DIPPER_SANDBOX_ALLOW_NO_RUNTIME"] === "1") {
+    return { sandbox: { image } };
+  }
+  throw new Error(
+    "Set DIPPER_SANDBOX_RUNTIME (such as runsc for gVisor) when DIPPER_SANDBOX_IMAGE is set, or DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 for local development.",
+  );
+}
+
+/** Pipelines' library and settings folder, left out unless both are set. */
+function sourceSettings(env: Env): Pick<Config, "sources"> {
+  const found = pair(env, "DIPPER_PIPELINES_CONTRACT", "DIPPER_SOURCE_SETTINGS_DIR");
+  return found === undefined ? {} : { sources: { contract: found[0], settingsDir: found[1] } };
+}
+
+/** Pipelines' release notes, left out when unset. */
+function changelogSettings(env: Env): Pick<Config, "pipelinesChangelog"> {
+  const pipelinesChangelog = env["DIPPER_PIPELINES_CHANGELOG"] ?? "";
+  return pipelinesChangelog === "" ? {} : { pipelinesChangelog };
+}
+
+/** The client this stack serves and its deployed version, each left out when unset. */
+function deploymentSettings(env: Env): Pick<Config, "client" | "release"> {
+  const client = env["DIPPER_CLIENT"] ?? "";
+  const release = env["DIPPER_RELEASE"] ?? "";
+  return {
+    ...(client === "" ? {} : { client }),
+    ...(release === "" ? {} : { release }),
+  };
+}
+
+/** The in-app agent's settings, each left out when unset. */
+function agentSettings(env: Env): Pick<Config, "dataDir" | "piAuthFile"> {
+  const dataDir = env["DIPPER_DATA_DIR"] ?? "";
+  const piAuthFile = env["DIPPER_PI_AUTH_FILE"] ?? "";
+  return {
+    ...(dataDir === "" ? {} : { dataDir }),
+    ...(piAuthFile === "" ? {} : { piAuthFile }),
+  };
+}
+
+/** The sign-in settings, left out when DIPPER_AUTH_SECRET is unset. */
+function authSettings(env: Env): Pick<Config, "auth"> {
+  const secret = env["DIPPER_AUTH_SECRET"] ?? "";
+  if (secret === "") {
+    return {};
+  }
+  if (secret.length < 32) {
+    throw new Error("DIPPER_AUTH_SECRET needs at least 32 characters.");
+  }
+  const databaseUrl = env["DIPPER_AUTH_DATABASE_URL"] ?? "";
+  if (databaseUrl === "") {
+    throw new Error("Set DIPPER_AUTH_DATABASE_URL whenever DIPPER_AUTH_SECRET is set.");
+  }
+  const google = pair(env, "DIPPER_GOOGLE_CLIENT_ID", "DIPPER_GOOGLE_CLIENT_SECRET");
+  const email = pair(env, "DIPPER_POSTMARK_TOKEN", "DIPPER_EMAIL_FROM");
+  if (google === undefined && email === undefined) {
+    throw new Error("Set Google's client or Postmark's token, so people have a way to sign in.");
+  }
+  return {
+    auth: {
+      secret,
+      databaseUrl,
+      ...(google === undefined ? {} : { google: { clientId: google[0], clientSecret: google[1] } }),
+      ...(email === undefined ? {} : { email: { postmarkToken: email[0], from: email[1] } }),
+    },
+  };
+}
+
+/** A GitHub repo as owner/name. */
+const GITHUB_REPO = /^(?!\.{1,2}\/)[\w.-]+\/(?!\.{1,2}$)[\w.-]+$/;
+
+/**
+ * Where feedback.file files issues, left out when neither setting is set. Errors name the setting
+ * and never the token.
+ */
+function feedbackSettings(env: Env): Pick<Config, "feedback"> {
+  const set = pair(env, "DIPPER_FEEDBACK_GITHUB_TOKEN", "DIPPER_FEEDBACK_GITHUB_REPO");
+  if (set === undefined) {
+    return {};
+  }
+  const [token, repo] = set;
+  if (!GITHUB_REPO.test(repo)) {
+    throw new Error("DIPPER_FEEDBACK_GITHUB_REPO isn't a GitHub repo as owner/name.");
+  }
+  return { feedback: { token, repo } };
+}
+
+/** Two settings that only work together: both values, or undefined when neither is set. */
+function pair(env: Env, first: string, second: string): readonly [string, string] | undefined {
+  const values = [env[first] ?? "", env[second] ?? ""] as const;
+  if (values[0] === "" && values[1] === "") {
+    return undefined;
+  }
+  if (values[0] === "" || values[1] === "") {
+    throw new Error(`Set ${first} and ${second} together.`);
+  }
+  return values;
+}
+
+/** The URL without trailing slashes. Throws if it isn't an http or https URL. */
+function httpUrl(name: string, url: string): string {
+  if (!/^https?:$/.test(URL.parse(url)?.protocol ?? "")) {
+    throw new Error(`${name} isn't an http or https URL.`);
+  }
+  return url.replace(/\/+$/, "");
+}
+
+/** The setting as an http or https URL under the key, or nothing when it is unset. */
+function optionalUrl<K extends string>(env: Env, name: string, key: K): Partial<Record<K, string>> {
+  const url = env[name] ?? "";
+  const set: Partial<Record<K, string>> = {};
+  if (url !== "") {
+    set[key] = httpUrl(name, url);
+  }
+  return set;
+}
+
+/** The disposable Acme that stack/test.sh prepared for this Vitest run. */
+export function readTestStack(env: Env = process.env): Config & {
+  databaseUrl: string;
+  outboundProxyUrl: string;
+  sandbox: SandboxConfig;
+} {
+  const required = (key: string): string => {
+    const value = env[`DIPPER_TEST_${key}`];
+    if (value === undefined || value === "") {
+      throw new Error(`Missing DIPPER_TEST_${key}. Run pnpm test:stack.`);
+    }
+    return value;
+  };
+  return {
+    repoDir: required("REPO"),
+    dataDir: required("DATA_DIR"),
+    cube: { apiUrl: required("CUBE_URL"), secret: "local-dev-only" },
+    outboundProxyUrl: required("PROXY_URL"),
+    databaseUrl: required("DATABASE_URL"),
+    sandbox: { image: required("SANDBOX_IMAGE") },
+  };
+}

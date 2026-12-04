@@ -1,0 +1,8 @@
+#:schema https://worktrunk.dev/schema/project-config.json
+
+[post-start]
+# The existing prepare script sets up Git hooks and DuckDB.
+dependencies = "pnpm install --frozen-lockfile"
+
+[pre-merge]
+checks = "pnpm check"

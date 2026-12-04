@@ -1,0 +1,22 @@
+# Acme's part of the local stack, added to compose.yaml by stack/client.sh when no client folder is
+# named. Acme's settings are local only, so they live here and need no .env.
+services:
+  smokescreen:
+    # The proxy test checks that the Docker host is private. Linux Engine needs this name explicitly.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  cube:
+    environment:
+      CUBEJS_DB_TYPE: duckdb
+      CUBEJS_DB_DUCKDB_EXTENSIONS: ducklake
+      CUBEJS_API_SECRET: local-dev-only
+      # Cube's DuckDB driver skips a failed ATTACH, so readiness asks for a count from a lake
+      # table (concept/data-stack.md#warehouse).
+      # Acme's model is read from its own repo, which `pnpm acme:repo` copies from fixtures/client
+      # and where Dipper commits changes, so a metric added from Dipper reaches Cube. It sits in
+      # the folder mounted below, which outlives `pnpm acme:reset` deleting and copying the repo.
+      # Cube reads the path from its own folder, /cube/conf.
+      CUBEJS_SCHEMA_PATH: ../../lake/repo/model
+      DIPPER_READY_QUERY: '{"measures":["orders.count"]}'
+    volumes:
+      # The lake that `pnpm acme` fills, as it was when Cube started.
+      - ${DIPPER_DATA_DIR:?stack/client.sh sets it}:/lake:ro

@@ -1,0 +1,112 @@
+// The rules that differ by surface. They run inside the command layer, on every call, so an
+// adapter only says who is calling and from where (concept/commands.md).
+import {
+  failure,
+  type Command,
+  type Context,
+  type Envelope,
+  type Failure,
+  type Surface,
+} from "./command.ts";
+import { asksFirst } from "./asks.ts";
+import { maskContacts } from "./privacy/mask.ts";
+
+const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {
+  cli: (name) => `There is no command named ${name}. Run dipper --help.`,
+  web: (name) => `The web API has no command named ${name}.`,
+  mcp: (name) => `The MCP server has no command named ${name}.`,
+  chat: (name) => `There is no command named ${name}. command.list lists them.`,
+  sandbox: (name) => `A code run has no command named ${name}.`,
+};
+
+/** The answer for a command the surface doesn't have. */
+export function unknownCommand(name: string, surface: Surface): Failure {
+  return failure("unknown_command", UNKNOWN[surface.name](name));
+}
+
+/**
+ * Whether the surface offers the command. The external MCP offers the read and write commands
+ * with an MCP adapter (concept/external-mcp.md), and the in-app agent only commands with an agent
+ * adapter (concept/commands.md).
+ */
+export function offers(surface: Surface, command: Command): boolean {
+  switch (surface.name) {
+    case "mcp":
+      return command.effects !== "external" && command.mcp !== false && command.chatOnly !== true;
+    case "chat":
+      return command.agent !== false;
+    case "sandbox":
+      // A run calls what the agent may, and never starts another run.
+      return command.agent !== false && command.chatOnly !== true;
+    case "cli":
+    case "web":
+      return command.chatOnly !== true;
+  }
+}
+
+/** Whether the surface hands command results to an AI model. */
+function feedsModel(surface: Surface): boolean {
+  return surface.name === "mcp" || surface.name === "chat" || surface.name === "sandbox";
+}
+
+/**
+ * Whether the person signed in to Dipper's web app. Only they reach their tokens: a personal token
+ * only reads, and the picker is for a developer on this machine.
+ */
+export function signedIn(surface: Surface): boolean {
+  return surface.name === "web" && surface.via === "session";
+}
+
+/** Whether the catalog offers the command on this connection. */
+export function browsableOn(surface: Surface, command: Command): boolean {
+  return offers(surface, command) && (command.webSession !== true || signedIn(surface));
+}
+
+/** Whether the connection has write access, before checking the command, person, or input. */
+export function credentialAllowsWrite(surface: Surface): boolean {
+  if (surface.name === "web") {
+    return surface.via !== "token";
+  }
+  return surface.name !== "mcp" || surface.scope === "write";
+}
+
+/** Code runs also defer any write that would ask the person (concept/sandbox.md). */
+function writes(surface: Surface, command: Command, input: unknown): boolean {
+  return surface.name === "sandbox" ? !asksFirst(command, input) : credentialAllowsWrite(surface);
+}
+
+const READ_ONLY: Readonly<Record<"web" | "mcp" | "sandbox", string>> = {
+  web: "Sign in to Dipper to change anything.",
+  mcp: "This connection to Dipper only reads. Connect with an app allowed to make changes, or make the change in Dipper.",
+  sandbox:
+    "A code run doesn't make a change that asks the person first. Make it outside the run, after the run ends.",
+};
+
+function readOnlyFor(surface: Surface): string {
+  return READ_ONLY[surface.name === "mcp" || surface.name === "sandbox" ? surface.name : "web"];
+}
+
+/** Why the surface won't run the command for this person, if it won't. */
+export function refusal(command: Command, surface: Surface, input: unknown): Failure | undefined {
+  if (!offers(surface, command)) {
+    return unknownCommand(command.name, surface);
+  }
+  if (command.effects !== "read" && !writes(surface, command, input)) {
+    return failure("forbidden", readOnlyFor(surface));
+  }
+  return undefined;
+}
+
+/**
+ * The envelope as the person may see it. A result that goes to a model has its contact details
+ * masked unless the person has the pii scope (concept/privacy-and-retention.md#what-reaches-a-model).
+ * The external MCP and the in-app agent hand results to a model.
+ */
+export function forPerson(envelope: Envelope, context: Context): Envelope {
+  if (!feedsModel(context.surface) || context.person.groups.includes("pii")) {
+    return envelope;
+  }
+  return envelope.ok
+    ? { ...envelope, result: maskContacts(envelope.result) }
+    : failure(envelope.error.code, maskContacts(envelope.error.message));
+}

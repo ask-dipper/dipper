@@ -1,0 +1,102 @@
+import { PREVIEWED } from "../drafts/approval.ts";
+import Type from "typebox";
+import { defineCommand, type Command } from "../command.ts";
+import { VIEW_DRAFTS } from "../cubes/stored.ts";
+import { viewDraftSummary } from "../cubes/summary.ts";
+import { ViewDraft, ViewDraftBody, ViewName } from "../cubes/view-draft.ts";
+import { checkView, removeView } from "../cubes/view-lifecycle.ts";
+import { planView, type ViewPlan } from "../cubes/view-plan.ts";
+import { ReadVersion, Version } from "../drafts/inputs.ts";
+import { readDraft, saveDraft } from "../drafts/versioned.ts";
+import { publishChecked } from "../model/publish.ts";
+import { FOR_AUTHORS, modelKept, ONLY, type DraftStep, type KeptKind } from "./model-drafts.ts";
+
+const Named = Type.Object({ view: ViewName }, { additionalProperties: false });
+const Planned = {
+  ...ViewDraft.properties,
+  file: Type.String(),
+  changes: Type.Boolean(),
+  uses: Type.Array(Type.String()),
+  definition: Type.String({ description: "The native Cube view YAML as it would be published." }),
+};
+const Drafted = Type.Object({ ...Planned, version: Version });
+
+/** The plan as a command returns it: everything but what Dipper keeps to check and publish it. */
+function plannedOf({ text, checkedInputs, query, ...planned }: ViewPlan) {
+  return { ...planned, definition: text };
+}
+
+const draft = defineCommand({
+  name: "cube.view.draft",
+  description: `Saves a versioned draft of a Cube view, a selection of existing measures and dimensions, in place of the draft the view had. ${ONLY} Name the fact cube first, then existing many-to-one or one-to-one join paths for dimensions. With multi_fact, name the fact cubes first, two unless facts says how many, and then the dimension cubes they all join directly. You can add measures calculated across them, naming the facts' measures in braces by their names in the view. Name every field, with an optional alias; all named groups must already see all source fields. Saving the draft doesn't publish the view.`,
+  input: Type.Object(
+    { ...ViewDraft.properties, version: ReadVersion },
+    { additionalProperties: false },
+  ),
+  output: Drafted,
+  effects: "write",
+  draft: true,
+  ...FOR_AUTHORS,
+  run: async ({ version: expected, ...definition }, context) => {
+    const plan = await planView(context, definition);
+    const version = await saveDraft(VIEW_DRAFTS, context, { expected, definition });
+    return { result: { ...plannedOf(plan), version } };
+  },
+});
+
+/** What draft.preview runs for a view: Cube checks it privately, and no data comes back. */
+const preview: DraftStep = {
+  output: Drafted,
+  run: async ({ name }, context) => {
+    const { definition, version } = await readDraft(VIEW_DRAFTS, context, name);
+    const plan = await planView(context, definition);
+    await checkView(context, plan);
+    return { ...plannedOf(plan), version };
+  },
+};
+
+/** What draft.publish runs for a view: Cube checks its fields and audience, then it is committed. */
+const publish: DraftStep = {
+  output: Type.Object(Planned),
+  run: async ({ name, version }, context) =>
+    publishChecked(
+      context,
+      VIEW_DRAFTS,
+      { name, version },
+      {
+        plan: planView,
+        first: async (planned) => checkView(context, planned),
+        check: () => undefined,
+        commit: (plan) => ({
+          result: plannedOf(plan),
+          message: `${plan.changes ? "Change" : "Add"} Cube view "${plan.title}"`,
+        }),
+      },
+    ),
+};
+
+export const viewKept: KeptKind = {
+  ...modelKept({
+    approval: { guidance: PREVIEWED, summary: viewDraftSummary },
+    drafts: VIEW_DRAFTS,
+    key: "view",
+    singular: "Cube view",
+    batchable: "cube",
+    Named,
+    Kept: Type.Object({ ...ViewDraftBody.properties, version: Version }),
+  }),
+  preview,
+  publish,
+};
+
+const remove = defineCommand({
+  name: "cube.view.remove",
+  description: `Removes a managed Cube view if nothing uses it and Cube can load the model without it. ${ONLY} No source cube or mart is changed.`,
+  input: Named,
+  output: Type.Object({ name: ViewName, file: Type.String() }),
+  effects: "write",
+  ...FOR_AUTHORS,
+  run: async ({ view }, context) => ({ result: await removeView(context, view) }),
+});
+
+export const cubeViewCommands: Command[] = [draft, remove];

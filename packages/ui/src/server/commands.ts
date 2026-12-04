@@ -1,0 +1,138 @@
+// The JSON API: one endpoint that runs a command as the viewing person and returns its envelope,
+// and one that sends a dataset's CSV as it is written.
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import {
+  CommandError,
+  contextFor,
+  downloadDataset,
+  failure,
+  runCommand,
+  type Config,
+  type Context,
+  type RoutineRunner,
+  type Stores,
+  type Surface,
+} from "@dipper/core";
+import { Router, type Request, type Response } from "express";
+import { refuseNobody, type RequestPerson } from "./person.ts";
+import type { SignIn } from "./sign-in.ts";
+import { errorName, log } from "./telemetry/log.ts";
+
+/**
+ * The context a command runs in for the person. contextFor leaves out webUrl unless the picker is
+ * on, so export.app answers at once instead of waiting on a page that never draws. The command
+ * layer decides who reaches the tokens, and records each call in the usage log.
+ */
+async function contextOf(
+  config: Config,
+  person: RequestPerson,
+  { signIn, stores, routineRunner }: Kept,
+) {
+  const surface: Surface = { name: "web", via: person.via };
+  return contextFor(config, person.email, surface, {
+    report: reportDraft,
+    stores,
+    tokens: signIn?.tokens,
+    invites: signIn?.invites,
+    routineRunner,
+  });
+}
+
+/** A draft file the draft list skipped. The log says only what kind of error, never the data. */
+export function reportDraft(error: unknown): void {
+  log("warn", "draft_unreadable", { error: errorName(error) });
+}
+
+/** What the server keeps between requests and hands to commands. */
+interface Kept {
+  readonly signIn: SignIn | undefined;
+  /** Usage events, pins, alerts, and routines. */
+  readonly stores: Stores;
+  /** What triggers an immediate routine run from web commands, when chat is enabled. */
+  readonly routineRunner?: RoutineRunner | undefined;
+}
+
+/** Runs commands as the person `whoIs` finds, and sends dataset downloads as they are written. */
+export function commandRoutes(
+  config: Config,
+  whoIs: (request: Request) => Promise<RequestPerson | undefined>,
+  kept: Kept,
+): Router {
+  const { signIn } = kept;
+  const router = Router();
+  /**
+   * The person's context, or undefined once it has answered why there is none: nobody is named,
+   * or access.yaml doesn't list them. Any other failure, such as an access.yaml that is invalid,
+   * is thrown on to answerError, so the browser sees a crash instead of a refusal.
+   */
+  const personContext = async (request: Request, response: Response) => {
+    const person = await whoIs(request);
+    if (person === undefined) {
+      refuseNobody(response, signIn !== undefined);
+      return undefined;
+    }
+    let context;
+    try {
+      context = await contextOf(config, person, kept);
+    } catch (error) {
+      if (error instanceof CommandError && error.code === "forbidden") {
+        response.json(failure("forbidden", error.message));
+        return undefined;
+      }
+      throw error;
+    }
+    // A reply that closes before it is sent means the browser gave up, so the command stops.
+    const stop = new AbortController();
+    response.on("close", () => {
+      stop.abort();
+    });
+    return { ...context, signal: stop.signal };
+  };
+  router.post("/api/commands/:name", async (request, response) => {
+    const { name } = request.params;
+    // A CSV in one JSON string can pass the longest string Node allows (issue #9).
+    if (name === "export.dataset") {
+      response.json(failure("invalid_input", DOWNLOAD_ONLY));
+      return;
+    }
+    const context = await personContext(request, response);
+    if (context !== undefined) {
+      const input: unknown = request.body ?? {};
+      response.json(await runCommand(name, input, context));
+    }
+  });
+  router.post("/api/downloads/dataset", async (request, response) => {
+    const context = await personContext(request, response);
+    if (context !== undefined) {
+      await sendDataset(request, response, context);
+    }
+  });
+  return router;
+}
+
+const DOWNLOAD_ONLY =
+  "The web API sends a dataset's CSV from POST /api/downloads/dataset, which takes the same input.";
+
+/**
+ * export.dataset, sent as CSV while it pages through Cube. A failure before the first line comes
+ * back as JSON, like any command's. One after it cuts the connection, so the browser sees a
+ * download that failed instead of a CSV with rows missing.
+ */
+async function sendDataset(request: Request, response: Response, context: Context): Promise<void> {
+  const input: unknown = request.body ?? {};
+  const opened = await downloadDataset(input, context);
+  if (!opened.ok) {
+    response.json(opened);
+    return;
+  }
+  const { filename, pieces } = opened.download;
+  response.setHeader("content-type", "text/csv; charset=utf-8");
+  response.setHeader("content-disposition", `attachment; filename="${filename}"`);
+  try {
+    // One piece waits at a time, so a slow browser holds back Cube instead of filling memory.
+    await pipeline(Readable.from(pieces, { highWaterMark: 1 }), response);
+  } catch (error) {
+    response.destroy(error instanceof Error ? error : new Error(String(error)));
+  }
+}

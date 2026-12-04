@@ -1,0 +1,12 @@
+# Sales hub: executive blended scorecard, weekly sales, margins, and products.
+id: sales
+title: Sales
+description: Executive performance, weekly sales, margins, and product mix.
+icon: shopping-cart
+color: sky
+apps: [executive-overview, weekly-sales, margins, products]
+filters:
+  range:
+    type: date_range
+    label: Date range
+    default: { operator: in_last, count: 8, unit: week, completed: true }

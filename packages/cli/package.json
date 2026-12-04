@@ -1,0 +1,13 @@
+{
+  "name": "@dipper/cli",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Elastic-2.0",
+  "type": "module",
+  "bin": {
+    "dipper": "./src/main.ts"
+  },
+  "dependencies": {
+    "@dipper/core": "workspace:*"
+  }
+}

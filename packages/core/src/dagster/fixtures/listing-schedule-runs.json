@@ -1,0 +1,196 @@
+{
+  "data": {
+    "repositoriesOrError": {
+      "__typename": "RepositoryConnection",
+      "nodes": [
+        {
+          "name": "__repository__",
+          "location": {
+            "name": "defs.py"
+          },
+          "partitionSets": [],
+          "pipelines": [
+            {
+              "name": "dbt_build",
+              "description": null,
+              "tags": [
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                }
+              ],
+              "runs": [
+                {
+                  "runId": "b1c58606-93fb-4598-b0f3-e33a527d3e6d",
+                  "status": "SUCCESS",
+                  "startTime": 1795378920.734859,
+                  "endTime": 1795378922.085459
+                }
+              ],
+              "sensors": [
+                {
+                  "name": "dbt_build_after_loads_sensor",
+                  "sensorState": {
+                    "status": "RUNNING"
+                  }
+                }
+              ],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "build_dbt_project",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "shopify_orders_dlt_load",
+              "description": null,
+              "tags": [
+                {
+                  "key": "analytics/run-lane",
+                  "value": "work"
+                },
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                }
+              ],
+              "runs": [
+                {
+                  "runId": "e40a02f3-afb4-4189-ace4-dcc7a817be6c",
+                  "status": "SUCCESS",
+                  "startTime": 1795378915.556105,
+                  "endTime": 1795378916.967432
+                },
+                {
+                  "runId": "aba26011-faae-418a-8e0e-e1bfcb6f2f71",
+                  "status": "SUCCESS",
+                  "startTime": 1795378905.86367,
+                  "endTime": 1795378907.34101
+                },
+                {
+                  "runId": "77bb127b-7787-4d11-81be-0d254cb9fcd8",
+                  "status": "SUCCESS",
+                  "startTime": 1795378900.323895,
+                  "endTime": 1795378901.809637
+                },
+                {
+                  "runId": "b313d74f-402c-4ce0-8259-a55a70d1fe35",
+                  "status": "SUCCESS",
+                  "startTime": 1795378710.356071,
+                  "endTime": 1795378711.695432
+                }
+              ],
+              "sensors": [],
+              "schedules": [
+                {
+                  "name": "shopify_orders_dlt_lookback_schedule",
+                  "cronSchedule": "36 1 * * *",
+                  "executionTimezone": "UTC",
+                  "description": null,
+                  "tags": [
+                    {
+                      "key": "x",
+                      "value": "y"
+                    }
+                  ],
+                  "scheduleState": {
+                    "id": "77f52e4c8ada79dcf5f7cd909b1176309b9e045a::c2567d056b6cf6254e1a9822da4b0e85934c24a7",
+                    "status": "STOPPED",
+                    "runs": [
+                      {
+                        "runId": "e40a02f3-afb4-4189-ace4-dcc7a817be6c",
+                        "status": "SUCCESS",
+                        "startTime": 1795378915.556105,
+                        "endTime": 1795378916.967432
+                      },
+                      {
+                        "runId": "b313d74f-402c-4ce0-8259-a55a70d1fe35",
+                        "status": "SUCCESS",
+                        "startTime": 1795378710.356071,
+                        "endTime": 1795378711.695432
+                      }
+                    ]
+                  },
+                  "futureTicks": {
+                    "results": [
+                      {
+                        "timestamp": 1795397760
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "shopify_orders_dlt_refresh_schedule",
+                  "cronSchedule": "*/5 * * * *",
+                  "executionTimezone": "UTC",
+                  "description": null,
+                  "tags": [],
+                  "scheduleState": {
+                    "id": "55f2076d46d0d51a0f4a0a37fc1b51f568e11423::1f570163674ef2306677c2dc4d68352db8d01f6e",
+                    "status": "STOPPED",
+                    "runs": [
+                      {
+                        "runId": "aba26011-faae-418a-8e0e-e1bfcb6f2f71",
+                        "status": "SUCCESS",
+                        "startTime": 1795378905.86367,
+                        "endTime": 1795378907.34101
+                      },
+                      {
+                        "runId": "77bb127b-7787-4d11-81be-0d254cb9fcd8",
+                        "status": "SUCCESS",
+                        "startTime": 1795378900.323895,
+                        "endTime": 1795378901.809637
+                      }
+                    ]
+                  },
+                  "futureTicks": {
+                    "results": [
+                      {
+                        "timestamp": 1795379100
+                      }
+                    ]
+                  }
+                }
+              ],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "raw__shopify__orders_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": [
+                            {
+                              "name": "kind",
+                              "description": null,
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.StringSourceType"
+                            },
+                            {
+                              "name": "start",
+                              "description": null,
+                              "isRequired": false,
+                              "configTypeKey": "Noneable.StringSourceType"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

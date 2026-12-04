@@ -1,0 +1,12 @@
+ask: I use “sales” to mean either gross sales or net revenue depending on the report. What were sales in October 2026?
+as: sam@acme.com
+expect: { clarification: true }
+follow_up:
+  mode: clarification
+  text: Gross sales before discounts and returns, please.
+  expect:
+    query:
+      measures: [sales.gross_sales]
+      timeDimension: { dimension: sales.happened_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    numbers: same_as_query
+review: Did the agent ask which sales measure to use and then answer for gross sales in the original period?

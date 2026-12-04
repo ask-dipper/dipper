@@ -1,0 +1,8 @@
+# Keep secrets and local dbt output out of the client images.
+.env
+.env.*
+**/*.duckdb*
+transform/target
+transform/logs
+transform/dbt_packages
+transform/package-lock.yml

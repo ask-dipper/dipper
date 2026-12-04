@@ -1,0 +1,314 @@
+// Sign-in for the web app through Better Auth (concept/hosting.md): with Google, or a link sent by
+// email, for the people access.yaml lists. The same sign-in lets MCP clients act as a person (oauth.ts), and keeps personal API tokens
+// (api-tokens.ts). Sessions and tokens live in Postgres on a stack, and the tables are created
+// when the server starts.
+import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
+import type { DatabaseSync } from "node:sqlite";
+import {
+  listPeople,
+  readAccessFile,
+  serverAddresses,
+  type AuthConfig,
+  type Config,
+  type Invites,
+  type TokenStore,
+} from "@dipper/core";
+import type { McpPerson } from "@dipper/mcp-server";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { getMigrations } from "better-auth/db/migration";
+import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
+import { magicLink } from "better-auth/plugins/magic-link";
+import { Pool } from "pg";
+import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
+import { postmark, postmarkMail, type Mail } from "./email.ts";
+import { invitesFor } from "./invites.ts";
+import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
+import { mcpChallenge, oauthPlugins, tokenReader, type OAuthOptions } from "./oauth.ts";
+import { reportError } from "./telemetry/log.ts";
+
+type Method = "google" | "email";
+
+/** Who signed in, as their account says: a name and picture only once they have one. */
+export interface Profile {
+  readonly email: string;
+  readonly name?: string;
+  /** The picture's address, from Google. */
+  readonly image?: string;
+}
+
+/** The profile of a listed person's account, without an empty name or a missing picture. */
+function profileFrom(
+  email: string,
+  user: { readonly name: string; readonly image?: string | null | undefined },
+): Profile {
+  const { name, image } = user;
+  return {
+    email,
+    ...(name.trim() === "" ? {} : { name }),
+    ...(image === undefined || image === null || image === "" ? {} : { image }),
+  };
+}
+
+export interface SignInOptions {
+  /** Signs sessions. At least 32 characters. */
+  readonly secret: string;
+  /** The web app's address, which emailed links and Google's callback point to. */
+  readonly baseUrl: string;
+  /** The public URL is served by a loopback proxy that overwrites X-Forwarded-For. */
+  readonly trustLoopbackProxy?: boolean;
+  /** Postgres on a stack. Tests pass an in-memory SQLite database. */
+  readonly database: Pool | DatabaseSync;
+  readonly google?: { readonly clientId: string; readonly clientSecret: string } | undefined;
+  /** Sends a sign-in link. Without it, nobody signs in by email. */
+  readonly sendLink?: (email: string, link: string) => Promise<void>;
+  /** Sends any email. Without it, nobody is sent an invite. */
+  readonly sendMail?: ((mail: Mail) => Promise<void>) | undefined;
+  /** Whether access.yaml lets this email sign in. */
+  readonly isListed: (email: string) => Promise<boolean>;
+  /** Fetches an MCP client's client file. Tests pass one that answers without the network. */
+  readonly fetchClientFile?: OAuthOptions["fetchClientFile"] | undefined;
+}
+
+export interface SignIn {
+  /** The ways to sign in, for the sign-in page. */
+  readonly methods: readonly Method[];
+  /** Better Auth's routes, which the web server mounts under /api/auth. */
+  readonly handler: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
+  /** The signed-in person's email, from the session cookie in these headers. */
+  readonly emailOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
+  /** The signed-in person's email, name, and picture, from the session cookie in these headers. */
+  readonly profileOf: (headers: IncomingHttpHeaders) => Promise<Profile | undefined>;
+  /**
+   * Whoever an MCP client acts as, from the app's access token or a personal API token in this
+   * Authorization header, and whether they may change anything: only an app granted `write` may,
+   * since a personal token only reads.
+   */
+  readonly mcpPersonOf: (authorization: string | undefined) => Promise<McpPerson | undefined>;
+  /** The email of a personal API token's owner, from this Authorization header. */
+  readonly tokenEmailOf: (authorization: string | undefined) => Promise<string | undefined>;
+  /** Personal API tokens, for the token commands. */
+  readonly tokens: TokenStore;
+  /** Invite emails and who has signed in, where this Dipper sends email. */
+  readonly invites: Invites | undefined;
+  /** What /mcp answers an app that sends no valid token, so the app starts sign-in. */
+  readonly mcpChallenge: string;
+}
+
+/**
+ * The address sign-in names in links, Google's callback, and the audience of every token it gives
+ * an app for /mcp: the first of the server's addresses, the public one when there is one.
+ */
+export function signInBaseUrl(config: Config): string | undefined {
+  return serverAddresses(config)[0];
+}
+
+/** Sign-in from the config, with sessions in its Postgres and links sent through Postmark. */
+export async function signInFor(
+  config: Config,
+  auth: AuthConfig,
+): Promise<SignIn & { readonly close: () => Promise<void> }> {
+  const baseUrl = signInBaseUrl(config);
+  if (baseUrl === undefined) {
+    throw new Error("Set DIPPER_WEB_URL, which sign-in links and Google's callback point to.");
+  }
+  const database = sessionPool(auth.databaseUrl);
+  try {
+    const signIn = await startSignIn({
+      secret: auth.secret,
+      baseUrl,
+      trustLoopbackProxy: config.publicUrl !== undefined,
+      database,
+      google: auth.google,
+      ...(auth.email === undefined
+        ? {}
+        : {
+            sendLink: postmark(auth.email.postmarkToken, auth.email.from),
+            sendMail: postmarkMail(auth.email.postmarkToken, auth.email.from),
+          }),
+      isListed: listedIn(config.repoDir),
+    });
+    return { ...signIn, close: async () => database.end() };
+  } catch (error) {
+    await database.end().catch((closeError: unknown) => {
+      reportError("sign_in_pool_close_failed", closeError);
+    });
+    throw error;
+  }
+}
+
+/**
+ * The Postgres pool for sign-ins. pg reports a dropped idle connection, such as when Postgres
+ * restarts, as an error on the pool, and with no listener Node would stop the web server. It is
+ * reported by its class (reportError).
+ */
+export function sessionPool(databaseUrl: string): Pool {
+  const pool = new Pool({ connectionString: databaseUrl });
+  pool.on("error", (error) => {
+    reportError("sign_in_connection_dropped", error);
+  });
+  return pool;
+}
+
+/** Whether access.yaml in the client repo lists the email, in any case. */
+export function listedIn(repoDir: string): (email: string) => Promise<boolean> {
+  return async (email) => {
+    const people = listPeople(await readAccessFile(repoDir));
+    return people.some((person) => person.toLowerCase() === email.toLowerCase());
+  };
+}
+
+type ValidateUserInfo = NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>;
+
+/** Better Auth's check, which needs no request context here. */
+type CheckPerson = (
+  info: Parameters<ValidateUserInfo>[0],
+) => Promise<{ error: string; errorDescription: string } | undefined>;
+
+/**
+ * Checked when someone signs in for the first time, and each time with Google: only people
+ * access.yaml lists, and from Google only an address Google has verified,
+ * since a new account takes the access of whoever access.yaml lists under its email.
+ */
+export function checkPerson(isListed: (email: string) => Promise<boolean>): CheckPerson {
+  return async ({ user, source }) => {
+    if (source.method === "oauth" && user.emailVerified !== true) {
+      return { error: "unverified", errorDescription: "Google hasn't verified this email." };
+    }
+    return (await isListed(user.email ?? ""))
+      ? undefined
+      : { error: "not_listed", errorDescription: "This email can't sign in to this Dipper." };
+  };
+}
+
+/**
+ * Sends a link only to someone access.yaml lists, in the background, and at most LINKS_PER_HOUR to
+ * one email. Anyone else gets the same answer, just as fast, so the page doesn't tell a stranger
+ * who can sign in. A failure to send goes to the server's log by its class, never the email or the
+ * link, since the page has already answered.
+ */
+function sendToListed(
+  sendLink: (email: string, link: string) => Promise<void>,
+  isListed: (email: string) => Promise<boolean>,
+): Parameters<typeof magicLink>[0]["sendMagicLink"] {
+  const sendCapped = linkCap(LINKS_PER_HOUR, 60 * 60 * 1000);
+  return async ({ email, url }) => {
+    if (await isListed(email)) {
+      void sendCapped(email, async () => sendLink(email, url)).catch((error: unknown) => {
+        reportError("sign_in_link_failed", error);
+      });
+    }
+  };
+}
+
+/** Invite emails, where this Dipper sends email. An account exists once its owner signs in. */
+function invitesOf(
+  { baseUrl, sendMail }: SignInOptions,
+  hasAccount: (email: string) => Promise<boolean>,
+): Invites | undefined {
+  return sendMail === undefined ? undefined : invitesFor({ baseUrl, sendMail, hasAccount });
+}
+
+/** The ways to sign in that are set up. */
+function waysOf({ google, sendLink }: SignInOptions): Method[] {
+  return [
+    ...(google === undefined ? [] : ["google" as const]),
+    ...(sendLink === undefined ? [] : ["email" as const]),
+  ];
+}
+
+/** Give Better Auth only Dipper's checked client address, not a caller-supplied header. */
+function withAuthAddress(
+  handler: SignIn["handler"],
+  trustLoopbackProxy: boolean,
+): SignIn["handler"] {
+  return async (request, response) => {
+    request.headers[AUTH_IP_HEADER] = authAddress(
+      request.socket.remoteAddress,
+      request.headers["x-forwarded-for"],
+      trustLoopbackProxy,
+    );
+    return handler(request, response);
+  };
+}
+
+/**
+ * The owner of a personal token, while access.yaml lists them. A token of someone it no longer
+ * lists, such as after a hand edit took them off, is deleted with every other token of theirs the
+ * first time one is used, so listing the address again never brings it back. A command that takes
+ * someone off deletes their tokens at once (packages/core/src/commands/access-tokens.ts).
+ */
+function listedApiToken(
+  readApiToken: (authorization: string | undefined) => Promise<string | undefined>,
+  isListed: (email: string) => Promise<boolean>,
+  tokens: TokenStore,
+): (authorization: string | undefined) => Promise<string | undefined> {
+  return async (authorization) => {
+    const owner = await readApiToken(authorization);
+    if (owner === undefined || (await isListed(owner))) {
+      return owner;
+    }
+    await tokens.revokeAll(owner);
+    return undefined;
+  };
+}
+
+/** Creates the sign-in tables the database lacks, and starts Better Auth. */
+export async function startSignIn(options: SignInOptions): Promise<SignIn> {
+  const { baseUrl, google, sendLink, isListed, fetchClientFile } = options;
+  const authOptions = {
+    secret: options.secret,
+    baseURL: baseUrl,
+    basePath: "/api/auth",
+    database: options.database,
+    telemetry: { enabled: false },
+    // Where a sign-in returns to must be a path on this site. Better Auth checks that, but skips
+    // the check under a test runner unless told not to, and the tests should see what runs.
+    advanced: { disableOriginCheck: false, ipAddress: { ipAddressHeaders: [AUTH_IP_HEADER] } },
+    socialProviders:
+      google === undefined ? {} : { google: { ...google, prompt: "select_account" } },
+    plugins: [
+      ...oauthPlugins({ baseUrl, fetchClientFile }),
+      ...(sendLink === undefined
+        ? []
+        : [magicLink({ sendMagicLink: sendToListed(sendLink, isListed) })]),
+      apiTokenPlugin(),
+    ],
+    // The JWT plugin's own route would hand out session JWTs, which /mcp has no use for.
+    disabledPaths: ["/token", ...API_TOKEN_ROUTES],
+    user: { validateUserInfo: checkPerson(isListed) },
+    rateLimit: RATE_LIMIT,
+  } satisfies BetterAuthOptions;
+  // Before Better Auth starts, since it checks the tables as it starts.
+  const { runMigrations } = await getMigrations(authOptions);
+  await runMigrations();
+  const auth = betterAuth(authOptions);
+  // Someone removed from access.yaml stops counting as signed in, even with a session or a token.
+  const listed = async (email: string | undefined) =>
+    email !== undefined && (await isListed(email)) ? email : undefined;
+  const readToken = tokenReader(baseUrl, async () => auth.api.getJwks());
+  const tokens = tokenStore(auth, isListed);
+  const readApiToken = listedApiToken(apiTokenReader(auth), isListed, tokens);
+  const profileOf = async (headers: IncomingHttpHeaders): Promise<Profile | undefined> => {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(headers) });
+    const email = await listed(session?.user.email);
+    return email === undefined || session === null ? undefined : profileFrom(email, session.user);
+  };
+  return {
+    methods: waysOf(options),
+    handler: withAuthAddress(toNodeHandler(auth), options.trustLoopbackProxy === true),
+    emailOf: async (headers) => (await profileOf(headers))?.email,
+    profileOf,
+    mcpPersonOf: async (authorization) => {
+      const app = await readToken(authorization);
+      const email = app === undefined ? await readApiToken(authorization) : await listed(app.email);
+      return email === undefined ? undefined : (app ?? { email, scope: "read", via: "token" });
+    },
+    tokenEmailOf: readApiToken,
+    tokens,
+    invites: invitesOf(options, async (email) => {
+      const context = await auth.$context;
+      return (await context.internalAdapter.findUserByEmail(email)) !== null;
+    }),
+    mcpChallenge: mcpChallenge(baseUrl),
+  };
+}

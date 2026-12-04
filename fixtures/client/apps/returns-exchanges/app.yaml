@@ -1,0 +1,97 @@
+id: returns-exchanges
+title: Returns & exchanges
+icon: repeat
+color: honey
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default:
+      { operator: in_last, count: 12, unit: month, completed: true, compare: previous_period }
+datasets:
+  totals:
+    measures:
+      - loop_returns.count
+      - loop_returns.retention_rate
+      - loop_returns.cash_refunded
+      - loop_returns.upsell_revenue
+    timeDimension: { dimension: loop_returns.created_at, dateRange: $range }
+    compare: true
+  monthly_outcomes:
+    measures: [loop_returns.count]
+    dimensions: [loop_returns.return_outcome]
+    timeDimension: { dimension: loop_returns.created_at, granularity: month, dateRange: $range }
+    order: [[loop_returns.created_at, asc]]
+  monthly_value:
+    measures:
+      - loop_returns.retained_revenue
+      - loop_returns.cash_refunded
+    timeDimension: { dimension: loop_returns.created_at, granularity: month, dateRange: $range }
+    order: [[loop_returns.created_at, asc]]
+  by_outcome:
+    measures:
+      - loop_returns.count
+      - loop_returns.return_total
+      - loop_returns.retained_revenue
+      - loop_returns.retention_rate
+    dimensions: [loop_returns.return_outcome]
+    timeDimension: { dimension: loop_returns.created_at, dateRange: $range }
+    order: [[loop_returns.count, desc]]
+  by_first_order:
+    measures:
+      - loop_returns.count
+      - loop_returns.return_total
+      - loop_returns.retention_rate
+    dimensions: [loop_returns.is_first_order]
+    timeDimension: { dimension: loop_returns.created_at, dateRange: $range }
+    order: [[loop_returns.count, desc]]
+layout:
+  - id: ret_count
+    type: kpi
+    at: { x: 0, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: loop_returns.count
+    sparkline: true
+  - id: ret_rate
+    type: kpi
+    at: { x: 3, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: loop_returns.retention_rate
+    sparkline: true
+  - id: ret_refund
+    type: kpi
+    at: { x: 6, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: loop_returns.cash_refunded
+    sparkline: true
+  - id: ret_upsell
+    type: kpi
+    at: { x: 9, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: loop_returns.upsell_revenue
+    sparkline: true
+  - id: outcomes_monthly
+    type: stacked_bar
+    title: Monthly returns by outcome
+    at: { x: 0, y: 8, w: 7, h: 20 }
+    dataset: monthly_outcomes
+    x: loop_returns.created_at
+    y: [loop_returns.count]
+  - id: outcome_table
+    type: table
+    title: Outcome breakdown
+    at: { x: 7, y: 8, w: 5, h: 20 }
+    dataset: by_outcome
+  - id: value_trend
+    type: line
+    title: Retained revenue vs cash refunded
+    at: { x: 0, y: 28, w: 7, h: 18 }
+    dataset: monthly_value
+    x: loop_returns.created_at
+    y: [loop_returns.retained_revenue, loop_returns.cash_refunded]
+  - id: first_vs_repeat
+    type: table
+    title: First-time vs repeat buyer returns
+    at: { x: 7, y: 28, w: 5, h: 18 }
+    dataset: by_first_order

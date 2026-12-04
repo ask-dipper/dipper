@@ -1,0 +1,233 @@
+// An app drawn: its filter bar and its layout, with its datasets and events loading. The app's
+// page draws it with the input values in the URL, a view in a chat keeps them in memory, and a
+// hub's tab hands it the values its shared filters set (pages/hub/hub-tab.tsx).
+import type { App, ThemeResult, Weekday } from "@dipper/core/browser";
+import { placedComponents } from "@dipper/core/browser";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
+import type { AppApi, Inputs } from "../api.ts";
+import { pageAsOf } from "../data/as-of.ts";
+import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
+import { DrawnProvider } from "../components/draw-in.tsx";
+import { awaitedIds, ReadyProvider, useReady } from "../data/ready.tsx";
+import { useDatasets } from "../data/use-datasets.ts";
+import { useEvents } from "../data/use-events.ts";
+import { useGaps } from "../data/use-gaps.ts";
+import { useInputs } from "../data/use-inputs.ts";
+import type { SendOp } from "../layout/edit/context.ts";
+import { Layout } from "../layout/layout.tsx";
+import { PageProvider, type Page } from "../page.ts";
+import { useDark } from "../theme/mode.ts";
+import { AppActions } from "./app-actions.tsx";
+import { EmptyApp } from "./empty-app.tsx";
+import { FilterBar } from "./filter-bar.tsx";
+import { PinnedBar } from "./pinned-bar.tsx";
+import { PageSketchBar } from "./sketch-bar.tsx";
+
+export interface AppViewProps {
+  readonly app: App;
+  readonly theme: ThemeResult;
+  readonly weekStart: Weekday;
+  readonly timezone: string;
+  readonly api: AppApi;
+  readonly onInputsChange?: (inputs: Inputs) => void;
+  /** The components a draft changed, to mark. */
+  readonly changed?: ReadonlySet<string> | undefined;
+  /** Sends the op a gesture on the layout ends in, for an editor on the web page. */
+  readonly edit?: SendOp | undefined;
+  /** What sits before the exports in the filter bar, such as the button that turns editing on. */
+  readonly actions?: ReactNode;
+  /**
+   * True on the web page, whose top bar names the app. The title then shows only in a PNG of the
+   * app, which captures [data-app] alone and reveals [data-export-title] (core's render.ts).
+   */
+  readonly titleInTopBar?: boolean;
+  /**
+   * The app's own heading on its web page (app-heading.tsx): its icon, title, and "⋯" menu, in
+   * place of the plain title. A PNG of the app shows it too.
+   */
+  readonly heading?: ReactNode;
+  /** Whether the person can edit the app, and so ask Dipper to fill an empty one. */
+  readonly canEdit?: boolean | undefined;
+}
+
+/** What the app's components and inputs share (page.ts), with its datasets and events loading. */
+function useAppPage(props: AppViewProps, inputs: Inputs): Page {
+  const { app, theme, weekStart, timezone, api, changed, canEdit } = props;
+  const datasets = useDatasets(app, inputs, api);
+  const events = useEvents(app, datasets, api);
+  const gaps = useGaps(app, api);
+  const slotMap = theme.colors;
+  return useMemo<Page>(
+    () => ({
+      app,
+      inputs,
+      api,
+      slotMap,
+      datasets,
+      weekStart,
+      timezone,
+      events,
+      gaps,
+      changed,
+      canEdit,
+    }),
+    [app, inputs, api, slotMap, datasets, weekStart, timezone, events, gaps, changed, canEdit],
+  );
+}
+
+/** The filter bar's buttons: the exports, after the page's own. A view in a chat has none. */
+function pageTools(api: AppApi, actions: ReactNode): ReactNode {
+  return api.exportApp === undefined && actions === undefined ? undefined : (
+    <>
+      {actions}
+      <AppActions />
+    </>
+  );
+}
+
+/** The value of the app's first date input, for the chat's starters. None without one. */
+function dateValue(app: AppViewProps["app"], inputs: Inputs): OpenApp["dates"] {
+  const name = Object.entries(app.inputs ?? {}).find(([, { type }]) => type === "date_range")?.[0];
+  return name === undefined ? undefined : { value: inputs[name] };
+}
+
+/** The app's input values, and how the filter bar and the agent change them. */
+export interface InputState {
+  readonly inputs: Inputs;
+  readonly change: (name: string, value: unknown) => void;
+  /** Sets several values at once, on a web page. A view in a chat has none. */
+  readonly apply?: OpenApp["apply"] | undefined;
+  /** The hub whose tab draws the app. */
+  readonly hub?: OpenApp["hub"];
+  /** What the filter bar says after its controls, such as a hub filter that doesn't apply. */
+  readonly notes?: ReactNode;
+}
+
+/**
+ * The app with its filter bar and layout. Tests pass their own `api`. A view in a chat passes
+ * `onInputsChange`, which keeps the inputs out of the URL (use-inputs.ts).
+ */
+export function AppView(props: AppViewProps): ReactNode {
+  const { app, onInputsChange } = props;
+  const [inputs, change, changeAll] = useInputs(app, onInputsChange);
+  // The web page tells the chat what is open. A view in a chat doesn't.
+  const apply = onInputsChange === undefined ? changeAll : undefined;
+  const state = useMemo(() => ({ inputs, change, apply }), [inputs, change, apply]);
+  return <AppBody {...props} state={state} />;
+}
+
+/** Whether the app has a grid with no components on it. */
+const isEmpty = (app: App): boolean => Array.isArray(app.layout) && app.layout.length === 0;
+
+/** The app's layout, or the words of an app with nothing on it. */
+function Body({ app, edit, canEdit }: Pick<AppViewProps, "app" | "edit" | "canEdit">): ReactNode {
+  return isEmpty(app) ? (
+    <EmptyApp canEdit={canEdit === true} />
+  ) : (
+    // Remembers which charts have drawn in, for as long as the app stays on the page.
+    <DrawnProvider>
+      <Layout layout={app.layout} edit={edit} />
+    </DrawnProvider>
+  );
+}
+
+type HeaderProps = Pick<AppViewProps, "app" | "heading"> & { readonly titleInTopBar: boolean };
+
+/** The app's title, with a sketch's bar under it (sketch-bar.tsx). */
+function Header(props: HeaderProps): ReactNode {
+  return (
+    <>
+      <Title {...props} />
+      <PageSketchBar app={props.app} />
+    </>
+  );
+}
+
+/**
+ * The app's title and description. On its own web page the heading names it; on a hub's tab the
+ * top bar does, and the title shows only in a PNG; a view in a chat shows the plain title.
+ */
+function Title({ app, titleInTopBar, heading }: HeaderProps): ReactNode {
+  const description =
+    app.description === undefined ? null : <p className="text-sm text-fg-2">{app.description}</p>;
+  if (heading !== undefined) {
+    return (
+      <header className="flex flex-col gap-1">
+        {heading}
+        {description}
+      </header>
+    );
+  }
+  return (
+    <header data-export-title hidden={titleInTopBar && app.description === undefined}>
+      <h1 data-export-title hidden={titleInTopBar} className="text-xl font-semibold">
+        {app.title}
+      </h1>
+      {description}
+    </header>
+  );
+}
+
+/** The app drawn with input values kept by whoever draws it. */
+export function AppBody(props: AppViewProps & { readonly state: InputState }): ReactNode {
+  const { app, theme, timezone, edit, actions, titleInTopBar = false, heading, state } = props;
+  const { inputs, change, apply, hub, notes } = state;
+  const components = useMemo(
+    () => placedComponents(app).map(({ component: { id, title } }) => ({ id, title: title ?? id })),
+    [app],
+  );
+  const dates = useMemo(() => dateValue(app, inputs), [app, inputs]);
+  const open = useMemo<OpenApp | undefined>(
+    () =>
+      apply === undefined
+        ? undefined
+        : {
+            app: { id: app.id, title: app.title },
+            inputs,
+            components,
+            apply,
+            hub,
+            dates,
+          },
+    [app.id, app.title, inputs, components, apply, hub, dates],
+  );
+  useReportOpenApp(open);
+  const page = useAppPage(props, inputs);
+  const asOf = useMemo(() => pageAsOf(page.datasets), [page.datasets]);
+  const ids = useMemo(() => awaitedIds(app), [app]);
+  const [ready, report] = useReady(ids);
+  // One component that fills the page, or the words of an empty app, take the page's height.
+  const fill = !Array.isArray(app.layout) || isEmpty(app);
+  // The series colors, which CSS can't pick by mode since theme.get sends them.
+  const dark = useDark();
+  const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
+  const tools = pageTools(page.api, actions);
+  return (
+    <PageProvider value={page}>
+      <ReadyProvider value={report}>
+        <main className="flex flex-1 flex-col p-6">
+          <div
+            data-app={app.id}
+            data-ready={ready ? "" : undefined}
+            className={`flex flex-col gap-4 bg-background ${fill ? "flex-1" : ""}`}
+            style={colors}
+          >
+            <Header app={app} titleInTopBar={titleInTopBar} heading={heading} />
+            <PinnedBar on={titleInTopBar || heading !== undefined /* a web page */}>
+              <FilterBar
+                app={app}
+                onChange={change}
+                asOf={asOf}
+                timezone={timezone}
+                actions={tools}
+              >
+                {notes}
+              </FilterBar>
+            </PinnedBar>
+            <Body app={app} edit={edit} canEdit={props.canEdit} />
+          </div>
+        </main>
+      </ReadyProvider>
+    </PageProvider>
+  );
+}

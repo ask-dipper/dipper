@@ -1,0 +1,144 @@
+# The starter definitions for sales, on the dbt mart fct_sales (concept/metrics.md). Every
+# stack with a Shopify lake uses them, and nothing in them is specific to a brand. Summed by day,
+# the amounts match Shopify's sales report. They are in the shop's currency, before tax.
+cubes:
+  - name: sales
+    description: >-
+      One row per sale or refund line on a non-test order. Sales count on the order date and
+      refunds on the date they were processed. Amounts are before tax.
+    sql_table: lake.marts.fct_sales
+    # Each result's asOf comes from the coverage of the sources its cubes read (coverage.yml).
+    # `date` is the time dimension its metrics are counted by, as on Home (concept/metrics.md).
+    meta: { sources: [shopify_orders], date: happened_at }
+    joins:
+      - name: products
+        sql: "{CUBE}.shopify_variant_id = {products.variant_id}"
+        relationship: many_to_one
+      - name: calendar
+        sql: CAST(timezone('America/New_York', {CUBE}.happened_at::TIMESTAMPTZ) AS DATE) =
+          {calendar}.date_key
+        relationship: many_to_one
+    measures:
+      - name: net_revenue
+        title: Net revenue
+        description: >-
+          Net sales plus shipping, before tax. Sales count on the day of their order and refunds on
+          the day they were processed.
+        sql: net_revenue_amount
+        type: sum
+        format: currency
+        meta:
+          icon: circle-dollar-sign
+          aliases: [revenue, total sales]
+          better: higher
+          agent_note: >-
+            Use net_sales when someone asks for sales without shipping, and gross_sales only when
+            they ask for sales before discounts and refunds.
+      - name: net_sales
+        title: Net sales
+        description: Gross sales less discounts and refunds, before shipping and tax.
+        sql: net_sales_amount
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: gross_sales
+        title: Gross sales
+        description: >-
+          Product sales before discounts and refunds, less items that order edits removed. Gift
+          cards, tips, taxes, and duties stay out.
+        sql: gross_sales_amount
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: discounts
+        title: Discounts
+        description: >-
+          Discounts on product sales, taken off gross sales. An item an edit removes gives its
+          discount back.
+        sql: discounts_amount
+        type: sum
+        format: currency
+        meta: { better: lower }
+      - name: refunds
+        title: Refunds
+        description: >-
+          Products refunded, after discounts, taken off gross sales: returns, refunds without a
+          return, and cancellations.
+        sql: refunds_amount
+        type: sum
+        format: currency
+        meta: { aliases: [returns], better: lower }
+      - name: shipping
+        title: Shipping
+        description: Shipping charges after shipping discounts and shipping refunds.
+        sql: shipping_amount
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: units
+        title: Units sold
+        description: >-
+          Items sold, less items refunded, cancelled, or removed by order edits.
+        sql: "CASE WHEN line_type = 'PRODUCT' THEN quantity ELSE 0 END"
+        type: sum
+        meta: { aliases: [units, quantity, items sold], better: higher }
+      - name: refund_rate
+        title: Refund rate
+        description: Refunds as a share of gross sales.
+        sql: "{refunds} / NULLIF({gross_sales}, 0)"
+        type: number
+        format: percent
+        meta: { aliases: [return rate], better: lower }
+      - name: discount_rate
+        title: Discount rate
+        description: Discounts as a share of gross sales.
+        sql: "{discounts} / NULLIF({gross_sales}, 0)"
+        type: number
+        format: percent
+        meta: { better: lower }
+    dimensions:
+      - name: sale_id
+        sql: shopify_sale_id
+        type: string
+        primary_key: true
+        public: false
+      - name: sales_channel
+        title: Sales channel
+        description: >-
+          The channel or app that created the order, such as web or pos. Apps show as ID numbers
+          until someone names them.
+        sql: channel
+        type: string
+      - name: product
+        title: Product
+        description: >-
+          The product's name when the line sold, so products since renamed or deleted still show.
+          Empty for shipping.
+        sql: product_title
+        type: string
+      - name: variant
+        title: Variant
+        description: The variant's name when the line sold, such as M. Empty for one-variant products.
+        sql: variant_title
+        type: string
+      - name: happened_at
+        title: Sale date
+        description: >-
+          When the sale or refund happened: a sale on the day of its order, a refund on the day it
+          was processed.
+        sql: happened_at
+        type: time
+        # Cube's own week starts on Monday. Brands whose weeks start on Sunday get this one
+        # (week_start in dipper.config.yaml, concept/datasets.md#dates).
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+          # Cube has no bucket between a minute and an hour of its own (concept/datasets.md#dates).
+          - name: minute_15
+            interval: 15 minutes
+          - name: minute_30
+            interval: 30 minutes
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }

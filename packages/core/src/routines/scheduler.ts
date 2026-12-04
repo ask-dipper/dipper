@@ -1,0 +1,153 @@
+// Runs the routines that are due (concept/routines.md#schedule-and-guardrails): one pass over
+// every active routine each minute alongside alerts. Routines do not inherit alerts.quiet.
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { lastDue, oneOffDue, parseCron, type Cron } from "../schedule/cron.ts";
+import type { RoutineRunner } from "./runner.ts";
+import type { Routine } from "./schema.ts";
+import type { RoutineStore } from "./store.ts";
+import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
+
+/** How long a routine's runs and summaries are kept (concept/privacy-and-retention.md). */
+const KEEP_RUNS_DAYS = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface RoutineSchedulerParts {
+  readonly store: RoutineStore;
+  readonly runner: RoutineRunner;
+  readonly settings: () => Promise<{ readonly timezone: string }>;
+  readonly contextOf: (owner: string) => Promise<Context | undefined>;
+  readonly now: () => Date;
+  readonly report: (error: unknown) => void;
+}
+
+type Parts = RoutineSchedulerParts & { readonly at: Date; readonly timezone: string };
+
+type DuePlan =
+  | { readonly kind: "skip" }
+  | { readonly kind: "pause"; readonly reason: string }
+  | { readonly kind: "run"; readonly requestId: string };
+
+function cronOf(schedule: string): Cron | undefined {
+  try {
+    return parseCron(schedule);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function sinceOf(routine: Routine): Date {
+  const times = [routine.updatedAt, routine.lastRun?.at ?? routine.updatedAt].map((at) =>
+    new Date(at).getTime(),
+  );
+  return new Date(Math.max(...times));
+}
+
+function planOneOff(routine: Routine, at: Date): DuePlan {
+  const status = routine.runAt === null ? "invalid" : oneOffDue(routine.runAt, at);
+  if (status === "future") {
+    return { kind: "skip" };
+  }
+  if (status === "invalid") {
+    return { kind: "pause", reason: "Its scheduled time isn't one Dipper can run." };
+  }
+  if (status === "expired") {
+    return { kind: "pause", reason: "Its scheduled time was more than 7 days ago." };
+  }
+  return { kind: "run", requestId: `routine:${routine.id}:once:${routine.runAt ?? ""}` };
+}
+
+function planRecurring(routine: Routine, timezone: string, at: Date): DuePlan {
+  const cron = routine.schedule === null ? undefined : cronOf(routine.schedule);
+  if (cron === undefined) {
+    return {
+      kind: "pause",
+      reason: `Its schedule, ${routine.schedule ?? ""}, isn't one Dipper can run.`,
+    };
+  }
+  const dueAt = lastDue(cron, timezone, { now: at, since: sinceOf(routine) });
+  return dueAt === undefined
+    ? { kind: "skip" }
+    : { kind: "run", requestId: `routine:${routine.id}:${dueAt.toISOString()}` };
+}
+
+function planFor(routine: Routine, timezone: string, at: Date): DuePlan {
+  return routine.kind === "one_off"
+    ? planOneOff(routine, at)
+    : planRecurring(routine, timezone, at);
+}
+
+/** Re-reads the routine to confirm no owner edit occurred while earlier work ran. */
+async function current(store: RoutineStore, listed: Routine): Promise<Routine | undefined> {
+  const latest = await store.get(listed.id);
+  return latest?.state === "active" && latest.updatedAt === listed.updatedAt ? latest : undefined;
+}
+
+async function pauseRoutine(parts: Parts, routine: Routine, reason: string): Promise<void> {
+  await parts.store.setState(
+    routine.id,
+    { state: "paused", pausedReason: reason, updatedAt: parts.at.toISOString() },
+    routine.updatedAt,
+  );
+}
+
+async function attend(parts: Parts, listed: Routine): Promise<boolean> {
+  if (listed.state !== "active") {
+    return false;
+  }
+  const plan = planFor(listed, parts.timezone, parts.at);
+  if (plan.kind === "skip") {
+    return false;
+  }
+  const routine = await current(parts.store, listed);
+  if (routine === undefined) {
+    return false;
+  }
+  if (plan.kind === "pause") {
+    await pauseRoutine(parts, routine, plan.reason);
+    return false;
+  }
+  if ((await parts.contextOf(routine.owner)) === undefined) {
+    await pauseRoutine(parts, routine, "Its owner is no longer listed in access.yaml.");
+    return false;
+  }
+  const previousRun = await lastSummaryOf(parts.store, routine);
+  const started = await parts.runner.start(routine, {
+    requestId: plan.requestId,
+    at: parts.at,
+    previousRun,
+  });
+  let target = routine;
+  if (routine.conversation === null && started.conversation !== null) {
+    await parts.store.setConversation(routine.id, started.conversation);
+    target = { ...routine, conversation: started.conversation };
+  }
+  const result = await started.settled;
+  await recordRoutineOutcome(parts.store, target, {
+    at: parts.at,
+    requestId: plan.requestId,
+    result,
+    runner: parts.runner,
+  });
+  return true;
+}
+
+/** Runs every active due routine once and forgets runs older than 365 days. */
+export async function runDueRoutines(scheduler: RoutineSchedulerParts): Promise<number> {
+  const at = scheduler.now();
+  const { timezone } = await scheduler.settings();
+  await scheduler.store.forgetRuns(new Date(at.getTime() - KEEP_RUNS_DAYS * DAY_MS).toISOString());
+  const parts: Parts = { ...scheduler, at, timezone };
+  let ran = 0;
+  for (const listed of await scheduler.store.list()) {
+    try {
+      ran += (await attend(parts, listed)) ? 1 : 0;
+    } catch (error) {
+      scheduler.report(error);
+    }
+  }
+  return ran;
+}

@@ -1,0 +1,126 @@
+// One code run, from Dipper's side of the pipe (concept/sandbox.md): send the script, answer each
+// call the run makes, and read its last line, within the run's limits.
+import type { Readable } from "node:stream";
+import { Value } from "typebox/value";
+import type { Envelope } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { LIMITS, type Limits } from "./limits.ts";
+import { linesOf } from "./lines.ts";
+import { RunLine, type RunDone } from "./protocol.ts";
+import type { Sandbox, SandboxProcess } from "./sandbox.ts";
+
+/** What one run is asked to do. */
+export interface Talk {
+  readonly code: string;
+  /** Runs one command the script calls, as the person. The signal fires when the run stops. */
+  readonly call: (name: string, input: unknown, signal: AbortSignal) => Promise<Envelope>;
+  /** Fires when the caller stops waiting. */
+  readonly signal?: AbortSignal | undefined;
+  readonly limits?: Limits;
+}
+
+/** How a run ended, with each command it called and how long it took. */
+export interface Finished {
+  readonly done: RunDone;
+  readonly calls: readonly { readonly command: string; readonly ok: boolean }[];
+  readonly ms: number;
+}
+
+const stopped = (why: string) => new CommandError("invalid_input", `The run stopped: ${why}`);
+
+/** The last characters the container wrote on stderr, which say why it couldn't start. */
+function tailOf(stream: Readable, keep = 2000): () => string {
+  let tail = "";
+  stream.on("data", (chunk: Buffer) => {
+    tail = (tail + chunk.toString("utf8")).slice(-keep);
+  });
+  return () => tail.trim();
+}
+
+/** The run's deadline and the caller's signal, as one signal that stops the process. */
+function stopper(child: SandboxProcess, limits: Limits, caller: AbortSignal | undefined) {
+  const stop = new AbortController();
+  const seconds = String(limits.ms / 1000);
+  const deadline = setTimeout(() => {
+    stop.abort(stopped(`it took longer than ${seconds} seconds.`));
+  }, limits.ms);
+  const onCaller = () => {
+    stop.abort(new CommandError("upstream", "The run was stopped before it finished."));
+  };
+  caller?.addEventListener("abort", onCaller, { once: true });
+  stop.signal.addEventListener("abort", child.stop, { once: true });
+  return {
+    signal: stop.signal,
+    abort: (reason: CommandError) => {
+      stop.abort(reason);
+    },
+    end: () => {
+      clearTimeout(deadline);
+      caller?.removeEventListener("abort", onCaller);
+      child.stop();
+    },
+  };
+}
+
+function parseLine(line: string): RunLine {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw stopped(
+        "it wrote a line Dipper couldn't read. Print with print(), which Dipper keeps.",
+      );
+    }
+    throw error;
+  }
+  if (!Value.Check(RunLine, parsed)) {
+    throw stopped("it wrote a line Dipper couldn't read. Print with print(), which Dipper keeps.");
+  }
+  return parsed;
+}
+
+/** Runs the code once in a fresh container and returns how it ended. Throws a CommandError. */
+export async function converse(sandbox: Sandbox, talk: Talk): Promise<Finished> {
+  const limits = talk.limits ?? LIMITS;
+  const started = performance.now();
+  const child = sandbox.start();
+  const stderr = tailOf(child.stderr);
+  const stop = stopper(child, limits, talk.signal);
+  child.stdin.on("error", () => {
+    stop.abort(new CommandError("upstream", `The run ended early. ${stderr()}`.trim()));
+  });
+  const calls: { command: string; ok: boolean }[] = [];
+  let bytesIn = 0;
+  try {
+    child.stdin.write(`${JSON.stringify({ code: talk.code })}\n`);
+    for await (const line of linesOf(child.stdout, limits.bytesOut)) {
+      const message = parseLine(line);
+      if ("done" in message) {
+        return { done: message.done, calls, ms: Math.round(performance.now() - started) };
+      }
+      if (calls.length >= limits.calls) {
+        throw stopped(`it called more than ${String(limits.calls)} commands.`);
+      }
+      const envelope = await talk.call(message.call, message.input, stop.signal);
+      stop.signal.throwIfAborted();
+      calls.push({ command: message.call, ok: envelope.ok });
+      const reply = `${JSON.stringify({ envelope })}\n`;
+      bytesIn += Buffer.byteLength(reply);
+      if (bytesIn > limits.bytesIn) {
+        throw stopped(`it read more than ${String(limits.bytesIn / (1024 * 1024))} MB of results.`);
+      }
+      child.stdin.write(reply);
+    }
+    stop.signal.throwIfAborted();
+    throw new CommandError("upstream", `The run ended without finishing. ${stderr()}`.trim());
+  } catch (error) {
+    // Once the run is stopped, its reason is why everything after failed.
+    if (stop.signal.aborted && stop.signal.reason instanceof CommandError) {
+      throw stop.signal.reason;
+    }
+    throw error;
+  } finally {
+    stop.end();
+  }
+}

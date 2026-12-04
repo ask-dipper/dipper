@@ -1,0 +1,78 @@
+# Local development stack: Cube over one client's model, and Postgres for sign-ins and sessions
+# (concept/hosting.md). The lake's catalog will share this Postgres. Start it with `pnpm stack`,
+# which picks the client through stack/client.sh: the folder in DIPPER_CLIENT_DIR, or else Acme,
+# the made-up client in fixtures/client, whose settings and lake stack/acme.compose.yaml adds.
+# stack/client.sh names each client's stack and picks its ports, so stacks run side by side.
+name: dipper
+
+services:
+  smokescreen:
+    # Stripe's outbound proxy. web.read sends every request through it, and it refuses private and
+    # internal addresses after the DNS lookup, so no page address reaches Cube or Postgres
+    # (concept/agent-runtime.md#untrusted-content).
+    build:
+      context: stack/smokescreen
+    ports: ["127.0.0.1:${DIPPER_PROXY_PORT:-4750}:4750"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 1
+
+  postgres:
+    # The newest release at least 7 days old (AGENTS.md).
+    image: postgres:18.4
+    ports: ["127.0.0.1:${DIPPER_POSTGRES_PORT:-5432}:5432"]
+    environment:
+      POSTGRES_USER: dipper
+      # Local only. Each stack's real password comes from its .env file.
+      POSTGRES_PASSWORD: local-dev-only
+      POSTGRES_DB: dipper
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, --username=dipper, --dbname=dipper]
+      interval: 2s
+      retries: 30
+
+  cube:
+    # The newest release at least 7 days old (AGENTS.md). The DuckLake spike tested 1.8.19.
+    image: cubejs/cube:v1.8.15
+    ports: ["127.0.0.1:${DIPPER_CUBE_PORT:-4000}:4000"]
+    # The client's secret and warehouse settings, such as CUBEJS_API_SECRET and CUBEJS_DB_TYPE,
+    # come from its own .env, never from this file. Acme has none.
+    env_file:
+      - path: ${DIPPER_CLIENT_DIR:-./fixtures/client}/.env
+        required: false
+    environment:
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: memory
+    volumes:
+      - ${DIPPER_CLIENT_DIR:-./fixtures/client}/cube.js:/cube/conf/cube.js:ro
+      # Dipper's part of Cube's configuration, which the client's cube.js requires.
+      - ./stack/cube/dipper.js:/stack/cube/dipper.js:ro
+      - ${DIPPER_CLIENT_DIR:-./fixtures/client}/model:/cube/conf/model:ro
+      # The drafts Dipper writes for Cube to run apart from the live model (docs/cube-conventions.md#connection).
+      - ${DIPPER_DATA_DIR:?stack/client.sh sets it}/cube-drafts:/cube/conf/drafts:ro
+    healthcheck:
+      # Ready once Cube answers a signed request for the model, or for DIPPER_READY_QUERY's one
+      # row when the client sets it.
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          const { createHmac } = require("node:crypto");
+          const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+          const body = part({ alg: "HS256", typ: "JWT" }) + "." + part({ groups: ["everyone"] });
+          const sig = createHmac("sha256", process.env.CUBEJS_API_SECRET ?? "").update(body).digest("base64url");
+          const query = process.env.DIPPER_READY_QUERY;
+          const path = query ? "load?query=" + encodeURIComponent(query) : "meta";
+          const ready = (r) => (query ? r.data?.length === 1 : Array.isArray(r.cubes));
+          fetch("http://localhost:4000/cubejs-api/v1/" + path, { headers: { Authorization: body + "." + sig } })
+            .then((r) => r.json())
+            .then((r) => process.exit(ready(r) ? 0 : 1), () => process.exit(1));
+      interval: 2s
+      retries: 60
+
+volumes:
+  postgres:

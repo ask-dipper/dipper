@@ -1,0 +1,90 @@
+// Hub files in the client repo: hubs/<id>.yaml (concept/apps.md#hubs).
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { parseDocument } from "yaml";
+import type { Weekday } from "../dates/calendar.ts";
+import { ifMissing, repoText } from "../repo/files.ts";
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { checkHub, type CheckedHub } from "./check.ts";
+import type { Hub } from "./schema.ts";
+import { tabsFor } from "./tabs.ts";
+
+const SUFFIX = ".yaml";
+
+/** The hub file's path in the client repo, such as hubs/sales.yaml. */
+export function hubFile(id: string): string {
+  return join("hubs", `${id}${SUFFIX}`);
+}
+
+/** The ids of the hub files under hubs/, sorted. */
+export async function listHubIds(repoDir: string): Promise<string[]> {
+  const entries = await readdir(join(repoDir, "hubs"), { withFileTypes: true }).catch(
+    ifMissing([]),
+  );
+  return entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(SUFFIX))
+    .map((entry) => entry.name.slice(0, -SUFFIX.length))
+    .toSorted();
+}
+
+/** Checks a hub file's text. Its id must match the file's name. */
+function checkHubText(text: string, id: string, weekStart: Weekday): CheckedHub {
+  const document = parseDocument(text);
+  if (document.errors.length > 0) {
+    return { ok: false, problems: document.errors.map((error) => error.message) };
+  }
+  const checked = checkHub(document.toJS(), weekStart);
+  if (!checked.ok || checked.hub.id === id) {
+    return checked;
+  }
+  return {
+    ok: false,
+    problems: [`The hub's id is ${checked.hub.id}, but its file is ${id}${SUFFIX}.`],
+  };
+}
+
+/** The hub file's text as published, or undefined when there is none. */
+async function hubText(repoDir: string, id: string): Promise<string | undefined> {
+  return repoText(repoDir, hubFile(id));
+}
+
+/** Reads and checks a hub file. Undefined when the hub doesn't exist. */
+export async function readHub(
+  repoDir: string,
+  id: string,
+  weekStart: Weekday,
+): Promise<CheckedHub | undefined> {
+  const text = await hubText(repoDir, id);
+  return text === undefined ? undefined : checkHubText(text, id, weekStart);
+}
+
+async function readChecked(context: Context, id: string): Promise<Hub | undefined> {
+  const checked = await readHub(context.repoDir, id, context.weekStart);
+  return checked?.ok === true ? checked.hub : undefined;
+}
+
+/** A hub shows to anyone who can open at least one of its apps (concept/apps.md#hubs). */
+async function seen(context: Context, hub: Hub): Promise<boolean> {
+  return (await tabsFor(context, hub)).length > 0;
+}
+
+/** The hubs the person can see. Hubs with problems are left out until dipper validate passes. */
+export async function visibleHubs(context: Context): Promise<Hub[]> {
+  const hubs = await Promise.all(
+    (await listHubIds(context.repoDir)).map(async (id) => {
+      const hub = await readChecked(context, id);
+      return hub !== undefined && (await seen(context, hub)) ? [hub] : [];
+    }),
+  );
+  return hubs.flat();
+}
+
+/** The hub, when the person can see it. Throws not_found otherwise, as for a missing one. */
+export async function findHub(context: Context, id: string): Promise<Hub> {
+  const hub = await readChecked(context, id);
+  if (hub === undefined || !(await seen(context, hub))) {
+    throw new CommandError("not_found", `There is no hub ${id}.`);
+  }
+  return hub;
+}

@@ -1,0 +1,64 @@
+# packages/core
+
+Every command, and the TypeScript the other packages share. The repo's [AGENTS.md](../../AGENTS.md)
+rules apply here too.
+
+## Where things are
+
+- `src/command.ts` defines a command (`defineCommand`) and runs its checks: role, account flags,
+  then input. `src/registry.ts` lists every command; a surface runs one only through
+  `runCommand`. `src/surface.ts` holds the rules that differ by surface, such as which commands
+  external MCP offers.
+- `src/commands/<group>.ts` holds the commands of one group, such as `loads.ts` for `load.*`. The
+  work they call lives in a folder named for the thing it works on: `cube/` reads Cube, `dbt/`,
+  `dagster/`, `pipes/`, `sources/`, `drafts/`, `apps/`, `repo/` (git and the repo lock), and so on.
+- `model/` is what every edit of the Cube model shares: it reads the model's files (`model.ts`),
+  splices their text (`write.ts`), reads access policies (`policy.ts`), checks managed views
+  (`view-check.ts`), and has Cube run a change from a draft before it is written
+  (`cube-draft.ts`, `publish.ts`). `cubes/`, `metrics/`, and `dimensions/` each plan one kind of
+  edit on top of it, and `model/` imports none of them.
+- `access/` owns people, groups, invites, and tokens. `events/` and `terms/` read and edit the
+  client's events and business terms. `home/` owns pins, metric tiles, and their mirror.
+- `loads/` defines the load, history, and drop ports. `dagster/` holds the run and Dagster read
+  ports alongside their adapters.
+- `chat/` holds attachments, mentions, and text shared with the agent. `feedback/` holds ratings,
+  review, and issue filing. `privacy/` masks sensitive text, `schema/` explains union errors,
+  and `web/` holds page addresses and the web reader.
+- Three small helpers serve several subsystems from the root. `kept.ts` checks for a configured
+  store, `listed.ts` formats lists in sentences, and `upstream.ts` handles timeouts and failures
+  for service clients.
+- `src/index.ts` is what Node packages import. `src/browser.ts` is what browser code imports: only
+  schemas, types, and pure functions that reach no Node module.
+- `src/config.ts` is the one place that reads environment variables.
+- `src/skills/built-in/` holds the skills every client gets. A plugin is one of them: a skill folder
+  that sets one thing up. It may hold a `reference/` folder of standard dbt models and cubes,
+  which `skills/reference.ts` fits to a client. `src/guide/pages.ts` reads
+  `docs/guide/` at the repo root.
+
+## Adding or changing a command
+
+- Write it with `defineCommand` in `src/commands/`, give it a role and a TypeBox input, and add it
+  to `commands` in `src/registry.ts`. The CLI, web, chat, and MCP pick it up from there.
+- Name it `<group>.<verb>`. A group the agent's command sets don't name is listed in every chat
+  prompt, so add new groups to a set in `packages/agent/src/sections/sets.ts`.
+- `dipper --help` prints its description, and the agent's command list shows the first sentence.
+  Write it for a person, in plain words.
+- Throw `CommandError` with a code for a failure the caller should see; anything else is a bug.
+- A change to the client repo takes the repo lock (`src/repo/lock.ts`). Changes to apps, the
+  model, dbt, and pipes go through a draft first
+  ([edit lifecycle](../../concept/edit-lifecycle.md)).
+- A new kind of versioned draft never gets its own get, list, check, preview, publish, or discard
+  commands: make its kind with `keptKind` in `src/commands/model-drafts.ts`, give it its `check`,
+  `preview`, and `publish` steps, and add it to `KINDS` in `src/commands/draft.ts`, which serves
+  `draft.get`, `draft.list`, `draft.check`, `draft.check.get`, `draft.preview`, `draft.publish`,
+  and `draft.discard`. An app's draft
+  changes only through `app.edit`, which takes one op or a batch.
+- If a guide page in `docs/guide/` uses the command, list it in that page's `commands`.
+
+## Tests
+
+- `src/commands/client-repo.ts` makes a copy of Acme in a temporary folder (`fixtureRepo`,
+  `contextIn`). `src/test/` holds fakes for Cube and helpers; `src/dagster/fake.ts` stands in for
+  Dagster with replies recorded under `src/dagster/fixtures/`.
+- Tests that need the real stack are `*.stack.test.ts` and run with `pnpm test:stack`.
+- Run one file with `pnpm vitest run packages/core/src/commands/loads.test.ts`.

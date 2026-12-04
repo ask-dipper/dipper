@@ -1,0 +1,144 @@
+// A download's pages, against a fake Cube on this machine.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { startDownload, type OpenedQuery } from "./download.ts";
+import { startFakeCube, type FakeCube } from "./fake.ts";
+import type { CubeQuery } from "./schema.ts";
+
+let fake: FakeCube;
+beforeAll(async () => {
+  fake = await startFakeCube();
+});
+afterAll(() => {
+  fake.close();
+});
+beforeEach(() => {
+  fake.replies.length = 0;
+  fake.queries.length = 0;
+  fake.members.set("everyone", [
+    { name: "orders.net_revenue", kind: "measure", aggType: "sum" },
+    { name: "orders.channel", kind: "dimension" },
+    { name: "orders.ordered_at", kind: "dimension" },
+  ]);
+});
+
+const byChannel = {
+  query: {
+    measures: ["orders.net_revenue"],
+    dimensions: ["orders.channel"],
+    timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day" as const }],
+    order: [["orders.net_revenue", "desc"]] satisfies CubeQuery["order"],
+  },
+  groups: ["everyone"],
+  timezone: "America/New_York",
+  modelGroups: async () => Promise.resolve(["everyone"]),
+};
+const { timezone } = byChannel;
+
+/** A reply of `count` rows, each with its net revenue numbered from `first`, and Cube's total. */
+function page(first: number, count: number, total?: number): Record<string, unknown> {
+  return {
+    annotation: {
+      measures: { "orders.net_revenue": { title: "Net Revenue", type: "number" } },
+      dimensions: {},
+      timeDimensions: {
+        "orders.ordered_at.day": { title: "Ordered at", type: "time", granularity: {} },
+      },
+    },
+    data: Array.from({ length: count }, (_, i) => ({
+      "orders.ordered_at.day": "2026-02-28T00:00:00.000",
+      "orders.net_revenue": String(first + i),
+    })),
+    total,
+  };
+}
+
+/** Every row of an opened query, reading its pages. */
+async function everyRow(opened: OpenedQuery) {
+  const pages = [opened.first];
+  for await (const later of opened.rest) {
+    pages.push(later);
+  }
+  return pages.flatMap((got) => got.rows.map((row) => row["orders.net_revenue"]));
+}
+
+describe("startDownload", () => {
+  it("reads the first page and total, then each page in a fixed order as it is read", async () => {
+    fake.replies.push(page(1, 2, 5), page(3, 2), page(5, 1));
+    const opened = await startDownload(100, 2)(fake.cube, byChannel);
+    expect(opened.complete).toBe(false);
+    expect(fake.queries).toHaveLength(1);
+    await expect(everyRow(opened)).resolves.toEqual([1, 2, 3, 4, 5]);
+    const order = [
+      ["orders.net_revenue", "desc"],
+      ["orders.channel", "asc"],
+      ["orders.ordered_at", "asc"],
+    ];
+    expect(fake.queries).toEqual([
+      { ...byChannel.query, order, limit: 2, offset: 0, total: true, timezone },
+      { ...byChannel.query, order, limit: 2, offset: 2, timezone },
+      { ...byChannel.query, order, limit: 2, offset: 4, timezone },
+    ]);
+  });
+
+  it("asks for no more pages when the first holds every row", async () => {
+    fake.replies.push(page(1, 1, 1));
+    const opened = await startDownload(100, 2)(fake.cube, byChannel);
+    expect(opened.complete).toBe(true);
+    await expect(everyRow(opened)).resolves.toEqual([1]);
+    expect(fake.queries).toHaveLength(1);
+  });
+
+  it("stops at the query's own limit, and counts it instead of the total", async () => {
+    fake.replies.push(page(1, 2, 1_000), page(3, 1));
+    const query = { ...byChannel.query, limit: 3 };
+    const opened = await startDownload(3, 2)(fake.cube, { ...byChannel, query });
+    await expect(everyRow(opened)).resolves.toHaveLength(3);
+    expect(fake.queries).toMatchObject([
+      { limit: 2, offset: 0 },
+      { limit: 1, offset: 2 },
+    ]);
+  });
+
+  it("refuses a download past its most rows before reading past the first page", async () => {
+    const open = startDownload(3, 2);
+    fake.replies.push(page(1, 2, 2), page(3, 2, 2));
+    await expect(open(fake.cube, byChannel)).resolves.toMatchObject({ complete: false });
+    await expect(open(fake.cube, byChannel)).rejects.toMatchObject({
+      code: "invalid_input",
+      message: "The download has more than 3 rows. Narrow the filters and try again.",
+    });
+    expect(fake.queries).toHaveLength(2);
+  });
+
+  it("fails when Cube doesn't say how many rows there are", async () => {
+    fake.replies.push(page(1, 2));
+    await expect(startDownload(100, 2)(fake.cube, byChannel)).rejects.toMatchObject({
+      code: "upstream",
+      message: "Cube didn't say how many rows the download has.",
+    });
+  });
+
+  it("fails once the download runs past its time limit, and asks Cube for no more pages", async () => {
+    fake.replies.push(page(1, 2, 5), { ...page(3, 2), delayMs: 500 }, page(5, 1));
+    const opened = await startDownload(100, 2, 100)(fake.cube, byChannel);
+    await expect(everyRow(opened)).rejects.toMatchObject({
+      code: "upstream",
+      message: "The download took longer than 0.1 seconds. Narrow the filters and try again.",
+    });
+    expect(fake.queries).toHaveLength(2);
+  });
+
+  it("stops asking Cube for pages once the caller stops waiting", async () => {
+    const caller = new AbortController();
+    fake.replies.push(page(1, 2, 5), { ...page(3, 2), delayMs: 500 }, page(5, 1));
+    setTimeout(() => {
+      caller.abort();
+    }, 100);
+    const opened = await startDownload(100, 2)(fake.cube, { ...byChannel, signal: caller.signal });
+    await expect(everyRow(opened)).rejects.toMatchObject({
+      code: "upstream",
+      message: "The caller stopped waiting, so Dipper stopped asking Cube.",
+    });
+    expect(fake.queries).toHaveLength(2);
+  });
+});

@@ -1,0 +1,7 @@
+ask: How many orders in October 2026 came from returning customers?
+as: sam@acme.com
+expect:
+  query:
+    measures: [orders.count]
+    timeDimension: { dimension: orders.ordered_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    filters: [{ member: orders.customer_type, operator: equals, values: [returning] }]

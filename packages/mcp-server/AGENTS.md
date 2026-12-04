@@ -1,0 +1,16 @@
+# packages/mcp-server
+
+External MCP: how Claude, ChatGPT, and other MCP hosts use Dipper. The web server mounts it at
+`/mcp`. The repo's [AGENTS.md](../../AGENTS.md) rules apply here too. The design is
+[concept/external-mcp.md](../../concept/external-mcp.md).
+
+- `src/handler.ts` is the `/mcp` endpoint. The web server decides who each request acts as: the
+  person an app signed in as, or `?as=` on this machine.
+- `src/tools.ts` lists a small fixed set of tools. Each runs its command as the caller through
+  `runCommand`, so roles and groups hold. Which commands MCP offers, and whether a caller may
+  write, is decided in `packages/core/src/surface.ts`, not here.
+- `src/prompts.ts` turns each skill the person may run into an MCP prompt.
+  `src/instructions.ts` sends the brand's `context.md` as the server's instructions, marked as the
+  brand's words.
+- `src/mcp-harness.ts` starts the handler for tests. Try it against a real host with `pnpm web`
+  and `pnpm tunnel`.

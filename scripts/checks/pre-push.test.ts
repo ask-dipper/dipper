@@ -1,0 +1,158 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { checkPush } from "./pre-push.ts";
+
+const SCRIPT = fileURLToPath(new URL("./pre-push.ts", import.meta.url));
+const ZERO = "0".repeat(40);
+const REF = "refs/heads/main";
+let repo: string;
+let base: string;
+
+function git(...args: string[]): string {
+  return execFileSync("git", args, { cwd: repo, encoding: "utf8", timeout: 5000 }).trim();
+}
+
+function commit(message: string): string {
+  git("add", ".");
+  git("commit", "--quiet", "--allow-empty", "-m", message);
+  return git("rev-parse", "HEAD");
+}
+
+function push(input: string) {
+  return spawnSync(process.execPath, [SCRIPT], {
+    cwd: repo,
+    env: { PATH: `${repo}/.git/bin:/usr/bin:/bin` },
+    input,
+    encoding: "utf8",
+    timeout: 5000,
+  });
+}
+
+beforeEach(() => {
+  repo = mkdtempSync(join(tmpdir(), "dipper-push-"));
+  git("init", "--quiet", "--object-format=sha1", "-b", "main");
+  git("config", "user.name", "Dipper Test");
+  git("config", "user.email", "test@example.com");
+  git("config", "core.hooksPath", ".git/unused-hooks");
+  git("config", "commit.gpgsign", "false");
+  base = commit("Initial commit");
+  mkdirSync(join(repo, ".git/bin"));
+  writeFileSync(join(repo, ".git/bin/gitleaks"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  writeFileSync(join(repo, ".git/blocked-names"), "Velvet Finch\r\nfinch\n");
+});
+
+afterEach(() => {
+  rmSync(repo, { recursive: true, force: true });
+});
+
+test("rejects malformed input before scanning", () => {
+  expect(() => {
+    checkPush("not a Git ref update");
+  }).toThrow("Could not read a proposed Git ref update");
+});
+
+test("allows a clean update and a clean new branch", () => {
+  const tip = commit("Ordinary update");
+  expect(push(`${REF} ${tip} ${REF} ${base}\n${REF} ${tip} refs/heads/new ${ZERO}\n`).status).toBe(
+    0,
+  );
+});
+
+test("fails closed without a nonempty private list, but permits deletions", () => {
+  const file = join(repo, ".git/blocked-names");
+  rmSync(file);
+  expect(push(`${REF} ${base} ${REF} ${ZERO}\n`).stderr).toContain("blocked-names");
+  writeFileSync(file, "\n \n");
+  expect(push(`${REF} ${base} ${REF} ${ZERO}\n`).status).toBe(1);
+  expect(push(`(delete) ${ZERO} ${REF} ${base}\n`).status).toBe(0);
+});
+
+test("rejects a name in content even if a later commit removes it, without printing it", () => {
+  const file = join(repo, "notes");
+  writeFileSync(file, Buffer.from("\x00VELVET FINCH\x00"));
+  commit("Add notes");
+  rmSync(file);
+  const tip = commit("Remove notes");
+  const result = push(`${REF} ${tip} ${REF} ${base}\n`);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("blocked name");
+  expect(result.stderr).not.toMatch(/finch|notes/i);
+});
+
+test.each(["path", "message", "tag", "ref"])("rejects a name in a %s", (surface) => {
+  if (surface === "path") {
+    writeFileSync(join(repo, "data-Finch.txt"), "No names here.");
+  }
+  const tip = commit(surface === "message" ? "Use FINCH data" : "Add data");
+  if (surface === "tag") {
+    git("tag", "-a", "preview", "-m", "Use Finch data");
+  }
+  const oid = surface === "tag" ? git("rev-parse", "preview") : tip;
+  const dest = surface === "ref" ? "refs/heads/preview-finch" : "refs/tags/preview";
+  expect(push(`${REF} ${oid} ${dest} ${ZERO}\n`).stderr).toContain("blocked name");
+});
+
+test("rejects a name in UTF-16 text in either byte order", () => {
+  const contents = Buffer.from("VELVET FINCH", "utf16le");
+  const file = join(repo, "notes");
+  writeFileSync(file, contents);
+  const little = commit("Little endian notes");
+  writeFileSync(file, contents.swap16());
+  const big = commit("Big endian notes");
+  expect(push(`${REF} ${little} ${REF} ${base}\n`).stderr).toContain("blocked name");
+  expect(push(`${REF} ${big} ${REF} ${little}\n`).stderr).toContain("blocked name");
+});
+
+test.each(["marked UTF-16", "unmarked UTF-16LE", "unmarked UTF-16BE"])(
+  "sends %s text to the credential scanner",
+  (encoding) => {
+    writeFileSync(
+      join(repo, ".git/bin/gitleaks"),
+      '#!/bin/sh\nif [ "$1" = stdin ] && grep -q "synthetic credential"; then exit 1; fi\n',
+    );
+    const mark = encoding === "marked UTF-16" ? "\uFEFF" : "";
+    const contents = Buffer.from(`${mark}synthetic credential`, "utf16le");
+    writeFileSync(
+      join(repo, "notes"),
+      encoding === "unmarked UTF-16BE" ? contents.swap16() : contents,
+    );
+    const tip = commit("Add encoded notes");
+    const result = push(`${REF} ${tip} ${REF} ${base}\n`);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Gitleaks blocked");
+    expect(result.stderr).not.toContain("synthetic credential");
+  },
+);
+
+test("rejects a tag pointing directly to a blob", () => {
+  writeFileSync(join(repo, "notes"), "Ordinary text");
+  const blob = git("hash-object", "-w", "notes");
+  git("tag", "-a", "preview", "-m", "Preview", blob);
+  const oid = git("rev-parse", "preview");
+  expect(push(`refs/tags/preview ${oid} refs/tags/preview ${ZERO}\n`).stderr).toContain(
+    "does not point to a commit",
+  );
+});
+
+test("blocks the push if Git cannot generate the patch, even if Gitleaks exits zero", () => {
+  writeFileSync(join(repo, "notes"), "Ordinary text");
+  const tip = commit("Update notes");
+  git("config", "diff.algorithm", "invalid");
+  const result = push(`${REF} ${tip} ${REF} ${base}\n`);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("Could not generate the Git patch");
+  expect(result.stderr).not.toContain("diff.algorithm");
+});
+
+test("keeps a credential finding or scanner error out of push output", () => {
+  writeFileSync(join(repo, ".git/bin/gitleaks"), "#!/bin/sh\necho sensitive-detail >&2\nexit 1\n");
+  const tip = commit("Ordinary update");
+  const result = push(`${REF} ${tip} ${REF} ${base}\n`);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("Gitleaks");
+  expect(result.stderr).not.toContain("sensitive-detail");
+});

@@ -1,0 +1,10 @@
+# The top row alone, which any result grouped by product type holds.
+ask: Which product type sold the most units in October 2026?
+as: priya@acme.com
+expect:
+  query:
+    measures: [sales.units]
+    dimensions: [products.product_type]
+    timeDimension: { dimension: sales.happened_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    order: [[sales.units, desc]]
+    limit: 1

@@ -1,0 +1,8 @@
+# A rate, which the answer says as a percent. People say return rate, an alias of the refund rate.
+ask: What was our return rate in September 2026?
+as: priya@acme.com
+expect:
+  query:
+    measures: [sales.refund_rate]
+    timeDimension: { dimension: sales.happened_at, dateRange: ["2026-09-01", "2026-09-30"] }
+  numbers: same_as_query

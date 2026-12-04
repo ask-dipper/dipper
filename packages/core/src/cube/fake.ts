@@ -1,0 +1,219 @@
+// A fake Cube on this machine for app tests, so they run without Docker. It answers /meta from a
+// member list per group and /load from queued replies, or as the test says, and records each /load
+// query. Like fixtures/client/model, only Dipper's own group sees the coverage cubes.
+import { createServer, type Server, type ServerResponse } from "node:http";
+import type { CubeConnection } from "./client.ts";
+
+interface FakeMember {
+  readonly name: string;
+  readonly kind: "measure" | "dimension" | "segment";
+  readonly granularities?: string[];
+  /** A measure's aggregation, such as sum. */
+  readonly aggType?: string;
+  readonly title?: string;
+  readonly shortTitle?: string;
+  readonly description?: string;
+  /** Such as number, string, or time. */
+  readonly type?: string;
+  /** The member's meta in the model, such as its aliases. */
+  readonly meta?: Record<string, unknown>;
+}
+
+export interface FakeCube {
+  readonly cube: CubeConnection;
+  /** Members by group. Callers see the members of every group they're in. */
+  readonly members: Map<string, FakeMember[]>;
+  /** Each cube's meta, by cube name, such as the sources it reads. */
+  readonly cubeMeta: Map<string, Record<string, unknown>>;
+  /** Each cube's own title and description, by cube name. */
+  readonly cubeWording: Map<string, { title?: string; description?: string }>;
+  /**
+   * Replies to /load, in order: Cube's `annotation` and `data`, or a function of the query for
+   * loads that run at once and arrive in either order. A query that asks for its total gets the
+   * number of rows in `data`, unless the reply sets `total`. A reply with `delayMs` waits that
+   * long before it is sent.
+   */
+  readonly replies: (
+    Record<string, unknown> | ((query: unknown) => Record<string, unknown> | undefined)
+  )[];
+  /** The queries /load received. */
+  readonly queries: unknown[];
+  /** The groups of each /meta request, in order. */
+  readonly metaReads: string[][];
+  close(): void;
+}
+
+export interface FakeCubeOptions {
+  /**
+   * Answers each /load itself, in place of the queued replies: at once, later, or never, as a Cube
+   * that holds a query does.
+   */
+  readonly load?: (query: unknown, response: ServerResponse) => void;
+}
+
+export async function startFakeCube(options: FakeCubeOptions = {}): Promise<FakeCube> {
+  const members = new Map<string, FakeMember[]>([
+    [
+      "dipper",
+      [
+        { name: "coverage.source", kind: "dimension", type: "string" },
+        { name: "coverage.complete_until", kind: "dimension", type: "string" },
+        { name: "landing_page_coverage.source", kind: "dimension", type: "string" },
+        { name: "landing_page_coverage.complete_until", kind: "dimension", type: "string" },
+      ],
+    ],
+  ]);
+  const cubeMeta = new Map<string, Record<string, unknown>>();
+  const cubeWording: FakeCube["cubeWording"] = new Map();
+  const model = { members, cubeMeta, cubeWording, metaReads: [] };
+  const replies: FakeCube["replies"] = [];
+  const queries: unknown[] = [];
+  const server: Server = createServer((request, response) => {
+    let text = "";
+    request.on("data", (chunk: Buffer) => (text += chunk.toString()));
+    const received = (body: unknown): unknown => {
+      const query =
+        typeof body === "object" && body !== null && "query" in body ? body.query : body;
+      queries.push(query);
+      return query;
+    };
+    const queued = (query: unknown): object | undefined => {
+      const next = replies.shift();
+      return withTotal(query, typeof next === "function" ? next(query) : next);
+    };
+    request.on("end", () => {
+      const groups = groupsOf(request.headers.authorization ?? "");
+      const body: unknown = text === "" ? undefined : JSON.parse(text);
+      const isMeta = request.url?.endsWith("/meta") === true;
+      if (!isMeta && options.load !== undefined) {
+        options.load(received(body), response);
+        return;
+      }
+      send(response, isMeta ? meta(model, groups) : queued(received(body)));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The fake Cube has no port.");
+  }
+  return {
+    cube: { apiUrl: `http://127.0.0.1:${String(address.port)}/cubejs-api/v1`, secret: "test" },
+    ...model,
+    replies,
+    queries,
+    // A held /load keeps its connection open, which would keep the server from closing.
+    close: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
+/** Sends the reply as JSON, after its `delayMs` if it has one, or a 500 where there is none. */
+function send(response: ServerResponse, reply: object | undefined): void {
+  const { delayMs = 0, status, ...rest }: { delayMs?: unknown; status?: unknown } = reply ?? {};
+  const code = reply === undefined ? 500 : typeof status === "number" ? status : 200;
+  setTimeout(
+    () => {
+      response.writeHead(code, {
+        "content-type": "application/json",
+      });
+      response.end(JSON.stringify(reply === undefined ? { error: "No reply queued." } : rest));
+    },
+    typeof delayMs === "number" ? delayMs : 0,
+  );
+}
+
+/** A query that asks for its total gets the reply's row count, unless the reply has its own. */
+function withTotal(query: unknown, reply: Record<string, unknown> | undefined): object | undefined {
+  const asks = typeof query === "object" && query !== null && "total" in query && query.total;
+  if (reply === undefined || asks !== true || "total" in reply) {
+    return reply;
+  }
+  const { data } = reply;
+  return { ...reply, total: Array.isArray(data) ? data.length : 0 };
+}
+
+/** Reads the groups from the token without checking it. cube.test.ts checks the signature. */
+function groupsOf(authorization: string): string[] {
+  const [, payload = ""] = authorization.split(".");
+  const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString() || "{}");
+  if (typeof claims !== "object" || claims === null || !("groups" in claims)) {
+    return [];
+  }
+  return Array.isArray(claims.groups) ? claims.groups.filter((g) => typeof g === "string") : [];
+}
+
+/** A reply to Dipper's query of a coverage cube: each source's time, or null for unknown. */
+export function coverageReply(
+  times: Record<string, string | null>,
+  cube = "coverage",
+): Record<string, unknown> {
+  const column = { type: "string", title: "" };
+  return {
+    annotation: {
+      measures: {},
+      dimensions: { [`${cube}.source`]: column, [`${cube}.complete_until`]: column },
+      timeDimensions: {},
+    },
+    data: Object.entries(times).map(([source, time]) => ({
+      [`${cube}.source`]: source,
+      [`${cube}.complete_until`]: time,
+    })),
+  };
+}
+
+/** The member list the groups see, noted among the fake's /meta reads. */
+function meta(
+  model: Pick<FakeCube, "members" | "cubeMeta" | "cubeWording" | "metaReads">,
+  groups: string[],
+): object {
+  const { members, cubeMeta, cubeWording, metaReads } = model;
+  metaReads.push(groups);
+  const visible = groups.flatMap((group) => members.get(group) ?? []);
+  const cubeOf = (member: FakeMember) => member.name.split(".", 1)[0] ?? member.name;
+  return {
+    cubes: [...new Set(visible.map(cubeOf))].map((name) => ({
+      name,
+      ...cubeWording.get(name),
+      meta: cubeMeta.get(name),
+      ...describe(visible.filter((member) => cubeOf(member) === name)),
+    })),
+  };
+}
+
+function describe(visible: readonly FakeMember[]): object {
+  return {
+    measures: visible
+      .filter(({ kind }) => kind === "measure")
+      .map(({ name, aggType, title, shortTitle, description, type, meta: own }) => ({
+        name,
+        aggType,
+        title,
+        shortTitle,
+        description,
+        type,
+        meta: own,
+      })),
+    dimensions: visible
+      .filter(({ kind }) => kind === "dimension")
+      .map(({ name, title, shortTitle, description, type, meta: own, granularities = [] }) => ({
+        name,
+        title,
+        shortTitle,
+        description,
+        type,
+        meta: own,
+        granularities: granularities.map((g) => ({ name: g })),
+      })),
+    segments: visible
+      .filter(({ kind }) => kind === "segment")
+      .map(({ name, title, shortTitle, description }) => ({
+        name,
+        title,
+        shortTitle,
+        description,
+      })),
+  };
+}

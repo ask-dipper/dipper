@@ -1,0 +1,334 @@
+{
+  "data": {
+    "repositoriesOrError": {
+      "__typename": "RepositoryConnection",
+      "nodes": [
+        {
+          "name": "__repository__",
+          "location": {
+            "name": "defs.py"
+          },
+          "partitionSets": [
+            {
+              "pipelineName": "toy_load"
+            }
+          ],
+          "pipelines": [
+            {
+              "name": "__ASSET_JOB",
+              "description": null,
+              "tags": [],
+              "runs": [],
+              "sensors": [],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "raw__solo__rows",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                },
+                {
+                  "solid": {
+                    "name": "raw__whole__rows",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                },
+                {
+                  "solid": {
+                    "name": "toy_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": []
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "solid": {
+                    "name": "toy_snapshot",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": []
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "solo_load",
+              "description": "Load solo.",
+              "tags": [
+                {
+                  "key": "analytics/dataset",
+                  "value": "raw_toy"
+                },
+                {
+                  "key": "analytics/exclusive-resource",
+                  "value": "solo"
+                },
+                {
+                  "key": "analytics/run-lane",
+                  "value": "work"
+                },
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                },
+                {
+                  "key": "dagster/max_runtime",
+                  "value": "3600"
+                }
+              ],
+              "runs": [],
+              "sensors": [],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "raw__solo__rows",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "toy_load",
+              "description": "Load toy.",
+              "tags": [
+                {
+                  "key": "analytics/dataset",
+                  "value": "raw_toy"
+                },
+                {
+                  "key": "analytics/exclusive-resource",
+                  "value": "toy"
+                },
+                {
+                  "key": "analytics/run-lane",
+                  "value": "work"
+                },
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                },
+                {
+                  "key": "dagster/max_runtime",
+                  "value": "3600"
+                }
+              ],
+              "runs": [
+                {
+                  "runId": "b4a60218-3ffc-4391-8052-e476f4a67c05",
+                  "status": "SUCCESS",
+                  "startTime": 1795706081.210504,
+                  "endTime": 1795706128.144063
+                },
+                {
+                  "runId": "d1ab2d0d-fdc6-4f2b-84e6-088119544867",
+                  "status": "SUCCESS",
+                  "startTime": 1795704708.576951,
+                  "endTime": 1795704710.517944
+                },
+                {
+                  "runId": "d70c92ce-c169-4353-81aa-cb249c7a807a",
+                  "status": "SUCCESS",
+                  "startTime": 1795704707.823131,
+                  "endTime": 1795704709.757587
+                },
+                {
+                  "runId": "cdcfcaa2-8a25-4e89-9b7e-5365850a8c6a",
+                  "status": "SUCCESS",
+                  "startTime": 1795704707.10572,
+                  "endTime": 1795704709.1218
+                },
+                {
+                  "runId": "8da6f3f8-f890-467c-8eee-6148a8da0ffe",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.555109,
+                  "endTime": 1795704704.555109
+                },
+                {
+                  "runId": "e1108d5b-68e6-481f-b130-b7a45b0acfc1",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.586786,
+                  "endTime": 1795704704.586786
+                },
+                {
+                  "runId": "71f7fde3-6c6b-4ee7-b904-d924a4bd5711",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.630767,
+                  "endTime": 1795704704.630767
+                },
+                {
+                  "runId": "7b5893eb-1d33-476c-af2e-48633458decd",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.665358,
+                  "endTime": 1795704704.665358
+                },
+                {
+                  "runId": "1cf5efc5-b056-40a6-b1b8-bb7b0fb40792",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.69505,
+                  "endTime": 1795704704.69505
+                },
+                {
+                  "runId": "66e18fc7-2c3c-4207-ae1c-1192be962538",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.724176,
+                  "endTime": 1795704704.724176
+                },
+                {
+                  "runId": "6ab5c40f-70fe-4849-8960-0e5d8e76e66e",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.754672,
+                  "endTime": 1795704704.754672
+                },
+                {
+                  "runId": "05d07908-2c75-4ef3-9f61-04b0bfe48f08",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.781517,
+                  "endTime": 1795704704.781517
+                },
+                {
+                  "runId": "c1d2b523-f18d-474a-9a47-5483e410048d",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.802409,
+                  "endTime": 1795704704.802409
+                },
+                {
+                  "runId": "a0906c61-c04b-4ed6-9940-ee54c7139536",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.823638,
+                  "endTime": 1795704704.823638
+                },
+                {
+                  "runId": "e42f0a09-f4d2-4f5a-9eb1-0e34a1ec2796",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.849332,
+                  "endTime": 1795704704.849332
+                },
+                {
+                  "runId": "30e63fb8-6572-4659-bbd0-9d6a80a1960b",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.877398,
+                  "endTime": 1795704704.877398
+                },
+                {
+                  "runId": "1a8af54b-8c1d-42f1-9e90-e987edde517a",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.905108,
+                  "endTime": 1795704704.905108
+                },
+                {
+                  "runId": "3cd4c65b-5f50-49bb-9188-b89f12ec6295",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.932241,
+                  "endTime": 1795704704.932241
+                },
+                {
+                  "runId": "2056de13-c97e-4c16-8379-69caa1d2706e",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.958148,
+                  "endTime": 1795704704.958148
+                },
+                {
+                  "runId": "0bc8fad8-763c-44a0-b55d-8b12a91c70df",
+                  "status": "CANCELED",
+                  "startTime": 1795704704.987944,
+                  "endTime": 1795704704.987944
+                }
+              ],
+              "sensors": [],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "toy_raw",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": []
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "solid": {
+                    "name": "toy_snapshot",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": []
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "whole_load",
+              "description": "Read whole.",
+              "tags": [
+                {
+                  "key": "analytics/dataset",
+                  "value": "raw_toy"
+                },
+                {
+                  "key": "analytics/exclusive-resource",
+                  "value": "whole"
+                },
+                {
+                  "key": "analytics/run-lane",
+                  "value": "work"
+                },
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                },
+                {
+                  "key": "dagster/max_runtime",
+                  "value": "3600"
+                }
+              ],
+              "runs": [],
+              "sensors": [],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "raw__whole__rows",
+                    "definition": {
+                      "configField": {
+                        "configType": {}
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

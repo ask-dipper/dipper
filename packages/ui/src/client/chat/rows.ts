@@ -1,0 +1,523 @@
+// A conversation as the rows the chat draws: the person's messages, the agent's answers, the
+// commands it ran folded into one line per reply, and one progress line while it works.
+import type {
+  AnalysisResult,
+  CubePreviewResult,
+  DraftPreview,
+  KeyForm,
+} from "@dipper/core/browser";
+import { bytesOf } from "./csv-files.ts";
+import { dataUrl, imagePath } from "./images.ts";
+import type { Message } from "./chat-api.ts";
+import type { Segment, ChatView } from "./state.ts";
+import { workingText } from "./steps.ts";
+import type {
+  AnsweredSet,
+  BarSelection,
+  DriverNodeSelection,
+  FileRef,
+  FollowedRun,
+  HistoryItem,
+  Plan,
+  Script,
+  ShownAnswer,
+  ToolDisplay,
+} from "@dipper/agent/browser";
+
+/** The agent's own tool for its plan, which the chat draws as the plan and not as a step. */
+const PLAN = "plan";
+
+export interface Step {
+  readonly callId: string;
+  readonly tool: string;
+  /** Undefined while it runs. */
+  readonly ok: boolean | undefined;
+}
+
+export type Row =
+  /** A chart or table the agent showed, by the call that made it. */
+  | { readonly kind: "shown"; readonly callId: string; readonly answer: ShownAnswer }
+  /** A new metric's or segment's numbers before it is published, by the call that ran them. */
+  | { readonly kind: "preview"; readonly callId: string; readonly preview: DraftPreview }
+  /** A new cube before it is published, by the call that ran it. */
+  | { readonly kind: "cube"; readonly callId: string; readonly preview: CubePreviewResult }
+  /** A form for a source's key (concept/connectors.md#the-key), by the call that asked for it. */
+  | { readonly kind: "keyForm"; readonly callId: string; readonly form: KeyForm }
+  /** A screenshot the agent took (concept/chat.md#screenshots), by the address it is drawn from. */
+  | { readonly kind: "screenshot"; readonly callId: string; readonly src: string }
+  /**
+   * A person's message. `images` are the addresses its images are drawn from, and `files` its CSV
+   * files by name and size. `waiting` is the ID of one sent while the agent works that it hasn't
+   * read yet, which ends no reply.
+   */
+  | {
+      readonly kind: "person";
+      readonly text: string;
+      readonly images?: readonly string[];
+      readonly files?: readonly FileRef[];
+      readonly bar?: BarSelection;
+      readonly node?: DriverNodeSelection;
+      readonly waiting?: string;
+      readonly requestId?: string;
+    }
+  | { readonly kind: "answer"; readonly text: string; readonly streaming: boolean }
+  | {
+      readonly kind: "steps";
+      readonly steps: readonly Step[];
+      /** What the statistics commands among the steps found. The answer says it in words. */
+      readonly analyses?: readonly AnalysisResult[];
+      /** The code runs among the steps: each script and what it returned. */
+      readonly scripts?: readonly Script[];
+    }
+  | { readonly kind: "answers"; readonly sets: readonly AnsweredSet[] }
+  /** The agent's plan for a job of several steps (concept/chat.md#plans), as its last call left it. */
+  | { readonly kind: "plan"; readonly callId: string; readonly plan: Plan }
+  | { readonly kind: "progress"; readonly text: string }
+  /** The runs Dipper waits on while the agent isn't working (concept/chat.md#a-followed-run). */
+  | { readonly kind: "waiting"; readonly runs: readonly FollowedRun[] }
+  /** Dipper's own line, such as when a run the agent started ended (concept/chat.md#a-followed-run). */
+  | { readonly kind: "dipper"; readonly text: string }
+  /** Scheduled routine run start divider (concept/routines.md#runs-and-memory). */
+  | {
+      readonly kind: "divider";
+      readonly text: string;
+      readonly at: string;
+      readonly quiet?: true;
+    };
+
+/** Arrays owned by one pass through the transcript. */
+interface Activity {
+  kind: "steps";
+  steps: Step[];
+  analyses?: AnalysisResult[];
+  scripts?: Script[];
+}
+
+class TranscriptRows {
+  readonly rows: Row[] = [];
+  private readonly calls = new Map<string, { activity: Activity; index: number }>();
+  private lastActivity?: Activity;
+
+  addStep(step: Step): void {
+    if (step.tool === PLAN) {
+      return;
+    }
+    let activity = this.lastActivity;
+    if (activity === undefined || this.rows.at(-1) !== activity) {
+      activity = { kind: "steps", steps: [] };
+      this.lastActivity = activity;
+      this.rows.push(activity);
+    }
+    this.calls.set(step.callId, { activity, index: activity.steps.length });
+    activity.steps.push(step);
+  }
+
+  result(
+    result: Readonly<ToolDisplay> & { readonly callId: string },
+    conversation: string,
+    ok?: boolean,
+  ): void {
+    const { callId, analysis, script } = result;
+    const call = this.calls.get(callId);
+    if (call !== undefined) {
+      const { activity, index } = call;
+      const step = activity.steps[index];
+      if (step !== undefined && ok !== undefined) {
+        activity.steps[index] = { ...step, ok };
+      }
+      if (analysis !== undefined) {
+        (activity.analyses ??= []).push(analysis);
+      }
+      if (script !== undefined) {
+        (activity.scripts ??= []).push(script);
+      }
+    }
+    addShown(this.rows, result, conversation);
+  }
+}
+
+function addShown(
+  rows: Row[],
+  result: Readonly<ToolDisplay> & { readonly callId: string },
+  conversation: string,
+): void {
+  const { callId, plan, answer, image, preview, cubePreview, keyForm } = result;
+  if (plan !== undefined) {
+    rows.push({ kind: "plan", callId, plan });
+  }
+  if (answer !== undefined) {
+    rows.push({ kind: "shown", callId, answer });
+  }
+  if (preview !== undefined) {
+    rows.push({ kind: "preview", callId, preview });
+  }
+  if (cubePreview !== undefined) {
+    rows.push({ kind: "cube", callId, preview: cubePreview });
+  }
+  if (keyForm !== undefined) {
+    rows.push({ kind: "keyForm", callId, form: keyForm });
+  }
+  if (image !== undefined) {
+    rows.push({ kind: "screenshot", callId, src: imagePath(conversation, image.ref) });
+  }
+}
+
+type PersonRow = Extract<Row, { kind: "person" }>;
+
+interface PersonParts {
+  readonly text: string;
+  readonly images: readonly string[];
+  readonly files: readonly FileRef[];
+  readonly bar: BarSelection | undefined;
+  readonly node: DriverNodeSelection | undefined;
+  readonly requestId: string | undefined;
+}
+
+/** A person's row, with its images and files when it has any. */
+function personRow({ text, images, files, bar, node, requestId }: PersonParts): PersonRow {
+  return {
+    kind: "person",
+    text,
+    ...(images.length === 0 ? {} : { images }),
+    ...(files.length === 0 ? {} : { files }),
+    ...(bar === undefined ? {} : { bar }),
+    ...(node === undefined ? {} : { node }),
+    ...(requestId === undefined ? {} : { requestId }),
+  };
+}
+
+/** The row of a message the page still has, whose images it draws itself. */
+const sentRow = (
+  { text, images = [], files = [], bar, node }: Message,
+  requestId: string,
+): PersonRow =>
+  personRow({
+    text,
+    images: images.map(dataUrl),
+    files: files.map((file) => ({ name: file.name, bytes: bytesOf(file) })),
+    bar,
+    node,
+    requestId,
+  });
+
+/** Whether the row is a message the person wrote that the agent has read. */
+const isSaid = (row: Row): boolean => row.kind === "person" && row.waiting === undefined;
+
+/**
+ * Whether a reply starts after the row: the person's message or answers, or Dipper's line, after
+ * which the agent carries on (concept/chat.md#a-followed-run).
+ */
+const startsReply = (row: Row): boolean =>
+  isSaid(row) || row.kind === "answers" || row.kind === "dipper" || row.kind === "divider";
+
+function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row {
+  return item.at === undefined
+    ? { kind: "dipper", text: item.text }
+    : {
+        kind: "divider",
+        text: item.text,
+        at: item.at,
+        ...(item.quiet === true ? { quiet: true } : {}),
+      };
+}
+
+export function historyRows(history: readonly HistoryItem[], conversation: string): Row[] {
+  const transcript = new TranscriptRows();
+  const { rows } = transcript;
+  for (const item of history) {
+    switch (item.type) {
+      case "person": {
+        const images = (item.images ?? []).map(({ ref }) => imagePath(conversation, ref));
+        rows.push(
+          personRow({
+            text: item.text,
+            images,
+            files: item.files ?? [],
+            bar: item.bar,
+            node: item.node,
+            requestId: item.requestId,
+          }),
+        );
+        break;
+      }
+      case "agent":
+        rows.push({ kind: "answer", text: item.text, streaming: false });
+        break;
+      case "tool":
+        transcript.addStep({ callId: item.callId, tool: item.tool, ok: undefined });
+        break;
+      case "tool_result":
+        transcript.result(item, conversation, item.ok);
+        break;
+      case "answers":
+        rows.push({ kind: "answers", sets: item.sets });
+        break;
+      case "dipper":
+        rows.push(dipperRow(item));
+        break;
+    }
+  }
+  return rows;
+}
+
+function liveRows(live: readonly Segment[], running: boolean, conversation: string): Row[] {
+  const transcript = new TranscriptRows();
+  const { rows } = transcript;
+  for (const segment of live) {
+    if (segment.kind === "text") {
+      rows.push({ kind: "answer", text: segment.text, streaming: running });
+    } else if (segment.kind === "person") {
+      rows.push(sentRow(segment.message, segment.requestId));
+    } else if (segment.kind === "dipper") {
+      rows.push({ kind: "dipper", text: segment.text });
+    } else {
+      const ok = segment.state === "running" ? undefined : segment.state === "ok";
+      transcript.addStep({ callId: segment.callId, tool: segment.tool, ok });
+      transcript.result(segment, conversation);
+    }
+  }
+  return rows;
+}
+
+/** What the agent is doing now: the command it runs, or thinking before it writes. */
+function progressOf(rows: readonly Row[]): Row | undefined {
+  const last = rows.at(-1);
+  if (last?.kind === "answer") {
+    return undefined;
+  }
+  const running =
+    last?.kind === "steps" ? last.steps.find((step) => step.ok === undefined) : undefined;
+  return {
+    kind: "progress",
+    text: running === undefined ? "Thinking…" : workingText(running.tool),
+  };
+}
+
+/** Whether every step of the plan is done. */
+export const isFinished = (plan: Plan): boolean =>
+  plan.steps.every((step) => step.status === "done");
+
+/**
+ * The rows with each plan shown once (concept/chat.md#plans). Every `plan` call replaces the plan
+ * before it: in place while the agent is still on the same reply, and further down once the person
+ * has written since, so the plan sits in the newest reply that changed it. A plan whose steps are
+ * all done stays where it finished, and the next call starts a new one.
+ */
+function withPlansOnce(rows: readonly Row[]): Row[] {
+  const out: (Row | undefined)[] = [];
+  let open: number | undefined;
+  let spoke = false;
+  for (const row of rows) {
+    if (row.kind !== "plan") {
+      spoke ||= startsReply(row);
+      out.push(row);
+      continue;
+    }
+    if (open !== undefined && !spoke) {
+      out[open] = row;
+    } else {
+      if (open !== undefined) {
+        out[open] = undefined;
+      }
+      open = out.push(row) - 1;
+    }
+    spoke = false;
+    open = isFinished(row.plan) ? undefined : open;
+  }
+  return out.flatMap((row) => (row === undefined ? [] : [row]));
+}
+
+/** Keep one activity row at the first group of steps in each reply. */
+function withActivityOnce(rows: readonly Row[]): Row[] {
+  const out: Row[] = [];
+  let activity: Activity | undefined;
+  for (const row of rows) {
+    if (row.kind === "steps") {
+      if (activity === undefined) {
+        activity = { kind: "steps", steps: [] };
+        out.push(activity);
+      }
+      for (const step of row.steps) {
+        activity.steps.push(step);
+      }
+      if (row.analyses !== undefined) {
+        (activity.analyses ??= []).push(...row.analyses);
+      }
+      if (row.scripts !== undefined) {
+        (activity.scripts ??= []).push(...row.scripts);
+      }
+    } else {
+      if (startsReply(row)) {
+        activity = undefined;
+      }
+      out.push(row);
+    }
+  }
+  return out;
+}
+
+/** A waiting step is still in progress while the agent prepares its request. */
+function beforeRequest(plan: Plan, running: boolean): Plan {
+  const firstWaiting = plan.steps.findIndex((step) => step.status === "waiting");
+  if (firstWaiting === -1) {
+    return plan;
+  }
+  const preparing = running && !plan.steps.some((step) => step.status === "running");
+  return {
+    ...plan,
+    steps: plan.steps.map((step, index) =>
+      step.status === "waiting"
+        ? { ...step, status: preparing && index === firstWaiting ? "running" : "pending" }
+        : step,
+    ),
+  };
+}
+
+/** Leave past replies alone. Only show a current wait once the person can respond. */
+function withActionableWait(rows: Row[], view: ChatView): Row[] {
+  const start = rows.findLastIndex(startsReply) + 1;
+  const reply = rows.slice(start);
+  const hasRequest =
+    view.questions.length > 0 ||
+    reply.some((row) => row.kind === "keyForm" && !row.form.key.set) ||
+    (!view.running && reply.some((row) => row.kind === "answer" && row.text.trim() !== ""));
+  if (!hasRequest) {
+    reply.forEach((row, index) => {
+      if (row.kind === "plan") {
+        rows[start + index] = { ...row, plan: beforeRequest(row.plan, view.running) };
+      }
+    });
+  }
+  return rows;
+}
+
+/**
+ * The rows for the view, with the person's unsent message and the run in progress last, and below
+ * them the messages the agent hasn't read yet.
+ */
+export function rowsOf(
+  view: ChatView,
+  history = historyRows(view.history, view.conversation ?? ""),
+): Row[] {
+  const conversation = view.conversation ?? "";
+  const rows = [...history];
+  if (view.settled.length > 0) {
+    rows.push({ kind: "answers", sets: view.settled });
+  }
+  if (view.sent !== undefined) {
+    rows.push(sentRow(view.sent.message, view.sent.requestId));
+  }
+  const live = liveRows(view.live, view.running, conversation);
+  // A command still running shows as the progress line alone, folding in once it is done.
+  const shown = live.map((row) =>
+    row.kind === "steps"
+      ? { ...row, steps: row.steps.filter((step) => step.ok !== undefined) }
+      : row,
+  );
+  rows.push(...shown.filter((row) => row.kind !== "steps" || row.steps.length > 0));
+  const settled = withActionableWait(withActivityOnce(withPlansOnce(rows)), view);
+  const waiting = view.waiting.map(({ message, requestId }): PersonRow => ({
+    ...sentRow(message, requestId),
+    waiting: requestId,
+  }));
+  const last = lastLine(view, live);
+  return [...settled, ...(last === undefined ? [] : [last]), ...waiting];
+}
+
+/**
+ * The line after the reply: what the agent is doing while it works, or else the runs Dipper waits
+ * on (concept/chat.md#a-followed-run).
+ */
+function lastLine(view: ChatView, live: readonly Row[]): Row | undefined {
+  if (view.running) {
+    return progressOf(live);
+  }
+  const following = view.following ?? [];
+  return following.length === 0 ? undefined : { kind: "waiting", runs: following };
+}
+
+const personIdentity = (row: PersonRow): string =>
+  JSON.stringify([row.kind, row.requestId ?? [row.text, row.images, row.files, row.bar, row.node]]);
+
+const identityKey = (row: Exclude<Row, { readonly callId: string }>, reply: string): string => {
+  switch (row.kind) {
+    case "steps":
+      return JSON.stringify([row.kind, row.steps[0]?.callId]);
+    case "person":
+      return personIdentity(row);
+    case "answers":
+      return JSON.stringify([row.kind, row.sets]);
+    case "dipper":
+      return JSON.stringify([row.kind, row.text]);
+    case "divider":
+      return JSON.stringify([row.kind, row.at, row.text]);
+    case "progress":
+    case "waiting":
+    case "answer":
+      // Streamed text changes with every event. Keep its identity within its own reply.
+      return JSON.stringify([row.kind, reply]);
+  }
+};
+
+function rowIdentity(row: Row, reply: string): string {
+  return "callId" in row ? JSON.stringify([row.kind, row.callId]) : identityKey(row, reply);
+}
+
+/** Stable within a conversation, even when plans or activity rows move in the transcript. */
+export function keyedRows(
+  rows: readonly Row[],
+  conversation: string | undefined,
+): { readonly key: string; readonly row: Row }[] {
+  const seen = new Map<string, number>();
+  let reply = "";
+  return rows.map((row) => {
+    const base = rowIdentity(row, reply);
+    const occurrence = (seen.get(base) ?? 0) + 1;
+    seen.set(base, occurrence);
+    const key = JSON.stringify([conversation, base, occurrence]);
+    if (startsReply(row)) {
+      reply = key;
+    }
+    return { key, row };
+  });
+}
+
+/**
+ * The answers a person may rate (concept/chat.md#feedback): the last answer of each reply the
+ * agent has finished. Each is the row's place in `rows`, with the answer's place among the
+ * conversation's answers, from 0, which is how feedback names it.
+ */
+export function ratedRows(rows: readonly Row[], running: boolean): Map<number, number> {
+  const rated = new Map<number, number>();
+  let answers = 0;
+  let last: { row: number; answer: number } | undefined;
+  rows.forEach((row, index) => {
+    if (row.kind === "answer") {
+      last = { row: index, answer: answers };
+      answers += 1;
+    } else if (startsReply(row) && last !== undefined) {
+      rated.set(last.row, last.answer);
+      last = undefined;
+    }
+  });
+  if (last !== undefined && !running) {
+    rated.set(last.row, last.answer);
+  }
+  return rated;
+}
+
+/**
+ * The answers of the newest reply, which the agent's pointing names (point.tsx): each is the row's
+ * place in `rows`, with the answer's place among the reply's answers, from 0. A reply starts after
+ * the person's last message or answers.
+ */
+export function replyPlaces(rows: readonly Row[]): Map<number, number> {
+  const start = rows.findLastIndex(startsReply);
+  const places = new Map<number, number>();
+  rows.forEach((row, index) => {
+    if (index > start && row.kind === "answer") {
+      places.set(index, places.size);
+    }
+  });
+  return places;
+}

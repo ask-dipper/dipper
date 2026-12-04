@@ -1,0 +1,138 @@
+// What a model's, a snapshot's, and a seed's drafts share: saving one with Pipelines' rules check
+// run on it, and what draft.check and draft.check.get run for it
+// (concept/data-stack.md#changing-dbt-models): Pipelines' dbt_check on a draft, under the draft's
+// name, and its latest check.
+import { createHash } from "node:crypto";
+import type { Context } from "../command.ts";
+import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "../dbt/checks.ts";
+import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
+import { CommandError } from "../errors.ts";
+import { DROPS } from "../loads/drop-runner.ts";
+import { withWaiting } from "../loads/waiting.ts";
+import { runRules, type RulesResult } from "./dbt-rules.ts";
+import { CheckedNow, type Started } from "../drafts/checked.ts";
+import { checkedWaiting, commitForCheck, type Checking } from "./developer-drafts.ts";
+import type { DraftCheck } from "./model-drafts.ts";
+
+/** Where a model draft's checks commit, and the scratch build dbt_check leaves, by its name. */
+export const DBT_CHECKING = {
+  branch: checkBranch,
+  scratch: { drop: DROPS.dbtScratch, name: scratchName },
+} satisfies Pick<Checking, "branch" | "scratch">;
+
+/** How a model's or a snapshot's draft is checked, by its name, which no two share. */
+export const DBT_CHECKS: Checking = {
+  ...DBT_CHECKING,
+  // Both of Pipelines' checks commit on the branch: the rules check a draft runs, and the check.
+  runs: async ({ dbtChecks: checks, signal }, name) => {
+    if (checks === undefined) {
+      return [];
+    }
+    const latest = await Promise.all([
+      checks.latest(name, signal),
+      checks.rules.latest(name, signal),
+    ]);
+    return latest.flatMap((check) => (check === undefined ? [] : [check.run]));
+  },
+};
+
+export function checksOf(context: Context): DbtChecks {
+  if (context.dbtChecks === undefined) {
+    throw new CommandError(
+      "not_set_up",
+      "Checking dbt drafts needs Pipelines' Dagster. Set DIPPER_DAGSTER_URL.",
+    );
+  }
+  return context.dbtChecks;
+}
+
+/**
+ * The scratch build's name, which Pipelines allows 40 characters: the model's name, or for a
+ * longer one its start and a hash, so two long names never share a build.
+ */
+export function scratchName(model: string): string {
+  if (model.length <= 40) {
+    return model;
+  }
+  const hash = createHash("sha256").update(model).digest("hex").slice(0, 8);
+  return `${model.slice(0, 31)}_${hash}`;
+}
+
+/** The files a draft writes, as dbt_check builds them. */
+type FilesOf<D> = (
+  context: Context,
+  draft: D,
+) => Promise<{ readonly files: readonly { readonly file: string; readonly text: string }[] }>;
+
+/**
+ * Commits the version named of a model's, a snapshot's, or a seed's draft on its check's branch
+ * and starts Pipelines' dbt_check on it, in the scratch namespace of the draft's name.
+ */
+async function checkDraft<D extends object>(
+  context: Context,
+  drafts: Drafts<D>,
+  named: { readonly name: string; readonly version: number | undefined },
+  filesOf: FilesOf<D>,
+): Promise<Started> {
+  const checks = checksOf(context);
+  const { name } = named;
+  const kept = await readDraft(drafts, context, name);
+  mustBeVersion(kept, named.version);
+  const { files } = await filesOf(context, kept.definition);
+  const { version } = kept;
+  const { commit, tags } = await commitForCheck(context, {
+    files,
+    branch: checkBranch(name),
+    message: `Check the draft of ${name}, version ${String(version)}`,
+    tags: { [CHECK_TAGS.model]: name, [CHECK_TAGS.version]: String(version) },
+  });
+  const start = { ref: commit, name: scratchName(name), tags };
+  const run = await withWaiting(context, await checks.start(start, context.signal));
+  return { run, commit, version };
+}
+
+const Checked = CheckedNow(DbtCheck);
+
+/**
+ * What draft.check and draft.check.get run for a kind dbt_check builds: the check of a draft's
+ * version, and the latest check with whether it built the draft's version now.
+ */
+export function dbtCheckOf<D extends object>(
+  drafts: Drafts<D>,
+  filesOf: FilesOf<D>,
+  says: Pick<DraftCheck, "about" | "reading">,
+): DraftCheck {
+  return {
+    ...says,
+    output: Checked,
+    start: async ({ name, version }, context) =>
+      checkDraft(context, drafts, { name, version }, filesOf),
+    latest: async (name, context) => {
+      const { version } = await readDraft(drafts, context, name);
+      const latest = await checksOf(context).latest(name, context.signal);
+      return checkedWaiting(context, version, latest);
+    },
+  };
+}
+
+/** A draft to save under its name, the files it writes, and the version the person last read. */
+interface Saving<D> {
+  readonly name: string;
+  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly draft: D;
+  readonly expected: number | undefined;
+}
+
+/**
+ * Runs Pipelines' rules check on the draft's files, where there is one to run, then saves the
+ * draft, whatever the check found. Returns its new version, and the rules check's run, if it ran.
+ */
+export async function saveRuled<D extends object>(
+  context: Context,
+  drafts: Drafts<D>,
+  { name, files, draft, expected }: Saving<D>,
+): Promise<{ version: number; rules?: RulesResult }> {
+  const rules = await runRules(context, { model: name, name: scratchName(name), files });
+  const version = await saveDraft(drafts, context, { definition: draft, expected });
+  return { version, ...(rules === undefined ? {} : { rules }) };
+}

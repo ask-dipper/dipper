@@ -1,0 +1,12 @@
+# Stable series colors (concept/themes.md): each dimension value keeps its palette slot, 1 to 8.
+sales.sales_channel:
+  web: 1
+  pos: 2
+paid_ads.platform:
+  Meta: 1
+  Google: 2
+  TikTok: 3
+loop_returns.return_outcome:
+  exchange: 3
+  gift_card: 4
+  refund: 6

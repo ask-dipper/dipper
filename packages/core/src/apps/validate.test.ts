@@ -1,0 +1,348 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { parse } from "yaml";
+import type { Weekday } from "../dates/calendar.ts";
+import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { validateApps } from "./validate.ts";
+
+const fixtureRepo = fileURLToPath(new URL("../../../../fixtures/client", import.meta.url));
+const GROUPS = ["everyone", "pii", "lake", "finance", "marketing"];
+let fake: FakeCube;
+
+beforeAll(async () => {
+  fake = await startFakeCube();
+});
+
+afterAll(() => {
+  fake.close();
+});
+
+beforeEach(() => {
+  fake.members.clear();
+  fake.members.set("everyone", [
+    { name: "orders.count", kind: "measure" },
+    { name: "orders.net_revenue", kind: "measure" },
+    { name: "orders.channel", kind: "dimension" },
+    { name: "orders.ordered_at", kind: "dimension" },
+    // The rest of the members the fixture apps use.
+    { name: "orders.average_order_value", kind: "measure" },
+    { name: "orders.sales_channel", kind: "dimension" },
+    { name: "sales.net_revenue", kind: "measure" },
+    { name: "sales.refunds", kind: "measure" },
+    { name: "sales.sales_channel", kind: "dimension" },
+    { name: "sales.happened_at", kind: "dimension" },
+    { name: "sales.units", kind: "measure" },
+    { name: "sales.refund_rate", kind: "measure" },
+    { name: "sales.discount_rate", kind: "measure" },
+    { name: "sales.product", kind: "dimension" },
+  ]);
+  fake.members.set("finance", [
+    { name: "orders.cogs", kind: "measure" },
+    { name: "margins.net_sales_with_cost", kind: "measure" },
+    { name: "margins.cost_of_goods_sold", kind: "measure" },
+    { name: "margins.happened_at", kind: "dimension" },
+  ]);
+});
+
+/** A repo with one app, sales, whose file has the given dataset and access lines. */
+async function repoWith(extra: string): Promise<string> {
+  const repoDir = await mkdtemp(join(tmpdir(), "dipper-validate-"));
+  await mkdir(join(repoDir, "apps", "sales"), { recursive: true });
+  const app = `id: sales
+title: Sales
+${extra}
+layout:
+  - { id: t, type: table, at: { x: 0, y: 0, w: 12, h: 8 }, dataset: main }
+`;
+  await writeFile(join(repoDir, "apps", "sales", "app.yaml"), app);
+  return repoDir;
+}
+
+const SCOPES = ["pii", "lake"];
+
+async function problemsOf(repoDir: string, weekStart: Weekday = "monday") {
+  const reports = await validateApps({
+    repoDir,
+    cube: fake.cube,
+    weekStart,
+    groups: GROUPS,
+    scopes: SCOPES,
+  });
+  return reports.map((report) => report.problems);
+}
+
+const CubeDoc = Type.Object({
+  cubes: Type.Optional(
+    Type.Array(
+      Type.Object({
+        name: Type.String(),
+        measures: Type.Optional(Type.Array(Type.Object({ name: Type.String() }))),
+        dimensions: Type.Optional(
+          Type.Array(Type.Object({ name: Type.String(), type: Type.Optional(Type.String()) })),
+        ),
+        segments: Type.Optional(Type.Array(Type.Object({ name: Type.String() }))),
+      }),
+    ),
+  ),
+});
+
+async function fixtureEveryoneMembers() {
+  const dir = join(fixtureRepo, "model", "cubes");
+  const files = (await readdir(dir)).filter((file) => file.endsWith(".yml")).toSorted();
+  const docs = await Promise.all(
+    files.map(async (file) => Value.Parse(CubeDoc, parse(await readFile(join(dir, file), "utf8")))),
+  );
+  return docs.flatMap((doc) =>
+    (doc.cubes ?? []).flatMap((cube) => [
+      ...(cube.measures ?? []).map((m) => ({
+        name: `${cube.name}.${m.name}`,
+        kind: "measure" as const,
+      })),
+      ...(cube.dimensions ?? []).map((d) => ({
+        name: `${cube.name}.${d.name}`,
+        kind: "dimension" as const,
+        ...(d.type === "time" ? { type: "time" } : {}),
+      })),
+      ...(cube.segments ?? []).map((s) => ({
+        name: `${cube.name}.${s.name}`,
+        kind: "segment" as const,
+      })),
+    ]),
+  );
+}
+
+describe("validateApps", () => {
+  it("passes the fixture apps", async () => {
+    fake.members.set("everyone", await fixtureEveryoneMembers());
+    await expect(
+      validateApps({ repoDir: fixtureRepo, cube: fake.cube, weekStart: "monday", groups: GROUPS }),
+    ).resolves.toEqual([
+      { file: "apps/customer-retention/app.yaml", problems: [] },
+      { file: "apps/executive-overview/app.yaml", problems: [] },
+      { file: "apps/inventory-health/app.yaml", problems: [] },
+      { file: "apps/margins/app.yaml", problems: [] },
+      { file: "apps/paid-acquisition/app.yaml", problems: [] },
+      { file: "apps/products/app.yaml", problems: [] },
+      { file: "apps/returns-exchanges/app.yaml", problems: [] },
+      { file: "apps/storefront-funnel/app.yaml", problems: [] },
+      { file: "apps/weekly-sales/app.yaml", problems: [] },
+    ]);
+  });
+
+  it("reports members that aren't in the model", async () => {
+    const repoDir = await repoWith(`datasets:
+  main: { measures: [orders.count, orders.nope], order: [[orders.gone, desc]] }`);
+    await expect(problemsOf(repoDir)).resolves.toEqual([
+      ["orders.nope isn't in the Cube model.", "orders.gone isn't in the Cube model."],
+    ]);
+  });
+
+  it("refuses an app shared more widely than its members allow", async () => {
+    const marketing =
+      await repoWith(`access: { visibility: restricted, groups: [finance, marketing] }
+inputs:
+  margin: { type: select, options: { dimension: orders.cogs } }
+datasets:
+  main: { measures: [orders.count], filters: [{ member: orders.cogs, operator: gt, values: [$margin] }] }`);
+    await expect(problemsOf(marketing)).resolves.toEqual([
+      ["The app is shared with marketing, which can't see orders.cogs."],
+    ]);
+  });
+
+  it("lets an app be shared with a group when only a scope shows a member it uses", async () => {
+    fake.members.set("lake", [{ name: "orders.raw_total", kind: "measure" }]);
+    const scoped = await repoWith(`access: { visibility: restricted, groups: [marketing] }
+datasets:
+  main: { measures: [orders.count, orders.raw_total] }`);
+    await expect(problemsOf(scoped)).resolves.toEqual([[]]);
+    const both = await repoWith(`access: { visibility: restricted, groups: [marketing] }
+datasets:
+  main: { measures: [orders.cogs, orders.raw_total] }`);
+    await expect(problemsOf(both)).resolves.toEqual([
+      ["The app is shared with marketing, which can't see orders.cogs."],
+    ]);
+  });
+
+  it("counts the members a derived dataset's upstreams read toward who may see the app", async () => {
+    const derived = `datasets:
+  costs: { measures: [orders.cogs], dimensions: [orders.channel] }
+  main: { source: derived, sql: "SELECT orders_channel, orders_cogs * 2 AS doubled FROM costs" }`;
+    const shared = await repoWith(
+      `access: { visibility: restricted, groups: [finance, marketing] }\n${derived}`,
+    );
+    await expect(problemsOf(shared)).resolves.toEqual([
+      ["The app is shared with marketing, which can't see orders.cogs."],
+    ]);
+    const finance = await repoWith(
+      `access: { visibility: restricted, groups: [finance] }\n${derived}`,
+    );
+    await expect(problemsOf(finance)).resolves.toEqual([[]]);
+  });
+
+  it("reports a derived dataset that reads nothing declared above it", async () => {
+    const repoDir = await repoWith(`datasets:
+  main: { source: derived, sql: "SELECT 1 AS one" }`);
+    await expect(problemsOf(repoDir)).resolves.toEqual([
+      [
+        "Dataset main is derived, so its SQL needs to read a dataset declared above it, by its name.",
+      ],
+    ]);
+  });
+
+  it("lets an app that names no groups use any member, since only its owner and admins see it", async () => {
+    const unshared = await repoWith("datasets:\n  main: { measures: [orders.cogs] }");
+    await expect(problemsOf(unshared)).resolves.toEqual([[]]);
+  });
+
+  it("needs the client's custom week for weekly buckets when weeks don't start on Monday", async () => {
+    const repoDir = await repoWith(`datasets:
+  main:
+    measures: [orders.count]
+    timeDimension: { dimension: orders.ordered_at, granularity: week }`);
+    await expect(problemsOf(repoDir, "monday")).resolves.toEqual([[]]);
+    await expect(problemsOf(repoDir, "sunday")).resolves.toEqual([
+      [
+        'Weeks start on sunday, so orders.ordered_at needs a custom week in the Cube model: granularities: [{ name: week_sunday, interval: 1 week, origin: "2024-01-07" }].',
+      ],
+    ]);
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "orders.ordered_at", kind: "dimension", granularities: ["week_sunday"] },
+    ]);
+    await expect(problemsOf(repoDir, "sunday")).resolves.toEqual([[]]);
+  });
+
+  it("needs a custom granularity in the model for buckets of 5, 10, 15, or 30 minutes", async () => {
+    const repoDir = await repoWith(`datasets:
+  hourly:
+    measures: [orders.count]
+    timeDimension: { dimension: orders.ordered_at, granularity: hour }
+  main:
+    measures: [orders.count]
+    timeDimension: { dimension: orders.ordered_at, granularity: minute_15 }`);
+    await expect(problemsOf(repoDir)).resolves.toEqual([
+      [
+        "orders.ordered_at has no minute_15 granularity in the Cube model. Add it to the dimension: granularities: [{ name: minute_15, interval: 15 minutes }].",
+      ],
+    ]);
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "orders.ordered_at", kind: "dimension", granularities: ["minute_15"] },
+    ]);
+    await expect(problemsOf(repoDir)).resolves.toEqual([[]]);
+  });
+
+  it("reports an app's own problems and skips the Cube checks", async () => {
+    const repoDir = await repoWith("datasets:\n  other: { measures: [orders.nope] }");
+    const [problems] = await problemsOf(repoDir);
+    expect(problems).toHaveLength(1);
+    expect(problems?.[0]).toMatch(/main/);
+  });
+
+  const tempDirs: string[] = [];
+  afterEach(async () => {
+    await Promise.all(
+      tempDirs.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })),
+    );
+  });
+
+  it("refuses app datasets that group, filter, or sort a multi-fact view metric by an incompatible one-fact field", async () => {
+    fake.members.set("everyone", [
+      { name: "scorecard.net_revenue", kind: "measure" },
+      { name: "scorecard.total_ad_spend", kind: "measure" },
+      { name: "scorecard.mer", kind: "measure" },
+      { name: "scorecard.platform", kind: "dimension" },
+      { name: "scorecard.report_date", kind: "dimension" },
+      { name: "scorecard.day", kind: "dimension" },
+    ]);
+    const writeModel = async (repoDir: string) => {
+      tempDirs.push(repoDir);
+      await mkdir(join(repoDir, "model/cubes"), { recursive: true });
+      await mkdir(join(repoDir, "model/views"), { recursive: true });
+      await writeFile(
+        join(repoDir, "model/cubes/calendar.yml"),
+        "cubes:\n  - name: calendar\n    dimensions:\n      - { name: day, type: time }\n",
+      );
+      await writeFile(
+        join(repoDir, "model/cubes/sales.yml"),
+        "cubes:\n  - name: sales\n    joins: [{ name: calendar, relationship: many_to_one }]\n    measures: [{ name: net_revenue, type: sum }]\n",
+      );
+      await writeFile(
+        join(repoDir, "model/cubes/paid_ads.yml"),
+        "cubes:\n  - name: paid_ads\n    joins: [{ name: calendar, relationship: many_to_one }]\n    measures: [{ name: spend, type: sum }]\n    dimensions:\n      - { name: platform, type: string }\n      - { name: report_date, type: time }\n",
+      );
+      await writeFile(
+        join(repoDir, "model/views/scorecard.yml"),
+        `views:
+  - name: scorecard
+    cubes:
+      - join_path: sales
+        includes: [net_revenue]
+      - join_path: paid_ads
+        includes: [{ name: spend, alias: total_ad_spend }, platform, report_date]
+      - join_path: calendar
+        includes: [day]
+    measures:
+      - name: mer
+        type: number
+        multi_stage: true
+        sql: "{CUBE.net_revenue} / NULLIF({CUBE.total_ad_spend}, 0)"
+`,
+      );
+    };
+
+    const badGroup = await repoWith(`datasets:
+  main:
+    measures: [scorecard.mer]
+    dimensions: [scorecard.platform]`);
+    await writeModel(badGroup);
+    const [groupProblems] = await problemsOf(badGroup);
+    expect(groupProblems?.[0]).toContain("Dataset main:");
+    expect(groupProblems?.[0]).toContain("scorecard.platform");
+    expect(groupProblems?.[0]).toContain("scorecard.mer");
+
+    const badTime = await repoWith(`datasets:
+  main:
+    measures: [scorecard.net_revenue]
+    timeDimension: { dimension: scorecard.report_date, granularity: day }`);
+    await writeModel(badTime);
+    const [timeProblems] = await problemsOf(badTime);
+    expect(timeProblems?.[0]).toContain("scorecard.report_date");
+    expect(timeProblems?.[0]).toContain("scorecard.net_revenue");
+
+    const badFilter = await repoWith(`datasets:
+  main:
+    measures: [scorecard.net_revenue]
+    filters: [{ member: scorecard.platform, operator: equals, values: [Meta] }]`);
+    await writeModel(badFilter);
+    const [filterProblems] = await problemsOf(badFilter);
+    expect(filterProblems?.[0]).toContain("scorecard.platform");
+
+    const badOrder = await repoWith(`datasets:
+  main:
+    measures: [scorecard.net_revenue]
+    order: [[scorecard.platform, desc]]`);
+    await writeModel(badOrder);
+    const [orderProblems] = await problemsOf(badOrder);
+    expect(orderProblems?.[0]).toContain("scorecard.platform");
+
+    const goodSameFact = await repoWith(`datasets:
+  main:
+    measures: [scorecard.total_ad_spend]
+    dimensions: [scorecard.platform]`);
+    await writeModel(goodSameFact);
+    await expect(problemsOf(goodSameFact)).resolves.toEqual([[]]);
+
+    const goodShared = await repoWith(`datasets:
+  main:
+    measures: [scorecard.mer]
+    timeDimension: { dimension: scorecard.day, granularity: day }`);
+    await writeModel(goodShared);
+    await expect(problemsOf(goodShared)).resolves.toEqual([[]]);
+  });
+});

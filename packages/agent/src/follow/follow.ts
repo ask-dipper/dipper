@@ -1,0 +1,129 @@
+// The runs the in-app agent starts, kept with their conversation so Dipper follows them
+// (concept/data-stack.md#runs, "Followed runs"): a command marked `starts: "run"` that worked adds
+// the runs its result names, and a message from the person sets the count of turns Dipper started
+// back to nothing (concept/chat.md#a-followed-run).
+import {
+  commands,
+  personKey,
+  startedRuns,
+  type Context,
+  type Envelope,
+  type Followed,
+} from "@dipper/core";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { Harness, Tx } from "@earendil-works/pi-durable";
+import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
+
+const context = BACKGROUND_CONTEXT;
+
+/** The commands whose result is a run they started. */
+const STARTS_RUN = new Set(
+  commands.flatMap(({ name, starts }) => (starts === "run" ? [name] : [])),
+);
+
+/** Turns Dipper starts in a row, with no message from the person, before it only adds the line. */
+export const QUIET_TURNS = 5;
+
+/** A command call as the agent ran it, and what came back. */
+export interface Ran {
+  readonly name: string;
+  readonly input: unknown;
+  readonly as: Context;
+  readonly envelope: Envelope;
+}
+
+/**
+ * Keeps the runs a call started for the conversation it came from, so Dipper follows them. A call
+ * from anywhere but a conversation, or one that started nothing, keeps nothing.
+ */
+export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
+  const conversation = ran.as.origin?.conversation;
+  if (!ran.envelope.ok || conversation === undefined || !STARTS_RUN.has(ran.name)) {
+    return;
+  }
+  const runs = startedRuns(ran.input, ran.envelope.result);
+  if (runs.length === 0) {
+    return;
+  }
+  await harness.commit(async (tx) => {
+    const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
+    const kept = doc.conversations[conversation];
+    doc.conversations[conversation] = {
+      owner: kept?.owner ?? personKey(ran.as.person.email),
+      runs: [...(kept?.runs ?? []), ...runs],
+      quiet: kept?.quiet ?? 0,
+    };
+  }, context);
+}
+
+/** Starts the count of turns Dipper started again, in the commit of the person's message. */
+export async function heardFrom(tx: Tx, id: string): Promise<void> {
+  const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
+  const kept = doc.conversations[id];
+  if (kept !== undefined && kept.quiet > 0) {
+    kept.quiet = 0;
+  }
+}
+
+/** Stops following the conversation's runs, as when it is deleted. The runs go on. */
+export async function forgetFollowed(tx: Tx, id: string): Promise<void> {
+  const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
+  if (doc.conversations[id] !== undefined) {
+    doc.conversations = Object.fromEntries(
+      Object.entries(doc.conversations).filter(([key]) => key !== id),
+    );
+  }
+}
+
+/** A conversation's runs Dipper follows, with its owner and the turns it started in a row. */
+export interface FollowedIn {
+  readonly id: string;
+  readonly owner: string;
+  readonly runs: readonly Followed[];
+  readonly quiet: number;
+}
+
+/** Every conversation with runs Dipper follows. */
+export async function followedIn(harness: Harness): Promise<FollowedIn[]> {
+  const doc = await harness.snapshot(FollowedDoc, FOLLOWED, context);
+  return Object.entries(doc?.conversations ?? {}).flatMap(([id, kept]) =>
+    kept.runs.length === 0 ? [] : [{ id, ...kept }],
+  );
+}
+
+/** The runs Dipper follows for one conversation, none when it follows none. */
+export async function followedFor(harness: Harness, id: string): Promise<readonly Followed[]> {
+  const doc = await harness.snapshot(FollowedDoc, FOLLOWED, context);
+  return doc?.conversations[id]?.runs ?? [];
+}
+
+const sameRun = (a: Followed, b: Followed): boolean => a.kind === b.kind && a.id === b.id;
+
+/** Whether Dipper still follows the run for the conversation, which it doesn't once it's deleted. */
+export async function stillFollowed(harness: Harness, id: string, run: Followed): Promise<boolean> {
+  const doc = await harness.snapshot(FollowedDoc, FOLLOWED, context);
+  return doc?.conversations[id]?.runs.some((each) => sameRun(each, run)) === true;
+}
+
+/**
+ * Stops following one run that ended, and counts the turn Dipper starts for it when it starts one.
+ * False when the run wasn't followed any more, so nothing is told twice.
+ */
+export async function ended(
+  tx: Tx,
+  { id, run, carries }: { readonly id: string; readonly run: Followed; readonly carries: boolean },
+): Promise<boolean> {
+  const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
+  const kept = doc.conversations[id];
+  if (kept?.runs.some((each) => sameRun(each, run)) !== true) {
+    return false;
+  }
+  kept.runs = kept.runs.filter((each) => !sameRun(each, run));
+  kept.quiet = carries ? kept.quiet + 1 : kept.quiet;
+  return true;
+}
+
+/** Whether the agent carries on after a run ends, or Dipper only adds its line. */
+export function carriesOn(quiet: number, capped: boolean): boolean {
+  return !capped && quiet < QUIET_TURNS;
+}

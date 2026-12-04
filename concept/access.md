@@ -1,0 +1,116 @@
+# Access
+
+Roles decide what a person can do. Groups decide which apps a person can open, and so which hubs. Scopes decide which sensitive values they see inside what they can open. All three are checked in the [command layer](commands.md) and in Cube, so the UI, CLI, chat, and external MCP all get the same rules.
+
+## Roles
+
+- **Viewer:** sees apps and hubs, asks questions, and changes the view.
+- **Editor:** everything a viewer can do, plus drafting and publishing apps and business terms, and saving hubs.
+- **Developer:** everything an editor can do, plus building the data. Developers are the only role that does: sources and pipes, loads and their schedules, the client's dbt models, and the Cube model with its cubes, metrics, dimensions, joins, and the access policies that decide which groups see which Cube members ([metrics](metrics.md#who-changes-what), [data stack](data-stack.md), [connectors](connectors.md)). Developers can't edit extensions or infrastructure.
+- **Admin** is a flag on a person, not a role, so a person can be an admin with any role. An admin manages who uses Dipper and what they see: people, groups and who is in them, scopes and who holds them, who may see an app or a hub, which groups see a cube ([metrics](metrics.md#changing-who-sees-a-cube)), and the workspace's settings. Being an admin builds nothing: sources, pipes, loads, dbt models, cubes, and metrics take the developer role, so an admin who builds is a developer too.
+- **The Data page**, which browses the rows of the cubes a person's groups can query, takes an admin or a developer ([interface](interface.md#data-page)). Only a developer changes a cube's icon there.
+- **Starting a load**, switching its schedule, and canceling a run take a developer ([data stack](data-stack.md#loading)). Anyone can see the loads and how each last went.
+
+I'm not a role. I host Dipper and own dbt, connectors, the templates, extensions, and each stack, and I work in client repos directly. When I sign in to a brand's Dipper for support, I use a support account. `support: true` marks it in `access.yaml`, next to its role and groups. The flag says whose account it is and allows two things more. One is filing feedback about Dipper with `feedback.file` ([chat](chat.md#feedback)). The other is adding [metrics](metrics.md#adding-a-metric), [segments](metrics.md#adding-a-segment), and [cubes](metrics.md#adding-a-cube) to the Cube model, whatever the account's role, with joins to follow when Dipper learns to add them. The flag never widens what the account sees: its groups still decide that. A support account is never an admin, and `access.yaml` is refused if it marks one as both.
+
+The command layer checks roles with plain code, with no permissions library.
+
+## People, groups, and scopes
+
+People, groups, and scopes live in `access.yaml` in the client repo, so the history of who could see what is in git. Only people listed here can sign in.
+
+```yaml
+# acme-dipper/access.yaml
+people:
+  - { email: maya@acme.com, role: editor, admin: true, groups: [finance], scopes: [pii] }
+  - { email: sam@acme.com, role: viewer, groups: [marketing] }
+  - { email: priya@acme.com, role: editor, groups: [marketing], scopes: [profitability] }
+  - { email: li@acme.com, role: developer, groups: [finance] }
+groups:
+  finance: { about: "Margins, COGS, and the planner", scopes: [profitability] }
+  marketing: Ad spend and email
+scopes:
+  profitability: COGS and contribution margin
+```
+
+- **A group** is a set of people an app is shared with. Being in one of its groups is all it takes to open it. Everyone is also in the `everyone` group, which needs no listing.
+- **A scope** is a kind of sensitive data. It decides which values a person sees inside what they can open, and it never opens an app. So an app can't be shared with a scope.
+- **A person holds a scope** directly, under their `scopes`, or through a group that carries it, under the group's `scopes`. Above, Li holds `profitability` through `finance`, and Priya holds it directly without being in `finance`.
+- **Opening takes one thing.** A missing scope never stops an app from opening. It only shows the values the scope protects as `[hidden]`, or the component that needs them as "Restricted", and the rest of the app draws as usual.
+- `pii` and `lake` are built-in scopes.
+  - `pii` shows customer names and emails unmasked everywhere the person uses Dipper, including through the agent and the external MCP ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)).
+- `dipper` is Dipper's own group in Cube, for tables only Dipper reads, such as [coverage](data-stack.md#freshness). `access.yaml` can't declare it, so no person has it.
+- A name is a group or a scope, never both. `pii` and `lake` are listed only as scopes: `access.yaml` is refused where they are among a person's groups or the declared groups, as files wrote them before scopes, with a message saying where they go.
+- Cube gets one list for a person, their groups and their scopes together, so a cube's access policy names a scope the way it names a group.
+
+## Changing people and groups
+
+Admins and developers change `access.yaml` from Dipper, in the chat and the CLI, with `access.edit`. It takes a list of ops, the way `app.edit` does, applies them in order, and commits them together, so all of them happen or none does. Each commit is as the person, like a publish, so the history of who could see what stays in git. It takes effect on the next request with no restart: Dipper reads `access.yaml` on every request, and Cube gets the person's groups with every query.
+
+- **Reading.** `access.list` gives every person with their role, admin flag, groups, the scopes they hold directly, and the scopes that come with their groups. It gives every group with what it is for, who is in it, and the scopes it carries, and every scope with who holds it directly and which groups carry it. `everyone` is left out, since it holds every person.
+- **Groups.** The `group.create` op adds a group with what it is for and, optionally, its first people. A group's name is lowercase letters, digits, and underscores, starting with a letter, such as `brand`. `everyone`, `pii`, `lake`, `dipper`, and every scope's name are taken. `group.describe` changes what a group is for. Renaming and removing a group change every file that names it ([below](#renaming-and-removing-a-group)).
+- **Invites.** Listing a person is what lets them sign in, so an invite is only the email that tells them. `access.person.invite` sends a listed person one email that names who invited them and links to the sign-in page with their address filled in. The link signs nobody in, so a forwarded invite lets nobody in, and the invite never expires: removing the person is what cancels it. One invite an hour goes to each person. Where the stack sends no email the command is refused, and says the person needs telling. `access.list` says who has never signed in.
+- **Who is in a group.** `group.add_people` and `group.remove_people` put people in a group and take them out. Nobody is put in `everyone` or taken out of it. A scope is refused here, with the op that gives it.
+- **Scopes.** `scope.create` adds a scope with what it lets people see and, optionally, the people who hold it and the groups that carry it. Its name follows a group's rules. `scope.describe` changes what a scope is for, `pii` and `lake` included. `scope.give` and `scope.take` give a scope to people, to groups, or both, and take it away. Giving `pii` shows customer names and emails, so the question before it says so. A person who holds a scope through a group keeps it until the group stops carrying it or they leave the group. Renaming and removing a scope change every file that names it ([below](#renaming-and-removing-a-scope)).
+- **People.** `person.add` lists a new person with a role and, optionally, groups, scopes, and the admin flag, so they can sign in. `person.change` changes a person's role, their admin flag, or both. `person.remove` takes a person off, so they can't sign in and their tokens stop working. Apps and hubs they own keep them as owner until an admin picks another.
+- **Who may change what.**
+  - Only an admin makes someone an admin or takes it away, and only an admin changes or removes an admin.
+  - Nobody changes their own role or admin flag, or removes themselves. So nobody locks themselves out, and a workspace with an admin always keeps one.
+  - Dipper never adds, changes, or removes a support account, or changes its groups: they are mine, and I change them in the client repo.
+- **A new group sees only what `everyone` sees in Cube** until a cube's access policy names it ([metrics](metrics.md#changing-the-model)). A new scope hides nothing until one does.
+- **Restricting an app to a group** is its visibility, set with `app.set` ([below](#what-groups-and-scopes-control)). So "add a group for Brand with these people, and restrict Weekly sales to it" is two changes, `access.edit` with `group.create` and then `app.set`. The in-app agent asks before each, as "Add the group brand?" and then "Change who can see Weekly sales?", and each commits on its own.
+- **Where.** The chat and the CLI. Not the external MCP: Claude and ChatGPT don't change who can use Dipper or what anyone sees.
+
+### Renaming and removing a group
+
+A group's name is in more files than `access.yaml`, so renaming or removing one changes each file that names it, in one commit as the person, and its op goes in an `access.edit` of its own: `access.yaml` and its people, apps, `events.yaml`, skills, and the access policies of the Cube model's cubes and views. A change made this way never leaves a file that names a group `access.yaml` doesn't declare. Built-in groups can't be renamed or removed.
+
+- **`group.rename`** swaps each name in place, so every other character of each file stays, comments included. The new name must be free.
+- **`group.remove`** takes the group out of every list that names it and drops each cube's access policy line for it. An app left with no group shows only to its owner and admins, as a new one does. People who saw something only through the group no longer see it.
+- **A removal that would open or close something by accident is refused.** An event or a skill only for the group, which would be left with no group, and a cube or view whose only access policy line is the group's, since a cube with no access policy is open to everyone. A policy line that names the group among others is refused too, so I change it by hand. The refusal says which file to change first.
+- **Drafts** keep the old name until they are published, when the usual check refuses a group `access.yaml` lacks.
+
+### Renaming and removing a scope
+
+A scope is named in `access.yaml`, under people's and groups' `scopes` and in its own entry, and in the access policies of the Cube model's cubes and views. An older app, event, or skill can list one among its groups too. Renaming or removing a scope changes each file that names it, in one commit as the person, on its own as a group's does. `pii` and `lake` can't be renamed or removed.
+
+- **`scope.rename`** swaps each name in place, as a group's rename does. The new name must be free: no group or scope has it, and it isn't `everyone` or `dipper`.
+- **`scope.remove`** takes the scope out of `access.yaml`, so nobody holds it, and out of any list an older file names it in. It is refused while a cube's or a view's access policy names the scope, since dropping that line could show or hide values by accident. The refusal says which file to change first.
+
+## What groups and scopes control
+
+- **Columns.** Cube's access policies decide which measures and dimensions each group or scope can query. Dipper passes a person's groups and scopes to Cube in the security context, as one list, and Cube's `contextToGroups` reads them. A Cube member a person can't see is refused by Cube, not just hidden in the UI.
+
+  ```yaml
+  # model/cubes/orders.yml (excerpt)
+  access_policy:
+    - group: everyone
+      member_level: { excludes: [cogs, contribution_margin] }
+    - group: finance
+      member_level: { includes: "*" }
+  ```
+
+  When a person is in several groups, Cube grants every Cube member that any of their groups allows. Cube views skip the member rules of the cubes they include, so each view needs its own policy.
+
+- **Apps.** Each app has a visibility, set by editors from its settings menu. A hub has none: it shows to anyone who can open one of its apps ([hubs](apps.md#hubs)).
+  - **Restricted** (the default): only the groups it names, plus admins. It names groups only: `app.set` refuses a scope, and a scope a person holds never opens an app, even where an old file names one. A new app names no groups, so only its owner, the person who created it ([apps](apps.md#app-file)), and admins see it until it's shared. The owner keeps access after it's shared.
+  - **Workspace:** everyone who can sign in. This is for apps with nothing sensitive in them.
+
+  ```yaml
+  # apps/planner/app.yaml (excerpt)
+  access: { visibility: restricted, groups: [finance] }
+
+  # apps/daily-pulse/app.yaml (excerpt)
+  access: { visibility: workspace }
+  ```
+
+  A hub hides tabs for apps the person can't see. A component whose dataset uses a Cube member the person can't query shows "Restricted" instead of failing the whole app.
+
+Policies are written by developers in the Cube model and by editors in app files. Dipper writes a cube's policy itself when a metric or a cube is added from it ([metrics](metrics.md#adding-a-cube)). [Cube conventions](../docs/cube-conventions.md#access) says what a Cube model and its configuration must provide. `dipper validate` rejects an app whose `access` is wider than what its datasets allow, so an app can't be shared with a group that would see "Restricted" boxes whatever scopes its people hold. A Workspace app may use only Cube members the `everyone` group can query, or ones a scope shows. A Cube member that only a scope shows never stops sharing: the app is shared, the people who lack the scope see "Restricted" in its place, and `app.set` says so.
+
+## Where people use Dipper
+
+- **The agent** always acts as the person who asked, with that person's groups and scopes. So the agent sees customer names and emails only for people with the `pii` scope.
+- **External MCP** signs in as the person, so Claude and ChatGPT get that person's groups and scopes.
+- **API tokens** act as the person who created them, with their groups and scopes, and only read: a leaked long-lived token can't change anything, so writes go through an app's sign-in, where the host confirms the change ([external MCP](external-mcp.md)). Removing a person revokes their tokens.
+- **Row-level rules**, such as one region's rows only, are not in v1. Cube supports them through the same access policies.

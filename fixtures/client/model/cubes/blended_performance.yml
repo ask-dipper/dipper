@@ -1,0 +1,156 @@
+cubes:
+  - name: blended_performance
+    description: >-
+      Daily executive scorecard blending Shopify net revenue, gross profit, new vs repeat orders,
+      online store sessions, paid ad spend across Meta/Google/TikTok, and Loop returns.
+    sql_table: lake.marts.fct_blended_daily
+    meta:
+      sources:
+        - shopify_orders
+        - shopify_costs
+        - shopify_sessions
+        - loop_returns
+        - meta_ads_insights
+        - google_ads
+        - tiktok_ads
+      date: day
+    measures:
+      - name: net_revenue
+        title: Net revenue
+        description: >-
+          Net sales plus shipping, before tax, by day. The same number as Sales' net revenue, kept
+          here to read beside ad spend.
+        sql: net_revenue
+        type: sum
+        format: currency
+        # A copy for the scorecard's apps: people are offered sales.net_revenue (concept/metrics.md).
+        meta:
+          icon: circle-dollar-sign
+          better: higher
+          unlisted: true
+          copy_of: sales.net_revenue
+      - name: gross_profit
+        title: Gross profit
+        description: >-
+          Net sales with a cost, less the cost of goods sold, by day. The same number as Margins'
+          gross profit.
+        sql: gross_profit
+        type: sum
+        format: currency
+        meta: { better: higher, unlisted: true, copy_of: margins.gross_profit }
+      - name: total_ad_spend
+        title: Total ad spend
+        description: Combined daily paid spend across Meta, Google, and TikTok.
+        sql: total_ad_spend
+        type: sum
+        format: currency
+        meta: { better: lower }
+      - name: meta_spend
+        title: Meta spend
+        description: Paid spend on Meta Ads.
+        sql: meta_spend
+        type: sum
+        format: currency
+      - name: google_spend
+        title: Google spend
+        description: Paid spend on Google Ads.
+        sql: google_spend
+        type: sum
+        format: currency
+      - name: tiktok_spend
+        title: TikTok spend
+        description: Paid spend on TikTok Ads.
+        sql: tiktok_spend
+        type: sum
+        format: currency
+      - name: new_customer_orders
+        title: New customer orders
+        description: First non-cancelled orders placed by a customer.
+        sql: new_customer_orders
+        type: sum
+        meta: { better: higher }
+      - name: repeat_customer_orders
+        title: Repeat customer orders
+        description: Non-cancelled orders placed by returning customers.
+        sql: repeat_customer_orders
+        type: sum
+        meta: { better: higher }
+      - name: orders_count
+        title: Orders
+        description: >-
+          Orders placed, less those cancelled since, by day. The same number as Orders' count.
+        sql: orders_count
+        type: sum
+        meta: { better: higher, unlisted: true, copy_of: orders.count }
+      - name: new_customer_revenue
+        title: New customer revenue
+        description: Net revenue from first-time customer orders.
+        sql: new_customer_revenue
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: sessions
+        title: Store sessions
+        description: Human online store sessions.
+        sql: sessions
+        type: sum
+      - name: retained_revenue
+        title: Loop retained revenue
+        description: Exchange, gift card, and upsell value retained through Loop Returns.
+        sql: retained_revenue
+        type: sum
+        format: currency
+      - name: mer
+        title: Marketing efficiency ratio (MER)
+        description: Total Shopify net revenue divided by total paid ad spend.
+        sql: "{net_revenue} / NULLIF({total_ad_spend}, 0)"
+        type: number
+        meta: { aliases: [MER, blended ROAS], better: higher }
+      - name: amer
+        title: Acquisition MER (aMER)
+        description: New customer revenue divided by total paid ad spend.
+        sql: "{new_customer_revenue} / NULLIF({total_ad_spend}, 0)"
+        type: number
+        meta: { aliases: [aMER, new customer ROAS], better: higher }
+      - name: ncac
+        title: New customer acquisition cost (nCAC)
+        description: Total paid ad spend divided by new customer orders.
+        sql: "{total_ad_spend} / NULLIF({new_customer_orders}, 0)"
+        type: number
+        format: currency
+        meta: { aliases: [nCAC, CAC, acquisition cost], better: lower }
+      - name: new_customer_share
+        title: New customer share
+        description: Share of non-cancelled orders coming from first-time buyers.
+        sql: "{new_customer_orders} / NULLIF({orders_count}, 0)"
+        type: number
+        format: percent
+      - name: contribution_margin
+        title: Contribution margin (after ad spend)
+        description: Gross profit minus total paid ad spend.
+        sql: "{gross_profit} - {total_ad_spend}"
+        type: number
+        format: currency
+        meta: { aliases: [contribution dollars, net margin after ads], better: higher }
+    dimensions:
+      - name: day_date
+        sql: day_date
+        type: string
+        primary_key: true
+        public: false
+      - name: day
+        title: Date
+        description: Store calendar day in New York time.
+        sql: day
+        type: time
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+    joins:
+      - name: calendar
+        sql: CAST(timezone('America/New_York', {CUBE}.day::TIMESTAMPTZ) AS DATE) = {calendar}.date_key
+        relationship: many_to_one

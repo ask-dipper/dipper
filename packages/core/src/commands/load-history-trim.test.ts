@@ -1,0 +1,390 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, it, vi } from "vitest";
+import { Value } from "typebox/value";
+import type { OneRun, Runs } from "../dagster/run-reader.ts";
+import { CommandError } from "../errors.ts";
+import { AFTER_TRIM, TRIM_CHECK_JOB, TRIM_JOB, type Drops } from "../loads/drop-runner.ts";
+import type { LoadHistories } from "../loads/history.ts";
+import { TrimPreview } from "../loads/history-trim.ts";
+import { runCommand } from "../registry.ts";
+import { headCommit } from "../repo/git.ts";
+import { setUp } from "../test/sources.ts";
+
+const LOAD = "shopify_orders_dlt_load";
+const PREVIEW = { load: LOAD, cutoff: "2026-01-01" };
+
+async function setup(email?: string) {
+  const made = await setUp(email);
+  await writeFile(
+    join(made.repoDir, "client.yaml"),
+    `${await made.clientYaml()}    history_start: "2025-01-01"\n`,
+  );
+  const startTrim = vi.fn<NonNullable<Drops["startTrim"]>>();
+  const trimBuild = vi.fn<NonNullable<Drops["trimBuild"]>>();
+  const latestTrim = vi.fn<NonNullable<Drops["latestTrim"]>>();
+  const trimRevisions = vi.fn<NonNullable<Drops["trimRevisions"]>>();
+  const get = vi.fn<Runs["get"]>();
+  const read = vi.fn<LoadHistories["read"]>().mockResolvedValue({
+    load: LOAD,
+    days: {
+      first: "2025-01-01",
+      last: "2026-10-01",
+      perRun: 7,
+      loaded: 10,
+      missingDays: 5,
+      missing: [],
+    },
+    historyLoads: [],
+  });
+  const ctx = {
+    ...made.context,
+    histories: { read, get: vi.fn(), start: vi.fn(), cancel: vi.fn() },
+    drops: { start: vi.fn(), startTrim, trimBuild, trimRevisions, latestTrim },
+    runs: {
+      get,
+      active: vi.fn().mockResolvedValue({ runs: [] }),
+      logs: vi.fn(),
+      cancel: vi.fn(),
+      history: vi.fn(),
+    },
+  };
+  const revision = await headCommit(ctx.repoDir);
+  if (revision === undefined) {
+    throw new Error("fixture has no head");
+  }
+  trimRevisions.mockResolvedValue({ revision });
+  const at = ctx.now().toISOString();
+  const detail = {
+    mode: "preview",
+    source: "shopify_orders",
+    cutoff: PREVIEW.cutoff,
+    revision: "(masked)",
+    reporting_time_zone: "America/Los_Angeles",
+    "removed:orders": "1",
+  };
+  const preview: OneRun = {
+    id: "preview",
+    job: TRIM_JOB,
+    status: "succeeded",
+    startedBy: ctx.person.email,
+    queuedAt: at,
+    endedAt: at,
+    reported: [{ step: "trim_history", details: detail }],
+  };
+  const checked: OneRun = {
+    id: "check",
+    job: TRIM_CHECK_JOB,
+    status: "succeeded",
+    startedBy: ctx.person.email,
+    queuedAt: at,
+    reported: [
+      {
+        step: "check_history_trim_project",
+        details: { revision: "(masked)", source: "shopify_orders" },
+      },
+    ],
+  };
+  get.mockImplementation(async (id) => {
+    await Promise.resolve();
+    return id === "preview" ? preview : id === "check" ? checked : undefined;
+  });
+  return {
+    ...made,
+    ctx,
+    startTrim,
+    trimBuild,
+    trimRevisions,
+    latestTrim,
+    get,
+    read,
+    preview,
+    detail,
+  };
+}
+
+it("starts a read-only preview and project check and warns about customer metrics", async () => {
+  const { ctx, startTrim, clientYaml, loads } = await setup();
+  const before = await clientYaml();
+  startTrim.mockImplementation(async ({ job }) => {
+    await Promise.resolve();
+    return { id: job, status: "queued" };
+  });
+  const preview = await runCommand("load.history.trim.preview", PREVIEW, ctx);
+  if (!preview.ok || !Value.Check(TrimPreview, preview.result)) {
+    throw new Error("expected a trim preview");
+  }
+  const warnings = preview.result.warnings.join(" ");
+  expect(warnings).toContain("refunded in the retained period");
+  expect(warnings).toContain("returning customers will count as new");
+  expect(warnings).toContain("comparisons against removed years are no longer supported");
+  expect(startTrim.mock.calls.map(([work]) => work.job)).toEqual([TRIM_CHECK_JOB, TRIM_JOB]);
+  expect(startTrim.mock.calls[1]?.[0].settings).toEqual({
+    source: "shopify_orders",
+    cutoff: PREVIEW.cutoff,
+    mode: "preview",
+  });
+  expect(await clientYaml()).toBe(before);
+  expect(loads.start).not.toHaveBeenCalled();
+});
+
+const TRIM_ASKS = [
+  ["load.history.trim.preview", PREVIEW],
+  ["load.history.trim.apply", { ...PREVIEW, preview: "preview", projectCheck: "check" }],
+  ["load.history.trim.status", { run: "preview" }],
+  ["load.history.trim.rebuild", { run: "preview", retry: true }],
+] as const;
+
+// Sam is a viewer, Li an editor, and Maya an editor who is also an admin: none is a Developer.
+it.each(["sam@acme.com", "li@acme.com", "maya@acme.com"])(
+  "refuses every trim step to %s, who is not a Developer",
+  async (email) => {
+    const { ctx, startTrim, loads, get, clientYaml } = await setup(email);
+    const before = await clientYaml();
+    for (const [name, input] of TRIM_ASKS) {
+      await expect(runCommand(name, input, ctx)).resolves.toMatchObject({
+        ok: false,
+        error: { code: "forbidden" },
+      });
+    }
+    expect(startTrim).not.toHaveBeenCalled();
+    expect(loads.start).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+    expect(await clientYaml()).toBe(before);
+  },
+);
+
+it("refuses a whole-source snapshot without starting maintenance jobs", async () => {
+  const { ctx, read, startTrim } = await setup();
+  read.mockResolvedValue({ load: "shopify_products_load", historyLoads: [] });
+  const refused = await runCommand(
+    "load.history.trim.preview",
+    { ...PREVIEW, load: "shopify_products_load" },
+    ctx,
+  );
+  if (refused.ok) {
+    throw new Error("expected a whole-source snapshot to be refused");
+  }
+  expect(refused.error.code).toBe("invalid_input");
+  expect(refused.error.message).toContain("has no day-by-day history to trim");
+  await expect(
+    runCommand("load.history", { load: "shopify_products_load" }, ctx),
+  ).resolves.toMatchObject({
+    ok: true,
+    result: { trimBlocked: refused.error.message },
+  });
+  expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("refuses a busy history load before starting either review", async () => {
+  const { ctx, read, startTrim } = await setup();
+  const history = await read(LOAD);
+  read.mockResolvedValue({
+    ...history,
+    historyLoads: [
+      {
+        id: "active",
+        status: "running",
+        from: "2026-01-01",
+        to: "2026-01-02",
+        days: 2,
+        loaded: 0,
+        failed: 0,
+        canceled: 0,
+        startedAt: ctx.now().toISOString(),
+      },
+    ],
+  });
+  await expect(runCommand("load.history.trim.preview", PREVIEW, ctx)).resolves.toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("refuses a report calendar mismatch without changing settings", async () => {
+  const { ctx, get, preview, loads, startTrim } = await setup();
+  get.mockResolvedValueOnce({
+    ...preview,
+    status: "failed",
+    reason: "The report's shop time zone does not match America/Los_Angeles",
+  });
+  await expect(
+    runCommand(
+      "load.history.trim.apply",
+      { ...PREVIEW, preview: "preview", projectCheck: "check" },
+      ctx,
+    ),
+  ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  expect(loads.reload).not.toHaveBeenCalled();
+  expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("does not apply when an unfinished load package blocked the preview", async () => {
+  const { ctx, get, preview, loads, startTrim } = await setup();
+  get.mockResolvedValueOnce({
+    ...preview,
+    status: "failed",
+    reason: "A pending dlt package must finish before trimming history",
+  });
+  await expect(
+    runCommand(
+      "load.history.trim.apply",
+      { ...PREVIEW, preview: "preview", projectCheck: "check" },
+      ctx,
+    ),
+  ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(loads.reload).not.toHaveBeenCalled();
+  expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("rejects an expired review without changing the cutoff", async () => {
+  const { ctx, get, preview, loads, startTrim } = await setup();
+  get.mockResolvedValueOnce({
+    ...preview,
+    endedAt: new Date(ctx.now().getTime() - 16 * 60_000).toISOString(),
+  });
+  await expect(
+    runCommand(
+      "load.history.trim.apply",
+      { ...PREVIEW, preview: "preview", projectCheck: "check" },
+      ctx,
+    ),
+  ).resolves.toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  expect(loads.reload).not.toHaveBeenCalled();
+  expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("updates only the source cutoff after both reviews are verified", async () => {
+  const { ctx, read, loads, startTrim, clientYaml, preview, get } = await setup();
+  const confirmed = { ...PREVIEW, preview: "preview", projectCheck: "check" };
+  await expect(
+    runCommand("load.history.trim.apply", { ...confirmed, cutoff: "2026-02-01" }, ctx),
+  ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(loads.reload).not.toHaveBeenCalled();
+  expect(startTrim).not.toHaveBeenCalled();
+  const history = await read(LOAD);
+  if (history.days === undefined) {
+    throw new Error("fixture has no history days");
+  }
+  read
+    .mockResolvedValueOnce(history)
+    .mockResolvedValue({ ...history, days: { ...history.days, first: PREVIEW.cutoff } });
+  startTrim.mockResolvedValue({ id: "apply", status: "queued" });
+  await expect(runCommand("load.history.trim.apply", confirmed, ctx)).resolves.toMatchObject({
+    ok: true,
+    result: { run: { id: "apply" } },
+  });
+  expect(await clientYaml()).toContain(`history_start: "${PREVIEW.cutoff}"`);
+  expect(await clientYaml()).toContain(`retain_from: ${PREVIEW.cutoff}`);
+  expect(await clientYaml()).toContain("refresh: hourly");
+  expect(startTrim.mock.calls[0]?.[0].settings).toMatchObject({
+    mode: "apply",
+    preview_run_id: preview.id,
+  });
+  expect(get).toHaveBeenCalledWith("check", ctx.signal);
+});
+
+it("shows an unconfirmed saved cutoff after launch failure and retries without saving again", async () => {
+  const { ctx, read, loads, startTrim, get, preview, detail, latestTrim, trimRevisions } =
+    await setup();
+  const history = await read(LOAD);
+  if (history.days === undefined) {
+    throw new Error("fixture has no history days");
+  }
+  read
+    .mockResolvedValueOnce(history)
+    .mockResolvedValue({ ...history, days: { ...history.days, first: PREVIEW.cutoff } });
+  startTrim.mockRejectedValueOnce(new CommandError("upstream", "Dagster could not start the trim"));
+  const confirmed = { ...PREVIEW, preview: "preview", projectCheck: "check" };
+  await expect(runCommand("load.history.trim.apply", confirmed, ctx)).resolves.toMatchObject({
+    ok: false,
+  });
+  await expect(runCommand("load.history", { load: LOAD }, ctx)).resolves.toMatchObject({
+    ok: true,
+    result: { trimPending: true, retainFrom: PREVIEW.cutoff },
+  });
+  const revision = await headCommit(ctx.repoDir);
+  if (revision === undefined) {
+    throw new Error("fixture has no cutoff commit");
+  }
+  trimRevisions.mockResolvedValue({ revision });
+  startTrim.mockResolvedValueOnce({ id: "retry", status: "queued" });
+  await expect(runCommand("load.history.trim.apply", confirmed, ctx)).resolves.toMatchObject({
+    ok: true,
+    result: { run: { id: "retry" } },
+  });
+  expect(loads.reload).toHaveBeenCalledTimes(1);
+  expect(await headCommit(ctx.repoDir)).toBe(revision);
+  latestTrim.mockResolvedValue({ id: "retry", status: "succeeded" });
+  get.mockResolvedValue({
+    ...preview,
+    id: "retry",
+    reported: [
+      { step: "trim_history", details: { ...detail, mode: "apply", receipt_run: "retry" } },
+    ],
+  });
+  await expect(runCommand("load.history", { load: LOAD }, ctx)).resolves.toMatchObject({
+    ok: true,
+    result: { trimRun: { id: "retry" }, retainFrom: PREVIEW.cutoff },
+  });
+  expect(latestTrim).toHaveBeenCalledWith("shopify_orders", PREVIEW.cutoff, ctx.signal);
+});
+
+it("keeps a later history start when there are no rows to remove", async () => {
+  const { ctx, read, startTrim, clientYaml, preview, detail, get } = await setup();
+  const first = "2026-07-01";
+  const yaml = (await clientYaml()).replace("2025-01-01", first);
+  await writeFile(join(ctx.repoDir, "client.yaml"), yaml);
+  const history = await read(LOAD);
+  if (history.days === undefined) {
+    throw new Error("fixture has no history days");
+  }
+  read.mockResolvedValue({ ...history, days: { ...history.days, first } });
+  get.mockResolvedValueOnce({
+    ...preview,
+    reported: [{ step: "trim_history", details: { ...detail, "removed:orders": "0" } }],
+  });
+  startTrim.mockResolvedValue({ id: "apply", status: "queued" });
+  await expect(
+    runCommand(
+      "load.history.trim.apply",
+      { ...PREVIEW, preview: "preview", projectCheck: "check" },
+      ctx,
+    ),
+  ).resolves.toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain(`history_start: "${first}"`);
+  expect(await clientYaml()).toContain(`retain_from: ${PREVIEW.cutoff}`);
+});
+
+it("starts one build from a receipt and retries only the build", async () => {
+  const { ctx, loads, startTrim, trimBuild, get, preview, detail } = await setup();
+  const applied: OneRun = {
+    ...preview,
+    id: "trim",
+    reported: [
+      { step: "trim_history", details: { ...detail, mode: "apply", receipt_run: "trim" } },
+    ],
+  };
+  get.mockResolvedValue(applied);
+  trimBuild
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce({ id: "existing", status: "running" })
+    .mockResolvedValue({ id: "existing", status: "failed" });
+  loads.start.mockResolvedValue({ id: "fresh", status: "queued" });
+  const run = async () => runCommand("load.history.trim.rebuild", { run: "trim" }, ctx);
+  await expect(run()).resolves.toMatchObject({ ok: true, result: { run: { id: "fresh" } } });
+  await expect(run()).resolves.toMatchObject({ ok: true, result: { run: { id: "existing" } } });
+  await expect(run()).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+  await expect(
+    runCommand("load.history.trim.rebuild", { run: "trim", retry: true }, ctx),
+  ).resolves.toMatchObject({ ok: true });
+  expect(loads.start).toHaveBeenCalledTimes(2);
+  const job = loads.start.mock.calls[0]?.[0];
+  expect(job?.load).toBe("dbt_build");
+  expect(job?.tags[AFTER_TRIM]).toBe("trim");
+  expect(startTrim).not.toHaveBeenCalled();
+});

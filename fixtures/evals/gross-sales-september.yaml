@@ -1,0 +1,7 @@
+# Gross sales, not net sales or net revenue.
+ask: What were gross sales in September 2026?
+as: sam@acme.com
+expect:
+  query:
+    measures: [sales.gross_sales]
+    timeDimension: { dimension: sales.happened_at, dateRange: ["2026-09-01", "2026-09-30"] }

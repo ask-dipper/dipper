@@ -1,0 +1,78 @@
+// The checks /mcp makes on an access token, one claim at a time, with tokens signed here.
+import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import { beforeAll, describe, expect, it } from "vitest";
+import { tokenReader } from "./oauth.ts";
+
+const BASE = "https://dipper.example";
+const KEY_ID = "test-key";
+
+let keys: Awaited<ReturnType<typeof generateKeyPair>>;
+let read: ReturnType<typeof tokenReader>;
+
+beforeAll(async () => {
+  keys = await generateKeyPair("EdDSA");
+  const jwk = { ...(await exportJWK(keys.publicKey)), kid: KEY_ID, alg: "EdDSA" };
+  read = tokenReader(BASE, async () => Promise.resolve({ keys: [jwk] }));
+});
+
+/** The claims Better Auth puts in an access token for Sam, from the app. */
+const CLAIMS = {
+  email: "sam@acme.com",
+  azp: "https://app.example/oauth/client.json",
+  scope: "read offline_access",
+};
+
+interface Changes {
+  readonly claims?: JWTPayload;
+  readonly typ?: string;
+  readonly issuer?: string;
+  readonly audience?: string;
+  readonly expires?: string;
+  /** Signs with a key /mcp doesn't know. */
+  readonly key?: "other";
+}
+
+/** An access token as Better Auth signs it, with these changes. */
+async function token(changes: Changes = {}): Promise<string> {
+  return new SignJWT({ ...CLAIMS, ...changes.claims })
+    .setProtectedHeader({ alg: "EdDSA", kid: KEY_ID, typ: changes.typ ?? "at+jwt" })
+    .setIssuer(changes.issuer ?? `${BASE}/api/auth`)
+    .setAudience(changes.audience ?? `${BASE}/mcp`)
+    .setIssuedAt()
+    .setExpirationTime(changes.expires ?? "1h")
+    .sign(changes.key === "other" ? (await generateKeyPair("EdDSA")).privateKey : keys.privateKey);
+}
+
+describe("tokenReader", () => {
+  it("reads the email from a token Better Auth signs for /mcp, which only reads", async () => {
+    await expect(read(`Bearer ${await token()}`)).resolves.toEqual({
+      email: "sam@acme.com",
+      scope: "read",
+      via: "app",
+    });
+  });
+
+  it("lets a token granted write change things", async () => {
+    const granted = await token({ claims: { scope: "read write offline_access" } });
+    await expect(read(`Bearer ${granted}`)).resolves.toEqual({
+      email: "sam@acme.com",
+      scope: "write",
+      via: "app",
+    });
+  });
+
+  it.each([
+    ["signed with another key", { key: "other" }],
+    ["not an access token", { typ: "JWT" }],
+    ["from another issuer", { issuer: "https://evil.example/api/auth" }],
+    ["for another audience", { audience: `${BASE}/api/commands` }],
+    ["expired", { expires: "1 minute ago" }],
+    ["without the read scope", { claims: { scope: "offline_access" } }],
+    ["with write but not read", { claims: { scope: "write" } }],
+    ["bound to the app's key (DPoP)", { claims: { cnf: { jkt: "thumbprint" } } }],
+    ["without an app as holder", { claims: { azp: undefined } }],
+    ["without an email", { claims: { email: undefined } }],
+  ] satisfies [string, Changes][])("reads no one from a token %s", async (_why, changes) => {
+    await expect(read(`Bearer ${await token(changes)}`)).resolves.toBeUndefined();
+  });
+});

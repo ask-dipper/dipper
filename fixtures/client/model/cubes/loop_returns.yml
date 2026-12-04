@@ -1,0 +1,111 @@
+cubes:
+  - name: loop_returns
+    description: >-
+      Loop Returns headers enriched with Shopify order channel and retention revenue from exchanges,
+      store credit gift cards, and exchange upsells.
+    sql_table: lake.marts.fct_loop_returns
+    meta: { sources: [loop_returns, shopify_orders], date: created_at }
+    measures:
+      - name: count
+        title: Return requests
+        description: Total Loop return requests processed.
+        type: count
+        meta: { icon: repeat, better: lower }
+      - name: return_total
+        title: Return value
+        description: Total value of returned items across all outcomes.
+        sql: return_total_amount
+        type: sum
+        format: currency
+        meta: { better: lower }
+      - name: cash_refunded
+        title: Cash refunded
+        description: Total cash refunded to customers instead of retained via exchange or credit.
+        sql: refund_amount
+        type: sum
+        format: currency
+        meta: { better: lower }
+      - name: exchange_value
+        title: Exchange volume
+        description: Value of items exchanged for another size or variant.
+        sql: exchange_total_amount
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: gift_card_value
+        title: Store credit issued
+        description: Value retained on Loop gift cards instead of cash refunds.
+        sql: gift_card_amount
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: upsell_revenue
+        title: Exchange upsell revenue
+        description: Incremental revenue generated during Loop exchange checkout.
+        sql: upsell_amount
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: handling_fees
+        title: Handling fees collected
+        description: Return shipping and handling fees offset on cash refunds.
+        sql: handling_fee_amount
+        type: sum
+        format: currency
+      - name: retained_revenue
+        title: Retained revenue
+        description: Total return value retained via exchanges, store credit gift cards, and upsells.
+        sql: retained_revenue_amount
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: retention_rate
+        title: Retention rate
+        description: Share of returned item value saved through exchanges, store credit, and upsells.
+        sql: "{retained_revenue} / NULLIF({return_total}, 0)"
+        type: number
+        format: percent
+        meta: { aliases: [save rate, exchange rate], better: higher }
+    dimensions:
+      - name: return_id
+        sql: return_id
+        type: string
+        primary_key: true
+        public: false
+      - name: return_outcome
+        title: Return outcome
+        description: Whether the return resolved as an exchange, gift_card, or cash refund.
+        sql: return_outcome
+        type: string
+      - name: return_state
+        title: Return state
+        description: Loop workflow state (open, closed, cancelled).
+        sql: return_state
+        type: string
+      - name: sales_channel
+        title: Sales channel
+        description: Channel of the original Shopify order.
+        sql: sales_channel
+        type: string
+      - name: is_first_order
+        title: First-order return
+        description: Whether the returned item came from the customer's first order.
+        sql: is_first_order
+        type: boolean
+      - name: created_at
+        title: Return date
+        description: When the Loop return request was created.
+        sql: created_at
+        type: time
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+    joins:
+      - name: calendar
+        sql: CAST(timezone('America/New_York', {CUBE}.created_at::TIMESTAMPTZ) AS DATE) =
+          {calendar}.date_key
+        relationship: many_to_one

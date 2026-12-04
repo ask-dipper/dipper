@@ -1,0 +1,55 @@
+// Store interfaces shared across commands, context wiring, and database adapters, kept free of
+// database driver imports so command.ts and context.ts never depend on pg.
+import type { AlertStore } from "../alerts/store.ts";
+import type { FeedbackStore } from "../feedback/feedback.ts";
+import type { HomeMetricStore } from "../home/metrics.ts";
+import type { HomeMirror } from "../home/mirror/store.ts";
+import type { PinStore } from "../home/pins.ts";
+import type { RoutineStore } from "../routines/store.ts";
+import type { UsageLog } from "../usage/events.ts";
+import type { UsageLedger } from "../usage/ledger.ts";
+
+/** The stores commands reach through Context. */
+export interface CommandStores {
+  readonly usage: UsageLog;
+  readonly pins: PinStore;
+  /** Each person's choice of the metrics on their Home (concept/interface.md#home). */
+  readonly homeChoices: HomeMetricStore;
+  /** Home's number tiles as Cube last answered them. Unset where the process keeps none. */
+  readonly homeMirror?: HomeMirror | undefined;
+  /** Each agent run's AI model use and cost (concept/models-and-usage.md#measuring-use). */
+  readonly ledger: UsageLedger;
+  /** Each person's alerts and their runs (concept/alerts.md). */
+  readonly alerts: AlertStore;
+  /** Each person's routines and their runs (concept/routines.md). */
+  readonly routines: RoutineStore;
+}
+
+/** What a surface hands to commands and background processes. */
+export interface Stores extends CommandStores {
+  /** Ratings of the agent's answers (concept/chat.md#feedback). */
+  readonly feedback: FeedbackStore;
+}
+
+/** A surface's stores, with what the process that opened them does around commands. */
+export interface OpenStores extends Stores {
+  /** Runs the nightly rollup for this UTC day. */
+  readonly rollUp: (today: string) => Promise<void>;
+  /** Resolves once every call recorded so far is written, or reported as not written. */
+  readonly settled: () => Promise<void>;
+  /** Waits for those writes, then lets go of the database. */
+  readonly close: () => Promise<void>;
+}
+
+interface ExtraStoreFields {
+  readonly feedback?: unknown;
+  readonly rollUp?: unknown;
+  readonly settled?: unknown;
+  readonly close?: unknown;
+}
+
+/** Keeps only the command-facing stores, leaving out feedback and process lifecycle methods. */
+export function commandStoresOf(stores: CommandStores & ExtraStoreFields): CommandStores {
+  const { feedback, rollUp, settled, close, ...rest } = stores;
+  return rest;
+}

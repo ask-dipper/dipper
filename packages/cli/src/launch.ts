@@ -1,0 +1,38 @@
+// `pnpm dipper` adds local stack settings. Anonymous help doesn't need them.
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { failure } from "@dipper/core";
+import { main, needsStack, wantsJson } from "./cli.ts";
+import { terminal } from "./main.ts";
+
+const setup = fileURLToPath(new URL("../../../stack/client.sh", import.meta.url));
+const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
+
+function launch(args: string[]): number {
+  // The setup script can fail without starting the CLI. Flag a successful handoff on fd 3,
+  // separate from stdin, stderr and the result the caller reads on stdout.
+  const handoff = 'printf 1 >&3; exec 3>&-; exec "$@"';
+  const child = spawnSync(
+    "bash",
+    [setup, "bash", "-c", handoff, "dipper", process.execPath, cli, ...args],
+    { stdio: ["inherit", "inherit", "inherit", "pipe"], encoding: "utf8" },
+  );
+  if (child.error !== undefined) {
+    terminal.err(`dipper: ${child.error.message}`);
+  }
+  const started = child.error === undefined && child.output[3] === "1";
+  if (wantsJson(args) && !started) {
+    terminal.out(
+      JSON.stringify(
+        failure("not_set_up", "Couldn't load the local stack settings. See stderr."),
+        null,
+        2,
+      ),
+    );
+    return 1;
+  }
+  return child.status ?? 1;
+}
+
+const args = process.argv.slice(2);
+process.exitCode = needsStack(args) ? launch(args) : await main(args, terminal);

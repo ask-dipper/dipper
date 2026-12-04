@@ -1,0 +1,10 @@
+{
+  "data": {
+    "switched": {
+      "__typename": "ScheduleStateResult",
+      "scheduleState": {
+        "status": "STOPPED"
+      }
+    }
+  }
+}

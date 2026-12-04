@@ -1,0 +1,124 @@
+// The app's input controls, above its layout. Each change goes into the URL, and the datasets
+// that read the input run again.
+import { DateRangeValue, type App, type Input } from "@dipper/core/browser";
+import { useCallback, type ReactNode } from "react";
+import { Value } from "typebox/value";
+import { useLoad } from "../data/load.ts";
+import { inputId, useReportDrawn } from "../data/ready.tsx";
+import { usePage } from "../page.ts";
+import { DateRangeControl } from "./date-range-control.tsx";
+import { CommitInput, PILL, PillChoice, PillName } from "./fields.tsx";
+import { inputLabel } from "./label.ts";
+
+interface InputBarProps {
+  readonly app: App;
+  readonly onChange: (name: string, value: unknown) => void;
+}
+
+export function InputBar({ app, onChange }: InputBarProps): ReactNode {
+  const { inputs } = usePage();
+  const entries = Object.entries(app.inputs ?? {});
+  if (entries.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {entries.map(([name, input]) => {
+        const value = Object.hasOwn(inputs, name) ? inputs[name] : input.default;
+        return (
+          <Control
+            key={name}
+            name={name}
+            input={input}
+            value={value ?? null}
+            onChange={(next) => {
+              onChange(name, next);
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+interface ControlProps {
+  readonly name: string;
+  readonly input: Input;
+  readonly value: unknown;
+  readonly onChange: (value: unknown) => void;
+}
+
+function Control({ name, input, value, onChange }: ControlProps) {
+  const { weekStart, timezone } = usePage();
+  const label = inputLabel(name, input);
+  switch (input.type) {
+    case "date_range":
+      return (
+        <DateRangeControl
+          label={label}
+          value={asDateRange(value)}
+          weekStart={weekStart}
+          timezone={timezone}
+          onChange={onChange}
+        />
+      );
+    case "select":
+      return <SelectControl name={name} input={input} value={value} onChange={onChange} />;
+    case "number":
+      return (
+        <label className={`${PILL} cursor-text`}>
+          <PillName>{label}</PillName>
+          <CommitInput
+            type="number"
+            aria-label={label}
+            className="h-6 w-16 rounded-none border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
+            value={typeof value === "number" ? String(value) : ""}
+            onCommit={(text) => {
+              const number = Number(text);
+              onChange(text === "" || !Number.isFinite(number) ? null : number);
+            }}
+          />
+        </label>
+      );
+  }
+}
+
+/** A value from the URL that isn't a valid date range shows as all dates. */
+function asDateRange(value: unknown): DateRangeValue | null {
+  return Value.Check(DateRangeValue, value) ? value : null;
+}
+
+const ANY = "";
+
+type SelectProps = Omit<ControlProps, "input"> & {
+  readonly input: Extract<Input, { type: "select" }>;
+};
+
+function SelectControl({ name, input, value, onChange }: SelectProps) {
+  const { app, api } = usePage();
+  const listed = input.options;
+  const options = useCallback(
+    async () => (Array.isArray(listed) ? listed : (await api.options(app.id, name)).options),
+    [api, app.id, name, listed],
+  );
+  const load = useLoad(options);
+  useReportDrawn(inputId(name), load.state !== "loading");
+  const label = inputLabel(name, input);
+  const list = load.state === "loaded" ? load.value : [];
+  const current = typeof value === "string" ? value : ANY;
+  // Keep the current value listed while options load, or if Cube no longer has it.
+  const values = list.includes(current) || current === ANY ? list : [current, ...list];
+  return (
+    <PillChoice
+      label={label}
+      value={current}
+      options={[
+        { value: ANY, label: load.state === "loading" ? "Loading…" : "All" },
+        ...values.map((v) => ({ value: v, label: v })),
+      ]}
+      onChange={(next) => {
+        onChange(next === ANY ? null : next);
+      }}
+    />
+  );
+}

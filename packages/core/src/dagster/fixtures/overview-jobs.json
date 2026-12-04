@@ -1,0 +1,115 @@
+{
+  "data": {
+    "repositoriesOrError": {
+      "__typename": "RepositoryConnection",
+      "nodes": [
+        {
+          "name": "__repository__",
+          "location": {
+            "name": "defs.py"
+          },
+          "pipelines": [
+            {
+              "name": "__ASSET_JOB",
+              "description": null,
+              "tags": [],
+              "runs": []
+            },
+            {
+              "name": "dbt_build",
+              "description": "Build every model.",
+              "tags": [],
+              "runs": [
+                {
+                  "runId": "57d5310f-81d1-4687-b4ac-37e2502e2e23",
+                  "status": "FAILURE",
+                  "startTime": 1795374718.050967,
+                  "endTime": 1795374719.513723
+                }
+              ]
+            },
+            {
+              "name": "pipe_helpdesk_load",
+              "description": "Load the help desk's tickets.",
+              "tags": [
+                {
+                  "key": "analytics/dataset",
+                  "value": "raw_helpdesk"
+                },
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                }
+              ],
+              "runs": [
+                {
+                  "runId": "0d2efb9b-af1a-488c-abdd-6b073f74199b",
+                  "status": "SUCCESS",
+                  "startTime": 1795374703.00883,
+                  "endTime": 1795374704.513338
+                }
+              ]
+            }
+          ],
+          "schedules": [
+            {
+              "name": "pipe_helpdesk_refresh_schedule",
+              "pipelineName": "pipe_helpdesk_load",
+              "cronSchedule": "12 6 * * *",
+              "executionTimezone": "America/New_York",
+              "description": "Refresh the help desk daily.",
+              "scheduleState": {
+                "status": "STOPPED",
+                "ticks": []
+              }
+            }
+          ],
+          "sensors": [
+            {
+              "name": "dbt_build_after_loads",
+              "description": "Builds the models after a load succeeds.",
+              "sensorType": "RUN_STATUS",
+              "minIntervalSeconds": 5,
+              "targets": [
+                {
+                  "pipelineName": "dbt_build"
+                }
+              ],
+              "sensorState": {
+                "status": "RUNNING",
+                "ticks": [
+                  {
+                    "status": "SKIPPED",
+                    "timestamp": 1795374736.878386,
+                    "skipReason": "Sensor function returned an empty result",
+                    "runIds": [],
+                    "error": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "slack_on_failure",
+              "description": "Tells Slack when a run fails.",
+              "sensorType": "STANDARD",
+              "minIntervalSeconds": 5,
+              "targets": [],
+              "sensorState": {
+                "status": "RUNNING",
+                "ticks": [
+                  {
+                    "status": "SKIPPED",
+                    "timestamp": 1795374741.832279,
+                    "skipReason": "No run has failed since the last look.",
+                    "runIds": [],
+                    "error": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

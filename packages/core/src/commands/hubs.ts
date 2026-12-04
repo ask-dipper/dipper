@@ -1,0 +1,152 @@
+// The hub commands (concept/apps.md#hubs): the list the Apps page's rail shows, one hub with the
+// tabs the person can open, and saving or removing a whole hub file. A hub has no draft: a save
+// checks it as dipper validate does and commits it as the person.
+import { strict } from "../strict.ts";
+import Type from "typebox";
+import { Document, isMap, isNode, parseDocument } from "yaml";
+import { listGroups } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
+import { readApp } from "../apps/files.ts";
+import { canSee } from "../apps/permissions.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { changeRepoFile } from "../repo/change.ts";
+import { keepFormat } from "../repo/yaml-print.ts";
+import { appOf, checkHub } from "../hubs/check.ts";
+import { findHub, hubFile } from "../hubs/files.ts";
+import { Hub, HubId, HubSummary, LiveHub } from "../hubs/schema.ts";
+import { hubCan, listSummaries } from "../hubs/summary.ts";
+import { tabsFor } from "../hubs/tabs.ts";
+import { hubProblems } from "../hubs/validate.ts";
+
+export const hubList = defineCommand({
+  name: "hub.list",
+  description:
+    "Lists the hubs the person can see: their ids, titles, the apps in each the person can open, in tab order, and the names of their shared filters. A hub shows to anyone who can open one of its apps. Hubs with problems are left out until dipper validate passes.",
+  input: Type.Object({}, strict),
+  output: Type.Array(HubSummary),
+  effects: "read",
+  role: "viewer",
+  run: async (_input, context) => ({ result: await listSummaries(context) }),
+});
+
+export const hubGet = defineCommand({
+  name: "hub.get",
+  description:
+    "Returns a hub: its name and look, its shared filters, and its apps the person can open, as tabs in order, each with the app input every filter replaces and the filters that don't apply to it. Archived apps and apps hidden from the person are left out. An editor also gets the hub's apps as its file lists them, to change and save with hub.save. A hub none of whose apps the person can open, or one with problems, answers not_found, like a missing one.",
+  input: Type.Object({ hub: HubId }, strict),
+  output: LiveHub,
+  effects: "read",
+  role: "viewer",
+  run: async ({ hub: id }, context) => {
+    const { apps, ...hub } = await findHub(context, id);
+    const can = hubCan(context);
+    const tabs = await tabsFor(context, { ...hub, apps });
+    return { result: { ...hub, ...(can.edit ? { apps } : {}), tabs, can } };
+  },
+});
+
+/** Each app the hub names is one the person can see, so a save reveals no app they can't. */
+async function unseenApps(context: Context, hub: Hub): Promise<string[]> {
+  const ids = await Promise.all(
+    hub.apps.map(async (entry) => {
+      const id = appOf(entry);
+      const checked = await readApp(context.repoDir, id, context.weekStart);
+      return checked?.ok === true && !canSee(checked.app, context.person) ? [id] : [];
+    }),
+  );
+  return ids.flat().map((id) => `There is no app ${id}.`);
+}
+
+/** Every problem a save refuses: the file's own, then the apps' and Cube's. */
+async function saveProblems(context: Context, hub: Hub): Promise<string[]> {
+  const checked = checkHub(hub, context.weekStart);
+  if (!checked.ok) {
+    return [...checked.problems];
+  }
+  const unseen = await unseenApps(context, hub);
+  if (unseen.length > 0) {
+    return unseen;
+  }
+  const groups = listGroups(await readAccessFile(context.repoDir));
+  const { repoDir, cube, weekStart } = context;
+  return hubProblems(hub, { repoDir, cube, weekStart, groups });
+}
+
+/** The comment above a file's first line, which yaml keeps on the first key without a blank line. */
+function topComment(text: string): string | null | undefined {
+  const doc = parseDocument(text);
+  if (doc.commentBefore !== null) {
+    return doc.commentBefore;
+  }
+  const first = isMap(doc.contents) ? doc.contents.items[0]?.key : undefined;
+  return isNode(first) ? first.commentBefore : undefined;
+}
+
+/** The hub's fields in the order its file lists them, whatever order the caller sent. */
+function inFileOrder({ id, title, description, icon, color, apps, filters }: Hub): Hub {
+  return {
+    id,
+    title,
+    ...(description === undefined ? {} : { description }),
+    ...(icon === undefined ? {} : { icon }),
+    ...(color === undefined ? {} : { color }),
+    apps,
+    ...(filters === undefined ? {} : { filters }),
+  };
+}
+
+/** The hub file's text, keeping the comment above the old file's first line. */
+function textOf(before: string | undefined, hub: Hub): string {
+  const doc = new Document(inFileOrder(hub));
+  if (before !== undefined) {
+    doc.commentBefore = topComment(before) ?? null;
+  }
+  keepFormat(doc);
+  return doc.toString();
+}
+
+export const hubSave = defineCommand({
+  name: "hub.save",
+  description:
+    "Saves a whole hub, new or changed, and commits hubs/<id>.yaml as the person: its title, description, icon and color, its apps in tab order, and the filters it shares across them. Give every field the hub keeps: anything left out is removed. Read the hub with hub.get first to change one part. It is refused, and nothing is written, when the hub names an app that doesn't exist or that the person can't see, a filter doesn't fit an app's input, or a filter's dimension isn't in the Cube model. Any editor can save any hub.",
+  input: Hub,
+  output: HubSummary,
+  effects: "write",
+  role: "editor",
+  run: async (hub, context) => {
+    const problems = await saveProblems(context, hub);
+    if (problems.length > 0) {
+      throw new CommandError("invalid_input", problems.join(" "));
+    }
+    await changeRepoFile(context, hubFile(hub.id), (before) => ({
+      text: textOf(before, hub),
+      message: `${before === undefined ? "Create" : "Update"} hub "${hub.title}"`,
+      result: undefined,
+    }));
+    const [summary] = (await listSummaries(context)).filter(({ id }) => id === hub.id);
+    if (summary === undefined) {
+      throw new CommandError("not_found", `There is no hub ${hub.id}.`);
+    }
+    return { result: summary };
+  },
+});
+
+export const hubRemove = defineCommand({
+  name: "hub.remove",
+  description:
+    "Removes a hub, deleting hubs/<id>.yaml in a commit as the person. Its apps stay as they are, and git keeps the file, so hub.save can bring it back. Any editor who can see the hub can.",
+  input: Type.Object({ hub: HubId }, strict),
+  output: Type.Object({ hub: HubId }, strict),
+  effects: "write",
+  role: "editor",
+  run: async ({ hub: id }, context) => {
+    const hub = await findHub(context, id);
+    await changeRepoFile(context, hubFile(id), () => ({
+      text: undefined,
+      message: `Remove hub "${hub.title}"`,
+      result: undefined,
+    }));
+    return { result: { hub: id } };
+  },
+});

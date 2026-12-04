@@ -1,0 +1,479 @@
+// Workspace commands for Data, Data health, Alerts, Metrics, Drafts, Settings, and Tokens.
+// api.ts passes its own `run` here so fetch stays in api.ts alone.
+import {
+  AccessEdited,
+  AccessList,
+  type AlertQuery,
+  AlertRun,
+  AlertStart,
+  AlertView,
+  AppCheck,
+  AudiencePreviewResult,
+  CadenceSet,
+  CheckResult,
+  CleanedTables,
+  CubeDetails,
+  CubeList,
+  DbtModelName,
+  DbtModelPreview,
+  DEFAULT_CUBE_ICON,
+  DraftNamed,
+  DraftSummary,
+  Freshness,
+  GroupMembers,
+  HistoryCanceled,
+  type HistoryLoad,
+  HistoryStarted,
+  KeptDimensionDraft,
+  KeptModelDraft,
+  KeptPipeDraft,
+  KeySet,
+  LineageGraph,
+  ListedDraft,
+  LoadHistory,
+  LoadList,
+  LoadStarted,
+  LONGEST_TEXT,
+  MetricList,
+  MetricPreviewResult,
+  MetricWording,
+  ModelCleanup,
+  ModelDetail,
+  ModelRows,
+  ModelSql,
+  ModelSummary,
+  NewToken,
+  OneRun,
+  PersonInfo,
+  PipeCheckNow,
+  QueryResult,
+  type QueryInput,
+  RawTables,
+  type RawTable,
+  RemovedAlert,
+  RemovedRoutine,
+  RevokedToken,
+  RoutineRunStarted,
+  RoutineView,
+  RunCanceled,
+  RunHistory,
+  ScopeMembers,
+  SegmentPreviewResult,
+  SwitchedLoad,
+  type TokenDays,
+  TokenInfo,
+  TrimPreview,
+  TrimStatus,
+} from "@dipper/core/browser";
+import Type, { type Static, type TSchema } from "typebox";
+import { parsed } from "./response.ts";
+
+/** Runs a command and returns its result, checked against the schema. */
+type Run = <T extends TSchema>(
+  name: string,
+  input: object,
+  schema: T,
+  signal?: AbortSignal,
+) => Promise<Static<T>>;
+
+/** What a person sets on a new alert. */
+export interface NewAlert {
+  readonly name: string;
+  readonly note?: string;
+  readonly query: AlertQuery;
+  readonly sql: string;
+  readonly schedule: string;
+  readonly app?: string;
+}
+
+/** A draft at the version the page showed: its kind, such as metric, and the name it is kept by. */
+export interface SeenDraft {
+  readonly kind: string;
+  readonly name: string;
+  readonly version: number;
+}
+
+/** A draft to publish. A pipe's names the columns of each table its check loaded that hold personal data. */
+export interface PublishedDraft extends SeenDraft {
+  readonly pii?: Readonly<Record<string, readonly string[]>>;
+}
+
+/** The days a history load asks for, as YYYY-MM-DD, and whether to load loaded days again. */
+export interface HistoryAsk {
+  readonly load: string;
+  readonly from: string;
+  readonly to: string;
+  readonly reload: boolean;
+}
+
+interface TrimAsk {
+  readonly load: string;
+  readonly cutoff: string;
+}
+
+interface ConfirmTrim extends TrimAsk {
+  readonly preview: string;
+  readonly projectCheck: string;
+}
+
+export type Role = PersonInfo["role"];
+
+/** A group or a scope, by its name in access.yaml. */
+export interface Named {
+  readonly kind: "group" | "scope";
+  readonly name: string;
+}
+
+/** People in a group, or people who hold a scope directly and groups that carry it. */
+export interface Holding extends Named {
+  readonly people?: readonly string[];
+  /** For a scope only: the groups that carry it. */
+  readonly groups?: readonly string[];
+}
+
+interface ListMetricsOptions {
+  readonly include_unlisted?: boolean;
+}
+
+/** How many rows the Models and Raw tables layers read: the most their commands give. */
+const ROWS_SHOWN = 50;
+
+function alertCommands(run: Run) {
+  return {
+    /** The query an alert on one of an app's datasets starts from, with the page's input values. */
+    alertFromDataset: async (
+      app: string,
+      dataset: string,
+      inputs: Readonly<Record<string, unknown>>,
+    ): Promise<AlertStart> => run("alert.from_dataset", { app, dataset, inputs }, AlertStart),
+    /** What a check finds on current data. Nothing is saved or sent. */
+    previewAlert: async (query: AlertQuery, sql: string): Promise<CheckResult> =>
+      run("alert.preview", { query, sql }, CheckResult),
+    createAlert: async (alert: NewAlert): Promise<AlertView> =>
+      run("alert.create", alert, AlertView),
+    /** The person's alerts, or everyone's for an admin. */
+    listAlerts: async (everyone: boolean): Promise<AlertView[]> =>
+      run("alert.list", { everyone }, Type.Array(AlertView)),
+    getAlert: async (id: string): Promise<AlertView> => run("alert.get", { id }, AlertView),
+    pauseAlert: async (id: string): Promise<AlertView> => run("alert.pause", { id }, AlertView),
+    resumeAlert: async (id: string): Promise<AlertView> => run("alert.resume", { id }, AlertView),
+    removeAlert: async (id: string): Promise<void> => {
+      await run("alert.remove", { id }, RemovedAlert);
+    },
+    /** An alert's runs, newest first, for its owner. */
+    alertRuns: async (id: string): Promise<AlertRun[]> =>
+      run("alert.runs", { id }, Type.Array(AlertRun)),
+  };
+}
+
+function dataCommands(run: Run) {
+  return {
+    /** Every cube the person's groups can query, with its columns. */
+    listCubes: async (): Promise<CubeList> => run("cube.list", {}, CubeList),
+    /** Sets a cube's icon in the Cube model, by its Lucide name, and gives the icon it has now. */
+    setCubeIcon: async (cube: string, icon: string): Promise<string> =>
+      (await run("cube.change", { cube, icon }, CubeDetails)).icon ?? DEFAULT_CUBE_ICON,
+    /** A query's rows, as the person's groups may see them. */
+    runQuery: async (query: QueryInput, signal?: AbortSignal): Promise<QueryResult> =>
+      run("query.run", query, QueryResult, signal),
+    /** A segment's draft: the rows it keeps against every row. */
+    previewSegmentDraft: async (name: string): Promise<SegmentPreviewResult> =>
+      run("draft.preview", { kind: "segment", name }, SegmentPreviewResult),
+    /** A dimension's draft as it was drafted. A dimension has no preview. */
+    getDimensionDraft: async (name: string): Promise<KeptDimensionDraft> =>
+      run("draft.get", { kind: "dimension", name }, KeptDimensionDraft),
+    /** The draft of who sees a cube: who sees each member now and after, and what stops showing. */
+    previewCubeAccessDraft: async (cube: string): Promise<AudiencePreviewResult> =>
+      run("draft.preview", { kind: "cube.access", name: cube }, AudiencePreviewResult),
+  };
+}
+
+function metricAndDraftCommands(run: Run) {
+  return {
+    /** Every metric the person's groups can query, as the Metrics page and search show them. */
+    listMetrics: async (options?: ListMetricsOptions): Promise<MetricList> =>
+      run(
+        "metric.list",
+        options?.include_unlisted === true ? { include_unlisted: true } : {},
+        MetricList,
+      ),
+    /** Saves a metric's title, description, aliases, icon, and whether it is unlisted, for a developer. */
+    setMetricWording: async (
+      wording: Omit<MetricWording, "file" | "warnings">,
+    ): Promise<MetricWording> => run("metric.set_wording", wording, MetricWording),
+    /** A metric's draft run in Cube beside the nearest metrics, for the people who may publish it. */
+    previewMetricDraft: async (name: string): Promise<MetricPreviewResult> =>
+      run("draft.preview", { kind: "metric", name }, MetricPreviewResult),
+    /** The drafts of one kind nobody has published yet, for the people who may publish them. */
+    listKeptDrafts: async (kind: string): Promise<ListedDraft[]> =>
+      run("draft.list", { kind }, Type.Array(ListedDraft)),
+    /** What publishing the draft would do, in Dipper's own words, or null when there is nothing to say. */
+    keptDraftSummary: async (draft: SeenDraft): Promise<string | null> =>
+      (await run("draft.summary", draft, DraftSummary)).summary,
+    publishKeptDraft: async (draft: PublishedDraft): Promise<void> => {
+      await run("draft.publish", draft, DraftNamed);
+    },
+    discardKeptDraft: async (draft: SeenDraft): Promise<void> => {
+      await run("draft.discard", draft, DraftNamed);
+    },
+    /** Each placeholder's gap among these components, by id. One with none is left out. */
+    listGaps: async (
+      app: string,
+      components: readonly string[],
+      draft?: boolean,
+    ): Promise<Readonly<Record<string, readonly string[]>>> => {
+      const input = { app, components, ...(draft === true ? { draft } : {}) };
+      const { components: checked } = await run("app.check", input, AppCheck);
+      return Object.fromEntries(
+        checked.flatMap(({ id, missing }) => (missing === undefined ? [] : [[id, missing]])),
+      );
+    },
+  };
+}
+
+function modelAndRawCommands(run: Run) {
+  return {
+    cleanupModel: async (model: string): Promise<ModelCleanup> =>
+      run("dbt.cleanup", { model }, ModelCleanup),
+    listModelCleanup: async (): Promise<string[]> =>
+      run("dbt.cleanup.list", {}, Type.Array(DbtModelName)),
+    /** Every model in the client's dbt project, with what feeds it. */
+    listModels: async (): Promise<ModelSummary[]> => run("mart.list", {}, Type.Array(ModelSummary)),
+    /** End-to-end lineage across raw loads, staging, dbt models, cubes, apps, and alerts. */
+    getLineage: async (): Promise<LineageGraph> => run("lineage.get", {}, LineageGraph),
+    /** One of the client's models, with its columns. */
+    getModel: async (model: string): Promise<ModelDetail> =>
+      run("mart.get", { mart: model }, ModelDetail),
+    /** The tables Pipelines cleans for every source, by name, or for one source with their columns. */
+    listCleanedTables: async (source?: string): Promise<CleanedTables> =>
+      run("source.tables", source === undefined ? {} : { source }, CleanedTables),
+    /** A model's first rows as the warehouse has them, with each column's type there. */
+    getModelRows: async (model: string): Promise<ModelRows> =>
+      run("mart.rows", { mart: model, rows: ROWS_SHOWN, characters: LONGEST_TEXT }, ModelRows),
+    /** The model’s SQL as written in the dbt project, or null if it has no SQL file. */
+    getModelSql: async (model: string): Promise<ModelSql> =>
+      run("mart.sql", { mart: model }, ModelSql),
+    /** A model's draft as it would write the model, for developers. */
+    getModelDraft: async (model: string): Promise<KeptModelDraft> =>
+      run("draft.get", { kind: "dbt", name: model }, KeptModelDraft),
+    /** A model's draft's files as they would change, its latest check, and what reads the model. */
+    previewModelDraft: async (model: string): Promise<DbtModelPreview> =>
+      run("draft.preview", { kind: "dbt", name: model }, DbtModelPreview),
+    /** A load's raw tables with their columns, or one table with its first rows. */
+    lookAtRaw: async (load: string, table?: string): Promise<RawTable[]> => {
+      const asked =
+        table === undefined
+          ? { load }
+          : { load, table, rows: ROWS_SHOWN, characters: LONGEST_TEXT };
+      return (await run("source.raw.look", asked, RawTables)).tables;
+    },
+  };
+}
+
+function trimHistoryCommands(run: Run) {
+  return {
+    preview: async (ask: TrimAsk): Promise<TrimPreview> =>
+      run("load.history.trim.preview", ask, TrimPreview),
+    apply: async (ask: ConfirmTrim): Promise<Static<typeof LoadStarted>> =>
+      run("load.history.trim.apply", ask, LoadStarted),
+    status: async (id: string): Promise<TrimStatus> =>
+      run("load.history.trim.status", { run: id }, TrimStatus),
+    check: async (id: string): Promise<OneRun> => run("run.get", { run: id }, OneRun),
+    rebuild: async (id: string, retry: boolean): Promise<Static<typeof LoadStarted>> =>
+      run("load.history.trim.rebuild", { run: id, retry }, LoadStarted),
+  };
+}
+
+function healthCommands(run: Run) {
+  return {
+    /** How far each source's data is known to be complete, for the Data health page. */
+    listFreshness: async (): Promise<Freshness> => run("freshness.list", {}, Freshness),
+    /** The loads Dagster offers, each with its last and next run, for the Data health page. */
+    listLoads: async (): Promise<LoadList> => run("load.list", {}, LoadList),
+    /** Switches one of a load's schedules on or off, and answers with the load as it now is. */
+    switchSchedule: async (
+      load: string,
+      schedule: string,
+      on: boolean,
+    ): Promise<LoadList["loads"][number]> =>
+      (await run("load.schedule", { load, schedule, on }, SwitchedLoad)).load,
+    /** Changes how often one of a load's schedules runs, and answers with the load as it now is. */
+    setCadence: async (
+      load: string,
+      schedule: string,
+      cadence: string,
+    ): Promise<LoadList["loads"][number]> =>
+      (await run("load.cadence.set", { load, schedule, cadence }, CadenceSet)).load,
+    /** Starts one run of a load, for developers. */
+    startLoad: async (load: string, schedule?: string): Promise<void> => {
+      await run(
+        "load.start",
+        { load, ...(schedule === undefined ? {} : { schedule }) },
+        LoadStarted,
+      );
+    },
+    /** A load's days, which of them are loaded, and its newest history loads. */
+    loadHistory: async (load: string): Promise<LoadHistory> =>
+      run("load.history", { load }, LoadHistory),
+    /** Extends which past days a load covers. */
+    extendHistory: async (load: string, from: string): Promise<void> => {
+      await run("load.history.extend", { load, from }, LoadHistory);
+    },
+    startHistory: async (start: HistoryAsk): Promise<HistoryStarted> =>
+      run("load.history.start", start, HistoryStarted),
+    /** Stops a history load, and answers with it as it then stands. */
+    cancelHistory: async (id: string): Promise<HistoryLoad> =>
+      (await run("load.history.cancel", { id }, HistoryCanceled)).historyLoad,
+    trimHistory: trimHistoryCommands(run),
+    /** Every run asked for since an instant, of any job, newest first, for the run timeline. */
+    runHistory: async (since: string): Promise<RunHistory> =>
+      run("run.history", { since }, RunHistory),
+    /** One run, with Dagster's reason when it failed and how long its job usually takes. */
+    getRun: async (id: string): Promise<OneRun> => run("run.get", { run: id }, OneRun),
+    /** Cancels a queued or running run, and answers with the run as it then stands. */
+    cancelRun: async (id: string): Promise<OneRun> =>
+      (await run("run.cancel", { run: id }, RunCanceled)).run,
+    /** Writes a source's key from its form in the chat, straight to Pipelines' settings folder. */
+    setSourceKey: async (
+      source: string,
+      values: Readonly<Record<string, string>>,
+      connection?: string,
+    ): Promise<KeySet> =>
+      run(
+        "source.key.set",
+        { source, values, ...(connection === undefined ? {} : { connection }) },
+        KeySet,
+      ),
+    /** A pipe's draft: what it loads, the hosts it reaches, and whether it runs its own Python. */
+    getPipeDraft: async (pipe: string): Promise<KeptPipeDraft> =>
+      run("draft.get", { kind: "source.pipe", name: pipe }, KeptPipeDraft),
+    /** The draft's version now and its latest check, with what each table loaded. */
+    getPipeCheck: async (pipe: string): Promise<PipeCheckNow> =>
+      run("draft.check.get", { kind: "source.pipe", name: pipe }, PipeCheckNow),
+  };
+}
+
+const OPS = {
+  group: { on: "group.add_people", off: "group.remove_people", made: GroupMembers },
+  scope: { on: "scope.give", off: "scope.take", made: ScopeMembers },
+} as const;
+
+/** An op's input: the group or scope by its kind, and the holders named, leaving out none. */
+function holders({ kind, name, people = [], groups = [] }: Holding): object {
+  return {
+    [kind]: name,
+    ...(people.length === 0 ? {} : { people }),
+    ...(groups.length === 0 ? {} : { groups }),
+  };
+}
+
+function peopleCommands(run: Run) {
+  /** access.edit with the one op, answering with its result, as the op's own schema reads it. */
+  const edit = async <T extends TSchema>(
+    op: string,
+    input: object,
+    made: T,
+  ): Promise<Static<T>> => {
+    const { results } = await run("access.edit", { ops: [{ op, ...input }] }, AccessEdited);
+    const [result] = results;
+    return parsed(made, result);
+  };
+  return {
+    /** Everyone who can sign in, every group, and every scope. */
+    listAccess: async (): Promise<AccessList> => run("access.list", {}, AccessList),
+    addPerson: async (email: string, role: Role): Promise<PersonInfo> =>
+      edit("person.add", { email, role }, PersonInfo),
+    changePerson: async (
+      email: string,
+      change: { readonly role?: Role; readonly admin?: boolean },
+    ): Promise<PersonInfo> => edit("person.change", { email, ...change }, PersonInfo),
+    removePerson: async (email: string): Promise<PersonInfo> =>
+      edit("person.remove", { email }, PersonInfo),
+    /** Emails a listed person that they can sign in. At most one an hour goes to each. */
+    invitePerson: async (email: string): Promise<unknown> =>
+      run("access.person.invite", { email }, Type.Unknown()),
+    /** Puts the people in the group or gives the scope when `on`, and takes it back when not. */
+    setHolding: async (holding: Holding, on: boolean): Promise<unknown> => {
+      const { made, ...names } = OPS[holding.kind];
+      return edit(on ? names.on : names.off, holders(holding), made);
+    },
+    /** Adds a new group or scope, with what it is for, and its first holders if it has any. */
+    createHolding: async (holding: Holding, description: string): Promise<unknown> =>
+      edit(`${holding.kind}.create`, { ...holders(holding), description }, OPS[holding.kind].made),
+    /** Changes what a group is for, or what a scope lets people see. */
+    describeNamed: async ({ kind, name }: Named, description: string): Promise<unknown> =>
+      edit(`${kind}.describe`, { [kind]: name, description }, OPS[kind].made),
+    /** Renames a group or a scope in every file that names it, in one commit. */
+    renameNamed: async ({ kind, name }: Named, to: string): Promise<unknown> =>
+      edit(`${kind}.rename`, { [kind]: name, to }, Type.Unknown()),
+    /** Takes a group or a scope out of every file that names it, or says which to change first. */
+    removeNamed: async ({ kind, name }: Named): Promise<unknown> =>
+      edit(`${kind}.remove`, { [kind]: name }, Type.Unknown()),
+  };
+}
+
+function tokenCommands(run: Run) {
+  return {
+    /** The person's API tokens, or everyone's for an admin. */
+    listTokens: async (everyone: boolean): Promise<TokenInfo[]> =>
+      run("token.list", { everyone }, Type.Array(TokenInfo)),
+    /** Makes a token that lasts this many days. The result holds the token, shown only once. */
+    createToken: async (name: string, days: TokenDays): Promise<NewToken> =>
+      run("token.create", { name, days }, NewToken),
+    revokeToken: async (id: string): Promise<void> => {
+      await run("token.revoke", { id }, RevokedToken);
+    },
+  };
+}
+
+function routineCommands(run: Run) {
+  return {
+    /** The signed-in person's routines, or everyone's summaries for an admin. */
+    listRoutines: async (): Promise<RoutineView[]> =>
+      run("routine.list", {}, Type.Array(RoutineView)),
+    pauseRoutine: async (id: string): Promise<RoutineView> =>
+      run("routine.pause", { id }, RoutineView),
+    resumeRoutine: async (id: string): Promise<RoutineView> =>
+      run("routine.resume", { id }, RoutineView),
+    runRoutine: async (id: string): Promise<RoutineRunStarted> =>
+      run("routine.run", { id }, RoutineRunStarted),
+    removeRoutine: async (id: string): Promise<void> => {
+      await run("routine.remove", { id }, RemovedRoutine);
+    },
+    revokeRoutineGrant: async (id: string, grantId: string): Promise<RoutineView> =>
+      run("routine.grant.revoke", { id, grantId }, RoutineView),
+  };
+}
+
+function buildStackCommands(run: Run) {
+  return {
+    ...alertCommands(run),
+    ...routineCommands(run),
+    ...dataCommands(run),
+    ...metricAndDraftCommands(run),
+    ...modelAndRawCommands(run),
+    ...healthCommands(run),
+    ...peopleCommands(run),
+    ...tokenCommands(run),
+  };
+}
+
+export type AlertCommands = ReturnType<typeof alertCommands>;
+/** The commands "Alert me" on a component makes an alert with. */
+export type AlertStartCommands = Pick<
+  AlertCommands,
+  "alertFromDataset" | "previewAlert" | "createAlert"
+>;
+export type TrimHistoryCommands = ReturnType<typeof trimHistoryCommands>;
+export type HealthCommands = Omit<ReturnType<typeof healthCommands>, "trimHistory"> & {
+  readonly trimHistory?: TrimHistoryCommands;
+};
+export type PeopleCommands = ReturnType<typeof peopleCommands>;
+type StackCommands = Omit<ReturnType<typeof buildStackCommands>, "trimHistory"> & {
+  readonly trimHistory?: TrimHistoryCommands;
+};
+
+/** Builds every workspace command outside apps, hubs, and app drafts over api.ts's `run`. */
+export function stackCommands(run: Run): StackCommands {
+  return buildStackCommands(run);
+}

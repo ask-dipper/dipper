@@ -1,0 +1,157 @@
+// `pnpm client:new <folder>`: a new client's repo, which Pipelines' toolkit and Dipper both run
+// (concept/client-zero.md#a-new-client). It writes the starting files, makes the folder its own
+// git repo with one first commit, and says what is left: the .env, the warehouse, and the stacks.
+// It never overwrites a folder that holds anything.
+import { chmod, mkdir, readdir, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { git } from "./checks/files.ts";
+import { filesFor, type NewClient } from "./client-new/files.ts";
+
+/** The toolkit version a new client pins until it upgrades. */
+const TOOLKIT = "2.1.1";
+
+const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+
+/** What `pnpm client:new` was asked for, before it is checked. */
+export interface Asked {
+  readonly folder: string;
+  readonly timezone?: string;
+  readonly admin?: string;
+  readonly offset?: string;
+  readonly warehouse?: string;
+  readonly adminRole?: string;
+}
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function clientBasics(
+  asked: Asked,
+  name: string,
+): Pick<NewClient, "timezone" | "admin" | "offset"> | string {
+  const { timezone = "", admin = "", offset = "" } = asked;
+  if (!NAME.test(name)) {
+    return `Name the folder in lowercase with dashes, such as beta-blankets: ${name} isn't.`;
+  }
+  if (timezone === "" || !isTimeZone(timezone)) {
+    return "Give --timezone an IANA time zone, such as America/Los_Angeles.";
+  }
+  if (!EMAIL.test(admin)) {
+    return "Give --admin the first admin's email.";
+  }
+  return /^[1-9][0-9]?$/u.test(offset)
+    ? { timezone, admin, offset: Number(offset) }
+    : "Give --offset a number from 1 to 99 that no other client's stack uses.";
+}
+
+/** The new client the choices describe, or why they can't be used. */
+export function clientFrom(asked: Asked): NewClient | string {
+  const name = basename(resolve(asked.folder));
+  const basics = clientBasics(asked, name);
+  if (typeof basics === "string") {
+    return basics;
+  }
+  const { warehouse = "snowflake", adminRole = "developer" } = asked;
+  if (warehouse !== "ducklake" && warehouse !== "snowflake") {
+    return "Give --warehouse ducklake or snowflake.";
+  }
+  if (adminRole !== "viewer" && adminRole !== "editor" && adminRole !== "developer") {
+    return "Give --admin-role viewer, editor, or developer.";
+  }
+  return { ...basics, name, toolkit: TOOLKIT, warehouse, adminRole };
+}
+
+async function isEmptyOrMissing(folder: string): Promise<boolean> {
+  try {
+    return (await readdir(folder)).length === 0;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return true;
+    }
+    throw error;
+  }
+}
+
+/** Writes the client's repo into the folder and commits it once. Refuses a folder with files. */
+export async function makeClientRepo(folder: string, client: NewClient): Promise<void> {
+  const target = resolve(folder);
+  if (!(await isEmptyOrMissing(target))) {
+    throw new Error(`${target} holds files already. Name a new or empty folder.`);
+  }
+  for (const [path, text] of Object.entries(filesFor(client))) {
+    const file = join(target, path);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, text);
+  }
+  await chmod(join(target, "check"), 0o755);
+  const inRepo = [`--git-dir=${join(target, ".git")}`, `--work-tree=${target}`];
+  const as = ["-c", "user.name=Dipper", "-c", `user.email=${client.admin}`];
+  git([...inRepo, "init", "--quiet", "--initial-branch=main"], { quiet: true });
+  git([...inRepo, "add", "--all"]);
+  git([...inRepo, ...as, "commit", "--quiet", `--message=Start ${client.name}'s client repo`]);
+}
+
+const USAGE =
+  "Usage: pnpm client:new <folder> --timezone <IANA zone> --admin <email> --offset <1-99>\n" +
+  "       [--warehouse ducklake|snowflake] [--admin-role viewer|editor|developer]";
+
+const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
+  1. Copy ${folder}/.env.example to .env and fill it in.
+  2. Put pipelines.env in place (docs/new-client.md) and run
+     pnpm client:restart ${folder} (or start Pipelines directly with
+     CLIENT_DIR=${folder} CLIENT_REPO_HOST_DIR=${folder}, and Dipper with
+     DIPPER_CLIENT_DIR=${folder} pnpm stack).
+  3. Have a developer ask Dipper's chat to set up a plugin, such as /shopify-sales.`;
+
+async function main(args: readonly string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    options: {
+      timezone: { type: "string" },
+      admin: { type: "string" },
+      offset: { type: "string" },
+      warehouse: { type: "string" },
+      "admin-role": { type: "string" },
+    },
+  });
+  const [folder, ...rest] = positionals;
+  if (folder === undefined || rest.length > 0) {
+    console.error(USAGE);
+    process.exitCode = 2;
+    return;
+  }
+  const { "admin-role": adminRole, ...choices } = values;
+  const client = clientFrom({
+    folder,
+    ...choices,
+    ...(adminRole === undefined ? {} : { adminRole }),
+  });
+  if (typeof client === "string") {
+    console.error(`${client}\n${USAGE}`);
+    process.exitCode = 2;
+    return;
+  }
+  if (!(await isEmptyOrMissing(resolve(folder)))) {
+    console.error(`${resolve(folder)} holds files already. Name a new or empty folder.`);
+    process.exitCode = 2;
+    return;
+  }
+  await makeClientRepo(folder, client);
+  console.log(NEXT(resolve(folder)));
+}
+
+if (import.meta.main) {
+  await main(process.argv.slice(2));
+}

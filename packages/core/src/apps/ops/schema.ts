@@ -1,0 +1,130 @@
+// Edit ops on an app file (concept/apps.md#layout). Each names what it changes by id, so ops made
+// at the same time compose. Each schema can become a command's input, with the app's id added.
+import { strict } from "../../strict.ts";
+import Type, { type Static } from "typebox";
+import { At, Callout, Component, Dataset, Input, Name } from "../schema.ts";
+import { SIZE_GUIDE } from "../sizes.ts";
+
+/**
+ * Where a new component goes and how large it is. Each part can be left out: the place is then
+ * the first free one, and the size the usual one for its kind.
+ */
+const Request = Type.Partial(At, {
+  ...strict,
+  description: `Leave out x and y to take the first free place after the last component, so components added one after another fill a row and then start the next. Leave out w and h for the kind's usual size. Give x and y only to arrange components side by side on purpose: what is there moves below. ${SIZE_GUIDE}`,
+});
+export type Request = Static<typeof Request>;
+
+/**
+ * Fields to change, the ones the add op takes. Null removes a field. Re-validation checks the
+ * result. Each field's description is on the add op, which command.describe gives on request.
+ */
+const changes = (add: string) =>
+  Type.Record(Type.String(), Type.Unknown(), {
+    minProperties: 1,
+    description: `The fields to change, by name: the same fields ${add} takes, so describe ${add} for each field. Null removes a field. The result is checked whole.`,
+  });
+
+/** An op's options: its first sentence is the line command.describe lists it with. */
+const about = (description: string) => ({ ...strict, description });
+
+const AddComponent = Type.Object(
+  {
+    op: Type.Literal("component.add"),
+    component: Component,
+    at: Type.Optional(Request),
+    fill: Type.Optional(
+      Type.Boolean({
+        description:
+          "Set true on an app with an empty layout so this component fills the page without at.",
+      }),
+    ),
+  },
+  about(
+    "Adds a component to the page, in the first free place unless at says where (or fills the page when fill is true).",
+  ),
+);
+const UpdateComponent = Type.Object(
+  { op: Type.Literal("component.update"), id: Name, set: changes("component.add") },
+  about("Changes a component's fields."),
+);
+const RemoveComponent = Type.Object(
+  { op: Type.Literal("component.remove"), id: Name },
+  about("Removes a component from the page."),
+);
+const MoveComponent = Type.Object(
+  { op: Type.Literal("layout.move"), id: Name, x: At.properties.x, y: At.properties.y },
+  about("Moves a component to another place on the grid."),
+);
+const ResizeComponent = Type.Object(
+  {
+    op: Type.Literal("layout.resize"),
+    id: Name,
+    w: Type.Optional(At.properties.w),
+    h: Type.Optional(At.properties.h),
+  },
+  about(`Resizes a component. ${SIZE_GUIDE}`),
+);
+
+const AddDataset = Type.Object(
+  { op: Type.Literal("dataset.add"), name: Name, dataset: Dataset },
+  about("Adds a dataset, the rows components read."),
+);
+const UpdateDataset = Type.Object(
+  { op: Type.Literal("dataset.update"), name: Name, set: changes("dataset.add") },
+  about("Changes a dataset's fields."),
+);
+const RemoveDataset = Type.Object(
+  { op: Type.Literal("dataset.remove"), name: Name },
+  about("Removes a dataset."),
+);
+
+const AddInput = Type.Object(
+  { op: Type.Literal("input.add"), name: Name, input: Input },
+  about(
+    "Adds an input, a value people pick on the page, such as a date range, that datasets read.",
+  ),
+);
+const UpdateInput = Type.Object(
+  { op: Type.Literal("input.update"), name: Name, set: changes("input.add") },
+  about("Changes an input's fields."),
+);
+const RemoveInput = Type.Object(
+  { op: Type.Literal("input.remove"), name: Name },
+  about("Removes an input."),
+);
+
+const CalloutId = { ...Name, description: "The callout's id." };
+
+const AddCallout = Type.Object(
+  { op: Type.Literal("callout.add"), callout: Callout },
+  about(
+    "Pins a note to a sketch's component, or with no on to its page. It says who wrote it: the person, or Dipper when by is Dipper.",
+  ),
+);
+const UpdateCallout = Type.Object(
+  { op: Type.Literal("callout.update"), callout: CalloutId, set: changes("callout.add") },
+  about("Changes a callout's fields."),
+);
+const RemoveCallout = Type.Object(
+  { op: Type.Literal("callout.remove"), callout: CalloutId },
+  about("Removes a callout."),
+);
+
+export const AppOp = Type.Union([
+  AddComponent,
+  UpdateComponent,
+  RemoveComponent,
+  MoveComponent,
+  ResizeComponent,
+  AddDataset,
+  UpdateDataset,
+  RemoveDataset,
+  AddInput,
+  UpdateInput,
+  RemoveInput,
+  AddCallout,
+  UpdateCallout,
+  RemoveCallout,
+]);
+export type AppOp = Static<typeof AppOp>;

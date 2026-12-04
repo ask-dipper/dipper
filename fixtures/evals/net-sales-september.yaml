@@ -1,0 +1,7 @@
+# Net sales, which leaves out shipping, not net revenue.
+ask: What were net sales in September 2026?
+as: priya@acme.com
+expect:
+  query:
+    measures: [sales.net_sales]
+    timeDimension: { dimension: sales.happened_at, dateRange: ["2026-09-01", "2026-09-30"] }

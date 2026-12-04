@@ -1,0 +1,300 @@
+// What browser code may import from core: schemas, types, and pure functions that never reach
+// Node's built-in modules. dependency-cruiser.config.js enforces this.
+export type { ErrorCode } from "./errors.ts";
+export {
+  AccessEdited,
+  AccessList,
+  AccessResult,
+  AuthRedirect,
+  McpClient,
+  Session,
+  GroupInfo,
+  GroupMembers,
+  PersonInfo,
+  ScopeMembers,
+} from "./access/result.ts";
+export { AppCheck } from "./apps/check-result.ts";
+export {
+  ANSWER,
+  Answer,
+  CHART_CELL_LIMIT,
+  CHART_SERIES_LIMIT,
+  type AnswerParts,
+} from "./apps/answer.ts";
+export { boundOf } from "./apps/kinds/index.ts";
+export { kpi } from "./apps/kinds/kpi.ts";
+export {
+  allDriverExpandableIds,
+  defaultDriverExpandedIds,
+  driverNodeId,
+  driverTree,
+  driverTreeDatasets,
+  type DriverTreeComponent,
+} from "./apps/kinds/driver-tree.ts";
+export {
+  resolveDriverTree,
+  type DriverDatasetState,
+  type ResolvedDriverNode,
+} from "./apps/kinds/driver-tree-math.ts";
+export {
+  applyDriverSplits,
+  type DriverNodeOrigin,
+  type DriverNodeSplitSpec,
+  type DriverNodeSplitState,
+} from "./apps/kinds/driver-tree-split.ts";
+export { placeholder } from "./apps/kinds/placeholder.ts";
+export { markdown } from "./apps/kinds/markdown.ts";
+export { combo, type ComboComponent } from "./apps/kinds/combo.ts";
+export { scatter, type ScatterComponent, type AxisScale } from "./apps/kinds/scatter.ts";
+export { series, type SeriesComponent, type SeriesType } from "./apps/kinds/series.ts";
+export type { YAxis } from "./apps/kinds/y-axis.ts";
+export { highlightOf, type Highlight, type HighlightColor } from "./apps/kinds/highlight.ts";
+export { COLUMN_WIDTH } from "./apps/kinds/cells.ts";
+export {
+  levelOf,
+  MOST_REFERENCE_LINES,
+  type AxisReferenceLine,
+  type ReferenceLine,
+  type ReferenceLines,
+  type ScatterReferenceLines,
+} from "./apps/kinds/reference-lines.ts";
+export { DEFAULT_WINDOW, type Trendline, type TrendlineKind } from "./apps/kinds/trendline.ts";
+export {
+  LONGEST_TITLE,
+  matchesColumn,
+  SERIES_SLOTS,
+  THEME_COLORS,
+  type Stroke,
+  type ThemeColor,
+} from "./apps/kinds/parts.ts";
+export { withLabels } from "./apps/kinds/labels.ts";
+export { table } from "./apps/kinds/table.ts";
+export {
+  totalCells,
+  totalHint,
+  totalParts,
+  totalsLabel,
+  type Totals,
+} from "./apps/kinds/totals.ts";
+export { csvHeader, csvRows } from "./apps/csv.ts";
+export {
+  DatasetResult,
+  DatasetSlice,
+  ExportedFile,
+  OptionsResult,
+  SplitDimension,
+  SplitDimensionsResult,
+} from "./apps/result.ts";
+export {
+  App,
+  type Callout,
+  AppCan,
+  AppSummary,
+  ArchivedApp,
+  LiveApp,
+  OpenedApp,
+  Component,
+  type DataComponent,
+  type Input,
+  parseRef,
+} from "./apps/schema.ts";
+export { COLORS, ICONS, lookOf, type Color, type Icon, type Look } from "./apps/look.ts";
+export { AppOp } from "./apps/ops/schema.ts";
+export { placedBy, type Placing } from "./apps/ops/placing.ts";
+export {
+  COLUMNS,
+  dropRow,
+  GAP_PX,
+  landing,
+  MAX_HEIGHT,
+  place,
+  ROW_PX,
+  snapHeight,
+  stepHeight,
+  type Block,
+} from "./apps/placement.ts";
+export { smallestSize, type Size } from "./apps/sizes.ts";
+export {
+  AddedAnswer,
+  DiscardedApp,
+  DraftChange,
+  DraftView,
+  EditedApp,
+  Published,
+  PublishedVersion,
+} from "./drafts/schema.ts";
+export { DraftNamed, DraftSummary, ListedDraft } from "./drafts/listed.ts";
+export { DbtModelPreview } from "./dbt/previewed.ts";
+export {
+  KeptModelDraft,
+  ModelCleanup,
+  ModelName as DbtModelName,
+  type DbtColumn,
+} from "./dbt/draft.ts";
+export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
+export { datasetGrouping, inputsRead, readsDataset } from "./apps/reads.ts";
+export {
+  comparedValue,
+  compareDataset,
+  compareSource,
+  sparklineSource,
+  type SparklineSource,
+} from "./apps/kinds/kpi.ts";
+export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
+export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
+export {
+  type Column,
+  DOWNLOAD_TIME_LIMIT_MS,
+  type Filter,
+  QueryInput,
+  QueryResult,
+  ROW_LIMIT,
+} from "./cube/schema.ts";
+export {
+  addDays,
+  CalendarResult,
+  daysBetween,
+  startOf,
+  todayIn,
+  Unit,
+  Weekday,
+} from "./dates/calendar.ts";
+export { inputDates } from "./dates/compare.ts";
+export { minutesOf } from "./dates/grain.ts";
+export { type Compare, DateRangeValue } from "./dates/expression.ts";
+export { periodOf } from "./dates/resolve.ts";
+export { phraseOf, spansIn, type Named } from "./metrics/match-names.ts";
+export {
+  canBeOnHome,
+  DEFAULT_METRIC_ICON,
+  HOME_METRICS,
+  HomeMetric,
+  HomeMetricResult,
+  HomeMetrics,
+  HOME_RANGE_MAX,
+  HomeRange,
+  Metric,
+  MetricList,
+  MetricWording,
+} from "./metrics/result.ts";
+export { MetricPreviewResult } from "./metrics/preview-result.ts";
+export { CubePreviewResult } from "./cubes/preview-result.ts";
+export { AudiencePreviewResult } from "./cubes/audience-preview.ts";
+export { KeptDimensionDraft } from "./dimensions/draft.ts";
+export { CubeDetails } from "./cubes/change-result.ts";
+export {
+  Calculation,
+  CubeColumn,
+  CubeJoin,
+  CubeList,
+  CubeSegment,
+  DEFAULT_CUBE_ICON,
+  ListedCube,
+} from "./cubes/listed.ts";
+export { DraftPreview, SegmentPreviewResult } from "./metrics/segment-preview-result.ts";
+export { Event, EventType, lastDay } from "./events/event.ts";
+export { Term } from "./terms/term.ts";
+export { skillAnswers, SkillSummary, type SkillAnswer } from "./skills/summary.ts";
+export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts";
+export { assignSlots } from "./theme/slots.ts";
+export { ThemeResult } from "./theme/result.ts";
+export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
+export { PinnedApp } from "./home/pins.ts";
+export {
+  AlertQuery,
+  AlertRun,
+  AlertStart,
+  AlertView,
+  CheckResult,
+  checkValues,
+  RemovedAlert,
+} from "./alerts/schema.ts";
+export {
+  RemovedRoutine,
+  RoutineRunStarted,
+  RoutineView,
+  type RoutineGrant,
+} from "./routines/schema.ts";
+export { COMPARISONS, presetSql, type Comparison } from "./alerts/preset.ts";
+export { clockTime } from "./schedule/clock.ts";
+export { loadScheduleInWords } from "./schedule/load-words.ts";
+export { RecentApp } from "./usage/events.ts";
+export { UsageStatus } from "./usage/status.ts";
+export { Rated, Rating } from "./feedback/feedback.ts";
+export { Freshness } from "./sources/freshness.ts";
+export { LoadList, LoadRun, LoadStarted, SwitchedLoad } from "./loads/runner.ts";
+export { FIRST_CADENCE, PipeCheckNow } from "./pipes/checks.ts";
+export { HistoryCanceled, HistoryLoad, HistoryStarted, LoadHistory } from "./loads/history.ts";
+export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
+export { loadTitle, scheduleTitle } from "./loads/titles.ts";
+export { OneRun, RunCanceled, RunHistory } from "./dagster/run-reader.ts";
+export { withinHistory } from "./dagster/run-window.ts";
+export { CadenceSet, cadenceInWords } from "./loads/cadence.ts";
+export {
+  ModelDetail,
+  ModelRows,
+  ModelSql,
+  ModelSummary,
+  type ModelColumn,
+} from "./marts/results.ts";
+export { CleanedTables } from "./sources/tables-result.ts";
+export { LONGEST_TEXT, RawTables, type RawTable } from "./sources/raw-result.ts";
+export { KeptPipeDraft } from "./pipes/schema.ts";
+export { KeyForm, KeySet, KeyStatus } from "./sources/schemas.ts";
+export {
+  ACCENTS,
+  AccentSet,
+  findTopPage,
+  ModeSet,
+  pathOf,
+  topPage,
+  type TopPageId,
+  ViewOpened,
+} from "./web/view.ts";
+export {
+  isMentionKind,
+  MENTION_KINDS,
+  MENTION_PAGES,
+  MENTION_TAGS,
+  mentionName,
+  mentionNamed,
+  mentionPath,
+  mentionTag,
+  type MentionKind,
+} from "./chat/mentions.ts";
+
+export { AnalysisResult } from "./stats/schema.ts";
+export { CodeResult } from "./sandbox/protocol.ts";
+export {
+  decimalsOf,
+  formatCell,
+  formatDay,
+  formatSingle,
+  formatNumber,
+  formatTick,
+  MOST_DECIMALS,
+  NumberFormat,
+  numberFormatOf,
+  numberFormatter,
+  styleOf,
+  type Formats,
+} from "./apps/format.ts";
+export { says, saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
+export { ThinkingLevel } from "./chat/thinking.ts";
+export { SEED_FILE_CAP } from "./dbt/seed-csv.ts";
+export {
+  LineageConsumerKind,
+  LineageEdge,
+  LineageGraph,
+  LineageLayer,
+  LineageNode,
+} from "./lineage/schema.ts";
+export {
+  extractNeighborhood,
+  LINEAGE_LAYER_LABEL,
+  LINEAGE_LAYER_ORDER,
+  propagateStaleness,
+  resolveLineageNodeId,
+  traceConnected,
+  type LineageTarget,
+} from "./lineage/graph.ts";

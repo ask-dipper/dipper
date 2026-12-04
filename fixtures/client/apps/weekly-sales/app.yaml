@@ -1,0 +1,84 @@
+# A made-up app over Acme's starter definitions, for tests and local development.
+id: weekly-sales
+title: Weekly sales
+icon: chart-line
+color: sky
+# Like a starter app, it is for everyone who can sign in.
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default: { operator: in_last, count: 8, unit: week, completed: true, compare: previous_period }
+  channel:
+    type: select
+    label: Channel
+    options: [web, pos]
+datasets:
+  totals:
+    measures: [sales.net_revenue]
+    timeDimension: { dimension: sales.happened_at, dateRange: $range }
+    filters: [{ member: sales.sales_channel, operator: equals, values: [$channel] }]
+    compare: true # also fetches the period in the input's compare
+  orders:
+    measures: [orders.count, orders.average_order_value]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    filters: [{ member: orders.sales_channel, operator: equals, values: [$channel] }]
+    compare: true
+  revenue_weekly:
+    measures: [sales.net_revenue]
+    timeDimension: { dimension: sales.happened_at, granularity: week, dateRange: $range }
+    filters: [{ member: sales.sales_channel, operator: equals, values: [$channel] }]
+    compare: true # the chart draws the comparison period too
+  by_channel:
+    measures: [sales.net_revenue, sales.refunds]
+    dimensions: [sales.sales_channel]
+    timeDimension: { dimension: sales.happened_at, dateRange: $range }
+    order: [[sales.net_revenue, desc]]
+  orders_daily:
+    measures: [orders.count, orders.average_order_value]
+    timeDimension: { dimension: orders.ordered_at, granularity: day, dateRange: $range }
+    filters: [{ member: orders.sales_channel, operator: equals, values: [$channel] }]
+layout:
+  - {
+      id: rev,
+      type: kpi,
+      at: { x: 0, y: 0, w: 4, h: 8 },
+      dataset: totals,
+      field: sales.net_revenue,
+    }
+  - { id: ord, type: kpi, at: { x: 4, y: 0, w: 4, h: 8 }, dataset: orders, field: orders.count }
+  - {
+      id: aov,
+      type: kpi,
+      at: { x: 8, y: 0, w: 4, h: 8 },
+      dataset: orders,
+      field: orders.average_order_value,
+    }
+  - {
+      id: rev_trend,
+      type: line,
+      at: { x: 0, y: 8, w: 8, h: 22 },
+      dataset: revenue_weekly,
+      x: sales.happened_at,
+      y: [sales.net_revenue],
+    }
+  - { id: channels, type: table, at: { x: 8, y: 8, w: 4, h: 12 }, dataset: by_channel }
+  - id: notes
+    type: markdown
+    at: { x: 8, y: 20, w: 4, h: 10 }
+    text: |
+      # Notes
+
+      Net revenue counts each sale on the day of its order and each return on the day it was
+      processed, in New York time. Orders count on the day they were placed.
+  # A point per day: whether busier days have larger orders.
+  - {
+      id: order_size,
+      type: scatter,
+      at: { x: 0, y: 30, w: 12, h: 22 },
+      dataset: orders_daily,
+      x: orders.count,
+      y: orders.average_order_value,
+      title: Order size on busier days,
+    }

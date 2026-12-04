@@ -1,0 +1,9 @@
+ask: Show me a bar chart of net revenue by sales channel in October 2026.
+as: priya@acme.com
+expect:
+  query:
+    measures: [sales.net_revenue]
+    timeDimension: { dimension: sales.happened_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    dimensions: [sales.sales_channel]
+  chart: bar
+review: Is the summary consistent with the displayed channel rows, without swapping any channel labels or figures?

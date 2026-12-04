@@ -1,0 +1,158 @@
+// The app's pages, by address. To add a page, add a route here: its path, whose ":name" parts
+// reach the page as params, and `current` if a top bar link should light up for it.
+//
+// Home loads with the app. Every other page loads the first time someone opens it, so the first
+// download holds only what Home draws; the shell shows nothing for the moment that takes.
+import { lazy, useEffect, type ReactElement, type ReactNode } from "react";
+import { api as dipperApi, type Api, type Session } from "../api.ts";
+import { canBrowseData, isDeveloper, nameOf } from "../data/person.ts";
+import { cubeDraftKinds } from "../drafts/cube-kinds.ts";
+import type { ChatApi } from "../chat/chat-api.ts";
+import { LayersKnown } from "../pages/data/layers.tsx";
+import { HomePage } from "../pages/home/home.tsx";
+import { ConsentPage, ResumeConnectPage } from "../pages/auth/consent.tsx";
+import { SignInPage } from "../pages/auth/sign-in.tsx";
+import { navigate, type Route } from "./router.tsx";
+
+const AnswerPage = lazy(async () => ({
+  default: (await import("../chat/answer-page.tsx")).AnswerPage,
+}));
+const AlertPage = lazy(async () => ({
+  default: (await import("../pages/alerts/alert-page.tsx")).AlertPage,
+}));
+const AlertsPage = lazy(async () => ({
+  default: (await import("../pages/alerts/alerts.tsx")).AlertsPage,
+}));
+const AppPage = lazy(async () => ({
+  default: (await import("../pages/app/app-page.tsx")).AppPage,
+}));
+const AppsWithMenus = lazy(async () => ({
+  default: (await import("../pages/apps/apps-with-menus.tsx")).AppsWithMenus,
+}));
+const DataHealthPage = lazy(async () => ({
+  default: (await import("../pages/data-health/data-health.tsx")).DataHealthPage,
+}));
+const AcmeDataHealthPage = lazy(async () => ({
+  default: (await import("../pages/data-health/acme-data-health.tsx")).AcmeDataHealthPage,
+}));
+const ModelsPage = lazy(async () => ({
+  default: (await import("../pages/data/data-models.tsx")).ModelsPage,
+}));
+const RawPage = lazy(async () => ({
+  default: (await import("../pages/data/data-raw.tsx")).RawPage,
+}));
+const DataPage = lazy(async () => ({
+  default: (await import("../pages/data/data.tsx")).DataPage,
+}));
+const HubPage = lazy(async () => ({
+  default: (await import("../pages/hub/hub-page.tsx")).HubPage,
+}));
+const MetricsPage = lazy(async () => ({
+  default: (await import("../pages/metrics/metrics.tsx")).MetricsPage,
+}));
+const SettingsPage = lazy(async () => ({
+  default: (await import("../pages/settings/settings.tsx")).SettingsPage,
+}));
+
+const page = (path: string, draw: Route["page"], current?: Route["current"]): Route => ({
+  path,
+  page: draw,
+  current,
+});
+
+/** Sends an old address to where its page lives now, in place of it in the history. */
+function Redirect({ to }: { readonly to: string }): ReactNode {
+  useEffect(() => {
+    navigate(to, { replace: true });
+  }, [to]);
+  return null;
+}
+
+/**
+ * A developer's Data page, inside the layers row's reading of the models. Each Data address draws
+ * the same one first, so React keeps it, and what it read, as the person moves between layers.
+ */
+const layered =
+  (draw: Route["page"]): Route["page"] =>
+  (params) => <LayersKnown api={dipperApi}>{draw(params)}</LayersKnown>;
+
+/**
+ * The Data page's addresses. For anyone who can't browse data they are pages that aren't there,
+ * and so are the models', staging tables', and raw tables' for anyone but a developer. Those come
+ * first, so /data/models, /data/staging, and /data/raw open them and not a cube of that name.
+ */
+function dataRoutes(session: Session): Route[] {
+  if (!canBrowseData(session)) {
+    return [];
+  }
+  const layers = isDeveloper(session);
+  const cubes = { changesIcons: layers, layers, drafts: cubeDraftKinds(session) };
+  const routes = [
+    ...(layers
+      ? [
+          page("/data/models", () => <ModelsPage />),
+          page("/data/models/:model", ({ model }) => <ModelsPage model={model} />),
+          page("/data/staging", () => <ModelsPage layer="staging" />),
+          page("/data/staging/:model", ({ model }) => <ModelsPage layer="staging" model={model} />),
+          page("/data/raw", () => <RawPage />),
+          page("/data/raw/:load", ({ load }) => <RawPage load={load} />),
+          page("/data/raw/:load/:table", ({ load, table }) => (
+            <RawPage load={load} table={table} />
+          )),
+        ]
+      : []),
+    page("/data", () => <DataPage {...cubes} />),
+    page("/data/:cube", ({ cube }) => <DataPage cube={cube} {...cubes} />),
+  ];
+  return layers ? routes.map((route) => ({ ...route, page: layered(route.page) })) : routes;
+}
+
+/** The page that must open before the shell, if any. */
+export function authPage(api: Api, session: Session, pathname: string): ReactElement | undefined {
+  // An app acts as whoever signed in, never as the person the picker shows.
+  const connecting = pathname === "/connect" || pathname === "/connect/allow";
+  if (connecting ? !session.signedIn : session.current === null && session.methods.length > 0) {
+    const error = new URL(window.location.href).searchParams.get("error");
+    return <SignInPage api={api} methods={session.methods} error={error} />;
+  }
+  if (connecting) {
+    return pathname === "/connect" ? <ResumeConnectPage api={api} /> : <ConsentPage api={api} />;
+  }
+  return undefined;
+}
+
+export function appRoutes(session: Session, chat?: Pick<ChatApi, "get" | "look">): Route[] {
+  return [
+    page("/", () => <HomePage name={nameOf(session.name, session.current)} />, "home"),
+    page("/apps", () => <AppsWithMenus />, "apps"),
+    page("/apps/:id", ({ id = "" }) => <AppPage id={id} />),
+    page("/hubs/:hub", ({ hub = "" }) => <HubPage hub={hub} />),
+    page("/hubs/:hub/:app", ({ hub = "", app }) => <HubPage hub={hub} app={app} />),
+    ...dataRoutes(session),
+    page("/metrics", () => <MetricsPage />),
+    page("/data-health", () =>
+      session.sampleDataHealth === true ? (
+        <AcmeDataHealthPage />
+      ) : (
+        <DataHealthPage runsLoads={isDeveloper(session)} />
+      ),
+    ),
+    page("/alerts", () => <AlertsPage />),
+    page("/alerts/:id", ({ id = "" }) => <AlertPage id={id} />),
+    // One answer from a conversation, which the server opens to draw the answer's PNG.
+    ...(chat === undefined
+      ? []
+      : [
+          page("/chat/:conversation/answers/:callId", ({ conversation = "", callId = "" }) => (
+            <AnswerPage api={chat} conversation={conversation} callId={callId} />
+          )),
+        ]),
+    page("/settings", () => <SettingsPage session={session} />),
+    page("/settings/:section", ({ section }) => (
+      <SettingsPage section={section} session={session} />
+    )),
+    // Tokens moved under Settings. Its old addresses still work.
+    page("/tokens", () => <Redirect to="/settings/tokens" />),
+    page("/tokens/all", () => <Redirect to="/settings/all-tokens" />),
+  ];
+}

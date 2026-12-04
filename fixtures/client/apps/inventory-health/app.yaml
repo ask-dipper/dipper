@@ -1,0 +1,96 @@
+id: inventory-health
+title: Inventory health
+icon: boxes
+color: sage
+access: { visibility: workspace }
+inputs:
+  location:
+    type: select
+    label: Location
+    options: [East Coast 3PL, Brooklyn Flagship, SoHo Pop-Up]
+datasets:
+  totals:
+    measures:
+      - store_inventory.on_hand_units
+      - store_inventory.inventory_value
+      - store_inventory.out_of_stock_skus
+      - store_inventory.low_stock_skus
+    filters: [{ member: store_inventory.location_name, operator: equals, values: [$location] }]
+  by_status:
+    measures: [store_inventory.sku_count, store_inventory.inventory_value]
+    dimensions: [store_inventory.stock_status]
+    filters: [{ member: store_inventory.location_name, operator: equals, values: [$location] }]
+    order: [[store_inventory.sku_count, desc]]
+  by_type:
+    measures: [store_inventory.inventory_value, store_inventory.available_units]
+    dimensions: [store_inventory.product_type]
+    filters: [{ member: store_inventory.location_name, operator: equals, values: [$location] }]
+    order: [[store_inventory.inventory_value, desc]]
+  reorder_list:
+    measures:
+      - store_inventory.available_units
+      - store_inventory.incoming_units
+      - store_inventory.units_sold_30d
+      - store_inventory.inventory_value
+    dimensions:
+      - store_inventory.sku
+      - store_inventory.product_title
+      - store_inventory.location_name
+      - store_inventory.stock_status
+    filters: [{ member: store_inventory.location_name, operator: equals, values: [$location] }]
+    order: [[store_inventory.units_sold_30d, desc]]
+    limit: 15
+  by_location:
+    measures:
+      - store_inventory.sku_count
+      - store_inventory.available_units
+      - store_inventory.inventory_value
+      - store_inventory.out_of_stock_skus
+    dimensions: [store_inventory.location_name]
+    order: [[store_inventory.available_units, desc]]
+layout:
+  - id: inv_on_hand
+    type: kpi
+    at: { x: 0, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: store_inventory.on_hand_units
+  - id: inv_value
+    type: kpi
+    at: { x: 3, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: store_inventory.inventory_value
+  - id: inv_oos
+    type: kpi
+    at: { x: 6, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: store_inventory.out_of_stock_skus
+  - id: inv_low
+    type: kpi
+    at: { x: 9, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: store_inventory.low_stock_skus
+  - id: status_bar
+    type: bar
+    title: Positions by stock status
+    at: { x: 0, y: 8, w: 5, h: 20 }
+    dataset: by_status
+    x: store_inventory.stock_status
+    y: [store_inventory.sku_count]
+  - id: type_bar
+    type: bar
+    title: Inventory value by category
+    horizontal: true
+    at: { x: 5, y: 8, w: 7, h: 20 }
+    dataset: by_type
+    x: store_inventory.product_type
+    y: [store_inventory.inventory_value]
+  - id: reorder_table
+    type: table
+    title: Top moving SKUs & stock status
+    at: { x: 0, y: 28, w: 8, h: 20 }
+    dataset: reorder_list
+  - id: location_table
+    type: table
+    title: Stock across locations
+    at: { x: 8, y: 28, w: 4, h: 20 }
+    dataset: by_location

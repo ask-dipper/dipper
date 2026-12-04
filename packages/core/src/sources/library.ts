@@ -1,0 +1,250 @@
+// Pipelines' standard library of sources, read from the contract.json of the toolkit the client
+// pins (concept/connectors.md#the-standard-library): which sources client.yaml may turn on, the
+// settings each takes there, its settings file, and the form a person fills that file in with.
+import { readFile } from "node:fs/promises";
+import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
+import { CommandError } from "../errors.ts";
+import { ifMissing } from "../repo/files.ts";
+import { KeyField } from "./schemas.ts";
+
+const Form = Type.Object({
+  hosts: Type.Array(Type.String()),
+  fields: Type.Array(KeyField),
+});
+
+/** A JSON Schema, as Pipelines publishes one. */
+const Schema = Type.Record(Type.String(), Type.Unknown());
+
+/** One column of a table Pipelines publishes. */
+const StagingColumn = Type.Object({ name: Type.String(), type: Type.String() });
+
+/** The staging tables Pipelines builds from each source's loads, with every column. */
+const Staging = Type.Object({
+  schema: Type.String(),
+  by_source: Type.Record(Type.String(), Type.Record(Type.String(), Type.Array(StagingColumn))),
+});
+export type Staging = Static<typeof Staging>;
+
+/** The parts of contract.json Dipper reads. Pipelines may add more. */
+const Contract = Type.Object({
+  staging: Type.Optional(Staging),
+  client_yaml: Type.Object({
+    cadences: Type.Array(Type.String()),
+    lanes: Type.Record(Type.String(), Type.String()),
+    connectors: Type.Optional(Type.Record(Type.String(), Type.String())),
+    settings: Type.Record(Type.String(), Type.Array(Type.String())),
+    blocks: Type.Optional(Type.Record(Type.String(), Schema)),
+  }),
+  startable_jobs: Type.Object({
+    by_source: Type.Record(Type.String(), Type.Record(Type.String(), Type.Unknown())),
+  }),
+  drop_jobs: Type.Optional(
+    Type.Object({
+      jobs: Type.Record(
+        Type.String(),
+        Type.Object({
+          sources: Type.Optional(Type.Record(Type.String(), Type.String())),
+        }),
+      ),
+    }),
+  ),
+  secrets_folder: Type.Object({
+    files: Type.Record(Type.String(), Type.String()),
+    forms: Type.Optional(Type.Record(Type.String(), Form)),
+  }),
+  client_pipes: Type.Optional(
+    Type.Object({
+      python: Type.Optional(Type.Object({ imports: Type.Array(Type.String()) })),
+    }),
+  ),
+});
+
+type Contract = Static<typeof Contract>;
+
+/** A source in the library. */
+export interface Preset {
+  readonly source: string;
+  /**
+   * Its settings file, such as klaviyo.json, which other sources may share. A source with named
+   * connections, such as BigQuery, has one file per connection: bigquery_<connection>.json.
+   */
+  readonly file: string;
+  /** Whether client.yaml lists it by connection name, as sources.bigquery.<connection>. */
+  readonly connections: boolean;
+  /** The cadences its schedule may take, fastest first. Empty for a source that runs by hand. */
+  readonly cadences: readonly string[];
+  /** What client.yaml may set for it, such as schedule and history_start. */
+  readonly settings: readonly string[];
+  /** What client.yaml may set in its schedule block, such as start and refresh. */
+  readonly schedule: readonly string[];
+  /** The loads Dagster lists once it is on, by job name, with <connection> for a named one. */
+  readonly loads: readonly string[];
+  /** Its settings file's form, or undefined for a file an operator writes by hand. */
+  readonly form?: Static<typeof Form>;
+  /** The JSON Schema of its block in client.yaml, where the contract has one. */
+  readonly block?: Static<typeof Schema>;
+  /**
+   * The connector it belongs to, the outside tool it loads from, such as shopify for every Shopify
+   * source. Undefined where the contract names none.
+   */
+  readonly connector?: string;
+}
+
+/** What the contract writes in place of a connection's name. */
+export const CONNECTION = "<connection>";
+
+/** What the contract writes in place of a table's name, for per-table load jobs. */
+export const TABLE = "<table>";
+
+/** Where Dipper finds the library and the folder of settings files. */
+export interface SourceSetup {
+  /** The contract.json of the toolkit version the client pins. */
+  readonly contract: string;
+  /** Pipelines' settings folder, as this machine sees it. */
+  readonly settingsDir: string;
+}
+
+/** The fastest cadence of each lane that isn't named after its cadence. */
+const FASTEST: Readonly<Record<string, string>> = {
+  sub_hourly: "every_5_minutes",
+  quarter_hourly: "every_15_minutes",
+};
+
+/**
+ * The cadences a lane allows, fastest first: from the lane's fastest cadence. A lane Dipper
+ * doesn't know allows none, so it never offers a cadence Pipelines would reject.
+ */
+function allowed(cadences: readonly string[], lane: string | undefined): string[] {
+  if (lane === undefined) {
+    return [];
+  }
+  const from = cadences.indexOf(FASTEST[lane] ?? lane);
+  return from < 0 ? [] : cadences.slice(from);
+}
+
+/** The presets a parsed contract lists, by name. */
+function presetsOf(contract: Contract): Preset[] {
+  const { cadences, lanes, settings, blocks = {}, connectors = {} } = contract.client_yaml;
+  const { files, forms = {} } = contract.secrets_folder;
+  return (settings["sources"] ?? []).flatMap((source) => {
+    const file = files[source];
+    if (file === undefined) {
+      return [];
+    }
+    const connections = file.includes(CONNECTION);
+    if (file.includes("<") && !connections) {
+      // A file named by something Dipper doesn't know how to fill in.
+      return [];
+    }
+    const path = connections ? `sources.${source}.${CONNECTION}` : `sources.${source}`;
+    return [
+      {
+        source,
+        file,
+        connections,
+        cadences: allowed(cadences, lanes[source]),
+        loads: Object.keys(contract.startable_jobs.by_source[source] ?? {}),
+        settings: settings[path] ?? [],
+        schedule: settings[`${path}.schedule`] ?? [],
+        ...extras(forms[file], blocks[path], connectors[source]),
+      },
+    ];
+  });
+}
+
+/** A preset's parts the contract may leave out, where it has them. */
+function extras(
+  form: Preset["form"],
+  block: Preset["block"],
+  connector: Preset["connector"],
+): Pick<Preset, "form" | "block" | "connector"> {
+  return {
+    ...(form === undefined ? {} : { form }),
+    ...(block === undefined ? {} : { block }),
+    ...(connector === undefined ? {} : { connector }),
+  };
+}
+
+/** The parts of the contract Dipper reads, or why it can't. */
+async function readContract(setup: SourceSetup): Promise<Contract> {
+  const text = await readFile(setup.contract, "utf8").catch(ifMissing(undefined));
+  if (text === undefined) {
+    throw new CommandError("not_set_up", `There is no Pipelines contract at ${setup.contract}.`);
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new CommandError("upstream", "Pipelines' contract.json isn't JSON.");
+    }
+    throw error;
+  }
+  if (!Value.Check(Contract, value)) {
+    throw new CommandError("upstream", "Pipelines' contract.json lacks the sources Dipper reads.");
+  }
+  return value;
+}
+
+/** The library's presets, from the contract file. */
+export async function readLibrary(setup: SourceSetup): Promise<Preset[]> {
+  return presetsOf(await readContract(setup));
+}
+
+/** Pipelines' rules for a pipe's Python: the modules its code may import. */
+export interface PipeCodeRules {
+  readonly imports: readonly string[];
+}
+
+/** The exclusive resource this toolkit requires for a source's history trim. */
+export async function trimResource(
+  setup: SourceSetup,
+  job: string,
+  source: string,
+): Promise<string | undefined> {
+  return (await readContract(setup)).drop_jobs?.jobs[job]?.sources?.[source];
+}
+
+/** The rules for a pipe's Python, or undefined where this Pipelines runs settings only. */
+export async function readPipeCodeRules(setup: SourceSetup): Promise<PipeCodeRules | undefined> {
+  return (await readContract(setup)).client_pipes?.python;
+}
+
+/** The tables Pipelines publishes for each source, or undefined where this Pipelines lists none. */
+export async function readStaging(setup: SourceSetup): Promise<Staging | undefined> {
+  return (await readContract(setup)).staging;
+}
+
+export function unknownSource(presets: readonly Preset[], source: string): never {
+  const names = presets.map((each) => each.source).join(", ");
+  throw new CommandError(
+    "not_found",
+    `Pipelines' library has no source named ${source}. It has ${names}.`,
+  );
+}
+
+/** One preset by name, or not_found naming the ones there are. */
+export function presetNamed(presets: readonly Preset[], source: string): Preset {
+  return presets.find((each) => each.source === source) ?? unknownSource(presets, source);
+}
+
+/** Escapes a literal segment for RegExp. */
+const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+
+/** Whether a load matches the job template, with any valid name for <connection> and <table>. */
+export function isJob(job: string, load: string): boolean {
+  if (!job.includes(CONNECTION) && !job.includes(TABLE)) {
+    return job === load;
+  }
+  const parts = job.split(/(<connection>|<table>)/u);
+  const pattern = parts
+    .map((part) => (part === CONNECTION || part === TABLE ? "[a-z][a-z0-9_]*" : literal(part)))
+    .join("");
+  return new RegExp(`^${pattern}$`, "u").test(load);
+}
+
+/** The preset whose loads include the load, such as veracore for veracore_east_load. */
+export function presetOfLoad(presets: readonly Preset[], load: string): Preset | undefined {
+  return presets.find(({ loads }) => loads.some((job) => isJob(job, load)));
+}

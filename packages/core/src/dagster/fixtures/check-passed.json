@@ -1,0 +1,99 @@
+{
+  "data": {
+    "runsOrError": {
+      "__typename": "Runs",
+      "results": [
+        {
+          "runId": "74e1eef2-f222-47fc-82a0-69d09509d021",
+          "status": "SUCCESS",
+          "startTime": 1795227759.672974,
+          "endTime": 1795227759.805312,
+          "tags": [
+            {
+              "key": "analytics/startable",
+              "value": "true"
+            },
+            {
+              "key": "dagster/max_retries",
+              "value": "0"
+            },
+            {
+              "key": "dipper/dbt-draft",
+              "value": "fct_refunds"
+            },
+            {
+              "key": "dipper/dbt-draft-version",
+              "value": "3"
+            },
+            {
+              "key": "dipper/started-by",
+              "value": "sam@acme.com"
+            },
+            {
+              "key": "dipper/surface",
+              "value": "cli"
+            }
+          ],
+          "eventConnection": {
+            "hasMore": false,
+            "cursor": "",
+            "events": [
+              {
+                "__typename": "RunStartEvent"
+              },
+              {
+                "__typename": "EngineEvent"
+              },
+              {
+                "__typename": "ResourceInitStartedEvent"
+              },
+              {
+                "__typename": "ResourceInitSuccessEvent"
+              },
+              {
+                "__typename": "LogsCapturedEvent"
+              },
+              {
+                "__typename": "ExecutionStepStartEvent"
+              },
+              {
+                "__typename": "ExecutionStepOutputEvent",
+                "metadataEntries": [
+                  {
+                    "__typename": "TextMetadataEntry",
+                    "label": "commit",
+                    "text": "0123456789abcdef0123456789abcdef01234567"
+                  },
+                  {
+                    "__typename": "TextMetadataEntry",
+                    "label": "namespace",
+                    "text": "local_check_fct_refunds"
+                  },
+                  {
+                    "__typename": "IntMetadataEntry",
+                    "label": "failed",
+                    "intValue": 0
+                  },
+                  {
+                    "__typename": "JsonMetadataEntry",
+                    "label": "nodes",
+                    "jsonString": "[{\"failures\": null, \"node\": \"model.acme.fct_refunds\", \"rows\": 12, \"status\": \"success\"}]"
+                  }
+                ]
+              },
+              {
+                "__typename": "ExecutionStepSuccessEvent"
+              },
+              {
+                "__typename": "EngineEvent"
+              },
+              {
+                "__typename": "RunSuccessEvent"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

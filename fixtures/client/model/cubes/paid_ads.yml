@@ -1,0 +1,122 @@
+cubes:
+  - name: paid_ads
+    description: >-
+      Unified daily paid acquisition performance across Meta Ads, Google Ads, and TikTok Ads at ad
+      and campaign granularity.
+    sql_table: lake.marts.fct_paid_ads_daily
+    meta:
+      sources: [meta_ads_insights, meta_ads_objects, google_ads, tiktok_ads]
+      date: report_date
+    measures:
+      - name: spend
+        title: Ad spend
+        description: Total paid media spend across active campaigns.
+        sql: spend
+        type: sum
+        format: currency
+        meta: { icon: dollar-sign, aliases: [media spend, ad cost], better: lower }
+      - name: impressions
+        title: Ad impressions
+        description: Total ad impressions served.
+        sql: impressions
+        type: sum
+      - name: clicks
+        title: Ad clicks
+        description: Total ad clicks recorded across platforms.
+        sql: clicks
+        type: sum
+      - name: conversions
+        title: Platform conversions
+        description: Platform-reported purchase conversions.
+        sql: conversions
+        type: sum
+        meta: { better: higher }
+      - name: attributed_revenue
+        title: Platform attributed revenue
+        description: Platform-reported conversion value across Meta, Google, and TikTok.
+        sql: conversion_value
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: roas
+        title: Platform ROAS
+        description: Platform-attributed revenue divided by ad spend.
+        sql: "{attributed_revenue} / NULLIF({spend}, 0)"
+        type: number
+        meta: { aliases: [ROAS, return on ad spend], better: higher }
+      - name: ctr
+        title: Click-through rate
+        description: Clicks divided by impressions.
+        sql: "{clicks} / NULLIF({impressions}, 0)"
+        type: number
+        format: percent
+        meta: { better: higher }
+      - name: cpc
+        title: Cost per click
+        description: Ad spend divided by clicks.
+        sql: "{spend} / NULLIF({clicks}, 0)"
+        type: number
+        format: currency
+        meta: { better: lower }
+      - name: cpm
+        title: CPM
+        description: Cost per thousand impressions.
+        sql: "({spend} * 1000.0) / NULLIF({impressions}, 0)"
+        type: number
+        format: currency
+        meta: { better: lower }
+      - name: cpa
+        title: Platform CPA
+        description: Ad spend per platform-reported purchase conversion.
+        sql: "{spend} / NULLIF({conversions}, 0)"
+        type: number
+        format: currency
+        meta: { better: lower }
+    dimensions:
+      - name: ad_day_key
+        sql: ad_day_key
+        type: string
+        primary_key: true
+        public: false
+      - name: platform
+        title: Ad platform
+        description: Paid channel platform (Meta, Google, or TikTok).
+        sql: platform
+        type: string
+      - name: campaign_name
+        title: Campaign
+        description: Campaign name from the ad platform.
+        sql: campaign_name
+        type: string
+      - name: campaign_type
+        title: Campaign type
+        description: Strategic campaign bucket such as Advantage+, Prospecting, or Brand Search.
+        sql: campaign_type
+        type: string
+      - name: ad_group_name
+        title: Ad set or group
+        description: Ad set (Meta) or ad group (Google/TikTok) name.
+        sql: ad_group_name
+        type: string
+      - name: ad_name
+        title: Ad name
+        description: Individual ad or creative name.
+        sql: ad_name
+        type: string
+      - name: report_date
+        title: Date
+        description: Reporting day in the store's time zone.
+        sql: report_date
+        type: time
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+    joins:
+      - name: calendar
+        sql: CAST(timezone('America/New_York', {CUBE}.report_date::TIMESTAMPTZ) AS DATE) =
+          {calendar}.date_key
+        relationship: many_to_one

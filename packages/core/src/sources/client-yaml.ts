@@ -1,0 +1,186 @@
+// Turning a preset on in client.yaml (concept/connectors.md#the-standard-library): Dipper adds the
+// source's block under sources, with only the settings the preset offers, checked against the shape
+// Pipelines publishes for it, and leaves the rest of the file, comments included, as it was.
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { Document, isMap, isScalar, parseDocument, Scalar, visit, type Node } from "yaml";
+import { CommandError } from "../errors.ts";
+import type { Preset } from "./library.ts";
+import type { Placement } from "./placement.ts";
+
+/** Settings Dipper fills in itself, from source.add's own inputs. */
+const OWN = new Set(["schedule", "history_start", "retain_from"]);
+
+/** Other configuration a Developer can provide when turning the source on. */
+export function settingsForSourceAdd(preset: Preset): readonly string[] {
+  return preset.settings.filter((name) => !OWN.has(name));
+}
+
+/** What the person chose for the new source. */
+export interface Turning {
+  /** How often its schedule runs, for a preset with one. */
+  readonly cadence?: string;
+  /** Where its schedule's runs start, for a preset whose schedule takes a start. */
+  readonly start: string;
+  /** Where its history starts, for a preset that takes one. */
+  readonly historyStart?: string;
+  /** Its other settings, such as Loop Returns' shop_id or a BigQuery connection's tables. */
+  readonly settings?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * The settings client.yaml must give the preset, besides its schedule: history_start, which
+ * source.add takes as historyStart, and the rest, which it takes in settings.
+ */
+export function neededSettings(preset: Preset): string[] {
+  const required: unknown = preset.block?.["required"];
+  if (!Value.Check(Type.Array(Type.String()), required)) {
+    return [];
+  }
+  return required.filter((setting) => setting !== "schedule");
+}
+
+/** The settings beyond schedule and history start, each one the preset takes. */
+function otherSettings(preset: Preset, settings: Readonly<Record<string, unknown>> = {}) {
+  for (const name of Object.keys(settings)) {
+    if (name === "retain_from") {
+      throw new CommandError("invalid_input", "Use a confirmed history trim to set this cutoff.");
+    }
+    if (OWN.has(name)) {
+      throw new CommandError(
+        "invalid_input",
+        `Give ${name === "schedule" ? "the schedule as cadence and start" : "history_start as historyStart"}, not in settings.`,
+      );
+    }
+    if (!preset.settings.includes(name)) {
+      const takes = settingsForSourceAdd(preset);
+      throw new CommandError(
+        "invalid_input",
+        `${preset.source} takes no setting named ${name}.${takes.length > 0 ? ` It takes ${takes.join(", ")}.` : ""}`,
+      );
+    }
+  }
+  return settings;
+}
+
+/** The source's block in client.yaml: its settings, schedule, and history start, or null for none. */
+export function blockOf(preset: Preset, turning: Turning): Record<string, unknown> | null {
+  const block: Record<string, unknown> = { ...otherSettings(preset, turning.settings) };
+  if (preset.settings.includes("schedule") && turning.cadence !== undefined) {
+    block["schedule"] = {
+      ...(preset.schedule.includes("start") ? { start: turning.start } : {}),
+      refresh: turning.cadence,
+    };
+  }
+  if (turning.historyStart !== undefined) {
+    if (!preset.settings.includes("history_start")) {
+      throw new CommandError("invalid_input", `${preset.source} takes no history start.`);
+    }
+    block["history_start"] = turning.historyStart;
+  }
+  return Object.keys(block).length === 0 ? null : block;
+}
+
+/**
+ * Checks the block against the shape Pipelines publishes for it, so a wrong value is refused with
+ * its setting's path rather than stopping every load once Dagster reads client.yaml.
+ */
+export function checkBlock(placement: Placement, block: unknown): void {
+  const schema = placement.preset.block;
+  if (schema === undefined) {
+    return;
+  }
+  const [first] = Value.Errors(schema, block);
+  if (first === undefined) {
+    return;
+  }
+  const where = [...placement.path, ...first.instancePath.split("/").filter(Boolean)].join(".");
+  // JSON Schema says "schema is false" of a setting the block doesn't allow.
+  const said = first.message === "schema is false" ? "is not a setting it takes" : first.message;
+  const needs = neededSettings(placement.preset).join(", ");
+  throw new CommandError(
+    "invalid_input",
+    `client.yaml's ${where} ${said}.${needs === "" ? "" : ` ${placement.preset.source} needs ${needs}.`}`,
+  );
+}
+
+/** Whether client.yaml has a block at the path, such as ["sources", "klaviyo"]. */
+export function hasSource(text: string | undefined, path: readonly string[]): boolean {
+  if (text === undefined) {
+    return false;
+  }
+  const parent: unknown = parseDocument(text).getIn(path.slice(0, -1), true);
+  return isMap(parent) && parent.has(path.at(-1));
+}
+
+/** The names client.yaml lists under the path, such as a source's connections. */
+export function namesUnder(text: string | undefined, path: readonly string[]): string[] {
+  if (text === undefined) {
+    return [];
+  }
+  const node: unknown = parseDocument(text).getIn(path, true);
+  return isMap(node)
+    ? node.items.map((pair) => String(isScalar(pair.key) ? pair.key.value : pair.key))
+    : [];
+}
+
+/** client.yaml with the source's block added at its path. */
+export function withSource(
+  text: string | undefined,
+  path: readonly string[],
+  block: unknown,
+): string {
+  if (text === undefined) {
+    throw new CommandError("not_found", "The client repo has no client.yaml.");
+  }
+  const doc = parseDocument(text);
+  if (doc.errors.length > 0) {
+    throw new CommandError("invalid_input", "client.yaml in the client repo doesn't parse.");
+  }
+  if (hasSource(text, path)) {
+    throw new CommandError("conflict", `client.yaml turns ${path.slice(1).join(".")} on already.`);
+  }
+  doc.setIn(path, quoted(doc, block));
+  return doc.toString();
+}
+
+/**
+ * The block as a YAML node, its dates and times in double quotes, as client.yaml writes them, so
+ * YAML readers take them as text rather than as timestamps of their own.
+ */
+export function quoted(doc: Document, block: unknown): Node {
+  const node = doc.createNode(block);
+  visit(node, {
+    Scalar(_key, scalar) {
+      if (typeof scalar.value === "string" && /^\d{4}-\d{2}-\d{2}/u.test(scalar.value)) {
+        scalar.type = Scalar.QUOTE_DOUBLE;
+      }
+    },
+  });
+  return node;
+}
+
+/** The block as client.yaml holds it, under its path below sources. */
+export function blockText(path: readonly string[], block: unknown): string {
+  const doc = new Document({});
+  doc.setIn(path.slice(1), quoted(doc, block));
+  return doc.toString().trimEnd();
+}
+
+/** client.yaml without the source's block, to put back an add Dagster couldn't load. */
+export function withoutSource(
+  text: string | undefined,
+  path: readonly string[],
+): string | undefined {
+  if (text === undefined) {
+    return text;
+  }
+  const doc = parseDocument(text);
+  doc.deleteIn(path);
+  const parent: unknown = doc.getIn(path.slice(0, -1), true);
+  if (path.length > 2 && isMap(parent) && parent.items.length === 0) {
+    // The last connection taken out leaves no empty sources.bigquery behind.
+    doc.deleteIn(path.slice(0, -1));
+  }
+  return doc.toString();
+}

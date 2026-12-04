@@ -1,0 +1,27 @@
+{
+  "data": {
+    "runOrError": {
+      "__typename": "RunNotFoundError"
+    },
+    "succeeded": {
+      "__typename": "Runs",
+      "results": [
+        {
+          "jobName": "source_check",
+          "startTime": 1795314660.585442,
+          "endTime": 1795314662.001973
+        },
+        {
+          "jobName": "shopify_orders_history",
+          "startTime": 1795314630.433254,
+          "endTime": 1795314656.878845
+        },
+        {
+          "jobName": "shopify_orders_history",
+          "startTime": 1795314600.288699,
+          "endTime": 1795314626.742446
+        }
+      ]
+    }
+  }
+}

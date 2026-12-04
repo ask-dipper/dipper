@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+export GIT_NO_REPLACE_OBJECTS=1
+exec node scripts/checks/pre-push.ts

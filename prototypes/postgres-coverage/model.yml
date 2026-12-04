@@ -1,0 +1,31 @@
+cubes:
+  - name: sales
+    sql_table: sales_mart
+    # Make the result cache stay warm across builds, so the probe has to bypass it.
+    refresh_key: { sql: SELECT 1 }
+    meta: { sources: [probe.orders], date: ordered_at }
+    measures:
+      - name: revenue
+        sql: revenue
+        type: sum
+    dimensions:
+      - name: ordered_at
+        sql: ordered_at
+        type: time
+  - name: coverage
+    data_source: coverage
+    sql_table: published_coverage
+    # The outage check must prove it can see past a warm coverage cache too.
+    refresh_key: { sql: SELECT 1 }
+    dimensions:
+      - name: source
+        sql: source
+        type: string
+        primary_key: true
+        public: true
+      - name: complete_until
+        sql: complete_until
+        type: string
+    access_policy:
+      - group: dipper
+        member_level: { includes: "*" }

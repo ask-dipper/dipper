@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css"></head>
+<body data-layer="drafts">
+<div class="wrap">
+  <div class="dcard">
+    <div class="back"><svg class="svg"><use href="#i-chev"/></svg>Drafts</div>
+    <div class="card">
+      <div class="head" style="padding: 20px 24px 18px">
+        <div class="head-row">
+          <div class="tile"><svg class="svg"><use href="#i-layers"/></svg></div>
+          <div>
+            <div style="display:flex; gap: 8px; align-items:center"><span class="name">fct_sales</span><span class="draft">Draft</span></div>
+            <div class="cap" style="margin-top: 3px">dbt model · changed by Maya 12 minutes ago</div>
+          </div>
+          <div class="grow"></div>
+          <span class="btn">Discard</span>
+          <span class="btn ink">Publish</span>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Check</h3>
+        <div class="line"><svg class="svg ok-i"><use href="#i-check"/></svg>Passed 4 minutes ago. Built with 48,210 rows, and all 9 tests passed.</div>
+      </div>
+      <div class="sec">
+        <h3>What uses it</h3>
+        <div class="links">
+          <span><svg class="svg"><use href="#i-layers"/></svg>fct_orders</span>
+          <span><svg class="svg"><use href="#i-box"/></svg>Sales cube</span>
+          <span><svg class="svg"><use href="#i-box"/></svg>Margins cube</span>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Changes</h3>
+        <div class="diff">
+<div class="f">models/marts/fct_sales.sql</div>
+<div class="gap">  @@ line 14</div>
+<div>    lines.order_id,</div>
+<div class="r">-   lines.is_test,</div>
+<div class="a">+   orders.discount_code,</div>
+<div class="r">-   lines.price * lines.quantity - lines.discount as net_revenue</div>
+<div class="a">+   lines.price * lines.quantity - lines.discount - lines.order_discount_share as net_revenue</div>
+        </div>
+        <div class="diff" style="margin-top: 10px">
+<div class="f">models/marts/fct_sales.yml</div>
+<div class="gap">  @@ columns</div>
+<div class="r">-   - name: is_test</div>
+<div class="r">-     description: Whether the line came from a test order.</div>
+<div class="a">+   - name: discount_code</div>
+<div class="a">+     description: The first discount code on the order, if any.</div>
+<div class="a">+     meta: { pii: false }</div>
+<div>      - name: net_revenue</div>
+<div class="a">+     tests: [not_null]</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="icons.js"></script><script src="frame.js"></script>
+</body></html>

@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: fct_inventory_snapshot
+    description: Current SKU-by-location inventory quantities joined to product metadata and 30-day trailing sales velocity.
+    columns:
+      - name: inventory_level_id
+        data_tests: [unique, not_null]
+      - name: sku
+        data_tests: [not_null]
+      - name: location_name
+        data_tests: [not_null]
+      - name: stock_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ["Out of Stock", "Low Stock (<14d)", "Healthy", "Overstock (>120d)"]

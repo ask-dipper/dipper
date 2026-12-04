@@ -1,0 +1,3 @@
+# The scratch client's settings (concept/hosting.md). The check runs commands from the CLI, so it
+# names no AI model. The time zone lives in client.yaml.
+{}

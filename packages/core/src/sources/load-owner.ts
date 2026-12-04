@@ -1,0 +1,96 @@
+// Dagster separates connection and table names with an underscore, which is also legal inside
+// either name. Only a configured pair identifies a per-table job; a prefix is not an owner.
+import type { Load } from "../loads/runner.ts";
+import { CommandError } from "../errors.ts";
+import { namesUnder } from "./client-yaml.ts";
+import { CONNECTION, isJob, TABLE, type Preset } from "./library.ts";
+import { hasPerTableLoads, type Placement } from "./placement.ts";
+
+function configuredJobs(preset: Preset, text: string | undefined) {
+  const path = ["sources", preset.source];
+  const jobs = new Map<string, string[]>();
+  for (const connection of namesUnder(text, path)) {
+    const tables = namesUnder(text, [...path, connection, "tables"]);
+    for (const table of tables) {
+      for (const template of preset.loads.filter((job) => job.includes(TABLE))) {
+        const job = template.replaceAll(CONNECTION, connection).replaceAll(TABLE, table);
+        jobs.set(job, [...(jobs.get(job) ?? []), connection]);
+      }
+    }
+  }
+  return jobs;
+}
+
+function unique(job: string, owners: readonly string[]): string | undefined {
+  if (owners.length > 1) {
+    throw new CommandError(
+      "conflict",
+      `The configured tables of ${owners.join(" and ")} both name the job ${job}. Choose distinct job names before changing either connection.`,
+    );
+  }
+  return owners[0];
+}
+
+export function connectionOfLoad(
+  preset: Preset,
+  job: string,
+  text: string | undefined,
+): string | undefined {
+  const template = preset.loads.find((pattern) => isJob(pattern, job));
+  if (template?.includes(CONNECTION) !== true) {
+    return undefined;
+  }
+  if (template.includes(TABLE)) {
+    return unique(job, configuredJobs(preset, text).get(job) ?? []);
+  }
+  const [before = "", after = ""] = template.split(CONNECTION);
+  return job.slice(before.length, job.length - after.length);
+}
+
+function ownedNames(placement: Placement, text: string | undefined): Set<string> {
+  if (!hasPerTableLoads(placement)) {
+    return new Set(placement.loads);
+  }
+  const names = new Set<string>();
+  for (const [job, owners] of configuredJobs(placement.preset, text)) {
+    if (placement.connection !== undefined && owners.includes(placement.connection)) {
+      unique(job, owners);
+      names.add(job);
+    }
+  }
+  return names;
+}
+
+/** Captures ownership before an edit or from the intended new block for a reload or undo. */
+export function ownsLoad(placement: Placement, text: string | undefined): (job: string) => boolean {
+  const names = ownedNames(placement, text);
+  return (job) => names.has(job);
+}
+
+/** A connection is loaded only when every configured tab's job is available. */
+export function fullyLoaded(
+  placement: Placement,
+  text: string | undefined,
+): (loads: readonly Load[]) => Load | undefined {
+  const names = ownedNames(placement, text);
+  const perTab = hasPerTableLoads(placement);
+  return (listed) => {
+    const owned = listed.filter((job) => names.has(job.name));
+    return perTab && new Set(owned.map((job) => job.name)).size !== names.size
+      ? undefined
+      : owned[0];
+  };
+}
+
+export function unchanged(
+  before: string | undefined,
+  checked: string | undefined,
+): string | undefined {
+  if (before !== checked) {
+    throw new CommandError(
+      "conflict",
+      "client.yaml changed while Dipper checked the source. Read the new settings and try again.",
+    );
+  }
+  return before;
+}

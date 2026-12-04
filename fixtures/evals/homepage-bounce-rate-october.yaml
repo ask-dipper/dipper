@@ -1,0 +1,7 @@
+ask: What was the bounce rate for sessions that landed on the homepage in October 2026?
+as: sam@acme.com
+expect:
+  query:
+    measures: [landing_pages.bounce_rate]
+    timeDimension: { dimension: landing_pages.visited_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    filters: [{ member: landing_pages.landing_page_type, operator: equals, values: [Homepage] }]

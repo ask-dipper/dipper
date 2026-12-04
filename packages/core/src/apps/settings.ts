@@ -1,0 +1,279 @@
+// The app's settings menu as app.set changes it (concept/interface.md#app-and-hub-pages): each
+// setting's change to the app file, how they commit together, and the checks on who it is shared
+// with and handed to.
+import Type from "typebox";
+import { accessNames, listPeople, type AccessNames } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import type { Change } from "./change.ts";
+import type { KeyChange } from "./edit.ts";
+import { findApp, openApp } from "./files.ts";
+import { Color, Icon, type Look } from "./look.ts";
+import { canLock, canSetOwner, mustEdit } from "./permissions.ts";
+import { Title, Visibility, type App } from "./schema.ts";
+
+export const COMMITS = "The change is committed to the client repo, like a publish.";
+
+/** The commit's one line for a change to who sees an app or a hub. */
+function sharingMessage(
+  noun: string,
+  title: string,
+  groups: readonly string[],
+  workspace: boolean,
+): string {
+  if (workspace) {
+    return `Share ${noun} "${title}" with the workspace`;
+  }
+  return groups.length === 0
+    ? `Restrict ${noun} "${title}" to its owner and admins`
+    : `Share ${noun} "${title}" with ${groups.join(", ")}`;
+}
+
+/**
+ * Every group and scope in access.yaml, once the groups to share with are checked: a workspace app or hub
+ * names none, and each must be in access.yaml.
+ */
+export async function checkedGroups(
+  context: Context,
+  noun: string,
+  groups: readonly string[],
+  workspace: boolean,
+): Promise<AccessNames> {
+  if (workspace && groups.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `A workspace ${noun} names no groups, since everyone who can sign in sees it.`,
+    );
+  }
+  const access = await readAccessFile(context.repoDir);
+  const names = accessNames(access);
+  const scopes = names.scopes.filter((scope) => groups.includes(scope));
+  if (scopes.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `${scopes.join(", ")} ${scopes.length === 1 ? "is a scope" : "are scopes"}, not a group. A scope decides what people see inside the ${noun}, and never opens it: share the ${noun} with a group.`,
+    );
+  }
+  const unknown = groups.filter((group) => !names.groups.includes(group));
+  if (unknown.length > 0) {
+    throw new CommandError("invalid_input", `access.yaml has no group ${unknown.join(", ")}.`);
+  }
+  return names;
+}
+
+/** The new owner's email as access.yaml lists it. Throws when it doesn't. */
+async function listedOwner(context: Context, owner: string): Promise<string> {
+  const people = listPeople(await readAccessFile(context.repoDir));
+  const listed = people.find((email) => email.toLowerCase() === owner.toLowerCase());
+  if (listed === undefined) {
+    throw new CommandError("invalid_input", `${owner} isn't listed in access.yaml.`);
+  }
+  return listed;
+}
+
+/** Opens the app to edit. An archived one is refused: it is restored on its own first. */
+async function toEdit(context: Context, id: string): Promise<App> {
+  const app = await openApp(context, id);
+  mustEdit(app, context.person);
+  return app;
+}
+
+/** The settings app.set changes, each left out to keep it as it is. */
+export interface Settings {
+  readonly title?: string;
+  /** A new icon or color, or null for the plain one. */
+  readonly icon?: Look["icon"] | null;
+  readonly color?: Look["color"] | null;
+  readonly visibility?: Visibility;
+  readonly groups?: readonly string[];
+  readonly owner?: string;
+  readonly locked?: boolean;
+  readonly archived?: boolean;
+}
+
+const plain = (verb: string) => (app: App) => `${verb} app "${app.title}"`;
+
+/** Sets the key to the value, or removes it for null. */
+const keyOf = (key: string, value: string | null): KeyChange =>
+  value === null ? { key } : { key, value };
+
+function rename(title: string): Change {
+  return {
+    open: toEdit,
+    keys: [{ key: "title", value: title }],
+    message: (app) => `Rename app "${app.title}" to "${title}"`,
+  };
+}
+
+function setLook({ icon, color }: Pick<Settings, "icon" | "color">): Change {
+  return {
+    open: toEdit,
+    keys: [
+      ...(icon === undefined ? [] : [keyOf("icon", icon)]),
+      ...(color === undefined ? [] : [keyOf("color", color)]),
+    ],
+    message: plain("Set the icon of"),
+  };
+}
+
+function share(visibility: Visibility, groups: readonly string[]): Change {
+  return {
+    open: toEdit,
+    keys: [{ key: "access", value: groups.length === 0 ? { visibility } : { visibility, groups } }],
+    message: (app) => sharingMessage("app", app.title, groups, visibility === "workspace"),
+  };
+}
+
+/**
+ * Hands it to the owner access.yaml lists. Refused before it is looked for, so only admins learn
+ * which exist this way.
+ */
+async function setOwner(context: Context, id: string, owner: string): Promise<Change> {
+  const open = async (opening: Context, named: string): Promise<App> => {
+    const app = await openApp(opening, named);
+    if (!canSetOwner(opening.person)) {
+      throw new CommandError("forbidden", "Only admins change an app's owner.");
+    }
+    return app;
+  };
+  await open(context, id);
+  const listed = await listedOwner(context, owner);
+  return {
+    open,
+    keys: [{ key: "owner", value: listed }],
+    message: (app) => `Set owner of app "${app.title}" to ${listed}`,
+  };
+}
+
+function lock(locked: boolean): Change {
+  return {
+    open: async (context, id) => {
+      const app = await openApp(context, id);
+      if (!canLock(app, context.person)) {
+        throw new CommandError("forbidden", "Only an app's owner and admins lock or unlock it.");
+      }
+      return app;
+    },
+    keys: [locked ? { key: "locked", value: true } : { key: "locked" }],
+    message: plain(locked ? "Lock" : "Unlock"),
+  };
+}
+
+/** Archives the app, or brings an archived one back. */
+function archive(context: Context, archived: boolean): Change {
+  if (!archived) {
+    return {
+      open: async (opening, id) => {
+        const app = await findApp(opening, id);
+        mustEdit(app, opening.person);
+        return app;
+      },
+      keys: [{ key: "archived" }],
+      message: plain("Restore"),
+    };
+  }
+  const by = { by: context.person.email, at: context.now().toISOString() };
+  return { open: toEdit, keys: [{ key: "archived", value: by }], message: plain("Archive") };
+}
+
+/** The changes the settings name, in the order the menu lists them. */
+async function changesOf(context: Context, id: string, settings: Settings): Promise<Change[]> {
+  const { title, icon, color, visibility, groups, owner, locked } = settings;
+  const changes: Change[] = [];
+  if (title !== undefined) {
+    changes.push(rename(title));
+  }
+  if (icon !== undefined || color !== undefined) {
+    changes.push(setLook({ icon, color }));
+  }
+  if (visibility !== undefined) {
+    changes.push(share(visibility, groups ?? []));
+  }
+  if (owner !== undefined) {
+    changes.push(await setOwner(context, id, owner));
+  }
+  if (locked !== undefined) {
+    changes.push(lock(locked));
+  }
+  return changes;
+}
+
+/**
+ * One change that makes every change the settings name, in one commit. Archiving or restoring
+ * goes on its own, since an archived app changes in nothing else.
+ */
+export async function settingsChange(
+  context: Context,
+  id: string,
+  settings: Settings,
+): Promise<Change> {
+  if (settings.groups !== undefined && settings.visibility === undefined) {
+    throw new CommandError("invalid_input", "Give visibility with groups.");
+  }
+  const changes = await changesOf(context, id, settings);
+  if (settings.archived !== undefined) {
+    if (changes.length > 0) {
+      throw new CommandError(
+        "invalid_input",
+        "Archive or restore an app on its own, then change its other settings.",
+      );
+    }
+    return archive(context, settings.archived);
+  }
+  const [first, ...rest] = changes;
+  if (first === undefined) {
+    throw new CommandError("invalid_input", "Name a setting to change.");
+  }
+  return rest.length === 0
+    ? first
+    : {
+        open: async (opening, named) => {
+          await Promise.all(rest.map(async (each) => each.open(opening, named)));
+          return first.open(opening, named);
+        },
+        keys: changes.flatMap(({ keys }) => keys),
+        message: (app) => changes.map((each) => each.message(app)).join("; "),
+      };
+}
+
+/** What app.set takes beside the app: each setting, left out to keep it as it is. */
+export const SettingsInput = {
+  title: Type.Optional(
+    Type.String({
+      ...Title,
+      description: "A new title, on one line, with no space at either end.",
+    }),
+  ),
+  icon: Type.Optional(
+    Type.Union([Icon, Type.Null()], { description: "A new icon, or null for the plain one." }),
+  ),
+  color: Type.Optional(
+    Type.Union([Color, Type.Null()], { description: "A new color, or null for the plain one." }),
+  ),
+  visibility: Type.Optional(Visibility),
+  groups: Type.Optional(
+    Type.Array(Type.String({ minLength: 1 }), {
+      uniqueItems: true,
+      description:
+        "With visibility restricted, the groups from access.yaml that see the app, replacing the ones it named. Leave out for a workspace app.",
+    }),
+  ),
+  owner: Type.Optional(
+    Type.String({
+      minLength: 3,
+      description: "A new owner: the email of a person in access.yaml.",
+    }),
+  ),
+  locked: Type.Optional(
+    Type.Boolean({
+      description: "True locks it, so only its owner and admins edit it; false unlocks it.",
+    }),
+  ),
+  archived: Type.Optional(
+    Type.Boolean({
+      description:
+        "True archives it, hiding it from everyone without deleting it; false brings it back. On its own.",
+    }),
+  ),
+};

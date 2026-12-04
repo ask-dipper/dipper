@@ -1,0 +1,113 @@
+{
+  "data": {
+    "runsOrError": {
+      "__typename": "Runs",
+      "results": [
+        {
+          "runId": "a13f329b-6ea1-4e16-9158-1a490b7bd13e",
+          "status": "FAILURE",
+          "startTime": 1795227759.830091,
+          "endTime": 1795227759.968183,
+          "tags": [
+            {
+              "key": "analytics/startable",
+              "value": "true"
+            },
+            {
+              "key": "dagster/failure_reason",
+              "value": "STEP_FAILURE"
+            },
+            {
+              "key": "dagster/max_retries",
+              "value": "0"
+            },
+            {
+              "key": "dipper/started-by",
+              "value": "sam@acme.com"
+            },
+            {
+              "key": "dipper/surface",
+              "value": "cli"
+            },
+            {
+              "key": "dipper/pipe-draft",
+              "value": "helpdesk"
+            },
+            {
+              "key": "dipper/pipe-draft-version",
+              "value": "0"
+            }
+          ],
+          "eventConnection": {
+            "hasMore": false,
+            "cursor": "",
+            "events": [
+              {
+                "__typename": "RunStartEvent"
+              },
+              {
+                "__typename": "EngineEvent"
+              },
+              {
+                "__typename": "ResourceInitStartedEvent"
+              },
+              {
+                "__typename": "ResourceInitSuccessEvent"
+              },
+              {
+                "__typename": "LogsCapturedEvent"
+              },
+              {
+                "__typename": "ExecutionStepStartEvent"
+              },
+              {
+                "__typename": "ExecutionStepFailureEvent",
+                "failureMetadata": {
+                  "description": "The extract step failed on resource tickets. GET https://api.helpdesk.example/v1/tickets answered HTTP 500 Internal Server Error. The response said: {\"code\": 500, \"type\": \"unknown\", \"message\": \"something bad happened\"}",
+                  "metadataEntries": [
+                    {
+                      "__typename": "TextMetadataEntry",
+                      "label": "step",
+                      "text": "extract"
+                    },
+                    {
+                      "__typename": "TextMetadataEntry",
+                      "label": "resource",
+                      "text": "tickets"
+                    },
+                    {
+                      "__typename": "IntMetadataEntry",
+                      "label": "status",
+                      "intValue": 500
+                    },
+                    {
+                      "__typename": "TextMetadataEntry",
+                      "label": "url",
+                      "text": "https://api.helpdesk.example/v1/tickets"
+                    },
+                    {
+                      "__typename": "TextMetadataEntry",
+                      "label": "response",
+                      "text": "{\"code\": 500, \"type\": \"unknown\", \"message\": \"something bad happened\"}"
+                    },
+                    {
+                      "__typename": "TextMetadataEntry",
+                      "label": "error",
+                      "text": "Pipeline execution failed at `step=extract` when processing package with `load_id=1795372732.1388392` with exception:\n\n<class 'dlt.extract.exceptions.ResourceExtractionError'>\nIn processing pipe `tickets`: extraction of resource `tickets` in `generator` `paginate_resource` caused an exception: 500 Server Error: Internal Server Error for url: https://api.helpdesk.example/v1/tickets"
+                    }
+                  ]
+                }
+              },
+              {
+                "__typename": "EngineEvent"
+              },
+              {
+                "__typename": "RunFailureEvent"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

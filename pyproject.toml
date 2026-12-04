@@ -1,0 +1,108 @@
+# Workspace root for Dipper's Python packages. Not a package itself.
+[project]
+name = "dipper"
+version = "0.0.0"
+requires-python = ">=3.14,<3.15"
+dependencies = ["dipper-data-core"]
+
+[dependency-groups]
+acme = [
+    "dbt-core==1.12.6",
+    "dbt-duckdb==1.11.1",
+    "duckdb==1.5.6",
+    "pydantic==2.14.2",
+]
+# What code runs get beside the statistics libraries (stack/sandbox/Dockerfile).
+sandbox = ["duckdb==1.5.6"]
+dev = [
+    { include-group = "acme" },
+    "pytest",
+    "pytest-cov==7.1.0",
+    "pytest-socket",
+    "pytest-xdist==3.8.0",
+    "ruff",
+    "scipy-stubs==1.18.1.1",
+]
+
+[tool.uv]
+package = false
+# Refuse versions uploaded less than 7 days ago, like pnpm's minimumReleaseAge.
+exclude-newer = "7 days"
+
+[tool.uv.workspace]
+members = ["packages/data-core"]
+
+[tool.uv.sources]
+dipper-data-core = { workspace = true }
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["prototypes"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "COM812", # conflicts with the formatter
+  "CPY",    # license and copyright live in the root LICENSE file
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Test settings set the time zone for the test process.
+"conftest.py" = ["TID251"]
+"**/tests/**" = [
+  "S101",    # pytest asserts
+  "PLR2004", # literal values in expected results
+  "INP001",  # tests are not a package
+  "D103",    # a test's name says what it checks
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+# Settings are read once, at startup, by one config module (CONCEPT.md). Scattered reads are
+# where secrets leak and hidden defaults appear.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"os.environ".msg = "Read settings through the config module."
+"os.getenv".msg = "Read settings through the config module."
+"os.getenvb".msg = "Read settings through the config module."
+"os.environb".msg = "Read settings through the config module."
+
+[tool.pyright]
+include = ["packages", "fixtures/client/generator"]
+extraPaths = ["fixtures/client/generator"]
+exclude = ["**/node_modules", "**/__pycache__"]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.14"
+typeCheckingMode = "strict"
+reportCallInDefaultInitializer = "error"
+reportImplicitOverride = "error"
+reportImportCycles = "error"
+reportPropertyTypeMismatch = "error"
+reportUninitializedInstanceVariable = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+# `pnpm check` measures what the Python tests run, branches included, and fails below 80%.
+[tool.coverage.run]
+source = ["packages/data-core/src"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+skip_covered = true
+
+[tool.pytest]
+testpaths = ["packages"]
+# Tests run offline: only connections to this machine are allowed (pytest-socket).
+# Tests run in 4 workers (pytest-xdist), which leaves a laptop usable: each one loads a lake of its
+# own, so they share nothing.
+# A file's tests stay on one worker (loadfile), so what a file builds once isn't built per worker.
+addopts = ["-ra", "--import-mode=importlib", "--allow-hosts=127.0.0.1,::1", "-n", "4", "--dist", "loadfile"]
+# Test folders aren't packages, so shared fakes import from here.
+pythonpath = ["packages/data-core/tests", "fixtures/client/generator"]
+strict = true
+filterwarnings = ["error"]

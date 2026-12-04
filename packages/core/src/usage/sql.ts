@@ -1,0 +1,169 @@
+// Usage events, their daily totals, and the usage ledger in the stack's Postgres
+// (concept/measurement.md#usage-events). Written against the one call it needs of a database, so
+// only db/stores.ts knows the driver.
+import Type from "typebox";
+import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
+import { OPEN_COMMAND, RecentApp } from "./events.ts";
+import {
+  bookedMonth,
+  costOf,
+  LedgerTotals,
+  PersonSpend,
+  type LedgerRun,
+  type UsageLedger,
+} from "./ledger.ts";
+import { firstNamedDay, startOf, type DailyTotal } from "./rollup.ts";
+import type { UsageStore } from "./store.ts";
+
+/** A UTC day of usage_event, to group by. Filters compare `at` itself, so its index serves them. */
+const DAY = "(at AT TIME ZONE 'UTC')::date";
+
+const INSERT = `INSERT INTO usage_event (at, command, person, surface, app, ms, ok)
+  VALUES ($1, $2, $3, $4, $5, $6, $7)`;
+
+const OPENED = `SELECT app AS id, ${instant("max(at)")} AS "openedAt"
+  FROM usage_event
+  WHERE person = $1 AND at >= $2 AND command = '${OPEN_COMMAND}' AND ok AND app IS NOT NULL
+  GROUP BY app
+  ORDER BY max(at) DESC, app COLLATE "C"`;
+
+/** The newest day the totals hold, where the next run starts (sqlUsage). */
+const NEWEST = `SELECT to_char(max(day), 'YYYY-MM-DD') AS day FROM usage_daily`;
+
+/**
+ * Counts each day from $1 up to $2 again from all its events, so a rerun changes nothing, a
+ * night that failed loses nothing, and events only go once their whole day is counted. The bounds
+ * are instants, so the index on `at` finds the events.
+ */
+const TOTAL = `INSERT INTO usage_daily (day, command, surface, app, calls, failures, people)
+  SELECT ${DAY}, command, surface, coalesce(app, ''), count(*)::int,
+    (count(*) FILTER (WHERE NOT ok))::int, count(DISTINCT person)::int
+  FROM usage_event
+  WHERE at >= $1::timestamptz AND at < $2::timestamptz
+  GROUP BY 1, 2, 3, 4
+  ON CONFLICT (day, command, surface, app) DO UPDATE
+    SET calls = EXCLUDED.calls, failures = EXCLUDED.failures, people = EXCLUDED.people`;
+
+/** Whole days only, each already counted by this run or an earlier one. */
+const FORGET = `DELETE FROM usage_event WHERE at < $1::timestamptz`;
+
+const Newest = Type.Object({ day: Type.Union([Type.String(), Type.Null()]) });
+
+const TOTALS = `SELECT to_char(day, 'YYYY-MM-DD') AS day, command, surface, app, calls, failures, people
+  FROM usage_daily
+  WHERE day >= $1::date AND day < $2::date
+  ORDER BY day, command COLLATE "C", surface COLLATE "C", app COLLATE "C"`;
+
+const Total = Type.Object({
+  day: Type.String(),
+  command: Type.String(),
+  surface: Type.String(),
+  app: Type.String(),
+  calls: Type.Integer(),
+  failures: Type.Integer(),
+  people: Type.Integer(),
+});
+
+/** Reads the daily totals the nightly rollup keeps. */
+export async function readTotals(sql: Sql, from: string, to: string): Promise<DailyTotal[]> {
+  return rowsOf(Total, (await sql.query(TOTALS, [from, to])).rows);
+}
+
+/**
+ * Usage events and daily totals in Postgres. A rollup on `today` totals the newest day the totals
+ * already hold again, and every day after it up to today: the days before it were totaled by an
+ * earlier run and can't have changed, the days after it are new, and a skipped night is caught up
+ * by the next run. With no totals yet, it totals every finished day. Counting the newest day again
+ * takes in a late event, one whose call started before midnight UTC and was written after a run
+ * totaled its day. Calls take minutes at most, and a day stays the newest until the run after the
+ * next midnight, so no late event is missed.
+ */
+export function sqlUsage(sql: Sql): UsageStore {
+  return {
+    insert: async ({ at, command, person, surface, app, ms, ok }) => {
+      await sql.query(INSERT, [at, command, person, surface, app, Math.round(ms), ok]);
+    },
+    opened: async (person, since) =>
+      rowsOf(RecentApp, (await sql.query(OPENED, [person, since])).rows),
+    rollUp: async (today) => {
+      const [newest] = rowsOf(Newest, (await sql.query(NEWEST)).rows);
+      const from = newest?.day ?? null;
+      await sql.query(TOTAL, [from === null ? "-infinity" : startOf(from), startOf(today)]);
+      await sql.query(FORGET, [startOf(firstNamedDay(today))]);
+    },
+  };
+}
+
+const ADD_RUN = `INSERT INTO usage_ledger (at, month, person, surface, conversation, model,
+    input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
+
+const SPEND = `SELECT person, sum(cost_usd)::float8 AS "costUsd", count(*)::int AS runs
+  FROM usage_ledger
+  WHERE month = $1
+  GROUP BY person
+  ORDER BY sum(cost_usd) DESC, person COLLATE "C"`;
+
+const CONVERSATION = `SELECT model, sum(cost_usd)::float8 AS "costUsd",
+    sum(input_tokens)::float8 AS "inputTokens", sum(output_tokens)::float8 AS "outputTokens",
+    sum(cache_read_tokens)::float8 AS "cacheReadTokens",
+    sum(cache_write_tokens)::float8 AS "cacheWriteTokens"
+  FROM usage_ledger
+  WHERE conversation = $1
+  GROUP BY model`;
+
+const ModelTotals = Type.Object({ model: Type.String(), ...LedgerTotals.properties });
+
+/**
+ * Held until the transaction ends, by one record of the month at a time. Each statement after it
+ * reads what the record before committed, as Postgres takes a fresh snapshot per statement.
+ */
+const LOCK_MONTH = `SELECT pg_advisory_xact_lock(hashtext('usage_ledger ' || $1))`;
+
+const MONTH_COST = `SELECT coalesce(sum(cost_usd), 0)::float8 AS "costUsd"
+  FROM usage_ledger WHERE month = $1`;
+
+const MonthCost = Type.Object({ costUsd: Type.Number() });
+
+async function addRun(sql: Queries, run: LedgerRun) {
+  return sql.query(ADD_RUN, [
+    run.at,
+    run.month,
+    run.person,
+    run.surface,
+    run.conversation,
+    run.model,
+    run.inputTokens,
+    run.outputTokens,
+    run.cacheReadTokens,
+    run.cacheWriteTokens,
+    run.costUsd,
+  ]);
+}
+
+/** The usage ledger in Postgres. */
+export function sqlLedger(sql: Sql): UsageLedger {
+  return {
+    lasts: true,
+    add: async (run) => {
+      await addRun(sql, run);
+    },
+    book: async (runs) => {
+      const month = bookedMonth(runs);
+      return sql.transaction(async (tx) => {
+        await tx.query(LOCK_MONTH, [month]);
+        const [spent] = rowsOf(MonthCost, (await tx.query(MONTH_COST, [month])).rows);
+        const before = spent?.costUsd ?? 0;
+        for (const run of runs) {
+          await addRun(tx, run);
+        }
+        return { before, after: before + costOf(runs) };
+      });
+    },
+    spend: async (month) => rowsOf(PersonSpend, (await sql.query(SPEND, [month])).rows),
+    conversation: async (conversation) => {
+      const rows = rowsOf(ModelTotals, (await sql.query(CONVERSATION, [conversation])).rows);
+      return Object.fromEntries(rows.map(({ model, ...totals }) => [model, totals]));
+    },
+  };
+}

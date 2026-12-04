@@ -1,0 +1,124 @@
+// What source.* commands take and return, kept apart from the code that reads files so the browser
+// can draw a key form (concept/connectors.md#the-key).
+import Type, { type Static } from "typebox";
+import { Load } from "../loads/runner.ts";
+
+/** One value of a settings file, as the contract describes it. */
+export const KeyField = Type.Object({
+  name: Type.String({ description: "The field's name in the settings file." }),
+  label: Type.String({ description: "What the form calls it." }),
+  description: Type.String({ description: "Where to find it." }),
+  secret: Type.Boolean({ description: "Whether the form hides what is typed." }),
+  kind: Type.Enum(["text", "json"], {
+    description: "text for one line, json for a JSON object such as a service account key.",
+  }),
+  required: Type.Boolean(),
+  pattern: Type.Optional(Type.String({ description: "What the whole text must match." })),
+  rule: Type.Optional(Type.String({ description: "The pattern in words." })),
+});
+
+/** Whether a source's key is set, without its value. */
+export const KeyStatus = Type.Object({
+  set: Type.Boolean({ description: "Whether the settings file is there." }),
+  setBy: Type.Optional(Type.String({ description: "Who entered it in Dipper." })),
+  setAt: Type.Optional(Type.String({ description: "When, as an ISO instant." })),
+  hosts: Type.Optional(
+    Type.Array(Type.String(), { description: "The hosts they confirmed it goes to." }),
+  ),
+});
+
+export const Connection = Type.String({
+  description:
+    "For a source with named connections, such as BigQuery, VeraCore, or Google Sheets: the connection's name, lowercase, such as vendor. Each BigQuery dataset, VeraCore system, or group of Sheets tabs is its own connection. Its tables load into raw_<connection>.",
+});
+
+const SourceEntry = Type.Object({
+  source: Type.String({ description: "The source's name, which source.add takes." }),
+  file: Type.String({
+    description:
+      "Its settings file in Pipelines' settings folder. bigquery_<connection>.json: one per named connection.",
+  }),
+  form: Type.Boolean({
+    description: "Whether its key is entered in Dipper's form. False: an operator writes it.",
+  }),
+  added: Type.Boolean({ description: "Whether client.yaml turns it on." }),
+  key: KeyStatus,
+  cadences: Type.Array(Type.String(), {
+    description: "The cadences its schedule may take, fastest first. Empty: it runs by hand.",
+  }),
+  needs: Type.Array(Type.String(), {
+    description:
+      "client.yaml settings source.add must be given: history_start as historyStart, the rest in settings.",
+  }),
+  takes: Type.Record(Type.String(), Type.String(), {
+    description:
+      "Each setting source.add takes in settings, with what it holds. Empty: only the schedule and history start.",
+  }),
+  connections: Type.Optional(
+    Type.Array(Type.Object({ connection: Type.String(), key: KeyStatus }), {
+      description:
+        "For a source with named connections: those client.yaml lists, each with its key.",
+    }),
+  ),
+});
+
+export const SourceList = Type.Object({ sources: Type.Array(SourceEntry) });
+
+export const KeyForm = Type.Object({
+  source: Type.String(),
+  connection: Type.Optional(Connection),
+  file: Type.String({ description: "The settings file the key is written to." }),
+  sources: Type.Array(Type.String(), { description: "Every source that reads the file." }),
+  hosts: Type.Array(Type.String(), { description: "Where the loader sends the key." }),
+  fields: Type.Array(KeyField),
+  key: KeyStatus,
+});
+
+export const AddedSource = Type.Object({
+  source: Type.String(),
+  connection: Type.Optional(Type.String()),
+  wrote: Type.String({ description: "The block added to client.yaml, as YAML." }),
+  key: KeyStatus,
+  load: Type.Optional(Load),
+  next: Type.String({ description: "What is left to do, in words." }),
+});
+
+/** What source.remove returns. */
+export const RemovedSource = Type.Object({
+  source: Type.String(),
+  connection: Type.Optional(Type.String()),
+  removed: Type.String({ description: "The block taken out of client.yaml, as YAML." }),
+  deleted: Type.Optional(
+    Type.Array(Type.String(), {
+      description:
+        "The dbt source files for its raw tables deleted in the same commit, in the client repo.",
+    }),
+  ),
+  load: Type.Optional(Load),
+  next: Type.String({ description: "What stays and what is left to do, in words." }),
+});
+
+/** What source.schedule.add returns. */
+export const AddedSchedule = Type.Object({
+  source: Type.String(),
+  connection: Type.Optional(Type.String()),
+  wrote: Type.String({ description: "The schedule added to client.yaml, as YAML." }),
+  load: Type.Optional(Load),
+  next: Type.String({ description: "What is left to do, in words." }),
+});
+
+/** What source.key.set returns: never the key. */
+export const KeySet = Type.Object({
+  source: Type.String(),
+  connection: Type.Optional(Type.String()),
+  key: KeyStatus,
+  reloaded: Type.Boolean({ description: "Whether Dagster loaded the sources that read it." }),
+});
+
+export type KeyField = Static<typeof KeyField>;
+export type KeyStatus = Static<typeof KeyStatus>;
+export type KeyForm = Static<typeof KeyForm>;
+export type AddedSource = Static<typeof AddedSource>;
+export type RemovedSource = Static<typeof RemovedSource>;
+export type AddedSchedule = Static<typeof AddedSchedule>;
+export type KeySet = Static<typeof KeySet>;

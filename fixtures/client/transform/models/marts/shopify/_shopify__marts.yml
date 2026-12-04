@@ -1,0 +1,113 @@
+models:
+  - name: fct_sessions
+    description: >-
+      One row per hour and group of people's online store sessions, without bots, as in
+      Shopify's reports. Conversion rate is the sum of sessions_that_completed_checkout
+      divided by the sum of sessions, as Shopify defines it.
+    columns:
+      - name: hour
+        description: >-
+          The UTC hour the sessions started. Summed by day in the shop's time zone, the counts
+          match Shopify's sessions report.
+        data_tests: [not_null]
+      - name: day
+        description: The day in the shop's time zone that the hour falls on.
+      - name: device_type
+        description: The visitor's device, such as desktop, mobile, or tablet. Empty if unknown.
+      - name: country_code
+        description: The visitor's country, as a two-letter code. Empty if unknown.
+      - name: traffic_type
+        description: How the visitor arrived, Shopify's traffic type, such as direct or paid.
+      - name: marketing_channel
+        description: >-
+          The marketing channel Shopify credited, such as Google Ads or Instagram: the ad
+          product for a visit matched to an ad, or else the referring channel.
+      - name: sessions
+        data_tests: [not_null]
+      - name: sessions_with_cart_additions
+        description: Sessions in which the visitor added at least one item to the cart.
+      - name: sessions_that_reached_checkout
+        description: Sessions that reached checkout, whether or not they completed it.
+      - name: sessions_that_completed_checkout
+        description: >-
+          Sessions that completed a checkout. A session that placed two orders counts once,
+          so this can be lower than the online store's orders.
+
+  - name: fct_landing_pages
+    description: >-
+      One row per day and landing page of people's online store sessions, without bots, as in
+      Shopify's reports. A landing page is the first page a session viewed. Bounce rate is the
+      sum of bounces divided by the sum of sessions, and conversion rate is the sum of
+      sessions_that_completed_checkout divided by the sum of sessions.
+    columns:
+      - name: day
+        description: The day in the shop's time zone that the sessions started.
+        data_tests: [not_null]
+      - name: day_start
+        description: >-
+          When the day began: midnight in the shop's time zone, as an instant, for reports that
+          count by day, week, or month in that zone.
+        data_tests: [not_null]
+      - name: landing_page_type
+        description: Shopify's kind of page, such as Homepage, Product, or Collection.
+      - name: landing_page_path
+        description: >-
+          The page's path, lowercased, such as /products/shirt. Null for pages other than the
+          home page, products, collections, pages and blogs, whose sessions add up in one row.
+      - name: product_handle
+        description: >-
+          The handle of the product a product page shows, to join dim_product_pages on. Null on
+          other pages.
+      - name: sessions
+        data_tests: [not_null]
+      - name: bounces
+        description: Sessions that viewed only the landing page.
+      - name: pageviews
+        description: >-
+          Pages viewed in the sessions that started here, this page and every later one.
+      - name: sessions_with_cart_additions
+        description: Sessions in which the visitor added at least one item to the cart.
+      - name: sessions_that_completed_checkout
+        description: Sessions that completed a checkout.
+
+  - name: dim_product_pages
+    description: >-
+      One row per product in the catalog as it is now, keyed by the handle its page's path
+      shows. Landing pages join it on product_handle to group by product and product type.
+      Pages of products since deleted have no row.
+    columns:
+      - name: handle
+        data_tests: [unique, not_null]
+      - name: product_title
+        data_tests: [not_null]
+      - name: product_type
+        description: The type the store gave the product, such as Apparel. Null when none.
+
+unit_tests:
+  - name: sessions_leave_out_bots
+    model: fct_sessions
+    given:
+      - input: ref('stg_shopify_sessions__sessions')
+        rows:
+          - { hour_started_at: "2026-10-01 14:00:00", is_bot: false, sessions: 40 }
+          - { hour_started_at: "2026-10-01 14:00:00", is_bot: true, sessions: 9 }
+    expect:
+      rows:
+        - { hour: "2026-10-01 14:00:00", sessions: 40 }
+
+  - name: landing_pages_leave_out_bots_and_name_the_product
+    model: fct_landing_pages
+    given:
+      - input: ref('stg_shopify_landing_pages__landing_pages')
+        rows:
+          - { landing_page_path: /products/mug, is_bot: false, sessions: 40 }
+          - { landing_page_path: /collections/gifts/products/card, is_bot: false, sessions: 3 }
+          - { landing_page_path: /, is_bot: false, sessions: 12 }
+          - { landing_page_path: /blogs/products/news, is_bot: false, sessions: 2 }
+          - { landing_page_path: /products/mug, is_bot: true, sessions: 9 }
+    expect:
+      rows:
+        - { landing_page_path: /products/mug, product_handle: mug, sessions: 40 }
+        - { landing_page_path: /collections/gifts/products/card, product_handle: card, sessions: 3 }
+        - { landing_page_path: /, product_handle: null, sessions: 12 }
+        - { landing_page_path: /blogs/products/news, product_handle: null, sessions: 2 }

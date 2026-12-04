@@ -1,0 +1,36 @@
+cubes:
+  - name: orders
+    sql_table: lake.marts.fct_orders
+    measures:
+      - name: count
+        type: count
+      - name: net_revenue
+        sql: net_cents
+        type: sum
+    dimensions:
+      - name: order_id
+        sql: order_id
+        type: string
+        primary_key: true
+      - name: channel
+        sql: channel
+        type: string
+      - name: ordered_at
+        sql: ordered_at
+        type: time
+    pre_aggregations:
+      - name: daily_by_channel
+        measures: [count, net_revenue]
+        dimensions: [channel]
+        time_dimension: ordered_at
+        granularity: day
+        refresh_key:
+          # Rebuild only when the lake has a new snapshot (any committed write).
+          sql: SELECT max(snapshot_id) FROM ducklake_snapshots('lake')
+
+  # A cube over a dbt *view*, to check views resolve inside Cube.
+  - name: stg_orders
+    sql_table: lake.staging.stg_orders
+    measures:
+      - name: count
+        type: count

@@ -1,0 +1,96 @@
+// How Dipper runs a developer's query of the warehouse (concept/data-stack.md#querying-the-warehouse):
+// through Cube, with Cube's own read-only login, from a draft the live model never holds, as a
+// look at raw tables does (sources/raw-read.ts). Cube must know a cube's columns before it runs
+// it, and a query's are the developer's, so the draft packs each row into one JSON text, numbered
+// in the query's order, and Dipper unpacks it here.
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { Document } from "yaml";
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
+import { loadAsEveryGroup } from "../model/publish.ts";
+import { MOST_TEXT } from "../sources/raw-read.ts";
+
+/** The draft cube's name, which no client's model uses. */
+const CUBE = "dipper_warehouse_query";
+const FILE = `model/cubes/${CUBE}.yml`;
+
+/** The most rows a query returns. */
+export const MOST_ROWS = 200;
+
+/** What a query returns: its rows in its order, and whether it had more. */
+export interface Queried {
+  readonly rows: Record<string, unknown>[];
+  readonly truncated: boolean;
+}
+
+/**
+ * The draft cube over a checked SELECT (warehouse/select.ts): one more row than the most, so a
+ * query that had more says so, each as its number and its JSON.
+ */
+function queryCube(select: string): DraftFile {
+  const sql = `select row_number() over () as dipper_n, to_json(dipper_result)::varchar as dipper_row from (${select}) as dipper_result limit ${String(MOST_ROWS + 1)}`;
+  const dimensions = [
+    { name: "dipper_n", sql: "dipper_n", type: "number" },
+    { name: "dipper_row", sql: "dipper_row", type: "string" },
+  ];
+  const doc = new Document({ cubes: [{ name: CUBE, sql, dimensions }] });
+  return { file: FILE, text: doc.toString({ lineWidth: 0 }) };
+}
+
+const Source = Type.Object({ source: Type.String() });
+
+/** Keeps a whole number too big for JavaScript, such as a long ID, as its digits. */
+function exact(_key: string, value: unknown, context?: unknown): unknown {
+  const whole = typeof value === "number" && Number.isInteger(value);
+  return whole && !Number.isSafeInteger(value) && Value.Check(Source, context)
+    ? context.source
+    : value;
+}
+
+/** DuckDB writes a number that isn't one as a bare NaN or Infinity, which JSON doesn't allow. */
+const NOT_A_NUMBER = /(?<=[:,[]\s*)-?(?:NaN|Infinity)(?=\s*[,}\]])/gu;
+
+const Row = Type.Record(Type.String(), Type.Unknown());
+
+/** A row's JSON, as the query's columns and their values. */
+function unpack(json: unknown): Record<string, unknown> {
+  const text = typeof json === "string" ? json : "{}";
+  let row: unknown;
+  try {
+    row = JSON.parse(text, exact);
+  } catch {
+    row = JSON.parse(text.replace(NOT_A_NUMBER, "null"), exact);
+  }
+  if (!Value.Check(Row, row)) {
+    throw new CommandError("upstream", "Cube sent a row Dipper couldn't read.");
+  }
+  return row;
+}
+
+/** A value as a query gives it: text, or a list or record as its JSON, past the most is cut. */
+function cut(value: unknown): unknown {
+  const text = typeof value === "object" && value !== null ? JSON.stringify(value) : value;
+  return typeof text === "string" && text.length > MOST_TEXT
+    ? `${text.slice(0, MOST_TEXT)}…`
+    : value;
+}
+
+/** Runs a checked SELECT, as Dipper itself: no person's groups narrow it. */
+export async function queryWarehouse(context: Context, select: string): Promise<Queried> {
+  const n = `${CUBE}.dipper_n`;
+  const found = await withCubeDraft(context, queryCube(select), async (cube) =>
+    loadAsEveryGroup(
+      context,
+      cube,
+      { dimensions: [n, `${CUBE}.dipper_row`], order: [[n, "asc"]], limit: MOST_ROWS + 1 },
+      (message) => `The warehouse couldn't run the query. ${message}`,
+    ),
+  );
+  const rows = found.rows.slice(0, MOST_ROWS).map((row) => {
+    const values = Object.entries(unpack(row[`${CUBE}.dipper_row`]));
+    return Object.fromEntries(values.map(([column, value]) => [column, cut(value)]));
+  });
+  return { rows, truncated: found.rows.length > MOST_ROWS };
+}

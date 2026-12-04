@@ -1,0 +1,107 @@
+// access.edit: every change to people, groups, and scopes (concept/access.md#changing-people-and-
+// groups), as a list of ops the way app.edit takes them. The ops that change access.yaml alone
+// apply in order and commit together, as the person; a rename or a removal of a group or a scope
+// changes every file that names it, so it goes on its own. Dipper reads access.yaml on every
+// request, so a change takes effect on the next one.
+import Type, { type TSchema } from "typebox";
+import { parseAccess } from "../access/access.ts";
+import { AccessEdited } from "../access/result.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { strict } from "../strict.ts";
+import {
+  changeAccess,
+  COMMITS_ACCESS,
+  MANAGERS,
+  type AccessOp,
+  type Edit,
+  type Editor,
+} from "./access-change.ts";
+import { groupMoves } from "./access-group-moves.ts";
+import { groupOps } from "./access-groups.ts";
+import { personOps } from "./access-people.ts";
+import { scopeMoves } from "./access-scope-moves.ts";
+import { scopeOps } from "./access-scopes.ts";
+import { noteMoves, revokeTokensOf } from "./access-tokens.ts";
+import { moveName } from "./name-moves.ts";
+
+const OPS: readonly AccessOp[] = [
+  ...personOps,
+  ...groupOps,
+  ...groupMoves,
+  ...scopeOps,
+  ...scopeMoves,
+];
+
+/** Any one op: each checks its own fields when it runs. */
+const Op: TSchema = Type.Union(OPS.map(({ Input }) => Input));
+
+/** The op an input names. access.edit's schema checked it names one. */
+function opOf(input: unknown): AccessOp {
+  const name = typeof input === "object" && input !== null && "op" in input ? input.op : undefined;
+  const op = OPS.find((each) => each.name === name);
+  if (op === undefined) {
+    throw new CommandError("invalid_input", `There is no op ${String(name)}.`);
+  }
+  return op;
+}
+
+/** The ops' changes one after another, each reading the text the one before it left. */
+function inOrder(
+  context: Context,
+  ops: readonly unknown[],
+): Editor<{ results: ReturnType<Edit["result"]>[] }> {
+  return (before) => {
+    let text = before;
+    const edits: Edit[] = [];
+    for (const input of ops) {
+      const { edit } = opOf(input);
+      if (edit === undefined) {
+        throw new CommandError(
+          "invalid_input",
+          "Rename or remove a group or a scope on its own, in an access.edit of its own.",
+        );
+      }
+      const made = edit(context, input)(text, parseAccess(text));
+      edits.push(made);
+      text = made.text;
+    }
+    return {
+      text,
+      message: edits.map(({ message }) => message).join("; "),
+      result: (after) => ({ results: edits.map(({ result }) => result(after)) }),
+    };
+  };
+}
+
+export const accessEdit = defineCommand({
+  name: "access.edit",
+  description: `Changes people, groups, and scopes in access.yaml with one or more ops, applied in order and committed together, so either all of them happen or none does. Returns each op's result, in order, as access.yaml reads after all of them. person.add, person.change, and person.remove list, change, and take off a person; group.create, group.describe, group.add_people, and group.remove_people change groups; scope.create, scope.describe, scope.give, and scope.take change scopes. group.rename, group.remove, scope.rename, and scope.remove change every file that names the name, apps, hubs, events, skills, and the Cube model's access policies, so each goes alone. Built-in groups and scopes keep their names. ${COMMITS_ACCESS}`,
+  input: Type.Object(
+    {
+      ops: Type.Array(Op, {
+        minItems: 1,
+        maxItems: 50,
+        description: "The changes, in the order to make them.",
+      }),
+    },
+    strict,
+  ),
+  output: AccessEdited,
+  effects: "write",
+  ...MANAGERS,
+  example: { ops: [{ op: "group.add_people", group: "brand", people: ["sam@acme.com"] }] },
+  run: async ({ ops }, context) => {
+    const [first] = ops;
+    const move = ops.length === 1 ? opOf(first).move : undefined;
+    if (move !== undefined) {
+      const moving = move(first);
+      const { name, files } = await moveName(context, moving);
+      return { result: { results: [{ [moving.kind]: name, files }] } };
+    }
+    const moved = new Set<string>();
+    const { result } = await changeAccess(context, noteMoves(inOrder(context, ops), moved));
+    await revokeTokensOf(context, moved);
+    return { result };
+  },
+});

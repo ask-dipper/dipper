@@ -1,0 +1,8 @@
+{
+  "data": {
+    "terminateRun": {
+      "__typename": "TerminateRunFailure",
+      "message": "Run f4cdb323-820f-4043-a9a7-29cfb35d6a0b could not be terminated due to having status FAILURE."
+    }
+  }
+}

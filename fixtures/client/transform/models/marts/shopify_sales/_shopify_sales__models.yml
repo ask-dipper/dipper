@@ -1,0 +1,531 @@
+# The Shopify sales plugin's tables (concept/plugins.md): what each is, what every column means, and
+# the checks that keep its amounts in step with Shopify's sales report. Each model declares its
+# grain and key, and each column its type and meaning, as Pipelines' checks ask of a client's marts.
+models:
+  - name: fct_sales
+    description: "One row per sale or refund line on a non-test Shopify order, from Shopify's sales agreements. Summed by day of happened_at, the money columns match Shopify's sales report. Amounts are in the shop's currency, before tax. Discounts and refunds are positive amounts taken off gross sales. Shopify's IDs are their number alone, without the gid://shopify/ prefix."
+    config:
+      meta:
+        grain: "One row per sale or refund line of a non-test Shopify order."
+        key: [shopify_sale_id]
+    columns:
+      - name: shopify_sale_id
+        description: "Shopify's ID for the sale or refund line. One row each."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests: [unique, not_null]
+      - name: shopify_shop_id
+        description: "Shopify's ID for the store the order belongs to."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests: [not_null]
+      - name: shopify_order_id
+        description: "Shopify's ID for the order the line is on."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: { to: ref('fct_orders'), field: shopify_order_id }
+      - name: shopify_agreement_id
+        description: "Shopify's ID for the sales agreement the line belongs to: the order itself, an edit, a return, or a refund."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests: [not_null]
+      - name: agreement_type
+        description: "The kind of sales agreement, such as OrderAgreement for the order as placed or RefundAgreement for a refund."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: happened_at
+        description: "When the sale or refund happened, in UTC. A sale counts on the day of its order and a refund on the day it was processed."
+        data_type: timestamp
+        config: { meta: { "pii": false, "temporal": { "kind": "instant", "timezone": "UTC" } } }
+        data_tests: [not_null]
+      - name: sale_type
+        description: "Shopify's kind of sale line, such as PRODUCT, SHIPPING, or GIFT_CARD."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: action_type
+        description: "Whether the line is an ORDER, a RETURN, or an UPDATE from an edit."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: line_type
+        description: "What the line is for: PRODUCT, SHIPPING, ADJUSTMENT, and so on."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: quantity
+        description: "Units on the line, negative for units taken back."
+        data_type: bigint
+        config: { meta: { "pii": false } }
+      - name: shopify_line_item_id
+        description: "Shopify's ID for the order line the sale belongs to. Null for lines that aren't on an order line, such as shipping."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+      - name: shopify_product_id
+        description: "Shopify's ID for the product sold. Null for lines that aren't products."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+      - name: shopify_variant_id
+        description: "Shopify's ID for the variant sold. Null for lines that aren't products."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+      - name: sku
+        description: "The SKU the line sold under."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: product_title
+        description: "The product's name when the line sold. Null for shipping lines."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: variant_title
+        description: "The variant's name when the line sold, such as M."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: channel
+        description: "The channel or app that created the order, such as web or pos. Apps show as ID numbers until someone names them."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: currency_code
+        description: "The shop's currency, as an ISO code, which every amount on the row is in."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: gross_sales_amount
+        description: "Product sales before discounts, less items that order edits removed. Gift cards, tips, taxes, and duties stay out."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+      - name: discounts_amount
+        description: "Discounts on product sales, as a positive amount taken off gross sales. An item an edit removes gives its discount back, so that line is negative."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+      - name: refunds_amount
+        description: "Products refunded, after discounts, as a positive amount taken off gross sales: returns, refunds without a return, and cancellations. An adjustment that gives some back is negative."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+      - name: net_sales_amount
+        description: "Gross sales less discounts and refunds."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+      - name: shipping_amount
+        description: "Shipping charges after shipping discounts and shipping refunds."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+      - name: net_revenue_amount
+        description: "Net sales plus shipping."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+      - name: cost_amount
+        description: "The cost of goods Shopify recorded when the item sold, negative for an item taken back. Empty when the store had no cost for the item, and for lines that aren't products."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+      - name: net_sales_with_cost_amount
+        description: "Net sales on the line when it has a cost, otherwise 0. Gross margin divides by its sum, so sales without a cost stay out, as in Shopify's profit report."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+
+  - name: fct_orders
+    description: "One row per non-test Shopify order, cancelled orders included. Count orders that aren't cancelled, on the day of ordered_at. Shopify's IDs are their number alone, without the gid://shopify/ prefix."
+    config:
+      meta:
+        grain: "One row per non-test Shopify order, cancelled orders included."
+        key: [shopify_order_id]
+    columns:
+      - name: shopify_shop_id
+        description: "Shopify's ID for the store the order belongs to."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests: [not_null]
+      - name: shopify_order_id
+        description: "Shopify's ID for the order. One row each."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests: [unique, not_null]
+      - name: order_name
+        description: "The order number as staff and customers see it, such as #1001."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: ordered_at
+        description: "When the order was placed, in UTC, or when it was created if Shopify has no processed time."
+        data_type: timestamp
+        config: { meta: { "pii": false, "temporal": { "kind": "instant", "timezone": "UTC" } } }
+      - name: processed_at
+        description: "Shopify's processed time for the order, in UTC."
+        data_type: timestamp
+        config: { meta: { "pii": false, "temporal": { "kind": "instant", "timezone": "UTC" } } }
+      - name: created_at
+        description: "When Shopify created the order, in UTC."
+        data_type: timestamp
+        config: { meta: { "pii": false, "temporal": { "kind": "instant", "timezone": "UTC" } } }
+      - name: cancelled_at
+        description: "When the order was cancelled, in UTC. Null for orders that weren't."
+        data_type: timestamp
+        config: { meta: { "pii": false, "temporal": { "kind": "instant", "timezone": "UTC" } } }
+      - name: is_cancelled
+        description: "Whether the order was cancelled. A later cancellation removes the order from the count of the day it was placed."
+        data_type: boolean
+        config: { meta: { "pii": false } }
+      - name: channel
+        description: "The channel or app that created the order, such as web or pos. Apps show as ID numbers until someone names them."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: shopify_customer_id
+        description: "Shopify's customer ID. Empty for guests."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+      - name: email_hash
+        description: "SHA-256 of the trimmed, lowercased email, as hex. Empty for orders without an email."
+        data_type: varchar
+        config: { meta: { "pii": true } }
+      - name: currency_code
+        description: "The shop's currency, as an ISO code, which net_revenue_amount is in."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: shipping_country_code
+        description: "ISO country code of the shipping address. Empty for orders that don't ship, such as most in-store sales."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: shipping_region_code
+        description: "The code of the shipping address's state or province."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: shipping_region
+        description: "The shipping address's state or province."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: shipping_city
+        description: "The shipping address's city."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: net_revenue_amount
+        description: "The order's net revenue to date: product sales after discounts and refunds, plus shipping, before tax, whatever day each happened. A later refund or edit changes it. Average order value divides its sum by the count of orders."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+      - name: customer_order_number
+        description: "1 for a known customer's first non-cancelled order, 2 for the second, and so on. Empty for guests and cancelled orders. A first order is a new customer's order; later ones are a returning customer's."
+        data_type: bigint
+        config: { meta: { "pii": false } }
+
+  - name: dim_customers
+    description: "One hashed customer per shop with non-cancelled orders, for customer statistics."
+    config:
+      meta:
+        grain: "One row per known customer of a shop with at least one order that wasn't cancelled."
+        key: [customer_key]
+    columns:
+      - name: customer_key
+        description: "SHA-256 of the shop's and the customer's Shopify ID numbers together, as hex, so no Shopify ID reaches the Cube model."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+        data_tests: [not_null, unique]
+      - name: order_count
+        description: "The customer's orders that weren't cancelled."
+        data_type: bigint
+        config: { meta: { "pii": false } }
+        data_tests: [not_null]
+      - name: average_order_value
+        description: "The average net revenue of those orders. Empty when it is unknown; statistics refuses missing traits."
+        data_type: double
+        config: { meta: { "pii": false } }
+      - name: first_order_channel
+        description: "The channel of the customer's first order."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+        data_tests: [not_null]
+      - name: first_order_at
+        description: "When the customer's first order was placed, in UTC."
+        data_type: timestamp
+        config: { meta: { "pii": false, "temporal": { "kind": "instant", "timezone": "UTC" } } }
+      - name: last_order_at
+        description: "When the customer's latest order was placed, in UTC."
+        data_type: timestamp
+        config: { meta: { "pii": false, "temporal": { "kind": "instant", "timezone": "UTC" } } }
+      - name: country_code
+        description: "ISO country code of the customer's latest shipped order. Empty for customers who never had an order shipped; region and city are empty with it."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: region
+        description: "The state or province of the customer's latest shipped order."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: city
+        description: "The city of the customer's latest shipped order."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+
+  - name: dim_products
+    description: "One row per product variant in the catalog as it is now, with its product's fields. Sales join it on shopify_variant_id to group by product type, size, and launch. Products since deleted have no row, so fct_sales keeps the names each line sold under. Shopify's IDs are their number alone, without the gid://shopify/ prefix."
+    config:
+      meta:
+        grain: "One row per product variant in the catalog as it is now."
+        key: [shopify_variant_id]
+    columns:
+      - name: shopify_variant_id
+        description: "Shopify's ID for the variant. One row each."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests: [unique, not_null]
+      - name: shopify_shop_id
+        description: "Shopify's ID for the store the variant belongs to."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests: [not_null]
+      - name: shopify_product_id
+        description: "Shopify's ID for the variant's product."
+        data_type: varchar
+        config: { meta: { "pii": false, "identity": { "kind": "source", "source": "shopify" } } }
+        data_tests: [not_null]
+      - name: product_title
+        description: "The product's name."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+        data_tests: [not_null]
+      - name: variant_title
+        description: "The variant's name, such as M. Null for a product with one variant."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: sku
+        description: "The variant's SKU."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: size
+        description: "The variant's value of the option named Size, if the product has one."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: product_type
+        description: "The type the store gave the product, such as Apparel. Null when none."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: vendor
+        description: "The vendor the store gave the product. Null when none."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: status
+        description: "The product's status in Shopify, such as ACTIVE or DRAFT."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: launched_at
+        description: "When the product was published to the online store, in UTC, or created if it isn't published."
+        data_type: timestamp
+        config: { meta: { "pii": false, "temporal": { "kind": "instant", "timezone": "UTC" } } }
+        data_tests: [not_null]
+      - name: currency_code
+        description: "The shop's currency, as an ISO code, which price_amount is in."
+        data_type: varchar
+        config: { meta: { "pii": false } }
+      - name: price_amount
+        description: "The variant's price now, in the shop's currency."
+        data_type: decimal(38,9)
+        config: { meta: { "pii": false, "currency": { "column": "currency_code" } } }
+
+unit_tests:
+  - name: sales_split_like_shopify_sales_report
+    model: fct_sales
+    given:
+      - input: ref('stg_shopify_orders__agreement_sales')
+        format: csv
+        rows: |
+          shop_id,sale_id,order_id,agreement_id,action_type,line_type,signed_quantity,total_amount_shop_amount,total_tax_amount_shop_amount,total_discount_amount_before_taxes_shop_amount
+          shop,product,o,a,ORDER,PRODUCT,1,10.75,0.75,1.00
+          shop,shipping,o,a,ORDER,SHIPPING,,5.40,0.40,0
+          shop,gift_card,o,a,ORDER,GIFT_CARD,1,25,0,0
+          shop,return,o,r,RETURN,PRODUCT,-1,-5.375,-0.375,-0.50
+          shop,shipping_refund,o,r,RETURN,SHIPPING,,-5.40,-0.40,0
+          shop,adjustment,o,r,RETURN,ADJUSTMENT,,2,0,0
+          shop,edit_removed,o,e,UPDATE,PRODUCT,-1,-4.50,0,-0.50
+          shop,edit_added,o,e,ORDER,PRODUCT,1,3,0,0
+          shop,test_order,t,t,ORDER,PRODUCT,1,9,0,0
+      - input: ref('stg_shopify_orders__agreements')
+        format: csv
+        rows: |
+          shop_id,order_id,agreement_id,agreement_type
+          shop,o,a,OrderAgreement
+          shop,o,r,RefundAgreement
+          shop,o,e,OrderEditAgreement
+          shop,t,t,OrderAgreement
+      - input: ref('stg_shopify_orders__orders')
+        format: csv
+        rows: |
+          shop_id,order_id,is_test,source_name
+          shop,o,false,web
+          shop,t,true,web
+      - input: ref('stg_shopify_orders__order_lines')
+        rows: []
+      - input: ref('stg_shopify_costs__sale_costs')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        shopify_sale_id,gross_sales_amount,discounts_amount,refunds_amount,net_sales_amount,shipping_amount,net_revenue_amount
+        product,11.00,1.00,0,10.00,0,10.00
+        shipping,0,0,0,0,5.00,5.00
+        gift_card,0,0,0,0,0,0
+        return,0,0,5.00,-5.00,0,-5.00
+        shipping_refund,0,0,0,0,-5.00,-5.00
+        adjustment,0,0,-2,2,0,2
+        edit_removed,-5.00,-0.50,0,-4.50,0,-4.50
+        edit_added,3,0,0,3,0,3
+
+  - name: margin_counts_only_sales_with_a_cost
+    model: fct_sales
+    given:
+      - input: ref('stg_shopify_orders__agreement_sales')
+        format: csv
+        rows: |
+          shop_id,sale_id,order_id,agreement_id,action_type,line_type,signed_quantity,total_amount_shop_amount,total_tax_amount_shop_amount,total_discount_amount_before_taxes_shop_amount
+          shop,costed,o,a,ORDER,PRODUCT,1,10,0,0
+          shop,uncosted,o,a,ORDER,PRODUCT,1,20,0,0
+          shop,returned,o,r,RETURN,PRODUCT,-1,-10,0,0
+      - input: ref('stg_shopify_orders__agreements')
+        format: csv
+        rows: |
+          shop_id,order_id,agreement_id,agreement_type
+          shop,o,a,OrderAgreement
+          shop,o,r,ReturnAgreement
+      - input: ref('stg_shopify_orders__orders')
+        rows:
+          - { shop_id: shop, order_id: o, is_test: false }
+      - input: ref('stg_shopify_orders__order_lines')
+        rows: []
+      - input: ref('stg_shopify_costs__sale_costs')
+        rows:
+          - { shop_id: shop, sale_id: costed, cost_amount: 4 }
+          - { shop_id: shop, sale_id: returned, cost_amount: -4 }
+    expect:
+      rows:
+        - {
+            shopify_sale_id: costed,
+            net_sales_amount: 10,
+            cost_amount: 4,
+            net_sales_with_cost_amount: 10,
+          }
+        - {
+            shopify_sale_id: uncosted,
+            net_sales_amount: 20,
+            cost_amount: null,
+            net_sales_with_cost_amount: 0,
+          }
+        - {
+            shopify_sale_id: returned,
+            net_sales_amount: -10,
+            cost_amount: -4,
+            net_sales_with_cost_amount: -10,
+          }
+
+  - name: sales_ids_keep_only_their_number
+    model: fct_sales
+    given:
+      - input: ref('stg_shopify_orders__agreement_sales')
+        rows:
+          - {
+              shop_id: "gid://shopify/Shop/1",
+              order_id: "gid://shopify/Order/10",
+              agreement_id: "gid://shopify/SalesAgreement/20",
+              sale_id: "gid://shopify/Sale/30",
+              line_item_id: "gid://shopify/LineItem/40",
+              action_type: ORDER,
+              line_type: PRODUCT,
+              total_amount_shop_amount: 10,
+              total_tax_amount_shop_amount: 0,
+              total_discount_amount_before_taxes_shop_amount: 0,
+            }
+      - input: ref('stg_shopify_orders__agreements')
+        rows:
+          - {
+              shop_id: "gid://shopify/Shop/1",
+              order_id: "gid://shopify/Order/10",
+              agreement_id: "gid://shopify/SalesAgreement/20",
+            }
+      - input: ref('stg_shopify_orders__orders')
+        rows:
+          - { shop_id: "gid://shopify/Shop/1", order_id: "gid://shopify/Order/10", is_test: false }
+      - input: ref('stg_shopify_orders__order_lines')
+        rows:
+          - {
+              shop_id: "gid://shopify/Shop/1",
+              order_id: "gid://shopify/Order/10",
+              line_item_id: "gid://shopify/LineItem/40",
+              product_id: "gid://shopify/Product/50",
+              variant_id: "gid://shopify/ProductVariant/60",
+            }
+      - input: ref('stg_shopify_costs__sale_costs')
+        rows: []
+    expect:
+      rows:
+        - {
+            shopify_sale_id: "30",
+            shopify_shop_id: "1",
+            shopify_order_id: "10",
+            shopify_agreement_id: "20",
+            shopify_line_item_id: "40",
+            shopify_product_id: "50",
+            shopify_variant_id: "60",
+          }
+
+  - name: net_revenue_counts_everything_on_the_order
+    model: fct_orders
+    given:
+      - input: ref('stg_shopify_orders__orders')
+        rows:
+          - {
+              shop_id: "gid://shopify/Shop/1",
+              order_id: "gid://shopify/Order/10",
+              customer_id: "gid://shopify/Customer/7",
+              is_test: false,
+              cancelled_at: null,
+            }
+          - {
+              shop_id: "gid://shopify/Shop/1",
+              order_id: "gid://shopify/Order/11",
+              is_test: false,
+              cancelled_at: "2026-10-02 00:00:00+00",
+            }
+          - {
+              shop_id: "gid://shopify/Shop/1",
+              order_id: "gid://shopify/Order/12",
+              is_test: true,
+              cancelled_at: null,
+            }
+      - input: ref('fct_sales')
+        rows:
+          - { shopify_shop_id: "1", shopify_order_id: "10", net_revenue_amount: 15 }
+          - { shopify_shop_id: "1", shopify_order_id: "10", net_revenue_amount: 5 }
+          - { shopify_shop_id: "1", shopify_order_id: "10", net_revenue_amount: -10 }
+          - { shopify_shop_id: "1", shopify_order_id: "10", net_revenue_amount: 3 }
+    expect:
+      rows:
+        - {
+            shopify_shop_id: "1",
+            shopify_order_id: "10",
+            shopify_customer_id: "7",
+            is_cancelled: false,
+            net_revenue_amount: 13,
+          }
+        - {
+            shopify_shop_id: "1",
+            shopify_order_id: "11",
+            shopify_customer_id: null,
+            is_cancelled: true,
+            net_revenue_amount: null,
+          }
+
+  - name: order_number_uses_published_order_time
+    model: fct_orders
+    given:
+      - input: ref('stg_shopify_orders__orders')
+        rows:
+          - order_id: earlier
+            shop_id: shop
+            customer_id: c
+            is_test: false
+            ordered_at: "2026-10-01 00:00:00"
+          - order_id: later
+            shop_id: shop
+            customer_id: c
+            is_test: false
+            processed_at: "2026-10-02 00:00:00"
+            ordered_at: "2026-10-02 00:00:00"
+      - input: ref('fct_sales')
+        rows: []
+    expect:
+      rows:
+        - { shopify_order_id: earlier, customer_order_number: 1 }
+        - { shopify_order_id: later, customer_order_number: 2 }

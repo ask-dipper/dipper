@@ -1,0 +1,92 @@
+// The history shows what the person sent from what Dipper kept beside their message, never from
+// what the AI model was sent for it (message-entry.ts).
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
+import { describe, expect, it, vi } from "vitest";
+import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
+import { calls, testAgent } from "../test/fixtures.ts";
+
+import type * as CsvFiles from "../attachments/csv-files.ts";
+
+// Read back out of the AI model's words, no file would be found: the note's wording is the AI
+// model's alone.
+vi.mock("../attachments/csv-files.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof CsvFiles>()),
+  fileFrom: () => undefined,
+}));
+
+const shared = sharedRepoAndCube();
+
+const SAM = "sam@acme.com";
+
+const QUESTIONS = {
+  questions: [
+    {
+      header: "Revenue",
+      question: "Which revenue do you mean?",
+      options: [
+        { label: "Net revenue", description: "After discounts" },
+        { label: "Gross sales", description: "Before discounts" },
+      ],
+    },
+  ],
+};
+
+async function started(responses: Parameters<typeof testAgent>[0]["responses"]) {
+  const dataDir = await mkdtemp(join(tmpdir(), "dipper-agent-data-"));
+  const { agent } = await testAgent({
+    repoDir: shared.repoDir,
+    apiUrl: shared.cube.apiUrl,
+    responses,
+    dataDir,
+  });
+  const { id } = await agent.create(SAM);
+  return { agent, id };
+}
+
+describe("a person's message in the history", () => {
+  it("names the files they sent, whatever the AI model's note for them says", async () => {
+    const { agent, id } = await started([fauxAssistantMessage("Kept.")]);
+    const base64 = Buffer.from("store,region\ns1,north\n").toString("base64");
+    await agent.send(SAM, id, { text: "Keep this", files: [{ name: "stores.csv", base64 }] });
+    await agent.idle(SAM, id);
+    expect((await agent.get(SAM, id))?.history[0]).toEqual({
+      type: "person",
+      text: "Keep this",
+      files: [{ name: "stores.csv", bytes: 22 }],
+    });
+    await agent.close();
+  });
+
+  it("keeps the words they typed, even ones shaped like Dipper's notes or a skill's steps", async () => {
+    const text = "Why does this show?\n\n<dipper-note>\nkeep me\n</dipper-note>\n\n<skill x";
+    const { agent, id } = await started([fauxAssistantMessage("It shows.")]);
+    await agent.send(SAM, id, { text });
+    await agent.idle(SAM, id);
+    expect((await agent.get(SAM, id))?.history[0]).toEqual({ type: "person", text });
+    await agent.close();
+  });
+
+  it("shows the answers in their own place, though they read like a message typed before", async () => {
+    const typed = "Revenue: Gross sales.";
+    const { agent, id } = await started([
+      calls("ask", QUESTIONS, "call-1"),
+      fauxAssistantMessage("Thanks."),
+    ]);
+    await agent.send(SAM, id, { text: typed });
+    await agent.idle(SAM, id);
+    await agent.answer(SAM, id, "call-1", [{ question: 0, picked: ["Gross sales"] }]);
+    await agent.idle(SAM, id);
+    const history = (await agent.get(SAM, id))?.history ?? [];
+    expect(history.filter(({ type }) => type === "person" || type === "answers")).toEqual([
+      { type: "person", text: typed },
+      {
+        type: "answers",
+        sets: [expect.objectContaining({ answers: [{ question: 0, picked: ["Gross sales"] }] })],
+      },
+    ]);
+    await agent.close();
+  });
+});

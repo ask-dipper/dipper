@@ -1,0 +1,73 @@
+// The frame every settings dialog shares: a title, a line on what the change does, its fields,
+// and Cancel beside the button that commits it. A refusal from the command shows in the dialog,
+// such as a sign-in the change needs or groups too wide for the app's data.
+import { Problem } from "./problem.tsx";
+import type { ReactNode, SyntheticEvent } from "react";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../vendor/shadcn/dialog.tsx";
+import { useAction } from "../data/action.ts";
+
+interface ActionDialogProps {
+  readonly title: string;
+  readonly description: ReactNode;
+  /** The button that commits the change, and what it says while the change runs. */
+  readonly submit: { readonly label: string; readonly busy: string };
+  /** Archive's button is red. */
+  readonly destructive?: boolean;
+  /** Keeps the button off, such as while nothing has changed. */
+  readonly disabled?: boolean;
+  /** Runs the change. The dialog closes once it succeeds. */
+  readonly onSubmit: () => Promise<void>;
+  readonly onClose: () => void;
+  readonly children?: ReactNode;
+}
+
+export function ActionDialog(props: ActionDialogProps): ReactNode {
+  const { title, description, submit, destructive = false, disabled = false } = props;
+  const { onSubmit, onClose, children } = props;
+  const { busy, problem, run } = useAction();
+  const send = (event: SyntheticEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    run(async () => onSubmit().then(onClose));
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) {
+          onClose();
+        }
+      }}
+    >
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card shadow-pop sm:max-w-md">
+        <form onSubmit={send} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          {children}
+          <Problem text={problem} className="text-sm text-destructive" />
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant={destructive ? "destructive" : "default"}
+              disabled={busy || disabled}
+            >
+              {busy ? submit.busy : submit.label}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

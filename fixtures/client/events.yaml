@@ -1,0 +1,53 @@
+# A made-up client's events (concept/business-context.md#events): what Acme did, or plans to do,
+# on which days. Charts mark them, and the agent reads them for the dates it looks at.
+- id: bfcm-2025
+  type: promotion
+  title: Black Friday sale, sitewide discount
+  dates: { start: 2025-11-28, end: 2025-12-01 }
+  scope: { sales_channel: [web] }
+  added: { by: maya@acme.com, at: 2025-11-20 }
+- id: spring-collection-2026
+  type: launch
+  title: Spring collection launch
+  dates: { start: 2026-03-05 }
+  link: https://acme.example.com/blogs/news/spring
+  added: { by: maya@acme.com, at: 2026-02-10 }
+- id: checkout-outage-2026-06
+  type: outage
+  title: Checkout down for an afternoon
+  dates: { start: 2026-06-10 }
+  added: { by: maya@acme.com, at: 2026-06-11 }
+- id: wholesale-price-change-2026
+  type: price_change
+  title: New wholesale price list
+  dates: { start: 2026-08-01 }
+  access: { groups: [finance] }
+  added: { by: maya@acme.com, at: 2026-07-15 }
+- id: gear-guide-2026
+  type: press
+  title: Featured in a winter gear guide
+  dates: { start: 2026-10-14 }
+  added: { by: sam@acme.com, at: 2026-10-15 }
+- id: bfcm-2024
+  type: promotion
+  title: Black Friday & Cyber Monday sale
+  dates: { start: 2024-11-29, end: 2024-12-02 }
+  scope: { sales_channel: [web] }
+  added: { by: maya@acme.com, at: 2024-11-22 }
+- id: valentines-2025
+  type: promotion
+  title: Valentine's gifting campaign
+  dates: { start: 2025-02-11, end: 2025-02-14 }
+  scope: { sales_channel: [web] }
+  added: { by: maya@acme.com, at: 2025-02-05 }
+- id: summer-drop-2025
+  type: promotion
+  title: Mid-summer capsule drop
+  dates: { start: 2025-07-15, end: 2025-07-17 }
+  added: { by: maya@acme.com, at: 2025-07-10 }
+- id: bfcm-2026
+  type: promotion
+  title: Black Friday & Cyber Monday sitewide event
+  dates: { start: 2026-11-27, end: 2026-11-30 }
+  scope: { sales_channel: [web] }
+  added: { by: maya@acme.com, at: 2026-11-20 }

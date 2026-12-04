@@ -1,0 +1,119 @@
+// How a table draws single columns' cells: a bar or a heatmap behind a number
+// (concept/apps.md#bars-and-heatmaps), or an address as a picture or a link
+// (concept/apps.md#images-and-links), and a column's width and wrapping
+// (concept/apps.md#column-widths-and-wrapping). What `cells` holds, and what is wrong with it. Browser code
+// reads this too.
+import Type, { type Static } from "typebox";
+import { Field, Name, unshownProblems } from "./parts.ts";
+
+/** The narrowest and widest a column's own width can be, in pixels. */
+export const COLUMN_WIDTH = { min: 48, max: 960 } as const;
+
+const CellDisplay = Type.Object(
+  {
+    show: Type.Optional(
+      Type.Enum(["bar", "image", "link"], {
+        description:
+          "bar draws a bar behind the number, from zero, as long as the value is large. image draws the cell's https address as a small picture, such as a product's photo. link makes the cell's text a link to the address in href, or to its own value. An address has to be a column of the dataset: never write one yourself. A PDF or PNG leaves pictures blank.",
+      }),
+    ),
+    heat: Type.Optional(
+      Type.Enum(["sequential", "diverging"], {
+        description:
+          "Shades the cell by its value. sequential: stronger the larger it is, from the column's smallest to its largest. diverging: away from center, in the good color on the better side and the bad color on the other.",
+      }),
+    ),
+    center: Type.Optional(
+      Type.Number({ description: "Where a diverging heat has no shade. 0 when left out." }),
+    ),
+    min: Type.Optional(
+      Type.Number({ description: "The scale's low end, in place of the column's smallest value." }),
+    ),
+    max: Type.Optional(
+      Type.Number({
+        description: "The scale's high end, in place of the column's largest value, such as 1.",
+      }),
+    ),
+    href: Type.Optional({
+      ...Field,
+      description:
+        "With show: link, the dataset column that holds the address, which the table needn't show.",
+    }),
+    scale: Type.Optional({
+      ...Name,
+      description:
+        "A name columns share to use one scale across them, such as the weeks of a cohort table.",
+    }),
+    width: Type.Optional(
+      Type.Integer({
+        minimum: COLUMN_WIDTH.min,
+        maximum: COLUMN_WIDTH.max,
+        description:
+          "The column's width in pixels, in place of the width its widest value gives it. Longer text wraps there, or is cut with wrap: false. Leave width and wrap out unless the person asks or a column is far too wide or narrow.",
+      }),
+    ),
+    wrap: Type.Optional(
+      Type.Boolean({
+        description:
+          "Text wraps onto more lines at the column's width or 48 characters, and rows grow to fit, unless this is false, which keeps it to one line and cuts it with an ellipsis, for a compact table. Numbers and dates never wrap.",
+      }),
+    ),
+  },
+  { additionalProperties: false, minProperties: 1 },
+);
+type CellDisplay = Static<typeof CellDisplay>;
+
+export const Cells = Type.Record(Field, CellDisplay, {
+  description:
+    "How single columns draw their cells, by field name, such as { \"sales.net_revenue\": { show: bar } }: a bar or a heatmap behind the number, an address as a picture or a link, the column's width, or whether its text wraps. Each field must be one the table shows. The check doesn't show colors.",
+});
+export type Cells = Static<typeof Cells>;
+
+interface Table {
+  readonly id: string;
+  readonly columns?: readonly string[] | undefined;
+  readonly cells?: Cells | undefined;
+}
+
+/** Whether the display sets part of a scale, which needs a bar or a heat to draw on it. */
+const setsScale = ({ min, max, scale }: CellDisplay): boolean =>
+  min !== undefined || max !== undefined || scale !== undefined;
+
+/** What a display sets that needs another part of it to mean anything. */
+function strayProblems(display: CellDisplay): string[] {
+  const { show, heat } = display;
+  const problems: string[] = [];
+  if (display.href !== undefined && show !== "link") {
+    problems.push("sets an href, which only show: link has");
+  }
+  if (display.center !== undefined && heat !== "diverging") {
+    problems.push("sets a center, which only heat: diverging has");
+  }
+  if (show === undefined && heat === undefined && setsScale(display)) {
+    problems.push("sets a scale with nothing to draw on it: add show: bar or heat");
+  }
+  return problems;
+}
+
+/** What is wrong with one column's display, as the end of a sentence about it. */
+function displayProblems(display: CellDisplay): string[] {
+  const { min = -Infinity, max = Infinity } = display;
+  return [
+    ...strayProblems(display),
+    ...(min >= max ? [`sets min ${String(min)}, which isn't below its max ${String(max)}`] : []),
+  ];
+}
+
+/** The dataset columns the cells read besides their own: each link's address. */
+export function cellsFields(cells: Cells | undefined): string[] {
+  return Object.values(cells ?? {}).flatMap((display) => display.href ?? []);
+}
+
+/** What is wrong with a table's `cells`, apart from what only its dataset's rows can say. */
+export function cellsProblems(table: Table): string[] {
+  const { columns } = table;
+  return Object.entries(table.cells ?? {}).flatMap(([field, display]) => [
+    ...unshownProblems(table.id, "sets cells for", [field], columns),
+    ...displayProblems(display).map((problem) => `${table.id}'s cells for ${field} ${problem}.`),
+  ]);
+}

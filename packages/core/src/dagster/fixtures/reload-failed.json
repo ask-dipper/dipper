@@ -1,0 +1,17 @@
+{
+  "data": {
+    "reloaded": {
+      "__typename": "WorkspaceLocationEntry",
+      "locationOrLoadError": {
+        "__typename": "PythonError",
+        "message": "dagster._core.errors.DagsterUserCodeLoadError: Error occurred during the loading of Dagster definitions in\nexecutable_path=/opt/dagster/venv/bin/python, python_file=defs.py, working_directory=/opt/dagster/app\n",
+        "causes": [
+          {
+            "className": "ValueError",
+            "message": "ValueError: client.yaml: sources.shop_orders.schedule.refresh: every_minute is not a cadence\n"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+# Google Ads, not Google's unpaid search.
+ask: How many sessions did Google Ads bring in October 2026?
+as: priya@acme.com
+expect:
+  query:
+    measures: [visits.sessions]
+    timeDimension: { dimension: visits.visited_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    filters: [{ member: visits.marketing_channel, operator: equals, values: [Google Ads] }]

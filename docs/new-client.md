@@ -1,0 +1,124 @@
+# Set up and smoke test a new client
+
+The steps we follow to take a new client from an empty repo to a source loading through Dipper.
+Keep each real client's checklist in a private issue. This page says how to get through each part
+of it. Add general lessons here without including client details.
+
+Part 1 is hosting: work for whoever runs the client's machine. Every step after it is done by the
+client's developer in Dipper's chat or app, never from the CLI, Dagster, or by editing the
+client's files. A step that works only outside Dipper is a gap: note it in the issue and open an
+issue for it.
+
+## 1. Hosting
+
+### Make the client's repo
+
+```sh
+pnpm client:new ../clients/<client> --warehouse ducklake --timezone America/Los_Angeles \
+  --admin <email> --offset <n>
+```
+
+Pick an `--offset` that no other client's stack on this machine uses. The repo starts with no
+source, mart, or cube of its own, only the coverage cube and the calendar cube
+([client-zero.md](../concept/client-zero.md#a-new-client)).
+
+### Pin a toolkit version
+
+`toolkit.env` pins the Pipelines toolkit version the client runs, and `./check` needs that
+version's images on this machine. A new repo pins Pipelines' current `VERSION`, which may be
+older than Pipelines' main branch.
+
+Pin only a released version, `MAJOR.MINOR.PATCH`. Build its images in Pipelines with
+`./scripts/platform local release`. To run Pipelines code that is newer than its latest release,
+release it first: Pipelines' `engineering-standards.md` ("Containers and releases") gives the
+steps. Don't hand-build a test version for a client, because no changelog describes it. Try
+unreleased Pipelines code on Acme instead.
+
+Set `TOOLKIT_VERSION` in `toolkit.env`, run `./check` in the client's repo, and commit the pin
+there. `./check` passes when it ends with "Client checks passed against toolkit <version>".
+
+Read Pipelines' `CHANGELOG.md` between the old and new versions for upgrade steps. For example,
+1.0.0 needs the `read_locations` scope on a client's Shopify app. A developer can ask Dipper
+instead: "what toolkit version are we on, and what's new?" (`toolkit.get`). `pnpm client:restart`
+points Dipper at the Pipelines checkout's `CHANGELOG.md` (`DIPPER_PIPELINES_CHANGELOG`). Dipper
+only reports the versions: moving the pin and restarting stay the steps above.
+
+### Start the client's Pipelines
+
+Keep the client's Pipelines settings outside both repos, in
+`~/.dipper/clients/<client>/pipelines/`: a `pipelines.env` made from Pipelines'
+`deploy/compose/.env.development.example`, the source settings folder, and the catalog and reader
+password files. In `pipelines.env`, set `CLIENT_REPO_HOST_DIR` to the absolute path of the
+client's Git repository. Draft checks, ref-pinned builds, and client pipes need its commits at
+`/opt/client/repo`; Compose resolves relative paths from `deploy/compose/`.
+
+After filling in the client's `.env`, start it from Dipper with `pnpm client:restart <client>`.
+This uses the release images named by `toolkit.env`, exports `CLIENT_DIR` and
+`CLIENT_REPO_HOST_DIR` to the client's repository path, builds the client's transformations from
+that version, and reads Compose settings and `contract.json` from the release images' Git commit.
+It keeps the client's existing lake and Dagster history. Don't start a pinned client with
+`platform development up` from a moving checkout.
+
+### Fill in the client's `.env`
+
+Copy `.env.example` to `.env` in the client's repo and fill in every value:
+
+- `DIPPER_LAKE_VOLUME`, `DIPPER_LAKE_NETWORK`, and `PGHOST` name the client's Pipelines stack:
+  `analytics-<client>_lake`, `analytics-<client>_network`, and `analytics-<client>-postgres-1`.
+  The defaults in `.env.example` name a different stack.
+- `DIPPER_DAGSTER_URL` uses the `DAGSTER_PORT` from `pipelines.env`, such as
+  `http://127.0.0.1:3001`.
+- `DIPPER_PIPELINES_CONTRACT` points at the `contract.json` of the pinned toolkit version, such
+  as the one in the Pipelines checkout you built it from.
+- `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
+- `PGPASSWORD` is the reader password, from the reader password file.
+
+### Start Dipper and sign in
+
+```sh
+pnpm client:restart <client>
+```
+
+Sign in as the first admin from `access.yaml`. The app shows the client's name.
+
+Later, `pnpm client:restart <client>` restarts all of it: the client's Pipelines, its Dipper
+stack, and the web app with chat, in the background. It refuses if a load is queued or running,
+or if it cannot check a running stack. If another app owns port 5173, stop it yourself first.
+The web app's log is `~/.dipper/clients/<client>/web.log`.
+
+## 2. Empty state
+
+Home, Data health, and chat load with no errors. Asked what data there is, Dipper says there is
+none yet. Asked which warehouse, it says DuckLake (`warehouse.get`).
+
+## 3. Choose a source and enter its key
+
+Follow [Connect a tool](guide/connect-a-tool.md). Ask Dipper what tools it can connect, and what
+tables a tool gives. Ask it to connect one: the key goes into the form in the chat, never the
+chat text. Dipper asks for each setting and for how often to refresh. `client.yaml` gains one
+block, committed under your name, and the schedule starts off.
+
+## 4. First load and history
+
+Follow [Load data](guide/load-data.md). Ask Dipper to load the source, and watch the run in the
+conversation and on Data health → Runs. Then ask what history is missing, load it, cancel once,
+and start again: only the missing days load.
+
+## 5. Schedule and freshness
+
+Follow [Schedules](guide/schedules.md) and [Freshness](guide/freshness.md). Switch the schedule
+on and change how often it runs. After a scheduled run, answers show "As of" with a time.
+
+## 6. Models and cubes
+
+Run the plugin for the client's subject, such as `/shopify-sales`, then follow
+[Make it chartable](guide/make-it-chartable.md) for one cube by hand. Ask for a number and check
+it against the source tool.
+
+## 7. Access, errors, and tear-down
+
+Add a second person who is not a developer and check what they can and can't do. Try a wrong
+key, and try to turn off a source that a table reads.
+
+On a real client, skip deleting a source's data, and ask the client before you put a wrong key on
+a live source. Run those checks on Acme instead.

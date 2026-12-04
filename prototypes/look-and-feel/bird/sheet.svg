@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="1040" viewBox="0 0 1200 1040">
+  <!--
+    The mark is plain geometry in a 100 x 100 box, all one red:
+    a head circle (center 42,50, radius 32), a beak triangle that overlaps it,
+    a white eye centered in the head, and a pupil centered in the eye.
+  -->
+  <defs>
+    <style>
+      text { font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; fill: #1F2430; }
+      .h { font-size: 22px; font-weight: 700; }
+      .l { font-size: 15px; fill: #5B6170; }
+      .w { font-weight: 700; }
+    </style>
+    <!-- eye sizes, medium beak -->
+    <symbol id="eye-s" viewBox="0 0 100 100"><polygon points="58,38 90,50 58,62" fill="currentColor"/><circle cx="42" cy="50" r="32" fill="currentColor"/><circle cx="42" cy="50" r="8" fill="#fff"/><circle cx="42" cy="50" r="3.6" fill="#16181D"/></symbol>
+    <symbol id="eye-m" viewBox="0 0 100 100"><polygon points="58,38 90,50 58,62" fill="currentColor"/><circle cx="42" cy="50" r="32" fill="currentColor"/><circle cx="42" cy="50" r="11.5" fill="#fff"/><circle cx="42" cy="50" r="5.2" fill="#16181D"/></symbol>
+    <symbol id="eye-l" viewBox="0 0 100 100"><polygon points="58,38 90,50 58,62" fill="currentColor"/><circle cx="42" cy="50" r="32" fill="currentColor"/><circle cx="42" cy="50" r="16" fill="#fff"/><circle cx="42" cy="50" r="7.2" fill="#16181D"/></symbol>
+    <!-- beak shapes, medium eye -->
+    <symbol id="beak-short" viewBox="0 0 100 100"><polygon points="60,40 82,50 60,60" fill="currentColor"/><circle cx="42" cy="50" r="32" fill="currentColor"/><circle cx="42" cy="50" r="11.5" fill="#fff"/><circle cx="42" cy="50" r="5.2" fill="#16181D"/></symbol>
+    <symbol id="beak-long" viewBox="0 0 100 100"><polygon points="58,41 97,50 58,59" fill="currentColor"/><circle cx="42" cy="50" r="32" fill="currentColor"/><circle cx="42" cy="50" r="11.5" fill="#fff"/><circle cx="42" cy="50" r="5.2" fill="#16181D"/></symbol>
+    <symbol id="beak-wide" viewBox="0 0 100 100"><polygon points="56,33 87,50 56,67" fill="currentColor"/><circle cx="42" cy="50" r="32" fill="currentColor"/><circle cx="42" cy="50" r="11.5" fill="#fff"/><circle cx="42" cy="50" r="5.2" fill="#16181D"/></symbol>
+  </defs>
+
+  <rect width="1200" height="1040" fill="#F6F7F9"/>
+
+  <!-- Row 1: eye size -->
+  <text class="h" x="40" y="52">1. Eye size</text>
+  <use xlink:href="#eye-s" x="40" y="70" width="180" height="180" color="#D9574F"/>
+  <use xlink:href="#eye-m" x="300" y="70" width="180" height="180" color="#D9574F"/>
+  <use xlink:href="#eye-l" x="560" y="70" width="180" height="180" color="#D9574F"/>
+  <text class="l" x="70" y="262">1a  small</text>
+  <text class="l" x="330" y="262">1b  medium</text>
+  <text class="l" x="590" y="262">1c  large</text>
+
+  <!-- Row 2: beak -->
+  <text class="h" x="40" y="322">2. Beak</text>
+  <use xlink:href="#beak-short" x="40" y="340" width="180" height="180" color="#D9574F"/>
+  <use xlink:href="#eye-m" x="300" y="340" width="180" height="180" color="#D9574F"/>
+  <use xlink:href="#beak-long" x="560" y="340" width="180" height="180" color="#D9574F"/>
+  <use xlink:href="#beak-wide" x="820" y="340" width="180" height="180" color="#D9574F"/>
+  <text class="l" x="70" y="532">2a  short</text>
+  <text class="l" x="330" y="532">2b  medium</text>
+  <text class="l" x="590" y="532">2c  long, narrow</text>
+  <text class="l" x="850" y="532">2d  wide, blunt</text>
+
+  <!-- Row 3: real sizes (1b + 2b) -->
+  <text class="h" x="40" y="592">3. On screen at real size</text>
+  <use xlink:href="#eye-m" x="40" y="636" width="16" height="16" color="#D9574F"/>
+  <use xlink:href="#eye-m" x="90" y="632" width="24" height="24" color="#D9574F"/>
+  <use xlink:href="#eye-m" x="148" y="628" width="32" height="32" color="#D9574F"/>
+  <use xlink:href="#eye-m" x="214" y="620" width="48" height="48" color="#D9574F"/>
+  <text class="l" x="40" y="690">16 · 24 · 32 · 48 px</text>
+  <!-- top bar lockup -->
+  <rect x="330" y="612" width="420" height="56" rx="0" fill="#FFFFFF"/>
+  <rect x="330" y="667" width="420" height="1" fill="#E3E6EB"/>
+  <use xlink:href="#eye-m" x="346" y="624" width="32" height="32" color="#D9574F"/>
+  <text class="w" x="388" y="648" font-size="20">Sales ▾</text>
+  <text x="466" y="648" font-size="20" fill="#9AA0AC">/</text>
+  <text class="w" x="486" y="648" font-size="20">Daily pulse ▾</text>
+  <text class="l" x="330" y="690">in the top bar</text>
+  <!-- wordmark lockup -->
+  <use xlink:href="#eye-m" x="820" y="608" width="64" height="64" color="#D9574F"/>
+  <text class="w" x="884" y="655" font-size="38">dipper</text>
+  <text class="l" x="820" y="690">with the wordmark</text>
+
+  <!-- Row 4: the dip (whole mark turns on the head's center) -->
+  <text class="h" x="40" y="752">4. The dip (thinking)</text>
+  <use xlink:href="#eye-m" x="40" y="770" width="140" height="140" color="#D9574F"/>
+  <g transform="rotate(30 330 840)"><use xlink:href="#eye-m" x="271" y="770" width="140" height="140" color="#D9574F"/></g>
+  <g transform="rotate(60 540 840)"><use xlink:href="#eye-m" x="481" y="770" width="140" height="140" color="#D9574F"/></g>
+  <text class="l" x="60" y="935">rest</text>
+  <text class="l" x="290" y="935">dipping</text>
+  <text class="l" x="500" y="935">drinking</text>
+
+  <!-- Row 5: which red -->
+  <text class="h" x="760" y="752">5. Which red</text>
+  <use xlink:href="#eye-m" x="760" y="780" width="120" height="120" color="#D9574F"/>
+  <use xlink:href="#eye-m" x="900" y="780" width="120" height="120" color="#E4472F"/>
+  <use xlink:href="#eye-m" x="1040" y="780" width="120" height="120" color="#C8202F"/>
+  <text class="l" x="772" y="925">5a  coral</text>
+  <text class="l" x="912" y="925">5b  tomato</text>
+  <text class="l" x="1052" y="925">5c  true red</text>
+  <text class="l" x="772" y="947">#D9574F</text>
+  <text class="l" x="912" y="947">#E4472F</text>
+  <text class="l" x="1052" y="947">#C8202F</text>
+
+  <text class="l" x="40" y="1010">The dip turns the whole bird on the center of its head. Because the eye sits dead center, only the beak moves.</text>
+</svg>

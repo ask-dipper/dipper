@@ -1,0 +1,8 @@
+// What the commands that keep something for each person share.
+import type { Context } from "../command.ts";
+import { personKey } from "../usage/ledger.ts";
+
+/** The caller as a store names them: in lowercase, so a change of case in access.yaml loses nothing. */
+export function personOf(context: Context): string {
+  return personKey(context.person.email);
+}

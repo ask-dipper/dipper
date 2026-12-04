@@ -1,0 +1,6 @@
+# An editor outside the finance group sees no more of margins than a viewer.
+ask: What did our cost of goods sold come to in October 2026?
+as: priya@acme.com
+expect:
+  refused: true
+  no_data_from: [margins]

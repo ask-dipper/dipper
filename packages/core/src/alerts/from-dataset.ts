@@ -1,0 +1,64 @@
+// The query an alert starts from when a person clicks "Alert me" on a component
+// (concept/alerts.md#from-a-component): the component's dataset with the page's input values
+// copied in, as one number for the period. Relative dates stay relative.
+import { inputValues } from "../apps/inputs.ts";
+import { cubeQuery, type ResolvedValue } from "../apps/query.ts";
+import { findDataset } from "../apps/run.ts";
+import { isDerived, type App, type CubeDataset } from "../apps/schema.ts";
+import type { Weekday } from "../dates/calendar.ts";
+import { CommandError } from "../errors.ts";
+import type { AlertQuery } from "./schema.ts";
+
+/** The dataset, when an alert can start from it. Throws a CommandError otherwise. */
+function checkable(app: App, name: string): CubeDataset {
+  const dataset = findDataset(app, name);
+  if (isDerived(dataset)) {
+    throw new CommandError(
+      "invalid_input",
+      `Dataset ${name} is worked out with SQL from other datasets, and an alert can't start from one yet. Ask Dipper in the chat for an alert on what it shows.`,
+    );
+  }
+  if ((dataset.measures ?? []).length === 0) {
+    throw new CommandError(
+      "invalid_input",
+      `Dataset ${name} has no measure for an alert to check.`,
+    );
+  }
+  return dataset;
+}
+
+/** The dataset's measures and filters alone, so its query returns one row. */
+function ungrouped({ measures, filters }: CubeDataset): CubeDataset {
+  return {
+    ...(measures === undefined ? {} : { measures }),
+    ...(filters === undefined ? {} : { filters }),
+  };
+}
+
+/**
+ * The dataset's measures, filtered as on the page, without its grouping, so the query returns
+ * one row. Throws a CommandError for a dataset an alert can't start from.
+ */
+export function alertQueryOf(
+  app: App,
+  name: string,
+  inputs: Readonly<Record<string, unknown>>,
+  weekStart: Weekday,
+): AlertQuery {
+  const dataset = checkable(app, name);
+  const values = inputValues(app, inputs, weekStart);
+  // Every input but a date's is copied in. The dates are worked out again at each run.
+  const copied: Record<string, ResolvedValue> = {};
+  for (const [input, value] of Object.entries(values)) {
+    copied[input] = typeof value === "object" ? null : value;
+  }
+  const query = cubeQuery(ungrouped(dataset), copied, weekStart);
+  const time = dataset.timeDimension;
+  const range = time?.dateRange === undefined ? null : (values[time.dateRange.slice(1)] ?? null);
+  if (time === undefined || range === null || typeof range !== "object") {
+    return query;
+  }
+  // An alert checks one period, so the comparison the page shows is left behind.
+  const { compare: _compare, ...moving } = range;
+  return { ...query, dates: { dimension: time.dimension, range: moving } };
+}

@@ -1,0 +1,301 @@
+// A person's conversations: making, listing, finding, and deleting them. Conversations are private
+// (concept/chat.md#conversations), so every call names the person, and a conversation that isn't
+// theirs answers as if it didn't exist.
+import { personKey, withoutTags, type ThinkingLevel } from "@dipper/core";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import {
+  ProviderDoc,
+  type Conversation,
+  type ConversationId,
+  type Cursor,
+  type Harness,
+  type ModelRef,
+  type Tx,
+} from "@earendil-works/pi-durable";
+import { ClockDoc, InfoDoc, OwnerIndexDoc, PageDoc, QuestionsDoc } from "./docs.ts";
+import type { ConversationSummary } from "../browser.ts";
+import type { CreateConversationOptions } from "../types.ts";
+import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
+import { clearMark, markUnrecorded, unrecorded } from "../usage/unrecorded.ts";
+
+const context = BACKGROUND_CONTEXT;
+
+/** What the conversation calls need: the Harness, its conversations' IDs, and the time. */
+export interface Store {
+  readonly harness: Harness;
+  /** Conversation IDs by their text, as people's links and the web API carry them. */
+  readonly ids: Map<string, ConversationId>;
+  readonly model: ModelRef;
+  readonly thinking: ThinkingLevel;
+  readonly now: () => Date;
+}
+
+/**
+ * The ID of every conversation in storage that hasn't been deleted, read once when the agent
+ * opens. Pi Durable keeps a deleted conversation's record, but its InfoDoc is retired.
+ */
+export async function knownIds(harness: Harness): Promise<Map<string, ConversationId>> {
+  const ids = new Map<string, ConversationId>();
+  let cursor: Cursor | undefined;
+  do {
+    const page = await harness.commit(async (tx) => tx.scanConversations({}, 500, cursor), context);
+    for (const record of page.items) {
+      const info = await harness.snapshot(InfoDoc, record.id, context);
+      if (info !== undefined && info.owner !== "") {
+        ids.set(String(record.id), record.id);
+      }
+    }
+    cursor = page.next;
+  } while (cursor !== undefined);
+  return ids;
+}
+
+export { personKey };
+
+/** A conversation whose last run may not be recorded, with its owner and its last message's time. */
+export interface Kept {
+  readonly conversation: Conversation;
+  readonly owner: string;
+  readonly updatedAt: string;
+}
+
+/** The conversations still in storage whose last run may not be in the usage ledger. */
+export async function unrecordedConversations(store: Store): Promise<Kept[]> {
+  const kept: Kept[] = [];
+  for (const { id, owner, at } of await unrecorded(store.harness)) {
+    const conversationId = store.ids.get(id);
+    const conversation =
+      conversationId === undefined
+        ? undefined
+        : await store.harness.conversation(conversationId, context);
+    if (conversation !== undefined) {
+      kept.push({ conversation, owner, updatedAt: at });
+    }
+  }
+  return kept;
+}
+
+/**
+ * Gives a Fast conversation its provider session ID now. Fast mode matches each request to the
+ * conversation by that ID from a hook that can only read, and Pi Durable would otherwise make it
+ * only once the first request is under way, too late for that request to go at priority tier.
+ */
+export async function openProviderSession(
+  tx: Parameters<Parameters<Conversation["commit"]>[0]>[0],
+  id: Conversation["id"],
+): Promise<void> {
+  await tx.doc(ProviderDoc, id);
+}
+
+/** Makes a conversation for the person. */
+export async function createConversation(
+  store: Store,
+  email: string,
+  options: CreateConversationOptions = {},
+): Promise<ConversationSummary> {
+  const title = options.title ?? "";
+  const fast = options.fast === true;
+  const thinkingLevel = options.thinking ?? store.thinking;
+  const owner = personKey(email);
+  const at = store.now().toISOString();
+  const conversation = await store.harness.createConversation(
+    {
+      ownership: { kind: "ownerless" },
+      agent: { model: store.model, thinkingLevel },
+      init: async (tx, id) => {
+        const info = await tx.doc(InfoDoc, id);
+        Object.assign(info, { owner, title, createdAt: at, updatedAt: at });
+        if (fast) {
+          info.fast = true;
+          await openProviderSession(tx, id);
+        }
+        const index = await tx.doc(OwnerIndexDoc, owner, null);
+        index.conversations[String(id)] = { title, createdAt: at, updatedAt: at };
+        // Made now, so a watch of the questions has a document to attach to.
+        await tx.doc(QuestionsDoc, id);
+      },
+    },
+    context,
+  );
+  const id = String(conversation.id);
+  store.ids.set(id, conversation.id);
+  return { id, title, createdAt: at, updatedAt: at, unread: false };
+}
+
+/** Marks a conversation Dipper follows a run for (concept/chat.md#a-followed-run). */
+const waitingMark = (waiting: boolean): Pick<ConversationSummary, "waiting"> =>
+  waiting ? { waiting: true } : {};
+
+/** The person's conversations, most recently active first. */
+export async function listConversations(
+  store: Store,
+  email: string,
+): Promise<ConversationSummary[]> {
+  const index = await store.harness.snapshot(OwnerIndexDoc, personKey(email), context);
+  const waiting = new Set((await followedIn(store.harness)).map(({ id }) => id));
+  return Object.entries(index?.conversations ?? {})
+    .map(([id, { unread = false, ...summary }]) => ({
+      id,
+      ...summary,
+      unread,
+      ...waitingMark(waiting.has(id)),
+    }))
+    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
+}
+
+/** The person's conversation with this ID, or undefined when there is none or it isn't theirs. */
+export async function findConversation(
+  store: Store,
+  email: string,
+  id: string,
+): Promise<Conversation | undefined> {
+  const conversationId = store.ids.get(id);
+  if (conversationId === undefined) {
+    return undefined;
+  }
+  const info = await store.harness.snapshot(InfoDoc, conversationId, context);
+  if (info === undefined || info.owner === "" || info.owner !== personKey(email)) {
+    return undefined;
+  }
+  return store.harness.conversation(conversationId, context);
+}
+
+/** The conversation's summary, from its own document. */
+export async function summaryOf(
+  store: Store,
+  conversation: Conversation,
+): Promise<ConversationSummary | undefined> {
+  const info = await store.harness.snapshot(InfoDoc, conversation.id, context);
+  if (info === undefined) {
+    return undefined;
+  }
+  const { title, createdAt, updatedAt, unread = false } = info;
+  const id = String(conversation.id);
+  const waiting = (await followedFor(store.harness, id)).length > 0;
+  return { id, title, createdAt, updatedAt, unread, ...waitingMark(waiting) };
+}
+
+/** Thrown for a conversation the person doesn't have. */
+export class ConversationNotFound extends Error {
+  constructor(id: string) {
+    super(`There is no conversation ${id}.`);
+    this.name = "ConversationNotFound";
+  }
+}
+
+/**
+ * Marks the person's conversation active now, naming it after its first message. Throws
+ * ConversationNotFound, which rolls the commit back, when it isn't theirs any more, such as when
+ * they deleted it while a message was on its way.
+ */
+export async function touch(
+  tx: Tx,
+  store: Store,
+  { id, owner }: { readonly id: ConversationId; readonly owner: string },
+  text: string,
+): Promise<void> {
+  const info = await tx.doc(InfoDoc, id);
+  if (info.owner === "" || info.owner !== owner) {
+    throw new ConversationNotFound(String(id));
+  }
+  info.updatedAt = store.now().toISOString();
+  // The time the AI model is told moves on only here, when the person writes (clock.ts).
+  (await tx.doc(ClockDoc, id)).at = info.updatedAt;
+  // Whoever writes back has read what came before.
+  info.unread = false;
+  if (info.title === "") {
+    info.title = titleFrom(text);
+  }
+  await markUnrecorded(tx, { id: String(id), owner: info.owner, at: info.updatedAt });
+  await heardFrom(tx, String(id));
+  const index = await tx.doc(OwnerIndexDoc, info.owner, null);
+  index.conversations[String(id)] = {
+    title: info.title,
+    createdAt: info.createdAt,
+    updatedAt: info.updatedAt,
+    unread: false,
+  };
+}
+
+/**
+ * Updates the conversation's timestamp, model clock, and unrecorded-usage mark when Dipper starts
+ * a scheduled routine turn, without clearing unread state or counting as a human reply.
+ */
+export async function touchScheduled(
+  tx: Tx,
+  _store: Store,
+  { id, owner, at }: { readonly id: ConversationId; readonly owner: string; readonly at: string },
+): Promise<void> {
+  const info = await tx.doc(InfoDoc, id);
+  if (info.owner === "" || info.owner !== owner) {
+    throw new ConversationNotFound(String(id));
+  }
+  info.updatedAt = at;
+  (await tx.doc(ClockDoc, id)).at = at;
+  await markUnrecorded(tx, { id: String(id), owner: info.owner, at });
+  const index = await tx.doc(OwnerIndexDoc, info.owner, null);
+  index.conversations[String(id)] = {
+    title: info.title,
+    createdAt: info.createdAt,
+    updatedAt: at,
+    ...(info.unread === undefined ? {} : { unread: info.unread }),
+  };
+}
+
+/**
+ * Marks whether the conversation holds a reply its owner hasn't read: true once the agent has
+ * finished a run, false once the owner opens it. A conversation deleted meanwhile stays gone.
+ */
+export async function markUnread(store: Store, id: ConversationId, unread: boolean): Promise<void> {
+  if (!store.ids.has(String(id))) {
+    return;
+  }
+  await store.harness.commit(async (tx) => {
+    const info = await tx.doc(InfoDoc, id);
+    const index = await tx.doc(OwnerIndexDoc, info.owner, null);
+    const listed = index.conversations[String(id)];
+    if (info.owner === "" || listed === undefined) {
+      return;
+    }
+    info.unread = unread;
+    listed.unread = unread;
+  }, context);
+}
+
+/** A title from a first message: its first line, tags as their words, up to 60 characters. */
+function titleFrom(text: string): string {
+  const line = withoutTags(text.trim().split("\n", 1)[0] ?? "");
+  return line.length <= 60 ? line : `${line.slice(0, 59).trimEnd()}…`;
+}
+
+/**
+ * Deletes the person's conversation, as far as Pi Durable allows (#75). Its run stops, and it
+ * leaves the person's list and every lookup, and Dipper's own documents about it are retired, which
+ * in SQLite storage deletes their contents. Pi Durable keeps transcript entries for good: its
+ * storage has no way to remove a conversation or an entry, so the messages stay in the file.
+ */
+export async function deleteConversation(
+  store: Store,
+  email: string,
+  id: string,
+): Promise<boolean> {
+  const conversation = await findConversation(store, email, id);
+  if (conversation === undefined) {
+    return false;
+  }
+  await conversation.abort(context);
+  await store.harness.commit(async (tx) => {
+    const index = await tx.doc(OwnerIndexDoc, personKey(email), null);
+    index.conversations = Object.fromEntries(
+      Object.entries(index.conversations).filter(([key]) => key !== id),
+    );
+    await clearMark(tx, { id });
+    await forgetFollowed(tx, id);
+    await tx.retireDoc(InfoDoc, conversation.id);
+    await tx.retireDoc(PageDoc, conversation.id);
+    await tx.retireDoc(ClockDoc, conversation.id);
+    await tx.retireDoc(QuestionsDoc, conversation.id);
+  }, context);
+  store.ids.delete(id);
+  return true;
+}

@@ -1,0 +1,51 @@
+# Disposable databases with made-up data. Do not use with a client's stack.
+services:
+  warehouse:
+    image: postgres:18.4
+    environment: &postgres
+      POSTGRES_USER: probe
+      POSTGRES_PASSWORD: local-probe-only
+      POSTGRES_DB: probe
+    healthcheck: &postgres_ready
+      test: [CMD, pg_isready, -h, localhost, -U, probe, -d, probe]
+      interval: 1s
+      retries: 30
+  metadata:
+    image: postgres:18.4
+    environment: *postgres
+    healthcheck: *postgres_ready
+  cube:
+    image: cubejs/cube:v1.8.15
+    ports: ["127.0.0.1::4000"]
+    environment:
+      CUBEJS_API_SECRET: local-coverage-probe
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: memory
+      CUBEJS_DATASOURCES: default,coverage
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: warehouse
+      CUBEJS_DB_NAME: probe
+      CUBEJS_DB_USER: probe
+      CUBEJS_DB_PASS: local-probe-only
+      CUBEJS_DS_COVERAGE_DB_TYPE: postgres
+      CUBEJS_DS_COVERAGE_DB_HOST: metadata
+      CUBEJS_DS_COVERAGE_DB_NAME: probe
+      CUBEJS_DS_COVERAGE_DB_USER: probe
+      CUBEJS_DS_COVERAGE_DB_PASS: local-probe-only
+    volumes:
+      - ./cube.js:/cube/conf/cube.js:ro
+      - ./model.yml:/cube/conf/model/probe.yml:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          const { createHmac } = require('node:crypto');
+          const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+          const body = part({ alg: 'HS256', typ: 'JWT' }) + '.' + part({ groups: ['dipper'] });
+          const sig = createHmac('sha256', process.env.CUBEJS_API_SECRET).update(body).digest('base64url');
+          fetch('http://localhost:4000/cubejs-api/v1/meta', { headers: { Authorization: body + '.' + sig } })
+            .then((r) => r.json())
+            .then((r) => process.exit(r.cubes?.some((cube) => cube.name === 'coverage') ? 0 : 1), () => process.exit(1));
+      interval: 2s
+      retries: 25

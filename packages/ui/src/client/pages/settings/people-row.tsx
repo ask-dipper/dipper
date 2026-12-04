@@ -1,0 +1,187 @@
+// One person on the People page: their role and admin flag, the groups they are in, the scopes
+// they hold, and a button that takes them off the list. Each change is saved as it is made.
+import type { AccessList, PersonInfo } from "@dipper/core/browser";
+import { useState, type ReactNode } from "react";
+import { ConfirmRemove } from "../../components/confirm-remove.tsx";
+import { Button } from "../../../vendor/shadcn/button.tsx";
+import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
+import { TableCell, TableRow } from "../../../vendor/shadcn/table.tsx";
+import type { Holding } from "../../stack-api.ts";
+import type { Change } from "./access-changes.ts";
+import { PickMany, type PickOption } from "./pick-many.tsx";
+import { RolePicker, ROLES } from "./role-picker.tsx";
+
+export interface PersonRowProps {
+  readonly person: PersonInfo;
+  readonly access: AccessList;
+  /** Whether this is the person looking. Nobody changes their own role or removes themselves. */
+  readonly self: boolean;
+  readonly change: Change;
+  /** Whether the person is ticked for a change to several people at once. */
+  readonly ticked: boolean;
+  readonly onTick: (email: string, on: boolean) => void;
+}
+
+/** Why the person's role can't be changed here, if it can't. Dipper's host changes its account. */
+function noteOf(person: PersonInfo, self: boolean): string | undefined {
+  if (person.support) {
+    return "Dipper’s support account";
+  }
+  return self ? "You" : undefined;
+}
+
+interface HeldProps {
+  readonly kind: Holding["kind"];
+  readonly person: PersonInfo;
+  readonly options: readonly PickOption[];
+  readonly change: Change;
+}
+
+/** The person's groups, or the scopes they hold directly, as one list to tick. */
+function Held({ kind, person, options, change }: HeldProps): ReactNode {
+  const { email } = person;
+  return (
+    <PickMany
+      label={`${kind === "group" ? "Groups" : "Scopes"} of ${email}`}
+      recipient={{ kind, email }}
+      options={options}
+      held={kind === "group" ? person.groups : person.scopes}
+      disabled={person.support}
+      change={change}
+    />
+  );
+}
+
+type NameProps = Pick<PersonRowProps, "person" | "ticked" | "onTick"> & {
+  readonly note: string | undefined;
+  /** Sends the invite again, where this Dipper sends email and they haven't signed in. */
+  readonly onInvite: (() => void) | undefined;
+};
+
+/** Says the person hasn't signed in since they were added, with a button to email them again. */
+function Invited({ email, onInvite }: { email: string; onInvite: (() => void) | undefined }) {
+  const [sent, setSent] = useState(false);
+  return (
+    <span className="flex items-center gap-2 text-[12px] font-normal text-fg-3">
+      Invited, not signed in yet
+      {onInvite === undefined ? null : (
+        <Button
+          size="xs"
+          variant="ghost"
+          aria-label={`Send the invite to ${email} again`}
+          disabled={sent}
+          onClick={() => {
+            setSent(true);
+            onInvite();
+          }}
+        >
+          {sent ? "Sent" : "Send again"}
+        </Button>
+      )}
+    </span>
+  );
+}
+
+/** The person's email, with a box to tick them for a change to several people at once. */
+function Name({ person, note, ticked, onTick, onInvite }: NameProps): ReactNode {
+  const { email } = person;
+  return (
+    <span className="flex items-start gap-2.5 py-1.5">
+      {person.support ? (
+        <span className="size-4 shrink-0" />
+      ) : (
+        <Checkbox
+          className="mt-0.5"
+          aria-label={`Select ${email}`}
+          checked={ticked}
+          onCheckedChange={(on) => {
+            onTick(email, on === true);
+          }}
+        />
+      )}
+      <span className="flex flex-col gap-0.5">
+        {email}
+        {note === undefined ? null : (
+          <span className="text-[12px] font-normal text-fg-3">{note}</span>
+        )}
+        {person.signedIn === false ? <Invited email={email} onInvite={onInvite} /> : null}
+      </span>
+    </span>
+  );
+}
+
+export function PersonRow(props: PersonRowProps): ReactNode {
+  const { person, access, self, change } = props;
+  const { email } = person;
+  const note = noteOf(person, self);
+  const locked = note !== undefined;
+  const scopes = access.scopes.map((scope) => ({
+    ...scope,
+    fixed: person.groupScopes.includes(scope.name) ? "Comes with a group" : undefined,
+  }));
+  return (
+    <TableRow>
+      <TableCell className="align-top font-medium">
+        <Name
+          person={person}
+          note={note}
+          ticked={props.ticked}
+          onTick={props.onTick}
+          onInvite={
+            access.invites && !person.support
+              ? () => {
+                  void change(["invite person", email], async (api) => api.invitePerson(email));
+                }
+              : undefined
+          }
+        />
+      </TableCell>
+      <TableCell className="align-top">
+        <RoleAndAdmin person={person} locked={locked} change={change} />
+      </TableCell>
+      <TableCell className="align-top">
+        <Held kind="group" person={person} options={access.groups} change={change} />
+      </TableCell>
+      <TableCell className="align-top">
+        <Held kind="scope" person={person} options={scopes} change={change} />
+      </TableCell>
+      <TableCell className="text-right align-top">
+        {locked ? null : (
+          <ConfirmRemove
+            name={email}
+            onConfirm={async () =>
+              change(["remove person", email], async (api) => api.removePerson(email))
+            }
+          />
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+type RoleProps = Pick<PersonRowProps, "person" | "change"> & { readonly locked: boolean };
+
+function RoleAndAdmin({ person, locked, change }: RoleProps): ReactNode {
+  const { email, role, admin } = person;
+  if (locked) {
+    const label = ROLES.find(({ value }) => value === role)?.label ?? role;
+    return <span className="block py-1.5">{admin ? `${label}, admin` : label}</span>;
+  }
+  return (
+    <RolePicker
+      label={`Role of ${email}`}
+      role={role}
+      admin={admin}
+      onRole={(picked) => {
+        void change(["person role", email, picked], async (api) =>
+          api.changePerson(email, { role: picked }),
+        );
+      }}
+      onAdmin={(on) => {
+        void change(["person admin", email, on], async (api) =>
+          api.changePerson(email, { admin: on }),
+        );
+      }}
+    />
+  );
+}

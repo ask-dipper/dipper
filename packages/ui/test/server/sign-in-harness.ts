@@ -1,0 +1,152 @@
+// Sign-in for tests: Better Auth behind a local server, with sessions in an in-memory SQLite
+// database instead of Postgres, and links recorded instead of sent. Also a stand-in that signs
+// nobody in, for tests that never reach Better Auth.
+import { createServer, type Server } from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import { call as callServer, portOf, type Reply } from "./http-harness.ts";
+import { startSignIn, type SignIn, type SignInOptions } from "../../src/server/sign-in.ts";
+
+const GOOGLE = { clientId: "google-id", clientSecret: "secret" };
+
+const SECRET = "a-test-secret-that-is-at-least-32-characters";
+
+const servers: Server[] = [];
+
+/** Better Auth counts requests in memory for the whole process, so each server gets an address. */
+let clients = 0;
+
+/** Stops every server `start` started. */
+export function closeServers(): void {
+  for (const server of servers.splice(0)) {
+    server.close();
+  }
+}
+
+export interface Started {
+  readonly signIn: SignIn;
+  readonly database: DatabaseSync;
+  readonly port: number;
+  /** The server's address, such as http://127.0.0.1:1234. */
+  readonly baseUrl: string;
+  /** The last link sent to each email. */
+  readonly sent: Map<string, string>;
+  /** Who each link went to, in order. */
+  readonly sentTo: string[];
+  /** Who access.yaml lists. Tests change it to remove someone. */
+  readonly listed: Set<string>;
+}
+
+export interface Ways {
+  readonly google?: boolean;
+  readonly email?: boolean;
+  /** Defaults to simulating a loopback proxy, to give each server a separate address bucket. */
+  readonly proxied?: boolean;
+  /** Sends a link in place of recording it. */
+  readonly send?: (email: string, link: string) => Promise<void>;
+  readonly fetchClientFile?: SignInOptions["fetchClientFile"];
+}
+
+/**
+ * Starts sign-in behind a local server, as the web server mounts it. The server stands in for the
+ * proxy, which names the client's address in X-Forwarded-For unless the test names one.
+ */
+export async function start(ways: Ways = {}): Promise<Started> {
+  const mounted: { signIn?: SignIn } = {};
+  clients += 1;
+  const client = `10.0.0.${String(clients)}`;
+  const proxied = ways.proxied !== false;
+  const http = createServer((request, response) => {
+    if (proxied) {
+      request.headers["x-forwarded-for"] ??= client;
+    }
+    void mounted.signIn?.handler(request, response);
+  });
+  servers.push(http);
+  await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
+  const port = portOf(http);
+  const baseUrl = `http://127.0.0.1:${String(port)}`;
+  const sent = new Map<string, string>();
+  const sentTo: string[] = [];
+  const listed = new Set(["sam@acme.com"]);
+  const record = async (email: string, link: string) => {
+    sent.set(email, link);
+    sentTo.push(email);
+    return Promise.resolve();
+  };
+  const database = new DatabaseSync(":memory:");
+  const signIn = await startSignIn({
+    secret: SECRET,
+    baseUrl,
+    database,
+    ...(proxied ? { trustLoopbackProxy: true } : {}),
+    ...(ways.google === true ? { google: GOOGLE } : {}),
+    ...(ways.email === false ? {} : { sendLink: ways.send ?? record }),
+    isListed: async (email) => Promise.resolve(listed.has(email)),
+    fetchClientFile: ways.fetchClientFile,
+  });
+  mounted.signIn = signIn;
+  return { signIn, database, port, baseUrl, sent, sentTo, listed };
+}
+
+/** Calls the server: a GET without a body, else a POST of the body as JSON or, if a string, a form. */
+export async function call(
+  port: number,
+  path: string,
+  body?: unknown,
+  extra: Record<string, string> = {},
+): Promise<Reply> {
+  const type = typeof body === "string" ? "application/x-www-form-urlencoded" : "application/json";
+  // A browser names the page's site on every POST, and Better Auth refuses one from elsewhere.
+  const origin = body === undefined ? {} : { origin: `http://127.0.0.1:${String(port)}` };
+  const headers = { "content-type": type, ...origin, ...extra };
+  return callServer(port, path, { body, headers });
+}
+
+/** The cookies a reply sets, as a Cookie header sends them back. */
+export function cookiesOf(reply: Reply): string {
+  const cookies = reply.headers["set-cookie"] ?? [];
+  return (Array.isArray(cookies) ? cookies : [cookies])
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
+}
+
+/** Asks for a link for this email, and returns the path the link opens, if one was sent. */
+export async function askForLink(started: Started, email: string): Promise<string | undefined> {
+  const reply = await call(started.port, "/api/auth/sign-in/magic-link", {
+    email,
+    callbackURL: "/apps/weekly-sales",
+  });
+  if (reply.status !== 200) {
+    throw new Error(`Asking for a link answered ${String(reply.status)}.`);
+  }
+  const link = started.sent.get(email);
+  return link === undefined ? undefined : new URL(link).pathname + new URL(link).search;
+}
+
+/** Signs a listed person in with an emailed link, and returns their session cookie. */
+export async function signInAs(started: Started, email: string): Promise<string> {
+  const opened = await call(started.port, (await askForLink(started, email)) ?? "");
+  return cookiesOf(opened);
+}
+
+const unexpected = async (): Promise<never> =>
+  Promise.reject(new Error("The test didn't expect this."));
+
+/**
+ * Sign-in that signs nobody in: no ways to, no session, no app, no token, and a handler that does
+ * nothing. A test replaces the parts it reaches, and reaching the tokens fails.
+ */
+export function fakeSignIn(overrides: Partial<SignIn> = {}): SignIn {
+  return {
+    methods: [],
+    handler: async () => Promise.resolve(),
+    emailOf: async () => Promise.resolve(undefined),
+    profileOf: async () => Promise.resolve(undefined),
+    mcpPersonOf: async () => Promise.resolve(undefined),
+    tokenEmailOf: async () => Promise.resolve(undefined),
+    mcpChallenge: "Bearer",
+    tokens: { create: unexpected, list: unexpected, revoke: unexpected, revokeAll: unexpected },
+    invites: undefined,
+    ...overrides,
+  };
+}

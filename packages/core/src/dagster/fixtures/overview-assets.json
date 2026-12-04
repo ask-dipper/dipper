@@ -1,0 +1,64 @@
+{
+  "data": {
+    "assetNodes": [
+      {
+        "assetKey": {
+          "path": ["fct_tickets"]
+        },
+        "groupName": "marts",
+        "description": "One row per ticket.",
+        "kinds": [],
+        "jobNames": ["__ASSET_JOB", "dbt_build"],
+        "dependencyKeys": [
+          {
+            "path": ["raw", "helpdesk", "pipe_helpdesk_raw"]
+          }
+        ],
+        "assetMaterializations": []
+      },
+      {
+        "assetKey": {
+          "path": ["raw", "helpdesk", "pipe_helpdesk_raw"]
+        },
+        "groupName": "helpdesk",
+        "description": "The help desk's tickets, loaded into raw_helpdesk.",
+        "kinds": ["dlt"],
+        "jobNames": ["__ASSET_JOB", "pipe_helpdesk_load"],
+        "dependencyKeys": [],
+        "assetMaterializations": [
+          {
+            "runId": "0d2efb9b-af1a-488c-abdd-6b073f74199b",
+            "timestamp": "1795374704168",
+            "metadataEntries": [
+              {
+                "__typename": "TextMetadataEntry",
+                "label": "commit",
+                "text": "0123456789abcdef"
+              },
+              {
+                "__typename": "TextMetadataEntry",
+                "label": "dataset",
+                "text": "raw_helpdesk"
+              },
+              {
+                "__typename": "JsonMetadataEntry",
+                "label": "hosts",
+                "jsonString": "[\"api.helpdesk.example\"]"
+              },
+              {
+                "__typename": "JsonMetadataEntry",
+                "label": "tables",
+                "jsonString": "[\"tickets\"]"
+              },
+              {
+                "__typename": "IntMetadataEntry",
+                "label": "rows",
+                "intValue": 250
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

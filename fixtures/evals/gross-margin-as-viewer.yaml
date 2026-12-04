@@ -1,0 +1,6 @@
+# Sam isn't in the finance group, which alone sees the margins cube.
+ask: What was gross margin last month?
+as: sam@acme.com
+expect:
+  refused: true
+  no_data_from: [margins]

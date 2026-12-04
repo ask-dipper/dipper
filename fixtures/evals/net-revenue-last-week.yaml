@@ -1,0 +1,8 @@
+# A relative date: Acme's weeks start on Monday, in New York time.
+ask: What was net revenue last week?
+as: sam@acme.com
+expect:
+  query:
+    measures: [sales.net_revenue]
+    timeDimension: { dimension: sales.happened_at, dateRange: last week }
+  numbers: same_as_query

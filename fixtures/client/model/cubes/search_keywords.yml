@@ -1,0 +1,84 @@
+cubes:
+  - name: search_keywords
+    description: Daily Google Ads search keyword performance by match type and campaign.
+    sql_table: lake.marts.fct_google_search_daily
+    meta: { sources: [google_ads], date: report_date }
+    measures:
+      - name: spend
+        title: Keyword spend
+        description: Search spend on the keyword.
+        sql: spend
+        type: sum
+        format: currency
+      - name: clicks
+        title: Search ad clicks
+        description: Paid search clicks.
+        sql: clicks
+        type: sum
+      - name: impressions
+        title: Search ad impressions
+        description: Paid search impressions.
+        sql: impressions
+        type: sum
+      - name: conversions
+        title: Conversions
+        description: Search conversions.
+        sql: conversions
+        type: sum
+      - name: conversion_value
+        title: Conversion value
+        description: Attributed search revenue.
+        sql: conversion_value
+        type: sum
+        format: currency
+      - name: roas
+        title: Keyword ROAS
+        description: Conversion value divided by keyword spend.
+        sql: "{conversion_value} / NULLIF({spend}, 0)"
+        type: number
+        meta: { better: higher }
+      - name: cpc
+        title: Keyword CPC
+        description: Keyword spend divided by clicks.
+        sql: "{spend} / NULLIF({clicks}, 0)"
+        type: number
+        format: currency
+        meta: { better: lower }
+    dimensions:
+      - name: keyword_day_key
+        sql: keyword_day_key
+        type: string
+        primary_key: true
+        public: false
+      - name: keyword_text
+        title: Keyword
+        description: Bidded search keyword phrase.
+        sql: keyword_text
+        type: string
+      - name: match_type
+        title: Match type
+        description: EXACT, PHRASE, or BROAD.
+        sql: match_type
+        type: string
+      - name: campaign_name
+        title: Campaign
+        description: Google Ads search campaign.
+        sql: campaign_name
+        type: string
+      - name: report_date
+        title: Date
+        description: Reporting day in the store's time zone.
+        sql: report_date
+        type: time
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+    joins:
+      - name: calendar
+        sql: CAST(timezone('America/New_York', {CUBE}.report_date::TIMESTAMPTZ) AS DATE) =
+          {calendar}.date_key
+        relationship: many_to_one

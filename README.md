@@ -1,0 +1,155 @@
+# Dipper
+
+Dipper is a BI tool for small brands with no data team: dashboards and a chat agent on the brand's
+own data. A brand's metrics live in a Cube model, its tables in dbt, and everything it publishes
+in its own git repo as YAML and Markdown. [Pipelines](https://github.com/ask-dipper/pipelines)
+loads the raw data and stages it; Dipper builds everything on top and can drive Pipelines' loads,
+schedules, and checks through Dagster.
+
+This page is the map. The rules for changing code are in [AGENTS.md](AGENTS.md), and the design is
+in the spec, [CONCEPT.md](CONCEPT.md).
+
+## How the pieces fit
+
+Every action in Dipper is a **command**, such as `query.run` or `load.start`. There is one list of
+them, in `packages/core`, and every way in runs the same list:
+
+```text
+ web app (packages/ui)   dipper CLI (packages/cli)   chat agent (packages/agent)   Claude/ChatGPT (packages/mcp-server)
+            \                     |                            |                              /
+             +-------------------- commands: packages/core/src/registry.ts ------------------+
+                                   role check, input check, then the command's code
+                                                      |
+   client repo (git)    Cube (metrics)    sandbox (packages/data-core)    Dagster (Pipelines: loads, dbt, checks)
+```
+
+- **Commands** check who is calling and what they sent, then read or write. So a rule added to a
+  command holds on the web, in the CLI, in chat, and over MCP at once.
+- **Changes are drafts first.** Editing an app, a metric, a cube, a dbt model, or a pipe makes a
+  draft; publishing commits it to the client repo.
+- **The client repo** holds `access.yaml` (people and roles), `apps/`, `hubs/`, `model/` (Cube),
+  `transform/` (dbt), and `pipes/`. Acme in [fixtures/client](fixtures/client/context.md) is a
+  complete made-up example.
+
+## Where things live
+
+| Folder                | What it is                                                                            | Guide                                                    |
+| --------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `packages/core`       | Every command and the shared TypeScript: access, drafts, Cube, dbt, Dagster, git      | [AGENTS.md](packages/core/AGENTS.md)                     |
+| `packages/ui`         | The web app: a React and Vite client and the small Node server behind it              | [AGENTS.md](packages/ui/AGENTS.md)                       |
+| `packages/agent`      | The in-app chat agent on Pi Durable: its prompt, tools, and phrases                    | [AGENTS.md](packages/agent/AGENTS.md)                    |
+| `packages/cli`        | The `dipper` command                                                                  | [AGENTS.md](packages/cli/AGENTS.md)                      |
+| `packages/mcp-server` | External MCP, so Claude or ChatGPT can use Dipper                                     | [AGENTS.md](packages/mcp-server/AGENTS.md)               |
+| `packages/data-core`  | Python: the statistics methods and the sandbox code runs in                           | [AGENTS.md](packages/data-core/AGENTS.md)                |
+| `fixtures/`           | Acme, the made-up client every test and the local stack use, and the agent evals      | [AGENTS.md](fixtures/AGENTS.md)                          |
+| `stack/`              | Scripts and Compose files for the local stack and the end-to-end check                | [AGENTS.md](stack/AGENTS.md) |
+| `scripts/`            | Repo checks, evals, the end-to-end check, and helpers such as `client:new`            | [AGENTS.md](scripts/AGENTS.md) |
+| `docs/`               | The guide for people who use Dipper, which the agent reads too, and the conventions   | [AGENTS.md](docs/AGENTS.md) |
+| `concept/`            | The spec, one file per area                                                           | [CONCEPT.md](CONCEPT.md)                                 |
+| `prototypes/`         | Throwaway spikes, outside every check                                                 |                                                          |
+
+## Run it
+
+You need Node 24, the pnpm version in `package.json`, uv, and Docker.
+
+```sh
+pnpm install
+pnpm stack     # load Acme, start Cube, Postgres, and Smokescreen, and build the sandbox image
+pnpm web       # the web app on http://127.0.0.1:5173 (add --chat or a client name/folder)
+pnpm web:chat  # the same, with chat on a real AI model (also takes a client name/folder)
+pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'
+```
+
+For a demo, `pnpm demo` starts Acme with sample runs, loads, and load history on its Data health
+page. Open the failed Shopify products run and choose **Simulate retry**. The result is local to
+that visit and does not start a real load. A stack connected to Dagster shows its own runs instead.
+
+When local chat uses Codex through `DIPPER_PI_AUTH_FILE`, a Developer can turn on **Fast** in the
+chat header. It requests priority service for that conversation until turned off, including after
+reopening the chat. New conversations start with Fast off. Priority may use more of the Codex
+allowance.
+
+Run `pnpm dipper --help` to find a command by task, `pnpm dipper help app` to browse app commands,
+ or `pnpm dipper help app.publish` to see the input for one command. `pnpm dipper help --all`
+lists every workspace command the CLI offers. Exact help shows what the command changes, who can
+run it, and an example when one is available. Add `--as <email>` to help to filter the catalog by
+that person's role and account permissions. An app's own sharing and lock can still prevent a call.
+Run `pnpm dipper feedback-review` to read chat ratings and unanswered questions from the stack's database. It takes `--days`, not `--as`.
+
+For a longer command input, use `--input-file query.json` instead of inline JSON. Use
+`--input-file -` to read JSON piped from another command. In scripts, add `--json` so workspace
+calls write one JSON result even if the arguments, file, or workspace settings are invalid.
+A failure exits with status 1. Warnings still go to stderr.
+
+A command that starts a run, such as `load.start` or `draft.check`, takes `--wait`. The CLI then
+reads the run every 15 seconds until it ends, prints the result with how each run ended under
+`runs`, and exits with status 1 unless every run succeeded. Without `--wait`, it answers at once.
+
+Use `app.edit` with one or more operations to change an app draft. Read back the draft with
+`app.draft.get` before publishing its version with `app.publish`.
+
+`pnpm acme:reset` puts Acme's repo in `~/.dipper/acme/repo` back to the fixture. To run against
+another client, set `DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env`
+([.env.example](.env.example)).
+
+The external MCP view builds as a standalone `packages/ui/dist/view.html`. Both `pnpm web` and
+`pnpm --filter @dipper/ui build` build it before serving. During development, run
+`pnpm --filter @dipper/ui build:mcp` and restart the web server to pick up later changes to the view.
+
+When you set `DIPPER_PUBLIC_URL`, put the web server behind a proxy on the same machine. The
+proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
+to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted
+forwarded address it counts by the connecting socket's IP.
+
+### Worktrunk worktrees
+
+Run `wt switch --create <branch>` to create a worktree. Approve the repo hooks when Worktrunk asks.
+The setup runs `pnpm install --frozen-lockfile` in the background. If setup fails, run
+`wt hook post-start --foreground project:dependencies` from the new worktree to retry and see the
+output. This setup does not copy `.env` files or start the shared stack.
+
+`wt merge` runs `pnpm check` before merging. The normal Git commit hook still runs on commits.
+
+## Check it
+
+Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
+
+| Command           | When                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------ |
+| `pnpm check-fast` | After any change. Formatting, docs, and the quick checks                                   |
+| `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
+| `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
+| `pnpm e2e`        | Runs Dipper and Pipelines together on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
+| `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
+| `pnpm storybook`  | To look at screens without the stack                                                       |
+
+## Read more
+
+- [CONCEPT.md](CONCEPT.md) and [concept/](concept/): the spec. What Dipper does and why.
+- [GLOSSARY.md](GLOSSARY.md): the words the spec, the code, and the UI share.
+- [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md): who it is for, and how it looks.
+- [docs/guide](docs/guide/how-dipper-builds-a-pipeline.md): how a person takes a tool's data to a
+  chart, step by step, with Dipper's commands.
+- [docs/new-client.md](docs/new-client.md): how to set up and smoke test a new client, step by
+  step.
+- [Command conventions](docs/command-conventions.md): how to add a command, and three examples
+  of finding one from a task.
+- [docs/dagster-conventions.md](docs/dagster-conventions.md) and
+  [docs/cube-conventions.md](docs/cube-conventions.md): what a Dagster or a Cube model must do
+  for Dipper to work with it.
+
+## Dipper and Pipelines
+
+Each repo works on its own. Acme needs no Pipelines checkout and no Dagster. A client that loads
+its data with Pipelines points Dipper at that Dagster (`DIPPER_DAGSTER_URL`), and Dipper reads
+Pipelines' `contract.json` for the shape of each source. Running Pipelines by hand is in its own
+[README](https://github.com/ask-dipper/pipelines#readme).
+
+## License
+
+Copyright 2026 Isaac Lyon.
+
+Dipper is source-available under the [Elastic License 2.0](LICENSE) (`Elastic-2.0`). You can read,
+modify, and self-host Dipper for your own business for free. You may not offer Dipper to third
+parties as a hosted or managed service (including agency-hosted client instances) without a
+commercial license from Isaac Lyon.

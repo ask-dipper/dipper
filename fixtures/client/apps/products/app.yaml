@@ -1,0 +1,100 @@
+# A made-up app that shows what a table can add to its rows (concept/apps.md#tables): totals,
+# bars, heatmaps, highlights, and pictures and links.
+id: products
+title: Product performance
+icon: package
+color: honey
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default: { operator: in_last, count: 8, unit: week, completed: true }
+datasets:
+  # The ten best sellers. The table's totals cover every product, not only these ten.
+  top_products:
+    measures: [sales.net_revenue, sales.units, sales.refund_rate, sales.discount_rate]
+    dimensions: [sales.product]
+    timeDimension: { dimension: sales.happened_at, dateRange: $range }
+    # Shipping has no product.
+    filters: [{ member: sales.product, operator: set }]
+    order: [[sales.net_revenue, desc]]
+    limit: 10
+  # The same ten with a picture and a page for each. Acme's catalog has neither, so the SQL makes
+  # the addresses up on a host that doesn't exist: the links lead nowhere, and the pictures stay
+  # blank unless a test answers for them.
+  product_pages:
+    source: derived
+    sql: >-
+      SELECT 'https://acme.example/images/' || slug || '.jpg' AS image,
+      sales_product,
+      'https://acme.example/products/' || slug AS page,
+      sales_net_revenue,
+      sales_units,
+      round(sales_net_revenue / sum(sales_net_revenue) OVER (), 4) AS share
+      FROM (SELECT *, trim(regexp_replace(lower(sales_product), '[^a-z0-9]+', '-', 'g'), '-') AS slug
+      FROM top_products)
+      ORDER BY sales_net_revenue DESC
+  channel_weeks:
+    measures: [sales.net_revenue]
+    dimensions: [sales.sales_channel]
+    timeDimension: { dimension: sales.happened_at, granularity: week, dateRange: $range }
+  # One row a week and one column a channel, so the heatmap can share a scale across the columns.
+  weeks_by_channel:
+    source: derived
+    sql: >-
+      SELECT sales_happened_at_week,
+      sum(sales_net_revenue) FILTER (WHERE sales_sales_channel = 'web') AS web,
+      sum(sales_net_revenue) FILTER (WHERE sales_sales_channel = 'pos') AS pos
+      FROM channel_weeks
+      GROUP BY sales_happened_at_week
+      ORDER BY sales_happened_at_week
+layout:
+  - { id: sellers, type: section, at: { x: 0, y: 0, w: 12, h: 3 }, title: Best sellers }
+  - id: top_products
+    type: table
+    at: { x: 0, y: 3, w: 12, h: 28 }
+    dataset: top_products
+    title: Top 10 products
+    format: { decimals: 0 }
+    formats:
+      sales.refund_rate: { decimals: 1 }
+      sales.discount_rate: { decimals: 1 }
+    totals: true
+    cells:
+      sales.net_revenue: { show: bar }
+      sales.units: { heat: sequential }
+      sales.refund_rate: { heat: diverging, center: 0.05 }
+    highlight:
+      - when: { field: sales.discount_rate, op: gte, value: 0.055 }
+        cell: sales.discount_rate
+        color: warning
+  - { id: pages, type: section, at: { x: 0, y: 31, w: 12, h: 3 }, title: Pictures and links }
+  - id: product_pages
+    type: table
+    at: { x: 0, y: 34, w: 7, h: 36 }
+    dataset: product_pages
+    title: Products with their pictures
+    columns: [image, sales.product, sales.net_revenue, share]
+    labels: { image: Picture, share: Share of revenue }
+    format: { decimals: 0 }
+    formats:
+      share: { style: percent, decimals: 1 }
+    totals: { sales.net_revenue: sum, share: sum }
+    cells:
+      image: { show: image }
+      sales.product: { show: link, href: page }
+      share: { show: bar, max: 1 }
+    highlight:
+      - { when: { field: share, op: gte, value: 0.2 }, color: good }
+  - id: weeks_by_channel
+    type: table
+    at: { x: 7, y: 34, w: 5, h: 36 }
+    dataset: weeks_by_channel
+    title: Net revenue by week and channel
+    labels: { sales.happened_at.week: Week, web: Online store, pos: Point of sale }
+    format: { style: currency, decimals: 0 }
+    totals: { web: average, pos: average }
+    cells:
+      web: { heat: sequential, scale: revenue }
+      pos: { heat: sequential, scale: revenue }

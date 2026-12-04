@@ -1,0 +1,8 @@
+{
+  "data": {
+    "terminateRun": {
+      "__typename": "RunNotFoundError",
+      "message": "Pipeline run nope could not be found."
+    }
+  }
+}

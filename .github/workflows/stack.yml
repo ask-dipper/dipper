@@ -1,0 +1,19 @@
+# Runs the tests that need the local stack (`pnpm test:stack`), which `pnpm check` skips. They
+# need Docker Compose for Cube, Postgres, and Smokescreen. The runner image has Docker
+# without Compose, so this runs only when asked, until the image has it.
+name: stack
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    runs-on: [self-hosted, linux, x64, dipper]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:stack

@@ -1,0 +1,121 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="../busy/mock.css">
+<style>
+  .cols { display: grid; grid-template-columns: 1fr 420px; gap: 20px; align-items: start; }
+  .dlist { margin-top: 16px; border: 1px solid var(--b); border-radius: 12px; }
+  .drow { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 13.5px; border-bottom: 1px solid var(--bf); cursor: pointer; }
+  .drow:last-child { border-bottom: 0; }
+  .drow:first-child { border-radius: 12px 12px 0 0; } .drow:last-child { border-radius: 0 0 12px 12px; }
+  .drow.sel { background: var(--selected); }
+  .drow .k { color: var(--text-3); width: 120px; }
+  .drow b { font-weight: 600; }
+  .drow .chev { width: 14px; height: 14px; color: var(--text-3); margin-left: auto; }
+  .panel { padding: 20px; }
+  .pane { display: none; } .pane.on { display: block; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 10px 12px; font-size: 13.5px; margin-top: 16px; }
+  .kv .k { color: var(--text-3); }
+  .big { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1; }
+  .sunk { background: var(--sunken); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
+  .sunk .k { font-size: 12px; color: var(--text-3); margin-bottom: 2px; }
+  .mini { width: 100%; margin-top: 12px; }
+  .mini th, .mini td { padding: 7px 8px 7px 0; font-size: 13px; }
+  .uses { font-size: 13px; color: var(--text-2); margin-top: 14px; }
+  .actions { display: flex; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--bf); align-items: center; }
+</style></head>
+<body>
+<script src="../icons.js"></script>
+<div class="topbar">
+  <div class="bird"><i></i><b></b><em></em></div>
+  <div class="search"><svg class="svg"><use href="#i-search"/></svg>Ask dipper or search…</div>
+  <div class="navlinks"><span>Home</span><span>Apps</span><span>Conversations</span></div>
+  <div class="avatar">MK</div>
+</div>
+<div class="wrap">
+  <div class="layers">
+    <div class="layer on"><svg class="svg"><use href="#i-box"/></svg>Cubes</div>
+    <div class="layer"><svg class="svg"><use href="#i-layers"/></svg>Models</div>
+    <div class="layer"><svg class="svg"><use href="#i-brush"/></svg>Staging</div>
+    <div class="layer"><svg class="svg"><use href="#i-db"/></svg>Raw tables</div>
+  </div>
+  <div class="cols">
+    <div class="card" style="min-height: 760px">
+      <div class="head">
+        <div class="head-row">
+          <div class="tile"><svg class="svg"><use href="#i-cart"/></svg></div>
+          <div class="name">Orders</div>
+          <svg class="svg t3"><use href="#i-chevd"/></svg>
+          <span class="draft">3 drafts</span>
+          <div class="grow"></div>
+          <span class="cap">Newest 4 of 20,163 rows</span>
+        </div>
+        <div class="desc">One row for each order, on the day it was placed.</div>
+        <div class="dlist">
+          <div class="drow" data-p="dimension"><span class="k">New dimension</span><b>Discount code</b><svg class="svg chev"><use href="#i-chev"/></svg></div>
+          <div class="drow" data-p="segment"><span class="k">New segment</span><b>Gift buyers</b><svg class="svg chev"><use href="#i-chev"/></svg></div>
+          <div class="drow" data-p="access"><span class="k">Who sees it</span><b>Orders</b><svg class="svg chev"><use href="#i-chev"/></svg></div>
+        </div>
+      </div>
+      <table>
+        <thead><tr>
+          <th style="padding-left:20px">Sales channel</th><th>Order date ↓</th><th>Gift</th>
+          <th style="text-align:right">Orders</th><th style="text-align:right; padding-right:20px">Order value</th>
+        </tr></thead>
+        <tbody>
+          <tr><td style="padding-left:20px">web</td><td>Nov 18, 2026, 9:12 AM</td><td>Yes</td><td style="text-align:right">1</td><td style="text-align:right; padding-right:20px">$55.55</td></tr>
+          <tr><td style="padding-left:20px">web</td><td>Nov 18, 2026, 8:47 AM</td><td>No</td><td style="text-align:right">1</td><td style="text-align:right; padding-right:20px">$33.45</td></tr>
+          <tr><td style="padding-left:20px">pos</td><td>Nov 17, 2026, 5:30 PM</td><td>Yes</td><td style="text-align:right">1</td><td style="text-align:right; padding-right:20px">$43.95</td></tr>
+          <tr><td style="padding-left:20px">web</td><td>Nov 17, 2026</td><td>No</td><td style="text-align:right">1</td><td style="text-align:right; padding-right:20px">$120</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card panel">
+      <div class="pane" id="dimension">
+        <div class="head-row"><div class="tile"><svg class="svg"><use href="#i-dim"/></svg></div><div class="name">Discount code</div><span class="draft">Draft</span></div>
+        <div class="t2" style="margin-top: 12px; font-size: 13.5px">The first discount code on the order, if any.</div>
+        <div class="kv">
+          <span class="k">Reads column</span><span>discount_code</span>
+          <span class="k">Who sees it</span><span>Everyone who sees Orders</span>
+        </div>
+        <div class="actions"><span class="cap grow">Drafted by you · 2 hours ago</span><span class="btn">Discard</span><span class="btn ink">Publish</span></div>
+      </div>
+
+      <div class="pane" id="segment">
+        <div class="head-row"><div class="tile"><svg class="svg"><use href="#i-seg"/></svg></div><div class="name">Gift buyers</div><span class="draft">Draft</span></div>
+        <div class="t2" style="margin-top: 12px; font-size: 13.5px">Orders marked as a gift.</div>
+        <div style="margin-top: 18px; display: flex; gap: 40px">
+          <div><div class="big">1,870</div><div class="cap" style="margin-top: 6px">Orders in the segment</div></div>
+          <div><div class="big t3" style="font-weight: 600">20,163</div><div class="cap" style="margin-top: 6px">All orders</div></div>
+        </div>
+        <div class="cap" style="margin-top: 10px">Last 30 days by order date. The segment keeps 9% of orders.</div>
+        <div class="sunk"><div class="k">Keeps orders where</div><div class="mono">is_gift</div></div>
+        <div class="actions"><span class="cap grow">Drafted by Li · yesterday</span><span class="btn">Discard</span><span class="btn ink">Publish</span></div>
+      </div>
+
+      <div class="pane" id="access">
+        <div class="head-row"><div class="tile"><svg class="svg"><use href="#i-lock"/></svg></div><div class="name">Who sees Orders</div><span class="draft">Draft</span></div>
+        <div class="t2" style="margin-top: 12px; font-size: 13.5px">Sales and Finance see Orders. Marketing stops seeing it.</div>
+        <table class="mini">
+          <thead><tr><th>Field</th><th>Now</th><th>After</th></tr></thead>
+          <tbody>
+            <tr><td>Orders</td><td class="t2">Sales, Marketing</td><td>Sales, Finance</td></tr>
+            <tr><td>Order value</td><td class="t2">Sales, Marketing</td><td>Sales, Finance</td></tr>
+            <tr><td>Sales channel</td><td class="t2">Sales, Marketing</td><td>Sales, Finance</td></tr>
+            <tr><td>Order date</td><td class="t2">Sales, Marketing</td><td>Sales, Finance</td></tr>
+          </tbody>
+        </table>
+        <div class="uses"><b style="font-weight:600; color: var(--text)">Marketing stops seeing</b> the app Campaign results and 1 alert.</div>
+        <div class="actions"><span class="cap grow">Changed by Li · 2 days ago</span><span class="btn">Discard</span><span class="btn ink">Publish</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const show = (p) => {
+    document.querySelectorAll(".pane").forEach((e) => e.classList.toggle("on", e.id === p));
+    document.querySelectorAll(".drow").forEach((e) => e.classList.toggle("sel", e.dataset.p === p));
+  };
+  document.querySelectorAll(".drow").forEach((e) => e.addEventListener("click", () => show(e.dataset.p)));
+  show(location.hash.slice(1) || "segment");
+</script>
+</body></html>

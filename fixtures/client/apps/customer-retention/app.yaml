@@ -1,0 +1,92 @@
+id: customer-retention
+title: Customer retention
+icon: users
+color: plum
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default:
+      { operator: in_last, count: 12, unit: month, completed: true, compare: previous_period }
+datasets:
+  blended_totals:
+    measures:
+      - blended_performance.new_customer_orders
+      - blended_performance.repeat_customer_orders
+      - blended_performance.new_customer_share
+    timeDimension: { dimension: blended_performance.day, dateRange: $range }
+    compare: true
+  orders_totals:
+    measures: [orders.count, orders.average_order_value]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    compare: true
+  monthly_orders:
+    measures: [orders.count]
+    dimensions: [orders.customer_type]
+    timeDimension: { dimension: orders.ordered_at, granularity: month, dateRange: $range }
+    order: [[orders.ordered_at, asc]]
+  monthly_aov:
+    measures: [orders.count, orders.average_order_value]
+    timeDimension: { dimension: orders.ordered_at, granularity: month, dateRange: $range }
+    order: [[orders.ordered_at, asc]]
+  cohorts_channel:
+    measures: [customers.count]
+    dimensions: [customers.first_order_channel]
+    order: [[customers.count, desc]]
+  regions:
+    measures: [orders.count, orders.order_value, orders.average_order_value]
+    dimensions: [orders.shipping_region, orders.shipping_country]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    order: [[orders.order_value, desc]]
+    limit: 10
+layout:
+  - id: kpi_new
+    type: kpi
+    at: { x: 0, y: 0, w: 3, h: 8 }
+    dataset: blended_totals
+    field: blended_performance.new_customer_orders
+    sparkline: true
+  - id: kpi_repeat
+    type: kpi
+    at: { x: 3, y: 0, w: 3, h: 8 }
+    dataset: blended_totals
+    field: blended_performance.repeat_customer_orders
+    sparkline: true
+  - id: kpi_new_share
+    type: kpi
+    at: { x: 6, y: 0, w: 3, h: 8 }
+    dataset: blended_totals
+    field: blended_performance.new_customer_share
+    sparkline: true
+  - id: kpi_aov
+    type: kpi
+    at: { x: 9, y: 0, w: 3, h: 8 }
+    dataset: orders_totals
+    field: orders.average_order_value
+    sparkline: true
+  - id: new_vs_repeat
+    type: stacked_bar
+    title: Monthly orders by customer type
+    at: { x: 0, y: 8, w: 7, h: 20 }
+    dataset: monthly_orders
+    x: orders.ordered_at
+    y: [orders.count]
+  - id: aov_trend
+    type: combo
+    title: Monthly orders & average order value
+    at: { x: 7, y: 8, w: 5, h: 20 }
+    dataset: monthly_aov
+    x: orders.ordered_at
+    bars: [orders.count]
+    lines: [orders.average_order_value]
+  - id: channel_cohorts
+    type: table
+    title: Known customers by first channel
+    at: { x: 0, y: 28, w: 4, h: 18 }
+    dataset: cohorts_channel
+  - id: top_regions
+    type: table
+    title: Top shipping regions
+    at: { x: 4, y: 28, w: 8, h: 18 }
+    dataset: regions

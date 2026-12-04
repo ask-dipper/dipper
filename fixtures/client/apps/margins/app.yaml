@@ -1,0 +1,41 @@
+# A made-up app only the finance group sees, since it shows the cost of goods sold.
+id: margins
+title: Margins
+icon: percent
+color: sage
+access: { visibility: restricted, groups: [finance] }
+inputs:
+  range:
+    type: date_range
+    default: { operator: in_current, unit: month }
+datasets:
+  totals:
+    measures: [margins.net_sales_with_cost, margins.cost_of_goods_sold]
+    timeDimension: { dimension: margins.happened_at, granularity: day, dateRange: $range }
+  # Worked out from the totals above, so the definitions of both metrics stay in Cube.
+  margin_by_day:
+    source: derived
+    compare: true
+    sql: >-
+      SELECT margins_happened_at_day,
+      round(margins_net_sales_with_cost - margins_cost_of_goods_sold, 2) AS gross_margin,
+      round(100 * (margins_net_sales_with_cost - margins_cost_of_goods_sold)
+      / nullif(margins_net_sales_with_cost, 0), 1) AS margin_percent
+      FROM totals
+      ORDER BY margins_happened_at_day
+layout:
+  - {
+      id: cogs,
+      type: bar,
+      at: { x: 0, y: 0, w: 12, h: 22 },
+      dataset: totals,
+      x: margins.happened_at,
+      y: [margins.cost_of_goods_sold, margins.net_sales_with_cost],
+    }
+  - {
+      id: margin_by_day,
+      type: table,
+      at: { x: 0, y: 22, w: 12, h: 22 },
+      dataset: margin_by_day,
+      title: Margin by day,
+    }

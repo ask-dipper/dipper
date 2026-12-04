@@ -1,0 +1,67 @@
+# The product catalog as it is now, on the dbt mart dim_products, one row per variant. Sales
+# and margins join it on the variant each line sold, to group by product type, size, and launch.
+# The catalog loads each night, so a product created today has no type or size until then.
+cubes:
+  - name: products
+    description: >-
+      One row per variant in the current Shopify catalog, such as a particular size or color.
+      Deleted products are not included.
+    sql_table: marts.dim_products
+    meta: { sources: [shopify_products] }
+    measures:
+      - name: count
+        title: Products
+        description: Products in the catalog now, each counted once whatever its sizes.
+        sql: shopify_product_id
+        type: count_distinct
+    dimensions:
+      - name: variant_id
+        sql: shopify_variant_id
+        type: string
+        primary_key: true
+        public: false
+      - name: product
+        title: Product
+        description: The product's name as it is now.
+        sql: product_title
+        type: string
+      - name: product_type
+        title: Product type
+        description: The type the store gave the product, such as Apparel. Empty when none.
+        sql: product_type
+        type: string
+        meta: { aliases: [category, product category] }
+      - name: size
+        title: Size
+        description: The variant's size, for products sold in sizes.
+        sql: size
+        type: string
+      - name: sku
+        title: SKU
+        description: The variant's stock keeping unit, if it has one.
+        sql: sku
+        type: string
+      - name: status
+        title: Status
+        description: Whether the product is active, archived, a draft, or unlisted.
+        sql: status
+        type: string
+      - name: launched_at
+        title: Launch date
+        description: >-
+          When the product was published to the online store, or created if it isn't published.
+        sql: launched_at
+        type: time
+        # Cube's own week starts on Monday. Brands whose weeks start on Sunday get this one
+        # (week_start in dipper.config.yaml, concept/datasets.md#dates).
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+        meta:
+          agent_note: >-
+            Group sales by this at year granularity to compare this year's launches with older
+            products.
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }

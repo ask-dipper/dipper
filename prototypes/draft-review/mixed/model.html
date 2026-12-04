@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="../busy/mock.css">
+<style>
+  .version { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 12px;
+    border: 1px solid var(--b); font-size: 13px; color: var(--text); }
+  .icon-col { width: 18px; color: var(--text-3); }
+  td .cell { display: flex; gap: 8px; align-items: center; }
+</style></head>
+<body>
+<script src="../icons.js"></script>
+<div class="topbar">
+  <div class="bird"><i></i><b></b><em></em></div>
+  <div class="search"><svg class="svg"><use href="#i-search"/></svg>Ask dipper or search…</div>
+  <div class="navlinks"><span>Home</span><span>Apps</span><span>Conversations</span></div>
+  <div class="avatar">MK</div>
+</div>
+<div class="wrap">
+  <div class="layers">
+    <div class="layer"><svg class="svg"><use href="#i-box"/></svg>Cubes</div>
+    <div class="layer on"><svg class="svg"><use href="#i-layers"/></svg>Models</div>
+    <div class="layer"><svg class="svg"><use href="#i-brush"/></svg>Staging</div>
+    <div class="layer"><svg class="svg"><use href="#i-db"/></svg>Raw tables</div>
+  </div>
+  <div class="card" style="min-height: 790px; position: relative">
+    <div class="head">
+      <div class="head-row">
+        <div class="tile"><svg class="svg"><use href="#i-layers"/></svg></div>
+        <div class="name">fct_sales</div>
+        <svg class="svg t3"><use href="#i-chevd"/></svg>
+        <span class="draft">Draft</span>
+        <div class="grow"></div>
+
+        <span class="btn">Discard</span>
+        <span class="btn ink">Publish</span>
+      </div>
+      <div class="desc">One row per sale or return line, on the day it happened.</div>
+      <div class="meta">Built from <u>stg_shopify_orders__lines</u>, <u>stg_shopify_costs__sale_costs</u> and <u>3 more</u>
+        &nbsp;&nbsp;&nbsp;<span class="t3">Used by</span> <u>fct_orders</u>, <u>sales cube</u>, <u>margins cube</u></div>
+      <div style="display:flex; align-items:center; gap: 8px; margin-top: 12px; font-size: 13.5px">
+        <svg class="svg" style="color: var(--good); width: 15px; height: 15px"><use href="#i-check"/></svg>
+        Check passed 4 minutes ago. It built, and all 9 tests passed.
+      </div>
+      <div style="display:flex; align-items:center; gap: 12px; margin-top: 14px">
+        <div class="seg"><span class="on">Columns</span><span>SQL</span></div>
+        <span class="cap">Marked against the published version.</span>
+      </div>
+    </div>
+    <table>
+      <thead><tr>
+        <th style="padding-left:20px; width: 210px">Column</th><th style="width:130px">Type</th><th>What it holds</th><th style="width: 300px">What dbt checks</th>
+      </tr></thead>
+      <tbody>
+        <tr><td style="padding-left:20px"><div class="cell"><span class="icon-col">T</span>sale_id</div></td><td class="t2">varchar</td><td>One sale or return line of an order.</td><td class="t2">Unique, never empty</td></tr>
+        <tr><td style="padding-left:20px"><div class="cell"><span class="icon-col">#</span>order_id</div></td><td class="t2">bigint</td><td>The order the line belongs to.</td><td class="t2">Never empty, found in fct_orders.order_id</td></tr>
+        <tr><td style="padding-left:20px"><div class="cell"><span class="icon-col">◷</span>sold_at</div></td><td class="t2">timestamp</td><td>When the line sold or was returned, in UTC.</td><td class="t2">Never empty</td></tr>
+        <tr><td style="padding-left:20px"><div class="cell"><span class="icon-col">T</span>customer_email</div></td><td class="t2">varchar</td><td>The buyer's email, where the order has one.</td><td class="t2">Personal data</td></tr>
+        <tr class="chg"><td style="padding-left:20px"><div class="cell"><span class="icon-col">#</span>net_revenue</div></td><td class="t2">decimal(18,2)</td>
+          <td>Product price times quantity, less the line's discounts and its share of order-level discounts. A return line is negative.<span class="tag">Changed</span>
+            <span class="was">Product price times quantity, less the line's discounts. A return line is negative.</span></td>
+          <td class="t2">Never empty<span class="tag">New test</span></td></tr>
+        <tr class="chg"><td style="padding-left:20px"><div class="cell"><span class="icon-col">T</span>discount_code<span class="tag">New</span></div></td><td class="t2">varchar</td>
+          <td>The first discount code on the order, if any.</td><td class="t2">Not personal data</td></tr>
+        <tr class="gone"><td style="padding-left:20px"><div class="cell"><span class="icon-col">◉</span>is_test<span class="tag gone">Removed</span></div></td><td>boolean</td>
+          <td>Whether the line came from a test order.</td><td>–</td></tr>
+        <tr><td style="padding-left:20px"><div class="cell"><span class="icon-col">◉</span>is_return</div></td><td class="t2">boolean</td><td class="t3">–</td><td class="t3">–</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body></html>

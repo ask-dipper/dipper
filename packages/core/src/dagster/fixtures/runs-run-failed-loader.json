@@ -1,0 +1,91 @@
+{
+  "data": {
+    "runOrError": {
+      "__typename": "Run",
+      "runId": "d0253ce9-c16d-461f-8dbe-7b867522d9f4",
+      "status": "FAILURE",
+      "jobName": "pipe_old_load",
+      "creationTime": 1795373152.010559,
+      "startTime": 1795373156.209115,
+      "endTime": 1795373157.709347,
+      "tags": [
+        {
+          "key": "dagster/code_location",
+          "value": "defs.py"
+        },
+        {
+          "key": "dagster/failure_reason",
+          "value": "STEP_FAILURE"
+        }
+      ],
+      "eventConnection": {
+        "hasMore": false,
+        "cursor": "",
+        "events": [
+          {
+            "__typename": "RunEnqueuedEvent"
+          },
+          {
+            "__typename": "RunStartingEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "RunStartEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "StepWorkerStartingEvent"
+          },
+          {
+            "__typename": "StepWorkerStartedEvent"
+          },
+          {
+            "__typename": "ResourceInitStartedEvent"
+          },
+          {
+            "__typename": "ResourceInitSuccessEvent"
+          },
+          {
+            "__typename": "LogsCapturedEvent"
+          },
+          {
+            "__typename": "ExecutionStepStartEvent"
+          },
+          {
+            "__typename": "ExecutionStepFailureEvent",
+            "stepKey": "old_load",
+            "error": {
+              "message": "dagster._core.definitions.events.Failure: Pipeline execution failed at `step=extract` when processing package with `load_id=1795372732.1388392` with exception:\n\n<class 'dlt.extract.exceptions.ResourceExtractionError'>\nIn processing pipe `pets`: extraction of resource `pets` in `generator` `paginate_resource` caused an exception: 500 Server Error: Internal Server Error for url: https://petstore.example.com/v2/pet/findByStatus?status=available\n",
+              "causes": []
+            },
+            "failureMetadata": {
+              "description": "Pipeline execution failed at `step=extract` when processing package with `load_id=1795372732.1388392` with exception:\n\n<class 'dlt.extract.exceptions.ResourceExtractionError'>\nIn processing pipe `pets`: extraction of resource `pets` in `generator` `paginate_resource` caused an exception: 500 Server Error: Internal Server Error for url: https://petstore.example.com/v2/pet/findByStatus?status=available",
+              "metadataEntries": []
+            }
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "RunFailureEvent",
+            "error": {
+              "message": "dagster._core.definitions.events.Failure: Pipeline execution failed at `step=extract` when processing package with `load_id=1795372732.1388392` with exception:\n\n<class 'dlt.extract.exceptions.ResourceExtractionError'>\nIn processing pipe `pets`: extraction of resource `pets` in `generator` `paginate_resource` caused an exception: 500 Server Error: Internal Server Error for url: https://petstore.example.com/v2/pet/findByStatus?status=available\n",
+              "causes": []
+            }
+          },
+          {
+            "__typename": "EngineEvent"
+          }
+        ]
+      }
+    },
+    "succeeded": {
+      "__typename": "Runs",
+      "results": []
+    }
+  }
+}

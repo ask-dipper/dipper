@@ -1,0 +1,142 @@
+{
+  "trend": {
+    "request": {
+      "method": "trend",
+      "rows": [
+        { "orders.count": 3 },
+        { "orders.count": 3 },
+        { "orders.count": 3 },
+        { "orders.count": 3 },
+        { "orders.count": 3 },
+        { "orders.count": 3 },
+        { "orders.count": 3 },
+        { "orders.count": 3 }
+      ],
+      "value": "orders.count",
+      "value_title": "Orders",
+      "unit": "day",
+      "candidate_seasons": [7, 365]
+    },
+    "response": {
+      "label": "Analysis",
+      "verdict": "Orders showed no clear trend.",
+      "strength": {
+        "label": "Typical change per period",
+        "value": 0,
+        "p_value": null
+      },
+      "confidence": {
+        "label": "No clear trend",
+        "value": null,
+        "p_value": 1
+      },
+      "method": {
+        "name": "Mann-Kendall and Sen's slope",
+        "points": 8,
+        "settings": {
+          "season": 1,
+          "minimum": 8,
+          "slope_unit": "per period"
+        },
+        "notes": []
+      },
+      "warnings": [],
+      "table": {
+        "columns": [
+          { "name": "period", "title": "Period", "type": "number" },
+          { "name": "value", "title": "Value", "type": "number" }
+        ],
+        "rows": [
+          { "period": 0, "value": 3 },
+          { "period": 1, "value": 3 },
+          { "period": 2, "value": 3 },
+          { "period": 3, "value": 3 },
+          { "period": 4, "value": 3 },
+          { "period": 5, "value": 3 },
+          { "period": 6, "value": 3 },
+          { "period": 7, "value": 3 }
+        ],
+        "truncated": false
+      }
+    }
+  },
+  "compare": {
+    "request": {
+      "method": "compare",
+      "rows": [{ "orders.count": 1 }, { "orders.count": 2 }],
+      "baseline": [{ "orders.count": 1 }, { "orders.count": 2 }],
+      "value": "orders.count",
+      "value_title": "Orders",
+      "unit": "day"
+    },
+    "response": {
+      "label": "Analysis",
+      "verdict": "There isn't enough data to answer this yet.",
+      "strength": {
+        "label": "",
+        "value": null,
+        "p_value": null
+      },
+      "confidence": {
+        "label": "Not enough data",
+        "value": null,
+        "p_value": null
+      },
+      "method": {
+        "name": "Bootstrap mean difference and Mann-Whitney U",
+        "points": 2,
+        "settings": {
+          "resamples": 2000,
+          "seed": 32,
+          "interval": 0.95,
+          "baseline_points": 2
+        },
+        "notes": []
+      },
+      "warnings": [],
+      "table": {
+        "columns": [],
+        "rows": [],
+        "truncated": false
+      }
+    }
+  },
+  "drivers": {
+    "request": {
+      "method": "drivers",
+      "rows": [
+        { "customers.first_order_channel": null, "customers.order_count": 2 },
+        { "customers.first_order_channel": "web", "customers.order_count": 4 }
+      ],
+      "traits": ["customers.order_count"],
+      "group": "customers.first_order_channel",
+      "group_value": null
+    },
+    "response": {
+      "label": "Analysis",
+      "verdict": "The group or everyone else is too small to describe: each needs at least 30 customers.",
+      "strength": {
+        "label": "",
+        "value": null,
+        "p_value": null
+      },
+      "confidence": {
+        "label": "Not enough data",
+        "value": null,
+        "p_value": null
+      },
+      "method": {
+        "name": "Rank-biserial effects, Mann-Whitney U, Holm correction",
+        "points": 2,
+        "settings": {},
+        "notes": []
+      },
+      "warnings": ["A link doesn't show that one causes the other."],
+      "table": {
+        "columns": [],
+        "rows": [],
+        "truncated": false
+      }
+    }
+  }
+}

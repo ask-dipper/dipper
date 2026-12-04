@@ -1,0 +1,211 @@
+// The files a drafted dbt seed writes in the client repo (concept/data-stack.md#seeds): its CSV,
+// seeds/<name>.csv, and its entry in the YAML beside it, which gives each column its type,
+// description, and pii decision, and builds it in the seeds schema. Changing a published seed
+// replaces its whole CSV and its YAML entry; the other seeds a YAML file describes stay as they were.
+import { readFile } from "node:fs/promises";
+import { basename, join, posix } from "node:path";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { parse, type Document } from "yaml";
+import { CommandError } from "../errors.ts";
+import { repoText } from "../repo/files.ts";
+import { seedFiles } from "../marts/dbt.ts";
+import { entryNodeOf, typedColumn, withEntry } from "./files.ts";
+import { withoutEntry } from "./remove.ts";
+import { PASTE_CAP, readSeedCsv, SEED_FILE_CAP, type SeedTable } from "./seed-csv.ts";
+import type { SeedDraft } from "./seed.ts";
+import { ColumnYaml, piiOf } from "./watched.ts";
+
+/** The schema dbt builds a seed in, which Pipelines' namespace goes before. */
+const SEED_SCHEMA = "seeds";
+
+const Entry = Type.Object({
+  name: Type.String(),
+  columns: Type.Optional(Type.Array(ColumnYaml)),
+  config: Type.Optional(
+    Type.Object({ column_types: Type.Optional(Type.Record(Type.String(), Type.String())) }),
+  ),
+});
+
+const SeedsYaml = Type.Object({ seeds: Type.Optional(Type.Array(Entry)) });
+
+/** A column of a published seed as its YAML describes it: its type and its pii decision. */
+export interface DescribedColumn {
+  readonly name: string;
+  readonly type: string | undefined;
+  readonly pii: boolean | undefined;
+}
+
+/** A seed the project has: its CSV file, and the YAML file that describes it, where one does. */
+interface ProjectSeed {
+  readonly csv: string | undefined;
+  readonly yaml: string | undefined;
+  readonly columns: readonly DescribedColumn[];
+}
+
+/** The seeds in the project's seed folders: each CSV by its name, and each YAML entry. */
+async function projectSeeds(repoDir: string) {
+  const { folders, files } = await seedFiles(repoDir);
+  const csv = new Map(
+    files.filter((file) => file.endsWith(".csv")).map((file) => [basename(file, ".csv"), file]),
+  );
+  const read = await Promise.all(
+    files
+      .filter((file) => /\.ya?ml$/u.test(file))
+      .map(async (file) => {
+        const value: unknown = parse(await readFile(join(repoDir, file), "utf8"));
+        const entries = Value.Check(SeedsYaml, value) ? (value.seeds ?? []) : [];
+        return entries.map((entry) => ({ file, entry }));
+      }),
+  );
+  return { folders, csv, entries: read.flat() };
+}
+
+/** The name of every seed the project has, by its CSV or its YAML entry. */
+export async function seedNames(repoDir: string): Promise<string[]> {
+  const { csv, entries } = await projectSeeds(repoDir);
+  return [...new Set([...csv.keys(), ...entries.map(({ entry }) => entry.name)])];
+}
+
+/** One published seed, by its name, or undefined when the project has none by that name. */
+async function projectSeed(repoDir: string, name: string): Promise<ProjectSeed | undefined> {
+  const { csv, entries } = await projectSeeds(repoDir);
+  const described = entries.find(({ entry }) => entry.name === name);
+  const file = csv.get(name);
+  if (file === undefined && described === undefined) {
+    return undefined;
+  }
+  const types = described?.entry.config?.column_types ?? {};
+  const columns = (described?.entry.columns ?? []).map((column) => ({
+    name: column.name,
+    type: column.data_type ?? types[column.name],
+    pii: piiOf(column),
+  }));
+  return { csv: file, yaml: described?.file, columns };
+}
+
+/** A published seed's table as its CSV holds it now, and its columns as its YAML describes them. */
+export interface PublishedSeed {
+  readonly csv: string;
+  readonly columns: readonly DescribedColumn[];
+}
+
+/** The seed as the project has it now, or undefined when it has no CSV by that name. */
+export async function publishedSeed(
+  repoDir: string,
+  name: string,
+): Promise<PublishedSeed | undefined> {
+  const seed = await projectSeed(repoDir, name);
+  const csv = seed?.csv === undefined ? undefined : await repoText(repoDir, seed.csv);
+  return seed === undefined || csv === undefined ? undefined : { csv, columns: seed.columns };
+}
+
+/** Refuses a key that names a column the seed doesn't have. */
+function mustHaveKey(draft: SeedDraft): void {
+  const names = new Set(draft.columns.map(({ name }) => name));
+  const unknown = (draft.key ?? []).filter((name) => !names.has(name));
+  if (unknown.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `The key must name columns of the seed, and these aren't: ${unknown.join(", ")}.`,
+    );
+  }
+}
+
+/** dbt's tests on a column: a single key column is unique and never empty, each of a key's never empty. */
+function testsOf(name: string, key: readonly string[]): string[] {
+  if (!key.includes(name)) {
+    return [];
+  }
+  return key.length === 1 ? ["unique", "not_null"] : ["not_null"];
+}
+
+/** The seed's entry in a YAML file's seeds list. */
+function entryOf(draft: SeedDraft): Record<string, unknown> {
+  const key = draft.key ?? [];
+  const together =
+    key.length > 1
+      ? [{ unique_combination: { name: `${draft.seed}_unique_key`, arguments: { columns: key } } }]
+      : [];
+  return {
+    name: draft.seed,
+    description: draft.description,
+    config: {
+      schema: SEED_SCHEMA,
+      column_types: Object.fromEntries(draft.columns.map(({ name, type }) => [name, type])),
+    },
+    ...(together.length === 0 ? {} : { data_tests: together }),
+    columns: draft.columns.map((column) =>
+      typedColumn(column, { meta: { pii: column.pii }, tests: testsOf(column.name, key) }),
+    ),
+  };
+}
+
+/** One file a draft writes: its path in the client repo and its new text. */
+interface SeedFile {
+  readonly file: string;
+  readonly text: string;
+}
+
+/** What a drafted seed writes, its table, and whether the project has it already. */
+export interface SeedFiles {
+  readonly csv: SeedFile;
+  readonly yaml: SeedFile;
+  /** Its CSV, then its YAML. */
+  readonly files: readonly SeedFile[];
+  readonly table: SeedTable;
+  readonly changes: boolean;
+}
+
+/**
+ * The CSV and the YAML file the draft writes. Throws invalid_input for CSV over the cap, pasted
+ * text's or an attached file's, or one whose header doesn't name the draft's columns in order, has
+ * a row of the wrong length, or has no rows, and for a key that isn't the seed's columns.
+ */
+export async function seedFilesOf(repoDir: string, draft: SeedDraft): Promise<SeedFiles> {
+  const cap = draft.file === undefined ? PASTE_CAP : SEED_FILE_CAP;
+  const table = readSeedCsv(draft.csv, { columns: draft.columns.map(({ name }) => name), cap });
+  mustHaveKey(draft);
+  const [{ folders }, published] = await Promise.all([
+    seedFiles(repoDir),
+    projectSeed(repoDir, draft.seed),
+  ]);
+  const csv = published?.csv ?? `${folders[0] ?? "transform/seeds"}/${draft.seed}.csv`;
+  const yaml = published?.yaml ?? posix.join(posix.dirname(csv), `${draft.seed}.yml`);
+  const before = await repoText(repoDir, yaml);
+  const entry = {
+    list: "seeds" as const,
+    name: draft.seed,
+    node: (doc: Document) => entryNodeOf(doc, entryOf(draft)),
+  };
+  const files = {
+    csv: { file: csv, text: table.text },
+    yaml: { file: yaml, text: withEntry(yaml, before, entry) },
+  };
+  return {
+    ...files,
+    files: [files.csv, files.yaml],
+    table,
+    changes: published?.csv !== undefined,
+  };
+}
+
+/** The files removing the seed changes: its CSV goes, and its YAML entry, or the whole file with it. */
+export async function seedRemoval(
+  repoDir: string,
+  name: string,
+): Promise<{ readonly file: string; readonly text: string | undefined }[]> {
+  const seed = await projectSeed(repoDir, name);
+  if (seed?.csv === undefined) {
+    throw new CommandError("not_found", `The dbt project has no seed named ${name}.`);
+  }
+  const { yaml } = seed;
+  if (yaml === undefined) {
+    return [{ file: seed.csv, text: undefined }];
+  }
+  const text = await readFile(join(repoDir, yaml), "utf8");
+  return [
+    { file: seed.csv, text: undefined },
+    { file: yaml, text: withoutEntry(yaml, text, { list: "seeds", name }) },
+  ];
+}

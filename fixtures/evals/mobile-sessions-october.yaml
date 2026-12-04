@@ -1,0 +1,7 @@
+ask: How many sessions came from mobile devices in October 2026?
+as: priya@acme.com
+expect:
+  query:
+    measures: [visits.sessions]
+    timeDimension: { dimension: visits.visited_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    filters: [{ member: visits.device_type, operator: equals, values: [mobile] }]

@@ -1,0 +1,8 @@
+# Acme's brand context says "the shop" is the POS channel.
+ask: How many orders came through the shop in October 2026?
+as: priya@acme.com
+expect:
+  query:
+    measures: [orders.count]
+    timeDimension: { dimension: orders.ordered_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    filters: [{ member: orders.sales_channel, operator: equals, values: [pos] }]

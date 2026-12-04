@@ -1,0 +1,279 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Highlight } from "@dipper/core/browser";
+import { DataTable } from "./data-table.tsx";
+
+// happy-dom lays nothing out, so give the scroller a size for the virtualizer to fill, and each
+// row the height it measures when text may wrap.
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(37);
+});
+
+const channel = {
+  name: "orders.channel",
+  title: "Orders Channel",
+  shortTitle: "Channel",
+  type: "string" as const,
+};
+const revenue = {
+  name: "orders.net_revenue",
+  title: "Orders Net Revenue",
+  shortTitle: "Net Revenue",
+  type: "number" as const,
+  format: "currency",
+};
+
+function resultOf(rows: Record<string, string | number>[]) {
+  return {
+    columns: [channel, revenue],
+    current: { dates: null, rows, truncated: false },
+    comparison: null,
+    note: null,
+  };
+}
+
+const bodyRows = (): HTMLElement[] => screen.getAllByRole("row").slice(1);
+
+/** The element showing this text in a row, not the hidden sizing row's copy of it. */
+function shown(text: string): HTMLElement {
+  const found = screen.getAllByText(text).find((element) => !element.closest("[data-sizer]"));
+  if (found === undefined) {
+    throw new Error(`No row shows ${text}.`);
+  }
+  return found;
+}
+
+describe("DataTable", () => {
+  it("draws only the rows in view of 50,000", () => {
+    const rows = Array.from({ length: 50_000 }, (_, i) => ({
+      [channel.name]: `c${String(i)}`,
+      [revenue.name]: i,
+    }));
+    render(<DataTable result={resultOf(rows)} />);
+    expect(bodyRows().length).toBeLessThan(60);
+    expect(shown("c0")).toBeTruthy();
+  });
+
+  it("labels columns with Cube's short titles, formats numbers, and sorts on a click", () => {
+    const rows = [
+      { [channel.name]: "online", [revenue.name]: 10 },
+      { [channel.name]: "wholesale", [revenue.name]: 1234.5 },
+    ];
+    render(<DataTable result={resultOf(rows)} columns={[revenue.name, channel.name]} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Net Revenue",
+      "Channel",
+    ]);
+    expect(bodyRows()[1]?.textContent).toBe("$1,235wholesale");
+    // Numbers sort largest first, then smallest first.
+    fireEvent.click(screen.getByRole("button", { name: "Net Revenue" }));
+    expect(bodyRows()[0]?.textContent).toBe("$1,235wholesale");
+    expect(screen.getAllByRole("columnheader")[0]?.getAttribute("aria-sort")).toBe("descending");
+    fireEvent.click(screen.getByRole("button", { name: "Net Revenue" }));
+    expect(bodyRows()[0]?.textContent).toBe("$10.00online");
+  });
+
+  it("writes numbers in the formats the component sets, and still sorts by value", () => {
+    const rows = [
+      { [channel.name]: "online", [revenue.name]: 999.6 },
+      { [channel.name]: "wholesale", [revenue.name]: 1_234_500 },
+    ];
+    const formats = { format: { decimals: 0 }, formats: { [revenue.name]: { compact: true } } };
+    render(<DataTable result={resultOf(rows)} formats={formats} />);
+    expect(bodyRows().map((row) => row.textContent)).toEqual(["online$1K", "wholesale$1M"]);
+    fireEvent.click(screen.getByRole("button", { name: "Net Revenue" }));
+    expect(bodyRows()[0]?.textContent).toBe("wholesale$1M");
+  });
+
+  describe("totals", () => {
+    const rows = [
+      { [channel.name]: "online", [revenue.name]: 10 },
+      { [channel.name]: "wholesale", [revenue.name]: 30 },
+    ];
+    const totalsRow = (): HTMLElement | undefined => screen.getAllByRole("row").at(-1);
+
+    it("adds Cube's totals as a last row that sorting leaves in place", () => {
+      const result = { ...resultOf(rows), totals: { [revenue.name]: 45 } };
+      render(<DataTable result={result} totals={true} />);
+      expect(totalsRow()?.textContent).toBe("Total$45.00");
+      expect(totalsRow()?.closest("tfoot")).toBeTruthy();
+      expect(screen.getByTitle("Net Revenue over all rows").textContent).toBe("$45.00");
+      fireEvent.click(screen.getByRole("button", { name: "Net Revenue" }));
+      expect(totalsRow()?.textContent).toBe("Total$45.00");
+    });
+
+    it("says the totals cover all rows when the table has only some", () => {
+      const result = { ...resultOf(rows), totals: { [revenue.name]: 45 } };
+      render(<DataTable result={result} totals={true} partial />);
+      expect(totalsRow()?.textContent).toBe("Total, all rows$45.00");
+    });
+
+    it("works a named column out from the rows, and says it is an average", () => {
+      render(<DataTable result={resultOf(rows)} totals={{ [revenue.name]: "average" }} />);
+      expect(totalsRow()?.textContent).toBe("Totalavg$20.00");
+      // The note is its own quiet label, apart from the number.
+      expect(screen.getByText("avg").className).toContain("text-fg-3");
+    });
+
+    it("has no totals row unless the table sets one", () => {
+      render(<DataTable result={resultOf(rows)} />);
+      expect(document.querySelector("tfoot")).toBeNull();
+    });
+  });
+
+  describe("bars and heatmaps", () => {
+    const rows = [
+      { [channel.name]: "online", [revenue.name]: 10 },
+      { [channel.name]: "wholesale", [revenue.name]: 40 },
+    ];
+    const cellOf = (text: string): HTMLElement | null => shown(text).closest("td");
+
+    it("draws a bar behind the number, as long as the value is large", () => {
+      render(
+        <DataTable
+          result={resultOf(rows)}
+          painted={{ cells: { [revenue.name]: { show: "bar" } } }}
+        />,
+      );
+      const bar = cellOf("$10.00")?.querySelector<HTMLElement>("[data-bar]");
+      expect(bar?.style.width).toBe("25%");
+      expect(cellOf("$40.00")?.querySelector<HTMLElement>("[data-bar]")?.style.width).toBe("100%");
+      expect(cellOf("online")?.querySelector("[data-bar]")).toBeNull();
+    });
+
+    it("colors the rows that meet a highlight's condition", () => {
+      const highlight: Highlight = [
+        { when: { field: revenue.name, op: "gt", value: 20 }, color: "good" },
+      ];
+      render(<DataTable result={resultOf(rows)} painted={{ highlight }} />);
+      expect(cellOf("wholesale")?.dataset["shade"]).toBe("var(--theme-good-bg)");
+      expect(cellOf("online")?.dataset["shade"]).toBeUndefined();
+    });
+
+    it("shades a heatmap's cells by their values, and leaves the totals row plain", () => {
+      const result = { ...resultOf(rows), totals: { [revenue.name]: 50 } };
+      const cells = { [revenue.name]: { heat: "sequential" } } as const;
+      render(<DataTable result={result} painted={{ cells }} totals={true} />);
+      expect(cellOf("$40.00")?.dataset["shade"]).toContain("--chart-1");
+      expect(cellOf("$10.00")?.dataset["shade"]).toBeUndefined();
+      expect(cellOf("$50.00")?.dataset["shade"]).toBeUndefined();
+    });
+  });
+
+  describe("images and links", () => {
+    const image = { name: "products.image_url", title: "Image", type: "string" as const };
+    const page = { name: "products.page_url", title: "Page", type: "string" as const };
+    const rows = [
+      {
+        [channel.name]: "Quilt",
+        [image.name]: "https://cdn.example.com/quilt.jpg",
+        [page.name]: "https://example.com/quilt",
+      },
+      { [channel.name]: "Throw", [image.name]: "javascript:alert(1)", [page.name]: "ftp://x/y" },
+      { [channel.name]: "Pillow", [image.name]: null, [page.name]: null },
+    ];
+    const result = {
+      columns: [image, channel, page],
+      current: { dates: null, rows, truncated: false },
+      comparison: null,
+      note: null,
+    };
+    const painted = {
+      cells: {
+        [image.name]: { show: "image" },
+        [channel.name]: { show: "link", href: page.name },
+      },
+    } as const;
+
+    it("draws an https address as a picture that sends no referring page", () => {
+      render(<DataTable result={result} columns={[image.name, channel.name]} painted={painted} />);
+      const pictures = document.querySelectorAll("img");
+      expect(pictures).toHaveLength(1);
+      expect(pictures[0]?.getAttribute("src")).toBe("https://cdn.example.com/quilt.jpg");
+      expect(pictures[0]?.getAttribute("referrerpolicy")).toBe("no-referrer");
+      // Any other address, and an empty cell, stay blank.
+      expect(bodyRows().map((row) => row.textContent)).toEqual(["Quilt", "Throw", "Pillow"]);
+      expect(bodyRows()[0]?.style.height).toBe("57px");
+    });
+
+    it("leaves the cell blank when the picture fails to load", () => {
+      render(<DataTable result={result} columns={[image.name]} painted={painted} />);
+      const picture = document.querySelector("img");
+      expect(picture).toBeTruthy();
+      fireEvent.error(picture ?? document.body);
+      expect(document.querySelector("img")).toBeNull();
+    });
+
+    it("links a cell's text to the address in its href column, in a new tab", () => {
+      render(<DataTable result={result} columns={[channel.name]} painted={painted} />);
+      const link = screen.getByRole("link", { name: "Quilt" });
+      expect(link.getAttribute("href")).toBe("https://example.com/quilt");
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+      // Only http and https addresses become links.
+      expect(screen.getAllByRole("link")).toHaveLength(1);
+      expect(shown("Throw").closest("a")).toBeNull();
+    });
+  });
+
+  describe("column widths", () => {
+    const sizer = (): string[] =>
+      [...document.querySelectorAll("[data-sizer] td")].map((cell) => cell.textContent);
+
+    it("sizes its columns to the widest value of every row, not of the rows in view", () => {
+      const rows = Array.from({ length: 50_000 }, (_, i) => ({
+        [channel.name]: i === 40_000 ? "the longest channel of all" : `c${String(i)}`,
+        [revenue.name]: i === 30_000 ? 9_876_543.21 : i,
+      }));
+      render(<DataTable result={resultOf(rows)} />);
+      expect(sizer()[0]).toContain("the longest channel of all");
+      expect(sizer()[1]).toBe("$9,876,543");
+      // The sizing row is no row to a reader, and neither row in view holds those values.
+      expect(document.querySelector("[data-sizer]")?.getAttribute("aria-hidden")).toBe("true");
+      expect(bodyRows().some((row) => row.textContent.includes("longest"))).toBe(false);
+    });
+
+    it("keeps the sort arrow's room in every header, so sorting widens none", () => {
+      const rows = [{ [channel.name]: "online", [revenue.name]: 10 }];
+      render(<DataTable result={resultOf(rows)} />);
+      const slots = (): number => document.querySelectorAll("thead button > span.size-3").length;
+      expect(slots()).toBe(2);
+      fireEvent.click(screen.getByRole("button", { name: "Net Revenue" }));
+      expect(slots()).toBe(2);
+      expect(document.querySelectorAll("thead svg")).toHaveLength(1);
+    });
+
+    it("wraps long text at 48 characters, and measures each row's height", () => {
+      const long = "Wholesale partners in the north-east region, including pop-up stores";
+      const rows = [{ [channel.name]: long, [revenue.name]: 10 }];
+      render(<DataTable result={resultOf(rows)} />);
+      expect(shown(long).className).toContain("whitespace-normal");
+      expect(shown(long).className).toContain("max-w-[48ch]");
+      expect(shown(long).getAttribute("title")).toBeNull();
+      expect(shown(long).closest("tr")?.getAttribute("data-index")).toBe("0");
+    });
+
+    it("keeps rows one line tall when no value is long enough to wrap", () => {
+      render(<DataTable result={resultOf([{ [channel.name]: "online", [revenue.name]: 1 }])} />);
+      expect(shown("online").closest("tr")?.getAttribute("data-index")).toBeNull();
+    });
+
+    it("cuts long text with an ellipsis under wrap: false, and gives its full value on hover", () => {
+      const long = "Wholesale partners in the north-east region, including pop-up stores";
+      const rows = [
+        { [channel.name]: long, [revenue.name]: 10 },
+        { [channel.name]: "online", [revenue.name]: 20 },
+      ];
+      const cells = { [channel.name]: { wrap: false } };
+      render(<DataTable result={resultOf(rows)} painted={{ cells }} />);
+      expect(shown(long).className).toContain("truncate");
+      expect(shown(long).getAttribute("title")).toBe(long);
+      expect(shown("online").getAttribute("title")).toBeNull();
+      // Numbers are never cut.
+      expect(shown("$10.00").className).not.toContain("truncate");
+    });
+  });
+});

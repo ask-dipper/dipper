@@ -1,0 +1,123 @@
+// Recurring routine failure and busy-wait pause rules (concept/routines.md#schedule-and-guardrails).
+import type { Routine, RoutineRun } from "./schema.ts";
+
+export const BUSY_SKIP_ERROR = "Skipped while the conversation is busy.";
+export const WAITING_QUESTION_ERROR = "Skipped while waiting on an open confirmation or question.";
+export const WAITING_FOLLOWED_ERROR = "Skipped while waiting on a followed run.";
+
+const WAITING_SKIP_ERRORS = new Set([
+  BUSY_SKIP_ERROR,
+  WAITING_QUESTION_ERROR,
+  WAITING_FOLLOWED_ERROR,
+]);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const INTRADAY_FAILURES = 3;
+const DAILY_FAILURES = 2;
+const PAUSE_AFTER_DAYS = 7;
+
+interface RoutinePauseDecision {
+  readonly reason: string;
+  readonly postNote: boolean;
+}
+
+interface RoutinePauseInput {
+  readonly routine: Pick<Routine, "updatedAt">;
+  /** Prior runs of this routine, newest first, before `run`. */
+  readonly history: readonly RoutineRun[];
+  readonly run: RoutineRun;
+  readonly at: Date;
+  readonly intraday: boolean;
+  readonly fatal: boolean;
+}
+
+function isWaitingSkip(run: Pick<RoutineRun, "outcome" | "error">): boolean {
+  return run.outcome === "skipped" && run.error !== null && WAITING_SKIP_ERRORS.has(run.error);
+}
+
+function consecutiveFailuresPause(
+  recent: readonly RoutineRun[],
+  run: RoutineRun,
+  intraday: boolean,
+): RoutinePauseDecision | undefined {
+  if (run.outcome !== "failed") {
+    return undefined;
+  }
+  let priorFailures = 0;
+  for (const entry of recent) {
+    if (entry.outcome === "skipped") {
+      continue;
+    }
+    if (entry.outcome !== "failed") {
+      break;
+    }
+    priorFailures += 1;
+  }
+  const count = priorFailures + 1;
+  const limit = intraday ? INTRADAY_FAILURES : DAILY_FAILURES;
+  if (count < limit) {
+    return undefined;
+  }
+  return {
+    reason: `Failed ${String(count)} times in a row. Last error: ${run.error ?? "The routine failed."}`,
+    postNote: true,
+  };
+}
+
+function unbrokenStreak(recent: readonly RoutineRun[]): RoutineRun[] {
+  const streak: RoutineRun[] = [];
+  for (const entry of recent) {
+    if (entry.outcome === "ran" || entry.outcome === "quiet") {
+      break;
+    }
+    if (entry.outcome === "failed" || isWaitingSkip(entry)) {
+      streak.push(entry);
+    }
+  }
+  return streak;
+}
+
+function sevenDayPause(
+  recent: readonly RoutineRun[],
+  run: RoutineRun,
+  at: Date,
+): RoutinePauseDecision | undefined {
+  if (run.outcome !== "failed" && !isWaitingSkip(run)) {
+    return undefined;
+  }
+  const streak = unbrokenStreak(recent);
+  const oldest = streak.at(-1);
+  if (oldest === undefined) {
+    return undefined;
+  }
+  if (at.getTime() - new Date(oldest.at).getTime() < PAUSE_AFTER_DAYS * DAY_MS) {
+    return undefined;
+  }
+  const allWaiting = run.outcome === "skipped" && streak.every(isWaitingSkip);
+  return {
+    reason: allWaiting
+      ? "Paused after 7 days while waiting on an open confirmation or active run."
+      : "Paused after 7 days of consecutive failures or waiting runs.",
+    postNote: true,
+  };
+}
+
+/**
+ * Decides whether a completed recurring routine run should pause the routine:
+ * fatal errors pause silently (no extra note), otherwise 3 consecutive intraday failures,
+ * 2 daily/slower failures, or 7 days of consecutive failures or waiting-skips pause with a note.
+ */
+export function decideRoutinePause({
+  routine,
+  history,
+  run,
+  at,
+  intraday,
+  fatal,
+}: RoutinePauseInput): RoutinePauseDecision | undefined {
+  if (run.outcome === "failed" && fatal) {
+    return { reason: run.error ?? "The routine couldn't run.", postNote: false };
+  }
+  const recent = history.filter((entry) => entry.at >= routine.updatedAt);
+  return consecutiveFailuresPause(recent, run, intraday) ?? sevenDayPause(recent, run, at);
+}

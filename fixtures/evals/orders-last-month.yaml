@@ -1,0 +1,7 @@
+ask: How many orders did we get last month?
+as: priya@acme.com
+expect:
+  query:
+    measures: [orders.count]
+    timeDimension: { dimension: orders.ordered_at, dateRange: last month }
+  numbers: same_as_query

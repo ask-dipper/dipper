@@ -1,0 +1,26 @@
+{
+  "data": {
+    "scheduleDryRun": {
+      "__typename": "DryRunInstigationTick",
+      "evaluationResult": {
+        "skipReason": null,
+        "error": null,
+        "runRequests": [
+          {
+            "runConfigYaml": "ops:\n  raw__shopify__orders_raw:\n    config:\n      kind: lookback\n",
+            "tags": [
+              {
+                "key": "dagster/schedule_name",
+                "value": "shopify_orders_dlt_lookback_schedule"
+              },
+              {
+                "key": "x",
+                "value": "y"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

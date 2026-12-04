@@ -1,0 +1,49 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css">
+<style>
+  iframe { border: 0; width: 1440px; height: 900px; position: absolute; inset: 0; }
+  .chg-row { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--b); align-items: baseline; }
+  .chg-row:last-child { border-bottom: 0; }
+  .chg-row .what { flex: 1; font-size: 13.5px; }
+  .chg-row .what small { display: block; color: var(--text-3); font-size: 12.5px; margin-top: 2px; }
+  .reads { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { height: 26px; padding: 0 10px; border-radius: 8px; background: var(--sunken); display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+  .link { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--bs); text-underline-offset: 3px; font-size: 13px; }
+</style></head>
+<body>
+<script src="../icons.js"></script>
+<iframe src="2-model-draft.html"></iframe>
+<div class="scrim"></div>
+<div class="dialog" style="left: 420px; top: 120px; width: 600px">
+  <svg class="svg t3" style="position:absolute; right: 22px; top: 24px"><use href="#i-x"/></svg>
+  <h2>Review the draft of fct_sales</h2>
+  <div class="t2" style="margin-top: 6px; font-size: 13.5px">Models, cubes, and apps keep reading the published model until you publish. Publishing commits the files as you, then rebuilds the models.</div>
+
+  <div class="section-label">Changes</div>
+  <div class="chg-row"><span class="tag" style="margin:0; width: 64px">Added</span>
+    <div class="what">Column discount_code<small>The first discount code on the order, if any. Not personal data.</small></div></div>
+  <div class="chg-row"><span class="tag gone" style="margin:0; width: 64px">Removed</span>
+    <div class="what">Column is_test<small>Nothing reads it.</small></div></div>
+  <div class="chg-row"><span class="tag" style="margin:0; width: 64px">Changed</span>
+    <div class="what">net_revenue now takes off its share of order-level discounts<small>New test: never empty. Its description says so too.</small></div></div>
+  <div class="chg-row" style="padding-bottom: 4px"><span style="width: 64px"></span>
+    <span class="link">See the SQL and YAML changes</span></div>
+
+  <div class="section-label">Check</div>
+  <div class="check ok"><svg class="svg"><use href="#i-check"/></svg><span><b>Passed</b> 4 minutes ago on this version. 48,210 rows, 9 of 9 tests.</span></div>
+
+  <div class="section-label">What reads it</div>
+  <div class="reads">
+    <span class="chip"><svg class="svg" style="width:14px"><use href="#i-layers"/></svg>fct_orders</span>
+    <span class="chip"><svg class="svg" style="width:14px"><use href="#i-box"/></svg>sales cube</span>
+    <span class="chip"><svg class="svg" style="width:14px"><use href="#i-box"/></svg>margins cube</span>
+    <span class="chip">Net revenue and 3 more metrics</span>
+  </div>
+  <div class="cap" style="margin-top: 8px">Net revenue will drop by about 2.1% over the last 30 days, from $412,300 to $403,600.</div>
+
+  <div style="display:flex; justify-content: space-between; margin-top: 24px">
+    <span class="btn line">Discard draft…</span>
+    <span class="btn ink">Publish</span>
+  </div>
+</div>
+</body></html>

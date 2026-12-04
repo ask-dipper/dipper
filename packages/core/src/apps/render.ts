@@ -1,0 +1,140 @@
+// The only module that drives a headless browser (concept/apps.md#headless-rendering). It opens a
+// Dipper page, waits until the page marks itself ready, and captures it. Playwright loads only when
+// a page is captured, since loading it would slow every CLI start.
+import type { errors, Page } from "playwright";
+import { CommandError } from "../errors.ts";
+
+/** How long the web server may take to send the page, before any dataset loads. */
+const OPEN_TIMEOUT_MS = 30_000;
+/** How long a page may take to load its datasets and draw. Cube itself gives up at 2 minutes. */
+const DRAW_TIMEOUT_MS = 150_000;
+/** A laptop screen, the only size Dipper lays apps out for. */
+const VIEWPORT = { width: 1280, height: 800 };
+
+/** The tallest picture the agent's AI model is sent, in pixels. Providers refuse taller ones. */
+const MAX_SCREENSHOT_HEIGHT = 8000;
+
+export interface Capture {
+  /** The page to open, already carrying the person and the input values. */
+  readonly url: string;
+  /**
+   * A PDF or PNG for a person to download, or a JPEG for the agent to look at: one pixel for each
+   * of the page's, so it stays small enough to send to the AI model.
+   */
+  readonly format: "pdf" | "png" | "jpeg";
+  /** A component's id, to capture only that component as a PNG or JPEG. */
+  readonly component?: string | undefined;
+}
+
+/** Opens the page in Chromium and returns the PDF, PNG, or JPEG bytes. */
+export async function capturePage(capture: Capture): Promise<Buffer> {
+  const { chromium, errors } = await import("playwright");
+  const browser = await chromium.launch().catch((error: unknown) => {
+    throw new CommandError(
+      "upstream",
+      "Chromium didn't start. Run pnpm exec playwright install chromium-headless-shell.",
+      { cause: error },
+    );
+  });
+  try {
+    // With reduced motion on, the page draws everything still (DESIGN.md, "Motion"), so a capture
+    // never catches a chart partway through drawing in.
+    const page = await browser.newPage({
+      viewport: VIEWPORT,
+      deviceScaleFactor: 2,
+      reducedMotion: "reduce",
+    });
+    await blockOutsideImages(page, new URL(capture.url).origin);
+    await waitUntilReady(page, capture.url, errors.TimeoutError);
+    return await captured(page, capture);
+  } finally {
+    await browser.close();
+  }
+}
+
+/**
+ * A table can draw an address from the data as a picture (concept/apps.md#images-and-links). This
+ * browser runs inside Dipper's network, so it loads pictures only from Dipper's own server, and
+ * an address in the data can't make it call another host.
+ */
+async function blockOutsideImages(page: Page, origin: string): Promise<void> {
+  await page.route(
+    (url) => url.origin !== origin && url.protocol !== "data:" && url.protocol !== "blob:",
+    async (route) =>
+      route.request().resourceType() === "image" ? route.abort() : route.fallback(),
+  );
+}
+
+async function waitUntilReady(
+  page: Page,
+  url: string,
+  TimeoutError: typeof errors.TimeoutError,
+): Promise<void> {
+  await page.goto(url, { timeout: OPEN_TIMEOUT_MS }).catch((error: unknown) => {
+    throw new CommandError(
+      "upstream",
+      `Can't open ${new URL(url).origin}. Is Dipper's web server running?`,
+      { cause: error },
+    );
+  });
+  await page
+    .waitForSelector("[data-ready]", { state: "attached", timeout: DRAW_TIMEOUT_MS })
+    .catch((error: unknown) => {
+      if (error instanceof TimeoutError) {
+        throw new CommandError(
+          "upstream",
+          `The page didn't finish drawing within ${String(DRAW_TIMEOUT_MS / 1000)} seconds.`,
+          { cause: error },
+        );
+      }
+      throw error;
+    });
+}
+
+/** One page as tall as the app, at screen width, so charts keep the layout they drew. */
+async function pdfOf(page: Page): Promise<Buffer> {
+  await page.emulateMedia({ media: "screen" });
+  const box = await page.locator("body").boundingBox();
+  return page.pdf({
+    width: `${String(VIEWPORT.width)}px`,
+    height: `${String(Math.ceil(box?.height ?? VIEWPORT.height))}px`,
+    printBackground: true,
+  });
+}
+
+/**
+ * The web page names the app in its top bar, outside [data-app], and keeps the title in the app
+ * hidden as [data-export-title]. A PNG of the whole app shows it, since it leaves the top bar out,
+ * and hides the buttons in the filter bar, marked [data-export-hidden].
+ */
+const SHOW_TITLE =
+  "[data-export-title] { display: block !important; } [data-export-hidden] { display: none !important; }";
+
+async function captured(page: Page, { format, component }: Capture): Promise<Buffer> {
+  if (format === "pdf") {
+    return pdfOf(page);
+  }
+  const target = page.locator(
+    component === undefined ? "[data-app]" : `[data-component="${component}"]`,
+  );
+  if (format === "png") {
+    return target.screenshot({
+      animations: "disabled",
+      ...(component === undefined ? { style: SHOW_TITLE } : {}),
+    });
+  }
+  const box = await target.boundingBox();
+  if (box !== null && box.height > MAX_SCREENSHOT_HEIGHT) {
+    throw new CommandError(
+      "invalid_input",
+      `The ${component === undefined ? "app" : "component"} is ${String(Math.ceil(box.height))} pixels tall, more than the ${String(MAX_SCREENSHOT_HEIGHT)} an AI model reads. Capture one component instead.`,
+    );
+  }
+  return target.screenshot({
+    animations: "disabled",
+    type: "jpeg",
+    quality: 80,
+    scale: "css",
+    ...(component === undefined ? { style: SHOW_TITLE } : {}),
+  });
+}

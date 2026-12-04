@@ -1,0 +1,20 @@
+# scripts
+
+Repo tooling run with `node` from the root: the checks, the evals, the end-to-end check, and
+helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
+
+- `checks/` holds the checks behind `pnpm check`. Each `check:*` script in `package.json` is one
+  check, and `pnpm check` runs every script with that prefix. A new check needs a
+  `check:<name>` script and a test beside it. Ask the user before changing a check's rules.
+- `evals/` runs the agent evals in `fixtures/evals/` (`pnpm eval`,
+  [concept/evals.md](../concept/evals.md)). They spend real AI model usage. The user runs them;
+  don't run or suggest them unless the user asks.
+- `e2e/` drives the end-to-end check's two paths through `dipper` commands (`pnpm e2e`,
+  [docs/end-to-end-check.md](../docs/end-to-end-check.md)). `steps.ts` runs a path and stops at
+  its first failed step; `petstore.ts` and `shopify.ts` are the two paths.
+- `client-new.ts` (`pnpm client:new`) makes a new client repo; `acme-repo.ts` makes Acme's copy.
+- `thread/` (`pnpm thread <id>`) prints a chat conversation by its ID, from a stack on this
+  machine or over ssh, reading the stack's Pi Durable SQLite file read-only. The
+  `dipper-thread` skill in `.agents/skills/` tells agents how to use it.
+- Scripts are TypeScript under the same lint, type, and test rules as the packages, and may
+  print, as the CLI may.

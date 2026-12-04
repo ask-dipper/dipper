@@ -1,0 +1,103 @@
+{
+  "data": {
+    "runsOrError": {
+      "__typename": "Runs",
+      "results": [
+        {
+          "runId": "a13f329b-6ea1-4e16-9158-1a490b7bd13e",
+          "status": "FAILURE",
+          "startTime": 1795227759.830091,
+          "endTime": 1795227759.968183,
+          "tags": [
+            {
+              "key": "analytics/startable",
+              "value": "true"
+            },
+            {
+              "key": "dagster/failure_reason",
+              "value": "STEP_FAILURE"
+            },
+            {
+              "key": "dagster/max_retries",
+              "value": "0"
+            },
+            {
+              "key": "dipper/dbt-draft",
+              "value": "fct_returns"
+            },
+            {
+              "key": "dipper/dbt-draft-version",
+              "value": "3"
+            },
+            {
+              "key": "dipper/started-by",
+              "value": "sam@acme.com"
+            },
+            {
+              "key": "dipper/surface",
+              "value": "cli"
+            }
+          ],
+          "eventConnection": {
+            "hasMore": false,
+            "cursor": "",
+            "events": [
+              {
+                "__typename": "RunStartEvent"
+              },
+              {
+                "__typename": "EngineEvent"
+              },
+              {
+                "__typename": "ResourceInitStartedEvent"
+              },
+              {
+                "__typename": "ResourceInitSuccessEvent"
+              },
+              {
+                "__typename": "LogsCapturedEvent"
+              },
+              {
+                "__typename": "ExecutionStepStartEvent"
+              },
+              {
+                "__typename": "ExecutionStepFailureEvent",
+                "failureMetadata": {
+                  "description": "dbt build failed",
+                  "metadataEntries": [
+                    {
+                      "__typename": "TextMetadataEntry",
+                      "label": "commit",
+                      "text": "0123456789abcdef0123456789abcdef01234567"
+                    },
+                    {
+                      "__typename": "TextMetadataEntry",
+                      "label": "namespace",
+                      "text": "local_check_fct_refunds"
+                    },
+                    {
+                      "__typename": "IntMetadataEntry",
+                      "label": "failed",
+                      "intValue": 1
+                    },
+                    {
+                      "__typename": "JsonMetadataEntry",
+                      "label": "nodes",
+                      "jsonString": "[{\"failures\": null, \"node\": \"model.acme.fct_refunds\", \"rows\": 12, \"status\": \"success\"}, {\"failures\": 2, \"message\": \"Got 2 results, configured to fail if != 0; owner sam@acme.com\", \"node\": \"test.acme.unique_fct_refunds_refund_id\", \"rows\": null, \"status\": \"fail\"}]"
+                    }
+                  ]
+                }
+              },
+              {
+                "__typename": "EngineEvent"
+              },
+              {
+                "__typename": "RunFailureEvent"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

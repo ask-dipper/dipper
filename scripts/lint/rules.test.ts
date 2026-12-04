@@ -1,0 +1,113 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+
+const RULES = [
+  "no-swallowed-errors",
+  "no-hand-built-links",
+  "no-git-calls",
+  "no-native-date-inputs",
+  "no-fixed-element-ids",
+];
+
+/** The Dipper rules oxlint reports in this code, as rule(line). */
+async function reported(code: string, file = "code.ts"): Promise<string[]> {
+  const folder = await mkdtemp(join(tmpdir(), "dipper-lint-"));
+  const config = {
+    categories: { correctness: "off" },
+    jsPlugins: [join(import.meta.dirname, "rules.ts")],
+    rules: Object.fromEntries(RULES.map((rule) => [`dipper/${rule}`, "error"])),
+  };
+  await writeFile(join(folder, ".oxlintrc.json"), JSON.stringify(config));
+  await writeFile(join(folder, file), code);
+  let output: string;
+  try {
+    output = execFileSync("oxlint", ["-f", "unix", file], { cwd: folder, encoding: "utf8" });
+  } catch (error) {
+    // oxlint exits with 1 when it reports a problem, and prints the problems all the same.
+    if (!(error instanceof Error && "stdout" in error && typeof error.stdout === "string")) {
+      throw error;
+    }
+    output = error.stdout;
+  }
+  return [...output.matchAll(/^code\.tsx?:(\d+):\d+: .*dipper\(([a-z-]+)\)/gm)].map(
+    ([, line, rule]) => `${rule ?? ""}(${line ?? ""})`,
+  );
+}
+
+test("reports a swallowed error, a hand-built address, and a direct git call", async () => {
+  const code = [
+    "try { run(); } catch {",
+    "  // ignored",
+    "}",
+    "const link = `/apps/${name}`;",
+    'execFile("git", ["status"]);',
+  ].join("\n");
+  expect(await reported(code)).toEqual([
+    "no-swallowed-errors(1)",
+    "no-hand-built-links(4)",
+    "no-git-calls(5)",
+  ]);
+});
+
+test("reports a browser's own date and time pickers", async () => {
+  const code = [
+    'const a = <input type="date" />;',
+    'const b = <Input type="datetime-local" />;',
+    'const c = <Input type={"time"} />;',
+    'const d = <Input type="month" />;',
+    'const e = <Input type="week" />;',
+    'const f = <Input type="number" />;',
+  ].join("\n");
+  expect(await reported(code, "code.tsx")).toEqual([
+    "no-native-date-inputs(1)",
+    "no-native-date-inputs(2)",
+    "no-native-date-inputs(3)",
+    "no-native-date-inputs(4)",
+    "no-native-date-inputs(5)",
+  ]);
+});
+
+test("reports an element id that is written out, and a reference to one", async () => {
+  const code = [
+    'const a = <input id="title" />;',
+    'const b = <textarea id={"notes"} />;',
+    'const c = <Label htmlFor="title">Title</Label>;',
+    'const d = <label htmlFor={"title"}>Title</label>;',
+    'const e = <div aria-labelledby="heading" />;',
+    'const f = <Input aria-describedby="hint" />;',
+  ].join("\n");
+  expect(await reported(code, "code.tsx")).toEqual([
+    "no-fixed-element-ids(1)",
+    "no-fixed-element-ids(2)",
+    "no-fixed-element-ids(3)",
+    "no-fixed-element-ids(4)",
+    "no-fixed-element-ids(5)",
+    "no-fixed-element-ids(6)",
+  ]);
+});
+
+test("accepts an id from useId, a component's own id, and attributes that name no element", async () => {
+  const code = [
+    "const id = useId();",
+    "const a = <input id={id} />;",
+    "const b = <input id={`${id}-title`} />;",
+    "const c = <Label htmlFor={`${id}-title`}>Title</Label>;",
+    'const d = <Chart id="by_week" />;',
+    'const e = <div aria-label="Title" data-id="title" />;',
+  ].join("\n");
+  expect(await reported(code, "code.tsx")).toEqual([]);
+});
+
+test("accepts a handled error, other addresses, and other commands", async () => {
+  const code = [
+    "try { run(); } catch (error) {",
+    "  report(error);",
+    "}",
+    "const link = `/data/${name}`;",
+    'execFile("uv", ["run"]);',
+  ].join("\n");
+  expect(await reported(code)).toEqual([]);
+});

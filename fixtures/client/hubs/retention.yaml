@@ -1,0 +1,11 @@
+id: retention
+title: Retention & Ops
+description: Loop returns retention, repeat buyer cohorts, and SKU inventory health.
+icon: repeat
+color: honey
+apps: [returns-exchanges, customer-retention, inventory-health]
+filters:
+  range:
+    type: date_range
+    label: Date range
+    default: { operator: in_last, count: 12, unit: month, completed: true }

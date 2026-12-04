@@ -1,0 +1,80 @@
+# Agent instructions
+
+Each rule names the checks that enforce it, or is marked as advice. `pnpm check` runs every check.
+
+## Start here
+
+- Success is the user doing a data operation in Dipper themselves, through chat or the app: turning sources on or off, loading history, changing schedules, and building models, cubes, and plugins. Running it yourself for Acme or a client, from the CLI, Dagster, scripts, or their files, doesn't count. When Dipper can't do it yet, build the command, the agent's guidance, and the app's controls, then let the user ask Dipper. Touch a real client only when the user asks. *(advice)*
+- Nothing in the data stack is out of Dipper's reach: an operation that works only outside Dipper is a gap to build, never a standing exception. Guard what can't be undone instead: the developer role, the person's confirmation, and a refusal while something still reads it. *(advice)*
+- The spec is [CONCEPT.md](CONCEPT.md) and [concept/](concept/), in the words of [GLOSSARY.md](GLOSSARY.md).
+  Read the parts your task touches before you change code. Change the spec only when the user
+  agrees the design changed; never rewrite it to match the code. *(advice)*
+- Scope work to one agent session with a tangible, completed outcome. For larger requests,
+  propose splitting the work and do the first finishable piece. *(advice)*
+- [README.md](README.md) maps the repo. Each package and top-level folder has an `AGENTS.md` (its
+  `CLAUDE.md` imports it) saying where things are in it; read it before you change that folder.
+  `prototypes/` holds throwaway spikes outside every check. *(advice)*
+- Use Node 24, pinned pnpm (`package.json`), and uv from the repo root. Node runs TypeScript
+  directly; no build step. *(check: `package.json`, `pyproject.toml`)*
+- `pnpm stack` loads Acme, the made-up client in `fixtures/client`, into `~/.dipper/acme`, copies it once to `repo/` there, its own git repo
+  (`pnpm acme:reset` copies it again), then starts Cube, Postgres for sign-ins, and Smokescreen, the proxy `web.read` reads pages through (`pnpm web:chat` adds chat on a real AI model). `pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'`
+  then runs a command as a person from that repo's `access.yaml`, and changes commit there. Set `DIPPER_CLIENT_DIR` to another
+  client's folder to run all of these against it instead, in place, with settings from its own `.env` (`.env.example`). *(advice)*
+- Source loading and staging belong in [Pipelines](https://github.com/ask-dipper/pipelines), a separate repo that reads nothing of Dipper's. Dipper reads its `contract.json`, and changes the warehouse only by starting a named Pipelines job through Dagster: it says what to do, such as which source to remove, never how, so no SQL or table names. Acme needs no source credentials or Dagster. *(advice)*
+
+## Checks and commits
+
+- The commit hook runs the secret scan and the data-file check, then formats and lint-fixes the staged files. On each push to `main`, CI runs every check and the tests the push can affect. It runs every test each night.
+  Never skip the hook (`--no-verify`, `-n`) or change `core.hooksPath`. *(check: `.githooks/`)*
+- When a check fails, fix the code. Never loosen a rule, raise a limit, or skip a test to make it
+  pass. If a rule seems wrong, ask the user. *(advice)*
+- Ask the user before you edit check configs, these instructions, or the spec. *(advice)*
+- If you changed files, run `pnpm check-fast`, or `pnpm check`, which adds lint, types, and the tests your change can affect. Only CI runs every test. *(advice)*
+- `pnpm fix` formats code and applies safe lint fixes. *(advice)*
+
+## Code
+
+- Type outside data as `unknown` and parse it with a schema. No `any` and no type assertions.
+  *(check: `oxlint.config.ts`, `pyproject.toml`)*
+- Only the config module reads environment variables (`process.env`, `os.environ`).
+  *(check: `oxlint.config.ts`, `pyproject.toml`)*
+- Handle or rethrow every caught error. Put unfinished work in an issue, not a TODO comment. Only
+  the CLI and the server's logger print. *(check: `oxlint.config.ts`, `pyproject.toml`)*
+- Keep functions and files small (complexity 10, 4 parameters, 600-line files). Split code by
+  responsibility instead of raising a limit. *(check: `oxlint.config.ts`, `pyproject.toml`)*
+- Import another package by its name, never by a relative path, and create no import cycles.
+  *(check: `dependency-cruiser.config.js`, `pyproject.toml`)*
+- Browser code imports core only from `@dipper/core/browser`, and nothing it reaches imports a
+  Node built-in module, even for types. *(check: `dependency-cruiser.config.js`)*
+- Code copied from a registry (Bklit, shadcn, Dice UI) goes in `packages/ui/src/vendor/`. Lint
+  skips it; type checks and formatting don't. *(check: `oxlint.config.ts`)*
+- Every switched-off check (`eslint-disable`, `oxlint-disable`, `@ts-expect-error`, `# noqa`, `# type: ignore`,
+  skipped tests) needs a written reason and an allowance in `suppressions.json`, which only the
+  user raises. *(check: `scripts/checks/suppressions.ts`)*
+
+## Tests
+
+- For a change in behavior, write a failing test first, then make it pass. *(advice)*
+- Name TypeScript tests `*.test.ts`, or `*.test.tsx` for a component test that starts with
+  `// @vitest-environment happy-dom`. Put Python tests in `packages/<name>/tests/test_*.py`. A
+  file named like a test that no runner collects fails the check.
+  *(check: `scripts/checks/test-files.ts`)*
+- Tests run offline, in the America/New_York time zone. A missing snapshot fails instead of being written. *(check: `vitest.setup.ts`, `conftest.py`, `pyproject.toml`, `package.json`)*
+- For data stack changes, run relevant offline and synthetic stack tests. Report coverage and gaps to the user. Live `pnpm e2e` is not a Dipper merge requirement;
+  run it only on an approved machine when needed and attach its report ([docs/end-to-end-check.md](docs/end-to-end-check.md)). *(advice)*
+- Name a test that needs the local stack `*.stack.test.ts`. `pnpm check` skips it, and `pnpm test:stack` starts the stack and runs it: run it after
+  changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. No CI job runs it on its own. *(check: `vitest.config.ts`)*
+
+## Secrets, data, and git
+
+- Secret values never pass through an agent. Don't read `.env` files or print secrets; the
+  stack scripts load `.env` themselves, so only the child process sees them. *(advice)*
+- No data files (`.parquet`, `.duckdb`, `.csv`, and similar) or files over 500 KB in commits.
+  Small, made-up test data goes in `fixtures/`. *(check: `scripts/checks/staged-files.ts`)*
+- Uncommitted work exists only on this laptop, and `main` on GitHub is shared history. Git
+  commands that destroy work (`reset --hard`, `clean -f`, `checkout -- .`, force-push) are
+  off limits; ask the user to run them. *(advice)*
+- Pull from and push to `main` on GitHub directly, and never open a pull request. Commit and merge
+  to `main` locally from worktrees, pull, then push. *(advice)*
+- New dependencies use exact versions at least 7 days old, and run no install scripts unless
+  `pnpm-workspace.yaml` allows them. *(check: `pnpm-workspace.yaml`, `pyproject.toml`)*

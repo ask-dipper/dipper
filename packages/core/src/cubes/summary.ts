@@ -1,0 +1,68 @@
+// What publishing a cube's draft adds, in Dipper's own words, for whoever is asked to allow it
+// (concept/commands.md, "The in-app agent asks before a write"). The words come from the draft,
+// never from the AI model, so a description of the cube can't differ from the cube.
+import { summaryOf } from "../drafts/versioned.ts";
+import { planAudience } from "./audience.ts";
+import { planCube } from "./plan.ts";
+import { AUDIENCE_DRAFTS, CUBE_DRAFTS, VIEW_DRAFTS } from "./stored.ts";
+import { planView } from "./view-plan.ts";
+
+const counted = (count: number, one: string): string =>
+  `${String(count)} ${one}${count === 1 ? "" : "s"}`;
+
+/**
+ * The cube the draft would add: its title, mart, description, how many metrics and dimensions it
+ * has, and the groups that would see it.
+ */
+export const cubeDraftSummary = summaryOf(CUBE_DRAFTS, async ({ definition }, context) => {
+  const { title, mart, description, groups, metrics } = definition;
+  const { members, key } = await planCube(context, definition);
+  const dimensions = members.filter(({ kind }) => kind === "dimension").length;
+  const who = groups.includes("everyone") ? "everyone" : groups.join(", ");
+  const everyone = (seen: readonly string[]): boolean =>
+    seen.includes("everyone") || groups.every((group) => seen.includes(group));
+  const narrowed = members.filter(({ visibleTo }) => !everyone(visibleTo)).map(({ name }) => name);
+  const fewer =
+    narrowed.length === 0
+      ? ""
+      : ` ${narrowed.join(", ")} ${narrowed.length === 1 ? "is" : "are"} for fewer groups.`;
+  const keyed = key.tested ? "" : ` Cube counts its key, ${key.column}, first.`;
+  return `Adds the cube "${title}" on the dbt mart ${mart}, for ${who} to query, with ${counted(metrics.length, "metric")} and ${counted(dimensions, "dimension")}. ${description}${fewer}${keyed}`;
+});
+
+/**
+ * What publishing the draft of who sees a cube changes: the groups that see it after, and who
+ * gains it, who loses it, and what uses it, in the draft's own warnings.
+ */
+export const audienceDraftSummary = summaryOf(AUDIENCE_DRAFTS, async (kept, context) => {
+  const { groups, warnings } = await planAudience(context, kept.definition);
+  const told = warnings.map((warning) => ` ${warning}`).join("");
+  return `Shows the cube ${kept.name} to ${groups.join(", ")}, and to no other group.${told}`;
+});
+
+/** What publishing a view's draft adds or changes: its fields, its groups, and what uses it. */
+export const viewDraftSummary = summaryOf(VIEW_DRAFTS, async ({ definition }, context) => {
+  const {
+    title,
+    groups,
+    paths,
+    uses,
+    changes,
+    multi_fact: multiFact,
+  } = await planView(context, definition);
+  const fields = paths.flatMap(({ path, fields: selected }) =>
+    selected.map(({ name: field, alias }) =>
+      alias === undefined ? `${path}.${field}` : `${path}.${field} as ${alias}`,
+    ),
+  );
+  const used = uses.length > 0 ? ` Used by ${uses.join(", ")}.` : "";
+  const calculation = (multiFact?.measures ?? [])
+    .map(({ name, sql }) => ` ${name}: ${sql}.`)
+    .join("");
+  const pathsOf = (each: readonly { path: string }[]) => each.map(({ path }) => path).join(", ");
+  const shared =
+    multiFact === undefined
+      ? ""
+      : ` Facts: ${pathsOf(paths.slice(0, multiFact.facts ?? 2))}. Shared dimensions: ${pathsOf(paths.slice(multiFact.facts ?? 2))}.`;
+  return `${changes ? "Changes" : "Adds"} the Cube view "${title}" for ${groups.join(", ")}: ${fields.join(", ")}.${shared}${calculation}${used}`;
+});

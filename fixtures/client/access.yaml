@@ -1,0 +1,19 @@
+# A made-up client's people and groups (concept/access.md), for tests and local development.
+people:
+  - { email: maya@acme.com, role: editor, admin: true, groups: [finance], scopes: [pii] }
+  - { email: sam@acme.com, role: viewer, groups: [marketing] }
+  - { email: priya@acme.com, role: editor, groups: [marketing] }
+  - { email: dev@acme.com, role: developer, groups: [finance, marketing], scopes: [pii] }
+  # Dipper's own support account (concept/access.md#roles), for looking at Acme as its host does.
+  - email: support@dipper.dev
+    role: developer
+    support: true
+    groups: [finance, marketing]
+    scopes: [pii, lake]
+# A group is a team: an app or a hub is shared with groups.
+groups:
+  finance: Margins and COGS
+  marketing: Ad spend and email
+# A scope is a kind of sensitive data. It decides what a person sees inside what they can open.
+scopes:
+  pii: Customer names and emails

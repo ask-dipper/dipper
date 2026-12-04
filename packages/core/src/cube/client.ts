@@ -1,0 +1,548 @@
+// The only module that calls Cube's API; oxlint.config.ts allows fetch here alone.
+import { createHmac } from "node:crypto";
+import Type, { type Static } from "typebox";
+import { Compile } from "typebox/compile";
+import { Value } from "typebox/value";
+import {
+  Better,
+  Cell,
+  ColumnType,
+  ROW_LIMIT,
+  type Column,
+  type CubeQuery,
+  type Filter,
+  type LoadQuery,
+  type QueryResult,
+} from "./schema.ts";
+import { memberOf, personalMembers, refuseProbes, shown } from "./personal.ts";
+import { CommandError } from "../errors.ts";
+import { refuseMissingGranularities } from "./granularities.ts";
+import { translatedJoinError } from "./join-error.ts";
+import { isTimeout, noReply, within, type Upstream } from "../upstream.ts";
+
+/** The warehouses Cube reads for Dipper's clients (concept/data-stack.md#warehouse). */
+export type Warehouse = "duckdb" | "snowflake";
+
+export interface CubeConnection {
+  /** Cube's REST API, such as http://localhost:4000/cubejs-api/v1. */
+  readonly apiUrl: string;
+  /** Cube's API secret, which signs each request's security context. */
+  readonly secret: string;
+  /**
+   * The draft to query in place of the live model: a folder by this name among the drafts Cube
+   * mounts, whose files Cube lays over the model for this connection alone
+   * (model/cube-draft.ts). Unset, as almost always, Cube answers from the live model.
+   */
+  readonly draft?: string;
+  /** The warehouse Cube reads, whose SQL a member Dipper writes is in. Unset, it is DuckDB. */
+  readonly warehouse?: Warehouse;
+  /**
+   * The member lists this connection has read, by draft and groups, so one request reads each
+   * once. Only a connection made for one request keeps them (contextFor); a lasting one, such as
+   * the Home mirror's, has none, so it never answers from a model Cube has since changed.
+   */
+  readonly metas?: Map<string, Promise<Meta>>;
+}
+
+// What Dipper reads from Cube's /load response. Other fields are ignored.
+const Annotation = Type.Record(
+  Type.String(),
+  Type.Object({
+    title: Type.String(),
+    shortTitle: Type.Optional(Type.String()),
+    type: ColumnType,
+    /** A named format such as currency. Cube also allows custom formats, which Dipper ignores. */
+    format: Type.Optional(Type.Unknown()),
+    granularity: Type.Optional(Type.Unknown()),
+  }),
+);
+const LoadResponse = Type.Object({
+  annotation: Type.Object({
+    measures: Annotation,
+    dimensions: Annotation,
+    timeDimensions: Annotation,
+  }),
+  data: Type.Array(Type.Record(Type.String(), Cell)),
+  /** Every row the query has, whatever its limit and offset, when the query asks with total. */
+  total: Type.Optional(Type.Number()),
+});
+/**
+ * Checks a /load reply, compiled once: a reply is checked a cell at a time, and SQL reads up to a
+ * million rows (concept/datasets.md#row-limits).
+ */
+const loadResponse = Compile(LoadResponse);
+const ErrorResponse = Type.Object({ error: Type.String() });
+
+/** Cube answers a slow query with this and expects the same request again. */
+const CONTINUE_WAIT = "Continue wait";
+const TIMEOUT_MS = 120_000;
+const TOKEN_LIFETIME_S = 60;
+export interface LoadRequest {
+  readonly query: LoadQuery;
+  /** The caller's groups. Cube's access policies read them through contextToGroups. */
+  readonly groups: readonly string[];
+  /** The client's time zone, so days start at the client's midnight. */
+  readonly timezone: string;
+  /** Fires when the caller stops waiting. Dipper then stops asking Cube. */
+  readonly signal?: AbortSignal | undefined;
+  /** Client repo path, used to explain join-path failures in plain words. */
+  readonly repoDir?: string | undefined;
+  /**
+   * Every group in the client's access.yaml, and Dipper's own, which together see the whole
+   * model. Read only when the caller's groups refuse a member, to tell a hidden member from one
+   * that isn't in the model.
+   */
+  readonly modelGroups: () => Promise<readonly string[]>;
+}
+
+/** What /meta says about any member. */
+const Described = {
+  /** The cube's title and the member's, such as "Sales Net revenue". */
+  title: Type.Optional(Type.String()),
+  /** The member's own title, such as "Net revenue". */
+  shortTitle: Type.Optional(Type.String()),
+  description: Type.Optional(Type.String()),
+  /** Such as number, string, or time. */
+  type: Type.Optional(Type.String()),
+  /**
+   * The member's meta in the model, such as its aliases. Admins edit it from the chat, so whoever
+   * reads it parses it, and a typo there can't stop every query.
+   */
+  meta: Type.Optional(Type.Unknown()),
+};
+
+// What Dipper reads from Cube's /meta response: the members the caller's groups can see.
+const MetaResponse = Type.Object({
+  cubes: Type.Array(
+    Type.Object({
+      name: Type.String(),
+      /** The cube's own title, such as Orders, and what its rows are. */
+      title: Type.Optional(Type.String()),
+      description: Type.Optional(Type.String()),
+      /**
+       * The sources a cube reads, which set each result's asOf (concept/data-stack.md#freshness),
+       * and the cube that holds their coverage when it isn't the coverage cube.
+       */
+      meta: Type.Optional(
+        Type.Object({
+          sources: Type.Optional(Type.Array(Type.String())),
+          coverage: Type.Optional(Type.String()),
+          /** The time dimension its metrics are counted by, such as happened_at (concept/metrics.md). */
+          date: Type.Optional(Type.String()),
+          /** A Lucide icon's name. People write it by hand, so cube/wording.ts reads it. */
+          icon: Type.Optional(Type.Unknown()),
+        }),
+      ),
+      measures: Type.Array(
+        Type.Object({ name: Type.String(), aggType: Type.Optional(Type.String()), ...Described }),
+      ),
+      dimensions: Type.Array(
+        Type.Object({
+          name: Type.String(),
+          granularities: Type.Optional(Type.Array(Type.Object({ name: Type.String() }))),
+          ...Described,
+        }),
+      ),
+      segments: Type.Optional(Type.Array(Type.Object({ name: Type.String(), ...Described }))),
+    }),
+  ),
+});
+export type Meta = Static<typeof MetaResponse>;
+
+/** The members a set of groups can see, each with its custom granularities, such as week_sunday. */
+export type Members = ReadonlyMap<string, readonly string[]>;
+
+/**
+ * Columns and rows as Cube sent them, before Dipper knows whether rows were left out, with the
+ * query's total when it asked for one.
+ */
+export type Loaded = Omit<QueryResult, "truncated"> & { readonly total?: number };
+
+/**
+ * Runs a query in Cube with the caller's groups, and returns at most ROW_LIMIT rows. Throws a
+ * CommandError for expected failures.
+ */
+export async function loadQuery(
+  cube: CubeConnection,
+  request: LoadRequest,
+  { total }: { readonly total?: boolean } = {},
+): Promise<QueryResult> {
+  const facts = await checkMembers(cube, request);
+  const counted = total === true ? { total } : {};
+  const { limit } = request.query;
+  if (limit !== undefined && limit <= ROW_LIMIT) {
+    return { ...(await load(cube, request, facts, counted)), truncated: false };
+  }
+  // One row more than the limit says whether Cube left rows out.
+  const loaded = await load(cube, request, facts, { limit: ROW_LIMIT + 1, ...counted });
+  const { rows } = loaded;
+  return { ...loaded, rows: rows.slice(0, ROW_LIMIT), truncated: rows.length > ROW_LIMIT };
+}
+
+/**
+ * Refuses a query that names a member the caller can't see, or that filters or sorts by personal
+ * data the caller can't see. Returns what the model says about the members.
+ */
+export async function checkMembers(cube: CubeConnection, request: LoadRequest): Promise<Facts> {
+  const deadline = Date.now() + TIMEOUT_MS;
+  const meta = await readMeta(cube, request.groups, deadline, request.signal);
+  const visible = visibleMembers(meta);
+  const refused = [...new Set(membersOf(request.query))].filter((member) => !visible.has(member));
+  if (refused.length > 0) {
+    throw await refusalOf(cube, { refused, request, deadline });
+  }
+  refuseMissingGranularities(request.query, visible);
+  const personal = personalMembers(meta, request.groups);
+  refuseProbes(probedMembers(request.query), personal);
+  return { measures: measureFactsOf(meta), personal, meta };
+}
+
+/**
+ * Runs one /load, with a limit and offset that override the query's, if any. With total, Cube
+ * also counts every row the query has.
+ */
+export async function load(
+  cube: CubeConnection,
+  request: LoadRequest,
+  facts: Facts,
+  page: { readonly limit?: number; readonly offset?: number; readonly total?: true } = {},
+): Promise<Loaded> {
+  const deadline = Date.now() + TIMEOUT_MS;
+  const body = { query: { ...request.query, ...page, timezone: request.timezone } };
+  const { groups, signal } = request;
+  try {
+    for (;;) {
+      const reply = await call(cube, { path: "/load", groups, body, signal }, deadline);
+      if (!(Value.Check(ErrorResponse, reply) && reply.error === CONTINUE_WAIT)) {
+        return toResult(reply, request.query, facts);
+      }
+    }
+  } catch (error) {
+    throw await translatedJoinError(error, request, facts.meta);
+  }
+}
+
+/**
+ * Cube refuses a hidden measure or dimension, but it sorts by a hidden member, which reveals its
+ * ranking, and answers a filter on one with no rows. So every member the query names must be in
+ * the caller's own member list. A refused member is restricted only if the whole model has it;
+ * one it lacks, such as a typo or a renamed measure, is an error in the query, so a broken app
+ * isn't passed off as an access rule. Only a refused query pays for the second member list.
+ */
+async function refusalOf(
+  cube: CubeConnection,
+  { refused, request, deadline }: { refused: string[]; request: LoadRequest; deadline: number },
+): Promise<CommandError> {
+  const groups = await request.modelGroups();
+  const model = visibleMembers(await readMeta(cube, groups, deadline, request.signal));
+  const missing = refused.filter((member) => !model.has(member));
+  return missing.length > 0 ? notInModel(missing) : refusal(refused);
+}
+
+/** Lists the members the groups can see, as Cube's access policies decide. */
+export async function loadMembers(
+  cube: CubeConnection,
+  groups: readonly string[],
+): Promise<Members> {
+  return visibleMembers(await loadMeta(cube, groups));
+}
+
+/** Cube's description of the members the groups can see. Stops when the signal fires. */
+export async function loadMeta(
+  cube: CubeConnection,
+  groups: readonly string[],
+  signal?: AbortSignal,
+): Promise<Meta> {
+  return readMeta(cube, groups, Date.now() + TIMEOUT_MS, signal);
+}
+
+/** Checks a /meta reply, compiled once: every query reads the member list first. */
+const metaResponse = Compile(MetaResponse);
+
+/** The member list, from those the connection keeps when it keeps them. A failed read isn't kept. */
+async function readMeta(
+  cube: CubeConnection,
+  groups: readonly string[],
+  deadline: number,
+  signal?: AbortSignal,
+): Promise<Meta> {
+  const { metas } = cube;
+  if (metas === undefined) {
+    return fetchMeta(cube, groups, deadline, signal);
+  }
+  const key = JSON.stringify([cube.draft ?? null, groups]);
+  const kept = metas.get(key);
+  if (kept !== undefined) {
+    return kept;
+  }
+  const reading = fetchMeta(cube, groups, deadline, signal).catch((error: unknown) => {
+    metas.delete(key);
+    throw error;
+  });
+  metas.set(key, reading);
+  return reading;
+}
+
+async function fetchMeta(
+  cube: CubeConnection,
+  groups: readonly string[],
+  deadline: number,
+  signal?: AbortSignal,
+): Promise<Meta> {
+  const meta = await call(cube, { path: "/meta", groups, signal }, deadline);
+  if (!metaResponse.Check(meta)) {
+    throw new CommandError("upstream", "Cube sent a member list Dipper can't read.");
+  }
+  return meta;
+}
+
+function visibleMembers(meta: Meta): Members {
+  return new Map(
+    meta.cubes.flatMap((c) => [
+      ...c.measures.map((member): [string, string[]] => [member.name, []]),
+      ...c.dimensions.map((member): [string, string[]] => [
+        member.name,
+        (member.granularities ?? []).map((granularity) => granularity.name),
+      ]),
+      ...(c.segments ?? []).map((member): [string, string[]] => [member.name, []]),
+    ]),
+  );
+}
+
+/** What the model says about each measure that its columns carry: its aggregation, direction, and sign. */
+type Fact = Pick<Column, "aggType" | "better" | "negative">;
+type MeasureFacts = ReadonlyMap<string, Fact>;
+
+/** What the model says about the members a query may read. */
+export interface Facts {
+  readonly measures: MeasureFacts;
+  /** The members whose values the caller may not see (cube/personal.ts). */
+  readonly personal: ReadonlySet<string>;
+  readonly meta: Meta;
+}
+
+/** A measure's meta that says which way is better. cube/wording.ts reads the rest of it. */
+const Direction = Type.Object({ better: Better });
+
+/** A measure's meta that says the model stores it as a negative amount, such as discounts. */
+const Negative = Type.Object({ negative: Type.Literal(true) });
+
+function measureFactsOf(meta: Meta): MeasureFacts {
+  return new Map(
+    meta.cubes.flatMap((c) =>
+      c.measures.map(({ name, aggType, meta: own }): [string, Fact] => [
+        name,
+        {
+          ...(aggType === undefined ? {} : { aggType }),
+          ...(Value.Check(Direction, own) ? { better: own.better } : {}),
+          ...(Value.Check(Negative, own) ? { negative: true } : {}),
+        },
+      ]),
+    ),
+  );
+}
+
+/** Every member the query names. CubeQuery admits no other field that names one. */
+export function membersOf(query: CubeQuery): string[] {
+  return [
+    ...(query.measures ?? []),
+    ...(query.dimensions ?? []),
+    ...(query.segments ?? []),
+    ...(query.timeDimensions ?? []).map((time) => time.dimension),
+    ...probedMembers(query),
+  ];
+}
+
+/** The members a query filters or sorts by, which can reveal values the result doesn't show. */
+function probedMembers(query: CubeQuery): string[] {
+  return [
+    ...(query.filters ?? []).flatMap(filterMembers),
+    ...(query.order ?? []).map(([member]) => memberOf(member)),
+  ];
+}
+
+function filterMembers(filter: Filter): string[] {
+  if ("or" in filter) {
+    return filter.or.flatMap(filterMembers);
+  }
+  return "and" in filter ? filter.and.flatMap(filterMembers) : [filter.member];
+}
+
+/** The model has the members, but the caller's groups can't query them. */
+function refusal(members: readonly string[]): CommandError {
+  const it = members.length === 1 ? "It is" : "They are";
+  return new CommandError(
+    "restricted",
+    `You can't query ${members.join(", ")}. ${it} hidden from your groups.`,
+  );
+}
+
+function notInModel(members: readonly string[]): CommandError {
+  const isNot = members.length === 1 ? "isn't" : "aren't";
+  return new CommandError("invalid_input", `${members.join(", ")} ${isNot} in the Cube model.`);
+}
+
+interface CallRequest {
+  readonly path: "/meta" | "/load";
+  readonly groups: readonly string[];
+  /** Sent as JSON in a POST. Without a body, the request is a GET. */
+  readonly body?: object;
+  readonly signal?: AbortSignal | undefined;
+}
+
+async function call(
+  cube: CubeConnection,
+  request: CallRequest,
+  deadline: number,
+): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await send(cube, request, deadline).catch(async (error: unknown) => {
+      // A server closes a connection that sat idle, such as between a download's pages while the
+      // browser catches up, and fetch can pick it just as it closes. Reads are safe to ask again.
+      if (isTimeout(error) || request.signal?.aborted === true) {
+        throw error;
+      }
+      return send(cube, request, deadline);
+    });
+  } catch (error) {
+    throw noReply(cubeUpstream(cube), error, request.signal);
+  }
+  const body: unknown = await response.json().catch((error: unknown) => {
+    const status = String(response.status);
+    throw new CommandError("upstream", `Cube sent a reply that isn't JSON (${status}).`, {
+      cause: error,
+    });
+  });
+  if (!response.ok) {
+    throw failureFor(response.status, body);
+  }
+  return body;
+}
+
+async function send(
+  cube: CubeConnection,
+  request: CallRequest,
+  deadline: number,
+): Promise<Response> {
+  return fetch(`${cube.apiUrl}${request.path}`, {
+    method: request.body === undefined ? "GET" : "POST",
+    headers: {
+      authorization: token(cube, request.groups),
+      "content-type": "application/json",
+    },
+    body: request.body === undefined ? null : JSON.stringify(request.body),
+    signal: within(Math.max(deadline - Date.now(), 1), request.signal),
+  });
+}
+
+/** How Cube's failures to answer read. */
+function cubeUpstream(cube: CubeConnection): Upstream {
+  return {
+    name: "Cube",
+    timedOut: "Cube didn't answer within 2 minutes.",
+    unreachable: `Can't reach Cube at ${cube.apiUrl}.`,
+  };
+}
+
+function failureFor(status: number, body: unknown): CommandError {
+  const message = Value.Check(ErrorResponse, body) ? body.error.replace(/^Error: /, "") : "";
+  if (status === 400) {
+    return new CommandError("invalid_input", message);
+  }
+  if (status === 403) {
+    return new CommandError(
+      "upstream",
+      "Cube refused Dipper's token. Check that DIPPER_CUBE_SECRET matches the stack's Cube secret and that this machine's clock is right.",
+    );
+  }
+  const failed = new CommandError("upstream", `Cube failed (${String(status)}): ${message}`);
+  FAILED_QUERIES.add(failed);
+  return failed;
+}
+
+/** The errors of queries Cube answered and couldn't run, such as one of a table that isn't there. */
+const FAILED_QUERIES = new WeakSet<object>();
+
+/**
+ * True when Cube answered and said it couldn't run the query: its SQL failed in the warehouse.
+ * False when Cube gave no answer, refused the token, or the caller stopped waiting.
+ */
+export function cubeCouldNotRun(error: unknown): boolean {
+  return typeof error === "object" && error !== null && FAILED_QUERIES.has(error);
+}
+
+function toResult(body: unknown, query: CubeQuery, facts: Facts): Loaded {
+  if (!loadResponse.Check(body)) {
+    throw new CommandError("upstream", "Cube sent a reply Dipper can't read.");
+  }
+  const { measures, dimensions, timeDimensions } = body.annotation;
+  // Cube also returns each time dimension without its granularity, as a copy. Skip the copy.
+  const timeColumns = Object.entries(timeDimensions).filter(([, a]) => a.granularity !== undefined);
+  const columns = [
+    ...inQueryOrder(dimensions, query.dimensions),
+    ...timeColumns,
+    ...inQueryOrder(measures, query.measures),
+  ].map(([name, annotation]) => toColumn(name, annotation, facts.measures.get(name)));
+  const rows = body.data.map((row) =>
+    Object.fromEntries(
+      columns.map(({ name, type }) => [
+        name,
+        shown(typed(row[name] ?? null, type), name, facts.personal),
+      ]),
+    ),
+  );
+  return body.total === undefined ? { columns, rows } : { columns, rows, total: body.total };
+}
+
+function toColumn(
+  name: string,
+  annotation: Static<typeof Annotation>[string],
+  facts: Fact = {},
+): Column {
+  const { title, shortTitle, type, format } = annotation;
+  return {
+    name,
+    title,
+    ...(shortTitle === undefined ? {} : { shortTitle }),
+    type,
+    ...(typeof format === "string" ? { format } : {}),
+    ...facts,
+  };
+}
+
+/** Cube's annotation order varies between runs, so columns follow the query's order instead. */
+function inQueryOrder<T>(
+  annotation: Readonly<Record<string, T>>,
+  names: readonly string[] = [],
+): [string, T][] {
+  const rank = (name: string) => {
+    const index = names.indexOf(name);
+    return index === -1 ? names.length : index;
+  };
+  return Object.entries(annotation).toSorted(([a], [b]) => rank(a) - rank(b));
+}
+
+/**
+ * Cube sends numbers as strings, and a missing one as null. Dipper's results hold JavaScript
+ * numbers, so a value with more than about 15 significant digits loses its last ones here.
+ * A blank or infinite string is refused: Number() would read a blank as 0.
+ */
+function typed(value: Static<typeof Cell>, type: Static<typeof ColumnType>): Static<typeof Cell> {
+  if (type !== "number" || typeof value !== "string") {
+    return value;
+  }
+  const number = Number(value);
+  if (value.trim() === "" || !Number.isFinite(number)) {
+    throw new CommandError("upstream", `Cube sent "${value}" for a number column.`);
+  }
+  return number;
+}
+
+/** A short-lived HS256 JWT. Cube verifies it with its API secret and reads the groups. */
+function token({ secret, draft }: CubeConnection, groups: readonly string[]): string {
+  const now = Math.floor(Date.now() / 1000);
+  const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const unsigned = `${part({ alg: "HS256", typ: "JWT" })}.${part({ groups, ...(draft === undefined ? {} : { draft }), iat: now, exp: now + TOKEN_LIFETIME_S })}`;
+  return `${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
+}

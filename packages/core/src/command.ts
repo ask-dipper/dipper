@@ -1,0 +1,324 @@
+// One definition per action (concept/commands.md). Surfaces run commands only through here, so
+// the role check and input check apply on every surface.
+import type { ChartResult } from "./apps/answer.ts";
+import type { AttachedFiles } from "./chat/attached-files.ts";
+import type { Static, TSchema } from "typebox";
+import { Value } from "typebox/value";
+import { hasRole, type Person, type Role } from "./access/access.ts";
+import type { CubeConnection } from "./cube/client.ts";
+import type { DagsterPorts } from "./dagster/client.ts";
+import type { Weekday } from "./dates/calendar.ts";
+import type { DraftStores } from "./drafts/stores.ts";
+import type { DraftStore } from "./drafts/store.ts";
+import type { IssueFiler } from "./feedback/issue-filer.ts";
+import type { SourceSetup } from "./sources/library.ts";
+import type { WarehouseFacts } from "./warehouse/settings.ts";
+import { CommandError, type ErrorCode } from "./errors.ts";
+import { describeErrors, describeKeys } from "./schema/describe.ts";
+import type { Quiet } from "./schedule/cron.ts";
+import type { Invites } from "./access/invites.ts";
+import type { TokenStore } from "./access/tokens.ts";
+import type { Capture } from "./apps/render.ts";
+import type { CommandStores } from "./db/types.ts";
+import type { RoutineRunner } from "./routines/runner.ts";
+import type { Sandbox } from "./sandbox/sandbox.ts";
+import type { WebReader } from "./web/reader.ts";
+
+/** Read commands are safe to replay. Write and external commands never replay. */
+type Effects = "read" | "write" | "external";
+
+/**
+ * Where a call comes from (concept/measurement.md#usage-events). On the web, also how Dipper knows
+ * who is calling: someone signed in has a session, a script sends a personal token, and a
+ * developer on this machine may use the picker. The rules for each surface are in surface.ts.
+ */
+export type Surface =
+  | { readonly name: "cli" }
+  | {
+      readonly name: "mcp";
+      /**
+       * What the caller may do: an app whose sign-in grants `write`, or the picker on this machine,
+       * changes things; a personal token and any other sign-in only read. Unset means read.
+       */
+      readonly scope?: "read" | "write";
+    }
+  | { readonly name: "web"; readonly via: "picker" | "session" | "token" }
+  /** Dipper's in-app agent, running a command for the person in a conversation. */
+  | { readonly name: "chat" }
+  /** A script in a code run, calling a command as the person who asked (concept/sandbox.md). */
+  | { readonly name: "sandbox" };
+
+/** A client's monthly AI model amounts in US dollars (concept/models-and-usage.md#caps). */
+export interface Caps {
+  /** Use above it keeps working and is overage. */
+  readonly fairUseUsd: number;
+  /** At it, new agent runs stop until the next month. */
+  readonly ceilingUsd: number;
+}
+
+/** Who is calling, and what the command can reach. */
+export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
+  readonly person: Person;
+  readonly surface: Surface;
+  readonly cube: CubeConnection;
+  /**
+   * The folder Dipper writes Cube drafts to, which the stack's Cube mounts (model/cube-draft.ts).
+   * Unset where there is nowhere to keep them, and draft.publish says so.
+   */
+  readonly cubeDrafts?: string;
+  /** The reporting time zone, from client.yaml on Pipelines or dipper.config.yaml standalone. */
+  readonly timezone: string;
+  /** The first day of the client's weeks, from dipper.config.yaml. */
+  readonly weekStart: Weekday;
+  /** The metrics on Home until a person chooses their own, from dipper.config.yaml. */
+  readonly homeMetrics?: readonly string[];
+  /** The client repo, which holds apps/<id>/app.yaml. */
+  readonly repoDir: string;
+  /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
+  readonly webUrl?: string;
+  /** Where people open Dipper's pages, for links such as view.open's. Unset where it isn't known. */
+  readonly pagesUrl?: string | undefined;
+  /** The current instant. Tests pass a fixed one. */
+  readonly now: () => Date;
+  /**
+   * Personal API tokens, which sign-in keeps. Unset where nobody signs in, as in the CLI. Only
+   * someone signed in to the web app reaches them, whatever the surface passes.
+   */
+  readonly tokens?: TokenStore | undefined;
+  /**
+   * Invite emails, and who has signed in, which sign-in keeps. Unset where Dipper sends no email
+   * or nobody signs in, as in the CLI.
+   */
+  readonly invites?: Invites | undefined;
+  /** The workspace's quiet period for alerts, from dipper.config.yaml. Unset, there is none. */
+  readonly alertSettings?: { readonly quiet: Quiet | undefined };
+  /** The client's monthly AI model amounts, from dipper.config.yaml. Unset, nothing is capped. */
+  readonly caps?: Caps | undefined;
+  /**
+   * The apps' shared drafts (concept/edit-lifecycle.md#app-drafts). Unset where there is
+   * nowhere to keep them, and then the draft commands say so.
+   */
+  readonly drafts?: DraftStore;
+  /** Versioned drafts, shared by the people who may edit each kind. */
+  readonly draftStores?: DraftStores;
+  /**
+   * Fires when the caller stops waiting, such as a browser that gives up on a download. Commands
+   * then stop asking Cube. Unset where the caller always waits, as in the CLI.
+   */
+  readonly signal?: AbortSignal;
+  /** Captures Dipper's pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
+  readonly capture?: (capture: Capture) => Promise<Buffer>;
+  /**
+   * Starts code runs for code.run and the stats.* commands. Unset where there is no sandbox, and
+   * they say so.
+   */
+  readonly sandbox?: Sandbox | undefined;
+  /** Reads web pages for web.read. Unset where nothing reads the web, and web.read says so. */
+  readonly web?: WebReader | undefined;
+  /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */
+  readonly issues?: IssueFiler;
+  /** Pipelines' library and settings folder for source.*. Unset where they aren't set up. */
+  readonly sources?: SourceSetup | undefined;
+  /**
+   * The warehouse by kind and name, for warehouse.get, never anything that signs in to it. Unset,
+   * it is DuckDB.
+   */
+  readonly warehouse?: WarehouseFacts | undefined;
+  /**
+   * Pipelines' CHANGELOG.md, for toolkit.get. Unset, toolkit.get gives the pinned version alone.
+   */
+  readonly toolkitNotes?: string | undefined;
+  /** The chat conversation a call came from. Unset for a call from anywhere else. */
+  readonly origin?: { readonly conversation: string };
+  /** Reads a saved table by name, only from the conversation this call came from. */
+  readonly chartResult?: (ref: string) => Promise<ChartResult | undefined>;
+  /**
+   * The CSV files people attached to chat messages, which dbt.seed.draft reads by ID. Unset where
+   * there is nowhere to keep them, and a message can't hold files.
+   */
+  readonly attachedFiles?: AttachedFiles;
+  /** Runs scheduled prompts and skills in chat conversations (concept/routines.md). */
+  readonly routineRunner?: RoutineRunner | undefined;
+}
+
+/**
+ * What every surface gets back. `asOf` is the time up to which a data result is known to be
+ * complete; null means unknown, and commands that return no data leave it out.
+ */
+export type Envelope =
+  | { readonly ok: true; readonly result: unknown; readonly asOf?: string | null }
+  | { readonly ok: false; readonly error: { readonly code: ErrorCode; readonly message: string } };
+
+/** What a command's run function returns. */
+interface Outcome<T> {
+  readonly result: T;
+  readonly asOf?: string | null;
+}
+
+interface CommandSpec<I extends TSchema, O extends TSchema> {
+  readonly name: string;
+  readonly description: string;
+  /** A single sentence about the result, used when browsing commands. */
+  readonly summary?: string;
+  /** An illustrative input to show in exact command help. */
+  readonly example?: Static<I>;
+  /**
+   * When the in-app agent should reach for the command, in a sentence or two. Its prompt has this
+   * line for each typed tool, and command.describe gives it for every command
+   * (concept/agent-runtime.md#how-the-agent-sees-commands).
+   */
+  readonly guidance?: string;
+  readonly input: I;
+  /**
+   * What the in-app agent's typed tool declares in place of input, where input spells the same
+   * shape out many times. It must take everything input takes: the command still checks its input
+   * against input (concept/agent-runtime.md#how-the-agent-sees-commands).
+   */
+  readonly toolInput?: TSchema;
+  readonly output: O;
+  readonly effects: Effects;
+  /** The lowest role that may run the command. */
+  readonly role: Role;
+  /** False for a command the external MCP leaves out (concept/external-mcp.md). */
+  readonly mcp?: false;
+  /** False for a command the in-app agent leaves out, such as token.create (concept/commands.md). */
+  readonly agent?: false;
+  /** True for a command only the in-app agent runs, such as code.run (concept/sandbox.md). */
+  readonly chatOnly?: true;
+  /** True for commands that discovery should offer only in a signed-in web session. */
+  readonly webSession?: true;
+  /** True for a command only a support account may run. */
+  readonly support?: true;
+  /** True for a command only an admin may run. */
+  readonly admin?: true;
+  /** True for a command a support account may run whatever its role (concept/access.md#roles). */
+  readonly orSupport?: true;
+  /** True for a command an admin may run whatever their role (concept/access.md#roles). */
+  readonly orAdmin?: true;
+  /**
+   * True for a write that changes only a draft, of an app, a hub, or a new metric, which the
+   * person reviews before publishing, so the in-app agent runs it without asking (concept/agent-runtime.md, "Writes go
+   * to drafts").
+   */
+  readonly draft?: true;
+  /**
+   * True for a write the in-app agent runs without asking, since nothing it does would ask, such as
+   * code.run, whose runs only read (concept/sandbox.md).
+   */
+  readonly unasked?: true;
+  /**
+   * "run" for a command whose result is a run it started in Dagster, such as load.start, which
+   * the chat follows and the CLI's --wait waits on (concept/commands.md, followed.ts).
+   */
+  readonly starts?: "run";
+  readonly run: (input: Static<I>, context: Context) => Promise<Outcome<Static<O>>>;
+}
+
+/** A defined command. Its input is checked against the schema before it runs. */
+export interface Command extends Omit<CommandSpec<TSchema, TSchema>, "run"> {
+  readonly execute: (input: unknown, context: Context) => Promise<Envelope>;
+}
+
+export type Failure = Extract<Envelope, { ok: false }>;
+
+export function failure(code: ErrorCode, message: string): Failure {
+  return { ok: false, error: { code, message } };
+}
+
+/** What decides who may run a command. */
+type Gate = Pick<Command, "role" | "support" | "admin" | "orSupport" | "orAdmin">;
+
+/**
+ * Whether the person's role is high enough, or they are a support account or an admin and the
+ * command lets those in.
+ */
+function hasRoleFor(person: Person, command: Gate): boolean {
+  return (
+    hasRole(person, command.role) ||
+    (command.orSupport === true && person.support) ||
+    (command.orAdmin === true && person.admin)
+  );
+}
+
+/**
+ * Whether the person meets the command's role and any required account flags.
+ */
+export function mayRun(person: Person, command: Gate): boolean {
+  return (
+    hasRoleFor(person, command) &&
+    (command.support !== true || person.support) &&
+    (command.admin !== true || person.admin)
+  );
+}
+
+/** What the checks read of a command. */
+type Checks<I extends TSchema> = Pick<CommandSpec<I, TSchema>, "name" | keyof Gate | "input">;
+
+/**
+ * The checks every command runs first: the caller's role and required account flags, then the
+ * input.
+ */
+function checkCall<I extends TSchema>(
+  spec: Checks<I>,
+  input: unknown,
+  context: Context,
+): { readonly ok: true; readonly input: Static<I> } | Failure {
+  if (!hasRoleFor(context.person, spec)) {
+    const admin = spec.orAdmin === true ? ", an admin" : "";
+    const who = spec.orSupport === true ? ", or Dipper's support account" : "";
+    return failure(
+      "forbidden",
+      `${spec.name} needs the ${spec.role} role or higher${admin}${who}.`,
+    );
+  }
+  if (!mayRun(context.person, spec)) {
+    const who =
+      spec.admin === true && !context.person.admin ? "admins only" : "Dipper's support account";
+    return failure("forbidden", `${spec.name} is for ${who}.`);
+  }
+  if (!Value.Check(spec.input, input)) {
+    // The schema's own words can name a wrong key without naming the right one, so the keys follow.
+    const keys = describeKeys(spec.input, input);
+    const takes = keys === undefined ? "" : `. ${spec.name}'s input takes ${keys}.`;
+    return failure("invalid_input", `${describeErrors(spec.input, input)}${takes}`);
+  }
+  return { ok: true, input };
+}
+
+/**
+ * Checks the call, then runs it with the checked input. A CommandError thrown on the way is the
+ * failure it names. defineCommand runs every command this way, and so does a surface that sends
+ * a command's answer in pieces.
+ */
+export async function checkedCall<I extends TSchema, T>(
+  spec: Checks<I>,
+  call: { readonly input: unknown; readonly context: Context },
+  run: (input: Static<I>) => Promise<T>,
+): Promise<T | Failure> {
+  const checked = checkCall(spec, call.input, call.context);
+  if (!checked.ok) {
+    return checked;
+  }
+  try {
+    return await run(checked.input);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return failure(error.code, error.message);
+    }
+    throw error;
+  }
+}
+
+export function defineCommand<const I extends TSchema, const O extends TSchema>(
+  spec: CommandSpec<I, O>,
+): Command {
+  const { run, ...info } = spec;
+  return {
+    ...info,
+    execute: async (raw, context) =>
+      checkedCall(spec, { input: raw, context }, async (input) => {
+        const { result, asOf } = await run(input, context);
+        return asOf === undefined ? { ok: true, result } : { ok: true, result, asOf };
+      }),
+  };
+}

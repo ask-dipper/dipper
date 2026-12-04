@@ -1,0 +1,37 @@
+# The scratch client's own models: staging for its pipes, and marts on that and on the Pipelines
+# toolkit's staging models.
+name: e2e_client
+version: "0.1.0"
+config-version: 2
+# Toolkit-owned targets: the transformations image provides profiles.yml.
+profile: analytics
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  e2e_client:
+    +meta:
+      owner: Dipper end-to-end check
+    # The models on a pipe's raw tables. Pipelines stages only its own library's sources.
+    staging:
+      +schema: staging
+      +materialized: view
+      +meta:
+        schema_description: >
+          Internal views, one per source entity: renamed, cast and lightly normalized raw data.
+          Not a consumer interface.
+    marts:
+      +schema: marts
+      +materialized: table
+      +access: public
+      +contract:
+        enforced: true
+      +meta:
+        schema_description: >
+          Tables that Dipper's Cube model reads.
+
+data_tests:
+  e2e_client:
+    +severity: error

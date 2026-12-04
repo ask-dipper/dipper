@@ -1,0 +1,108 @@
+// How a schedule's last run went, in the Loads table: an icon and a word unless it succeeded, and
+// when it ended or started. A failed run says why, from run.get, when the person points at it or
+// moves to it.
+import type { LoadList } from "@dipper/core/browser";
+import {
+  CircleCheckIcon,
+  CircleSlashIcon,
+  CircleXIcon,
+  ClockIcon,
+  LoaderCircleIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { cn } from "../../../vendor/shadcn/utils.ts";
+import { TagCard } from "../../components/metric-card.tsx";
+import { inFlight } from "../../data/run-status.ts";
+import type { Clock } from "../../data/clock.ts";
+import { When } from "./parts.tsx";
+import { Reason, type RunActions } from "./run-details.tsx";
+
+export type Run = NonNullable<LoadList["loads"][number]["lastRun"]>;
+
+const STATUS: Readonly<
+  Record<
+    Run["status"],
+    {
+      readonly icon: typeof ClockIcon;
+      readonly tone: string;
+      readonly word?: string;
+      readonly spins?: boolean;
+    }
+  >
+> = {
+  succeeded: { icon: CircleCheckIcon, tone: "text-good" },
+  failed: { icon: CircleXIcon, tone: "text-bad", word: "Failed" },
+  running: { icon: LoaderCircleIcon, tone: "text-info", word: "Running", spins: true },
+  queued: { icon: ClockIcon, tone: "text-neutral", word: "Queued" },
+  canceled: { icon: CircleSlashIcon, tone: "text-neutral", word: "Canceled" },
+};
+
+interface LastRunProps {
+  readonly run: Run;
+  readonly clock: Clock;
+  readonly getRun: RunActions["getRun"];
+}
+
+/** How the run went, as an icon and a word unless it succeeded, and when it ended or started. */
+function Status({ run, clock }: Omit<LastRunProps, "getRun">): ReactNode {
+  const { icon: Icon, tone, word, spins } = STATUS[run.status];
+  const at = run.endedAt ?? run.startedAt;
+  return (
+    <>
+      <Icon
+        aria-label={word === undefined ? "Succeeded" : undefined}
+        aria-hidden={word !== undefined}
+        className={cn("size-3.5 shrink-0", tone, spins === true ? "motion-safe:animate-spin" : "")}
+      />
+      {at === undefined || inFlight(run.status) ? null : (
+        <span className="text-foreground">
+          <When at={at} clock={clock} />
+        </span>
+      )}
+      {word === undefined ? null : (
+        <span
+          className={cn(
+            "text-[12.5px] font-medium",
+            tone,
+            run.status === "failed" ? "underline decoration-dotted underline-offset-4" : "",
+          )}
+        >
+          {word}
+        </span>
+      )}
+    </>
+  );
+}
+
+const STATUS_LINE = "inline-flex h-7 items-center gap-1.5 align-top";
+
+/** The last run's status. A failed one is a button that says why on hover or focus. */
+export function LastRun({ run, clock, getRun }: LastRunProps): ReactNode {
+  if (run.status !== "failed") {
+    return (
+      <span className={STATUS_LINE}>
+        <Status run={run} clock={clock} />
+      </span>
+    );
+  }
+  const words = (
+    <button
+      type="button"
+      className={cn(
+        STATUS_LINE,
+        "-mx-1 cursor-help rounded-sm px-1 hover:bg-sunken",
+        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+      )}
+    >
+      <Status run={run} clock={clock} />
+    </button>
+  );
+  return (
+    <TagCard words={words}>
+      <div className="flex max-h-72 flex-col gap-2 overflow-y-auto text-[13px]">
+        <p className="font-semibold text-foreground">Why it failed</p>
+        <Reason id={run.id} getRun={getRun} />
+      </div>
+    </TagCard>
+  );
+}

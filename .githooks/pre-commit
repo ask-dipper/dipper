@@ -1,0 +1,29 @@
+#!/bin/sh
+# Fast gate on every commit: secrets and data files stay out of history, and staged files are
+# formatted and lint-fixed in place. The full `pnpm check` runs in CI.
+# Agents may not skip it (git commit --no-verify). Stage whole files, since fixes are re-staged.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+for tool in gitleaks uv; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "pre-commit: $tool is not installed. Install it with: brew install $tool" >&2
+    exit 1
+  fi
+done
+
+gitleaks git --pre-commit --staged --redact --no-banner .
+node scripts/checks/staged-files.ts
+
+# Added, copied, modified, or renamed files only; deleted files need no formatting. Symbolic
+# links are left out too: Prettier refuses one named on its command line.
+staged() {
+  git diff --cached --name-only --diff-filter=ACMR -z -- "$@" ':!:prototypes/**' |
+    perl -0ne 'chomp; print "$_\0" unless -l'
+}
+
+staged | xargs -0 -r pnpm exec prettier --write --ignore-unknown --log-level warn
+staged '*.ts' '*.tsx' '*.js' '*.mjs' | xargs -0 -r pnpm exec oxlint --fix --max-warnings 0
+staged '*.py' | xargs -0 -r uv run --locked ruff format --quiet
+staged '*.py' | xargs -0 -r uv run --locked ruff check --fix --quiet
+staged | xargs -0 -r git add --

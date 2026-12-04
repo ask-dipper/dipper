@@ -1,0 +1,156 @@
+{
+  "data": {
+    "runOrError": {
+      "__typename": "Run",
+      "runId": "0d2efb9b-af1a-488c-abdd-6b073f74199b",
+      "status": "SUCCESS",
+      "jobName": "pipe_helpdesk_load",
+      "creationTime": 1795374697.428704,
+      "startTime": 1795374703.00883,
+      "endTime": 1795374704.513338,
+      "tags": [
+        {
+          "key": "analytics/dataset",
+          "value": "raw_helpdesk"
+        },
+        {
+          "key": "analytics/startable",
+          "value": "true"
+        },
+        {
+          "key": "dagster/code_location",
+          "value": "defs.py"
+        }
+      ],
+      "eventConnection": {
+        "hasMore": false,
+        "cursor": "",
+        "events": [
+          {
+            "__typename": "AssetMaterializationPlannedEvent"
+          },
+          {
+            "__typename": "RunEnqueuedEvent"
+          },
+          {
+            "__typename": "RunStartingEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "RunStartEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "StepWorkerStartingEvent"
+          },
+          {
+            "__typename": "StepWorkerStartedEvent"
+          },
+          {
+            "__typename": "ResourceInitStartedEvent"
+          },
+          {
+            "__typename": "ResourceInitSuccessEvent"
+          },
+          {
+            "__typename": "LogsCapturedEvent"
+          },
+          {
+            "__typename": "ExecutionStepStartEvent"
+          },
+          {
+            "__typename": "ExecutionStepOutputEvent",
+            "stepKey": "raw__helpdesk__pipe_helpdesk_raw",
+            "metadataEntries": [
+              {
+                "__typename": "TextMetadataEntry",
+                "label": "commit",
+                "text": "0123456789abcdef"
+              },
+              {
+                "__typename": "TextMetadataEntry",
+                "label": "dataset",
+                "text": "raw_helpdesk"
+              },
+              {
+                "__typename": "JsonMetadataEntry",
+                "label": "hosts",
+                "jsonString": "[\"api.helpdesk.example\"]"
+              },
+              {
+                "__typename": "JsonMetadataEntry",
+                "label": "tables",
+                "jsonString": "[\"tickets\"]"
+              },
+              {
+                "__typename": "IntMetadataEntry",
+                "label": "rows",
+                "intValue": 250
+              }
+            ]
+          },
+          {
+            "__typename": "MaterializationEvent",
+            "stepKey": "raw__helpdesk__pipe_helpdesk_raw",
+            "assetKey": {
+              "path": ["raw", "helpdesk", "pipe_helpdesk_raw"]
+            },
+            "metadataEntries": [
+              {
+                "__typename": "TextMetadataEntry",
+                "label": "commit",
+                "text": "0123456789abcdef"
+              },
+              {
+                "__typename": "TextMetadataEntry",
+                "label": "dataset",
+                "text": "raw_helpdesk"
+              },
+              {
+                "__typename": "JsonMetadataEntry",
+                "label": "hosts",
+                "jsonString": "[\"api.helpdesk.example\"]"
+              },
+              {
+                "__typename": "JsonMetadataEntry",
+                "label": "tables",
+                "jsonString": "[\"tickets\"]"
+              },
+              {
+                "__typename": "IntMetadataEntry",
+                "label": "rows",
+                "intValue": 250
+              }
+            ]
+          },
+          {
+            "__typename": "ExecutionStepSuccessEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "RunSuccessEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          }
+        ]
+      }
+    },
+    "succeeded": {
+      "__typename": "Runs",
+      "results": [
+        {
+          "jobName": "pipe_helpdesk_load",
+          "startTime": 1795374703.00883,
+          "endTime": 1795374704.513338
+        }
+      ]
+    }
+  }
+}

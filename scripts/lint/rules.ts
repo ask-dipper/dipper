@@ -1,0 +1,62 @@
+// Dipper's own lint rules, which oxlint loads as a plugin (oxlint.config.ts). Each finds one
+// pattern by its AST selector, as ESLint's no-restricted-syntax would.
+import { definePlugin, defineRule, type ESTree, type Rule } from "@oxlint/plugins";
+
+/** A rule that reports every node the selector matches, with the message. */
+function forbid(selector: string, message: string): Rule {
+  return defineRule({
+    meta: { type: "problem" },
+    create(context) {
+      return {
+        [selector](node: ESTree.Node) {
+          context.report({ node, message });
+        },
+      };
+    },
+  });
+}
+
+/** The attributes whose value is another element's id. */
+const ID_REFERENCE =
+  "^(htmlFor|aria-labelledby|aria-describedby|aria-controls|aria-owns|aria-activedescendant)$";
+
+export default definePlugin({
+  meta: { name: "dipper" },
+  rules: {
+    // An error is handled or rethrown, never swallowed. A comment is not handling.
+    "no-swallowed-errors": forbid(
+      "CatchClause > BlockStatement[body.length=0]",
+      "Handle or rethrow the error. A comment alone swallows it.",
+    ),
+    // One module builds the web app's addresses (packages/core/src/web/view.ts), so a page's
+    // address changes in one place.
+    "no-hand-built-links": forbid(
+      "TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(apps|hubs|metrics)[\\/#]/]",
+      "Build the address with pathOf from @dipper/core/browser.",
+    ),
+    // Each place runs git through one function, which sets its options once.
+    "no-git-calls": forbid(
+      "CallExpression[arguments.0.value='git']",
+      "Run git through git() in scripts/checks/files.ts, or git() in packages/core/src/repo/git.ts.",
+    ),
+    // A browser's own date and time pickers look different in each browser and ignore the app's
+    // design, so the app picks days with its own calendar.
+    "no-native-date-inputs": forbid(
+      "JSXAttribute[name.name='type'][value.value=/^(date|datetime-local|time|month|week)$/], " +
+        "JSXAttribute[name.name='type'] > JSXExpressionContainer > " +
+        "Literal[value=/^(date|datetime-local|time|month|week)$/]",
+      "Use DayPopover (pages/data-health/day-picker.tsx) or Calendar, not a browser date picker.",
+    ),
+    // An id written out is the same on every copy of the component, so two on one page share it,
+    // and a label or an aria reference then points at the wrong one. A component's own `id` prop
+    // may be anything, so only an element's id and the attributes that name one are read.
+    "no-fixed-element-ids": forbid(
+      `JSXAttribute[name.name=/${ID_REFERENCE}/][value.type='Literal'], ` +
+        `JSXAttribute[name.name=/${ID_REFERENCE}/] > JSXExpressionContainer > Literal, ` +
+        "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='id'][value.type='Literal'], " +
+        "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='id'] > " +
+        "JSXExpressionContainer > Literal",
+      "Make the id with useId(), so each copy of the component gets its own.",
+    ),
+  },
+});

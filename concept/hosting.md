@@ -1,0 +1,74 @@
+# Clients and hosting
+
+- **One isolated stack per client:** app server (UI, API, external MCP, Pi Durable with SQLite), Cube, Postgres for sign-ins, and Smokescreen, the outbound proxy that `web.read` sends every request through. [Code runs](sandbox.md) and [statistics](statistics.md#runtime) each start a container of their own from one image, and end it when they finish.
+- **Publish before hosting.** Until a stack is hosted, Publish commits in the local client repo as the person and doesn't push ([edit lifecycle](edit-lifecycle.md)).
+- **Auth:** Google and email magic links from day one, through Better Auth. Only people listed in `access.yaml` can sign in, and a stranger who asks for a link gets the same reply as anyone, so the page never shows who is listed. A link works once, for 5 minutes, and a person gets at most 5 an hour.
+  - Its OAuth 2.1 provider plugin, with the `@better-auth/mcp` and `@better-auth/cimd` packages, makes Dipper the sign-in server for [external MCP](external-mcp.md) under the 2026-07-28 MCP spec. The UI, Claude, and ChatGPT share one identity and one set of roles and groups ([access](access.md)).
+  - People's accounts and sessions live in the stack's Postgres. Magic-link emails go out through Postmark.
+  - On a developer's own machine, the "viewing as" picker stands in for sign-in. A picked person runs read and write commands, with their role, groups, and Lock applied as for anyone. The picker is on only when the server listens on this machine with no public address, so a hosted stack always needs sign-in ([commands](commands.md)).
+- **Usage records:** AI model cost is recorded per person and checked against the client's monthly caps ([models and usage](models-and-usage.md)). Each source also records its rows.
+- **An optional external Dagster has no sign-in on its API,** so its address stays on the stack's own network, where only the app server reaches it. Dipper's role check decides who starts a load ([data stack](data-stack.md#loading)).
+- **Errors, logs, and traces** go to the container's output through the app server's structured log, and a backend can be added later as one more destination. `/healthz` and `/mcp/healthz` answer anyone, for any uptime checker, and the alert scheduler logs that it is running. No prompts, answers, or customer data are logged ([logs and measurement](measurement.md)).
+
+## Repos
+
+Dipper's own code lives in one repo, a pnpm and uv workspace. A change to a command's schema then reaches the TypeScript, the Python, and client zero's data in one commit. Acme's folder, `fixtures/client`, holds its dbt models and Cube model like any client repo ([starter kit](client-zero.md#starter-kit)). Client repos stay separate.
+
+```
+dipper/          this repo
+  packages/core        TS: commands and shared code
+  packages/cli         TS: the dipper command
+  packages/ui, packages/mcp-server
+                       TS: the surfaces
+  packages/data-core   Python: the statistics methods and the sandbox
+  fixtures/client      Acme, the made-up client, laid out like a client repo
+acme-dipper/     one repo per client
+  dipper.config.yaml
+  access.yaml    people, roles, groups
+  client.yaml    Pipelines' settings: sources, schedules, warehouse (a client Pipelines loads)
+  AGENTS.md
+  transform/     dbt project: marts over Pipelines staging
+  cube.js        Cube's configuration: the warehouse it attaches and how it reads groups
+  model/         Cube: cubes/, dimensions.yml
+  terms.yml      business terms with no data yet
+  apps/<id>/     app.yaml, *.md
+  hubs/          <id>.yaml
+  themes/        <name>.yaml, fonts/, logos/
+  colors.yaml
+```
+
+When the repo has a Pipelines `client.yaml`, set the reporting time zone once, in its
+`reporting_time_zone` field. Dipper reads it there and rejects a `timezone` entry in
+`dipper.config.yaml`. A standalone repo such as Acme has no `client.yaml`, so it sets `timezone`
+in `dipper.config.yaml` instead.
+
+```yaml
+# acme-dipper/dipper.config.yaml
+timezone: America/New_York
+week_start: monday                                   # the first day of a week in dates and charts
+# A server --thinking override takes precedence for new chats; neither setting raises the usage ceiling.
+models: { primary: fireworks/deepseek-<version>, fallback: anthropic/claude-<version>, thinking: high }
+usage: { fair_use: 50, ceiling: 150 }   # AI model cost in USD per month
+theme: ./themes/acme.yaml
+home:
+  metrics: [sales.net_revenue, orders.count]         # Home's default number tiles, up to eight
+  refresh: "0 6 * * *"                               # when the Home mirror reads its tiles again; unset, 00:05 (concept/interface.md#home-mirror)
+alerts: { quiet: { start: "22:00", end: "06:00" } } # hours when no alert's check runs, and optionally failures (concept/alerts.md)
+skills: { off: [dipper-101] }  # built-in skills this client doesn't want (concept/skills.md)
+dbt_layers:                     # folders under the dbt model path for each layer; a layer left out keeps its own name (concept/interface.md#data-page)
+  staging: [staging]
+  intermediate: [intermediate]
+  marts: [marts, reporting]
+```
+
+## Local stack
+
+A developer runs a client's stack on their own machine with `pnpm stack`, from Dipper's repo. `DIPPER_CLIENT_DIR` names the client's folder, laid out as above and its own git repo; unset, the client is Acme.
+
+- Each client's stack runs beside Acme's and every other client's, so restarting Acme's for its tests leaves the others running. It has its own containers and Postgres, on Acme's ports plus the offset in its `.env`, `DIPPER_PORT_OFFSET`: Cube on 4000 plus the offset. Its Postgres keeps its sign-ins, usage, and pins.
+- Cube mounts the folder's `cube.js` and `model/`, and the `cube-drafts` folder of the client's data folder, where Dipper writes a draft for Cube to run ([metrics](metrics.md#adding-a-metric)). Acme's Cube reads its model from Acme's own repo in `~/.dipper/acme/repo`, where Dipper commits. `pnpm dipper`, `pnpm web`, `pnpm agent:ask`, and `pnpm tunnel` read and commit in the folder in place. Nothing copies, resets, or writes it.
+- The client's secrets and warehouse settings live in a plain `.env` in its folder, which its git repo ignores and agents never read: Cube's settings, such as `CUBEJS_API_SECRET`, `CUBEJS_DB_TYPE`, and the warehouse login, and any of Dipper's in `.env.example`. Dipper signs Cube requests with the same secret.
+- `pnpm tunnel` serves the running local stack and `/mcp` on the internet through Tailscale Funnel until it is stopped, so a developer can sign in and connect Claude or ChatGPT to it as themselves. It refuses to start without sign-in, turns the "viewing as" picker off, and for Acme needs the developer's own email in the repo's `access.yaml`.
+- Each client's drafts and conversations live in its own data folder, `~/.dipper/clients/<folder name>`.
+- A client's lake can come from another stack on the same machine, such as Pipelines' with DuckLake. The client's `.env` names that stack's Docker volume of data files and its network, and the catalog's read-only login. Cube mounts the files read-only and reads the catalog through that login, so Dipper needs nothing from the other stack but what any DuckLake offers, and neither stack needs the other to run.
+- Acme needs no `.env`: its local-only settings and its lake in `~/.dipper/acme` come from `stack/acme.compose.yaml`, and only Acme's stack loads the lake and copies its repo ([client zero](client-zero.md#client-zero)).

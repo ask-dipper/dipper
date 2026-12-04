@@ -1,0 +1,378 @@
+import type { Command, Context, Envelope, Failure, Surface } from "./command.ts";
+import { accessGet } from "./commands/access.ts";
+import { accessList } from "./commands/access-groups.ts";
+import { accessPersonInvite } from "./commands/access-invite.ts";
+import { accessEdit } from "./commands/access-write.ts";
+import { alertFromDataset, alertPreview, alertRuns } from "./commands/alert-checks.ts";
+import {
+  alertCreate,
+  alertGet,
+  alertList,
+  alertPause,
+  alertRemove,
+  alertResume,
+  alertUpdate,
+} from "./commands/alerts.ts";
+import {
+  routineCreate,
+  routineGet,
+  routineGrantRevoke,
+  routineList,
+  routinePause,
+  routineRemove,
+  routineResume,
+  routineRun,
+  routineRuns,
+  routineUpdate,
+} from "./commands/routines.ts";
+import { answerChart } from "./commands/answer-chart.ts";
+import { answerFromApp, answerShow } from "./commands/answer.ts";
+import { appAddAnswer } from "./commands/answer-add.ts";
+import { appSet } from "./commands/app-settings.ts";
+import {
+  appCreate,
+  appDiscard,
+  appDraftGet,
+  appDraftUndo,
+  appEdit,
+} from "./commands/app-drafts.ts";
+import { appCheck } from "./commands/app-check.ts";
+import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
+import { appGet, appList } from "./commands/apps.ts";
+import { calendarGet } from "./commands/calendar.ts";
+import {
+  availableCommands,
+  catalogCommands,
+  commandGroups,
+  commandLines,
+} from "./commands/catalog.ts";
+import { codeRun } from "./commands/code.ts";
+import { contextGet, contextPublish } from "./commands/context.ts";
+import {
+  datasetDimensions,
+  datasetRun,
+  exportDataset,
+  openDatasetDownload,
+  type DatasetDownload,
+} from "./commands/datasets.ts";
+import { discover } from "./commands/discover.ts";
+import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
+import { exportApp } from "./commands/export.ts";
+import { hubGet, hubList, hubRemove, hubSave } from "./commands/hubs.ts";
+import { inputOptions } from "./commands/inputs.ts";
+import { metricList } from "./commands/metrics.ts";
+import { metricDraft } from "./commands/metric-drafts.ts";
+import { draftKeptCommands } from "./commands/draft.ts";
+import { martCommands } from "./commands/marts.ts";
+import { lineageGet } from "./commands/lineage.ts";
+import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
+import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
+import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
+import { dbtSeedDraft, dbtSeedRemove } from "./commands/dbt-seed.ts";
+import { cubeDraft } from "./commands/cubes.ts";
+import { cubeViewCommands } from "./commands/cube-views.ts";
+import { cubeAccessDraft } from "./commands/cube-access.ts";
+import { dimensionDraft, dimensionGet, dimensionRemove } from "./commands/dimension-commands.ts";
+import { cubeChange } from "./commands/cube-change.ts";
+import { modelRemoves } from "./commands/model-removes.ts";
+import { modelRename } from "./commands/model-renames.ts";
+import { segmentDraft } from "./commands/segment-commands.ts";
+import { metricSetWording } from "./commands/metric-wording.ts";
+import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
+import { homeMirrorRefresh } from "./commands/home-mirror.ts";
+import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
+import { statisticsCommands } from "./commands/stats.ts";
+import { queryRun } from "./commands/query.ts";
+import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
+import { skillReference } from "./commands/skill-reference.ts";
+import { skillGet, skillList } from "./commands/skills.ts";
+import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
+import { themeGet } from "./commands/theme.ts";
+import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
+import { usageStatus } from "./commands/usage.ts";
+import { viewScreenshot } from "./commands/screenshot.ts";
+import { viewOpen, viewSet } from "./commands/view.ts";
+import { webRead } from "./commands/web.ts";
+import { feedbackFile } from "./commands/feedback.ts";
+import { cubeList } from "./commands/cube-list.ts";
+import { freshnessList } from "./commands/freshness.ts";
+import { dagsterCommands } from "./commands/dagster.ts";
+import { loadCadencePreview, loadCadenceSet } from "./commands/load-cadence.ts";
+import { loadHistoryExtend } from "./commands/load-history-extend.ts";
+import {
+  loadHistoryTrimApply,
+  loadHistoryTrimPreview,
+  loadHistoryTrimRebuild,
+  loadHistoryTrimStatus,
+} from "./commands/load-history-trim.ts";
+import { loadHistory, loadHistoryCancel, loadHistoryStart } from "./commands/load-history.ts";
+import { loadTimeSet } from "./commands/load-time.ts";
+import { loadList, loadSchedule, loadStart } from "./commands/loads.ts";
+import { sourceDataRemove } from "./commands/source-data-remove.ts";
+import { sourceDeclare } from "./commands/source-declare.ts";
+import { sourceKeyRemove, sourceKeySet } from "./commands/source-keys.ts";
+import {
+  sourcePipeDiagnose,
+  sourcePipeDiagnoseGet,
+  sourcePipeGet,
+  sourcePipeList,
+} from "./commands/source-pipe-published.ts";
+import { sourcePipeRemove } from "./commands/source-pipe-remove.ts";
+import { sourcePipeTest } from "./commands/source-pipe-test.ts";
+import { sourcePipeDraft } from "./commands/source-pipes.ts";
+import { sourceRawLook } from "./commands/source-raw.ts";
+import { sourceRemove } from "./commands/source-remove.ts";
+import { sourceScheduleAdd } from "./commands/source-schedule.ts";
+import {
+  sourceTableAdd,
+  sourceTableDataRemove,
+  sourceTableOptions,
+  sourceTableRemove,
+} from "./commands/source-table.ts";
+import { sourceTables } from "./commands/source-tables.ts";
+import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
+import { guideCommands } from "./commands/guide.ts";
+import { runCommands } from "./commands/runs.ts";
+import { toolkitGet } from "./commands/toolkit.ts";
+import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
+import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
+import { recorded } from "./usage/record.ts";
+
+/** Every command, in the order surfaces list them. */
+export const commands: readonly Command[] = [
+  discover,
+  queryRun,
+  answerShow,
+  answerChart,
+  answerFromApp,
+  appAddAnswer,
+  ...statisticsCommands,
+  metricList,
+  ...draftKeptCommands,
+  metricDraft,
+  segmentDraft,
+  ...modelRemoves,
+  cubeAccessDraft,
+  dimensionDraft,
+  dimensionGet,
+  dimensionRemove,
+  cubeChange,
+  modelRename,
+  metricSetWording,
+  ...martCommands,
+  lineageGet,
+  cubeDraft,
+  ...cubeViewCommands,
+  dbtDraft,
+  dbtRemove,
+  dbtCleanup,
+  dbtCleanupList,
+  dbtSnapshotDraft,
+  dbtSnapshotRemove,
+  dbtSeedDraft,
+  dbtSeedRemove,
+  termList,
+  termPreview,
+  termPublish,
+  termRemove,
+  eventList,
+  eventPreview,
+  eventPublish,
+  eventRemove,
+  contextGet,
+  contextPublish,
+  skillList,
+  skillGet,
+  skillReference,
+  skillPreview,
+  skillPublish,
+  skillRemove,
+  appList,
+  appGet,
+  appSet,
+  appCreate,
+  appEdit,
+  appDraftGet,
+  appCheck,
+  appDraftUndo,
+  appDiscard,
+  appPublish,
+  appHistory,
+  appRestoreVersion,
+  hubList,
+  hubGet,
+  hubSave,
+  hubRemove,
+  accessGet,
+  accessList,
+  accessEdit,
+  accessPersonInvite,
+  inputOptions,
+  datasetRun,
+  datasetDimensions,
+  exportDataset,
+  exportApp,
+  themeGet,
+  calendarGet,
+  pinAdd,
+  pinRemove,
+  pinList,
+  appRecent,
+  alertList,
+  alertGet,
+  alertCreate,
+  alertUpdate,
+  alertPause,
+  alertResume,
+  alertRemove,
+  alertPreview,
+  alertRuns,
+  alertFromDataset,
+  routineList,
+  routineGet,
+  routineCreate,
+  routineUpdate,
+  routinePause,
+  routineResume,
+  routineRemove,
+  routineRun,
+  routineRuns,
+  routineGrantRevoke,
+  homeMetricList,
+  homeMetricRun,
+  homeSet,
+  homeMirrorRefresh,
+  tokenCreate,
+  tokenList,
+  tokenRevoke,
+  webRead,
+  feedbackFile,
+  freshnessList,
+  cubeList,
+  toolkitGet,
+  warehouseGet,
+  warehouseQuery,
+  loadList,
+  loadStart,
+  loadSchedule,
+  loadHistory,
+  loadHistoryExtend,
+  loadHistoryTrimPreview,
+  loadHistoryTrimApply,
+  loadHistoryTrimStatus,
+  loadHistoryTrimRebuild,
+  loadHistoryStart,
+  loadHistoryCancel,
+  loadCadencePreview,
+  loadCadenceSet,
+  loadTimeSet,
+  ...runCommands,
+  ...dagsterCommands,
+  sourceList,
+  sourceTables,
+  sourceRawLook,
+  sourceDeclare,
+  sourceKeyForm,
+  sourceKeySet,
+  sourceKeyRemove,
+  sourceAdd,
+  sourceTableOptions,
+  sourceTableAdd,
+  sourceTableRemove,
+  sourceTableDataRemove,
+  sourceRemove,
+  sourceDataRemove,
+  sourceScheduleAdd,
+  ...guideCommands,
+  sourcePipeDraft,
+  sourcePipeTest,
+  sourcePipeList,
+  sourcePipeGet,
+  sourcePipeDiagnose,
+  sourcePipeDiagnoseGet,
+  sourcePipeRemove,
+  usageStatus,
+  viewOpen,
+  viewScreenshot,
+  viewSet,
+  ...catalogCommands(() => commands),
+  codeRun({ run: runCommand, find: (name) => byName.get(name) }),
+];
+
+/** Each command group the person can use from the context's surface, with one line about it. */
+export function listGroups(context: Context): { group: string; about: string }[] {
+  return commandGroups(commands, context);
+}
+
+/** Every command the person can run from the context's surface, with one line about it. */
+export function listCommands(context: Context): { name: string; about: string }[] {
+  return commandLines(commands, context);
+}
+
+/** Index commands once, so a name always describes the command that runs. */
+export function commandIndex(registered: readonly Command[]): ReadonlyMap<string, Command> {
+  const index = new Map<string, Command>();
+  for (const command of registered) {
+    if (index.has(command.name)) {
+      throw new Error(`Duplicate command name: ${command.name}`);
+    }
+    index.set(command.name, command);
+  }
+  return index;
+}
+
+const byName = commandIndex(commands);
+
+/** The commands a surface offers, such as the read commands the external MCP lists. */
+export function commandsOn(surface: Surface): readonly Command[] {
+  return commands.filter((command) => browsableOn(surface, command));
+}
+
+/** The catalog for a particular person and their connection. */
+export function commandsFor(context: Pick<Context, "person" | "surface">): readonly Command[] {
+  return availableCommands(commands, context);
+}
+
+/** Runs a command by name with unchecked input, as every surface does. */
+export async function runCommand(
+  name: string,
+  input: unknown,
+  context: Context,
+): Promise<Envelope> {
+  return call({ name, input, context }, async (command) =>
+    forPerson(await command.execute(input, context), context),
+  );
+}
+
+/**
+ * export.dataset for a surface that sends the CSV as it is written, such as the web server. A
+ * failure before the first piece comes back as a failure envelope.
+ */
+export async function downloadDataset(
+  input: unknown,
+  context: Context,
+): Promise<{ readonly ok: true; readonly download: DatasetDownload } | Failure> {
+  return call({ name: exportDataset.name, input, context }, async () =>
+    openDatasetDownload(input, context),
+  );
+}
+
+/**
+ * Every command call on every surface passes through here once, so the surface's rules apply to
+ * each, and each is recorded as a usage event: its command, person, surface, app, time taken, and
+ * outcome (usage/record.ts). A name that isn't a command is whatever the caller typed, so it
+ * isn't recorded, and neither is the app of a call that failed, for the same reason.
+ */
+async function call<T extends { readonly ok: boolean }>(
+  { name, input, context }: { name: string; input: unknown; context: Context },
+  run: (command: Command) => Promise<T>,
+): Promise<T | Failure> {
+  const command = byName.get(name);
+  if (command === undefined) {
+    return unknownCommand(name, context.surface);
+  }
+  return recorded<T | Failure>(
+    { command: name, input, context },
+    async () => refusal(command, context.surface, input) ?? run(command),
+  );
+}

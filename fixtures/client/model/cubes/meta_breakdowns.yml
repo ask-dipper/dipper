@@ -1,0 +1,86 @@
+cubes:
+  - name: meta_breakdowns
+    description: >-
+      Meta Ads daily performance broken down by publisher placement (Instagram Reels, Stories,
+      Feed, and Facebook placements).
+    sql_table: lake.marts.fct_meta_placements_daily
+    meta: { sources: [meta_ads_breakdowns, meta_ads_objects], date: report_date }
+    measures:
+      - name: spend
+        title: Placement spend
+        description: Meta Ads spend by placement.
+        sql: spend
+        type: sum
+        format: currency
+      - name: impressions
+        title: Meta placement impressions
+        description: Impressions served on this placement.
+        sql: impressions
+        type: sum
+      - name: clicks
+        title: Meta placement clicks
+        description: Clicks on this placement.
+        sql: clicks
+        type: sum
+      - name: purchases
+        title: Purchases
+        description: Meta-attributed purchases by placement.
+        sql: purchases
+        type: sum
+      - name: purchase_value
+        title: Purchase value
+        description: Meta-attributed purchase revenue by placement.
+        sql: purchase_value
+        type: sum
+        format: currency
+      - name: roas
+        title: Placement ROAS
+        description: Purchase value divided by placement spend.
+        sql: "{purchase_value} / NULLIF({spend}, 0)"
+        type: number
+        meta: { better: higher }
+      - name: cpm
+        title: Placement CPM
+        description: Cost per thousand impressions by placement.
+        sql: "({spend} * 1000.0) / NULLIF({impressions}, 0)"
+        type: number
+        format: currency
+        meta: { better: lower }
+    dimensions:
+      - name: placement_day_key
+        sql: placement_day_key
+        type: string
+        primary_key: true
+        public: false
+      - name: placement_label
+        title: Placement
+        description: Friendly placement name such as Instagram Reels or Instagram Feed.
+        sql: placement_label
+        type: string
+      - name: publisher_platform
+        title: Publisher
+        description: instagram or facebook.
+        sql: publisher_platform
+        type: string
+      - name: campaign_name
+        title: Campaign
+        description: Meta campaign name.
+        sql: campaign_name
+        type: string
+      - name: report_date
+        title: Date
+        description: Reporting day in the store's time zone.
+        sql: report_date
+        type: time
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+    joins:
+      - name: calendar
+        sql: CAST(timezone('America/New_York', {CUBE}.report_date::TIMESTAMPTZ) AS DATE) =
+          {calendar}.date_key
+        relationship: many_to_one

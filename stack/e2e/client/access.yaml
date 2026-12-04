@@ -1,0 +1,5 @@
+# The scratch client's made-up people (concept/access.md): a developer, who builds every step, and
+# an admin with the editor role, who manages people and builds nothing.
+people:
+  - { email: admin@e2e.test, role: editor, admin: true }
+  - { email: dev@e2e.test, role: developer }

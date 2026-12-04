@@ -1,0 +1,122 @@
+{
+  "data": {
+    "runOrError": {
+      "__typename": "Run",
+      "runId": "f67e4137-45bb-40a5-a083-ad6cc5ee49d1",
+      "status": "FAILURE",
+      "jobName": "pipe_pets_load",
+      "creationTime": 1795373151.850612,
+      "startTime": 1795373155.206151,
+      "endTime": 1795373156.677608,
+      "tags": [
+        {
+          "key": "dagster/code_location",
+          "value": "defs.py"
+        },
+        {
+          "key": "dagster/failure_reason",
+          "value": "STEP_FAILURE"
+        }
+      ],
+      "eventConnection": {
+        "hasMore": false,
+        "cursor": "",
+        "events": [
+          {
+            "__typename": "RunEnqueuedEvent"
+          },
+          {
+            "__typename": "RunStartingEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "RunStartEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "StepWorkerStartingEvent"
+          },
+          {
+            "__typename": "StepWorkerStartedEvent"
+          },
+          {
+            "__typename": "ResourceInitStartedEvent"
+          },
+          {
+            "__typename": "ResourceInitSuccessEvent"
+          },
+          {
+            "__typename": "LogsCapturedEvent"
+          },
+          {
+            "__typename": "ExecutionStepStartEvent"
+          },
+          {
+            "__typename": "ExecutionStepFailureEvent",
+            "stepKey": "load_pets",
+            "error": {
+              "message": "dagster._core.definitions.events.Failure: The extract step failed on resource pets. GET https://petstore.example.com/v2/pet/findByStatus?status=available answered HTTP 500 Internal Server Error. The response said: {\"code\": 500, \"type\": \"unknown\", \"message\": \"something bad happened\"}\n",
+              "causes": []
+            },
+            "failureMetadata": {
+              "description": "The extract step failed on resource pets. GET https://petstore.example.com/v2/pet/findByStatus?status=available answered HTTP 500 Internal Server Error. The response said: {\"code\": 500, \"type\": \"unknown\", \"message\": \"something bad happened\"}",
+              "metadataEntries": [
+                {
+                  "__typename": "TextMetadataEntry",
+                  "label": "step",
+                  "text": "extract"
+                },
+                {
+                  "__typename": "TextMetadataEntry",
+                  "label": "resource",
+                  "text": "pets"
+                },
+                {
+                  "__typename": "IntMetadataEntry",
+                  "label": "status",
+                  "intValue": 500
+                },
+                {
+                  "__typename": "TextMetadataEntry",
+                  "label": "url",
+                  "text": "https://petstore.example.com/v2/pet/findByStatus?status=available"
+                },
+                {
+                  "__typename": "TextMetadataEntry",
+                  "label": "response",
+                  "text": "{\"code\": 500, \"type\": \"unknown\", \"message\": \"something bad happened\"}"
+                },
+                {
+                  "__typename": "TextMetadataEntry",
+                  "label": "error",
+                  "text": "Pipeline execution failed at `step=extract` when processing package with `load_id=1795372732.1388392` with exception:\n\n<class 'dlt.extract.exceptions.ResourceExtractionError'>\nIn processing pipe `pets`: extraction of resource `pets` in `generator` `paginate_resource` caused an exception: 500 Server Error: Internal Server Error for url: https://petstore.example.com/v2/pet/findByStatus?status=available"
+                }
+              ]
+            }
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "RunFailureEvent",
+            "error": {
+              "message": "dagster._core.definitions.events.Failure: The extract step failed on resource pets. GET https://petstore.example.com/v2/pet/findByStatus?status=available answered HTTP 500 Internal Server Error. The response said: {\"code\": 500, \"type\": \"unknown\", \"message\": \"something bad happened\"}\n",
+              "causes": []
+            }
+          },
+          {
+            "__typename": "EngineEvent"
+          }
+        ]
+      }
+    },
+    "succeeded": {
+      "__typename": "Runs",
+      "results": []
+    }
+  }
+}

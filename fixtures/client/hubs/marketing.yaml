@@ -1,0 +1,11 @@
+id: marketing
+title: Marketing
+description: Paid acquisition across Meta, Google, and TikTok alongside storefront conversion.
+icon: megaphone
+color: lavender
+apps: [paid-acquisition, storefront-funnel]
+filters:
+  range:
+    type: date_range
+    label: Date range
+    default: { operator: in_last, count: 12, unit: week, completed: true }

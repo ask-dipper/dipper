@@ -1,0 +1,13 @@
+# shadcn/ui components
+
+UI primitives copied from [shadcn/ui](https://ui.shadcn.com/) (MIT licensed).
+
+These files follow upstream shadcn/ui structure, with only the minimal adjustments needed for
+Dipper's TypeScript, theme tokens, and shadow rules:
+
+- Relative imports include `.ts` / `.tsx` extensions for `nodenext` resolution.
+- Colors and shadows use Dipper's `--theme-*` tokens (checked by `src/colors.test.ts` and
+  `src/shadows.test.ts`).
+- `popover.tsx` takes the control's 12px corner, `rounded-control`, as DESIGN.md gives popovers
+  (checked by `src/popover-corners.test.ts`).
+- `utils.ts` provides the shared `cn()` helper built on `clsx` and `tailwind-merge`.

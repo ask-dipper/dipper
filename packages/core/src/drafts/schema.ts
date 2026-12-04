@@ -1,0 +1,190 @@
+// What a draft holds (concept/edit-lifecycle.md#app-drafts), and what the draft commands
+// return. Browser code reads these, so nothing here reaches a Node built-in module.
+import Type, { type Static } from "typebox";
+import { AppOp } from "../apps/ops/schema.ts";
+import { App, AppCan, AppId, AppSummary, Name } from "../apps/schema.ts";
+
+const strict = { additionalProperties: false } as const;
+
+const Instant = Type.String({ description: "An ISO 8601 instant, such as 2026-11-18T14:00:00Z." });
+const Email = Type.String({ minLength: 3 });
+
+/** Who made a change, when, and its id, which app.draft.undo takes. */
+const Made = { id: Type.String({ minLength: 1 }), by: Email, at: Instant };
+
+/** One change in a draft: an op, or an earlier version put back (app.restore_version). */
+export const DraftEntry = Type.Union([
+  Type.Object({ ...Made, kind: Type.Literal("op"), op: AppOp }, strict),
+  Type.Object(
+    {
+      ...Made,
+      kind: Type.Literal("restore"),
+      commit: Type.String({ description: "The commit the version comes from." }),
+      text: Type.String({ description: "The app file as it was at that commit." }),
+    },
+    strict,
+  ),
+]);
+export type DraftEntry = Static<typeof DraftEntry>;
+
+/**
+ * What a publish notes on an app's or a hub's draft before it commits, so a draft it couldn't
+ * clear afterwards is told from one still to publish.
+ */
+export const Sent = Type.Object(
+  { hash: Type.String(), entries: Type.Array(Type.String()) },
+  {
+    ...strict,
+    description:
+      "The last publish: the hash of the file it wrote and the ids of the changes it sent. A draft still here when the published file has that hash was published but not cleared.",
+  },
+);
+export type Sent = Static<typeof Sent>;
+
+/** A draft without its version, which the store keeps. */
+export const DraftBody = Type.Object(
+  {
+    app: AppId,
+    base: Type.Object(
+      {
+        text: Type.String({ description: "The app file the draft started from." }),
+        hash: Type.Union([Type.String(), Type.Null()], {
+          description: "The hash of that file as published, or null for an app never published.",
+        }),
+      },
+      strict,
+    ),
+    entries: Type.Array(DraftEntry),
+    resolutions: Type.Optional(
+      Type.Array(Type.Unknown(), {
+        description: "Left by drafts from before publish replaced a changed app file. Ignored.",
+      }),
+    ),
+    sent: Type.Optional(Sent),
+    createdAt: Instant,
+    createdBy: Email,
+    updatedAt: Instant,
+  },
+  strict,
+);
+export type DraftBody = Static<typeof DraftBody>;
+
+export const Draft = Type.Object({ ...DraftBody.properties, version: Type.Integer() }, strict);
+export type Draft = Static<typeof Draft>;
+
+/** One change as Review lists it. */
+export const DraftChange = Type.Object(
+  {
+    id: Type.String(),
+    by: Email,
+    at: Instant,
+    summary: Type.String({ description: "What the change did, such as: resize Revenue trend." }),
+    op: Type.Optional(AppOp),
+    commit: Type.Optional(Type.String({ description: "For a restore, the version's commit." })),
+  },
+  strict,
+);
+export type DraftChange = Static<typeof DraftChange>;
+
+/** What app.draft.get and every draft change return. */
+export const DraftView = Type.Object(
+  {
+    id: AppId,
+    version: Type.Integer(),
+    published: Type.Boolean({ description: "False for an app that was never published." }),
+    app: Type.Union([App, Type.Null()], {
+      description: "The app as the draft would publish it, or null when it doesn't check.",
+    }),
+    can: AppCan,
+    createdAt: Instant,
+    createdBy: Email,
+    updatedAt: Instant,
+    changes: Type.Array(DraftChange),
+    changed: Type.Array(Name, {
+      description:
+        "The components the draft changed, for highlighting: those defined differently from the published app, and those it moved or resized. One that only made room for another isn't listed.",
+    }),
+    drift: Type.Boolean({
+      description:
+        "Whether the published file changed since the draft began, besides its settings. Publishing replaces those changes with the draft.",
+    }),
+    problems: Type.Array(Type.String(), { description: "Why the draft can't be published yet." }),
+  },
+  strict,
+);
+export type DraftView = Static<typeof DraftView>;
+
+export const AddedAnswer = Type.Object({ draft: DraftView, component: Name }, strict);
+export type AddedAnswer = Static<typeof AddedAnswer>;
+export const DiscardedApp = Type.Object({ app: AppId }, strict);
+
+/** Where people review an app's draft in the web app. */
+const DraftLink = {
+  path: Type.String({
+    description: "The app's address in the web app, where editors review its draft.",
+  }),
+  url: Type.Optional(
+    Type.String({ description: "The full link, when Dipper knows its web address." }),
+  ),
+};
+
+/**
+ * What app.create returns: the new app's draft, where people review it in the web app, and the
+ * command that reads it again.
+ */
+export const CreatedApp = Type.Object(
+  {
+    ...DraftView.properties,
+    ...DraftLink,
+    next: Type.Object(
+      {
+        command: Type.Literal("app.draft.get", {
+          description:
+            "The command that reads the new app. app.get reads only published apps, so it doesn't find this one until app.publish.",
+        }),
+        input: Type.Object({ app: AppId }, strict),
+      },
+      { ...strict, description: "How to read the new app's draft." },
+    ),
+  },
+  strict,
+);
+export type CreatedApp = Static<typeof CreatedApp>;
+
+/** What app.edit returns: the app's draft, and where people review it in the web app. */
+export const EditedApp = Type.Object(
+  {
+    ...DraftView.properties,
+    ...DraftLink,
+  },
+  strict,
+);
+export type EditedApp = Static<typeof EditedApp>;
+
+/** What app.publish returns:the app as published, and the commit message made from the changes. */
+export const Published = Type.Object(
+  {
+    app: AppSummary,
+    message: Type.String({ description: "The commit message publish wrote." }),
+    warning: Type.Optional(
+      Type.String({
+        description:
+          "Set when the app was published but its draft couldn't be cleared. It clears itself the next time it opens.",
+      }),
+    ),
+  },
+  strict,
+);
+export type Published = Static<typeof Published>;
+
+/** One published version, as app.history lists it. */
+export const PublishedVersion = Type.Object(
+  {
+    commit: Type.String(),
+    at: Type.String({ description: "When it was published." }),
+    by: Type.String({ description: "The email of who published it." }),
+    message: Type.String(),
+  },
+  strict,
+);
+export type PublishedVersion = Static<typeof PublishedVersion>;

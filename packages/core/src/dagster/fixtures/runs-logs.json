@@ -1,0 +1,150 @@
+{
+  "data": {
+    "logsForRun": {
+      "__typename": "EventConnection",
+      "cursor": "eyJ0eXBlIjogIlNUT1JBR0VfSUQiLCAidmFsdWUiOiAxN30=",
+      "hasMore": false,
+      "events": [
+        {
+          "__typename": "RunEnqueuedEvent",
+          "message": "",
+          "timestamp": "1795316440610",
+          "level": "INFO",
+          "stepKey": null
+        },
+        {
+          "__typename": "RunStartingEvent",
+          "message": "",
+          "timestamp": "1795316444209",
+          "level": "INFO",
+          "stepKey": null
+        },
+        {
+          "__typename": "EngineEvent",
+          "message": "Started process for run (pid: 30632).",
+          "timestamp": "1795316445291",
+          "level": "INFO",
+          "stepKey": null,
+          "error": null
+        },
+        {
+          "__typename": "RunStartEvent",
+          "message": "Started execution of run for \"broken_load\".",
+          "timestamp": "1795316445327",
+          "level": "DEBUG",
+          "stepKey": null
+        },
+        {
+          "__typename": "EngineEvent",
+          "message": "Executing steps using multiprocess executor: parent process (pid: 30632)",
+          "timestamp": "1795316445360",
+          "level": "DEBUG",
+          "stepKey": null,
+          "error": null
+        },
+        {
+          "__typename": "StepWorkerStartingEvent",
+          "message": "Launching subprocess for \"boom\".",
+          "timestamp": "1795316445367",
+          "level": "DEBUG",
+          "stepKey": "boom"
+        },
+        {
+          "__typename": "StepWorkerStartedEvent",
+          "message": "Executing step \"boom\" in subprocess.",
+          "timestamp": "1795316446396",
+          "level": "DEBUG",
+          "stepKey": "boom"
+        },
+        {
+          "__typename": "ResourceInitStartedEvent",
+          "message": "Starting initialization of resources [io_manager].",
+          "timestamp": "1795316446425",
+          "level": "DEBUG",
+          "stepKey": "boom"
+        },
+        {
+          "__typename": "ResourceInitSuccessEvent",
+          "message": "Finished initialization of resources [io_manager].",
+          "timestamp": "1795316446431",
+          "level": "DEBUG",
+          "stepKey": "boom"
+        },
+        {
+          "__typename": "LogsCapturedEvent",
+          "message": "Capturing logs for process (pid: 30658).",
+          "timestamp": "1795316446442",
+          "level": "DEBUG",
+          "stepKey": null
+        },
+        {
+          "__typename": "ExecutionStepStartEvent",
+          "message": "Started execution of step \"boom\".",
+          "timestamp": "1795316446447",
+          "level": "DEBUG",
+          "stepKey": "boom"
+        },
+        {
+          "__typename": "LogMessageEvent",
+          "message": "GET https://api.example.com/pets?api_key=abc123SECRET page 1",
+          "timestamp": "1795316446451",
+          "level": "INFO",
+          "stepKey": "boom"
+        },
+        {
+          "__typename": "LogMessageEvent",
+          "message": "retrying for owner jane@example.com",
+          "timestamp": "1795316446456",
+          "level": "WARNING",
+          "stepKey": "boom"
+        },
+        {
+          "__typename": "ExecutionStepFailureEvent",
+          "message": "Execution of step \"boom\" failed.",
+          "timestamp": "1795316446460",
+          "level": "ERROR",
+          "stepKey": "boom",
+          "error": {
+            "message": "dagster._core.errors.DagsterExecutionStepExecutionError: Error occurred while executing op \"boom\":\n",
+            "causes": [
+              {
+                "message": "ValueError: The API said no.\nsecond line\n"
+              }
+            ]
+          }
+        },
+        {
+          "__typename": "EngineEvent",
+          "message": "Multiprocess executor: parent process exiting after 1.45s (pid: 30632)",
+          "timestamp": "1795316446811",
+          "level": "DEBUG",
+          "stepKey": null,
+          "error": null
+        },
+        {
+          "__typename": "RunFailureEvent",
+          "message": "Execution of run for \"broken_load\" failed. Steps failed: ['boom'].",
+          "timestamp": "1795316446819",
+          "level": "ERROR",
+          "stepKey": null,
+          "error": {
+            "message": "dagster._core.errors.DagsterExecutionStepExecutionError: Error occurred while executing op \"boom\":\n",
+            "causes": [
+              {
+                "message": "ValueError: The API said no.\nsecond line\n"
+              }
+            ]
+          }
+        },
+        {
+          "__typename": "EngineEvent",
+          "message": "Process for run exited (pid: 30632).",
+          "timestamp": "1795316446835",
+          "level": "INFO",
+          "stepKey": null,
+          "error": null
+        }
+      ]
+    }
+  }
+}

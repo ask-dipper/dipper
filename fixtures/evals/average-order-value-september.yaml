@@ -1,0 +1,26 @@
+ask: Across the orders placed in September 2026, what was the average order value?
+as: sam@acme.com
+expect:
+  query:
+    measures: [orders.average_order_value]
+    timeDimension: { dimension: orders.ordered_at, dateRange: ["2026-09-01", "2026-09-30"] }
+  numbers: same_as_query
+follow_up:
+  mode: message
+  text: >-
+    Compare that with October 2026. Is the change in average order value more consistent with a shift
+    in the mix of orders across sales channels or a change in average order value within channels?
+    Show order count and average order value by channel and month so I can check.
+  expect:
+    query:
+      measures: [orders.average_order_value, orders.count]
+      dimensions: [orders.sales_channel]
+      timeDimension:
+        dimension: orders.ordered_at
+        granularity: month
+        dateRange: ["2026-09-01", "2026-10-31"]
+    numbers: same_as_query
+review: >-
+  Does the explanation use each channel's share of orders, not its share of revenue or an unweighted
+  average of channel averages? Do the direction of the overall change and the mix versus
+  within-channel explanation follow from the displayed rows, without claiming a cause?

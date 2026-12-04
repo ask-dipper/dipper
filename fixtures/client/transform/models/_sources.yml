@@ -1,0 +1,2975 @@
+version: 2
+
+sources:
+  - name: acme_staging
+    description: Pipelines 2.1.1 staging relations populated by acme_seed.
+    schema: acme_staging
+    tables:
+      - name: stg_google_ads__ad_daily
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: ad_group_id
+            data_type: varchar
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: cost_amount
+            data_type: decimal(38, 9)
+          - name: conversions
+            data_type: decimal(38, 9)
+          - name: conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: all_conversions
+            data_type: decimal(38, 9)
+          - name: all_conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: view_through_conversions
+            data_type: bigint
+      - name: stg_google_ads__ad_groups
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: ad_group_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: ad_group_name
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: ad_group_type
+            data_type: varchar
+          - name: cpc_bid_amount
+            data_type: decimal(38, 9)
+      - name: stg_google_ads__ads
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: ad_group_id
+            data_type: varchar
+          - name: ad_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: ad_name
+            data_type: varchar
+          - name: ad_type
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: approval_status
+            data_type: varchar
+          - name: final_urls
+            data_type: varchar
+      - name: stg_google_ads__campaign_daily
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: cost_amount
+            data_type: decimal(38, 9)
+          - name: conversions
+            data_type: decimal(38, 9)
+          - name: conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: all_conversions
+            data_type: decimal(38, 9)
+          - name: all_conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: view_through_conversions
+            data_type: bigint
+      - name: stg_google_ads__campaigns
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: campaign_name
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: serving_status
+            data_type: varchar
+          - name: primary_status
+            data_type: varchar
+          - name: advertising_channel_type
+            data_type: varchar
+          - name: advertising_channel_sub_type
+            data_type: varchar
+          - name: bidding_strategy_type
+            data_type: varchar
+          - name: start_date_time
+            data_type: varchar
+          - name: end_date_time
+            data_type: varchar
+          - name: budget_amount
+            data_type: decimal(38, 9)
+      - name: stg_google_ads__customers
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: customer_name
+            data_type: varchar
+          - name: currency_code
+            data_type: varchar
+          - name: time_zone
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: is_manager
+            data_type: boolean
+          - name: is_test_account
+            data_type: boolean
+      - name: stg_google_ads__geo_daily
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: country_criterion_id
+            data_type: varchar
+          - name: location_type
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: cost_amount
+            data_type: decimal(38, 9)
+          - name: conversions
+            data_type: decimal(38, 9)
+          - name: conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: all_conversions
+            data_type: decimal(38, 9)
+          - name: all_conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: view_through_conversions
+            data_type: bigint
+      - name: stg_google_ads__keyword_daily
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: ad_group_id
+            data_type: varchar
+          - name: criterion_id
+            data_type: varchar
+          - name: keyword_text
+            data_type: varchar
+          - name: match_type
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: cost_amount
+            data_type: decimal(38, 9)
+          - name: conversions
+            data_type: decimal(38, 9)
+          - name: conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: all_conversions
+            data_type: decimal(38, 9)
+          - name: all_conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: view_through_conversions
+            data_type: bigint
+      - name: stg_google_ads__shopping_product_daily
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: product_item_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: cost_amount
+            data_type: decimal(38, 9)
+          - name: conversions
+            data_type: decimal(38, 9)
+          - name: conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: all_conversions
+            data_type: decimal(38, 9)
+          - name: all_conversions_value_amount
+            data_type: decimal(38, 9)
+      - name: stg_loop_returns__headers
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: return_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: return_state
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+          - name: currency_code
+            data_type: varchar
+          - name: return_total_amount
+            data_type: decimal(38, 9)
+          - name: refund_amount
+            data_type: decimal(38, 9)
+          - name: handling_fee_amount
+            data_type: decimal(38, 9)
+          - name: gift_card_amount
+            data_type: decimal(38, 9)
+          - name: exchange_total_amount
+            data_type: decimal(38, 9)
+          - name: upsell_amount
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_breakdowns__ad_insight_actions_by_age_gender
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: age
+            data_type: varchar
+          - name: gender
+            data_type: varchar
+          - name: action_type
+            data_type: varchar
+          - name: action_quantity
+            data_type: decimal(38, 9)
+          - name: action_value_amount
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_breakdowns__ad_insight_actions_by_device
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: device_platform
+            data_type: varchar
+          - name: action_type
+            data_type: varchar
+          - name: action_quantity
+            data_type: decimal(38, 9)
+          - name: action_value_amount
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_breakdowns__ad_insight_actions_by_placement
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: publisher_platform
+            data_type: varchar
+          - name: platform_position
+            data_type: varchar
+          - name: action_type
+            data_type: varchar
+          - name: action_quantity
+            data_type: decimal(38, 9)
+          - name: action_value_amount
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_breakdowns__ad_insights_by_age_gender
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: age
+            data_type: varchar
+          - name: gender
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: ad_set_id
+            data_type: varchar
+          - name: account_currency
+            data_type: varchar
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: inline_link_clicks
+            data_type: bigint
+          - name: video_plays
+            data_type: bigint
+          - name: video_thruplays
+            data_type: bigint
+          - name: video_p25_watched
+            data_type: bigint
+          - name: video_p50_watched
+            data_type: bigint
+          - name: video_p75_watched
+            data_type: bigint
+          - name: video_p95_watched
+            data_type: bigint
+          - name: video_p100_watched
+            data_type: bigint
+          - name: video_30s_watched
+            data_type: bigint
+          - name: video_avg_watch_seconds
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_breakdowns__ad_insights_by_device
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: device_platform
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: ad_set_id
+            data_type: varchar
+          - name: account_currency
+            data_type: varchar
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: inline_link_clicks
+            data_type: bigint
+          - name: video_plays
+            data_type: bigint
+          - name: video_thruplays
+            data_type: bigint
+          - name: video_p25_watched
+            data_type: bigint
+          - name: video_p50_watched
+            data_type: bigint
+          - name: video_p75_watched
+            data_type: bigint
+          - name: video_p95_watched
+            data_type: bigint
+          - name: video_p100_watched
+            data_type: bigint
+          - name: video_30s_watched
+            data_type: bigint
+          - name: video_avg_watch_seconds
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_breakdowns__ad_insights_by_placement
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: publisher_platform
+            data_type: varchar
+          - name: platform_position
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: ad_set_id
+            data_type: varchar
+          - name: account_currency
+            data_type: varchar
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: inline_link_clicks
+            data_type: bigint
+          - name: video_plays
+            data_type: bigint
+          - name: video_thruplays
+            data_type: bigint
+          - name: video_p25_watched
+            data_type: bigint
+          - name: video_p50_watched
+            data_type: bigint
+          - name: video_p75_watched
+            data_type: bigint
+          - name: video_p95_watched
+            data_type: bigint
+          - name: video_p100_watched
+            data_type: bigint
+          - name: video_30s_watched
+            data_type: bigint
+          - name: video_avg_watch_seconds
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_insights__ad_insight_action_values
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: action_type
+            data_type: varchar
+          - name: action_value
+            data_type: decimal(38, 9)
+          - name: click_1d_value
+            data_type: decimal(38, 9)
+          - name: click_7d_value
+            data_type: decimal(38, 9)
+          - name: view_1d_value
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_insights__ad_insight_actions
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: action_type
+            data_type: varchar
+          - name: action_value
+            data_type: decimal(38, 9)
+          - name: click_1d_value
+            data_type: decimal(38, 9)
+          - name: click_7d_value
+            data_type: decimal(38, 9)
+          - name: view_1d_value
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_insights__ad_insight_costs_per_action
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: action_type
+            data_type: varchar
+          - name: action_value
+            data_type: decimal(38, 9)
+          - name: click_1d_value
+            data_type: decimal(38, 9)
+          - name: click_7d_value
+            data_type: decimal(38, 9)
+          - name: view_1d_value
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_insights__ad_insights
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: account_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: ad_set_id
+            data_type: varchar
+          - name: account_currency
+            data_type: varchar
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: reach
+            data_type: bigint
+          - name: frequency
+            data_type: decimal(38, 9)
+          - name: clicks
+            data_type: bigint
+          - name: unique_clicks
+            data_type: bigint
+          - name: inline_link_clicks
+            data_type: bigint
+          - name: ctr
+            data_type: decimal(38, 9)
+          - name: cpc_amount
+            data_type: decimal(38, 9)
+          - name: cpm_amount
+            data_type: decimal(38, 9)
+          - name: cpp_amount
+            data_type: decimal(38, 9)
+          - name: video_plays
+            data_type: bigint
+          - name: video_thruplays
+            data_type: bigint
+          - name: video_p25_watched
+            data_type: bigint
+          - name: video_p50_watched
+            data_type: bigint
+          - name: video_p75_watched
+            data_type: bigint
+          - name: video_p95_watched
+            data_type: bigint
+          - name: video_p100_watched
+            data_type: bigint
+          - name: video_30s_watched
+            data_type: bigint
+          - name: video_avg_watch_seconds
+            data_type: decimal(38, 9)
+      - name: stg_meta_ads_objects__ad_accounts
+        columns:
+          - name: ad_account_id
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: ad_account_name
+            data_type: varchar
+          - name: currency_code
+            data_type: varchar
+          - name: time_zone
+            data_type: varchar
+          - name: time_zone_offset_hours_utc
+            data_type: decimal(38, 9)
+          - name: account_status_code
+            data_type: bigint
+          - name: disable_reason_code
+            data_type: bigint
+          - name: created_at
+            data_type: timestamp
+      - name: stg_meta_ads_objects__ad_creatives
+        columns:
+          - name: ad_creative_id
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: ad_creative_name
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: object_type
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: body
+            data_type: varchar
+          - name: call_to_action_type
+            data_type: varchar
+          - name: link_url
+            data_type: varchar
+          - name: url_tags
+            data_type: varchar
+          - name: effective_object_story_id
+            data_type: varchar
+          - name: object_story_spec
+            data_type: json
+          - name: asset_feed_spec
+            data_type: json
+          - name: image_hash
+            data_type: varchar
+          - name: image_url
+            data_type: varchar
+          - name: video_id
+            data_type: varchar
+          - name: thumbnail_url
+            data_type: varchar
+      - name: stg_meta_ads_objects__ad_images
+        columns:
+          - name: ad_image_id
+            data_type: varchar
+          - name: image_hash
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: image_name
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: width
+            data_type: bigint
+          - name: height
+            data_type: bigint
+          - name: original_width
+            data_type: bigint
+          - name: original_height
+            data_type: bigint
+          - name: permalink_url
+            data_type: varchar
+          - name: image_url
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_meta_ads_objects__ad_sets
+        columns:
+          - name: ad_set_id
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: ad_set_name
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: effective_status
+            data_type: varchar
+          - name: optimization_goal
+            data_type: varchar
+          - name: billing_event
+            data_type: varchar
+          - name: bid_strategy
+            data_type: varchar
+          - name: bid_minor_units
+            data_type: bigint
+          - name: daily_budget_minor_units
+            data_type: bigint
+          - name: lifetime_budget_minor_units
+            data_type: bigint
+          - name: budget_remaining_minor_units
+            data_type: bigint
+          - name: destination_type
+            data_type: varchar
+          - name: promoted_object
+            data_type: json
+          - name: attribution_spec
+            data_type: json
+          - name: targeting
+            data_type: json
+          - name: start_at
+            data_type: timestamp
+          - name: end_at
+            data_type: timestamp
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_meta_ads_objects__ad_videos
+        columns:
+          - name: video_id
+            data_type: varchar
+          - name: video_title
+            data_type: varchar
+          - name: video_description
+            data_type: varchar
+          - name: length_seconds
+            data_type: decimal(38, 9)
+          - name: permalink_url
+            data_type: varchar
+          - name: thumbnail_url
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_meta_ads_objects__ads
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: ad_set_id
+            data_type: varchar
+          - name: ad_creative_id
+            data_type: varchar
+          - name: ad_name
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: effective_status
+            data_type: varchar
+          - name: tracking_specs
+            data_type: json
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_meta_ads_objects__campaigns
+        columns:
+          - name: campaign_id
+            data_type: varchar
+          - name: account_id
+            data_type: varchar
+          - name: campaign_name
+            data_type: varchar
+          - name: objective
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: effective_status
+            data_type: varchar
+          - name: buying_type
+            data_type: varchar
+          - name: bid_strategy
+            data_type: varchar
+          - name: daily_budget_minor_units
+            data_type: bigint
+          - name: lifetime_budget_minor_units
+            data_type: bigint
+          - name: budget_remaining_minor_units
+            data_type: bigint
+          - name: spend_cap_minor_units
+            data_type: bigint
+          - name: special_ad_categories
+            data_type: json
+          - name: start_at
+            data_type: timestamp
+          - name: end_at
+            data_type: timestamp
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_shopify_costs__sale_costs
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: day
+            data_type: date
+          - name: shop_time_zone
+            data_type: varchar
+          - name: day_started_at
+            data_type: timestamp
+          - name: day_ended_at
+            data_type: timestamp
+          - name: is_day_closed
+            data_type: boolean
+          - name: sale_id
+            data_type: varchar
+          - name: cost_amount
+            data_type: decimal(38, 9)
+          - name: currency_code
+            data_type: varchar
+      - name: stg_shopify_customers__addresses
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: customer_id
+            data_type: varchar
+          - name: address_id
+            data_type: varchar
+          - name: first_name
+            data_type: varchar
+          - name: last_name
+            data_type: varchar
+          - name: full_name
+            data_type: varchar
+          - name: company
+            data_type: varchar
+          - name: phone_number
+            data_type: varchar
+          - name: address_line_1
+            data_type: varchar
+          - name: address_line_2
+            data_type: varchar
+          - name: postal_code
+            data_type: varchar
+          - name: city
+            data_type: varchar
+          - name: province_name
+            data_type: varchar
+          - name: province_code
+            data_type: varchar
+          - name: country_name
+            data_type: varchar
+          - name: country_code
+            data_type: varchar
+          - name: time_zone
+            data_type: varchar
+          - name: address_validation_status
+            data_type: varchar
+          - name: is_default_address
+            data_type: boolean
+          - name: is_coordinates_validated
+            data_type: boolean
+          - name: latitude
+            data_type: decimal(38, 9)
+          - name: longitude
+            data_type: decimal(38, 9)
+      - name: stg_shopify_customers__company_contacts
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: customer_id
+            data_type: varchar
+          - name: company_contact_id
+            data_type: varchar
+          - name: company_id
+            data_type: varchar
+          - name: company_location_id
+            data_type: varchar
+          - name: is_main_contact
+            data_type: boolean
+          - name: title
+            data_type: varchar
+          - name: company_contact_position
+            data_type: bigint
+      - name: stg_shopify_customers__customers
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: customer_id
+            data_type: varchar
+          - name: legacy_id
+            data_type: varchar
+          - name: first_name
+            data_type: varchar
+          - name: last_name
+            data_type: varchar
+          - name: display_name
+            data_type: varchar
+          - name: locale
+            data_type: varchar
+          - name: account_state
+            data_type: varchar
+          - name: product_subscriber_status
+            data_type: varchar
+          - name: customer_note
+            data_type: varchar
+          - name: default_address_id
+            data_type: varchar
+          - name: email_address
+            data_type: varchar
+          - name: email_marketing_state
+            data_type: varchar
+          - name: email_marketing_opt_in_level
+            data_type: varchar
+          - name: email_marketing_source_location_id
+            data_type: varchar
+          - name: email_open_tracking_level
+            data_type: varchar
+          - name: phone_number
+            data_type: varchar
+          - name: tax_id
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+          - name: email_marketing_updated_at
+            data_type: timestamp
+          - name: is_email_verified
+            data_type: boolean
+          - name: is_data_sale_opted_out
+            data_type: boolean
+          - name: is_tax_exempt
+            data_type: boolean
+          - name: is_email_format_valid
+            data_type: boolean
+          - name: sms_marketing_state
+            data_type: varchar
+          - name: sms_marketing_opt_in_level
+            data_type: varchar
+          - name: sms_marketing_collected_from
+            data_type: varchar
+          - name: sms_marketing_updated_at
+            data_type: timestamp
+          - name: sms_marketing_source_location_id
+            data_type: varchar
+          - name: whatsapp_marketing_state
+            data_type: varchar
+          - name: whatsapp_marketing_opt_in_level
+            data_type: varchar
+          - name: whatsapp_marketing_collected_from
+            data_type: varchar
+          - name: whatsapp_marketing_updated_at
+            data_type: timestamp
+          - name: whatsapp_marketing_source_location_id
+            data_type: varchar
+      - name: stg_shopify_customers__field_access
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: field_group
+            data_type: varchar
+          - name: status
+            data_type: varchar
+      - name: stg_shopify_customers__metafields
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: customer_id
+            data_type: varchar
+          - name: metafield_id
+            data_type: varchar
+          - name: metafield_namespace
+            data_type: varchar
+          - name: metafield_key
+            data_type: varchar
+          - name: metafield_type
+            data_type: varchar
+          - name: metafield_value
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_shopify_customers__profile_access
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: profile_access_status
+            data_type: varchar
+          - name: names_access_status
+            data_type: varchar
+          - name: email_access_status
+            data_type: varchar
+          - name: phone_access_status
+            data_type: varchar
+          - name: whatsapp_consent_access_status
+            data_type: varchar
+          - name: addresses_access_status
+            data_type: varchar
+          - name: tags_access_status
+            data_type: varchar
+          - name: metafields_access_status
+            data_type: varchar
+          - name: tax_id_access_status
+            data_type: varchar
+          - name: company_contacts_access_status
+            data_type: varchar
+          - name: external_identities_access_status
+            data_type: varchar
+      - name: stg_shopify_customers__tags
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: customer_id
+            data_type: varchar
+          - name: tag_position
+            data_type: bigint
+          - name: tag
+            data_type: varchar
+      - name: stg_shopify_customers__tax_exemptions
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: customer_id
+            data_type: varchar
+          - name: tax_exemption_position
+            data_type: bigint
+          - name: code
+            data_type: varchar
+      - name: stg_shopify_discounts__discount_buyers
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: discount_id
+            data_type: varchar
+          - name: buyer_position
+            data_type: bigint
+          - name: buyer_id
+            data_type: varchar
+      - name: stg_shopify_discounts__discount_classes
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: discount_id
+            data_type: varchar
+          - name: class_position
+            data_type: bigint
+          - name: discount_class
+            data_type: varchar
+      - name: stg_shopify_discounts__discount_codes
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: code_id
+            data_type: varchar
+          - name: discount_id
+            data_type: varchar
+          - name: code
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: created_by_app_id
+            data_type: varchar
+      - name: stg_shopify_discounts__discount_countries
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: discount_id
+            data_type: varchar
+          - name: country_position
+            data_type: bigint
+          - name: country_code
+            data_type: varchar
+      - name: stg_shopify_discounts__discount_items
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: discount_id
+            data_type: varchar
+          - name: side
+            data_type: varchar
+          - name: item_position
+            data_type: bigint
+          - name: item_id
+            data_type: varchar
+      - name: stg_shopify_discounts__discount_metafields
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: discount_id
+            data_type: varchar
+          - name: metafield_id
+            data_type: varchar
+          - name: metafield_namespace
+            data_type: varchar
+          - name: metafield_key
+            data_type: varchar
+          - name: metafield_type
+            data_type: varchar
+          - name: metafield_value
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_shopify_discounts__discount_tags
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: discount_id
+            data_type: varchar
+          - name: tag_position
+            data_type: bigint
+          - name: tag
+            data_type: varchar
+      - name: stg_shopify_discounts__discounts
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: discount_id
+            data_type: varchar
+          - name: updated_at
+            data_type: timestamp
+          - name: method
+            data_type: varchar
+          - name: discount_type
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: starts_at
+            data_type: timestamp
+          - name: ends_at
+            data_type: timestamp
+          - name: combines_with_order_discounts
+            data_type: boolean
+          - name: combines_with_product_discounts
+            data_type: boolean
+          - name: combines_with_shipping_discounts
+            data_type: boolean
+          - name: buyer_selection
+            data_type: varchar
+          - name: applies_once_per_customer
+            data_type: boolean
+          - name: usage_limit
+            data_type: bigint
+          - name: recurring_cycle_limit
+            data_type: bigint
+          - name: uses_per_order_limit
+            data_type: bigint
+          - name: applies_on_one_time_purchase
+            data_type: boolean
+          - name: applies_on_subscription
+            data_type: boolean
+          - name: gets_value_type
+            data_type: varchar
+          - name: gets_percentage
+            data_type: decimal(38, 9)
+          - name: gets_amount
+            data_type: decimal(38, 9)
+          - name: gets_currency_code
+            data_type: varchar
+          - name: gets_applies_on_each_item
+            data_type: boolean
+          - name: gets_effect_type
+            data_type: varchar
+          - name: gets_quantity
+            data_type: bigint
+          - name: gets_items_type
+            data_type: varchar
+          - name: buys_value_type
+            data_type: varchar
+          - name: buys_quantity
+            data_type: bigint
+          - name: buys_amount
+            data_type: decimal(38, 9)
+          - name: buys_is_one_time_purchase
+            data_type: boolean
+          - name: buys_is_subscription
+            data_type: boolean
+          - name: buys_items_type
+            data_type: varchar
+          - name: minimum_type
+            data_type: varchar
+          - name: minimum_quantity
+            data_type: bigint
+          - name: minimum_subtotal_amount
+            data_type: decimal(38, 9)
+          - name: minimum_subtotal_currency_code
+            data_type: varchar
+          - name: max_shipping_price_amount
+            data_type: decimal(38, 9)
+          - name: max_shipping_price_currency_code
+            data_type: varchar
+          - name: destination_type
+            data_type: varchar
+          - name: destination_includes_rest_of_world
+            data_type: boolean
+          - name: destination_all_countries
+            data_type: boolean
+          - name: app_id
+            data_type: varchar
+          - name: app_title
+            data_type: varchar
+          - name: app_key
+            data_type: varchar
+          - name: app_function_id
+            data_type: varchar
+          - name: app_discount_title
+            data_type: varchar
+          - name: app_discount_description
+            data_type: varchar
+      - name: stg_shopify_inventory__inventory_item_country_codes
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_item_id
+            data_type: varchar
+          - name: code_position
+            data_type: bigint
+          - name: country_code
+            data_type: varchar
+          - name: harmonized_system_code
+            data_type: varchar
+      - name: stg_shopify_inventory__inventory_items
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_item_id
+            data_type: varchar
+          - name: updated_at
+            data_type: timestamp
+          - name: legacy_id
+            data_type: varchar
+          - name: variant_id
+            data_type: varchar
+          - name: sku
+            data_type: varchar
+          - name: tracked
+            data_type: boolean
+          - name: requires_shipping
+            data_type: boolean
+          - name: unit_cost_amount
+            data_type: decimal(38, 9)
+          - name: unit_cost_currency_code
+            data_type: varchar
+          - name: country_code_of_origin
+            data_type: varchar
+          - name: province_code_of_origin
+            data_type: varchar
+          - name: harmonized_system_code
+            data_type: varchar
+          - name: weight_value
+            data_type: decimal(38, 9)
+          - name: weight_unit
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+      - name: stg_shopify_inventory__inventory_levels
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_level_id
+            data_type: varchar
+          - name: updated_at
+            data_type: timestamp
+          - name: inventory_item_id
+            data_type: varchar
+          - name: location_id
+            data_type: varchar
+          - name: is_active
+            data_type: boolean
+          - name: created_at
+            data_type: timestamp
+          - name: available_quantity
+            data_type: bigint
+          - name: available_updated_at
+            data_type: timestamp
+          - name: committed_quantity
+            data_type: bigint
+          - name: committed_updated_at
+            data_type: timestamp
+          - name: damaged_quantity
+            data_type: bigint
+          - name: damaged_updated_at
+            data_type: timestamp
+          - name: incoming_quantity
+            data_type: bigint
+          - name: incoming_updated_at
+            data_type: timestamp
+          - name: on_hand_quantity
+            data_type: bigint
+          - name: on_hand_updated_at
+            data_type: timestamp
+          - name: quality_control_quantity
+            data_type: bigint
+          - name: quality_control_updated_at
+            data_type: timestamp
+          - name: reserved_quantity
+            data_type: bigint
+          - name: reserved_updated_at
+            data_type: timestamp
+          - name: safety_stock_quantity
+            data_type: bigint
+          - name: safety_stock_updated_at
+            data_type: timestamp
+      - name: stg_shopify_inventory__locations
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: location_id
+            data_type: varchar
+          - name: updated_at
+            data_type: timestamp
+          - name: legacy_id
+            data_type: varchar
+          - name: name
+            data_type: varchar
+          - name: is_active
+            data_type: boolean
+          - name: address_verified
+            data_type: boolean
+          - name: created_at
+            data_type: timestamp
+          - name: deactivated_at
+            data_type: varchar
+          - name: fulfills_online_orders
+            data_type: boolean
+          - name: is_fulfillment_service
+            data_type: boolean
+          - name: ships_inventory
+            data_type: boolean
+          - name: fulfillment_service_id
+            data_type: varchar
+          - name: fulfillment_service_handle
+            data_type: varchar
+          - name: fulfillment_service_name
+            data_type: varchar
+          - name: address1
+            data_type: varchar
+          - name: address2
+            data_type: varchar
+          - name: city
+            data_type: varchar
+          - name: province
+            data_type: varchar
+          - name: province_code
+            data_type: varchar
+          - name: country
+            data_type: varchar
+          - name: country_code
+            data_type: varchar
+          - name: zip
+            data_type: varchar
+          - name: phone
+            data_type: varchar
+          - name: latitude
+            data_type: decimal(38, 9)
+          - name: longitude
+            data_type: decimal(38, 9)
+          - name: local_pickup_instructions
+            data_type: varchar
+          - name: local_pickup_time
+            data_type: varchar
+      - name: stg_shopify_inventory__shipment_line_items
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_shipment_id
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: inventory_item_id
+            data_type: varchar
+          - name: quantity
+            data_type: bigint
+          - name: accepted_quantity
+            data_type: bigint
+          - name: rejected_quantity
+            data_type: bigint
+          - name: canceled_quantity
+            data_type: bigint
+          - name: unreceived_quantity
+            data_type: bigint
+          - name: created_at
+            data_type: timestamp
+      - name: stg_shopify_inventory__shipments
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_shipment_id
+            data_type: varchar
+          - name: name
+            data_type: varchar
+          - name: barcode
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: shipped_at
+            data_type: timestamp
+          - name: received_at
+            data_type: timestamp
+          - name: line_item_total_quantity
+            data_type: bigint
+          - name: total_accepted_quantity
+            data_type: bigint
+          - name: total_canceled_quantity
+            data_type: bigint
+          - name: total_received_quantity
+            data_type: bigint
+          - name: total_rejected_quantity
+            data_type: bigint
+          - name: tracking_company
+            data_type: varchar
+          - name: tracking_number
+            data_type: varchar
+          - name: tracking_url
+            data_type: varchar
+          - name: tracking_arrives_at
+            data_type: timestamp
+      - name: stg_shopify_inventory__transfer_line_items
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_transfer_id
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: inventory_item_id
+            data_type: varchar
+          - name: total_quantity
+            data_type: bigint
+          - name: shipped_quantity
+            data_type: bigint
+          - name: picked_for_shipment_quantity
+            data_type: bigint
+          - name: processable_quantity
+            data_type: bigint
+          - name: shippable_quantity
+            data_type: bigint
+      - name: stg_shopify_inventory__transfer_shipments
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_transfer_id
+            data_type: varchar
+          - name: shipment_position
+            data_type: bigint
+          - name: inventory_shipment_id
+            data_type: varchar
+      - name: stg_shopify_inventory__transfer_tags
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_transfer_id
+            data_type: varchar
+          - name: tag_position
+            data_type: bigint
+          - name: tag
+            data_type: varchar
+      - name: stg_shopify_inventory__transfers
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: inventory_transfer_id
+            data_type: varchar
+          - name: name
+            data_type: varchar
+          - name: reference_name
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: note
+            data_type: varchar
+          - name: has_timeline_comment
+            data_type: boolean
+          - name: created_at
+            data_type: timestamp
+          - name: total_quantity
+            data_type: bigint
+          - name: received_quantity
+            data_type: bigint
+          - name: origin_name
+            data_type: varchar
+          - name: origin_location_id
+            data_type: varchar
+          - name: origin_snapshotted_at
+            data_type: timestamp
+          - name: origin_address1
+            data_type: varchar
+          - name: origin_address2
+            data_type: varchar
+          - name: origin_city
+            data_type: varchar
+          - name: origin_province
+            data_type: varchar
+          - name: origin_province_code
+            data_type: varchar
+          - name: origin_country
+            data_type: varchar
+          - name: origin_country_code
+            data_type: varchar
+          - name: origin_zip
+            data_type: varchar
+          - name: origin_phone
+            data_type: varchar
+          - name: origin_latitude
+            data_type: decimal(38, 9)
+          - name: origin_longitude
+            data_type: decimal(38, 9)
+          - name: destination_name
+            data_type: varchar
+          - name: destination_location_id
+            data_type: varchar
+          - name: destination_snapshotted_at
+            data_type: timestamp
+          - name: destination_address1
+            data_type: varchar
+          - name: destination_address2
+            data_type: varchar
+          - name: destination_city
+            data_type: varchar
+          - name: destination_province
+            data_type: varchar
+          - name: destination_province_code
+            data_type: varchar
+          - name: destination_country
+            data_type: varchar
+          - name: destination_country_code
+            data_type: varchar
+          - name: destination_zip
+            data_type: varchar
+          - name: destination_phone
+            data_type: varchar
+          - name: destination_latitude
+            data_type: decimal(38, 9)
+          - name: destination_longitude
+            data_type: decimal(38, 9)
+      - name: stg_shopify_inventory_history__daily_levels
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: day
+            data_type: date
+          - name: shop_time_zone
+            data_type: varchar
+          - name: day_started_at
+            data_type: timestamp
+          - name: day_ended_at
+            data_type: timestamp
+          - name: is_day_closed
+            data_type: boolean
+          - name: inventory_item_id
+            data_type: varchar
+          - name: location_id
+            data_type: varchar
+          - name: starting_units
+            data_type: bigint
+          - name: ending_units
+            data_type: bigint
+      - name: stg_shopify_landing_pages__landing_pages
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: day
+            data_type: date
+          - name: shop_time_zone
+            data_type: varchar
+          - name: day_started_at
+            data_type: timestamp
+          - name: day_ended_at
+            data_type: timestamp
+          - name: is_day_closed
+            data_type: boolean
+          - name: landing_page_type
+            data_type: varchar
+          - name: landing_page_path
+            data_type: varchar
+          - name: is_bot
+            data_type: boolean
+          - name: sessions
+            data_type: bigint
+          - name: bounces
+            data_type: bigint
+          - name: pageviews
+            data_type: bigint
+          - name: sessions_with_cart_additions
+            data_type: bigint
+          - name: sessions_that_completed_checkout
+            data_type: bigint
+      - name: stg_shopify_orders__agreement_sale_taxes
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: agreement_id
+            data_type: varchar
+          - name: sale_id
+            data_type: varchar
+          - name: sale_tax_id
+            data_type: varchar
+          - name: sale_tax_position
+            data_type: bigint
+          - name: tax_title
+            data_type: varchar
+          - name: tax_rate
+            data_type: decimal(38, 9)
+          - name: is_channel_liable
+            data_type: boolean
+          - name: sale_tax_shop_amount
+            data_type: decimal(38, 9)
+          - name: sale_tax_shop_currency_code
+            data_type: varchar
+          - name: sale_tax_presentment_amount
+            data_type: decimal(38, 9)
+          - name: sale_tax_presentment_currency_code
+            data_type: varchar
+          - name: tax_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: tax_price_shop_currency_code
+            data_type: varchar
+          - name: tax_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: tax_price_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__agreement_sales
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: agreement_id
+            data_type: varchar
+          - name: sale_id
+            data_type: varchar
+          - name: sale_type
+            data_type: varchar
+          - name: action_type
+            data_type: varchar
+          - name: line_type
+            data_type: varchar
+          - name: signed_quantity
+            data_type: bigint
+          - name: line_item_id
+            data_type: varchar
+          - name: shipping_line_id
+            data_type: varchar
+          - name: duty_id
+            data_type: varchar
+          - name: fee_id
+            data_type: varchar
+          - name: fee_type
+            data_type: varchar
+          - name: additional_fee_id
+            data_type: varchar
+          - name: additional_fee_name
+            data_type: varchar
+          - name: additional_fee_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: additional_fee_price_shop_currency_code
+            data_type: varchar
+          - name: additional_fee_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: additional_fee_price_presentment_currency_code
+            data_type: varchar
+          - name: total_amount_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_amount_shop_currency_code
+            data_type: varchar
+          - name: total_amount_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_amount_presentment_currency_code
+            data_type: varchar
+          - name: total_tax_amount_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_tax_amount_shop_currency_code
+            data_type: varchar
+          - name: total_tax_amount_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_tax_amount_presentment_currency_code
+            data_type: varchar
+          - name: total_discount_amount_before_taxes_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_discount_amount_before_taxes_shop_currency_code
+            data_type: varchar
+          - name: total_discount_amount_before_taxes_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_discount_amount_before_taxes_presentment_currency_code
+            data_type: varchar
+          - name: total_discount_amount_after_taxes_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_discount_amount_after_taxes_shop_currency_code
+            data_type: varchar
+          - name: total_discount_amount_after_taxes_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_discount_amount_after_taxes_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__agreements
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: agreement_id
+            data_type: varchar
+          - name: agreement_type
+            data_type: varchar
+          - name: happened_at
+            data_type: timestamp
+          - name: reason
+            data_type: varchar
+          - name: refund_id
+            data_type: varchar
+          - name: return_id
+            data_type: varchar
+      - name: stg_shopify_orders__discount_applications
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: application_index
+            data_type: bigint
+          - name: discount_application_type
+            data_type: varchar
+          - name: allocation_method
+            data_type: varchar
+          - name: target_selection
+            data_type: varchar
+          - name: target_type
+            data_type: varchar
+          - name: discount_code
+            data_type: varchar
+          - name: discount_title
+            data_type: varchar
+          - name: discount_description
+            data_type: varchar
+          - name: discount_value_type
+            data_type: varchar
+          - name: discount_value_amount
+            data_type: decimal(38, 9)
+          - name: discount_value_currency_code
+            data_type: varchar
+          - name: discount_value_percentage
+            data_type: decimal(38, 9)
+      - name: stg_shopify_orders__fulfillment_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: fulfillment_id
+            data_type: varchar
+          - name: fulfillment_line_item_id
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: quantity
+            data_type: bigint
+      - name: stg_shopify_orders__fulfillment_order_holds
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: fulfillment_order_id
+            data_type: varchar
+          - name: hold_position
+            data_type: bigint
+          - name: hold_reason
+            data_type: varchar
+          - name: hold_reason_notes
+            data_type: varchar
+      - name: stg_shopify_orders__fulfillment_order_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: fulfillment_order_id
+            data_type: varchar
+          - name: fulfillment_order_line_item_id
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: total_quantity
+            data_type: bigint
+          - name: remaining_quantity
+            data_type: bigint
+      - name: stg_shopify_orders__fulfillment_orders
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: fulfillment_order_id
+            data_type: varchar
+          - name: fulfillment_order_status
+            data_type: varchar
+          - name: request_status
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+          - name: fulfill_at
+            data_type: timestamp
+          - name: fulfill_by
+            data_type: timestamp
+          - name: assigned_location_id
+            data_type: varchar
+          - name: assigned_location_name
+            data_type: varchar
+          - name: delivery_method_type
+            data_type: varchar
+          - name: delivery_service_code
+            data_type: varchar
+          - name: delivery_presented_name
+            data_type: varchar
+      - name: stg_shopify_orders__fulfillment_tracking
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: fulfillment_id
+            data_type: varchar
+          - name: tracking_position
+            data_type: bigint
+          - name: tracking_company
+            data_type: varchar
+          - name: tracking_number
+            data_type: varchar
+          - name: tracking_url
+            data_type: varchar
+      - name: stg_shopify_orders__fulfillments
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: fulfillment_id
+            data_type: varchar
+          - name: fulfillment_name
+            data_type: varchar
+          - name: fulfillment_status
+            data_type: varchar
+          - name: display_status
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+          - name: delivered_at
+            data_type: timestamp
+          - name: estimated_delivery_at
+            data_type: timestamp
+          - name: in_transit_at
+            data_type: timestamp
+          - name: total_quantity
+            data_type: bigint
+          - name: location_id
+            data_type: varchar
+          - name: service_handle
+            data_type: varchar
+          - name: service_name
+            data_type: varchar
+      - name: stg_shopify_orders__line_discount_allocations
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: allocation_position
+            data_type: bigint
+          - name: application_index
+            data_type: bigint
+          - name: allocated_amount_shop_amount
+            data_type: decimal(38, 9)
+          - name: allocated_amount_shop_currency_code
+            data_type: varchar
+          - name: allocated_amount_presentment_amount
+            data_type: decimal(38, 9)
+          - name: allocated_amount_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__line_tax_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: tax_line_position
+            data_type: bigint
+          - name: tax_title
+            data_type: varchar
+          - name: tax_rate
+            data_type: decimal(38, 9)
+          - name: is_channel_liable
+            data_type: boolean
+          - name: tax_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: tax_price_shop_currency_code
+            data_type: varchar
+          - name: tax_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: tax_price_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__order_attribution
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: note
+            data_type: varchar
+          - name: source_identifier
+            data_type: varchar
+          - name: app_id
+            data_type: varchar
+          - name: app_name
+            data_type: varchar
+          - name: channel_id
+            data_type: varchar
+          - name: channel_app_id
+            data_type: varchar
+          - name: channel_app_title
+            data_type: varchar
+          - name: journey_ready
+            data_type: boolean
+          - name: journey_customer_order_index
+            data_type: bigint
+          - name: journey_days_to_conversion
+            data_type: bigint
+          - name: journey_moments_count
+            data_type: bigint
+          - name: journey_moments_count_precision
+            data_type: varchar
+          - name: first_visit_id
+            data_type: varchar
+          - name: first_visit_occurred_at
+            data_type: timestamp
+          - name: first_visit_source
+            data_type: varchar
+          - name: first_visit_source_type
+            data_type: varchar
+          - name: first_visit_source_description
+            data_type: varchar
+          - name: first_visit_landing_page
+            data_type: varchar
+          - name: first_visit_referrer_url
+            data_type: varchar
+          - name: first_visit_referral_code
+            data_type: varchar
+          - name: first_visit_utm_source
+            data_type: varchar
+          - name: first_visit_utm_medium
+            data_type: varchar
+          - name: first_visit_utm_campaign
+            data_type: varchar
+          - name: first_visit_utm_content
+            data_type: varchar
+          - name: first_visit_utm_term
+            data_type: varchar
+          - name: last_visit_id
+            data_type: varchar
+          - name: last_visit_occurred_at
+            data_type: timestamp
+          - name: last_visit_source
+            data_type: varchar
+          - name: last_visit_source_type
+            data_type: varchar
+          - name: last_visit_source_description
+            data_type: varchar
+          - name: last_visit_landing_page
+            data_type: varchar
+          - name: last_visit_referrer_url
+            data_type: varchar
+          - name: last_visit_referral_code
+            data_type: varchar
+          - name: last_visit_utm_source
+            data_type: varchar
+          - name: last_visit_utm_medium
+            data_type: varchar
+          - name: last_visit_utm_campaign
+            data_type: varchar
+          - name: last_visit_utm_content
+            data_type: varchar
+          - name: last_visit_utm_term
+            data_type: varchar
+      - name: stg_shopify_orders__order_custom_attributes
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: attribute_position
+            data_type: bigint
+          - name: attribute_key
+            data_type: varchar
+          - name: attribute_value
+            data_type: varchar
+      - name: stg_shopify_orders__order_discount_codes
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: discount_code
+            data_type: varchar
+          - name: normalized_discount_code
+            data_type: varchar
+      - name: stg_shopify_orders__order_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: sku
+            data_type: varchar
+          - name: line_name
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: variant_title
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: variant_id
+            data_type: varchar
+          - name: is_gift_card
+            data_type: boolean
+          - name: order_line_quantity
+            data_type: bigint
+          - name: current_quantity
+            data_type: bigint
+          - name: unfulfilled_quantity
+            data_type: bigint
+          - name: non_fulfillable_quantity
+            data_type: bigint
+          - name: is_shipping_required
+            data_type: boolean
+          - name: original_unit_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: original_unit_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: discounted_total_shop_amount
+            data_type: decimal(38, 9)
+          - name: discounted_total_presentment_amount
+            data_type: decimal(38, 9)
+      - name: stg_shopify_orders__order_metafields
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: metafield_id
+            data_type: varchar
+          - name: metafield_namespace
+            data_type: varchar
+          - name: metafield_key
+            data_type: varchar
+          - name: metafield_type
+            data_type: varchar
+          - name: metafield_value
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_shopify_orders__order_tags
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: tag
+            data_type: varchar
+          - name: normalized_tag
+            data_type: varchar
+      - name: stg_shopify_orders__orders
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: order_name
+            data_type: varchar
+          - name: customer_id
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: processed_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+          - name: cancelled_at
+            data_type: timestamp
+          - name: closed_at
+            data_type: timestamp
+          - name: ordered_at
+            data_type: timestamp
+          - name: order_date_source
+            data_type: varchar
+          - name: order_date
+            data_type: date
+          - name: cancel_reason
+            data_type: varchar
+          - name: is_test
+            data_type: boolean
+          - name: source_name
+            data_type: varchar
+          - name: retail_location_id
+            data_type: varchar
+          - name: retail_location_name
+            data_type: varchar
+          - name: financial_status
+            data_type: varchar
+          - name: fulfillment_status
+            data_type: varchar
+          - name: is_tax_included
+            data_type: boolean
+          - name: shop_currency_code
+            data_type: varchar
+          - name: presentment_currency_code
+            data_type: varchar
+          - name: total_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: current_total_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: current_total_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: original_total_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: original_total_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: subtotal_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: subtotal_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: current_subtotal_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: current_subtotal_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_discounts_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_discounts_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_tax_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_tax_presentment_amount
+            data_type: decimal(38, 9)
+          - name: current_total_tax_shop_amount
+            data_type: decimal(38, 9)
+          - name: current_total_tax_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_shipping_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_shipping_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_refunded_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_refunded_presentment_amount
+            data_type: decimal(38, 9)
+          - name: order_email
+            data_type: varchar
+          - name: order_phone
+            data_type: varchar
+          - name: billing_address_first_name
+            data_type: varchar
+          - name: billing_address_last_name
+            data_type: varchar
+          - name: billing_address_company
+            data_type: varchar
+          - name: billing_address_address1
+            data_type: varchar
+          - name: billing_address_address2
+            data_type: varchar
+          - name: billing_address_city
+            data_type: varchar
+          - name: billing_address_province
+            data_type: varchar
+          - name: billing_address_province_code
+            data_type: varchar
+          - name: billing_address_zip
+            data_type: varchar
+          - name: billing_address_country
+            data_type: varchar
+          - name: billing_address_country_code
+            data_type: varchar
+          - name: billing_address_phone
+            data_type: varchar
+          - name: shipping_address_first_name
+            data_type: varchar
+          - name: shipping_address_last_name
+            data_type: varchar
+          - name: shipping_address_company
+            data_type: varchar
+          - name: shipping_address_address1
+            data_type: varchar
+          - name: shipping_address_address2
+            data_type: varchar
+          - name: shipping_address_city
+            data_type: varchar
+          - name: shipping_address_province
+            data_type: varchar
+          - name: shipping_address_province_code
+            data_type: varchar
+          - name: shipping_address_zip
+            data_type: varchar
+          - name: shipping_address_country
+            data_type: varchar
+          - name: shipping_address_country_code
+            data_type: varchar
+          - name: shipping_address_phone
+            data_type: varchar
+          - name: transactions_count
+            data_type: bigint
+          - name: transactions_count_precision
+            data_type: varchar
+      - name: stg_shopify_orders__refund_adjustments
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: refund_id
+            data_type: varchar
+          - name: adjustment_id
+            data_type: varchar
+          - name: adjustment_reason
+            data_type: varchar
+          - name: adjustment_shop_amount
+            data_type: decimal(38, 9)
+          - name: adjustment_shop_currency_code
+            data_type: varchar
+          - name: adjustment_presentment_amount
+            data_type: decimal(38, 9)
+          - name: adjustment_presentment_currency_code
+            data_type: varchar
+          - name: adjustment_tax_shop_amount
+            data_type: decimal(38, 9)
+          - name: adjustment_tax_shop_currency_code
+            data_type: varchar
+          - name: adjustment_tax_presentment_amount
+            data_type: decimal(38, 9)
+          - name: adjustment_tax_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__refund_duties
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: refund_id
+            data_type: varchar
+          - name: duty_position
+            data_type: bigint
+          - name: duty_id
+            data_type: varchar
+          - name: refund_shop_amount
+            data_type: decimal(38, 9)
+          - name: refund_shop_currency_code
+            data_type: varchar
+          - name: refund_presentment_amount
+            data_type: decimal(38, 9)
+          - name: refund_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__refund_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: refund_id
+            data_type: varchar
+          - name: refund_line_item_id
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: refunded_quantity
+            data_type: bigint
+          - name: subtotal_shop_amount
+            data_type: decimal(38, 9)
+          - name: subtotal_shop_currency_code
+            data_type: varchar
+          - name: subtotal_presentment_amount
+            data_type: decimal(38, 9)
+          - name: subtotal_presentment_currency_code
+            data_type: varchar
+          - name: total_tax_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_tax_shop_currency_code
+            data_type: varchar
+          - name: total_tax_presentment_amount
+            data_type: decimal(38, 9)
+          - name: total_tax_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__refund_shipping_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: refund_id
+            data_type: varchar
+          - name: refund_shipping_line_id
+            data_type: varchar
+          - name: shipping_line_id
+            data_type: varchar
+          - name: subtotal_shop_amount
+            data_type: decimal(38, 9)
+          - name: subtotal_shop_currency_code
+            data_type: varchar
+          - name: subtotal_presentment_amount
+            data_type: decimal(38, 9)
+          - name: subtotal_presentment_currency_code
+            data_type: varchar
+          - name: tax_shop_amount
+            data_type: decimal(38, 9)
+          - name: tax_shop_currency_code
+            data_type: varchar
+          - name: tax_presentment_amount
+            data_type: decimal(38, 9)
+          - name: tax_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__refund_transactions
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: refund_id
+            data_type: varchar
+          - name: transaction_id
+            data_type: varchar
+      - name: stg_shopify_orders__refunds
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: refund_id
+            data_type: varchar
+          - name: return_id
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+          - name: processed_at
+            data_type: timestamp
+          - name: shop_currency_code
+            data_type: varchar
+          - name: presentment_currency_code
+            data_type: varchar
+          - name: total_refunded_shop_amount
+            data_type: decimal(38, 9)
+          - name: total_refunded_presentment_amount
+            data_type: decimal(38, 9)
+      - name: stg_shopify_orders__shipping_line_discount_allocations
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: shipping_line_id
+            data_type: varchar
+          - name: allocation_position
+            data_type: bigint
+          - name: application_index
+            data_type: bigint
+          - name: allocated_amount_shop_amount
+            data_type: decimal(38, 9)
+          - name: allocated_amount_shop_currency_code
+            data_type: varchar
+          - name: allocated_amount_presentment_amount
+            data_type: decimal(38, 9)
+          - name: allocated_amount_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__shipping_line_tax_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: shipping_line_id
+            data_type: varchar
+          - name: tax_line_position
+            data_type: bigint
+          - name: tax_title
+            data_type: varchar
+          - name: tax_rate
+            data_type: decimal(38, 9)
+          - name: is_channel_liable
+            data_type: boolean
+          - name: tax_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: tax_price_shop_currency_code
+            data_type: varchar
+          - name: tax_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: tax_price_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__shipping_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: shipping_line_id
+            data_type: varchar
+          - name: shipping_title
+            data_type: varchar
+          - name: shipping_code
+            data_type: varchar
+          - name: shipping_source
+            data_type: varchar
+          - name: is_removed
+            data_type: boolean
+          - name: original_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: original_price_shop_currency_code
+            data_type: varchar
+          - name: original_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: original_price_presentment_currency_code
+            data_type: varchar
+          - name: discounted_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: discounted_price_shop_currency_code
+            data_type: varchar
+          - name: discounted_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: discounted_price_presentment_currency_code
+            data_type: varchar
+          - name: current_discounted_price_shop_amount
+            data_type: decimal(38, 9)
+          - name: current_discounted_price_shop_currency_code
+            data_type: varchar
+          - name: current_discounted_price_presentment_amount
+            data_type: decimal(38, 9)
+          - name: current_discounted_price_presentment_currency_code
+            data_type: varchar
+      - name: stg_shopify_orders__transactions
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: transaction_id
+            data_type: varchar
+          - name: parent_transaction_id
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: processed_at
+            data_type: timestamp
+          - name: kind
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: gateway
+            data_type: varchar
+          - name: is_test
+            data_type: boolean
+          - name: error_code
+            data_type: varchar
+          - name: shop_currency_code
+            data_type: varchar
+          - name: presentment_currency_code
+            data_type: varchar
+          - name: transaction_shop_amount
+            data_type: decimal(38, 9)
+          - name: transaction_presentment_amount
+            data_type: decimal(38, 9)
+      - name: stg_shopify_products__collection_metafields
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: collection_id
+            data_type: varchar
+          - name: metafield_id
+            data_type: varchar
+          - name: metafield_namespace
+            data_type: varchar
+          - name: metafield_key
+            data_type: varchar
+          - name: metafield_type
+            data_type: varchar
+          - name: metafield_value
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_shopify_products__collection_products
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: collection_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: product_position
+            data_type: bigint
+      - name: stg_shopify_products__collection_publications
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: collection_id
+            data_type: varchar
+          - name: publication_id
+            data_type: varchar
+          - name: is_published
+            data_type: boolean
+          - name: published_at
+            data_type: timestamp
+      - name: stg_shopify_products__collection_rules
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: collection_id
+            data_type: varchar
+          - name: rule_position
+            data_type: bigint
+          - name: rule_column
+            data_type: varchar
+          - name: relation
+            data_type: varchar
+          - name: condition
+            data_type: varchar
+          - name: metafield_definition_id
+            data_type: varchar
+      - name: stg_shopify_products__collections
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: collection_id
+            data_type: varchar
+          - name: updated_at
+            data_type: timestamp
+          - name: legacy_id
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: handle
+            data_type: varchar
+          - name: description_html
+            data_type: varchar
+          - name: sort_order
+            data_type: varchar
+          - name: template_suffix
+            data_type: varchar
+          - name: seo_title
+            data_type: varchar
+          - name: seo_description
+            data_type: varchar
+          - name: image_url
+            data_type: varchar
+          - name: image_alt_text
+            data_type: varchar
+          - name: is_smart
+            data_type: boolean
+          - name: are_rules_disjunctive
+            data_type: boolean
+          - name: product_count
+            data_type: bigint
+          - name: created_at
+            data_type: timestamp
+      - name: stg_shopify_products__product_media
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: media_id
+            data_type: varchar
+          - name: media_position
+            data_type: bigint
+          - name: media_content_type
+            data_type: varchar
+          - name: media_status
+            data_type: varchar
+          - name: alt_text
+            data_type: varchar
+          - name: source_url
+            data_type: varchar
+          - name: preview_image_url
+            data_type: varchar
+          - name: width
+            data_type: bigint
+          - name: height
+            data_type: bigint
+      - name: stg_shopify_products__product_metafields
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: metafield_id
+            data_type: varchar
+          - name: metafield_namespace
+            data_type: varchar
+          - name: metafield_key
+            data_type: varchar
+          - name: metafield_type
+            data_type: varchar
+          - name: metafield_value
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_shopify_products__product_option_values
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: option_id
+            data_type: varchar
+          - name: option_name
+            data_type: varchar
+          - name: option_position
+            data_type: bigint
+          - name: option_value_id
+            data_type: varchar
+          - name: option_value
+            data_type: varchar
+          - name: option_value_position
+            data_type: bigint
+          - name: has_variants
+            data_type: boolean
+      - name: stg_shopify_products__product_publications
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: publication_id
+            data_type: varchar
+          - name: is_published
+            data_type: boolean
+          - name: published_at
+            data_type: timestamp
+      - name: stg_shopify_products__product_tags
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: tag_position
+            data_type: bigint
+          - name: tag
+            data_type: varchar
+      - name: stg_shopify_products__products
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: updated_at
+            data_type: timestamp
+          - name: legacy_id
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: handle
+            data_type: varchar
+          - name: description_html
+            data_type: varchar
+          - name: vendor
+            data_type: varchar
+          - name: product_type
+            data_type: varchar
+          - name: status
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: published_at
+            data_type: timestamp
+          - name: template_suffix
+            data_type: varchar
+          - name: gift_card_template_suffix
+            data_type: varchar
+          - name: is_gift_card
+            data_type: boolean
+          - name: has_only_default_variant
+            data_type: boolean
+          - name: has_out_of_stock_variants
+            data_type: boolean
+          - name: has_variants_requiring_components
+            data_type: boolean
+          - name: requires_selling_plan
+            data_type: boolean
+          - name: tracks_inventory
+            data_type: boolean
+          - name: variant_count
+            data_type: bigint
+          - name: media_count
+            data_type: bigint
+          - name: online_store_url
+            data_type: varchar
+          - name: online_store_preview_url
+            data_type: varchar
+          - name: seo_title
+            data_type: varchar
+          - name: seo_description
+            data_type: varchar
+          - name: category_id
+            data_type: varchar
+          - name: category_name
+            data_type: varchar
+          - name: category_full_name
+            data_type: varchar
+          - name: min_variant_price_amount
+            data_type: decimal(38, 9)
+          - name: max_variant_price_amount
+            data_type: decimal(38, 9)
+          - name: price_currency_code
+            data_type: varchar
+          - name: min_variant_compare_at_price_amount
+            data_type: decimal(38, 9)
+          - name: max_variant_compare_at_price_amount
+            data_type: decimal(38, 9)
+          - name: compare_at_price_currency_code
+            data_type: varchar
+          - name: combined_listing_role
+            data_type: varchar
+          - name: featured_media_id
+            data_type: varchar
+      - name: stg_shopify_products__publication_channels
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: publication_id
+            data_type: varchar
+          - name: channel_id
+            data_type: varchar
+          - name: name
+            data_type: varchar
+          - name: handle
+            data_type: varchar
+          - name: app_id
+            data_type: varchar
+          - name: app_title
+            data_type: varchar
+      - name: stg_shopify_products__publications
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: publication_id
+            data_type: varchar
+          - name: name
+            data_type: varchar
+          - name: is_auto_publish
+            data_type: boolean
+          - name: supports_future_publishing
+            data_type: boolean
+          - name: catalog_id
+            data_type: varchar
+          - name: catalog_type
+            data_type: varchar
+          - name: catalog_title
+            data_type: varchar
+          - name: catalog_status
+            data_type: varchar
+      - name: stg_shopify_products__variant_metafields
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: variant_id
+            data_type: varchar
+          - name: metafield_id
+            data_type: varchar
+          - name: metafield_namespace
+            data_type: varchar
+          - name: metafield_key
+            data_type: varchar
+          - name: metafield_type
+            data_type: varchar
+          - name: metafield_value
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_shopify_products__variant_options
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: variant_id
+            data_type: varchar
+          - name: option_position
+            data_type: bigint
+          - name: option_name
+            data_type: varchar
+          - name: option_value
+            data_type: varchar
+          - name: option_value_id
+            data_type: varchar
+      - name: stg_shopify_products__variants
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: variant_id
+            data_type: varchar
+          - name: legacy_id
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: display_name
+            data_type: varchar
+          - name: sku
+            data_type: varchar
+          - name: barcode
+            data_type: varchar
+          - name: variant_position
+            data_type: bigint
+          - name: price_amount
+            data_type: decimal(38, 9)
+          - name: compare_at_price_amount
+            data_type: decimal(38, 9)
+          - name: is_taxable
+            data_type: boolean
+          - name: inventory_item_id
+            data_type: varchar
+          - name: inventory_policy
+            data_type: varchar
+          - name: is_available_for_sale
+            data_type: boolean
+          - name: requires_components
+            data_type: boolean
+          - name: shows_unit_price
+            data_type: boolean
+          - name: unit_price_amount
+            data_type: decimal(38, 9)
+          - name: unit_price_currency_code
+            data_type: varchar
+          - name: unit_price_measured_type
+            data_type: varchar
+          - name: unit_price_quantity_value
+            data_type: decimal(38, 9)
+          - name: unit_price_quantity_unit
+            data_type: varchar
+          - name: unit_price_reference_value
+            data_type: bigint
+          - name: unit_price_reference_unit
+            data_type: varchar
+          - name: media_id
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+          - name: price_currency_code
+            data_type: varchar
+      - name: stg_shopify_sessions__sessions
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: day
+            data_type: date
+          - name: shop_time_zone
+            data_type: varchar
+          - name: day_started_at
+            data_type: timestamp
+          - name: day_ended_at
+            data_type: timestamp
+          - name: is_day_closed
+            data_type: boolean
+          - name: hour_started_at
+            data_type: timestamp
+          - name: device_type
+            data_type: varchar
+          - name: country_code
+            data_type: varchar
+          - name: traffic_type
+            data_type: varchar
+          - name: marketing_channel
+            data_type: varchar
+          - name: is_bot
+            data_type: boolean
+          - name: sessions
+            data_type: bigint
+          - name: sessions_with_cart_additions
+            data_type: bigint
+          - name: sessions_that_reached_checkout
+            data_type: bigint
+          - name: sessions_that_completed_checkout
+            data_type: bigint
+      - name: stg_tiktok_ads__ad_daily_report
+        columns:
+          - name: advertiser_id
+            data_type: varchar
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: reach
+            data_type: bigint
+          - name: conversions
+            data_type: bigint
+          - name: complete_payments
+            data_type: bigint
+          - name: video_plays
+            data_type: bigint
+          - name: video_views_p100
+            data_type: bigint
+          - name: ad_likes
+            data_type: bigint
+          - name: ad_comments
+            data_type: bigint
+          - name: ad_shares
+            data_type: bigint
+      - name: stg_tiktok_ads__ad_groups
+        columns:
+          - name: ad_group_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: advertiser_id
+            data_type: varchar
+          - name: ad_group_name
+            data_type: varchar
+          - name: placement_type
+            data_type: varchar
+          - name: optimization_goal
+            data_type: varchar
+          - name: billing_event
+            data_type: varchar
+          - name: bid_type
+            data_type: varchar
+          - name: bid_amount
+            data_type: decimal(38, 9)
+          - name: budget_mode
+            data_type: varchar
+          - name: budget_amount
+            data_type: decimal(38, 9)
+          - name: schedule_type
+            data_type: varchar
+          - name: schedule_start_at
+            data_type: timestamp
+          - name: schedule_end_at
+            data_type: timestamp
+          - name: operation_status
+            data_type: varchar
+          - name: secondary_status
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_tiktok_ads__ads
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: ad_group_id
+            data_type: varchar
+          - name: campaign_id
+            data_type: varchar
+          - name: advertiser_id
+            data_type: varchar
+          - name: ad_name
+            data_type: varchar
+          - name: ad_format
+            data_type: varchar
+          - name: ad_text
+            data_type: varchar
+          - name: call_to_action
+            data_type: varchar
+          - name: landing_page_url
+            data_type: varchar
+          - name: video_id
+            data_type: varchar
+          - name: identity_id
+            data_type: varchar
+          - name: operation_status
+            data_type: varchar
+          - name: secondary_status
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_tiktok_ads__campaigns
+        columns:
+          - name: campaign_id
+            data_type: varchar
+          - name: advertiser_id
+            data_type: varchar
+          - name: campaign_name
+            data_type: varchar
+          - name: objective_type
+            data_type: varchar
+          - name: budget_mode
+            data_type: varchar
+          - name: budget_amount
+            data_type: decimal(38, 9)
+          - name: operation_status
+            data_type: varchar
+          - name: secondary_status
+            data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+  - name: pipelines
+    description: Source coverage published by Pipelines.
+    schema: pipelines
+    tables:
+      - name: coverage
+        columns:
+          - name: source
+            data_type: varchar
+          - name: complete_until
+            data_type: timestamp with time zone
+          - name: recorded_at
+            data_type: timestamp with time zone

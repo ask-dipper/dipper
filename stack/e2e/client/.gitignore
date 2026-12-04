@@ -1,0 +1,9 @@
+# Secrets and the Snowflake login. Dipper's stack refuses to load a .env that git doesn't ignore.
+.env
+.env.*
+!.env.example
+# dbt's installed packages, target, and logs.
+dbt_packages/
+target/
+logs/
+package-lock.yml

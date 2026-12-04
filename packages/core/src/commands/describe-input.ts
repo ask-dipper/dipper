@@ -1,0 +1,142 @@
+// What command.describe shows of a command's input (concept/agent-runtime.md#how-the-agent-sees-
+// commands): the JSON Schema, made short where it would repeat. A command whose input is a list of
+// ops lists them by name until one op is asked for, and a part another command describes points
+// there. Only what is shown changes: the command still checks its input against its whole schema.
+import { CommandError } from "../errors.ts";
+import { SAME_AS } from "../strict.ts";
+
+type Schema = Record<string, unknown>;
+
+/** The first sentence of a description. */
+export function firstSentence(text: string): string {
+  const end = text.indexOf(". ");
+  return end < 0 ? text : text.slice(0, end + 1);
+}
+
+function isSchema(value: unknown): value is Schema {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The op a schema is for: its const op, or undefined when it names none. */
+function opName(schema: unknown): string | undefined {
+  if (!isSchema(schema) || !isSchema(schema["properties"])) {
+    return undefined;
+  }
+  const op = schema["properties"]["op"];
+  return isSchema(op) && typeof op["const"] === "string" ? op["const"] : undefined;
+}
+
+/** The input's ops array, and each op it takes by name, or undefined when it takes no list of ops. */
+function opsOf(input: Schema): { ops: Schema; each: Map<string, Schema> } | undefined {
+  const properties = input["properties"];
+  const ops = isSchema(properties) ? properties["ops"] : undefined;
+  const items = isSchema(ops) ? ops["items"] : undefined;
+  const anyOf = isSchema(items) ? items["anyOf"] : undefined;
+  if (!isSchema(ops) || !Array.isArray(anyOf)) {
+    return undefined;
+  }
+  const each = new Map<string, Schema>();
+  for (const schema of anyOf) {
+    const name = opName(schema);
+    if (name === undefined || !isSchema(schema)) {
+      return undefined;
+    }
+    each.set(name, schema);
+  }
+  return { ops, each };
+}
+
+/** One op by name, with the first sentence about it. */
+function listed(name: string, schema: Schema): Schema {
+  const about = schema["description"];
+  return {
+    type: "object",
+    required: ["op"],
+    properties: { op: { const: name } },
+    ...(typeof about === "string" ? { description: firstSentence(about) } : {}),
+  };
+}
+
+const LISTED =
+  "Each op is listed by name with a line about it. Run command.describe with op, such as";
+
+/** The input with its ops array's items in place of the ones it had. */
+function withItems(input: Schema, ops: Schema, items: Schema, description: unknown): Schema {
+  const properties = isSchema(input["properties"]) ? input["properties"] : {};
+  const about = typeof description === "string" ? { description } : {};
+  return { ...input, properties: { ...properties, ops: { ...ops, items, ...about } } };
+}
+
+/**
+ * The input of a command that takes a list of ops, each listed by name, or with `op` that op's
+ * whole schema. Refuses an op the command doesn't take.
+ */
+export function opsShown(name: string, input: Schema, op: string | undefined): Schema {
+  const found = opsOf(input);
+  if (found === undefined) {
+    if (op !== undefined) {
+      throw new CommandError("invalid_input", `${name} takes no ops.`);
+    }
+    return input;
+  }
+  const { ops, each } = found;
+  const names = [...each.keys()];
+  if (op === undefined) {
+    const items = { anyOf: names.map((one) => listed(one, each.get(one) ?? {})) };
+    const about = typeof ops["description"] === "string" ? `${ops["description"]} ` : "";
+    return withItems(
+      input,
+      ops,
+      items,
+      `${about}${LISTED} {"name": "${name}", "op": "${names[0] ?? ""}"}, for an op's fields.`,
+    );
+  }
+  const schema = each.get(op);
+  if (schema === undefined) {
+    throw new CommandError("not_found", `${name} has no op ${op}. Its ops: ${names.join(", ")}.`);
+  }
+  return withItems(input, ops, schema, ops["description"]);
+}
+
+/** The fields of a schema that another command's input lacks. */
+function ownFields(schema: Schema, other: Schema | undefined): Schema {
+  const properties = isSchema(schema["properties"]) ? schema["properties"] : {};
+  const theirs = isSchema(other?.["properties"]) ? other["properties"] : {};
+  return Object.fromEntries(
+    Object.entries(properties).filter(([key]) => !Object.hasOwn(theirs, key)),
+  );
+}
+
+/** A pointer to the command whose input describes the schema, with the fields it adds. */
+function pointer(schema: Schema, command: string, other: Schema | undefined): Schema {
+  const about = typeof schema["description"] === "string" ? `${schema["description"]} ` : "";
+  const own = ownFields(schema, other);
+  return {
+    type: "object",
+    description: `${about}For ${command}'s fields, see its tool, or command.describe ${command}.`,
+    ...(Object.keys(own).length === 0 ? {} : { properties: own }),
+  };
+}
+
+type InputOf = (command: string) => Schema | undefined;
+
+/** The value with each schema another command's input describes shown as a pointer to it. */
+function pointed(value: unknown, inputOf: InputOf): unknown {
+  if (Array.isArray(value)) {
+    return value.map((each) => pointed(each, inputOf));
+  }
+  if (!isSchema(value)) {
+    return value;
+  }
+  const command = value[SAME_AS];
+  return typeof command === "string"
+    ? pointer(value, command, inputOf(command))
+    : pointersShown(value, inputOf);
+}
+
+/** The schema with each part another command's input describes shown as a pointer to it. */
+export function pointersShown(schema: Schema, inputOf: InputOf): Schema {
+  return Object.fromEntries(
+    Object.entries(schema).map(([key, each]) => [key, pointed(each, inputOf)]),
+  );
+}

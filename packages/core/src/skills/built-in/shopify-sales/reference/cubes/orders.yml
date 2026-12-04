@@ -1,0 +1,112 @@
+# The starter definitions for orders, on the dbt mart fct_orders (concept/metrics.md). Every
+# stack with a Shopify lake uses them, and nothing in them is specific to a brand. An order counts
+# on the day it was placed, and a later cancellation removes it from that day.
+cubes:
+  - name: orders
+    description: >-
+      One row per Shopify order, excluding test orders. Canceled orders are visible here but
+      don’t count toward order totals.
+    sql_table: marts.fct_orders
+    # Each result's asOf comes from the coverage of the sources its cubes read (coverage.yml).
+    # `date` is the time dimension its metrics are counted by, as on Home (concept/metrics.md).
+    meta: { sources: [shopify_orders], date: ordered_at }
+    measures:
+      - name: count
+        title: Orders
+        description: Orders placed, less those cancelled since.
+        type: count
+        filters:
+          - sql: "NOT {CUBE}.is_cancelled"
+        meta:
+          icon: shopping-cart
+          aliases: [order count, number of orders]
+          better: higher
+      - name: order_value
+        title: Order value
+        description: >-
+          Net revenue of the orders placed, less those cancelled since: product sales after
+          discounts and refunds, plus shipping, before tax, counted on the day each order was
+          placed. A later refund or edit changes it.
+        sql: net_revenue_amount
+        type: sum
+        format: currency
+        filters:
+          - sql: "NOT {CUBE}.is_cancelled"
+        meta: { better: higher }
+      - name: average_order_value
+        title: Average order value
+        description: Order value divided by orders.
+        sql: "{order_value} / NULLIF({count}, 0)"
+        type: number
+        format: currency
+        meta:
+          aliases: [AOV]
+          better: higher
+    dimensions:
+      - name: order_id
+        sql: shopify_order_id
+        type: string
+        primary_key: true
+        public: false
+      - name: sales_channel
+        title: Sales channel
+        description: >-
+          The channel or app that created the order, such as web or pos. Apps show as ID numbers
+          until someone names them.
+        sql: channel
+        type: string
+      - name: customer_type
+        title: Customer type
+        description: >-
+          New for a customer's first order that wasn't cancelled, returning for their later ones,
+          and guest for orders without a known customer.
+        sql: >-
+          CASE WHEN {CUBE}.customer_order_number = 1 THEN 'new'
+          WHEN {CUBE}.customer_order_number > 1 THEN 'returning'
+          WHEN {CUBE}.shopify_customer_id IS NULL THEN 'guest' END
+        type: string
+      - name: shipping_country
+        title: Shipping country
+        description: ISO country code of the shipping address. Empty for orders that don't ship.
+        sql: shipping_country_code
+        type: string
+      - name: shipping_region
+        title: Shipping region
+        description: State or province of the shipping address.
+        sql: shipping_region
+        type: string
+      - name: shipping_city
+        title: Shipping city
+        description: City of the shipping address.
+        sql: shipping_city
+        type: string
+      - name: ordered_at
+        title: Order date
+        description: >-
+          When the order was placed, or when it was created if Shopify has no processed time.
+          An imported order can have been placed before it was created in Shopify.
+        sql: ordered_at
+        type: time
+        # Cube's own week starts on Monday. Brands whose weeks start on Sunday get this one
+        # (week_start in dipper.config.yaml, concept/datasets.md#dates).
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+          # Cube has no bucket between a minute and an hour of its own (concept/datasets.md#dates).
+          - name: minute_15
+            interval: 15 minutes
+          - name: minute_30
+            interval: 30 minutes
+    segments:
+      - name: new_customers
+        title: New customers
+        description: Each known customer's first order that wasn't cancelled.
+        sql: "{CUBE}.customer_order_number = 1"
+      - name: returning_customers
+        title: Returning customers
+        description: Known customers' later orders, after their first one that wasn't cancelled.
+        sql: "{CUBE}.customer_order_number > 1"
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }

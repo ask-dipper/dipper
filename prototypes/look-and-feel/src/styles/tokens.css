@@ -1,0 +1,249 @@
+/*
+  Dipper's default theme, "soft modern", as CSS variables.
+
+  This file is the prototype's main output: the real renderer takes these values.
+  Names follow the spec (concept/themes.md): one theme compiles to shadcn variables,
+  Bklit chart variables, and Dipper's own tokens. Every component reads these
+  variables (through the Tailwind names in app.css); no component hard-codes a color.
+
+  Rules the values must keep:
+  - Brand coral is an accent only: the bird, the send button, focus rings, small marks.
+    It never appears in charts or number tiles.
+  - "Bad" uses a clearer red than the coral, always with an arrow or sign.
+  - Text meets 4.5:1 on every surface; each series color meets 3:1 on cards;
+    series stay distinguishable under simulated color blindness (scripts/theme-check.mjs).
+*/
+
+:root {
+  /* Surfaces */
+  --background: #f6f7f9; /* page: cool off-white */
+  --card: #ffffff;
+  --popover: #ffffff;
+  --surface-hover: #f0f2f5;
+  --surface-selected: #e3eefb; /* selected tab pill */
+  --surface-sunken: #eef0f3; /* inputs, search box */
+
+  /* Text, three strengths */
+  --foreground: #1f2430;
+  --foreground-2: #545b69;
+  --foreground-3: #636c7c;
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+
+  /* Borders, faintest to strongest */
+  --border-faint: #eef0f3;
+  --border: #e3e6eb;
+  --border-strong: #cdd2da;
+  --input: var(--border);
+
+  /* Brand accent (the bird). Admins pick it from tested presets. */
+  --brand: #d9574f;
+  --brand-foreground: #ffffff;
+  --brand-strong: #b8423b; /* coral that passes 4.5:1 as text */
+  --brand-tint: #fcebe9; /* highlighted row, e.g. "Ask dipper:" in search */
+  --ring: color-mix(in srgb, var(--brand) 55%, transparent);
+
+  /* shadcn names */
+  --primary: #1f2430;
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface-hover);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface-hover);
+  --muted-foreground: var(--foreground-2);
+  --accent: var(--surface-hover); /* shadcn's hover background, not the brand */
+  --accent-foreground: var(--foreground);
+  --destructive: #c62f2b;
+  --radius: 0.75rem;
+
+  /* Good and bad, judged by each measure's direction, not by up or down */
+  --good: #1d7a45;
+  --good-bg: #e2f4e8;
+  --bad: #c62f2b;
+  --bad-bg: #fde6e4;
+  --neutral-change: #5b6170;
+  --neutral-change-bg: #eef0f3;
+  --warning: #9a6200;
+  --warning-bg: #fdf1dc;
+  --info: #2867b2;
+  --info-bg: #e3eefb;
+  /* The bird's working ripple. Its own color, fixed across accents, so retheming info or charts leaves it alone. */
+  --water: #4a8fdc;
+
+  /* Chart series: eight plus "Other". Saved as slots, so they follow a retheme. */
+  --series-1: #5296e8; /* sky blue */
+  --series-2: #b8801f; /* honey */
+  --series-3: #548264; /* sage */
+  --series-4: #7277b5; /* lavender */
+  --series-5: #3c8d90; /* teal */
+  --series-6: #995b9d; /* plum */
+  --series-7: #5c6a7d; /* slate */
+  --series-8: #8a7a3a; /* olive */
+  --series-other: #8e949d;
+  --series-prior: #8f95a0; /* prior period and budget lines, drawn dashed */
+
+  /* Bklit chart names */
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-2);
+  --chart-3: var(--series-3);
+  --chart-4: var(--series-4);
+  --chart-5: var(--series-5);
+  --chart-background: var(--card);
+  --chart-foreground: var(--foreground);
+  --chart-foreground-muted: var(--foreground-3);
+  --chart-label: var(--foreground-3);
+  --chart-grid: #eceef2;
+  --chart-crosshair: var(--border-strong);
+  --chart-line-primary: var(--series-1);
+  --chart-line-secondary: var(--series-prior);
+  --chart-tooltip-background: var(--popover);
+  --shimmering-color: var(--foreground-3); /* Bklit loading label */
+
+  /* Shape and depth */
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-chip: 8px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.06);
+  --shadow-pop: 0 4px 12px rgb(16 24 40 / 0.08), 0 16px 40px rgb(16 24 40 / 0.12);
+  --shadow-panel: -8px 0 24px rgb(16 24 40 / 0.06);
+
+  /* Layout */
+  --topbar-height: 60px;
+  --page-padding: 24px;
+  --tile-gap: 16px;
+  --tile-padding: 20px;
+  --chat-width: 400px;
+}
+
+.dark {
+  --background: #0f1115;
+  --card: #171a20;
+  --popover: #1d2027;
+  --surface-hover: #22262d;
+  --surface-selected: #1b2a3d;
+  --surface-sunken: #1d2027;
+
+  --foreground: #eceef2;
+  --foreground-2: #b0b6c1;
+  --foreground-3: #959caa;
+
+  --border-faint: #20242b;
+  --border: #2a2e36;
+  --border-strong: #3a3f49;
+
+  --brand: #e2665e;
+  --brand-foreground: #ffffff;
+  --brand-strong: #f08a80;
+  --brand-tint: #3a1f1d;
+
+  --primary: #eceef2;
+  --primary-foreground: #14161b;
+  --destructive: #ff6b63;
+
+  --good: #4cc07a;
+  --good-bg: #133022;
+  --bad: #ff7a72;
+  --bad-bg: #3b1a19;
+  --neutral-change: #b0b6c1;
+  --neutral-change-bg: #22262d;
+  --warning: #e9a93a;
+  --warning-bg: #33260f;
+  --info: #6aa8f0;
+  --info-bg: #1b2a3d;
+  --water: #6fb0f5;
+
+  --series-1: #5ba1e9;
+  --series-2: #daa442;
+  --series-3: #54946f;
+  --series-4: #b2b7fa;
+  --series-5: #5fc2c8;
+  --series-6: #c07fc4;
+  --series-7: #8c9bb2;
+  --series-8: #b0a25e;
+  --series-other: #606773;
+  --series-prior: #6b7280;
+
+  --chart-grid: #252930;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+  --shadow-pop: 0 4px 12px rgb(0 0 0 / 0.35), 0 16px 40px rgb(0 0 0 / 0.4);
+  --shadow-panel: -8px 0 24px rgb(0 0 0 / 0.3);
+}
+
+/*
+  Accent presets. Clients pick the accent from this short, tested list; coral (the --brand
+  values above) is the default. The accent is the bird, the send button, focus rings and small
+  marks only. It never appears in charts or number tiles.
+
+  Usage: <html data-accent="ocean"> (plus class="dark" in dark mode). Each light block is
+  followed by its dark block: both selectors have the same specificity, so source order makes
+  the dark values win in dark mode.
+
+  Each preset passes the brand checks in scripts/theme-check.mjs in both modes: --brand 3:1 on
+  --card and --background, --brand-foreground 3:1 on --brand, --brand-strong 4.5:1 on --card,
+  --background and --brand-tint, and --foreground 4.5:1 on --brand-tint.
+*/
+
+/* Tangerine: orange, kept clear of the "bad" red. */
+:root[data-accent="tangerine"] {
+  --brand: #db640e;
+  --brand-strong: #ab4c12;
+  --brand-tint: #ffece0;
+}
+.dark[data-accent="tangerine"] {
+  --brand: #dd6f23;
+  --brand-strong: #f2a26a;
+  --brand-tint: #3b2010;
+}
+
+/*
+  Forest: a deep, teal-leaning green. It sits closer to the "good" green than the other
+  presets do (CIEDE2000 about 14 in light mode and 18 in dark), so it leans toward teal to
+  keep clear of it.
+*/
+:root[data-accent="forest"] {
+  --brand: #0c736a;
+  --brand-strong: #0a6961;
+  --brand-tint: #dff6f2;
+}
+.dark[data-accent="forest"] {
+  --brand: #2ea095;
+  --brand-strong: #6ecac0;
+  --brand-tint: #0a2d29;
+}
+
+/* Ocean: blue. */
+:root[data-accent="ocean"] {
+  --brand: #337ad4;
+  --brand-strong: #2d68b8;
+  --brand-tint: #e7f1ff;
+}
+.dark[data-accent="ocean"] {
+  --brand: #5593e6;
+  --brand-strong: #82b4f6;
+  --brand-tint: #15273e;
+}
+
+/* Grape: purple. */
+:root[data-accent="grape"] {
+  --brand: #7b5bcd;
+  --brand-strong: #694bb4;
+  --brand-tint: #f0eeff;
+}
+.dark[data-accent="grape"] {
+  --brand: #947be1;
+  --brand-strong: #b4a4f1;
+  --brand-tint: #282041;
+}
+
+/* Graphite: charcoal in light mode, light gray in dark mode, where white icons fail. */
+:root[data-accent="graphite"] {
+  --brand: #30363f;
+  --brand-strong: #30363f;
+  --brand-tint: #eceef3;
+}
+.dark[data-accent="graphite"] {
+  --brand: #c9ced6;
+  --brand-foreground: #14161b; /* white on light gray is about 1.6:1 */
+  --brand-strong: #d4d8de;
+  --brand-tint: #292b30;
+}

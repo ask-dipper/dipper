@@ -1,0 +1,127 @@
+id: paid-acquisition
+title: Paid acquisition
+icon: megaphone
+color: lavender
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default: { operator: in_last, count: 12, unit: week, completed: true, compare: previous_period }
+  platform:
+    type: select
+    label: Platform
+    options: [Meta, Google, TikTok]
+datasets:
+  totals:
+    measures:
+      - paid_ads.spend
+      - paid_ads.attributed_revenue
+      - paid_ads.roas
+      - paid_ads.cpa
+    timeDimension: { dimension: paid_ads.report_date, dateRange: $range }
+    filters: [{ member: paid_ads.platform, operator: equals, values: [$platform] }]
+    compare: true
+  weekly_perf:
+    measures: [paid_ads.spend, paid_ads.roas]
+    timeDimension: { dimension: paid_ads.report_date, granularity: week, dateRange: $range }
+    filters: [{ member: paid_ads.platform, operator: equals, values: [$platform] }]
+    order: [[paid_ads.report_date, asc]]
+  by_platform:
+    measures:
+      - paid_ads.spend
+      - paid_ads.attributed_revenue
+      - paid_ads.roas
+      - paid_ads.cpa
+      - paid_ads.cpm
+    dimensions: [paid_ads.platform]
+    timeDimension: { dimension: paid_ads.report_date, dateRange: $range }
+    filters: [{ member: paid_ads.platform, operator: equals, values: [$platform] }]
+    order: [[paid_ads.spend, desc]]
+  meta_placements:
+    measures:
+      - meta_breakdowns.spend
+      - meta_breakdowns.roas
+      - meta_breakdowns.cpm
+    dimensions: [meta_breakdowns.placement_label]
+    timeDimension: { dimension: meta_breakdowns.report_date, dateRange: $range }
+    order: [[meta_breakdowns.roas, desc]]
+  campaigns:
+    measures:
+      - paid_ads.spend
+      - paid_ads.attributed_revenue
+      - paid_ads.roas
+      - paid_ads.conversions
+      - paid_ads.cpa
+    dimensions: [paid_ads.platform, paid_ads.campaign_name, paid_ads.campaign_type]
+    timeDimension: { dimension: paid_ads.report_date, dateRange: $range }
+    filters: [{ member: paid_ads.platform, operator: equals, values: [$platform] }]
+    order: [[paid_ads.spend, desc]]
+    limit: 12
+  keywords:
+    measures:
+      - search_keywords.spend
+      - search_keywords.clicks
+      - search_keywords.cpc
+      - search_keywords.conversions
+      - search_keywords.roas
+    dimensions: [search_keywords.keyword_text, search_keywords.match_type]
+    timeDimension: { dimension: search_keywords.report_date, dateRange: $range }
+    order: [[search_keywords.spend, desc]]
+    limit: 12
+layout:
+  - id: kpi_spend
+    type: kpi
+    at: { x: 0, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: paid_ads.spend
+    sparkline: true
+  - id: kpi_rev
+    type: kpi
+    at: { x: 3, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: paid_ads.attributed_revenue
+    sparkline: true
+  - id: kpi_roas
+    type: kpi
+    at: { x: 6, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: paid_ads.roas
+    sparkline: true
+  - id: kpi_cpa
+    type: kpi
+    at: { x: 9, y: 0, w: 3, h: 8 }
+    dataset: totals
+    field: paid_ads.cpa
+    sparkline: true
+  - id: weekly_roas
+    type: combo
+    title: Weekly ad spend & platform ROAS
+    at: { x: 0, y: 8, w: 7, h: 20 }
+    dataset: weekly_perf
+    x: paid_ads.report_date
+    bars: [paid_ads.spend]
+    lines: [paid_ads.roas]
+  - id: platform_table
+    type: table
+    title: Platform efficiency
+    at: { x: 7, y: 8, w: 5, h: 20 }
+    dataset: by_platform
+  - id: placements_bar
+    type: bar
+    title: Meta ROAS by placement
+    horizontal: true
+    at: { x: 0, y: 28, w: 5, h: 20 }
+    dataset: meta_placements
+    x: meta_breakdowns.placement_label
+    y: [meta_breakdowns.roas]
+  - id: campaigns_table
+    type: table
+    title: Top campaigns
+    at: { x: 5, y: 28, w: 7, h: 20 }
+    dataset: campaigns
+  - id: keywords_table
+    type: table
+    title: Top Google Search keywords
+    at: { x: 0, y: 48, w: 12, h: 18 }
+    dataset: keywords

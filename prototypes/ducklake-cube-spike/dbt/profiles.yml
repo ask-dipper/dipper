@@ -1,0 +1,24 @@
+spike:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ":memory:"
+      extensions: [ducklake, postgres, httpfs]
+      secrets:
+        - type: s3
+          key_id: spike
+          secret: spikesecret
+          endpoint: "localhost:7070"
+          url_style: path
+          use_ssl: false
+          region: us-east-1
+      attach:
+        - path: "ducklake:postgres:dbname=lake host=localhost port=5433 user=lake password=lake"
+          alias: lake
+          options:
+            data_path: "{{ env_var('LAKE_DATA_PATH') }}"
+            metadata_schema: lake
+      database: lake
+      schema: main
+      threads: 1

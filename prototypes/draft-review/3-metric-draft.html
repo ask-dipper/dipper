@@ -1,0 +1,47 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css">
+<style>.big { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1; }</style></head>
+<body data-layer="drafts">
+<div class="wrap">
+  <div class="dcard">
+    <div class="back"><svg class="svg"><use href="#i-chev"/></svg>Drafts</div>
+    <div class="card">
+      <div class="head" style="padding: 20px 24px 18px">
+        <div class="head-row">
+          <div class="tile"><svg class="svg"><use href="#i-sigma"/></svg></div>
+          <div>
+            <div style="display:flex; gap: 8px; align-items:center"><span class="name">Big orders</span><span class="draft">Draft</span></div>
+            <div class="cap" style="margin-top: 3px">New metric in Orders · drafted by you 1 hour ago</div>
+          </div>
+          <div class="grow"></div>
+          <span class="btn">Discard</span>
+          <span class="btn ink">Publish</span>
+        </div>
+        <div class="desc">Orders worth over $200, less those cancelled since.</div>
+      </div>
+      <div class="sec">
+        <h3>Numbers</h3>
+        <div style="display:flex; gap: 48px; align-items: flex-end">
+          <div><div class="big">50</div><div class="cap" style="margin-top: 6px">Big orders, last 30 days</div></div>
+          <div><div class="big t3" style="font-weight: 600">1,253</div><div class="cap" style="margin-top: 6px">Orders, last 30 days</div></div>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Definition</h3>
+        <div class="diff">
+<div>name: big_orders</div>
+<div>title: Big orders</div>
+<div>type: count</div>
+<div>filters:</div>
+<div>  - sql: "{CUBE}.order_value > 200 AND NOT {CUBE}.is_cancelled"</div>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Who will see it</h3>
+        <div style="font-size: 13.5px">Everyone who can see Orders: Sales, Finance, and Marketing.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="icons.js"></script><script src="frame.js"></script>
+</body></html>

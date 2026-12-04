@@ -1,0 +1,5 @@
+# A made-up client's business terms (concept/metrics.md#terms): words with no data behind them yet.
+wholesale_account:
+  title: Wholesale account
+  aliases: [stockist, retailer, B2B account]
+  description: A store that buys from Acme at wholesale prices to resell.

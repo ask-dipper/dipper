@@ -1,0 +1,7 @@
+ask: How many sessions did the site get in October 2026?
+as: sam@acme.com
+expect:
+  query:
+    measures: [visits.sessions]
+    timeDimension: { dimension: visits.visited_at, dateRange: ["2026-10-01", "2026-10-31"] }
+  numbers: same_as_query

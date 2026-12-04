@@ -1,0 +1,51 @@
+# packages/agent
+
+Dipper's in-app chat agent, on Pi Durable. It is the only package that imports Pi, and nothing it
+exports names a Pi type, so Pi can be swapped without touching the rest. The repo's
+[AGENTS.md](../../AGENTS.md) rules apply here too. The design is
+[concept/agent-runtime.md](../../concept/agent-runtime.md) and [concept/chat.md](../../concept/chat.md).
+
+## Where things are
+
+`src/` holds the package's entry points at its top and one folder per part.
+
+- `index.ts` opens the agent for the web server, `browser.ts` is what a browser may import, and
+  `types.ts` the public types. `agent.ts` is the harness and storage, `extension.ts` installs
+  everything Dipper adds to Pi, `runtime.ts` is what hooks and tools reach, and `setup.ts` says
+  where conversations are kept and how AI models are reached.
+- `conversations/` keeps a conversation: its documents (`docs.ts`), what the person sends
+  (`messages.ts`, with what is kept beside each in `message-entry.ts`), the history the chat draws
+  (`history.ts`) and the events it is sent (`events.ts`), questions, Fast mode, and skills.
+- `sections/` is the prompt, in cache order: `rules.ts` holds Dipper's own instructions, routed to
+  command sets, and `sets.ts` lists the command sets, by command group, that the command sections
+  are built from. `index.ts` orders the sections so what changes least comes first.
+- `tools/` holds the tools. `commands.ts` gives a few typed tools plus one generic runner for
+  every other command; `ask`, `plan`, `report_gap`, and `publish_cube_drafts` are not commands.
+- `hooks/` runs around tool calls: `writes.ts` asks the person before a write or an external
+  command, worded by `wordings.ts`; `run-limits.ts` caps a run; `web-hosts.ts` checks which pages
+  `web.read` may open.
+- `phrases/` holds the few exact phrases Dipper settles without the AI model, and runs one.
+- `plans/` checks a plan's steps against the runs they stand for.
+- `follow/` keeps the runs the agent starts with their conversation, reads them every 15 seconds,
+  and tells the conversation when one ends (concept/chat.md#a-followed-run).
+- `attachments/` holds what a message carries: pasted images, CSV files, and a chart's bar.
+- `usage/` records AI model spend against the month's caps, and traces each run.
+- `test/` runs the agent on pi-ai's faux AI model (`fixtures.ts`); `scripted.ts` is the same,
+  served to other packages' tests as `@dipper/agent/testing`.
+
+## Rules
+
+- The agent runs commands as the person, through `runCommand`, so role checks, groups, and
+  personal-data masking hold. Never give it a way around the registry.
+- Keep each prompt section stable: a section that changes every turn breaks the AI model
+  provider's prompt cache. Things that change often, such as the page and the clock, go last.
+- Write what the agent says to people in plain words; `packages/core` holds the shared plain-word
+  rules (`plainWordLines`).
+
+## Tests
+
+- `src/test/fixtures.ts` runs the agent on pi-ai's faux AI model, which plays a script of
+  replies, over a copy of Acme and a fake Cube. `src/test/fixture-hooks.ts` shares one Cube, or
+  a repo and a Cube, across a file, and `openChat` closes a chat when its test ends.
+- A unit test sits beside its module. Chat behaviour tests are in `src/chat/`, named for what
+  they cover, such as `metric-chat.test.ts`.

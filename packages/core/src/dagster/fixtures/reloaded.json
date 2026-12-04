@@ -1,0 +1,10 @@
+{
+  "data": {
+    "reloaded": {
+      "__typename": "WorkspaceLocationEntry",
+      "locationOrLoadError": {
+        "__typename": "RepositoryLocation"
+      }
+    }
+  }
+}

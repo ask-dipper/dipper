@@ -1,0 +1,110 @@
+// A hub's tabs (concept/apps.md#hubs): which app input each hub filter replaces in each app. A
+// filter replaces the input with its own name, or the one the hub file maps it to, and only an
+// input of its own type. Where an app has no such input, the filter doesn't apply to that tab.
+import type { Checked } from "../apps/check.ts";
+import { readApp } from "../apps/files.ts";
+import { canSee } from "../apps/permissions.ts";
+import type { App } from "../apps/schema.ts";
+import type { Context } from "../command.ts";
+import { appOf, inputsOf } from "./check.ts";
+import type { Hub, HubApp, HubTab } from "./schema.ts";
+
+/** How a hub's filters meet one app's inputs. */
+export interface Binding {
+  /** The app input each filter replaces, by filter name. */
+  readonly inputs: Readonly<Record<string, string>>;
+  /** The filters that don't apply to the app. */
+  readonly unbound: readonly string[];
+  /** What `dipper validate` and publish refuse. */
+  readonly problems: readonly string[];
+}
+
+interface Bound {
+  readonly input?: string;
+  readonly problem?: string;
+}
+
+function bindFilter(hub: Hub, entry: HubApp, app: App, filter: string): Bound {
+  const mapped = inputsOf(entry)[filter];
+  const name = mapped ?? filter;
+  const input = app.inputs?.[name];
+  const type = hub.filters?.[filter]?.type;
+  if (input === undefined) {
+    return mapped === undefined
+      ? {}
+      : {
+          problem: `The hub maps its filter ${filter} to the input ${name}, which the app ${app.id} doesn't have.`,
+        };
+  }
+  if (input.type !== type) {
+    return {
+      problem: `The filter ${filter} is a ${String(type)}, but the app ${app.id}'s input ${name} is a ${input.type}.`,
+    };
+  }
+  return { input: name };
+}
+
+/** Binds each of the hub's filters to the app's inputs. */
+export function bindTab(hub: Hub, entry: HubApp, app: App): Binding {
+  const inputs: Record<string, string> = {};
+  const unbound: string[] = [];
+  const problems: string[] = [];
+  for (const filter of Object.keys(hub.filters ?? {})) {
+    const { input, problem } = bindFilter(hub, entry, app, filter);
+    const taken = Object.entries(inputs).find(([, other]) => other === input)?.[0];
+    if (problem !== undefined) {
+      problems.push(problem);
+    } else if (input !== undefined && taken !== undefined) {
+      problems.push(
+        `The filters ${taken} and ${filter} both replace the app ${app.id}'s input ${input}.`,
+      );
+    }
+    if (input === undefined || problem !== undefined || taken !== undefined) {
+      unbound.push(filter);
+    } else {
+      inputs[filter] = input;
+    }
+  }
+  return { inputs, unbound, problems };
+}
+
+/** Each of the hub's apps as its file reads, in tab order. Undefined for an app that is missing. */
+export async function readTabApps(
+  context: Pick<Context, "repoDir" | "weekStart">,
+  hub: Hub,
+): Promise<(Checked | undefined)[]> {
+  return Promise.all(
+    hub.apps.map(async (entry) => readApp(context.repoDir, appOf(entry), context.weekStart)),
+  );
+}
+
+function tabOf(hub: Hub, entry: HubApp, app: App): HubTab {
+  const { inputs, unbound } = bindTab(hub, entry, app);
+  const { id, title, description } = app;
+  return {
+    app: id,
+    title,
+    ...(description === undefined ? {} : { description }),
+    inputs: { ...inputs },
+    unbound: [...unbound],
+  };
+}
+
+/**
+ * The hub's tabs for the person, in order: its apps they can see that aren't archived
+ * (concept/access.md, concept/apps.md#archive). An app that is missing or has problems is left out
+ * too, as app.list leaves it out, and `dipper validate` says why.
+ */
+export async function tabsFor(context: Context, hub: Hub): Promise<HubTab[]> {
+  const apps = await readTabApps(context, hub);
+  return hub.apps.flatMap((entry, i) => {
+    const checked = apps[i];
+    if (checked?.ok !== true) {
+      return [];
+    }
+    const { app } = checked;
+    return app.archived === undefined && canSee(app, context.person)
+      ? [tabOf(hub, entry, app)]
+      : [];
+  });
+}

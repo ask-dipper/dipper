@@ -1,0 +1,119 @@
+# Dipper: spec
+
+This file is the overview and index. Details live in the files listed under [Spec files](#spec-files). The words the spec uses are defined in [GLOSSARY.md](GLOSSARY.md).
+
+The spec describes Dipper as it is built today. New work is one self-contained feature at a time, added here when it is designed ([how Dipper grows](#how-dipper-grows)).
+
+## Overview
+
+Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. [Pipelines](https://github.com/ask-dipper/pipelines) supplies loading and staging.
+
+Two modalities:
+
+- **Analyze:** conversational analytics through a chat panel available on every page, plus Claude, ChatGPT, or any other MCP client. Every answer produces a dataset and a visual. There is no separate Analyze view.
+- **Apps:** dashboards and any other interface connected to the warehouse, laid out on a 12-column grid. Apps can optionally be grouped into **hubs**, shown as tabs with shared filters.
+
+Expected usage: client staff open Dipper for regular dashboards and often ask questions from Claude or similar chat apps with Dipper connected.
+
+Principles:
+
+- Text-native. Markdown and YAML in git are the source of truth for everything published.
+- Agentic from the start. Every action is a typed command callable from the CLI.
+- Commands are the only way to change a workspace. Code the agent writes runs in a [sandbox](concept/sandbox.md) and calls the same commands.
+- Nothing in the data stack is out of Dipper's reach. What a developer does to their sources, loads, models, and warehouse, they can do in Dipper, and what works only outside it is a gap to build. What can't be undone is guarded instead: the developer role, the person's confirmation, and a refusal while something still uses it. Dipper changes the warehouse only by starting a Pipelines job by name, saying what to do and never how ([data stack](concept/data-stack.md)).
+- Typed everywhere, parsed at every boundary: input from people, files, Cube results, dbt manifest, Dagster API, MCP.
+- One chat interface across every surface.
+- No subagents.
+- Governed components.
+- Governed metrics. Results from statistics commands are labeled Analysis.
+- Every metric and dimension is defined once, in the Cube model, so the same word means the same number on every surface.
+- Customer personal data is flagged and shown only to people with the `pii` scope and the AI models working for them.
+- Central core, per-client config.
+
+## Architecture
+
+| Layer | Tech | Role |
+|---|---|---|
+| Surfaces | Web UI (React and Vite on a small Node server, shadcn), CLI, external MCP | Thin adapters over commands |
+| Commands | TypeScript + TypeBox | One definition of every action, including role checks |
+| Identity | Better Auth | Sign-in for the UI and OAuth for external MCP, with one set of roles and groups |
+| Agent | Pi Durable | Chat, drafts, multiplayer |
+| Statistics | Python (SciPy, statsmodels, scikit-learn) | Fixed methods for correlation, trend, anomaly, comparison, clustering, and drivers on governed data |
+| AI models | pi-ai: my ChatGPT subscription locally; DeepSeek on Fireworks or Claude on the Anthropic API for clients | The in-app agent's AI model, metered against monthly caps |
+| Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
+| Transform | dbt Core | Staging and marts, written as plain SQL |
+| Ingestion | Pipelines | Loads and stages source data; publishes coverage |
+| Warehouse | DuckLake: Parquet in object storage, Postgres catalog | Acme's warehouse; DuckDB in dbt and Cube does the compute |
+| Local compute | DuckDB (native in Node) | Derived datasets in apps; the Home mirror |
+| Rendering | Headless Chromium via Playwright | PDF and PNG exports |
+| Secrets | A `.env` file per client, never committed | Keys for the lake, sources, and services, kept out of conversations |
+
+## Spec files
+
+Each part of the spec has its own file in [`concept/`](concept/).
+
+| Area | File | What it covers |
+|---|---|---|
+| Core | [Command registry](concept/commands.md) | One typed definition per action, the `effects` flag, role checks, generated adapters |
+| | [Agent runtime](concept/agent-runtime.md) | Pi Durable, the in-app and repo agents, untrusted content, `web.read`, constraints |
+| | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits, custom components later |
+| | [Statistics](concept/statistics.md) | Commands for correlation, trend, anomalies, comparison, customer groups, and drivers; their rules and runtime |
+| | [AI models and usage](concept/models-and-usage.md) | AI model providers, metering, caps |
+| Data | [Data stack](concept/data-stack.md) | Pipelines, client dbt marts, Cube, and optional Dagster; freshness |
+| | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
+| | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
+| | [Business context](concept/business-context.md) | Events, the brand context file, corrections as proposals, and why Dipper has no automatic memory |
+| | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
+| | [The guide](concept/guide.md) | Dipper's own pages for the people who use it, `guide.list` and `guide.get`, and the pipeline skill |
+| | [Plugins](concept/plugins.md) | Built-in skill folders with instructions for Dipper to set one thing up: a data source, models and cubes, or a skill. Standard dbt models and cubes come as reference files, set up and kept up to date with the usual dbt and cube commands |
+| | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
+| Apps | [Datasets and inputs](concept/datasets.md) | Cube and derived datasets; typed inputs |
+| | [Apps and hubs](concept/apps.md) | The app file, layout tree, governed components, hubs, archive, headless rendering, exports |
+| | [Themes](concept/themes.md) | The palette, series colors, validation |
+| | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
+| | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
+| Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
+| | [Marketplace](concept/marketplace.md) | One page where everyone sees the plugins, connectors, skills, and extensions Dipper offers, and why each source loads. Designed, then [deferred](#deferred) |
+| | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
+| | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
+| | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
+| | [Settings](concept/settings.md) | Your account, and the workspace pages for admins |
+| | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |
+| Operations | [Clients and hosting](concept/hosting.md) | One stack per client, auth, repos, client config |
+| | [Privacy and retention](concept/privacy-and-retention.md) | PII flags and masking, the retention schedule |
+| | [Logs and measurement](concept/measurement.md) | Errors, logs, and traces in the container's output; uptime and missed schedules; usage events; reading conversations |
+| | [Client zero](concept/client-zero.md) | Acme, the made-up brand, and the DTC starter kit |
+
+Guides for people who use Dipper or feed it data live in [`docs/`](docs/), starting with [Cube conventions](docs/cube-conventions.md), what Dipper asks of a Cube model, and [Dagster conventions](docs/dagster-conventions.md), what it asks of a stack's Dagster. The spec says how Dipper works and why; `docs/` says what to do.
+
+## How Dipper grows
+
+Each new feature is one self-contained piece of work: it is designed in the spec, built, and finished before the next one starts. The spec describes what is built, and a new feature joins it when it is designed.
+
+## Open questions
+
+- **[AI models and usage](concept/models-and-usage.md):** which AI model is primary for each client, after measuring cost and feedback on the first brand.
+- **[Sandbox](concept/sandbox.md#open-questions) and [API sources](concept/connectors.md#open-questions):** who stages a custom pipe, the kernel sandbox, and the rest listed there.
+
+## Deferred
+
+Set aside on purpose. Each could become a feature later, designed then:
+
+- **Other brands:** a second brand, the connector library and its OAuth relay, the Shopify App Store app, trials, plans, pricing, the marketing site, and hosted servers.
+- **More data sources:** files from chat as data (an image pasted into the chat is only looked at, see [chat](concept/chat.md#images)), provisional data and its promotion, source and change requests, Shopify webhooks, and pushed data.
+- **More for the sandbox:** scripts in skills, SQL of the agent's own beyond derived datasets and a developer's [warehouse queries](concept/data-stack.md#querying-the-warehouse), and model change proposals ([sandbox](concept/sandbox.md)).
+- **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack and email as channels for [alerts](concept/alerts.md) and [routines](concept/routines.md) (with other recipients and shared Slack channels), a dedicated Routines page, and shared routines.
+- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Alerts page, alerts that start from a derived dataset, and checks backed by `stats.anomaly` ([alerts](concept/alerts.md)).
+- **Custom components:** agent-written components (outlined in [sandbox](concept/sandbox.md#later-custom-components)), MCP datasets, and agent-made themes.
+- **Saved scenarios and the planner app,** and the `table` input.
+- **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.
+- **Checked questions from brands:** editors pin a question and its expected answer, rerun after each AI model change.
+- **In-app notifications:** a bell or an inbox in the app, also a channel for [alerts](concept/alerts.md). The chat button's dot marks unread replies.
+- **An interface designed for phones** ([#133](https://github.com/isaaclyon/dipper/issues/133)). On a phone, the external MCP in Claude or ChatGPT serves better ([interface](concept/interface.md#principles)).
+- **Goals:** goals with progress and smaller goals inside them. Targets on metrics, such as a budget, cover plans ([metrics](concept/metrics.md#metrics)).
+- **Attribution:** Dipper shows the conversions and attributed revenue that ad platforms, Klaviyo, and Postscript report, and builds no attribution or incrementality model of its own.
+- **Other store platforms and marketplaces.**
+- **Sending data back to tools:** segments to Klaviyo, conversions to Meta, and tags to Shopify.
+- **Command result envelope:** the shape of results and errors, and how changes to existing tools stay compatible with ChatGPT's fixed tool list.
+- **App file migrations:** how older app files are rewritten when a schema change breaks them.
+- **The Marketplace** ([#720](https://github.com/ask-dipper/dipper/issues/720)): one page for the plugins, connectors, skills, and extensions Dipper offers, and why each source loads. Its design is kept in [marketplace](concept/marketplace.md), with the issues for each step.

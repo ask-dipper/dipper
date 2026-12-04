@@ -1,0 +1,20 @@
+# The lake, attached as `lake` like every other tool (concept/data-stack.md#warehouse).
+# DIPPER_DUCKLAKE_CATALOG is the catalog in DuckLake's form: a DuckDB file path, or
+# postgres: and a connection string. A Postgres catalog keeps its tables in the schema `lake`,
+# as configured below; a DuckDB file keeps them in `main`.
+dipper:
+  target: lake
+  outputs:
+    lake:
+      type: duckdb
+      path: ":memory:"
+      attach:
+        - path: "ducklake:{{ env_var('DIPPER_DUCKLAKE_CATALOG') }}"
+          alias: lake
+          options:
+            data_path: "{{ env_var('DIPPER_LAKE_DATA_PATH') }}"
+            metadata_schema: "{{ 'lake' if env_var('DIPPER_DUCKLAKE_CATALOG').startswith('postgres:') else 'main' }}"
+      database: lake
+      schema: main
+      # One model at a time, as in the DuckLake spike.
+      threads: 1

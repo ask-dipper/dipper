@@ -1,0 +1,7 @@
+ask: How many orders placed in October 2026 had a shipping address in Canada?
+as: sam@acme.com
+expect:
+  query:
+    measures: [orders.count]
+    timeDimension: { dimension: orders.ordered_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    filters: [{ member: orders.shipping_country, operator: equals, values: [CA] }]

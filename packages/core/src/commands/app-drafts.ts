@@ -1,0 +1,198 @@
+// An app's shared draft (concept/edit-lifecycle.md#app-drafts): creating an app in a draft,
+// changing a draft with ops, Review's view of it, undoing one change, and discarding it.
+// Publishing is in app-publish.ts.
+import { strict } from "../strict.ts";
+import Type from "typebox";
+import { stringify } from "yaml";
+import { AppOp } from "../apps/ops/schema.ts";
+import { AppId, Title } from "../apps/schema.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { changeDraft, entriesOf, withEntries } from "../drafts/change.ts";
+import { draftsOf, publishedText } from "../drafts/open.ts";
+import { replay } from "../drafts/replay.ts";
+import {
+  CreatedApp,
+  DiscardedApp,
+  DraftView,
+  EditedApp,
+  type DraftEntry,
+} from "../drafts/schema.ts";
+import { readView } from "../drafts/view.ts";
+import { CommandError } from "../errors.ts";
+import { pathOf } from "../web/view.ts";
+import { draftOps, draftVersion, startDraft } from "./draft-parts.ts";
+
+/** The version of the draft a change was made against. */
+const Version = draftVersion(
+  "The draft's version you read, from app.get or app.draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict. Leave it out to add the change to the draft as it is now.",
+);
+
+const WHO =
+  "Any editor who can see the app can, unless it is locked. Viewers keep seeing the published app until someone publishes.";
+
+/** Applies the ops to the app's draft, all or none, and returns the draft. */
+async function editDraft(
+  context: Context,
+  id: string,
+  ops: readonly AppOp[],
+  version?: number,
+): Promise<DraftView> {
+  const entries = entriesOf(context, ops);
+  await changeDraft(context, id, (draft) => withEntries(context, draft, entries), version);
+  return readView(context, id);
+}
+
+/** The file of a new app: its id, title, and owner, with no components yet. */
+function newAppText(id: string, title: string, owner: string, sketch: boolean): string {
+  const app = { id, title, ...(sketch ? { sketch: true } : {}), owner, layout: [] };
+  return stringify(app, { lineWidth: 100 });
+}
+
+export const AppTitle = Type.String({
+  ...Title,
+  description: "The app's title, on one line, with no space at either end.",
+});
+
+/** Starts a new app's draft, owned by the person. An id already taken is a conflict. */
+export async function createApp(
+  context: Context,
+  id: string,
+  title: string,
+  sketch = false,
+): Promise<void> {
+  const now = context.now().toISOString();
+  await startDraft(context, {
+    store: draftsOf(context),
+    id,
+    a: "an app",
+    published: async () => publishedText(context.repoDir, id),
+    body: {
+      app: id,
+      base: { text: newAppText(id, title, context.person.email, sketch), hash: null },
+      entries: [],
+      createdAt: now,
+      createdBy: context.person.email,
+      updatedAt: now,
+    },
+  });
+}
+
+export const appCreate = defineCommand({
+  name: "app.create",
+  description: `Creates an app in a draft, owned by the person, with no components yet. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  input: Type.Object(
+    {
+      app: AppId,
+      title: AppTitle,
+      sketch: Type.Optional(
+        Type.Boolean({
+          description:
+            "Starts the app as a sketch: its components take a placeholder in place of a dataset, so nothing is queried until each is promoted.",
+        }),
+      ),
+    },
+    strict,
+  ),
+  output: CreatedApp,
+  effects: "write",
+  draft: true,
+  role: "editor",
+  run: async ({ app: id, title, sketch }, context) => {
+    await createApp(context, id, title, sketch);
+    const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: id } };
+    return { result: { ...linked(context, await readView(context, id)), next } };
+  },
+});
+
+/** The draft with its address in the web app, and the full link when Dipper knows its own. */
+function linked({ pagesUrl }: Context, view: DraftView): EditedApp {
+  const path = pathOf({ page: "app", app: view.id });
+  return pagesUrl === undefined ? { ...view, path } : { ...view, path, url: pagesUrl + path };
+}
+
+export const appEdit = defineCommand({
+  name: "app.edit",
+  summary: "Changes an app's draft with one or more edits, without publishing it.",
+  example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
+  description: `Changes an app's draft with one or more ops, in order, all or none: add, change, move, resize, or remove components, and add, change, or remove datasets, inputs, and sketch callouts. Each op must leave the app without problems. Starts the draft if the app has none. Returns the draft, with the link where people review it. ${WHO}`,
+  input: Type.Object({ app: AppId, version: Version, ops: draftOps(AppOp) }, strict),
+  output: EditedApp,
+  effects: "write",
+  draft: true,
+  role: "editor",
+  run: async ({ app, version, ops }, context) => ({
+    result: linked(context, await editDraft(context, app, ops, version)),
+  }),
+});
+
+export const appDraftGet = defineCommand({
+  name: "app.draft.get",
+  summary: "Returns an app's draft and what would stop it from publishing.",
+  example: { app: "weekly-sales" },
+  description:
+    "Returns an app's draft for Review: the app as it would publish, each change with who made it and when, the components that differ from the published app, whether the published file changed since (publishing replaces those changes), and the problems that stop a publish. Editors only; an app with no draft answers not_found.",
+  input: Type.Object({ app: AppId }, strict),
+  output: DraftView,
+  effects: "read",
+  role: "editor",
+  run: async ({ app }, context) => ({ result: await readView(context, app) }),
+});
+
+/** The id of the person's most recent change, which a plain undo takes out. */
+function lastChangeBy(entries: readonly DraftEntry[], email: string): string {
+  const last = entries.findLast(({ by }) => by === email);
+  if (last === undefined) {
+    throw new CommandError("not_found", "You have no change in this draft to undo.");
+  }
+  return last.id;
+}
+
+export const appDraftUndo = defineCommand({
+  name: "app.draft.undo",
+  description: `Undoes one change in an app's draft: the one with this id from app.draft.get, or your own most recent change when no id is given. Refuses when a later change depends on it. ${WHO}`,
+  input: Type.Object({ app: AppId, change: Type.Optional(Type.String({ minLength: 1 })) }, strict),
+  output: DraftView,
+  effects: "write",
+  draft: true,
+  role: "editor",
+  run: async ({ app, change }, context) => {
+    await changeDraft(context, app, (draft) => {
+      const undone = change ?? lastChangeBy(draft.entries, context.person.email);
+      const entries = draft.entries.filter(({ id }) => id !== undone);
+      if (entries.length === draft.entries.length) {
+        throw new CommandError("not_found", `The draft has no change ${undone}.`);
+      }
+      try {
+        replay(draft.base.text, entries, context.weekStart);
+      } catch (error) {
+        if (error instanceof CommandError) {
+          throw new CommandError(
+            "invalid_input",
+            `Undoing that would break a later change: ${error.message} Undo the later change first.`,
+          );
+        }
+        throw error;
+      }
+      return { ...draft, entries, updatedAt: context.now().toISOString() };
+    });
+    return { result: await readView(context, app) };
+  },
+});
+
+export const appDiscard = defineCommand({
+  name: "app.discard",
+  description: `Discards an app's draft and every change in it. The published app stays as it is; an app never published is gone. ${WHO}`,
+  input: Type.Object({ app: AppId }, strict),
+  output: DiscardedApp,
+  effects: "write",
+  role: "editor",
+  run: async ({ app }, context) => {
+    await changeDraft(context, app, (_, opened) => {
+      if (opened.stored.draft === undefined) {
+        throw new CommandError("not_found", `${opened.app.title} has no draft.`);
+      }
+      return null;
+    });
+    return { result: { app } };
+  },
+});

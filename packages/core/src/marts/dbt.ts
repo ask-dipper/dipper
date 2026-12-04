@@ -1,0 +1,400 @@
+// The client's marts as its dbt project describes them: the YAML beside the models in transform/
+// in the client repo. Dipper reads warehouse data only through Cube (concept/data-stack.md), so
+// these files are all it knows of a table no cube is on yet: its columns, and from dbt's tests,
+// which column is its key and which point to another mart.
+import { readdir, readFile } from "node:fs/promises";
+import { basename, join, sep } from "node:path";
+import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
+import { CommandError } from "../errors.ts";
+import { ifMissing, repoText } from "../repo/files.ts";
+import { checkYaml } from "../parse.ts";
+import { layerOf, readLayerFolders, type Layer } from "./layer.ts";
+import { schemaOf } from "./schema.ts";
+
+/** Where a client repo keeps its dbt project (concept/hosting.md). */
+const DBT_DIR = "transform";
+
+const Project = Type.Object({
+  name: Type.Optional(Type.String()),
+  "model-paths": Type.Optional(Type.Array(Type.String())),
+  "snapshot-paths": Type.Optional(Type.Array(Type.String())),
+  "seed-paths": Type.Optional(Type.Array(Type.String())),
+  /** The config tree, read for each model's schema. */
+  models: Type.Optional(Type.Unknown()),
+});
+
+const Column = Type.Object({
+  name: Type.String(),
+  description: Type.Optional(Type.String()),
+  data_type: Type.Optional(Type.String()),
+  /** dbt's tests on the column. `tests` is the spelling before dbt 1.8. */
+  data_tests: Type.Optional(Type.Array(Type.Unknown())),
+  tests: Type.Optional(Type.Array(Type.Unknown())),
+  /** Where a column is flagged as personal data: `meta`, or `config.meta` from dbt 1.10. */
+  meta: Type.Optional(Type.Unknown()),
+  config: Type.Optional(Type.Unknown()),
+});
+
+const Pii = Type.Object({ pii: Type.Literal(true) });
+const PiiInConfig = Type.Object({ meta: Pii });
+
+const Model = Type.Object({
+  name: Type.String(),
+  description: Type.Optional(Type.String()),
+  columns: Type.Optional(Type.Array(Column)),
+  /** dbt's tests on the model. `tests` is the spelling before dbt 1.8. */
+  data_tests: Type.Optional(Type.Array(Type.Unknown())),
+  tests: Type.Optional(Type.Array(Type.Unknown())),
+});
+
+const Columns = Type.Object({ columns: Type.Array(Type.String(), { minItems: 1 }) });
+/** A test that no two rows share the columns' values, with its columns under `arguments` or beside them. */
+const UniqueCombination = Type.Object({
+  unique_combination: Type.Union([Columns, Type.Object({ arguments: Columns })]),
+});
+
+const SchemaFile = Type.Object({ models: Type.Optional(Type.Array(Model)) });
+
+/** A seed or snapshot in YAML: a model's entry, with the schema its config may name. */
+const Built = Type.Object({
+  ...Model.properties,
+  config: Type.Optional(Type.Object({ schema: Type.Optional(Type.String()) })),
+});
+const BuiltFile = Type.Object({
+  seeds: Type.Optional(Type.Array(Built)),
+  snapshots: Type.Optional(Type.Array(Built)),
+});
+
+const Target = Type.Object({ to: Type.String(), field: Type.String() });
+/** A relationships test, with its target under `arguments` or, before dbt 1.10, beside it. */
+const Relationship = Type.Object({ relationships: Target });
+const RelationshipWithArguments = Type.Object({
+  relationships: Type.Object({ arguments: Target }),
+});
+const Values = Type.Object({
+  values: Type.Array(Type.Union([Type.String(), Type.Number(), Type.Boolean()])),
+});
+const Accepted = Type.Object({
+  accepted_values: Type.Union([Type.Object({ arguments: Values }), Values]),
+});
+
+/** A column of a mart, as far as the dbt project says. */
+export interface MartColumn {
+  readonly name: string;
+  readonly description?: string;
+  /** The column's type, where the YAML gives one. */
+  readonly type?: string;
+  /** Whether a dbt test checks that no two rows share a value. */
+  readonly unique: boolean;
+  /** Whether a dbt test checks that no row is empty. */
+  readonly notNull: boolean;
+  /** The mart and column a relationships test says each value is found in. */
+  readonly references?: { readonly mart: string; readonly column: string };
+  /** The values an accepted_values test allows. */
+  readonly acceptedValues?: (string | number | boolean)[];
+  /** True when the YAML flags the column as personal data, with `meta: { pii: true }`. */
+  readonly pii?: true;
+}
+
+/** A dbt model in the client repo. */
+export interface Mart {
+  readonly name: string;
+  /** The YAML file that describes it, or its SQL file when none does. */
+  readonly file: string;
+  readonly description?: string;
+  /** Its layer, from the folder its SQL sits in (dbt_layers in dipper.config.yaml), or else its name's prefix. */
+  readonly layer: Layer;
+  readonly columns: readonly MartColumn[];
+  /** The sets of columns a model-level dbt test checks no two rows share, such as [day, market]. */
+  readonly uniqueTogether?: readonly (readonly string[])[];
+  /** Set for a dbt seed or snapshot, which a cube can be on as on a model. */
+  readonly resource?: "seed" | "snapshot";
+}
+
+/** The columns of each model-level test that no two rows share them. */
+function uniqueTogetherOf(tests: readonly unknown[]): string[][] {
+  return tests.flatMap((test) => {
+    if (!Value.Check(UniqueCombination, test)) {
+      return [];
+    }
+    const found = test.unique_combination;
+    return ["arguments" in found ? found.arguments.columns : found.columns];
+  });
+}
+
+/** A test's name: the test itself when it is written as a word, or the one key it has. */
+function testName(test: unknown): string | undefined {
+  if (typeof test === "string") {
+    return test;
+  }
+  return Value.Check(Type.Record(Type.String(), Type.Unknown()), test)
+    ? Object.keys(test)[0]
+    : undefined;
+}
+
+/** What a relationships test points to, or undefined for any other test. */
+function targetOf(test: unknown): Static<typeof Target> | undefined {
+  if (Value.Check(RelationshipWithArguments, test)) {
+    return test.relationships.arguments;
+  }
+  return Value.Check(Relationship, test) ? test.relationships : undefined;
+}
+
+/** The model a `ref('model')` or `ref('package', 'model')` names. Undefined for a source. */
+function referencedModel(to: string): string | undefined {
+  return /^\s*ref\((?:\s*['"][^'"]+['"]\s*,)?\s*['"]([^'"]+)['"]\s*\)\s*$/.exec(to)?.[1];
+}
+
+function referencesOf(tests: readonly unknown[]): MartColumn["references"] {
+  for (const test of tests) {
+    const target = targetOf(test);
+    const mart = target === undefined ? undefined : referencedModel(target.to);
+    if (target !== undefined && mart !== undefined) {
+      return { mart, column: target.field };
+    }
+  }
+  return undefined;
+}
+
+/** The values an accepted_values test allows, or undefined where none checks the column. */
+function acceptedOf(tests: readonly unknown[]): MartColumn["acceptedValues"] {
+  const test = tests.find((each) => Value.Check(Accepted, each));
+  if (!Value.Check(Accepted, test)) {
+    return undefined;
+  }
+  const found = test.accepted_values;
+  return "arguments" in found ? found.arguments.values : found.values;
+}
+
+function columnOf(column: Static<typeof Column>): MartColumn {
+  const tests = [...(column.data_tests ?? []), ...(column.tests ?? [])];
+  const names = tests.map(testName);
+  const references = referencesOf(tests);
+  const accepted = acceptedOf(tests);
+  const description = column.description?.trim();
+  return {
+    name: column.name,
+    ...(description === undefined ? {} : { description }),
+    ...(column.data_type === undefined ? {} : { type: column.data_type }),
+    unique: names.includes("unique"),
+    notNull: names.includes("not_null"),
+    ...(references === undefined ? {} : { references }),
+    ...(accepted === undefined ? {} : { acceptedValues: accepted }),
+    ...(Value.Check(Pii, column.meta) || Value.Check(PiiInConfig, column.config)
+      ? { pii: true as const }
+      : {}),
+  };
+}
+
+/** A model as one YAML file describes it, before its layer is known. */
+type Described = Omit<Mart, "layer">;
+
+/** The models one YAML file describes. Throws when it can't be read as dbt's. */
+function martsIn(file: string, text: string): Described[] {
+  const checked = checkYaml(SchemaFile, text, {});
+  if ("problems" in checked) {
+    throw new CommandError(
+      "invalid_file",
+      `${file} has problems, so Dipper can't read the marts: ${checked.problems.join("; ")}`,
+    );
+  }
+  return (checked.value.models ?? []).map((model) => describedOf(file, model));
+}
+
+/** A model, seed, or snapshot as its YAML entry describes it. */
+function describedOf(file: string, model: Static<typeof Model>): Described {
+  const description = model.description?.trim();
+  const together = uniqueTogetherOf([...(model.data_tests ?? []), ...(model.tests ?? [])]);
+  return {
+    name: model.name,
+    file,
+    ...(description === undefined ? {} : { description }),
+    columns: (model.columns ?? []).map(columnOf),
+    ...(together.length === 0 ? {} : { uniqueTogether: together }),
+  };
+}
+
+/** The seeds and snapshots of one YAML file in a seed or snapshot folder. Skips one dbt can't read. */
+function builtIn(file: string, text: string): { entry: Static<typeof Built>; mart: Mart }[] {
+  const checked = checkYaml(BuiltFile, text, {});
+  if ("problems" in checked) {
+    return [];
+  }
+  const { seeds = [], snapshots = [] } = checked.value;
+  const as = (resource: "seed" | "snapshot") => (entry: Static<typeof Built>) => ({
+    entry,
+    mart: { ...describedOf(file, entry), layer: "mart" as const, resource },
+  });
+  return [...seeds.map(as("seed")), ...snapshots.map(as("snapshot"))];
+}
+
+/** Every seed and snapshot the project's YAML describes, with the schema its config names. */
+async function readBuilt(repoDir: string): Promise<{ entry: Static<typeof Built>; mart: Mart }[]> {
+  const project = await readProject(repoDir);
+  const files = await filesUnder(repoDir, [
+    ...(project["seed-paths"] ?? ["seeds"]),
+    ...(project["snapshot-paths"] ?? ["snapshots"]),
+  ]);
+  const read = await Promise.all(
+    files
+      .filter(({ file }) => /\.ya?ml$/.test(file))
+      .map(async ({ file }) => builtIn(file, await readFile(join(repoDir, file), "utf8"))),
+  );
+  return read.flat();
+}
+
+/**
+ * Everything a cube can be on: the project's models, as readMarts reads them, and its seeds and
+ * snapshots as their YAML describes them. Throws not_found when the repo has no dbt project.
+ */
+export async function readRelations(repoDir: string): Promise<Mart[]> {
+  const [models, built] = await Promise.all([readMarts(repoDir), readBuilt(repoDir)]);
+  const names = new Set(models.map(({ name }) => name));
+  const more = built.map(({ mart }) => mart).filter(({ name }) => !names.has(name));
+  return [...models, ...more].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** dbt_project.yml. Throws when it can't be read as dbt's. */
+async function readProject(repoDir: string): Promise<Static<typeof Project>> {
+  const file = `${DBT_DIR}/dbt_project.yml`;
+  const text = await repoText(repoDir, file);
+  const checked = checkYaml(Project, text ?? "", {});
+  if ("problems" in checked) {
+    throw new CommandError(
+      "invalid_file",
+      `${file} has problems, so Dipper can't read the marts: ${checked.problems.join("; ")}`,
+    );
+  }
+  return checked.value;
+}
+
+/** A file in one of the project's model folders. */
+interface ModelFile {
+  /** Its path in the client repo, such as transform/models/marts/fct_orders.sql. */
+  readonly file: string;
+  /** Its path in the model folder, such as marts/fct_orders.sql. */
+  readonly inFolder: string;
+}
+
+/** Every file under the folders the project's `model-paths` name: `models` unless it names others. */
+async function modelFiles(repoDir: string, project: Static<typeof Project>): Promise<ModelFile[]> {
+  return filesUnder(repoDir, project["model-paths"] ?? ["models"]);
+}
+
+/** Every file under the project's folders, each a path in the project such as models. */
+async function filesUnder(repoDir: string, folders: readonly string[]): Promise<ModelFile[]> {
+  const found = await Promise.all(
+    folders.map(async (folder) => {
+      const names = await readdir(join(repoDir, DBT_DIR, folder), { recursive: true }).catch(
+        ifMissing<string[]>([]),
+      );
+      return names.map((name) => ({ file: `${DBT_DIR}/${folder}/${name}`, inFolder: name }));
+    }),
+  );
+  return found.flat().sort((a, b) => a.file.localeCompare(b.file));
+}
+
+/**
+ * The project's model folders, each as a path in the client repo such as transform/models, and
+ * every file under them. Throws when dbt_project.yml can't be read.
+ */
+export async function projectFiles(
+  repoDir: string,
+): Promise<{ folders: string[]; files: string[] }> {
+  const project = await readProject(repoDir);
+  return {
+    folders: (project["model-paths"] ?? ["models"]).map((folder) => `${DBT_DIR}/${folder}`),
+    files: (await modelFiles(repoDir, project)).map(({ file }) => file),
+  };
+}
+
+/**
+ * The project's snapshot folders, each as a path in the client repo such as transform/snapshots,
+ * and every file under them. Throws when dbt_project.yml can't be read.
+ */
+export async function snapshotFiles(
+  repoDir: string,
+): Promise<{ folders: string[]; files: string[] }> {
+  return foldersOf(repoDir, (await readProject(repoDir))["snapshot-paths"] ?? ["snapshots"]);
+}
+
+/**
+ * The project's seed folders, each as a path in the client repo such as transform/seeds, and
+ * every file under them. Throws when dbt_project.yml can't be read.
+ */
+export async function seedFiles(repoDir: string): Promise<{ folders: string[]; files: string[] }> {
+  return foldersOf(repoDir, (await readProject(repoDir))["seed-paths"] ?? ["seeds"]);
+}
+
+/** The project's folders as paths in the client repo, and every file under them. */
+async function foldersOf(
+  repoDir: string,
+  paths: readonly string[],
+): Promise<{ folders: string[]; files: string[] }> {
+  return {
+    folders: paths.map((folder) => `${DBT_DIR}/${folder}`),
+    files: (await filesUnder(repoDir, paths)).map(({ file }) => file),
+  };
+}
+
+/** The schema dbt builds each model in, by the model's name, where the project's files name one. */
+export async function readSchemas(repoDir: string): Promise<Map<string, string>> {
+  const project = await readProject(repoDir);
+  const sql = (await modelFiles(repoDir, project)).filter(({ file }) => file.endsWith(".sql"));
+  const named = await Promise.all(
+    sql.map(async ({ file, inFolder }) => {
+      const path = inFolder.replace(/\.sql$/, "").split(sep);
+      const schema = schemaOf(project, path, await readFile(join(repoDir, file), "utf8"));
+      return schema === undefined ? [] : [{ name: path.at(-1) ?? "", schema }];
+    }),
+  );
+  const built = (await readBuilt(repoDir)).flatMap(({ entry }) =>
+    entry.config?.schema === undefined ? [] : [{ name: entry.name, schema: entry.config.schema }],
+  );
+  return new Map([...built, ...named.flat()].map(({ name, schema }) => [name, schema]));
+}
+
+/**
+ * Every model in the client repo's dbt project, by name. A model no YAML describes has no columns.
+ * Throws not_found when the repo has no dbt project.
+ */
+export async function readMarts(repoDir: string): Promise<Mart[]> {
+  const project = await readdir(join(repoDir, DBT_DIR)).catch(ifMissing(undefined));
+  if (project === undefined) {
+    throw new CommandError(
+      "not_found",
+      `This client repo has no dbt project in ${DBT_DIR}, so Dipper can't list its marts.`,
+    );
+  }
+  const [files, folders] = await Promise.all([
+    readProject(repoDir).then(async (dbt) => modelFiles(repoDir, dbt)),
+    readLayerFolders(repoDir),
+  ]);
+  const sql = files.filter(({ file }) => file.endsWith(".sql"));
+  // A model's layer is where its SQL sits; a model with no SQL file goes by its YAML's folder.
+  const layers = new Map(
+    sql.map(({ file, inFolder }) => [basename(file, ".sql"), layerOf(inFolder, folders)]),
+  );
+  const described = await Promise.all(
+    files
+      .filter(({ file }) => /\.ya?ml$/.test(file))
+      .map(async ({ file, inFolder }) =>
+        martsIn(file, await readFile(join(repoDir, file), "utf8")).map((mart) => ({
+          ...mart,
+          layer: layers.get(mart.name) ?? layerOf(inFolder, folders),
+        })),
+      ),
+  );
+  const marts = described.flat();
+  const names = new Set(marts.map(({ name }) => name));
+  const bare = sql
+    .map(({ file, inFolder }) => ({
+      name: basename(file, ".sql"),
+      file,
+      layer: layerOf(inFolder, folders),
+      columns: [],
+    }))
+    .filter(({ name }) => !names.has(name));
+  return [...marts, ...bare].sort((a, b) => a.name.localeCompare(b.name));
+}

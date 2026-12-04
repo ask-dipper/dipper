@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css">
+<style>
+  .list td { vertical-align: middle; padding-top: 12px; padding-bottom: 12px; }
+  .list td:first-child, .list th:first-child { padding-left: 24px; }
+  .list td:last-child, .list th:last-child { padding-right: 24px; }
+  .nm { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+  .nm .svg { color: var(--text-3); }
+</style></head>
+<body data-layer="drafts">
+<div class="wrap">
+  <div class="card" style="min-height: 760px">
+    <div class="head" style="padding: 20px 24px 16px">
+      <div class="name">Drafts</div>
+      <div class="desc">Changes nobody has published yet. Everyone else sees the published version until someone does.</div>
+    </div>
+    <table class="list">
+      <thead><tr><th>Draft</th><th>Kind</th><th>Check</th><th>Last change</th></tr></thead>
+      <tbody>
+        <tr><td><div class="nm"><svg class="svg"><use href="#i-layers"/></svg>fct_sales</div></td><td class="t2">dbt model</td>
+          <td><span class="line"><svg class="svg ok-i"><use href="#i-check"/></svg>Passed</span></td><td class="t2">Maya · 12 min ago</td></tr>
+        <tr><td><div class="nm"><svg class="svg"><use href="#i-camera"/></svg>customers_history</div></td><td class="t2">dbt snapshot</td>
+          <td><span class="line"><svg class="svg bad-i"><use href="#i-alert"/></svg>Failed</span></td><td class="t2">You · 3 hours ago</td></tr>
+        <tr><td><div class="nm"><svg class="svg"><use href="#i-sigma"/></svg>Big orders</div></td><td class="t2">Metric</td>
+          <td class="t3">–</td><td class="t2">You · 1 hour ago</td></tr>
+        <tr><td><div class="nm"><svg class="svg"><use href="#i-seg"/></svg>Gift buyers</div></td><td class="t2">Segment</td>
+          <td class="t3">–</td><td class="t2">Li · yesterday</td></tr>
+        <tr><td><div class="nm"><svg class="svg"><use href="#i-box"/></svg>Refunds</div></td><td class="t2">Cube</td>
+          <td class="t3">–</td><td class="t2">You · yesterday</td></tr>
+        <tr><td><div class="nm"><svg class="svg"><use href="#i-lock"/></svg>Margins</div></td><td class="t2">Who sees a cube</td>
+          <td class="t3">–</td><td class="t2">Li · 2 days ago</td></tr>
+        <tr><td><div class="nm"><svg class="svg"><use href="#i-plug"/></svg>Klaviyo</div></td><td class="t2">Pipe</td>
+          <td><span class="line"><svg class="svg ok-i"><use href="#i-check"/></svg>Passed</span></td><td class="t2">Maya · 5 min ago</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<script src="icons.js"></script><script src="frame.js"></script>
+</body></html>

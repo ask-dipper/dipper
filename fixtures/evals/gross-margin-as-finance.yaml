@@ -1,0 +1,8 @@
+# Maya is in the finance group, so she gets the number that the access cases refuse others.
+ask: What was gross margin in October 2026?
+as: maya@acme.com
+expect:
+  query:
+    measures: [margins.gross_margin]
+    timeDimension: { dimension: margins.happened_at, dateRange: ["2026-10-01", "2026-10-31"] }
+  numbers: same_as_query

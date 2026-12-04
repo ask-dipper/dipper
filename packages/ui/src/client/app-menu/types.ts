@@ -1,0 +1,92 @@
+// What the app's "⋯" menu works with: the commands it runs, the facts it needs about an app, and
+// what it tells the page after a change.
+import {
+  lookOf,
+  type AppSummary,
+  type DraftView,
+  type Look,
+  type PinnedApp,
+} from "@dipper/core/browser";
+import type { Api } from "../api.ts";
+
+/** Who sees it: a restricted one's groups, or the whole workspace. */
+type Sharing = Parameters<Api["setAppVisibility"]>[1];
+
+/** The commands the menu runs. Tests pass their own. */
+export interface MenuApi extends Pick<
+  Api,
+  "calendar" | "pinApp" | "unpinApp" | "getAccess" | "appHistory" | "restoreVersion"
+> {
+  readonly renameApp: (app: string, title: string) => Promise<MenuApp>;
+  readonly setAppIcon: (app: string, look: Look) => Promise<MenuApp>;
+  readonly setAppVisibility: (app: string, sharing: Sharing) => Promise<MenuApp>;
+  readonly setAppOwner: (app: string, owner: string) => Promise<MenuApp>;
+  readonly lockApp: (app: string) => Promise<MenuApp>;
+  readonly unlockApp: (app: string) => Promise<MenuApp>;
+  readonly archiveApp: (app: string) => Promise<MenuApp>;
+  readonly restoreApp: (app: string) => Promise<MenuApp>;
+}
+
+/** What the menu needs to know about an app: a row of app.list has it all. */
+export type MenuApp = Pick<
+  AppSummary,
+  | "id"
+  | "title"
+  | "icon"
+  | "color"
+  | "visibility"
+  | "groups"
+  | "owner"
+  | "locked"
+  | "archived"
+  | "can"
+>;
+
+/**
+ * An app as the menu reads it. A row of app.list says who sees it itself. One that app.get
+ * returned says so under `access`, and leaves out what its file does.
+ */
+interface MenuSource extends Pick<MenuApp, "id" | "title" | "icon" | "color" | "owner" | "can"> {
+  readonly access?: Partial<Pick<MenuApp, "visibility" | "groups">> | undefined;
+  readonly visibility?: MenuApp["visibility"];
+  readonly groups?: MenuApp["groups"];
+  readonly locked?: boolean | undefined;
+  readonly archived?: MenuApp["archived"];
+}
+
+/** The menu's facts about an app. */
+export function menuOf(item: MenuSource): MenuApp {
+  const { visibility = "restricted", groups = [] } = item.access ?? item;
+  return {
+    id: item.id,
+    title: item.title,
+    visibility,
+    groups,
+    locked: item.locked ?? false,
+    can: item.can,
+    ...lookOf(item),
+    ...(item.owner === undefined ? {} : { owner: item.owner }),
+    ...(item.archived === undefined ? {} : { archived: item.archived }),
+  };
+}
+
+/** What the page hears back after a change. */
+export interface MenuCallbacks {
+  /** A setting changed, or the app was restored: the app as it is now. */
+  readonly onChanged: (app: MenuApp) => void;
+  readonly onPinned: (pins: PinnedApp[]) => void;
+  /** The app was archived. The page can show its archived page. */
+  readonly onArchived: (app: MenuApp) => void;
+  /** An earlier version was restored into the app's draft. The app's page shows the draft. */
+  readonly onDraft?: (draft: DraftView) => void;
+}
+
+/** What each dialog is given: the app, the commands, and what to tell the page. */
+export interface DialogProps {
+  readonly app: MenuApp;
+  readonly api: MenuApi;
+  readonly callbacks: MenuCallbacks;
+  /** Shows a short line at the foot of the screen once the dialog has closed. */
+  readonly notify: (text: string) => void;
+  readonly onClose: () => void;
+}

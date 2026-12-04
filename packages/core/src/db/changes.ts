@@ -1,0 +1,162 @@
+// Every change to the shape of Dipper's tables in the stack's Postgres, in order. Change n is the
+// nth entry, and the web server applies the ones a database lacks as it starts (tables.ts).
+//
+// Never edit a change once it has shipped: a database that already has it won't run it again. To
+// add, rename, or retype a table, column, or index, add a change at the end.
+
+/** Change 1: the tables as they were when changes were first numbered. */
+const TABLES = [
+  // What ran and who ran it, with no column for arguments, results, or text. The partial index
+  // finds the apps a person opened, by the command that opens one.
+  `CREATE TABLE IF NOT EXISTS usage_event (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL,
+    command text NOT NULL,
+    person text NOT NULL,
+    surface text NOT NULL,
+    app text,
+    ms integer NOT NULL,
+    ok boolean NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS usage_event_at ON usage_event (at)`,
+  `CREATE INDEX IF NOT EXISTS usage_event_opens ON usage_event (person, at)
+    WHERE command = 'app.get' AND ok`,
+  // The daily totals name nobody, and their app is '' for calls that touched none.
+  `CREATE TABLE IF NOT EXISTS usage_daily (
+    day date NOT NULL,
+    command text NOT NULL,
+    surface text NOT NULL,
+    app text NOT NULL DEFAULT '',
+    calls integer NOT NULL,
+    failures integer NOT NULL,
+    people integer NOT NULL,
+    PRIMARY KEY (day, command, surface, app)
+  )`,
+  // Each agent run's AI model use and cost, with no column for what was said.
+  `CREATE TABLE IF NOT EXISTS usage_ledger (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL,
+    month text NOT NULL,
+    person text NOT NULL,
+    surface text NOT NULL,
+    conversation text NOT NULL,
+    model text NOT NULL,
+    input_tokens bigint NOT NULL,
+    output_tokens bigint NOT NULL,
+    cache_read_tokens bigint NOT NULL,
+    cache_write_tokens bigint NOT NULL,
+    cost_usd double precision NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS usage_ledger_month ON usage_ledger (month)`,
+  `CREATE INDEX IF NOT EXISTS usage_ledger_conversation ON usage_ledger (conversation)`,
+  // Each person's pinned apps and hubs.
+  `CREATE TABLE IF NOT EXISTS app_pin (
+    person text NOT NULL,
+    app text NOT NULL,
+    pinned_at timestamptz NOT NULL,
+    PRIMARY KEY (person, app)
+  )`,
+  // A rating and the person's comment on it, naming the conversation without its words.
+  `CREATE TABLE IF NOT EXISTS chat_feedback (
+    person text NOT NULL,
+    conversation text NOT NULL,
+    answer integer NOT NULL,
+    rating text NOT NULL,
+    comment text,
+    at timestamptz NOT NULL,
+    PRIMARY KEY (person, conversation, answer)
+  )`,
+  // What the agent said the Cube model lacks, in the agent's words, not the person's.
+  `CREATE TABLE IF NOT EXISTS chat_gap (
+    conversation text NOT NULL,
+    call text NOT NULL,
+    person text NOT NULL,
+    missing text NOT NULL,
+    at timestamptz NOT NULL,
+    PRIMARY KEY (conversation, call)
+  )`,
+  // The metrics each person chose for their Home, one row a person.
+  `CREATE TABLE IF NOT EXISTS home_metric (
+    person text PRIMARY KEY,
+    metrics text[] NOT NULL,
+    chosen_at timestamptz NOT NULL
+  )`,
+  // The weeks or months each person chose for their Home's tiles.
+  `CREATE TABLE IF NOT EXISTS home_range (
+    person text PRIMARY KEY,
+    unit text NOT NULL,
+    count integer NOT NULL,
+    current boolean NOT NULL,
+    chosen_at timestamptz NOT NULL
+  )`,
+  // Alerts (concept/alerts.md). Their query and options are JSON, read back through the alert's
+  // schema. Removing an alert removes its runs.
+  `CREATE TABLE IF NOT EXISTS alert (
+    id text PRIMARY KEY,
+    owner text NOT NULL,
+    name text NOT NULL,
+    note text,
+    query jsonb NOT NULL,
+    check_sql text NOT NULL,
+    schedule text NOT NULL,
+    channel text NOT NULL,
+    options jsonb NOT NULL,
+    app text,
+    state text NOT NULL,
+    paused_reason text,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS alert_owner ON alert (owner)`,
+  `CREATE TABLE IF NOT EXISTS alert_run (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    alert text NOT NULL REFERENCES alert (id) ON DELETE CASCADE,
+    at timestamptz NOT NULL,
+    outcome text NOT NULL,
+    check_row jsonb,
+    error text,
+    sent boolean NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS alert_run_alert ON alert_run (alert, at)`,
+];
+
+/** The changes, in order. Each keeps IF NOT EXISTS where a database made before numbering has it. */
+export const CHANGES: readonly (readonly string[])[] = [
+  TABLES,
+  // How far an alert run's data went.
+  ["ALTER TABLE alert_run ADD COLUMN IF NOT EXISTS as_of text"],
+  // Routines and their runs (concept/routines.md).
+  [
+    `CREATE TABLE IF NOT EXISTS routine (
+      id text PRIMARY KEY,
+      owner text NOT NULL,
+      name text NOT NULL,
+      kind text NOT NULL,
+      schedule text,
+      run_at timestamptz,
+      prompt text,
+      skill text,
+      skill_inputs jsonb NOT NULL DEFAULT '{}'::jsonb,
+      delivery text NOT NULL,
+      conversation text,
+      grants jsonb NOT NULL DEFAULT '[]'::jsonb,
+      state text NOT NULL,
+      paused_reason text,
+      created_at timestamptz NOT NULL,
+      updated_at timestamptz NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS routine_owner ON routine (owner)`,
+    `CREATE INDEX IF NOT EXISTS routine_conversation ON routine (conversation) WHERE conversation IS NOT NULL`,
+    `CREATE TABLE IF NOT EXISTS routine_run (
+      id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      routine text NOT NULL REFERENCES routine (id) ON DELETE CASCADE,
+      at timestamptz NOT NULL,
+      outcome text NOT NULL,
+      summary text,
+      error text,
+      conversation text,
+      cost_usd double precision
+    )`,
+    `CREATE INDEX IF NOT EXISTS routine_run_routine ON routine_run (routine, at)`,
+  ],
+];

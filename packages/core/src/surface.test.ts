@@ -1,0 +1,209 @@
+// The rules that differ by surface, which run inside the command layer so no adapter has to repeat
+// them (concept/commands.md).
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { beforeAll, describe, expect, it } from "vitest";
+import { findPerson } from "./access/access.ts";
+import { readAccessFile } from "./access/file.ts";
+import type { Context, Surface } from "./command.ts";
+import { downloadDataset, runCommand } from "./registry.ts";
+import type { TokenStore } from "./access/tokens.ts";
+import { clientRepo, contextIn, fixtureRepo, LOCKED, SALES } from "./commands/client-repo.ts";
+
+let repoDir: string;
+let access: string;
+
+beforeAll(async () => {
+  repoDir = await fixtureRepo({ contactDetails: true });
+  access = await readAccessFile(repoDir);
+});
+
+/** A store that makes one fixed token and lists none. */
+const store: TokenStore = {
+  create: async (owner, name) =>
+    Promise.resolve({
+      id: "t1",
+      name,
+      start: "dipper_abcde",
+      owner,
+      createdAt: "2026-11-18T12:00:00.000Z",
+      expiresAt: "2026-11-25T12:00:00.000Z",
+      lastUsedAt: null,
+      token: "dipper_secret",
+    }),
+  list: async () => Promise.resolve([]),
+  revoke: async () => Promise.resolve(false),
+  revokeAll: async () => Promise.resolve(0),
+};
+
+function contextAs(email: string, surface: Surface): Context {
+  return {
+    person: findPerson(access, email),
+    cube: { apiUrl: "http://localhost:1", secret: "test" },
+    timezone: "America/New_York",
+    weekStart: "monday",
+    repoDir,
+    now: () => new Date("2026-11-18T12:00:00Z"),
+    surface,
+    tokens: store,
+  };
+}
+
+const CLI: Surface = { name: "cli" };
+const MCP: Surface = { name: "mcp" };
+const SESSION: Surface = { name: "web", via: "session" };
+const PICKER: Surface = { name: "web", via: "picker" };
+const TOKEN: Surface = { name: "web", via: "token" };
+const CHAT: Surface = { name: "chat" };
+
+const forbidden = (message: string) => ({ ok: false, error: { code: "forbidden", message } });
+const unknown = (message: string) => ({ ok: false, error: { code: "unknown_command", message } });
+
+const NOT_SIGNED_IN = "Only someone signed in to Dipper's web app can see or change tokens.";
+const SIGN_IN = "Sign in to Dipper to change anything.";
+/** No command in these tests reaches Cube. */
+const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
+
+describe("on the web", () => {
+  it("runs a write command for someone signed in or picked, never for a personal token", async () => {
+    const input = { app: "sales", title: "Sales by week" };
+    const asLi = async (surface: Surface) =>
+      runCommand("app.set", input, {
+        ...contextIn(await clientRepo(false), "li@acme.com", CUBE),
+        surface,
+      });
+    await expect(asLi(TOKEN)).resolves.toEqual(forbidden(SIGN_IN));
+    for (const surface of [SESSION, PICKER]) {
+      await expect(asLi(surface)).resolves.toMatchObject({
+        ok: true,
+        result: { title: "Sales by week" },
+      });
+    }
+  });
+
+  it("holds a picked person to their role and to an app's lock", async () => {
+    const input = { app: "sales", title: "Sales by week" };
+    const picked = (repo: string, email: string) => ({
+      ...contextIn(repo, email, CUBE),
+      surface: PICKER,
+    });
+    await expect(
+      runCommand("app.set", input, picked(await clientRepo(false), "sam@acme.com")),
+    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    const locked = await clientRepo(false, SALES.replace("owner:", "locked: true\nowner:"));
+    await expect(runCommand("app.set", input, picked(locked, "omar@acme.com"))).resolves.toEqual(
+      LOCKED,
+    );
+    await expect(
+      runCommand("app.set", input, picked(locked, "li@acme.com")),
+    ).resolves.toMatchObject({ ok: true });
+  });
+
+  it("names a command it doesn't have", async () => {
+    await expect(runCommand("nope", {}, contextAs("sam@acme.com", SESSION))).resolves.toEqual(
+      unknown("The web API has no command named nope."),
+    );
+  });
+});
+
+describe("an external command", () => {
+  const input = { title: "The chart is blank", body: "Weekly sales drew nothing." };
+
+  it("is refused for a personal token, which only reads", async () => {
+    await expect(
+      runCommand("feedback.file", input, contextAs("support@dipper.dev", TOKEN)),
+    ).resolves.toEqual(forbidden(SIGN_IN));
+  });
+});
+
+describe("the token store", () => {
+  it("is reached only by someone signed in to the web app, never through the picker", async () => {
+    const input = { name: "Script", days: 7 };
+    const create = async (surface: Surface) =>
+      runCommand("token.create", input, contextAs("sam@acme.com", surface));
+    await expect(create(PICKER)).resolves.toEqual(forbidden(NOT_SIGNED_IN));
+    await expect(create(TOKEN)).resolves.toEqual(forbidden(SIGN_IN));
+    await expect(create(SESSION)).resolves.toMatchObject({
+      ok: true,
+      result: { owner: "sam@acme.com" },
+    });
+    for (const surface of [CLI, PICKER, TOKEN]) {
+      await expect(
+        runCommand("token.list", {}, contextAs("sam@acme.com", surface)),
+      ).resolves.toEqual(forbidden(NOT_SIGNED_IN));
+    }
+    await expect(runCommand("token.list", {}, contextAs("sam@acme.com", SESSION))).resolves.toEqual(
+      { ok: true, result: [] },
+    );
+  });
+});
+
+describe("the external MCP", () => {
+  it("reaches only commands with an MCP adapter", async () => {
+    const sam = contextAs("sam@acme.com", MCP);
+    for (const name of ["nope", "token.create", "token.list", "export.app", "export.dataset"]) {
+      await expect(runCommand(name, {}, sam)).resolves.toEqual(
+        unknown(`The MCP server has no command named ${name}.`),
+      );
+    }
+    await expect(runCommand("calendar.get", {}, sam)).resolves.toMatchObject({ ok: true });
+  });
+
+  it("refuses the streamed dataset download too", async () => {
+    const input = { app: "weekly-sales", dataset: "by_channel" };
+    await expect(downloadDataset(input, contextAs("sam@acme.com", MCP))).resolves.toEqual(
+      unknown("The MCP server has no command named export.dataset."),
+    );
+  });
+});
+
+describe("the CLI and the web", () => {
+  it("send results unmasked, since no model reads them", async () => {
+    for (const surface of [CLI, SESSION, PICKER, TOKEN]) {
+      const reply = await runCommand("app.list", {}, contextAs("sam@acme.com", surface));
+      expect(reply).toMatchObject({ ok: true });
+      const apps = Value.Parse(
+        Type.Array(Type.Record(Type.String(), Type.Unknown())),
+        reply.ok ? reply.result : undefined,
+      );
+      expect(apps.find((app) => app["id"] === "products")).toBeDefined();
+      expect(apps.find((app) => app["id"] === "weekly-sales")).toMatchObject({
+        description: "Ask sam@acme.com or call 555-123-4567.",
+      });
+    }
+  });
+});
+
+describe("the in-app agent", () => {
+  it("leaves out commands with no agent adapter", async () => {
+    const sam = contextAs("sam@acme.com", CHAT);
+    for (const name of [
+      "token.create",
+      "token.list",
+      "export.app",
+      "export.dataset",
+      "access.get",
+    ]) {
+      await expect(runCommand(name, {}, sam)).resolves.toEqual(
+        unknown(`There is no command named ${name}. command.list lists them.`),
+      );
+    }
+    await expect(runCommand("calendar.get", {}, sam)).resolves.toMatchObject({ ok: true });
+  });
+});
+
+describe("the CLI", () => {
+  it("names a command it doesn't have and points to its help", async () => {
+    await expect(runCommand("nope", {}, contextAs("sam@acme.com", CLI))).resolves.toEqual(
+      unknown("There is no command named nope. Run dipper --help."),
+    );
+  });
+});
+
+describe("the streamed dataset download", () => {
+  it("runs the command's own checks", async () => {
+    await expect(
+      downloadDataset({ app: "weekly-sales" }, contextAs("sam@acme.com", SESSION)),
+    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  });
+});

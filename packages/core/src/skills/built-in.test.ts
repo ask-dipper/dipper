@@ -1,0 +1,144 @@
+// The built-in skills ship with Dipper and work on any brand's Cube model, so each passes the
+// checks a client skill does and names no cube, metric, or dimension (concept/skills.md). A plugin
+// names those its own reference cubes define, which reference.test.ts checks.
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import Type from "typebox";
+import { describe, expect, it } from "vitest";
+import { parseYaml } from "../parse.ts";
+import { commands } from "../registry.ts";
+import { BUILT_IN_NAMES, builtInSkills } from "./built-in.ts";
+import { checkSkill, type Skill } from "./file.ts";
+import { referenceOf } from "./reference.ts";
+
+const ACME_CUBES = fileURLToPath(
+  new URL("../../../../fixtures/client/model/cubes", import.meta.url),
+);
+
+const Members = Type.Array(Type.Object({ name: Type.String() }));
+const CubeFile = Type.Object({
+  cubes: Type.Array(
+    Type.Object({
+      name: Type.String(),
+      measures: Type.Optional(Members),
+      dimensions: Type.Optional(Members),
+      segments: Type.Optional(Members),
+    }),
+  ),
+});
+
+/** A model's names: each cube, and each member as cube.member. */
+interface Model {
+  readonly cubes: readonly string[];
+  readonly members: readonly string[];
+}
+
+/** Acme's Cube model, as fixtures/client/model names it. */
+async function acmeModel(): Promise<Model> {
+  const files = (await readdir(ACME_CUBES)).filter((file) => file.endsWith(".yml"));
+  const cubes = await Promise.all(
+    files.map(async (file) => {
+      const text = await readFile(join(ACME_CUBES, file), "utf8");
+      return parseYaml(CubeFile, text, file).cubes;
+    }),
+  );
+  const flat = cubes.flat();
+  return {
+    cubes: flat.map(({ name }) => name),
+    members: flat.flatMap(({ name, measures = [], dimensions = [], segments = [] }) =>
+      [...measures, ...dimensions, ...segments].map((member) => `${name}.${member.name}`),
+    ),
+  };
+}
+
+/** A made-up beekeeper's model that shares no name with Acme's. */
+const APIARY: Model = {
+  cubes: ["harvests", "hives", "jars"],
+  members: [
+    "harvests.kilograms",
+    "harvests.harvested_on",
+    "hives.colony_count",
+    "hives.apiary",
+    "jars.filled",
+    "jars.flavour",
+  ],
+};
+
+/** The names in the model the text mentions as whole words. */
+function named(text: string, { cubes, members }: Model): string[] {
+  const lower = text.toLowerCase();
+  return [...cubes, ...members].filter((name) =>
+    new RegExp(`(?<![\\w.])${name.replace(".", "\\.")}(?![\\w])`).test(lower),
+  );
+}
+
+/** The built-in skills that bring no reference files, which may name no member of any model. */
+async function methods(): Promise<Skill[]> {
+  const skills = await builtInSkills();
+  const references = await Promise.all(skills.map(async ({ name }) => referenceOf(name)));
+  return skills.filter((_skill, index) => references[index] === undefined);
+}
+
+describe("the built-in skills", () => {
+  it("are the skills Dipper ships", () => {
+    expect(BUILT_IN_NAMES).toEqual([
+      "build-a-cube",
+      "build-a-mart",
+      "build-a-pipeline",
+      "build-app",
+      "dipper-101",
+      "my-data",
+      "set-up-dipper",
+      "shopify-sales",
+      "why-did-this-change",
+    ]);
+  });
+
+  it("mark the skills that build something as opening the chat as a full page", async () => {
+    const full = (await builtInSkills()).filter(({ fullPage }) => fullPage === true);
+    expect(full.map(({ name }) => name)).toEqual([
+      "build-a-cube",
+      "build-a-mart",
+      "build-a-pipeline",
+      "build-app",
+      "set-up-dipper",
+      "shopify-sales",
+    ]);
+  });
+
+  it("pass a client skill's checks with no warnings", async () => {
+    const reports = (await builtInSkills()).map(({ name, text }) => {
+      const { problems, warnings } = checkSkill(name, text);
+      return { name, problems, warnings };
+    });
+    expect(reports).toEqual(BUILT_IN_NAMES.map((name) => ({ name, problems: [], warnings: [] })));
+  });
+
+  it("name no cube, metric, or dimension of Acme's model or a made-up one", async () => {
+    const acme = await acmeModel();
+    expect(named("Query orders.count by orders.order_id.", acme)).toEqual([
+      "orders",
+      "orders.count",
+      "orders.order_id",
+    ]);
+    expect(named(APIARY.members.join(" "), acme)).toEqual([]);
+    const skills = await methods();
+    const found = skills.map(({ name, text }) => ({
+      name,
+      acme: named(text, acme),
+      apiary: named(text, APIARY),
+    }));
+    expect(found).toEqual(skills.map(({ name }) => ({ name, acme: [], apiary: [] })));
+  });
+
+  it("name only Dipper's commands in code, never a member", async () => {
+    const known = new Set(commands.map(({ name }) => name));
+    const skills = await methods();
+    const unknown = skills.map(({ name, instructions }) => {
+      const quoted = [...instructions.matchAll(/`([^`]+)`/g)].map(([, code = ""]) => code);
+      return { name, unknown: quoted.filter((code) => !known.has(code)) };
+    });
+    expect(unknown).toEqual(skills.map(({ name }) => ({ name, unknown: [] })));
+  });
+});

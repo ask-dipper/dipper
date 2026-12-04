@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: fct_paid_ads_daily
+    description: Daily paid ad performance unified across Meta Ads, Google Ads, and TikTok Ads.
+    columns:
+      - name: ad_day_key
+        data_tests: [unique, not_null]
+      - name: report_date
+        data_tests: [not_null]
+      - name: report_day
+        description: The day the platform reports, as a plain day with no time.
+        data_type: date
+      - name: spend
+        description: What the ads cost that day, in dollars.
+      - name: platform
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [Meta, Google, TikTok]
+
+  - name: fct_meta_placements_daily
+    description: Daily Meta Ads placement breakdown joined to campaigns and purchase actions.
+    columns:
+      - name: placement_day_key
+        data_tests: [unique, not_null]
+      - name: report_date
+        data_tests: [not_null]
+
+  - name: fct_google_search_daily
+    description: Daily Google Ads search keyword performance by match type and campaign.
+    columns:
+      - name: keyword_day_key
+        data_tests: [unique, not_null]
+      - name: report_date
+        data_tests: [not_null]

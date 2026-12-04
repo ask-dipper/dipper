@@ -1,0 +1,79 @@
+// Alerts and their runs in the stack's Postgres (tables.ts), written against the one call the
+// stores make of a database.
+import { instant, rowsOf, type Sql } from "../db/sql.ts";
+import { sqlItemStore } from "../schedule/store.ts";
+import { Alert, AlertRun } from "./schema.ts";
+import type { AlertStore, StoredAlert } from "./store.ts";
+
+const LAST_RUN = `(SELECT jsonb_build_object('at', ${instant("r.at")}, 'outcome', r.outcome)
+    FROM alert_run r WHERE r.alert = a.id ORDER BY r.at DESC, r.id DESC LIMIT 1)`;
+
+const COLUMNS = `a.id, a.owner, a.name, a.note, a.query, a.check_sql AS sql, a.schedule, a.channel,
+  a.options, a.app, a.state, a.paused_reason AS "pausedReason",
+  ${instant("a.created_at")} AS "createdAt", ${instant("a.updated_at")} AS "updatedAt",
+  ${LAST_RUN} AS "lastRun"`;
+
+const CREATE = `INSERT INTO alert (id, owner, name, note, query, check_sql, schedule, channel,
+    options, app, state, paused_reason, created_at, updated_at)
+  VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14)`;
+const UPDATE = `UPDATE alert SET owner = $2, name = $3, note = $4, query = $5::jsonb,
+    check_sql = $6, schedule = $7, channel = $8, options = $9::jsonb, app = $10, state = $11,
+    paused_reason = $12, created_at = $13, updated_at = $14
+  WHERE id = $1`;
+const SET_STATE = `UPDATE alert SET state = $2, paused_reason = $3, updated_at = $4
+  WHERE id = $1 AND updated_at = $5::timestamptz RETURNING id`;
+const GET = `SELECT ${COLUMNS} FROM alert a WHERE a.id = $1`;
+const LIST = `SELECT ${COLUMNS} FROM alert a
+  WHERE $1::text IS NULL OR a.owner = $1
+  ORDER BY a.created_at, a.id COLLATE "C"`;
+const REMOVE = `DELETE FROM alert WHERE id = $1`;
+const ADD_RUN = `INSERT INTO alert_run (alert, at, outcome, check_row, error, sent, as_of)
+  SELECT $1, $2, $3, $4::jsonb, $5, $6, $7 WHERE EXISTS (SELECT FROM alert WHERE id = $1)`;
+const RUNS = `SELECT ${instant("at")} AS at, outcome, check_row AS row, as_of AS "asOf", error, sent
+  FROM alert_run WHERE alert = $1 ORDER BY at DESC, id DESC LIMIT $2`;
+
+const FORGET_RUNS = `DELETE FROM alert_run WHERE at < $1::timestamptz`;
+
+function valuesOf(alert: StoredAlert): unknown[] {
+  return [
+    alert.id,
+    alert.owner,
+    alert.name,
+    alert.note,
+    JSON.stringify(alert.query),
+    alert.sql,
+    alert.schedule,
+    alert.channel,
+    JSON.stringify(alert.options),
+    alert.app,
+    alert.state,
+    alert.pausedReason,
+    alert.createdAt,
+    alert.updatedAt,
+  ];
+}
+
+/** Alerts in Postgres. */
+export function sqlAlerts(sql: Sql): AlertStore {
+  const crud = sqlItemStore(sql, {
+    schema: Alert,
+    paramsOf: valuesOf,
+    queries: {
+      create: CREATE,
+      get: GET,
+      update: UPDATE,
+      setState: SET_STATE,
+      remove: REMOVE,
+      forgetRuns: FORGET_RUNS,
+    },
+  });
+  return {
+    ...crud,
+    list: async (owner) => rowsOf(Alert, (await sql.query(LIST, [owner ?? null])).rows),
+    addRun: async (id, { at, outcome, row, asOf, error, sent }) => {
+      const json = row === null ? null : JSON.stringify(row);
+      await sql.query(ADD_RUN, [id, at, outcome, json, error, sent, asOf]);
+    },
+    runs: async (id, limit) => rowsOf(AlertRun, (await sql.query(RUNS, [id, limit])).rows),
+  };
+}

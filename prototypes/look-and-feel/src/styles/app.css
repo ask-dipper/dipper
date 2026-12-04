@@ -1,0 +1,223 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "./tokens.css";
+
+/* Streamdown ships Tailwind classes in its build; scan them too. */
+@source "../../node_modules/streamdown/dist/*.js";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind names for the tokens. Use these utilities; never a raw hex in a component. */
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-page: var(--background);
+  --color-hover: var(--surface-hover);
+  --color-selected: var(--surface-selected);
+  --color-sunken: var(--surface-sunken);
+  --color-fg: var(--foreground);
+  --color-fg-2: var(--foreground-2);
+  --color-fg-3: var(--foreground-3);
+  --color-line-faint: var(--border-faint);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-tint: var(--brand-tint);
+
+  --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-neutral-change: var(--neutral-change);
+  --color-neutral-change-bg: var(--neutral-change-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
+  --color-series-7: var(--series-7);
+  --color-series-8: var(--series-8);
+  --color-series-other: var(--series-other);
+  --color-series-prior: var(--series-prior);
+
+  --radius-card: var(--radius-card);
+  --radius-control: var(--radius-control);
+  --radius-chip: var(--radius-chip);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-panel: var(--shadow-panel);
+
+  /* Bklit hover chrome: tooltip panels, axis labels, and the date ticker. */
+  --color-chart-label: var(--chart-label);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-chart-tooltip-border: var(--chart-tooltip-border);
+  --color-chart-ticker: var(--chart-ticker-background);
+  --color-chart-ticker-foreground: var(--chart-ticker-foreground);
+  --radius-chart-ticker: var(--radius-chip);
+  --shadow-chart-tooltip: var(--shadow-pop);
+  --text-chart-body: 13px;
+  --text-chart-body--line-height: 1.4;
+  --text-chart-caption: 12px;
+  --text-chart-caption--line-height: 1.35;
+  --font-weight-chart-strong: 600;
+}
+
+/* Derived Bklit variables. They point at tokens.css, so a theme change carries through. */
+:root {
+  --chart-tooltip-foreground: var(--foreground);
+  --chart-tooltip-muted: var(--foreground-3);
+  --chart-tooltip-border: var(--border);
+  --chart-ticker-background: var(--foreground);
+  --chart-ticker-foreground: var(--card);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html,
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Numbers line up in tiles, tables, and axes. */
+  .tabular-nums,
+  table,
+  svg text {
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The bird's dip: tips forward to drink, holds, and comes back up. */
+@keyframes bird-dip {
+  0%,
+  12% {
+    transform: rotate(0deg);
+  }
+  45%,
+  62% {
+    transform: rotate(55deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+.bird-dip {
+  animation: bird-dip 1.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.bird-drink {
+  transform: rotate(50deg);
+}
+/*
+ * A ripple where the beak touches down, so the dip reads as dipping into something.
+ * Same 1.8s cycle as the dip; it starts at 45%, when the beak tip reaches (71, 91).
+ */
+@keyframes bird-ripple {
+  0%,
+  44% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  47% {
+    opacity: 1;
+    transform: scale(0.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.bird-ripple {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 71px 94px;
+  animation: bird-ripple 1.8s ease-out infinite;
+}
+
+/* Working text: a soft highlight sweeps across it, the common "still working" signal. */
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+.shimmer {
+  background: linear-gradient(
+      90deg,
+      var(--color-fg-3) 35%,
+      var(--color-fg) 50%,
+      var(--color-fg-3) 65%
+    )
+    0 0 / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bird-dip {
+    animation: none;
+    transform: rotate(30deg);
+  }
+  .bird-ripple {
+    display: none;
+  }
+  .shimmer {
+    animation: none;
+    background: none;
+    color: var(--color-fg-2);
+  }
+}

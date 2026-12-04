@@ -1,0 +1,3 @@
+# The made-up client's theme (concept/themes.md). It sets only the chart palette for now: a named
+# palette such as dipper, or 8 custom colors in hex or oklch(L C H).
+palette: dipper

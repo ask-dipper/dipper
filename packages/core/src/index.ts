@@ -1,0 +1,158 @@
+import corePackage from "../package.json" with { type: "json" };
+
+/** Dipper's version. Client repos pin it as `core` in `dipper.config.yaml`. */
+export const version: string = corePackage.version;
+
+export {
+  failure,
+  mayRun,
+  type Command,
+  type Context,
+  type Envelope,
+  type Surface,
+} from "./command.ts";
+export { listPeople, parseAccess, type Access, type Person, type Role } from "./access/access.ts";
+export type { Session } from "./access/result.ts";
+export { builds } from "./guide/pages.ts";
+export { readAccessFile } from "./access/file.ts";
+export { calendarCubeText } from "./cubes/calendar-file.ts";
+export { coverageCubeText } from "./cubes/coverage-file.ts";
+export {
+  pickerIsOn,
+  readConfig,
+  readTestStack,
+  serverAddresses,
+  type AuthConfig,
+  type Config,
+} from "./config.ts";
+export { contextFor, pagesUrlOf, readClientConfig } from "./context.ts";
+export { ownerContext } from "./schedule/owner.ts";
+export {
+  formatQuietRoutineDivider,
+  formatRoutineDivider,
+  formatScheduledTime,
+} from "./schedule/words.ts";
+export {
+  BUSY_SKIP_ERROR,
+  WAITING_FOLLOWED_ERROR,
+  WAITING_QUESTION_ERROR,
+} from "./routines/decide.ts";
+export { runDueRoutines } from "./routines/scheduler.ts";
+export { memoryRoutines, type RoutineStore } from "./routines/store.ts";
+export type { Routine, RoutineGrant } from "./routines/schema.ts";
+export {
+  addRoutineGrant,
+  grantMatches,
+  grantTargetOf,
+  type RoutineGrantTarget,
+} from "./routines/grants.ts";
+export type {
+  PreviousRoutineRun,
+  RoutineRunner,
+  RoutineRunOptions,
+  RoutineRunResult,
+  StartedRoutineRun,
+} from "./routines/runner.ts";
+export { duckdbMirror } from "./usage/home-mirror.ts";
+export { refreshHomeMirror, refreshIsDue } from "./home/mirror/refresh.ts";
+export type { HomeMirror } from "./home/mirror/store.ts";
+export { runDueAlerts, type AlertMessage } from "./alerts/scheduler.ts";
+export { writeMessage } from "./alerts/message.ts";
+export { DRAFT_KINDS, KINDS } from "./commands/draft.ts";
+export { asksFirst } from "./asks.ts";
+export { draftPublishApproval, removeSummary, unreadPublish } from "./commands/approvals.ts";
+export { CommandError } from "./errors.ts";
+export { JoinInput } from "./commands/cube-joins.ts";
+export {
+  COMMAND_GROUPS,
+  commandGroup,
+  commandSummary,
+  describeCommand,
+  type CliTaskId,
+} from "./commands/catalog.ts";
+export { draft2020 } from "./commands/json-schema.ts";
+export { capturePage, type Capture } from "./apps/render.ts";
+export { findApp } from "./apps/files.ts";
+export {
+  commands,
+  commandsFor,
+  commandsOn,
+  downloadDataset,
+  listCommands,
+  listGroups,
+  runCommand,
+} from "./registry.ts";
+export {
+  followedNow,
+  notFoundNow,
+  startedRuns,
+  type Followed,
+  type FollowedNow,
+} from "./loads/followed.ts";
+export type { Invite, Invites } from "./access/invites.ts";
+export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
+export type { Skill } from "./skills/file.ts";
+export { skillsFor } from "./skills/repo.ts";
+export { skillAnswers } from "./skills/summary.ts";
+export { validateRepo } from "./repo/validate.ts";
+export type { WebReader } from "./web/reader.ts";
+export type { IssueFiler } from "./feedback/issue-filer.ts";
+export { proxyWebReader } from "./web/proxy-reader.ts";
+export type { Sandbox } from "./sandbox/sandbox.ts";
+export { cadenceInWords } from "./loads/cadence.ts";
+export { KeyForm, type KeyField, type KeyStatus } from "./sources/schemas.ts";
+export type { SourceSetup } from "./sources/library.ts";
+export { MetricPreviewResult } from "./metrics/preview-result.ts";
+export { CubePreviewResult } from "./cubes/preview-result.ts";
+export { DraftPreview } from "./metrics/segment-preview-result.ts";
+export { reviewSince, reviewText } from "./feedback/review.ts";
+export type { Stores, OpenStores } from "./db/stores.ts";
+export { memoryStores, postgresStores } from "./db/stores.ts";
+export { readBrandContext } from "./repo/brand-context.ts";
+// For other packages' tests: a copy of fixtures/client, a fake Cube on this machine, and a fake
+// code run. They
+// import nothing from Vitest.
+export { fixtureRepo } from "./commands/client-repo.ts";
+export { startFakeCube } from "./cube/fake.ts";
+export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
+export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
+export { firstSentence } from "./commands/describe-input.ts";
+export { folderFiles, type AttachedFiles } from "./chat/attached-files.ts";
+export { csvRow, parseCsv, SEED_FILE_CAP } from "./dbt/seed-csv.ts";
+export {
+  MENTION_PAGES,
+  MENTION_TAGS,
+  mentionsIn,
+  withoutTags,
+  type Mention,
+  type MentionKind,
+} from "./chat/mentions.ts";
+export { Day, todayIn } from "./dates/calendar.ts";
+export type { Caps } from "./command.ts";
+export { alertsCrossed, ceilingCheck, ceilingMessage, type CapAlert } from "./usage/caps.ts";
+export {
+  monthIn,
+  monthSpend,
+  personKey,
+  type LedgerRun,
+  type LedgerTotals,
+  type UsageLedger,
+} from "./usage/ledger.ts";
+export { memoryLedger } from "./usage/memory.ts";
+export { ACCENTS, AccentSet, ModeSet, pathOf, ViewOpened, ViewSet } from "./web/view.ts";
+export { contrastRatio } from "./theme/color.ts";
+export { Rating, memoryFeedback, type FeedbackStore } from "./feedback/feedback.ts";
+
+export { AnalysisResult } from "./stats/schema.ts";
+export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
+export { Screenshot } from "./apps/result.ts";
+export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
+export { KIND_HINTS } from "./apps/kinds/index.ts";
+export { PLAIN_WORDS, plainWordLines } from "./chat/plain-words.ts";
+export { DEFAULT_HOME_DAYS } from "./home/range.ts";
+export { listed } from "./listed.ts";
+export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
+export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";
+export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
+export { COLORS, ICONS } from "./apps/look.ts";
+export { parseYaml } from "./parse.ts";

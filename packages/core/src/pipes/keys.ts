@@ -1,0 +1,104 @@
+// A custom pipe's key (concept/connectors.md#the-key): entered in the same form as a preset's, with
+// a field for each setting the draft's sign-in names, and bound to the draft's hosts. Its file is
+// <pipe>.json in Pipelines' settings folder, beside the presets' own.
+import { Value } from "typebox/value";
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { keyStatus } from "../sources/keys.ts";
+import type { Preset } from "../sources/library.ts";
+import type { KeyField } from "../sources/schemas.ts";
+import { sourcesOf } from "../sources/setup.ts";
+import { PipeName, type PipeDraft } from "./draft.ts";
+
+/** The pipe's settings file. */
+const pipeSettingsFile = (pipe: string): string => `${pipe}.json`;
+
+/** A pipe's key as a preset's: no schedule and no loads, with its draft's form when it has one. */
+function pipePreset(pipe: string, form?: Preset["form"]): Preset {
+  return {
+    source: pipe,
+    file: pipeSettingsFile(pipe),
+    cadences: [],
+    settings: [],
+    schedule: [],
+    loads: [],
+    connections: false,
+    ...(form === undefined ? {} : { form }),
+  };
+}
+
+/** A pipe draft's key form: a field for each setting its sign-in names, bound to its hosts. */
+function draftPreset(draft: PipeDraft): Preset {
+  const fields: KeyField[] = draft.keys.map((field) => ({
+    ...field,
+    secret: true,
+    kind: "text",
+    required: true,
+  }));
+  return pipePreset(draft.pipe, { hosts: [...draft.hosts], fields });
+}
+
+/** Refuses a pipe named like a library source, or whose settings file one already reads. */
+export function mustNotShadow(presets: readonly Preset[], pipe: string): void {
+  const file = pipeSettingsFile(pipe);
+  const taken = presets.find((each) => each.source === pipe || each.file === file);
+  if (taken !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `${pipe} is taken by Pipelines' library (${taken.source}, ${taken.file}). Name the pipe something else.`,
+    );
+  }
+}
+
+/**
+ * The library's source by name, or else the draft of the client's own pipe by that name, as a
+ * preset whose form draws its key form.
+ */
+export async function findPresetOrPipe(
+  context: Context,
+  presets: readonly Preset[],
+  source: string,
+): Promise<Preset | undefined> {
+  const preset = presets.find((each) => each.source === source);
+  if (preset !== undefined) {
+    return preset;
+  }
+  const stored = await context.draftStores?.["source.pipe"]?.get(source);
+  return stored?.draft === undefined ? undefined : draftPreset(stored.draft.definition);
+}
+
+/**
+ * The key a client's own pipe left once its draft is gone, such as after source.pipe.remove, as a
+ * preset with no form: enough to delete the key, never to enter one. Undefined when none is set.
+ */
+export async function leftPipeKey(context: Context, source: string): Promise<Preset | undefined> {
+  if (!Value.Check(PipeName, source)) {
+    return undefined;
+  }
+  const { set } = await keyStatus(sourcesOf(context).settingsDir, pipeSettingsFile(source));
+  return set ? pipePreset(source) : undefined;
+}
+
+/**
+ * Refuses a check or a publish until the pipe's key is set for the draft's hosts, so the key never
+ * goes to a host its person didn't confirm. Changing a host means entering the key again.
+ */
+export async function mustHaveKeyFor(context: Context, draft: PipeDraft): Promise<void> {
+  if (draft.keys.length === 0) {
+    return;
+  }
+  const key = await keyStatus(sourcesOf(context).settingsDir, pipeSettingsFile(draft.pipe));
+  if (!key.set) {
+    throw new CommandError(
+      "invalid_input",
+      `${draft.pipe} has no key yet. Show its form with source.key.form; the person enters it there.`,
+    );
+  }
+  const confirmed = [...(key.hosts ?? [])].sort().join(",");
+  if (confirmed !== [...draft.hosts].sort().join(",")) {
+    throw new CommandError(
+      "invalid_input",
+      `${draft.pipe}'s key was entered for other hosts than the draft's. Show its form with source.key.form so the person enters it again for these hosts.`,
+    );
+  }
+}

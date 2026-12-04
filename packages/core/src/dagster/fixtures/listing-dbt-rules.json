@@ -1,0 +1,61 @@
+{
+  "data": {
+    "repositoriesOrError": {
+      "__typename": "RepositoryConnection",
+      "nodes": [
+        {
+          "name": "__repository__",
+          "location": {
+            "name": "transformations"
+          },
+          "partitionSets": [],
+          "pipelines": [
+            {
+              "name": "dbt_rules",
+              "description": "Check a draft of the client's dbt project against the toolkit's model checks alone.",
+              "tags": [
+                {
+                  "key": "analytics/startable",
+                  "value": "true"
+                },
+                {
+                  "key": "dagster/max_retries",
+                  "value": "0"
+                }
+              ],
+              "runs": [],
+              "schedules": [],
+              "solidHandles": [
+                {
+                  "solid": {
+                    "name": "check_dbt_rules",
+                    "definition": {
+                      "configField": {
+                        "configType": {
+                          "fields": [
+                            {
+                              "name": "name",
+                              "description": "Lowercase letters, digits and underscores naming the scratch build, such as orders_draft. A later check with the same name replaces it.",
+                              "isRequired": true,
+                              "configTypeKey": "StringSourceType"
+                            },
+                            {
+                              "name": "ref",
+                              "description": "The branch, tag or commit ID in the client repository that holds the draft.",
+                              "isRequired": true,
+                              "configTypeKey": "StringSourceType"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

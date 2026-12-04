@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="640" viewBox="0 0 1200 640">
+  <!--
+    Round 2 of the mark: medium eye (1b), coral (5a), and the wide, blunt beak (2d)
+    in growing sizes. Same 100 x 100 box: head center 42,50, radius 32.
+  -->
+  <defs>
+    <style>
+      text { font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; fill: #1F2430; }
+      .h { font-size: 22px; font-weight: 700; }
+      .l { font-size: 15px; fill: #5B6170; }
+      .w { font-weight: 700; font-size: 18px; }
+      .i { font-size: 16px; font-style: italic; fill: #5B6170; }
+    </style>
+    <symbol id="d" viewBox="0 0 100 100"><polygon points="56,33 87,50 56,67" fill="#D9574F"/><circle cx="42" cy="50" r="32" fill="#D9574F"/><circle cx="42" cy="50" r="11.5" fill="#fff"/><circle cx="42" cy="50" r="5.2" fill="#16181D"/></symbol>
+    <symbol id="e" viewBox="0 0 100 100"><polygon points="54,28 92,50 54,72" fill="#D9574F"/><circle cx="42" cy="50" r="32" fill="#D9574F"/><circle cx="42" cy="50" r="11.5" fill="#fff"/><circle cx="42" cy="50" r="5.2" fill="#16181D"/></symbol>
+    <symbol id="f" viewBox="0 0 100 100"><polygon points="52,24 96,50 52,76" fill="#D9574F"/><circle cx="42" cy="50" r="32" fill="#D9574F"/><circle cx="42" cy="50" r="11.5" fill="#fff"/><circle cx="42" cy="50" r="5.2" fill="#16181D"/></symbol>
+    <symbol id="g" viewBox="0 0 100 100"><polygon points="50,20 99,50 50,80" fill="#D9574F"/><circle cx="42" cy="50" r="32" fill="#D9574F"/><circle cx="42" cy="50" r="11.5" fill="#fff"/><circle cx="42" cy="50" r="5.2" fill="#16181D"/></symbol>
+  </defs>
+
+  <rect width="1200" height="640" fill="#F6F7F9"/>
+  <text class="h" x="40" y="52">Wide, blunt beak, growing</text>
+
+  <!-- Row 1: large -->
+  <use xlink:href="#d" x="40" y="70" width="180" height="180"/>
+  <use xlink:href="#e" x="330" y="70" width="180" height="180"/>
+  <use xlink:href="#f" x="620" y="70" width="180" height="180"/>
+  <use xlink:href="#g" x="910" y="70" width="180" height="180"/>
+  <text class="l" x="70" y="268">2d  as before</text>
+  <text class="l" x="360" y="268">2e  bigger</text>
+  <text class="l" x="650" y="268">2f  bigger still</text>
+  <text class="l" x="940" y="268">2g  biggest</text>
+
+  <!-- Row 2: real sizes 48 and 32 -->
+  <text class="h" x="40" y="322">At 48 and 32 px</text>
+  <use xlink:href="#d" x="60" y="345" width="48" height="48"/><use xlink:href="#d" x="128" y="353" width="32" height="32"/>
+  <use xlink:href="#e" x="350" y="345" width="48" height="48"/><use xlink:href="#e" x="418" y="353" width="32" height="32"/>
+  <use xlink:href="#f" x="640" y="345" width="48" height="48"/><use xlink:href="#f" x="708" y="353" width="32" height="32"/>
+  <use xlink:href="#g" x="930" y="345" width="48" height="48"/><use xlink:href="#g" x="998" y="353" width="32" height="32"/>
+
+  <!-- Row 3: top bar at 32 px -->
+  <text class="h" x="40" y="442">In the top bar (32 px)</text>
+  <g>
+    <rect x="40" y="460" width="250" height="56" fill="#FFFFFF"/><rect x="40" y="515" width="250" height="1" fill="#E3E6EB"/>
+    <use xlink:href="#d" x="54" y="472" width="32" height="32"/><text class="w" x="96" y="494">Sales ▾ / Daily…</text>
+  </g>
+  <g>
+    <rect x="330" y="460" width="250" height="56" fill="#FFFFFF"/><rect x="330" y="515" width="250" height="1" fill="#E3E6EB"/>
+    <use xlink:href="#e" x="344" y="472" width="32" height="32"/><text class="w" x="386" y="494">Sales ▾ / Daily…</text>
+  </g>
+  <g>
+    <rect x="620" y="460" width="250" height="56" fill="#FFFFFF"/><rect x="620" y="515" width="250" height="1" fill="#E3E6EB"/>
+    <use xlink:href="#f" x="634" y="472" width="32" height="32"/><text class="w" x="676" y="494">Sales ▾ / Daily…</text>
+  </g>
+  <g>
+    <rect x="910" y="460" width="250" height="56" fill="#FFFFFF"/><rect x="910" y="515" width="250" height="1" fill="#E3E6EB"/>
+    <use xlink:href="#g" x="924" y="472" width="32" height="32"/><text class="w" x="966" y="494">Sales ▾ / Daily…</text>
+  </g>
+
+  <!-- Row 4: dipping in the chat at 48 px; turns on the head's center -->
+  <text class="h" x="40" y="566">Dipping in the chat (48 px)</text>
+  <g transform="rotate(50 80.16 604)"><use xlink:href="#d" x="60" y="580" width="48" height="48"/></g><text class="i" x="124" y="610">Checking returns…</text>
+  <g transform="rotate(50 370.16 604)"><use xlink:href="#e" x="350" y="580" width="48" height="48"/></g><text class="i" x="414" y="610">Checking returns…</text>
+  <g transform="rotate(50 660.16 604)"><use xlink:href="#f" x="640" y="580" width="48" height="48"/></g><text class="i" x="704" y="610">Checking returns…</text>
+  <g transform="rotate(50 950.16 604)"><use xlink:href="#g" x="930" y="580" width="48" height="48"/></g><text class="i" x="994" y="610">Checking returns…</text>
+</svg>

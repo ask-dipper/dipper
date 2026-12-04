@@ -1,0 +1,179 @@
+// Settings at laptop size, drawn from made-up Acme people through a fake API (stories/sample.ts).
+import type { NewToken, TokenInfo } from "@dipper/core/browser";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
+import type { Api, Session } from "../../api.ts";
+import { MAYA, PICTURE, sampleApi, sampleSession } from "../../../../stories/sample.ts";
+import { SettingsPage } from "./settings.tsx";
+
+const SCRIPT: TokenInfo = {
+  id: "t1",
+  name: "Nightly export",
+  start: "dipper_abcd",
+  owner: "sam@acme.com",
+  createdAt: "2026-10-02T15:00:00.000Z",
+  expiresAt: "2026-12-31T15:00:00.000Z",
+  lastUsedAt: "2026-11-09T06:00:00.000Z",
+};
+
+const TOKENS: TokenInfo[] = [
+  SCRIPT,
+  {
+    ...SCRIPT,
+    id: "t2",
+    name: "Claude Code on my laptop",
+    start: "dipper_k3Zq",
+    expiresAt: "2026-11-17T15:00:00.000Z",
+    lastUsedAt: null,
+  },
+];
+
+const MADE: NewToken = {
+  ...SCRIPT,
+  id: "t3",
+  name: "Claude Desktop",
+  start: "dipper_Wx9P",
+  token: "dipper_Wx9PmadeUpTokenForStoriesOnly7d1f",
+};
+
+/** An Api whose session is this one, and whose tokens are these. */
+function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Api> = {}): Api {
+  return sampleApi({
+    session: async () => Promise.resolve(session),
+    updateName: async () => Promise.resolve(),
+    listTokens: async (everyone) =>
+      Promise.resolve(
+        everyone ? [...tokens, { ...SCRIPT, id: "t9", owner: "maya@acme.com" }] : tokens,
+      ),
+    createToken: async () => Promise.resolve(MADE),
+    revokeToken: async () => Promise.resolve(),
+    usageStatus: async () =>
+      Promise.resolve({
+        month: "2026-11",
+        spentUsd: 62.5,
+        fairUseUsd: 50,
+        ceilingUsd: 150,
+        percentOfCeiling: 41.7,
+        overageUsd: 12.5,
+        people: [
+          { person: "sam@acme.com", costUsd: 40.25, runs: 31 },
+          { person: "maya@acme.com", costUsd: 22.25, runs: 12 },
+        ],
+      }),
+    ...more,
+  });
+}
+
+const EDITOR = sampleSession({
+  role: "editor",
+  groups: ["everyone", "marketing", "finance"],
+  image: PICTURE,
+});
+
+const meta = {
+  title: "Pages/Settings",
+  component: SettingsPage,
+  parameters: { layout: "fullscreen" },
+  args: { section: "profile", session: EDITOR, api: apiFor(EDITOR) },
+} satisfies Meta<typeof SettingsPage>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** An editor who signed in with Google, in two groups, with the admin who can change them. */
+export const Profile: Story = {};
+
+/** An admin, who also gets Workspace's All tokens, and has no picture, so shows initials. */
+export const ProfileAdmin: Story = {
+  args: { session: MAYA, api: apiFor({ ...MAYA, admins: ["maya@acme.com", "li@acme.com"] }) },
+};
+
+/** Viewing as Sam with the local picker: no sign-in, so no name to change and no Tokens. */
+export const ProfilePicked: Story = {
+  args: (() => {
+    const session = sampleSession(
+      {
+        signedIn: false,
+        picked: true,
+        people: [
+          { email: "maya@acme.com", role: "editor", admin: true },
+          { email: "sam@acme.com", role: "viewer", admin: false },
+        ],
+      },
+      null,
+    );
+    return { session, api: apiFor(session) };
+  })(),
+};
+
+/** A long name and email, and many admins. */
+export const ProfileLong: Story = {
+  args: (() => {
+    const session = sampleSession({
+      current: "alexandra.konstantinopoulou-whitfield@acme-international-holdings.com",
+      name: "Alexandra Konstantinopoulou-Whitfield de la Fuente y Montenegro",
+      groups: ["everyone", "marketing", "finance", "pii", "lake", "wholesale", "retail-ops"],
+      admins: ["maya@acme.com", "li@acme.com", "jordan@acme.com", "priya@acme.com"],
+    });
+    return { session, api: apiFor(session) };
+  })(),
+};
+
+/** Editing the name. */
+export const ProfileEditingName: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Edit name" }));
+  },
+};
+
+export const Appearance: Story = { args: { section: "appearance" } };
+
+export const TokensNone: Story = {
+  args: { section: "tokens", api: apiFor(EDITOR, []) },
+};
+
+export const Tokens: Story = { args: { section: "tokens" } };
+
+/** Right after making a token, which shows once. */
+export const TokensJustMade: Story = {
+  args: { section: "tokens" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText("Name"), "Claude Desktop");
+    await userEvent.click(canvas.getByRole("button", { name: "Make token" }));
+    await canvas.findByRole("region", { name: "Your new token" });
+  },
+};
+
+/** Every person's tokens, for an admin. */
+export const AllTokens: Story = {
+  args: { section: "all-tokens", session: MAYA, api: apiFor(MAYA) },
+};
+
+/** The month's AI spend for an admin, past fair use, with each person's share. */
+export const Usage: Story = {
+  args: { section: "usage", session: MAYA, api: apiFor(MAYA) },
+};
+
+/** A client whose config sets no caps, early in a month nobody has asked the agent anything. */
+export const UsageNoCaps: Story = {
+  args: {
+    section: "usage",
+    session: MAYA,
+    api: apiFor(MAYA, TOKENS, {
+      usageStatus: async () =>
+        Promise.resolve({
+          month: "2026-12",
+          spentUsd: 0,
+          fairUseUsd: null,
+          ceilingUsd: null,
+          percentOfCeiling: null,
+          overageUsd: 0,
+          people: [],
+        }),
+    }),
+  },
+};
+
+/** An address under /settings that isn't a page. */
+export const NotHere: Story = { args: { section: "billing" } };

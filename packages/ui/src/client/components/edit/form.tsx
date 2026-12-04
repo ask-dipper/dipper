@@ -1,0 +1,87 @@
+// What the Edit menu holds for a component (concept/apps.md#hand-edits): its title, and whatever
+// else its kind takes by hand. Each change is the component.update op the agent sends.
+import { placeholder, scatter, type Component } from "@dipper/core/browser";
+import type { ReactNode } from "react";
+import { loadedValue, useDataset } from "../dataset.ts";
+import type { SendOp } from "../../layout/edit/context.ts";
+import { useAhead } from "./ahead.ts";
+import { AxisScales } from "./axis-scales.tsx";
+import { shownFields } from "./fields.ts";
+import { FieldList, fieldsTitle } from "./field-list.tsx";
+import { KpiFormat } from "./formats.tsx";
+import { NoteText } from "./note-text.tsx";
+import { ReferenceLinesPart, takesLines } from "./reference-lines.tsx";
+import { SeriesStyles, takesStyles } from "./series-styles.tsx";
+import { MENU_BOX, OwnTitle } from "./title-box.tsx";
+
+/** A part of the menu, such as the title, under a small heading. */
+function MenuSection({ title, children }: { title: string; children: ReactNode }): ReactNode {
+  return (
+    <section
+      aria-label={title}
+      className="flex flex-col gap-2 border-t border-line-faint pt-3 first:border-t-0 first:pt-0"
+    >
+      <h3 className="text-xs font-semibold tracking-wide text-fg-2 uppercase">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+interface FormProps {
+  readonly component: Component;
+  /** The title the card shows, its own or the one it takes from its measures. */
+  readonly shown: string;
+  readonly edit: SendOp;
+}
+
+export function ComponentForm(props: FormProps): ReactNode {
+  const { component, edit } = useAhead(props.component, props.edit);
+  const { shown } = props;
+  const { id } = component;
+  const dataset = "dataset" in component ? component.dataset : "";
+  const result = loadedValue(useDataset(dataset));
+  const fields = shownFields(component, result);
+  return (
+    <div className="flex flex-col gap-4">
+      <MenuSection title="Title">
+        <OwnTitle
+          id={id}
+          title={component.title}
+          without={shown}
+          className={MENU_BOX}
+          edit={edit}
+        />
+      </MenuSection>
+      {component.type === "markdown" ? (
+        <MenuSection title="Text">
+          <NoteText id={id} text={component.text} edit={edit} />
+        </MenuSection>
+      ) : null}
+      {component.type === "kpi" && !placeholder.is(component) ? (
+        <MenuSection title="Format">
+          <KpiFormat component={component} result={result} edit={edit} />
+        </MenuSection>
+      ) : null}
+      {fields.length === 0 ? null : (
+        <MenuSection title={fieldsTitle(component)}>
+          <FieldList component={component} fields={fields} result={result} edit={edit} />
+        </MenuSection>
+      )}
+      {scatter.is(component) ? (
+        <MenuSection title="Axis scales">
+          <AxisScales component={component} edit={edit} />
+        </MenuSection>
+      ) : null}
+      {takesStyles(component) ? (
+        <MenuSection title="Series">
+          <SeriesStyles component={component} result={result} edit={edit} />
+        </MenuSection>
+      ) : null}
+      {takesLines(component) ? (
+        <MenuSection title="Reference lines">
+          <ReferenceLinesPart component={component} fields={fields} result={result} edit={edit} />
+        </MenuSection>
+      ) : null}
+    </div>
+  );
+}

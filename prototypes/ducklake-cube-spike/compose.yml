@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: lake
+      POSTGRES_PASSWORD: lake
+      POSTGRES_DB: lake
+    ports: ["5433:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lake"]
+      interval: 1s
+      retries: 30
+
+  # Local S3-compatible server, standing in for Hetzner Object Storage.
+  s3:
+    image: versity/versitygw:v1.10.0
+    command: ["--access", "spike", "--secret", "spikesecret", "posix", "/tmp"]
+    ports: ["7070:7070"]
+
+  cube:
+    image: cubejs/cube:v1.8.19
+    ports: ["4000:4000"]
+    environment:
+      CUBEJS_DEV_MODE: "true"
+      CUBEJS_DB_TYPE: duckdb
+      CUBEJS_API_SECRET: spike-secret
+      LAKE_DATA_PATH: ${LAKE_DATA_PATH}
+      CUBEJS_DB_DUCKDB_EXTENSIONS: ducklake,postgres,httpfs
+    volumes:
+      - ./cube:/cube/conf
+      # Same absolute path inside and outside the container, so file paths
+      # recorded in the catalog resolve for every process.
+      - ${LOCAL_LAKE_PATH}:${LOCAL_LAKE_PATH}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      s3:
+        condition: service_started

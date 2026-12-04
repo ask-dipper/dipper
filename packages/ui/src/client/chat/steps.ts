@@ -1,0 +1,252 @@
+// What the agent's steps read as in the chat: plain words for each command it ran, since a
+// command's name means nothing to most people. A command with no words here shows by its name,
+// so nothing the agent did is hidden.
+/** What a line needs of a step: the command it ran, and whether it worked. */
+interface Ran {
+  readonly tool: string;
+  readonly ok: boolean | undefined;
+}
+
+/** What a command did, and what it is doing while it runs. */
+type Words = readonly [done: string, doing: string];
+
+const DRAFT: Words = ["Changed an app's draft", "Changing an app's draft"];
+const READ_APP: Words = ["Read an app", "Reading an app"];
+const COMMANDS: Words = ["Checked which commands it can use", "Checking which commands it can use"];
+
+const WORDS: Readonly<Record<string, Words>> = {
+  discover: ["Looked for matching metrics and apps", "Looking for matching metrics and apps"],
+  "query.run": ["Queried the data", "Querying the data"],
+  "answer.show": ["Showed the answer", "Showing the answer"],
+  "answer.chart": ["Charted the result", "Charting the result"],
+  "answer.from_app": ["Showed the answer from an app", "Showing the answer from an app"],
+  "dataset.run": ["Read an app's data", "Reading an app's data"],
+  "input.options": ["Read a filter's choices", "Reading a filter's choices"],
+  "stats.trend": ["Checked for a trend", "Checking for a trend"],
+  "code.run": ["Ran a script", "Running a script"],
+  "stats.anomaly": ["Looked for unusual periods", "Looking for unusual periods"],
+  "stats.correlate": [
+    "Checked whether two numbers move together",
+    "Checking whether two numbers move together",
+  ],
+  "stats.compare": ["Compared two periods", "Comparing two periods"],
+  "stats.cluster": ["Grouped similar customers", "Grouping similar customers"],
+  "stats.drivers": [
+    "Checked what sets a group of customers apart",
+    "Checking what sets a group of customers apart",
+  ],
+  "app.list": ["Listed the apps", "Listing the apps"],
+  "app.get": READ_APP,
+  "app.check": ["Checked what an app shows", "Checking what an app shows"],
+  "app.recent": ["Read your recent apps", "Reading your recent apps"],
+  "pin.list": ["Read your pinned apps", "Reading your pinned apps"],
+  "pin.add": ["Pinned an app or a hub", "Pinning an app or a hub"],
+  "pin.remove": ["Unpinned an app or a hub", "Unpinning an app or a hub"],
+  "home.metric.list": ["Read your Home metrics", "Reading your Home metrics"],
+  "home.mirror.refresh": ["Refreshed the numbers on Home", "Refreshing the numbers on Home"],
+  "home.set": ["Changed your Home", "Changing your Home"],
+  "app.draft.get": ["Read an app's draft", "Reading an app's draft"],
+  "app.history": ["Read an app's history", "Reading an app's history"],
+  "app.create": ["Started a new app", "Starting a new app"],
+  "app.edit": DRAFT,
+  "app.publish": ["Published an app", "Publishing an app"],
+  "app.discard": ["Discarded an app's draft", "Discarding an app's draft"],
+  "app.restore_version": [
+    "Put an earlier version into an app's draft",
+    "Putting an earlier version into an app's draft",
+  ],
+  "app.set": ["Changed an app's settings", "Changing an app's settings"],
+  "hub.list": ["Listed the hubs", "Listing the hubs"],
+  "hub.get": ["Read a hub", "Reading a hub"],
+  "hub.save": ["Saved a hub", "Saving a hub"],
+  "hub.remove": ["Removed a hub", "Removing a hub"],
+  "cube.list": ["Listed the cubes", "Listing the cubes"],
+  "metric.list": ["Listed the metrics", "Listing the metrics"],
+  "draft.get": ["Read a draft", "Reading a draft"],
+  "draft.list": ["Read the drafts", "Reading the drafts"],
+  "draft.check": ["Started a check of a draft", "Starting a check of a draft"],
+  "draft.check.get": ["Read a draft's check", "Reading a draft's check"],
+  "draft.preview": ["Previewed a draft", "Previewing a draft"],
+  "draft.publish": ["Published a draft", "Publishing a draft"],
+  "draft.discard": ["Discarded a draft", "Discarding a draft"],
+  "metric.draft": ["Saved a metric's draft", "Saving a metric's draft"],
+  "metric.remove": ["Removed a metric", "Removing a metric"],
+  "segment.draft": ["Saved a segment's draft", "Saving a segment's draft"],
+  "segment.remove": ["Removed a segment", "Removing a segment"],
+  "dimension.get": ["Read a dimension", "Reading a dimension"],
+  "dimension.draft": ["Saved a dimension's draft", "Saving a dimension's draft"],
+  "dimension.remove": ["Removed a dimension", "Removing a dimension"],
+  "mart.list": ["Listed the dbt marts", "Listing the dbt marts"],
+  "mart.get": ["Read a dbt mart", "Reading a dbt mart"],
+  "mart.rows": ["Read a dbt model's rows", "Reading a dbt model's rows"],
+  "mart.sql": ["Read a dbt model's SQL", "Reading a dbt model's SQL"],
+  "lineage.get": ["Checked the data lineage", "Checking the data lineage"],
+  "cube.change": ["Changed a cube", "Changing a cube"],
+  "cube.remove": ["Removed a cube", "Removing a cube"],
+  "model.rename": ["Changed a name in queries", "Changing a name in queries"],
+  "cube.join.preview": ["Checked a join between cubes", "Checking a join between cubes"],
+  "cube.join.add": ["Joined two cubes", "Joining two cubes"],
+  "cube.join.remove": ["Removed a join between cubes", "Removing a join between cubes"],
+  "cube.access.draft": ["Saved a draft of who sees a cube", "Saving a draft of who sees a cube"],
+  "cube.draft": ["Saved a cube's draft", "Saving a cube's draft"],
+  "cube.view.draft": ["Saved a Cube view's draft", "Saving a Cube view's draft"],
+  "cube.view.remove": ["Removed a Cube view", "Removing a Cube view"],
+  "dbt.draft": ["Saved a dbt model's draft", "Saving a dbt model's draft"],
+  "dbt.remove": ["Removed a dbt model", "Removing a dbt model"],
+  "dbt.cleanup": ["Requested leftover table cleanup", "Requesting leftover table cleanup"],
+  "dbt.cleanup.list": ["Found leftover tables", "Looking for leftover tables"],
+  "dbt.snapshot.draft": ["Saved a dbt snapshot's draft", "Saving a dbt snapshot's draft"],
+  "dbt.snapshot.remove": ["Removed a dbt snapshot", "Removing a dbt snapshot"],
+  "dbt.seed.draft": ["Saved a dbt seed's draft", "Saving a dbt seed's draft"],
+  "dbt.seed.remove": ["Removed a dbt seed", "Removing a dbt seed"],
+  "term.list": ["Read the business terms", "Reading the business terms"],
+  "term.preview": ["Checked a business term", "Checking a business term"],
+  "term.publish": ["Saved a business term", "Saving a business term"],
+  "term.remove": ["Removed a business term", "Removing a business term"],
+  "event.list": ["Read the events", "Reading the events"],
+  "event.preview": ["Checked an event", "Checking an event"],
+  "event.publish": ["Saved an event", "Saving an event"],
+  "event.remove": ["Removed an event", "Removing an event"],
+  "calendar.get": ["Checked the brand's calendar", "Checking the brand's calendar"],
+  "context.get": ["Read the brand context", "Reading the brand context"],
+  "context.publish": ["Saved the brand context", "Saving the brand context"],
+  "guide.list": ["Listed the guide's pages", "Listing the guide's pages"],
+  "guide.get": ["Read the guide", "Reading the guide"],
+  "skill.list": ["Listed the skills", "Listing the skills"],
+  "skill.get": ["Read a skill's steps", "Reading a skill's steps"],
+  "skill.reference": ["Read a plugin's standard files", "Reading a plugin's standard files"],
+  "skill.preview": ["Checked a skill", "Checking a skill"],
+  "skill.publish": ["Saved a skill", "Saving a skill"],
+  "skill.remove": ["Removed a skill", "Removing a skill"],
+  "web.read": ["Read a web page", "Reading a web page"],
+  "feedback.file": ["Filed an issue with the Dipper team", "Filing an issue with the Dipper team"],
+  "usage.status": ["Checked the AI usage", "Checking the AI usage"],
+  "freshness.list": ["Checked how fresh the data is", "Checking how fresh the data is"],
+  "warehouse.get": ["Checked which warehouse this is", "Checking which warehouse this is"],
+  "warehouse.query": ["Queried the warehouse", "Querying the warehouse"],
+  "toolkit.get": ["Checked the toolkit version", "Checking the toolkit version"],
+  "load.list": ["Listed the loads", "Listing the loads"],
+  "load.start": ["Started a load", "Starting a load"],
+  "load.schedule": ["Switched a load's schedule", "Switching a load's schedule"],
+  "load.history": ["Checked a load's past days", "Checking a load's past days"],
+  "load.history.extend": ["Extended the history start", "Extending the history start"],
+  "load.history.start": ["Started loading history", "Starting to load history"],
+  "load.history.cancel": ["Stopped loading history", "Stopping the history load"],
+  "load.history.trim.preview": ["Previewed a history trim", "Previewing a history trim"],
+  "load.history.trim.apply": ["Started trimming older history", "Starting to trim older history"],
+  "load.history.trim.status": ["Checked a history trim", "Checking a history trim"],
+  "load.history.trim.rebuild": ["Started the reporting build", "Starting the reporting build"],
+  "load.cadence.preview": ["Checked how often a load can run", "Checking how often a load can run"],
+  "load.cadence.set": ["Changed how often a load runs", "Changing how often a load runs"],
+  "load.time.set": ["Changed when a load runs", "Changing when a load runs"],
+  "run.list": ["Checked what is running", "Checking what is running"],
+  "run.history": ["Read the recent runs", "Reading the recent runs"],
+  "run.get": ["Checked on a run", "Checking on a run"],
+  "run.wait": ["Waited for a run", "Waiting for a run"],
+  "run.logs": ["Read a run’s log", "Reading a run’s log"],
+  "dagster.job.list": ["Read the jobs", "Reading the jobs"],
+  "dagster.sensor.list": ["Read the sensors", "Reading the sensors"],
+  "dagster.asset.list": ["Read the tables jobs build", "Reading the tables jobs build"],
+  "run.cancel": ["Canceled a run", "Canceling a run"],
+  "access.list": ["Read who is in each group", "Reading who is in each group"],
+  "access.edit": ["Changed people and groups", "Changing people and groups"],
+  "access.person.invite": ["Emailed an invite", "Emailing an invite"],
+  "source.list": ["Listed the sources", "Listing the sources"],
+  "source.tables": ["Read a source's tables", "Reading a source's tables"],
+  "source.raw.look": ["Looked at raw tables", "Looking at raw tables"],
+  "source.declare": ["Told dbt about raw tables", "Telling dbt about raw tables"],
+  "source.key.form": ["Showed a key form", "Showing a key form"],
+  "source.key.remove": ["Removed a source's key", "Removing a source's key"],
+  "source.add": ["Turned on a source", "Turning on a source"],
+  "source.remove": ["Turned off a source", "Turning off a source"],
+  "source.table.options": [
+    "Looked up what a source could load",
+    "Looking up what a source could load",
+  ],
+  "source.table.add": ["Added a table to a source", "Adding a table to a source"],
+  "source.table.remove": ["Removed a table from a source", "Removing a table from a source"],
+  "source.table.data.remove": [
+    "Started deleting a removed table's rows",
+    "Starting to delete a removed table's rows",
+  ],
+  "source.data.remove": ["Started deleting a source's data", "Starting to delete a source's data"],
+  "source.schedule.add": ["Gave a source a schedule", "Giving a source a schedule"],
+  "source.pipe.draft": ["Saved a pipe's draft", "Saving a pipe's draft"],
+  "source.pipe.test": ["Tried a pipe's code offline", "Trying a pipe's code offline"],
+  "source.pipe.list": ["Read the published pipes", "Reading the published pipes"],
+  "source.pipe.get": ["Read a pipe's setup", "Reading a pipe's setup"],
+  "source.pipe.diagnose": ["Started a test of a pipe", "Starting a test of a pipe"],
+  "source.pipe.diagnose.get": ["Read a test of a pipe", "Reading a test of a pipe"],
+  "source.pipe.remove": ["Unpublished a pipe", "Unpublishing a pipe"],
+  "alert.list": ["Read your alerts", "Reading your alerts"],
+  "alert.get": ["Read an alert", "Reading an alert"],
+  "alert.create": ["Made an alert", "Making an alert"],
+  "alert.update": ["Changed an alert", "Changing an alert"],
+  "alert.pause": ["Paused an alert", "Pausing an alert"],
+  "alert.resume": ["Turned an alert back on", "Turning an alert back on"],
+  "alert.remove": ["Removed an alert", "Removing an alert"],
+  "alert.preview": ["Ran an alert's check", "Running an alert's check"],
+  "alert.runs": ["Read an alert's runs", "Reading an alert's runs"],
+  "alert.from_dataset": ["Worked out an alert's query", "Working out an alert's query"],
+  "routine.list": ["Read your routines", "Reading your routines"],
+  "routine.get": ["Read a routine", "Reading a routine"],
+  "routine.create": ["Made a routine", "Making a routine"],
+  "routine.update": ["Changed a routine", "Changing a routine"],
+  "routine.pause": ["Paused a routine", "Pausing a routine"],
+  "routine.resume": ["Turned a routine back on", "Turning a routine back on"],
+  "routine.remove": ["Removed a routine", "Removing a routine"],
+  "routine.run": ["Ran a routine", "Running a routine"],
+  "routine.runs": ["Read a routine's runs", "Reading a routine's runs"],
+  "routine.grant.revoke": ["Revoked a routine permission", "Revoking a routine permission"],
+  "command.list": COMMANDS,
+  "command.describe": COMMANDS,
+  ask: ["Asked you a question", "Asking you a question"],
+  plan: ["Updated the plan", "Planning the work"],
+  publish_cube_drafts: ["Asked to make several changes", "Asking to make several changes"],
+  report_gap: [
+    "Told the Dipper team what it couldn't answer",
+    "Telling the Dipper team what it couldn't answer",
+  ],
+  "view.screenshot": ["Took a screenshot of an app", "Taking a screenshot of an app"],
+  "view.open": ["Changed what you're looking at", "Changing what you're looking at"],
+  "view.set": ["Changed how Dipper looks", "Changing how Dipper looks"],
+};
+
+/**
+ * Commands that change a draft. The single-op names, such as app.component.add, are gone, but
+ * conversations saved before then still show them.
+ */
+const DRAFT_PARTS = /^app\.(component|layout|dataset|input|callout|draft)\./;
+
+function wordsFor(tool: string): Words {
+  return WORDS[tool] ?? (DRAFT_PARTS.test(tool) ? DRAFT : [`Ran ${tool}`, `Running ${tool}`]);
+}
+
+/** The progress line while a command runs, such as "Querying the data…". */
+export function workingText(tool: string): string {
+  return `${wordsFor(tool)[1]}…`;
+}
+
+const times = (count: number): string => (count === 2 ? "twice" : `${String(count)} times`);
+
+/** "Queried the data · twice, 1 didn't work", from how often a step ran and how often it failed. */
+function line(done: string, count: number, failed: number): string {
+  if (count === 1) {
+    return failed === 0 ? done : `${done} · didn't work`;
+  }
+  return `${done} · ${times(count)}${failed === 0 ? "" : `, ${String(failed)} didn't work`}`;
+}
+
+/** One line for each thing the steps did, in the order each first ran, with repeats counted. */
+export function activityLines(steps: readonly Ran[]): string[] {
+  const seen = new Map<string, { count: number; failed: number }>();
+  for (const step of steps) {
+    const [done] = wordsFor(step.tool);
+    const before = seen.get(done) ?? { count: 0, failed: 0 };
+    seen.set(done, {
+      count: before.count + 1,
+      failed: before.failed + (step.ok === false ? 1 : 0),
+    });
+  }
+  return Array.from(seen, ([done, { count, failed }]) => line(done, count, failed));
+}

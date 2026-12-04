@@ -1,0 +1,62 @@
+// The dipper extension: everything Dipper adds to Pi Durable, installed once per process.
+import {
+  CompactionTask,
+  defineExtension,
+  GenerationTask,
+  hook,
+  ToolTask,
+  type Extension,
+} from "@earendil-works/pi-durable";
+import { withCubeBatch } from "./hooks/cube-batch.ts";
+import { afterRound } from "./hooks/run-limits.ts";
+import { labeled, runTurns, stopped } from "./hooks/results.ts";
+import { checkHost } from "./hooks/web-hosts.ts";
+import { askBatch } from "./hooks/batch.ts";
+import { checkSetRules, forgetSetRules, withSetRules } from "./hooks/set-rules.ts";
+import { checkWrite } from "./hooks/writes.ts";
+import type { Runtime } from "./runtime.ts";
+import { sections } from "./sections/index.ts";
+import { askTool } from "./tools/ask.ts";
+import { gapTool } from "./tools/gap.ts";
+import { publishCubeDraftsTool } from "./tools/publish-cube-drafts.ts";
+import { planTool } from "./tools/plan.ts";
+import { runCommandTool, typedTools } from "./tools/commands.ts";
+
+export function dipperExtension(runtime: Runtime): Extension {
+  return defineExtension({
+    name: "dipper",
+    tools: [
+      ...typedTools(runtime),
+      runCommandTool(runtime),
+      publishCubeDraftsTool(runtime),
+      askTool(),
+      planTool(runtime),
+      ...(runtime.gaps === undefined ? [] : [gapTool(runtime, runtime.gaps)]),
+    ],
+    sections: sections(runtime),
+    hooks: [
+      hook(ToolTask, {
+        beforeTool: async (call, api, context) =>
+          (await checkHost(runtime, call, api, context)) ??
+          (await checkSetRules(runtime, call, api, context)) ??
+          checkWrite(runtime, call, api, context),
+        afterTool: async (call, result, api, context) => {
+          const turns = await runTurns(runtime, api.conversationId, context);
+          const asked = await askBatch(runtime, call, labeled(call, result), { api, context });
+          const offered = withCubeBatch(call, asked);
+          const shown = await withSetRules(runtime, call, offered, { api, context });
+          return turns >= runtime.maxTurns ? stopped(runtime, shown) : shown;
+        },
+      }),
+      hook(GenerationTask, {
+        afterTools: async (_assistant, _results, api, context) => afterRound(runtime, api, context),
+      }),
+      hook(CompactionTask, {
+        beforeCompact: async (_compaction, api, context) => {
+          await forgetSetRules(runtime, api, context);
+          return undefined;
+        },
+      }),
+    ],
+  });
+}

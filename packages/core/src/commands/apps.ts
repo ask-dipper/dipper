@@ -1,0 +1,61 @@
+import Type from "typebox";
+import type { Person } from "../access/access.ts";
+import { findApp } from "../apps/files.ts";
+import { appCan } from "../apps/permissions.ts";
+import { AppId, AppSummary, OpenedApp, type App, type DraftInfo } from "../apps/schema.ts";
+import { listSummaries } from "../apps/summary.ts";
+import { defineCommand } from "../command.ts";
+import { draftInfo, onlyADraft, withDrafts } from "../drafts/listing.ts";
+
+export const appList = defineCommand({
+  name: "app.list",
+  description:
+    "Lists the apps the person's groups can see: their ids, titles, who sees them, when each last changed, and what the person may do with each. Archived apps are left out; editors list them alone with archived: true. Apps with problems are left out until dipper validate passes.",
+  guidance:
+    "Use it when the person asks which apps there are, or when discover finds no app for their words.",
+  input: Type.Object(
+    {
+      archived: Type.Optional(
+        Type.Boolean({ description: "True lists only the archived apps. Editors only." }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Array(AppSummary),
+  effects: "read",
+  role: "viewer",
+  run: async ({ archived = false }, context) => ({
+    result: await withDrafts(context, await listSummaries(context, archived), archived),
+  }),
+});
+
+/**
+ * The app as app.get returns it: the published app, with its draft's version for an editor. An
+ * archived app keeps its definition to itself.
+ */
+function opened(app: App, person: Person, draft: DraftInfo | undefined): OpenedApp {
+  const can = appCan(app, person);
+  const { archived, ...live } = app;
+  if (archived !== undefined) {
+    return { id: app.id, title: app.title, archived, can };
+  }
+  return draft === undefined ? { ...live, can } : { ...live, can, draft };
+}
+
+export const appGet = defineCommand({
+  name: "app.get",
+  description:
+    "Returns an app's definition: its inputs, datasets, and layout, with what the person may do with it. An archived app returns only its title and who archived it and when. It reads only published apps: an app hidden from the person's groups, or one with problems, answers not_found, like a missing one. An app never published answers not_found too, but to someone who may edit its draft the error says it exists only as a draft and to read it with app.draft.get. An editor also gets the draft's version of a published app and how many changes it holds, and app.draft.get returns the draft.",
+  guidance:
+    "Use it before you show, explain, or change an app: it gives the component ids, datasets, and inputs the other tools take. Read the open app with it when the question is about the page.",
+  input: Type.Object({ app: AppId }, { additionalProperties: false }),
+  output: OpenedApp,
+  effects: "read",
+  role: "viewer",
+  run: async ({ app: id }, context) => {
+    const app = await findApp(context, id).catch(async (error: unknown) => {
+      throw (await onlyADraft(context, id)) ?? error;
+    });
+    return { result: opened(app, context.person, await draftInfo(context, app)) };
+  },
+});

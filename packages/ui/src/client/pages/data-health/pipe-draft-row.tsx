@@ -1,0 +1,172 @@
+// A pipe's draft as a row of its own in Loads (concept/interface.md#drafts-in-the-app): what it
+// loads, who last changed it and when, the check's result, each table with the rows the check
+// loaded, the hosts, and how often it would run. A developer marks the columns that hold personal
+// data (pipe-pii-tables.tsx), which a publish needs (concept/connectors.md#preview-and-publish),
+// then publishes or discards it at the version the check read. While its check runs, the row reads it again as the
+// page ticks.
+import type { KeptPipeDraft, ListedDraft, PipeCheckNow } from "@dipper/core/browser";
+import { useCallback, useState, type ReactNode } from "react";
+import { cn } from "../../../vendor/shadcn/utils.ts";
+import type { Api } from "../../api.ts";
+import { DraftMark } from "../../components/draft-mark.tsx";
+import type { Clock } from "../../data/clock.ts";
+import { useLoad, type Load } from "../../data/load.ts";
+import { inFlight } from "../../data/run-status.ts";
+import {
+  KeptDraftActions,
+  KeptDraftMeta,
+  type KeptDraftActionsApi,
+  type PublishAction,
+} from "../../drafts/kept-draft-controls.tsx";
+import {
+  aboutWords,
+  checkWords,
+  loadedCheck,
+  publishWords,
+  type Marks,
+} from "./pipe-draft-words.ts";
+import { piiOf, Tables } from "./pipe-pii-tables.tsx";
+
+export type PipeDraftApi = Pick<Api, "listKeptDrafts" | "getPipeDraft" | "getPipeCheck"> &
+  KeptDraftActionsApi;
+
+/** The pipes' drafts nobody has published yet, for a developer, and none read for anyone else. */
+export function usePipeDrafts(api: PipeDraftApi | undefined): Load<ListedDraft[]> {
+  return useLoad(
+    useCallback(async () => (api === undefined ? [] : api.listKeptDrafts("source.pipe")), [api]),
+  );
+}
+
+interface PipeDraftRowProps {
+  readonly draft: ListedDraft;
+  readonly api: PipeDraftApi;
+  readonly clock: Clock;
+  /** How many of the table's columns the row spans beside the pipe's name. */
+  readonly span: number;
+  /** The page's refresh count, which reads a running check again. */
+  readonly ticks: number;
+  /** Says a short line in the Loads card. */
+  readonly notify: (text: string) => void;
+}
+
+/** The draft and its latest check, read again each tick while the check is queued or running. */
+function usePipeDraft(api: PipeDraftApi, name: string, ticks: number) {
+  const kept = useLoad(useCallback(async () => api.getPipeDraft(name), [api, name]));
+  const readCheck = useCallback(async () => api.getPipeCheck(name), [api, name]);
+  const check = useLoad(readCheck, {
+    poll: {
+      ticks,
+      busy: ({ check: latest }) => {
+        const status = latest?.run.status;
+        return inFlight(status);
+      },
+    },
+  });
+  return { kept, check };
+}
+
+function DraftHeading({
+  draft,
+  clock,
+}: {
+  readonly draft: ListedDraft;
+  readonly clock: Clock;
+}): ReactNode {
+  return (
+    <th scope="row" className="py-2.5 pr-7 pl-3 text-left align-top leading-7 font-normal">
+      <span className="flex flex-wrap items-center gap-x-2">
+        <span className="font-medium text-foreground">{draft.name}</span>
+        <DraftMark>Draft pipe</DraftMark>
+      </span>
+      {draft.title === undefined ? null : (
+        <span className="block text-[12.5px] leading-[18px] text-fg-3">{draft.title}</span>
+      )}
+      <KeptDraftMeta
+        by={draft.by}
+        at={draft.at}
+        clock={clock}
+        lead="Changed by"
+        as="span"
+        className="mt-1 block text-[12px] leading-[18px]"
+      />
+    </th>
+  );
+}
+
+function publishAction(
+  name: string,
+  kept: Load<KeptPipeDraft>,
+  checked: ReturnType<typeof loadedCheck>,
+  marks: Marks,
+): Omit<PublishAction, "onPublished"> | undefined {
+  if (checked === undefined || kept.state !== "loaded") {
+    return undefined;
+  }
+  return {
+    version: checked.version,
+    title: name,
+    effect: publishWords(kept.value, checked, marks),
+    pii: piiOf(checked, marks),
+  };
+}
+
+export function PipeDraftRow(props: PipeDraftRowProps): ReactNode {
+  const { draft, api, clock, span, ticks, notify } = props;
+  const { kept, check } = usePipeDraft(api, draft.name, ticks);
+  const [marks, setMarks] = useState<Marks>({});
+  const loaded = check.state === "loaded" ? check.value : undefined;
+  const checked = loadedCheck(loaded);
+  const ready = publishAction(draft.name, kept, checked, marks);
+  return (
+    <tr aria-label={`Draft pipe ${draft.name}`} className="border-t bg-sunken">
+      <DraftHeading draft={draft} clock={clock} />
+      <td colSpan={span} className="py-2.5 pr-3 align-top">
+        <div className="flex flex-wrap items-center gap-3 leading-7">
+          <p className={cn("text-[13px]", checked !== undefined ? "text-good" : "text-fg-2")}>
+            {checkText(check, clock)}
+          </p>
+          <KeptDraftActions
+            kind="source.pipe"
+            name={draft.name}
+            api={api}
+            notify={notify}
+            className="ml-auto"
+            discard={{
+              version: loaded?.version ?? draft.version,
+              title: draft.name,
+              variant: "ghost",
+              onDiscarded: () => {
+                notify(`Discarded the draft of ${draft.name}.`);
+              },
+            }}
+            publish={
+              ready === undefined
+                ? undefined
+                : {
+                    ...ready,
+                    onPublished: () => {
+                      notify(`Published ${draft.name}. Its load is added with its schedule off.`);
+                    },
+                  }
+            }
+          />
+        </div>
+        {loaded?.check === undefined || loaded.check.tables.length === 0 ? null : (
+          <Tables check={loaded.check} marks={marks} setMarks={setMarks} />
+        )}
+        {kept.state === "loaded" ? (
+          <p className="mt-2 text-[12.5px] text-fg-3">{aboutWords(kept.value)}</p>
+        ) : null}
+      </td>
+    </tr>
+  );
+}
+
+function checkText(check: Load<PipeCheckNow>, clock: Clock): string {
+  if (check.state === "loading") {
+    return "Reading the check…";
+  }
+  return check.state === "failed"
+    ? `Couldn’t read the check: ${check.message}`
+    : checkWords(check.value, clock);
+}

@@ -1,0 +1,36 @@
+.pricing.md
+node_modules/
+.venv/
+__pycache__/
+.ruff_cache/
+.pytest_cache/
+# What the coverage measures in `pnpm check` write.
+coverage/
+.coverage
+.coverage.*
+dist/
+# What `storybook build` writes.
+storybook-static/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+# dbt's installed packages, target, and logs.
+dbt_packages/
+target/
+logs/
+# Other checkouts of this repo, made with `git worktree add .worktrees/<name>`.
+.worktrees/
+# Claude Code's agent worktrees, also checkouts of this repo.
+.claude/worktrees/
+# Pi's scheduled prompts for one laptop's sessions, and how it shows them.
+.pi/schedule-prompts.json
+.pi/schedule-prompts-settings.json
+# One laptop's preview servers for Claude.
+.claude/launch.json
+# What `pnpm eval` writes.
+eval-report*.md
+eval-report*.json
+
+# macOS folder settings
+.DS_Store

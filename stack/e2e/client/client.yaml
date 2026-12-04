@@ -1,0 +1,11 @@
+# The scratch client of Dipper's end-to-end check (docs/end-to-end-check.md), read by the
+# Pipelines toolkit's images. It starts with no sources and no pipes: the check adds both through
+# Dipper's commands. It always uses the run's local DuckLake.
+version: 1
+client: e2e-client
+reporting_time_zone: America/New_York
+warehouse: ducklake
+# Build the dbt project in transform/ after loads change raw data.
+dbt:
+  build_after_loads: true
+sources: {}

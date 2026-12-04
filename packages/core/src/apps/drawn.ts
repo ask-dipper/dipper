@@ -1,0 +1,333 @@
+// What each of an app's components would show, worked out from its dataset without a browser
+// (concept/agent-runtime.md#checking-an-edit): whether it drew, came back empty, or failed and
+// why, and its first rows as the page writes them. A change to an app is checked against this, so
+// a component that stopped drawing is seen by whoever made the change.
+import type { Context } from "../command.ts";
+import { loadMembers, type Members } from "../cube/client.ts";
+import type { Column } from "../cube/schema.ts";
+import { CommandError } from "../errors.ts";
+import { formatCell, formatSingle, numberFormatOf } from "./format.ts";
+import { boundOf } from "./kinds/index.ts";
+import {
+  defaultDriverExpandedIds,
+  driverTree,
+  driverTreeDatasets,
+  type DriverTreeComponent,
+} from "./kinds/driver-tree.ts";
+import {
+  resolveDriverTree,
+  type DriverDatasetState,
+  type ResolvedDriverNode,
+} from "./kinds/driver-tree-math.ts";
+import { compareSource, kpi, sparklineSource } from "./kinds/kpi.ts";
+import { withLabels } from "./kinds/labels.ts";
+import { placeholder } from "./kinds/placeholder.ts";
+import { section } from "./kinds/section.ts";
+import { table } from "./kinds/table.ts";
+import { totalCells, totalText } from "./kinds/totals.ts";
+import { readsDataset } from "./reads.ts";
+import type { DatasetResult } from "./result.ts";
+import { datasetRunner, runSparkline } from "./run.ts";
+import type { App, Component, DataComponent } from "./schema.ts";
+import type { Drawn } from "./check-result.ts";
+import { placedComponents } from "./tree.ts";
+
+/** The most rows and columns of a component a check writes out. */
+const SAMPLE_ROWS = 3;
+const SAMPLE_COLUMNS = 8;
+
+type Loaded = { readonly result: DatasetResult } | { readonly problem: string };
+
+/** The app's components with these ids, or all of them. An id the app doesn't have is not_found. */
+function chosen(app: App, ids: readonly string[] | undefined): Component[] {
+  const all = placedComponents(app).map(({ component }) => component);
+  if (ids === undefined) {
+    return all;
+  }
+  return ids.map((id) => {
+    const found = all.find((component) => component.id === id);
+    if (found === undefined) {
+      throw new CommandError("not_found", `App ${app.id} has no component ${id}.`);
+    }
+    return found;
+  });
+}
+
+interface SparklineReads {
+  readonly load: (dataset: string) => Promise<Loaded>;
+  readonly context: Context;
+  readonly app: App;
+  readonly inputs: Readonly<Record<string, unknown>>;
+}
+
+/** Why a KPI's sparkline can't be drawn, or undefined when it can or the component has none. */
+async function sparklineOf(
+  component: Component,
+  reads: SparklineReads,
+): Promise<string | undefined> {
+  const source = sparklineSource(component);
+  if (!kpi.is(component) || source === undefined) {
+    return undefined;
+  }
+  const { load, context, app, inputs } = reads;
+  const { dataset } = source;
+  const { field } = component;
+  const loaded = source.split
+    ? await problemOr(async () => ({
+        result: await runSparkline(context, { app, dataset, inputs }),
+      }))
+    : await load(dataset);
+  if ("problem" in loaded) {
+    return `Its sparkline can't be drawn: ${loaded.problem}`;
+  }
+  const has = loaded.result.columns.some((column) => column.name === field);
+  return has ? undefined : `Its sparkline's dataset has no ${field}, so it can't draw the line.`;
+}
+
+/** Why a KPI's `compare` can't be read, or undefined when it can or the component has none. */
+async function compareOf(
+  component: Component,
+  load: SparklineReads["load"],
+): Promise<string | undefined> {
+  const source = compareSource(component);
+  if (source === undefined || "value" in source) {
+    return undefined;
+  }
+  const { dataset, field } = source;
+  const loaded = await load(dataset);
+  if ("problem" in loaded) {
+    return `Its comparison can't be read: ${loaded.problem}`;
+  }
+  const names = loaded.result.columns.map(({ name }) => name);
+  return names.includes(field)
+    ? undefined
+    : `Its compare reads ${field}, which dataset ${dataset} doesn't have. Its columns are: ${names.join(", ")}.`;
+}
+
+/** An expected failure's message. Anything else is a bug, and is thrown on. */
+async function problemOr<T>(run: () => Promise<T>): Promise<T | { readonly problem: string }> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return { problem: error.message };
+    }
+    throw error;
+  }
+}
+
+function drawnFrom(component: DataComponent, result: DatasetResult): Omit<Drawn, "id" | "type"> {
+  const bound = boundOf(component);
+  const names = bound.shown(result.columns);
+  const missing = names.filter((name) => !result.columns.some((column) => column.name === name));
+  if (missing.length > 0) {
+    const has = result.columns.map(({ name }) => name).join(", ");
+    return {
+      state: "failed",
+      problem: `Dataset ${component.dataset} has no ${missing.join(" or ")}. Its columns are: ${has}.`,
+    };
+  }
+  const unreadable = bound.unreadable?.(result.columns) ?? [];
+  if (unreadable.length > 0) {
+    return { state: "failed", problem: unreadable.join(" ") };
+  }
+  const { rows } = result.current;
+  if (rows.length === 0) {
+    return { state: "empty", rows: 0 };
+  }
+  // A KPI writes its one value its own way: a date and time with its clock.
+  const write = kpi.is(component) ? formatSingle : formatCell;
+  const columns = labelled(component, result.columns)
+    .filter(({ name }) => names.includes(name))
+    .toSorted((a, b) => names.indexOf(a.name) - names.indexOf(b.name))
+    .slice(0, SAMPLE_COLUMNS);
+  const sample = rows
+    .slice(0, SAMPLE_ROWS)
+    .map((row) =>
+      columns.map((column) =>
+        write(row[column.name], column, numberFormatOf(component, column.name)),
+      ),
+    );
+  const labels = columns.map((column) => column.shortTitle ?? column.title);
+  const totals = totalsRow(component, columns, result);
+  return {
+    state: "drawn",
+    rows: rows.length,
+    shows: [labels, ...sample],
+    ...(totals === undefined ? {} : { totals }),
+  };
+}
+
+/** The dataset's columns, under the labels a table or a chart gives them. */
+const labelled = (component: DataComponent, columns: readonly Column[]): Column[] =>
+  withLabels(columns, "labels" in component ? component.labels : undefined);
+
+/** A table's totals row, written as the page writes it. */
+function totalsRow(
+  component: DataComponent,
+  columns: readonly Column[],
+  result: DatasetResult,
+): string[] | undefined {
+  if (!table.is(component) || component.totals === undefined) {
+    return undefined;
+  }
+  const data = { ...result.current, totals: result.totals };
+  return totalCells(component.totals, columns, data).map((cell, index) => {
+    const column = columns[index];
+    return cell === undefined || column === undefined ? "" : totalText(cell, column, component);
+  });
+}
+
+/**
+ * The members of a placeholder's `wants` the person's groups can't see, the model's own missing
+ * ones among them. The model is read once, and only when some placeholder wants a member.
+ */
+function gapsFor(context: Context): (wants: readonly string[]) => Promise<string[]> {
+  let members: Promise<Members> | undefined;
+  return async (wants) => {
+    if (wants.length === 0) {
+      return [];
+    }
+    members ??= loadMembers(context.cube, context.person.groups);
+    const visible = await members;
+    return wants.filter((member) => !visible.has(member));
+  };
+}
+
+/** What the component shows, failed instead when something drawn beside its rows can't be. */
+function withProblem(
+  drawn: Omit<Drawn, "id" | "type">,
+  problem: string | undefined,
+): Omit<Drawn, "id" | "type"> {
+  return problem === undefined || drawn.state === "failed" ? drawn : { state: "failed", problem };
+}
+
+export interface DrawRequest {
+  readonly app: App;
+  /** The viewer's input values. Missing inputs take their defaults. */
+  readonly inputs: Readonly<Record<string, unknown>>;
+  /** The ids of the components to check. All of them when left out. */
+  readonly components?: readonly string[] | undefined;
+}
+
+function collectResolvedNodes(node: ResolvedDriverNode, out: ResolvedDriverNode[]): void {
+  out.push(node);
+  for (const child of node.children) {
+    collectResolvedNodes(child, out);
+  }
+}
+
+async function driverTreeSparklineProblem(
+  visible: readonly ResolvedDriverNode[],
+  reads: SparklineReads,
+): Promise<string | undefined> {
+  const { context, app, inputs } = reads;
+  for (const { id, node, isSynthetic } of visible) {
+    if (isSynthetic === true || node.sparkline !== true) {
+      continue;
+    }
+    const loaded = await problemOr(async () => ({
+      result: await runSparkline(context, { app, dataset: node.dataset, inputs }),
+    }));
+    if ("problem" in loaded) {
+      return `Node ${id}'s sparkline can't be drawn: ${loaded.problem}`;
+    }
+    if (!loaded.result.columns.some((column) => column.name === node.field)) {
+      return `Node ${id}'s sparkline dataset has no ${node.field}.`;
+    }
+  }
+  return undefined;
+}
+
+function formatDriverNumber(node: ResolvedDriverNode, value: number | null): string {
+  if (value === null) {
+    return "–";
+  }
+  return node.column !== undefined ? formatSingle(value, node.column, node.format) : String(value);
+}
+
+function driverTreeRows(nodes: readonly ResolvedDriverNode[]): { shows: string[][] } {
+  const sample = nodes.slice(0, SAMPLE_ROWS + 1);
+  const showDelta = sample.some((item) => item.delta !== null);
+  const header = showDelta ? ["Node", "Value", "Change"] : ["Node", "Value"];
+  const rows = sample.map((item) => {
+    const label = item.node.label ?? item.column?.shortTitle ?? item.column?.title ?? item.id;
+    const val = formatDriverNumber(item, item.current);
+    if (!showDelta) {
+      return [label, val];
+    }
+    const prefix = item.delta !== null && item.delta > 0 ? "+" : "";
+    return [label, val, `${prefix}${formatDriverNumber(item, item.delta)}`];
+  });
+  return { shows: [header, ...rows] };
+}
+
+async function drawDriverTree(
+  component: DriverTreeComponent,
+  reads: SparklineReads,
+): Promise<Drawn> {
+  const { id, type } = component;
+  const expanded = defaultDriverExpandedIds(component.root);
+  const names = driverTreeDatasets(component, expanded);
+  const entries = await Promise.all(
+    names.map(async (name): Promise<readonly [string, DriverDatasetState]> => {
+      const loaded = await reads.load(name);
+      return "problem" in loaded
+        ? [name, { status: "error", message: loaded.problem }]
+        : [name, { status: "ready", result: loaded.result }];
+    }),
+  );
+  const resolved = resolveDriverTree(component.root, new Map(entries), expanded, component.format);
+  const visible: ResolvedDriverNode[] = [];
+  collectResolvedNodes(resolved, visible);
+  const sparklineProblem = await driverTreeSparklineProblem(visible, reads);
+  if (sparklineProblem !== undefined) {
+    return { id, type, state: "failed", problem: sparklineProblem };
+  }
+  const failedNode = visible.find((item) => item.status === "error");
+  if (failedNode !== undefined) {
+    const detail = failedNode.errorMessage ?? "Unknown error";
+    const problem =
+      failedNode.id === resolved.id ? detail : `Node ${failedNode.id} failed: ${detail}`;
+    return { id, type, state: "failed", problem };
+  }
+  if (resolved.current === null) {
+    return { id, type, state: "empty", rows: 0 };
+  }
+  return { id, type, state: "drawn", rows: visible.length, ...driverTreeRows(visible) };
+}
+
+/** What each component would show, in the order asked for. */
+export async function drawComponents(context: Context, request: DrawRequest): Promise<Drawn[]> {
+  const { app, inputs } = request;
+  const run = datasetRunner(context, { app, inputs });
+  const load = async (dataset: string): Promise<Loaded> =>
+    problemOr(async () => ({ result: await run(dataset) }));
+  const gaps = gapsFor(context);
+  const draw = async (component: Component): Promise<Drawn> => {
+    const { id, type } = component;
+    if (section.is(component)) {
+      return { id, type, state: "drawn" };
+    }
+    if (placeholder.is(component)) {
+      const missing = await gaps(component.placeholder.wants ?? []);
+      return { id, type, state: "placeholder", ...(missing.length > 0 ? { missing } : {}) };
+    }
+    if (driverTree.is(component)) {
+      return drawDriverTree(component, { load, context, app, inputs });
+    }
+    if (!readsDataset(component)) {
+      return { id, type, state: component.text.trim() === "" ? "empty" : "drawn" };
+    }
+    const [loaded, sparkline, compare] = await Promise.all([
+      load(component.dataset),
+      sparklineOf(component, { load, context, app, inputs }),
+      compareOf(component, load),
+    ]);
+    if ("problem" in loaded) {
+      return { id, type, state: "failed", problem: loaded.problem };
+    }
+    return { id, type, ...withProblem(drawnFrom(component, loaded.result), sparkline ?? compare) };
+  };
+  return Promise.all(chosen(app, request.components).map(draw));
+}

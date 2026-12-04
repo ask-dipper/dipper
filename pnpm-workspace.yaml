@@ -1,0 +1,29 @@
+packages:
+  - packages/*
+
+# Supply-chain rules.
+# Refuse versions published less than 7 days ago.
+minimumReleaseAge: 10080
+# Refuse a release that dropped the provenance its earlier versions had.
+trustPolicy: no-downgrade
+# Reviewed exceptions. Pruned automatically once the lockfile no longer needs them.
+trustPolicyExclude:
+  # Type definitions only (no runtime code), published 2024-11; reached through remark-cli's @types/node@22.
+  - undici-types@6.21.0
+  # npm's own team published this 2023 security fix on the old 6.x line without provenance, while
+  # 7.x had it. Reached through Storybook → react-docgen → @babel/core.
+  - semver@6.3.1
+trustPolicyExcludePrune: true
+# Install scripts stay off (strictDepBuilds and blockExoticSubdeps are on by default).
+# A package that needs one is reviewed and listed under allowBuilds.
+allowBuilds:
+  # Reached through @earendil-works/pi-coding-agent, which the repo uses only for types.
+  "@google/genai": false
+  protobufjs: false
+  # Reached through storybook. Its script only checks the binary that the platform's own
+  # @esbuild package already installed.
+  esbuild: false
+
+saveExact: true
+engineStrict: true
+verifyDepsBeforeRun: error

@@ -1,0 +1,11 @@
+version: 2
+models:
+  - name: fct_trim_orders
+    description: Orders used to check which days remain after a history trim.
+    columns:
+      - name: order_id
+        data_type: varchar
+        description: The Shopify order ID.
+      - name: order_date
+        data_type: date
+        description: The day the order was placed in the reporting time zone.

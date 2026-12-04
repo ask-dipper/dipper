@@ -1,0 +1,158 @@
+// A new client's repo, made in a temporary folder.
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import { clientFrom, makeClientRepo } from "./client-new.ts";
+
+const ASKED = { timezone: "America/Los_Angeles", admin: "dev@beta.com", offset: "7" };
+
+let target: string;
+
+beforeEach(async () => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), "dipper-client-new-")));
+  target = join(home, "beta-blankets");
+});
+
+const git = (args: readonly string[]) =>
+  execFileSync("git", [`--git-dir=${join(target, ".git")}`, `--work-tree=${target}`, ...args], {
+    cwd: target,
+    encoding: "utf8",
+  });
+
+async function made(options: { warehouse?: string; adminRole?: string } = {}): Promise<void> {
+  const client = clientFrom({ folder: target, ...ASKED, ...options });
+  if (typeof client === "string") {
+    throw new Error(client);
+  }
+  await makeClientRepo(target, client);
+}
+
+describe("clientFrom", () => {
+  it("names the client after its folder and pins the toolkit", () => {
+    expect(clientFrom({ folder: target, ...ASKED })).toEqual({
+      name: "beta-blankets",
+      timezone: "America/Los_Angeles",
+      admin: "dev@beta.com",
+      offset: 7,
+      toolkit: "2.1.1",
+      warehouse: "snowflake",
+      adminRole: "developer",
+    });
+  });
+
+  it.each([
+    [{ folder: "/tmp/Beta Blankets" }, /lowercase with dashes/u],
+    [{ timezone: "Mars/Phobos" }, /--timezone/u],
+    [{ admin: "dev" }, /--admin/u],
+    [{ offset: "0" }, /--offset/u],
+    [{ warehouse: "duckdb" }, /--warehouse/u],
+    [{ adminRole: "owner" }, /--admin-role/u],
+  ])("refuses %o", (change, problem) => {
+    expect(clientFrom({ folder: target, ...ASKED, ...change })).toMatch(problem);
+  });
+});
+
+describe("makeClientRepo", () => {
+  it("writes what Pipelines and Dipper each read, and commits it once as the admin", async () => {
+    await made();
+    expect(await readdir(target)).toEqual(
+      expect.arrayContaining([
+        "client.yaml",
+        "toolkit.env",
+        "Dockerfile.transformations",
+        "transform",
+        "dipper.config.yaml",
+        "access.yaml",
+        "cube.js",
+        "model",
+      ]),
+    );
+    expect(git(["log", "--format=%ae: %s"]).trim()).toBe(
+      "dev@beta.com: Start beta-blankets's client repo",
+    );
+    expect(git(["status", "--porcelain"])).toBe("");
+    // Dipper's stack refuses a .env the repo doesn't ignore.
+    expect(git(["check-ignore", ".env"]).trim()).toBe(".env");
+    expect((await stat(join(target, "check"))).mode & 0o111).not.toBe(0);
+  });
+
+  it("starts with no source, in the shape Pipelines reads", async () => {
+    await made();
+    const read = async (file: string) => readFile(join(target, file), "utf8");
+    const config = await read("client.yaml");
+    expect(config).toContain("client: beta-blankets\nreporting_time_zone: America/Los_Angeles\n");
+    expect(config).toContain("warehouse: snowflake\n");
+    expect(config).toContain("sources: {}\n");
+    expect(await read("dipper.config.yaml")).not.toMatch(/^timezone:/mu);
+    const project = await read("transform/dbt_project.yml");
+    expect(project).toContain("name: beta_blankets\n");
+    expect(project).toContain("profile: analytics\n");
+    // Pipelines' check needs an owner on every model.
+    expect(project).toContain("    +meta:\n      owner: beta-blankets\n");
+    expect(await read("access.yaml")).toContain(
+      "email: dev@beta.com, role: developer, admin: true",
+    );
+    expect(await read(".env.example")).toContain("DIPPER_PORT_OFFSET=7\n");
+  });
+
+  it("starts with the coverage cube, so freshness shows once a load has run", async () => {
+    await made();
+    const cube = await readFile(join(target, "model/cubes/coverage.yml"), "utf8");
+    expect(cube).toContain("  - name: coverage\n    sql_table: pipelines.coverage\n");
+    // Snowflake's SQL, as the client's cube.js reads Snowflake.
+    expect(cube).toContain("to_char(convert_timezone('UTC', complete_until)");
+  });
+
+  it("starts with the calendar cube, in the warehouse's SQL and the client's time zone", async () => {
+    await made();
+    const cube = await readFile(join(target, "model/cubes/calendar.yml"), "utf8");
+    expect(cube).toContain("  - name: calendar\n");
+    expect(cube).toContain("    calendar: true\n");
+    // Snowflake's SQL, as the client's cube.js reads Snowflake.
+    expect(cube).toContain("TABLE(GENERATOR(ROWCOUNT => 18263))");
+    expect(cube).toContain("America/Los_Angeles");
+    expect(cube).not.toContain("generate_series");
+  });
+
+  it("creates a DuckLake client with read-only Cube access and an editor admin", async () => {
+    await made({ warehouse: "ducklake", adminRole: "editor" });
+    const read = async (file: string) => readFile(join(target, file), "utf8");
+    expect(await read("client.yaml")).toContain("warehouse: ducklake\n");
+    expect(await read("access.yaml")).toContain("email: dev@beta.com, role: editor, admin: true");
+    const env = await read(".env.example");
+    expect(env).toContain("CUBEJS_DB_TYPE=duckdb\n");
+    expect(env).toContain("DIPPER_LAKE_VOLUME=analytics-pipelines-development_lake\n");
+    expect(env).toContain("DIPPER_LAKE_NETWORK=analytics-pipelines-development_network\n");
+    expect(env).toContain("PGHOST=analytics-pipelines-development-postgres-1\n");
+    expect(env).toContain("PGUSER=ducklake_reader\n");
+    expect(env).toContain("CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres\n");
+    expect(env).not.toContain("SNOWFLAKE");
+    const cube = await read("cube.js");
+    expect(cube).toContain("ATTACH 'ducklake:postgres:' AS lake");
+    expect(cube).toContain("DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY");
+    expect(cube).toContain("METADATA_SCHEMA 'lake'");
+    const coverage = await read("model/cubes/coverage.yml");
+    expect(coverage).toContain("sql_table: lake.pipelines.coverage");
+    expect(coverage).toContain("strftime(timezone('UTC', complete_until)");
+    const calendar = await read("model/cubes/calendar.yml");
+    expect(calendar).toContain("    calendar: true\n");
+    expect(calendar).toContain("generate_series(DATE '2000-01-01', DATE '2049-12-31'");
+    expect(calendar).toContain("timezone('America/Los_Angeles', date_key::TIMESTAMP)");
+    expect(calendar).not.toContain("GENERATOR");
+  });
+
+  it("refuses a folder that holds files", async () => {
+    await made();
+    await writeFile(join(target, "notes.txt"), "mine");
+    const client = clientFrom({ folder: target, ...ASKED });
+    await expect(
+      makeClientRepo(target, typeof client === "string" ? never() : client),
+    ).rejects.toThrow(/holds files already/u);
+  });
+});
+
+function never(): never {
+  throw new Error("The choices are valid.");
+}

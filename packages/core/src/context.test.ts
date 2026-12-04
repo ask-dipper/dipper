@@ -1,0 +1,265 @@
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { KINDS } from "./commands/draft.ts";
+import { memoryStores } from "./db/stores.ts";
+import { runCommand } from "./registry.ts";
+import type { Config } from "./config.ts";
+import { contextFor, readClientConfig } from "./context.ts";
+
+const cube = { apiUrl: "http://localhost:1", secret: "test" };
+const fixtureRepo = fileURLToPath(new URL("../../../fixtures/client", import.meta.url));
+
+async function repoWith(clientConfig: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "dipper-context-"));
+  await writeFile(join(dir, "access.yaml"), "people:\n  - { email: sam@acme.com, role: viewer }\n");
+  await writeFile(join(dir, "dipper.config.yaml"), clientConfig);
+  return dir;
+}
+
+describe("contextFor", () => {
+  it("reads the person and the client's settings from the client repo", async () => {
+    const context = await contextFor({ repoDir: fixtureRepo, cube }, "maya@acme.com", {
+      name: "cli",
+    });
+    expect(context).toMatchObject({
+      person: { email: "maya@acme.com", groups: ["everyone", "finance", "pii"] },
+      timezone: "America/New_York",
+      weekStart: "monday",
+      repoDir: fixtureRepo,
+    });
+  });
+
+  it("keeps drafts in the data folder, where there is one", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "dipper-data-"));
+    const config = { repoDir: fixtureRepo, cube, dataDir };
+    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    await expect(context.drafts?.get("sales")).resolves.toEqual({ version: 0, draft: undefined });
+    expect(Object.keys(context.draftStores ?? {}).sort()).toEqual(
+      KINDS.map(({ noun }) => noun).sort(),
+    );
+    const without = await contextFor({ repoDir: fixtureRepo, cube }, "sam@acme.com", {
+      name: "cli",
+    });
+    expect(without.drafts).toBeUndefined();
+    expect(without.draftStores).toBeUndefined();
+  });
+
+  it("reads an existing cube access draft at its stored version", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "dipper-data-"));
+    const folder = join(dataDir, "cube-audiences");
+    await mkdir(folder);
+    const draft = {
+      name: "orders",
+      definition: { cube: "orders", groups: ["finance"] },
+      by: "dev@acme.com",
+      at: "2025-06-01T12:00:00Z",
+    };
+    await writeFile(join(folder, "orders.json"), JSON.stringify({ version: 3, draft }));
+    const context = await contextFor({ repoDir: fixtureRepo, cube, dataDir }, "dev@acme.com", {
+      name: "cli",
+    });
+    await expect(
+      runCommand("draft.get", { kind: "cube.access", name: "orders" }, context),
+    ).resolves.toEqual({ ok: true, result: { ...draft, version: 3 } });
+  });
+
+  it("lists and starts loads through Dagster, where its address is set", async () => {
+    const config = { repoDir: fixtureRepo, cube, dagsterUrl: "http://127.0.0.1:1" };
+    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    expect(context.loads).toBeDefined();
+    expect(context.histories).toBeDefined();
+    const without = await contextFor({ repoDir: fixtureRepo, cube }, "sam@acme.com", {
+      name: "cli",
+    });
+    expect(without.loads).toBeUndefined();
+    expect(without.histories).toBeUndefined();
+  });
+
+  it("files feedback through GitHub, where its token is set", async () => {
+    const feedback = { token: "github-token", repo: "dipper/dipper" };
+    const config = { repoDir: fixtureRepo, cube, feedback };
+    const context = await contextFor(config, "support@dipper.dev", { name: "cli" });
+    expect(context.person.support).toBe(true);
+    expect(context.issues).toBeDefined();
+    const without = await contextFor({ repoDir: fixtureRepo, cube }, "support@dipper.dev", {
+      name: "cli",
+    });
+    expect(without.issues).toBeUndefined();
+  });
+
+  it("uses the reporting time zone from client.yaml when Dipper runs with Pipelines", async () => {
+    const repoDir = await repoWith("week_start: sunday\n");
+    await writeFile(join(repoDir, "client.yaml"), "reporting_time_zone: America/Los_Angeles\n");
+    const context = await contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" });
+    expect(context).toMatchObject({ timezone: "America/Los_Angeles", weekStart: "sunday" });
+  });
+
+  it("refuses a duplicate time zone even when the values agree", async () => {
+    const repoDir = await repoWith("timezone: UTC\n");
+    await writeFile(join(repoDir, "client.yaml"), "reporting_time_zone: UTC\n");
+    await expect(readClientConfig(repoDir)).rejects.toThrow(
+      "Remove timezone from dipper.config.yaml; set reporting_time_zone only in client.yaml.",
+    );
+  });
+
+  it.each([
+    ["warehouse: ducklake\n", /client\.yaml is invalid: .*reporting_time_zone/u],
+    ["reporting_time_zone: America/Gotham\n", "client.yaml names an unknown time zone"],
+  ])("refuses an invalid Pipelines time zone in %j", async (client, error) => {
+    const repoDir = await repoWith("{}\n");
+    await writeFile(join(repoDir, "client.yaml"), client);
+    await expect(readClientConfig(repoDir)).rejects.toThrow(error);
+  });
+
+  it("requires a time zone in dipper.config.yaml for standalone clients", async () => {
+    const repoDir = await repoWith("{}\n");
+    await expect(readClientConfig(repoDir)).rejects.toThrow("Set timezone in dipper.config.yaml.");
+  });
+
+  it("reads the client's week start", async () => {
+    const repoDir = await repoWith("timezone: UTC\nweek_start: sunday\n");
+    const context = await contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" });
+    expect(context.weekStart).toBe("sunday");
+  });
+
+  it("reads the client's metrics for Home, and none when the file names none", async () => {
+    const named = await repoWith(
+      "timezone: UTC\nhome: { metrics: [a.b, a.c, a.d, a.e, a.f, a.g, a.h, a.i] }\n",
+    );
+    const context = await contextFor({ repoDir: named, cube }, "sam@acme.com", { name: "cli" });
+    expect(context.homeMetrics).toEqual(["a.b", "a.c", "a.d", "a.e", "a.f", "a.g", "a.h", "a.i"]);
+    const plain = await repoWith("timezone: UTC\n");
+    const without = await contextFor({ repoDir: plain, cube }, "sam@acme.com", { name: "cli" });
+    expect(without.homeMetrics).toEqual([]);
+  });
+
+  it.each([
+    ["more than eight", "[a.b, a.c, a.d, a.e, a.f, a.g, a.h, a.i, a.j]"],
+    ["one twice", "[a.b, a.b]"],
+  ])("refuses metrics for Home that name %s", async (_what, metrics) => {
+    const repoDir = await repoWith(`timezone: UTC\nhome: { metrics: ${metrics} }\n`);
+    await expect(contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" })).rejects.toThrow(
+      "dipper.config.yaml is invalid: /home/metrics",
+    );
+  });
+
+  it("reads the alert settings, with the numbers the file leaves out", async () => {
+    const none = await readClientConfig(await repoWith("timezone: UTC\n"));
+    expect(none.alertSettings).toEqual({
+      quiet: undefined,
+      failures: { intraday: 3, daily: 2, pauseAfterDays: 7 },
+    });
+    const set = await readClientConfig(
+      await repoWith(
+        'timezone: UTC\nalerts:\n  quiet: { start: "22:00", end: "06:00" }\n  failures: { daily: 1, pause_after_days: 3 }\n',
+      ),
+    );
+    expect(set.alertSettings).toEqual({
+      quiet: { start: "22:00", end: "06:00" },
+      failures: { intraday: 3, daily: 1, pauseAfterDays: 3 },
+    });
+  });
+
+  it.each([
+    ["a time that isn't one", 'quiet: { start: "25:00", end: "06:00" }', "/alerts/quiet/start"],
+    ["no failed runs", "failures: { daily: 0 }", "/alerts/failures/daily"],
+  ])("refuses alert settings with %s", async (_what, alerts, path) => {
+    const repoDir = await repoWith(`timezone: UTC\nalerts:\n  ${alerts}\n`);
+    await expect(readClientConfig(repoDir)).rejects.toThrow(
+      `dipper.config.yaml is invalid: ${path}`,
+    );
+  });
+
+  it("reads when the Home mirror refreshes, five past midnight unless the file says", async () => {
+    const none = await readClientConfig(await repoWith("timezone: UTC\n"));
+    expect(none.homeRefresh).toBe("5 0 * * *");
+    const set = await readClientConfig(
+      await repoWith('timezone: UTC\nhome: { metrics: [], refresh: "0  6 * * *" }\n'),
+    );
+    expect(set.homeRefresh).toBe("0 6 * * *");
+  });
+
+  it("refuses a Home refresh that isn't a schedule", async () => {
+    const repoDir = await repoWith('timezone: UTC\nhome: { metrics: [], refresh: "at dawn" }\n');
+    await expect(readClientConfig(repoDir)).rejects.toThrow(
+      "dipper.config.yaml is invalid: home.refresh",
+    );
+  });
+
+  it("refuses a theme file outside the themes folder", async () => {
+    const repoDir = await repoWith("timezone: UTC\ntheme: ../elsewhere.yaml\n");
+    await expect(contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" })).rejects.toThrow(
+      "dipper.config.yaml is invalid: /theme",
+    );
+  });
+
+  it("reads models.thinking and refuses an unknown thinking level", async () => {
+    const set = await readClientConfig(
+      await repoWith(
+        "timezone: UTC\nmodels: { primary: anthropic/claude-sonnet, thinking: medium }\n",
+      ),
+    );
+    expect(set.models).toEqual({ primary: "anthropic/claude-sonnet", thinking: "medium" });
+    const bad = await repoWith(
+      "timezone: UTC\nmodels: { primary: anthropic/claude-sonnet, thinking: extreme }\n",
+    );
+    await expect(readClientConfig(bad)).rejects.toThrow(
+      "dipper.config.yaml is invalid: /models/thinking",
+    );
+  });
+
+  it("passes on the web server's address only when it is this machine's, for export.app's ?as=", async () => {
+    const local = { repoDir: fixtureRepo, cube, webUrl: "http://127.0.0.1:5173" };
+    const tunneled = { ...local, publicUrl: "https://dipper.example.ts.net" };
+    const hosted = { ...local, webUrl: "https://acme.dipper.example" };
+    const webUrlOf = async (config: Config) =>
+      (await contextFor(config, "sam@acme.com", { name: "cli" })).webUrl;
+    expect(await webUrlOf(local)).toBe("http://127.0.0.1:5173");
+    expect(await webUrlOf(tunneled)).toBeUndefined();
+    expect(await webUrlOf(hosted)).toBeUndefined();
+  });
+
+  it("reads the client's monthly AI model amounts as caps, leaving the usage log alone", async () => {
+    const repoDir = await repoWith("timezone: UTC\nusage: { fair_use: 50, ceiling: 150 }\n");
+    const context = await contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" });
+    expect(context.caps).toEqual({ fairUseUsd: 50, ceilingUsd: 150 });
+    expect(context.usage).toBeUndefined();
+  });
+
+  it("refuses a fair-use amount above the ceiling", async () => {
+    const repoDir = await repoWith("timezone: UTC\nusage: { fair_use: 200, ceiling: 150 }\n");
+    await expect(contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" })).rejects.toThrow(
+      "usage.fair_use can't be above usage.ceiling",
+    );
+  });
+
+  it("wires web from outboundProxyUrl and forwards command stores without leaking lifecycle fields", async () => {
+    const stores = memoryStores(() => undefined);
+    const withProxy = await contextFor(
+      { repoDir: fixtureRepo, cube, outboundProxyUrl: "http://127.0.0.1:1" },
+      "sam@acme.com",
+      { name: "cli" },
+      { stores },
+    );
+    expect(withProxy.web).toBeDefined();
+    expect(withProxy.usage).toBe(stores.usage);
+    expect(withProxy.alerts).toBe(stores.alerts);
+    expect(withProxy).not.toHaveProperty("feedback");
+    expect(withProxy).not.toHaveProperty("close");
+
+    const withoutProxy = await contextFor({ repoDir: fixtureRepo, cube }, "sam@acme.com", {
+      name: "cli",
+    });
+    expect(withoutProxy.web).toBeUndefined();
+  });
+
+  it("refuses a time zone that doesn't exist", async () => {
+    const repoDir = await repoWith("timezone: America/Gotham\n");
+    await expect(contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" })).rejects.toThrow(
+      "unknown time zone: America/Gotham",
+    );
+  });
+});

@@ -1,0 +1,9 @@
+# The parts of a client's dipper.config.yaml (concept/hosting.md) that Dipper reads so far.
+# The first day of a week in dates and charts. Monday when unset.
+week_start: monday
+theme: ./themes/acme.yaml
+# The in-app agent's AI model cost in US dollars a month (concept/models-and-usage.md#caps).
+usage: { fair_use: 50, ceiling: 150 }
+# Home's number tiles until a person chooses their own, up to eight (concept/interface.md#home).
+home:
+  metrics: [sales.net_revenue, orders.count, orders.average_order_value, sales.refund_rate]

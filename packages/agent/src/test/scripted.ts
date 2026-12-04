@@ -1,0 +1,53 @@
+// The agent on pi-ai's faux AI model, for other packages' tests: the web server's chat routes test
+// against it without importing Pi. Its replies are plain data, so nothing here names a Pi type.
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import type { WebReader } from "@dipper/core";
+import type { Agent } from "../agent.ts";
+import { testAgent } from "./fixtures.ts";
+import type { CommandRun } from "../types.ts";
+
+/** JSON, as a tool call's arguments. */
+type ScriptJson =
+  null | boolean | number | string | readonly ScriptJson[] | { [key: string]: ScriptJson };
+
+/**
+ * One reply of the faux AI model: an answer's text, a call to one tool by its name (such as
+ * query_run or ask), or a failure.
+ */
+export type ScriptedReply =
+  | string
+  | { readonly tool: string; readonly args: Readonly<Record<string, ScriptJson>> }
+  | { readonly error: string };
+
+export interface ScriptedAgentOptions {
+  /** The client repo, such as fixtures/client. */
+  readonly repoDir: string;
+  /** Cube's API, such as a test Cube's. */
+  readonly apiUrl: string;
+  readonly replies: readonly ScriptedReply[];
+  /** How fast answers stream. Left out, at once. */
+  readonly tokensPerSecond?: number | undefined;
+  /** What web.read reads pages with. Left out, web.read says it isn't set up. */
+  readonly web?: WebReader;
+  /** Told of each command the agent ran. */
+  readonly onCommand?: (run: CommandRun) => void;
+  /** Whether the faux AI model reads text alone. Left out, it reads images too. */
+  readonly textOnly?: boolean;
+}
+
+function stepOf(reply: ScriptedReply) {
+  if (typeof reply === "string") {
+    return fauxAssistantMessage(reply);
+  }
+  if ("error" in reply) {
+    return fauxAssistantMessage("", { stopReason: "error", errorMessage: reply.error });
+  }
+  return fauxAssistantMessage(fauxToolCall(reply.tool, reply.args), { stopReason: "toolUse" });
+}
+
+/** The agent, with its conversations in memory, answering with `replies` in order. */
+export async function scriptedAgent(options: ScriptedAgentOptions): Promise<Agent> {
+  const { replies, ...rest } = options;
+  const { agent } = await testAgent({ ...rest, responses: replies.map(stepOf) });
+  return agent;
+}

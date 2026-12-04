@@ -1,0 +1,7 @@
+ask: What was net revenue on the web in October 2026?
+as: sam@acme.com
+expect:
+  query:
+    measures: [sales.net_revenue]
+    timeDimension: { dimension: sales.happened_at, dateRange: ["2026-10-01", "2026-10-31"] }
+    filters: [{ member: sales.sales_channel, operator: equals, values: [web] }]

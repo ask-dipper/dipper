@@ -1,0 +1,163 @@
+// Where routines and their runs live (concept/routines.md): in the stack's Postgres (sql.ts),
+// or in memory where there is no database.
+import { isoInstant, memoryItemStore } from "../schedule/store.ts";
+import type { Routine, RoutineRun } from "./schema.ts";
+
+/** A routine as stored. Its newest run and total spend come from its runs. */
+export type StoredRoutine = Omit<Routine, "lastRun" | "spendUsd">;
+
+/** A routine's new state, and when it changed. */
+type RoutineStateChange = Pick<StoredRoutine, "state" | "pausedReason" | "updatedAt">;
+
+interface RoutineFilter {
+  readonly owner?: string | undefined;
+  readonly conversation?: string | undefined;
+}
+
+interface RoutineRunFilter {
+  readonly limit: number;
+  readonly query?: string | undefined;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+}
+
+/** Owners are emails in lowercase, and times are ISO 8601 instants. */
+export interface RoutineStore {
+  readonly create: (routine: StoredRoutine) => Promise<void>;
+  readonly get: (id: string) => Promise<Routine | undefined>;
+  /** Routines matching the optional owner and conversation filters, ordered by creation time. */
+  readonly list: (filter?: RoutineFilter) => Promise<Routine[]>;
+  /** Overwrites an existing routine with matching ID. */
+  readonly update: (routine: StoredRoutine) => Promise<void>;
+  /**
+   * Sets only the routine's state when `updatedAt` still matches `prev`, preserving concurrent
+   * edits made by its owner. Resolves with whether it updated.
+   */
+  readonly setState: (id: string, change: RoutineStateChange, prev: string) => Promise<boolean>;
+  /** Links a one-off routine's newly created conversation without bumping `updatedAt`. */
+  readonly setConversation: (id: string, conversation: string) => Promise<void>;
+  /** Removes the routine and its runs, if present. */
+  readonly remove: (id: string) => Promise<void>;
+  readonly addRun: (id: string, run: RoutineRun) => Promise<void>;
+  /** Runs for a routine, newest first, optionally filtered by keyword and inclusive date bounds. */
+  readonly runs: (id: string, filter: RoutineRunFilter) => Promise<RoutineRun[]>;
+  /** Deletes runs strictly older than the given instant. */
+  readonly forgetRuns: (before: string) => Promise<void>;
+}
+
+function copyRoutine(routine: StoredRoutine): StoredRoutine {
+  return {
+    ...routine,
+    runAt: routine.runAt === null ? null : isoInstant(routine.runAt),
+    skillInputs: { ...routine.skillInputs },
+    grants: routine.grants.map((grant) => ({ ...grant })),
+    createdAt: isoInstant(routine.createdAt),
+    updatedAt: isoInstant(routine.updatedAt),
+  };
+}
+
+function inDateWindow(at: string, from: string | undefined, to: string | undefined): boolean {
+  const afterFrom = from === undefined || at >= isoInstant(from);
+  const beforeTo = to === undefined || at <= isoInstant(to);
+  return afterFrom && beforeTo;
+}
+
+function matchesQuery(run: RoutineRun, needle: string | undefined): boolean {
+  if (needle === undefined || needle === "") {
+    return true;
+  }
+  const summary = run.summary?.toLowerCase() ?? "";
+  const error = run.error?.toLowerCase() ?? "";
+  return summary.includes(needle) || error.includes(needle);
+}
+
+function matchesRun(run: RoutineRun, filter: RoutineRunFilter): boolean {
+  return (
+    inDateWindow(run.at, filter.from, filter.to) && matchesQuery(run, filter.query?.toLowerCase())
+  );
+}
+
+function sortedRuns(entries: readonly RoutineRun[]): RoutineRun[] {
+  return entries
+    .map((run, order) => ({ run, order }))
+    .toSorted((a, b) => b.run.at.localeCompare(a.run.at) || b.order - a.order)
+    .map(({ run }) => run);
+}
+
+type RunMethods = Pick<RoutineStore, "addRun" | "runs" | "forgetRuns">;
+
+function memoryRoutineRuns(
+  runLog: Map<string, RoutineRun[]>,
+  hasRoutine: (id: string) => boolean,
+): RunMethods {
+  return {
+    addRun: async (id, run) => {
+      if (hasRoutine(id)) {
+        const list = runLog.get(id) ?? [];
+        runLog.set(id, [...list, { ...run, at: isoInstant(run.at) }]);
+      }
+      return Promise.resolve();
+    },
+    runs: async (id, filter) =>
+      Promise.resolve(
+        sortedRuns(runLog.get(id) ?? [])
+          .filter((run) => matchesRun(run, filter))
+          .slice(0, filter.limit),
+      ),
+    forgetRuns: async (before) => {
+      const cutoff = isoInstant(before);
+      for (const [id, list] of runLog) {
+        runLog.set(
+          id,
+          list.filter(({ at }) => at >= cutoff),
+        );
+      }
+      return Promise.resolve();
+    },
+  };
+}
+
+function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined): boolean {
+  return (
+    (filter?.owner === undefined || routine.owner === filter.owner) &&
+    (filter?.conversation === undefined || routine.conversation === filter.conversation)
+  );
+}
+
+/** Routines in memory. They last as long as the process. */
+export function memoryRoutines(): RoutineStore {
+  const routines = new Map<string, StoredRoutine>();
+  const runLog = new Map<string, RoutineRun[]>();
+  const crud = memoryItemStore<StoredRoutine, Routine, RoutineStateChange>(routines, {
+    normalize: copyRoutine,
+    hydrate: (routine) => {
+      const entries = runLog.get(routine.id) ?? [];
+      const newest = sortedRuns(entries)[0];
+      const spendUsd = entries.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
+      return {
+        ...copyRoutine(routine),
+        lastRun: newest === undefined ? null : { at: newest.at, outcome: newest.outcome },
+        spendUsd,
+      };
+    },
+    onRemove: (id) => {
+      runLog.delete(id);
+    },
+  });
+  return {
+    create: crud.create,
+    get: crud.get,
+    list: async (filter) => crud.listMatching((each) => matchesFilter(each, filter)),
+    update: crud.update,
+    setState: crud.setState,
+    setConversation: async (id, conversation) => {
+      const existing = routines.get(id);
+      if (existing !== undefined) {
+        routines.set(id, { ...existing, conversation });
+      }
+      return Promise.resolve();
+    },
+    remove: crud.remove,
+    ...memoryRoutineRuns(runLog, (id) => routines.has(id)),
+  };
+}

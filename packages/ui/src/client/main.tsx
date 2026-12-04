@@ -1,0 +1,76 @@
+// The browser app: the shell with the page its address names (shell/routes.tsx), or the sign-in
+// page for someone who hasn't signed in. An MCP client sends people to /connect to sign in and
+// allow it.
+import "@fontsource-variable/plus-jakarta-sans";
+import { useCallback, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import { api } from "./api.ts";
+import { showTabIcon } from "./brand/tab-icon.ts";
+import { chatApi } from "./chat/chat-api.ts";
+import { Loaded } from "./states/loaded.tsx";
+import { useLoad } from "./data/load.ts";
+import { LiveSession } from "./data/session.tsx";
+import { usePathname } from "./shell/router.tsx";
+import { appRoutes, authPage } from "./shell/routes.tsx";
+import { Shell } from "./shell/shell.tsx";
+import { SignedOutPrompt } from "./states/signed-out.tsx";
+import "./styles.css";
+import { startAccent } from "./theme/accent.ts";
+import { startMode } from "./theme/mode.ts";
+
+function Root() {
+  const load = useLoad(useCallback(async () => api.session(), []));
+  // The session is loaded once, then kept live, so a name saved on Profile reaches the top bar.
+  return (
+    <Loaded load={load}>
+      {(loaded) => (
+        <LiveSession initial={loaded}>{(session) => <Page session={session} />}</LiveSession>
+      )}
+    </Loaded>
+  );
+}
+
+function Page({ session }: { readonly session: Awaited<ReturnType<typeof api.session>> }) {
+  const pathname = usePathname();
+  const routes = useMemo(() => appRoutes(session, chatApi), [session]);
+  const gated = authPage(api, session, pathname);
+  if (gated !== undefined) {
+    return gated;
+  }
+  return (
+    <>
+      <Shell session={session} api={api} routes={routes} chat={chatApi} />
+      <SignedOutPrompt api={api} methods={session.methods} />
+    </>
+  );
+}
+
+/** How soon after a reload a missing file means the reload didn't help. */
+const RELOAD_SETTLE_MS = 10_000;
+
+/**
+ * Pages load the first time they open (shell/routes.tsx). After a deploy, this tab's old build
+ * asks for files the server no longer has, so load the page again, on the new build. A file still
+ * missing just after a reload is really missing, so the page doesn't try again and can't loop.
+ */
+function reloadOnStaleBuild(): void {
+  window.addEventListener("vite:preloadError", () => {
+    const [opened] = performance.getEntriesByType("navigation");
+    const justReloaded =
+      opened instanceof PerformanceNavigationTiming &&
+      opened.type === "reload" &&
+      performance.now() < RELOAD_SETTLE_MS;
+    if (!justReloaded) {
+      window.location.reload();
+    }
+  });
+}
+
+const root = document.getElementById("root");
+if (root !== null) {
+  reloadOnStaleBuild();
+  startMode();
+  // The tab icon can't read the page's CSS, so it is drawn again in each new accent.
+  startAccent(showTabIcon);
+  createRoot(root).render(<Root />);
+}

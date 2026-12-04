@@ -1,0 +1,146 @@
+// What the home page keeps for each person (concept/interface.md#home): the apps they pinned, and
+// the apps they opened lately, read from the usage events. Both leave out an app that app.list
+// wouldn't show the person, such as an archived one, and keep it in the store, so a restored app
+// comes back where it was (concept/apps.md#archive).
+import Type from "typebox";
+import { listApps } from "../apps/files.ts";
+import { AppId } from "../apps/schema.ts";
+import { addDays } from "../dates/calendar.ts";
+import { defineCommand, type Command, type Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { visibleHubs } from "../hubs/files.ts";
+import { HubId } from "../hubs/schema.ts";
+import { kept } from "../kept.ts";
+import { HUB_PIN, PinnedApp, type PinStore } from "../home/pins.ts";
+import { NOTHING, strict } from "../strict.ts";
+import { NAMED_DAYS, RecentApp } from "../usage/events.ts";
+import { idOf, type Noun } from "./app-or-hub.ts";
+import { personOf } from "./person.ts";
+import { dayOf } from "../usage/rollup.ts";
+
+const pinsOf = (context: Context): PinStore => kept(context.pins, "Pins are");
+
+/** Only the entries whose app the person would see in app.list. */
+async function shown<T extends { readonly id: string }>(
+  entries: readonly T[],
+  context: Context,
+): Promise<T[]> {
+  const listed = new Set((await listApps(context)).map(({ id }) => id));
+  return entries.filter(({ id }) => listed.has(id));
+}
+
+/** The ids of the hubs the person sees on the Apps page. */
+async function listedHubs(context: Context): Promise<Set<string>> {
+  return new Set((await visibleHubs(context)).map(({ id }) => id));
+}
+
+/** The person's pins they can open now, apps and hubs, in the order they pinned them. */
+async function pinsShown(context: Context): Promise<PinnedApp[]> {
+  const pins = await pinsOf(context).list(personOf(context));
+  const [apps, hubs] = await Promise.all([listApps(context), listedHubs(context)]);
+  const listed = new Set(apps.map(({ id }) => id));
+  return pins.flatMap((pin): PinnedApp[] => {
+    if (!pin.id.startsWith(HUB_PIN)) {
+      return listed.has(pin.id) ? [pin] : [];
+    }
+    const id = pin.id.slice(HUB_PIN.length);
+    return hubs.has(id) ? [{ id, kind: "hub", pinnedAt: pin.pinnedAt }] : [];
+  });
+}
+
+/** What a person pins: an app or a hub. */
+interface Pinnable {
+  /** What its pins' ids start with in the store. */
+  readonly prefix: string;
+  /** Whether the person sees it listed now. */
+  readonly listed: (context: Context, id: string) => Promise<boolean>;
+}
+
+const PINNABLE: Readonly<Record<Noun, Pinnable>> = {
+  app: { prefix: "", listed: async (context, id) => (await shown([{ id }], context)).length > 0 },
+  hub: { prefix: HUB_PIN, listed: async (context, id) => (await listedHubs(context)).has(id) },
+};
+
+/**
+ * The app or the hub a pin command names, such as { app: "weekly-sales" } or { hub: "revenue" }.
+ * Each key tags its member, so a wrong id is told only what that member wants (union-errors.ts).
+ */
+const PinInput = Type.Union(
+  [
+    Type.Object({ app: { ...AppId, presenceTag: true } }, strict),
+    Type.Object({ hub: { ...HubId, presenceTag: true } }, strict),
+  ],
+  { description: "The app, as { app }, or the hub, as { hub }." },
+);
+
+/** Whether the input names an app or a hub. */
+const nounOf = (input: { readonly app: string } | { readonly hub: string }): Noun =>
+  "app" in input ? "app" : "hub";
+
+function pinCommand(
+  name: string,
+  description: string,
+  change: (context: Context, noun: Noun, id: string) => Promise<void>,
+): Command {
+  return defineCommand({
+    name,
+    description: `${description}, in the order you pinned them.`,
+    input: PinInput,
+    output: Type.Array(PinnedApp),
+    effects: "write",
+    role: "viewer",
+    // Pins belong to the home page, so Claude and ChatGPT only read them.
+    mcp: false,
+    example: { app: "weekly-sales" },
+    run: async (given, context) => {
+      await change(context, nounOf(given), idOf(given));
+      return { result: await pinsShown(context) };
+    },
+  });
+}
+
+export const pinAdd = pinCommand(
+  "pin.add",
+  "Pins an app or a hub to your home page. Pins are yours alone. Returns your pins, apps and hubs",
+  async (context, noun, id) => {
+    const { prefix, listed } = PINNABLE[noun];
+    if (!(await listed(context, id))) {
+      // The same answer as reading it, so a hidden one can't be found by pinning it.
+      throw new CommandError("not_found", `There is no ${noun} ${id}.`);
+    }
+    await pinsOf(context).pin(personOf(context), prefix + id, context.now().toISOString());
+  },
+);
+
+export const pinRemove = pinCommand(
+  "pin.remove",
+  "Removes an app or a hub from your home page's pins, and is fine with one that isn't pinned. Returns your pins, apps and hubs",
+  async (context, noun, id) => pinsOf(context).unpin(personOf(context), PINNABLE[noun].prefix + id),
+);
+
+export const pinList = defineCommand({
+  name: "pin.list",
+  description:
+    "Lists the apps and hubs you pinned to your home page, in the order you pinned them. A hub's entry has kind: hub. A pin to an archived app or hub is kept, and left out until it is restored.",
+  input: NOTHING,
+  output: Type.Array(PinnedApp),
+  effects: "read",
+  role: "viewer",
+  run: async (_input, context) => ({ result: await pinsShown(context) }),
+});
+
+export const appRecent = defineCommand({
+  name: "app.recent",
+  description:
+    "Lists the apps you opened in the last 90 days, each with when you last opened it, most recent first.",
+  input: NOTHING,
+  output: Type.Array(RecentApp),
+  effects: "read",
+  role: "viewer",
+  run: async (_input, context) => {
+    const usage = kept(context.usage, "Opened apps are");
+    // The days whose events still name people (usage/rollup.ts).
+    const since = `${addDays(dayOf(context.now()), -NAMED_DAYS)}T00:00:00.000Z`;
+    return { result: await shown(await usage.opened(personOf(context), since), context) };
+  },
+});

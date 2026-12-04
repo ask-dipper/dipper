@@ -1,0 +1,108 @@
+# The starter definitions for margins, on the dbt mart fct_sales (concept/metrics.md). They
+# use the cost Shopify recorded when each item sold, so they match Shopify's profit report: sales
+# without a cost stay out of gross profit and gross margin. Amounts are in the shop's currency,
+# before tax. Costs are the finance group's, so no one else sees this cube.
+cubes:
+  - name: margins
+    description: >-
+      One row per sale or return line on a non-test order, with the cost Shopify recorded at the
+      time of sale. Sales without a recorded cost don’t count toward gross profit or margin.
+    sql_table: lake.marts.fct_sales
+    # Each result's asOf comes from the coverage of the sources its cubes read (coverage.yml).
+    # `date` is the time dimension its metrics are counted by, as on Home (concept/metrics.md).
+    meta: { sources: [shopify_orders, shopify_costs], date: happened_at }
+    joins:
+      - name: products
+        sql: "{CUBE}.shopify_variant_id = {products.variant_id}"
+        relationship: many_to_one
+      - name: calendar
+        sql: CAST(timezone('America/New_York', {CUBE}.happened_at::TIMESTAMPTZ) AS DATE) =
+          {calendar}.date_key
+        relationship: many_to_one
+    measures:
+      - name: cost_of_goods_sold
+        title: Cost of goods sold
+        description: >-
+          The cost Shopify recorded for each item when it sold, less the cost of items taken back.
+          Items the store had no cost for count as 0.
+        sql: "coalesce(cost_amount, 0)"
+        type: sum
+        format: currency
+        meta:
+          aliases: [COGS, product cost, item cost]
+          better: lower
+      - name: net_sales_with_cost
+        title: Net sales with a cost
+        description: Net sales of the items that have a recorded cost.
+        sql: net_sales_with_cost_amount
+        type: sum
+        format: currency
+        meta: { better: higher }
+      - name: gross_profit
+        title: Gross profit
+        description: Net sales with a cost, less the cost of goods sold.
+        sql: "{net_sales_with_cost} - {cost_of_goods_sold}"
+        type: number
+        format: currency
+        meta:
+          aliases: [profit, margin dollars]
+          better: higher
+      - name: gross_margin
+        title: Gross margin
+        description: Gross profit as a share of net sales with a cost.
+        sql: "{gross_profit} / NULLIF({net_sales_with_cost}, 0)"
+        type: number
+        format: percent
+        meta:
+          aliases: [margin, gross margin percent]
+          better: higher
+          agent_note: >-
+            Gross margin leaves out sales without a recorded cost. Show cost_coverage beside it
+            when the share is low, since the margin then describes only part of the sales.
+      - name: cost_coverage
+        title: Sales with a cost
+        description: The share of net sales whose items have a recorded cost.
+        sql: "{net_sales_with_cost} / NULLIF({net_sales}, 0)"
+        type: number
+        format: percent
+        meta:
+          aliases: [cost coverage]
+          better: higher
+      - name: net_sales
+        sql: net_sales_amount
+        type: sum
+        public: false
+    dimensions:
+      - name: sale_id
+        sql: shopify_sale_id
+        type: string
+        primary_key: true
+        public: false
+      - name: sales_channel
+        title: Sales channel
+        description: >-
+          The channel or app that created the order, such as web or pos. Apps show as ID numbers
+          until someone names them.
+        sql: channel
+        type: string
+      - name: happened_at
+        title: Sale date
+        description: >-
+          When the sale or return happened: a sale on the day of its order, a return on the day it
+          was processed.
+        sql: happened_at
+        type: time
+        # Cube's own week starts on Monday. Brands whose weeks start on Sunday get this one
+        # (week_start in dipper.config.yaml, concept/datasets.md#dates).
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+    segments:
+      - name: with_cost
+        title: With a cost
+        description: Sales of items that had a cost recorded in Shopify when they sold.
+        sql: "{CUBE}.cost_amount IS NOT NULL"
+    access_policy:
+      - group: finance
+        member_level: { includes: "*" }

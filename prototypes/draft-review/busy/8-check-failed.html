@@ -1,0 +1,72 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css">
+<style>
+  .err { margin-top: 10px; background: var(--card); border-radius: 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--bad) 25%, transparent); }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 8px 12px; font-size: 13.5px; margin-top: 14px; }
+  .kv .k { color: var(--text-3); }
+  tr.chg td:first-child { padding-left: 20px; }
+</style></head>
+<body>
+<script src="../icons.js"></script>
+<div class="topbar">
+  <div class="bird"><i></i><b></b><em></em></div>
+  <div class="search"><svg class="svg"><use href="#i-search"/></svg>Ask dipper or search…</div>
+  <div class="navlinks"><span>Home</span><span>Apps</span><span>Conversations</span></div>
+  <div class="avatar">MK</div>
+</div>
+<div class="wrap">
+  <div class="layers">
+    <div class="layer"><svg class="svg"><use href="#i-box"/></svg>Cubes</div>
+    <div class="layer on"><svg class="svg"><use href="#i-layers"/></svg>Models</div>
+    <div class="layer"><svg class="svg"><use href="#i-brush"/></svg>Staging</div>
+    <div class="layer"><svg class="svg"><use href="#i-db"/></svg>Raw tables</div>
+    <div class="spacer"></div>
+    <div class="layer">Drafts <span class="count">6</span></div>
+  </div>
+  <div class="card" style="min-height: 790px">
+    <div class="head">
+      <div class="head-row">
+        <div class="tile"><svg class="svg"><use href="#i-camera"/></svg></div>
+        <div class="name">customers_history</div>
+        <svg class="svg t3"><use href="#i-chevd"/></svg>
+        <span class="draft">Draft</span>
+        <span class="cap">dbt snapshot, new</span>
+        <div class="grow"></div>
+        <span class="btn">Discard</span>
+        <span class="btn line">Check again</span>
+        <span class="btn ink" style="opacity: .4">Publish</span>
+      </div>
+      <div class="desc">Keeps each version of a customer's record, so you can see what it said on any day.</div>
+      <div class="kv">
+        <span class="k">Watches</span><span><u style="text-decoration-color: var(--bs); text-underline-offset: 3px">dim_customers</u></span>
+        <span class="k">Same record when</span><span>customer_id matches</span>
+        <span class="k">New version when</span><span>updated_at changes</span>
+      </div>
+      <div class="check fail" style="margin-top: 16px; display:block">
+        <div style="display:flex; gap: 10px; align-items:center">
+          <svg class="svg"><use href="#i-alert"/></svg>
+          <span><b>Check failed at the build step</b>, 3 hours ago. Nothing was published, and nothing reads this yet.</span>
+          <span class="grow"></span>
+          <span class="btn line">Ask Dipper to fix it</span>
+        </div>
+        <div class="err mono">Snapshot 'customers_history': column "updated_at" is of type varchar, but a timestamp strategy needs a timestamp column.</div>
+        <div class="cap" style="margin-top: 8px">dim_customers stores updated_at as text. Cast it in the snapshot, or compare columns instead of a timestamp.</div>
+      </div>
+      <div style="display:flex; align-items:center; gap: 12px; margin-top: 16px">
+        <div class="seg"><span class="on">Columns</span><span style="opacity:.5">Rows</span><span>SQL</span></div>
+        <span class="cap">No rows until a check passes.</span>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th style="padding-left:20px; width: 220px">Column</th><th style="width: 130px">Type</th><th>What it holds</th><th style="width: 200px">Personal data</th></tr></thead>
+      <tbody>
+        <tr><td style="padding-left:20px">customer_id</td><td class="t2">bigint</td><td>The customer this version describes. From dim_customers.</td><td class="t2">No</td></tr>
+        <tr><td style="padding-left:20px">email</td><td class="t2">varchar</td><td>The customer's email at the time. From dim_customers.</td><td class="t2">Yes</td></tr>
+        <tr><td style="padding-left:20px">lifetime_orders</td><td class="t2">integer</td><td>Orders placed up to then. From dim_customers.</td><td class="t2">No</td></tr>
+        <tr><td style="padding-left:20px">dbt_valid_from</td><td class="t2">timestamp</td><td>When this version became true.</td><td class="t2">No</td></tr>
+        <tr><td style="padding-left:20px">dbt_valid_to</td><td class="t2">timestamp</td><td>When a newer version replaced it. Empty for the current one.</td><td class="t2">No</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body></html>

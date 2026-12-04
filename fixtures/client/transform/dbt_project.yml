@@ -1,0 +1,21 @@
+# Acme reporting marts built on published Pipelines staging.
+name: acme
+version: "0.1.0"
+config-version: 2
+profile: dipper
+
+require-dbt-version: [">=1.12.0", "<2.0.0"]
+
+model-paths: ["models"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  acme:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

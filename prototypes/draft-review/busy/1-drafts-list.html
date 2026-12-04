@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css">
+<style>
+  .group { padding: 4px 20px 12px; }
+  .group h3 { margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--text-2); display: flex; gap: 8px; align-items: center; }
+  .item { display: grid; grid-template-columns: 32px 1fr 230px 180px 20px; gap: 14px; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid var(--bf); }
+  .item:last-child { border-bottom: 0; }
+  .item .title { font-weight: 600; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  .kind { font-size: 12px; color: var(--text-3); font-weight: 500; }
+  .what { font-size: 13px; color: var(--text-2); margin-top: 3px; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .status.ok .svg { color: var(--good); } .status.fail .svg { color: var(--bad); } .status.none .svg { color: var(--text-3); }
+  .who { font-size: 12.5px; color: var(--text-3); }
+  .filters { display: flex; gap: 8px; padding: 0 20px 4px; }
+  .pill { height: 30px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--b); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); background: var(--card); }
+  .pill.on { background: var(--selected); border-color: transparent; color: var(--text); }
+</style></head>
+<body>
+<script src="../icons.js"></script>
+<div class="topbar">
+  <div class="bird"><i></i><b></b><em></em></div>
+  <div class="search"><svg class="svg"><use href="#i-search"/></svg>Ask dipper or search…</div>
+  <div class="navlinks"><span>Home</span><span>Apps</span><span>Conversations</span></div>
+  <div class="avatar">MK</div>
+</div>
+<div class="wrap">
+  <div class="layers">
+    <div class="layer"><svg class="svg"><use href="#i-box"/></svg>Cubes</div>
+    <div class="layer"><svg class="svg"><use href="#i-layers"/></svg>Models</div>
+    <div class="layer"><svg class="svg"><use href="#i-brush"/></svg>Staging</div>
+    <div class="layer"><svg class="svg"><use href="#i-db"/></svg>Raw tables</div>
+    <div class="spacer"></div>
+    <div class="layer on">Drafts <span class="count">6</span></div>
+  </div>
+  <div class="card" style="min-height: 790px">
+    <div class="head">
+      <div class="head-row"><div class="name">Drafts</div></div>
+      <div class="desc">Changes to metrics, cubes, models, and pipes that nobody has published yet. Everyone else still sees the published version.</div>
+    </div>
+    <div class="filters">
+      <span class="pill on">All 6</span><span class="pill">Mine 3</span>
+      <span class="pill">Metrics and cubes 3</span><span class="pill">Models 2</span><span class="pill">Pipes 1</span>
+    </div>
+
+    <div class="group">
+      <h3>Ready to publish</h3>
+      <div class="item">
+        <div class="tile sm"><svg class="svg"><use href="#i-layers"/></svg></div>
+        <div>
+          <div class="title">fct_sales <span class="kind">dbt model</span></div>
+          <div class="what">Adds discount_code, removes is_test, rewrites net_revenue</div>
+        </div>
+        <div class="status ok"><svg class="svg"><use href="#i-check"/></svg>Check passed · 48,210 rows</div>
+        <div class="who">Maya · 12 min ago</div>
+        <svg class="svg t3"><use href="#i-chev"/></svg>
+      </div>
+      <div class="item">
+        <div class="tile sm"><svg class="svg"><use href="#i-receipt"/></svg></div>
+        <div>
+          <div class="title">Big orders <span class="kind">New metric</span></div>
+          <div class="what">Orders worth over $200, less those cancelled since</div>
+        </div>
+        <div class="status ok"><svg class="svg"><use href="#i-check"/></svg>50 in the last 30 days</div>
+        <div class="who">You · 1 hour ago</div>
+        <svg class="svg t3"><use href="#i-chev"/></svg>
+      </div>
+      <div class="item">
+        <div class="tile sm"><svg class="svg"><use href="#i-box"/></svg></div>
+        <div>
+          <div class="title">Subscriptions <span class="kind">New cube</span></div>
+          <div class="what">4 metrics, 6 dimensions, 1 segment, on fct_subscriptions</div>
+        </div>
+        <div class="status ok"><svg class="svg"><use href="#i-check"/></svg>Numbers ready to preview</div>
+        <div class="who">You · yesterday</div>
+        <svg class="svg t3"><use href="#i-chev"/></svg>
+      </div>
+      <div class="item">
+        <div class="tile sm"><svg class="svg"><use href="#i-lock"/></svg></div>
+        <div>
+          <div class="title">Who sees Orders <span class="kind">Access to a cube</span></div>
+          <div class="what">Adds Finance. Hides customer_email from Marketing</div>
+        </div>
+        <div class="status none"><svg class="svg"><use href="#i-check"/></svg>Nothing to check</div>
+        <div class="who">Li · 2 days ago</div>
+        <svg class="svg t3"><use href="#i-chev"/></svg>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Needs a fix</h3>
+      <div class="item">
+        <div class="tile sm"><svg class="svg"><use href="#i-camera"/></svg></div>
+        <div>
+          <div class="title">customers_history <span class="kind">dbt snapshot</span></div>
+          <div class="what">New. Keeps each version of a customer record, checked by updated_at</div>
+        </div>
+        <div class="status fail"><svg class="svg"><use href="#i-alert"/></svg>Check failed at the build step</div>
+        <div class="who">You · 3 hours ago</div>
+        <svg class="svg t3"><use href="#i-chev"/></svg>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Checking</h3>
+      <div class="item">
+        <div class="tile sm"><svg class="svg"><use href="#i-plug"/></svg></div>
+        <div>
+          <div class="title">Klaviyo <span class="kind">New pipe</span></div>
+          <div class="what">Profiles, lists, and campaigns from Klaviyo's standard pipe</div>
+        </div>
+        <div class="status none"><svg class="svg"><use href="#i-clock"/></svg>Waiting behind 1 run</div>
+        <div class="who">Maya · 5 min ago</div>
+        <svg class="svg t3"><use href="#i-chev"/></svg>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,557 @@
+// End-to-end lineage graph builder tests across Acme (no Dagster), Dagster + Pipelines contract,
+// Cube lookups & views, permission boundaries, drafts, staleness propagation, and Dagster fallback.
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { findPerson } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
+import { memoryAlerts } from "../alerts/store.ts";
+import type { Context } from "../command.ts";
+import { coverageReply } from "../cube/fake.ts";
+import { dagsterReads } from "../dagster/client.ts";
+import { startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
+import type { DbtDraftBody } from "../dbt/draft.ts";
+import { memoryDrafts } from "../drafts/store.ts";
+import type { DraftStores } from "../drafts/stores.ts";
+import { memoryHomeMetrics } from "../home/metrics.ts";
+import type { Load, LoadRunner } from "../loads/runner.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { ACCESS, fixtureRepo } from "../commands/client-repo.ts";
+import { buildLineage } from "./build.ts";
+import { extractNeighborhood, resolveLineageNodeId } from "./graph.ts";
+
+const fake = fakeCube();
+const tempDirs: string[] = [];
+let acmeDir: string;
+let acmeAccess: string;
+let dagster: FakeDagster;
+
+beforeAll(async () => {
+  acmeDir = await fixtureRepo();
+  acmeAccess = await readAccessFile(acmeDir);
+});
+
+beforeEach(async () => {
+  dagster = await startFakeDagster();
+  fake.members.delete("everyone");
+  fake.members.delete("finance");
+  fake.members.delete("marketing");
+  fake.cubeMeta.clear();
+  fake.cubeWording.clear();
+});
+
+afterEach(async () => {
+  dagster.close();
+  await Promise.all(
+    tempDirs.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })),
+  );
+});
+
+async function makeTempDir(prefix: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function fakeLoads(loads: readonly Load[]): LoadRunner {
+  return {
+    list: async () => Promise.resolve([...loads]),
+    locations: async () => Promise.resolve(["defs.py"]),
+    start: async () => Promise.reject(new Error("unused")),
+    switchSchedule: async () => Promise.reject(new Error("unused")),
+    reload: async () => Promise.resolve({ ok: true }),
+  };
+}
+
+function sampleLoad(name: string, title: string, overrides: Partial<Load> = {}): Load {
+  return {
+    name,
+    title,
+    location: "defs.py",
+    dataset: `raw_${name.replace(/_dlt_load$|_load$/, "")}`,
+    settings: [],
+    schedules: [
+      {
+        name: `${name}_refresh`,
+        title: "Keep up to date",
+        when: "Every hour",
+        cron: "0 * * * *",
+        on: true,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+describe("buildLineage", () => {
+  it("builds Acme file-based lineage without Dagster, prevents self-loops, and marks drafts & coverage", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "orders.ordered_at", kind: "dimension", type: "time" },
+      { name: "sales.net_revenue", kind: "measure" },
+      { name: "calendar.day", kind: "dimension", type: "time" },
+    ]);
+    fake.members.set("finance", [{ name: "margins.gross_margin", kind: "measure" }]);
+    fake.cubeMeta.set("orders", { sources: ["shopify_orders"] });
+    fake.cubeMeta.set("sales", { sources: ["shopify_orders"] });
+    fake.cubeMeta.set("margins", { sources: ["shopify_orders", "sheets_cogs"] });
+    fake.cubeWording.set("orders", { title: "Orders", description: "One row per order." });
+    fake.cubeWording.set("sales", { title: "Sales" });
+    fake.cubeWording.set("margins", { title: "Margins" });
+    fake.replies.push(
+      coverageReply({
+        shopify_orders: "2026-11-18T13:00:00.000Z",
+        sheets_cogs: "2026-11-17T06:00:00.000Z",
+      }),
+    );
+
+    const dbtDrafts = memoryDrafts<DbtDraftBody>();
+    await dbtDrafts.update("fct_orders", 0, {
+      name: "fct_orders",
+      definition: {
+        model: "fct_orders",
+        description: "Orders draft",
+        noKeyReason: "Draft test",
+        sql: "select 1 as id",
+        columns: [
+          {
+            name: "id",
+            type: "integer",
+            description: "ID",
+            pii: false,
+            unique: true,
+            notNull: true,
+          },
+        ],
+      },
+      by: "omar@acme.com",
+      at: "2026-11-18T13:30:00.000Z",
+    });
+    const draftStores: DraftStores = { dbt: dbtDrafts };
+
+    const homeChoices = memoryHomeMetrics();
+    await homeChoices.set("dev@acme.com", ["orders.count"], "2026-11-18T12:00:00.000Z");
+
+    const context: Context = {
+      person: findPerson(acmeAccess, "dev@acme.com"),
+      surface: { name: "cli" },
+      cube: fake.cube,
+      timezone: "America/New_York",
+      weekStart: "monday",
+      repoDir: acmeDir,
+      now: () => new Date("2026-11-18T14:00:00.000Z"),
+      draftStores,
+      homeChoices,
+    };
+
+    const graph = await buildLineage(context);
+    expect(graph.dagsterConnected).toBe(false);
+    expect(graph.dagsterWarning).toBeUndefined();
+
+    // No self-loops on Acme pass-through staging models.
+    expect(graph.edges.some((edge) => edge.from === edge.to)).toBe(false);
+    // Internal calendar cube is omitted when no consumer reads it directly.
+    expect(graph.nodes.some((node) => node.id === "cube:calendar")).toBe(false);
+
+    const fctOrders = graph.nodes.find((node) => node.id === "model:fct_orders");
+    expect(fctOrders).toMatchObject({
+      layer: "model",
+      href: "/data/models/fct_orders",
+      hasDraft: true,
+    });
+
+    const margins = graph.nodes.find((node) => node.id === "cube:margins");
+    expect(margins?.freshness).toEqual({
+      status: "fresh",
+      at: "2026-11-17T06:00:00.000Z",
+    });
+
+    const edgeIds = new Set(graph.edges.map((edge) => edge.id));
+    expect(edgeIds.has("model:stg_shopify_orders__orders->model:fct_orders")).toBe(true);
+    expect(edgeIds.has("model:fct_sales->model:fct_orders")).toBe(true);
+    expect(edgeIds.has("model:fct_orders->cube:orders")).toBe(true);
+    expect(edgeIds.has("model:fct_sales->cube:margins")).toBe(true);
+    expect(edgeIds.has("cube:orders->consumer:home")).toBe(true);
+    expect(edgeIds.has("cube:orders->consumer:app:weekly-sales")).toBe(true);
+  });
+
+  it("stitches Dagster raw assets, Pipelines staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
+    const repoDir = await makeTempDir("dipper-lineage-");
+    const contractDir = await makeTempDir("dipper-contract-");
+    const contractFile = join(contractDir, "contract.json");
+
+    await writeFile(join(repoDir, "access.yaml"), ACCESS);
+    await writeFile(
+      join(repoDir, "client.yaml"),
+      "sources:\n  shopify_orders: {}\n  sheets_cogs: {}\n",
+    );
+    await writeFile(
+      contractFile,
+      JSON.stringify({
+        staging: {
+          schema: "acme_staging",
+          by_source: {
+            shopify_orders: {
+              stg_shopify_orders__orders: [{ name: "order_id", type: "varchar" }],
+            },
+            sheets_cogs: {
+              stg_sheets__cogs: [{ name: "sku", type: "varchar" }],
+            },
+          },
+        },
+        client_yaml: { cadences: ["hourly"], lanes: {}, settings: { sources: [] } },
+        startable_jobs: { by_source: {} },
+        secrets_folder: { files: {} },
+      }),
+    );
+
+    await mkdir(join(repoDir, "transform/models/intermediate"), { recursive: true });
+    await mkdir(join(repoDir, "transform/models/marts"), { recursive: true });
+    await mkdir(join(repoDir, "model/cubes"), { recursive: true });
+    await mkdir(join(repoDir, "model/views"), { recursive: true });
+    await mkdir(join(repoDir, "apps/exec"), { recursive: true });
+    await mkdir(join(repoDir, "apps/secret-fin"), { recursive: true });
+    await mkdir(join(repoDir, "apps/archived-app"), { recursive: true });
+
+    await writeFile(join(repoDir, "transform/dbt_project.yml"), "name: acme\n");
+    await writeFile(
+      join(repoDir, "transform/models/intermediate/int_order_items.sql"),
+      "select * from {{ source('acme_staging', 'stg_shopify_orders__orders') }}",
+    );
+    await writeFile(
+      join(repoDir, "transform/models/marts/fct_orders.sql"),
+      "select * from {{ ref('int_order_items') }} left join {{ source('acme_staging', 'stg_sheets__cogs') }} using (sku)",
+    );
+    await writeFile(join(repoDir, "transform/models/marts/fct_secret.sql"), "select 1 as id");
+    await writeFile(
+      join(repoDir, "transform/models/marts/dim_customers.sql"),
+      "select 1 as customer_id",
+    );
+    await writeFile(
+      join(repoDir, "model/cubes/orders.yml"),
+      `cubes:
+  - name: orders
+    sql: "select * from lake.marts.fct_orders left join lake.marts.dim_customers using (customer_id)"
+    meta:
+      lookups:
+        mart: fct_orders
+        table: lake.marts.fct_orders
+        lookups:
+          - mart: dim_customers
+            table: lake.marts.dim_customers
+            on: customer_id
+            columns: [{ column: email }]
+    measures:
+      - name: count
+        type: count
+`,
+    );
+    await writeFile(
+      join(repoDir, "model/cubes/secret_fin.yml"),
+      "cubes:\n  - name: secret_fin\n    sql_table: lake.marts.fct_secret\n    measures:\n      - name: margin\n        type: sum\n",
+    );
+    await writeFile(
+      join(repoDir, "model/views/overview.yml"),
+      `views:
+  - name: overview
+    title: Overview
+    meta: { made_in_dipper: true }
+    cubes:
+      - join_path: orders
+        includes: [count]
+`,
+    );
+    await writeFile(
+      join(repoDir, "apps/exec/app.yaml"),
+      `id: exec
+title: Exec
+access: { visibility: workspace }
+datasets:
+  d: { measures: [overview.count] }
+layout: []
+`,
+    );
+    await writeFile(
+      join(repoDir, "apps/secret-fin/app.yaml"),
+      `id: secret-fin
+title: Secret Finance
+access: { visibility: restricted, groups: [finance] }
+datasets:
+  d: { measures: [orders.count, secret_fin.margin] }
+layout: []
+`,
+    );
+    await writeFile(
+      join(repoDir, "apps/archived-app/app.yaml"),
+      `id: archived-app
+title: Archived
+archived: { by: maya@acme.com, at: "2026-11-01T00:00:00.000Z" }
+access: { visibility: workspace }
+datasets:
+  d: { measures: [orders.count] }
+layout: []
+`,
+    );
+
+    // Developer only in marketing group (cannot see finance cube/app or other people's alerts).
+    const restrictedAccess = `people:
+  - { email: dev@acme.com, role: developer, groups: [marketing] }
+  - { email: admin-dev@acme.com, role: developer, admin: true, groups: [marketing] }
+  - { email: other@acme.com, role: editor, groups: [finance] }
+groups: { finance: Finance, marketing: Marketing }
+`;
+    await writeFile(join(repoDir, "access.yaml"), restrictedAccess);
+
+    fake.members.set("marketing", [
+      { name: "orders.count", kind: "measure" },
+      { name: "overview.count", kind: "measure" },
+    ]);
+    fake.members.set("finance", [{ name: "secret_fin.margin", kind: "measure" }]);
+    fake.cubeWording.set("orders", { title: "Orders" });
+    fake.cubeWording.set("overview", { title: "Overview" });
+    fake.cubeWording.set("secret_fin", { title: "Secret Finance" });
+
+    dagster.replies.push({
+      body: {
+        data: {
+          assetNodes: [
+            {
+              assetKey: { path: ["raw", "shopify_orders", "orders"] },
+              groupName: "shopify_orders",
+              description: "Raw Shopify orders.",
+              kinds: ["dlt"],
+              jobNames: ["shopify_orders_dlt_load"],
+              dependencyKeys: [],
+              assetMaterializations: [
+                {
+                  runId: "run-1",
+                  timestamp: String(new Date("2026-11-18T13:45:00.000Z").getTime()),
+                  metadataEntries: [
+                    { __typename: "IntMetadataEntry", label: "rows", intValue: 1200 },
+                  ],
+                },
+              ],
+            },
+            {
+              assetKey: { path: ["raw", "sheets", "cogs"] },
+              groupName: "sheets_cogs",
+              description: "Raw COGS sheet.",
+              kinds: ["dlt"],
+              jobNames: ["sheets_cogs_load"],
+              dependencyKeys: [],
+              assetMaterializations: [
+                {
+                  runId: "run-2",
+                  timestamp: String(new Date("2026-11-14T10:00:00.000Z").getTime()),
+                  metadataEntries: [],
+                },
+              ],
+            },
+            {
+              assetKey: { path: ["raw", "helpdesk", "pipe_helpdesk_raw"] },
+              groupName: "helpdesk",
+              description: "Pipe helpdesk.",
+              kinds: ["dlt"],
+              jobNames: ["pipe_helpdesk_load"],
+              dependencyKeys: [],
+              assetMaterializations: [
+                {
+                  runId: "run-3",
+                  timestamp: String(new Date("2026-11-18T13:00:00.000Z").getTime()),
+                  metadataEntries: [
+                    { __typename: "TextMetadataEntry", label: "dataset", text: "raw_helpdesk" },
+                    { __typename: "JsonMetadataEntry", label: "tables", jsonString: '["tickets"]' },
+                    { __typename: "IntMetadataEntry", label: "rows", intValue: 250 },
+                  ],
+                },
+              ],
+            },
+            {
+              assetKey: { path: ["staging", "stg_shopify_orders__orders"] },
+              groupName: "staging",
+              description: null,
+              kinds: ["dbt"],
+              jobNames: ["dbt_build"],
+              dependencyKeys: [{ path: ["raw", "shopify_orders", "orders"] }],
+              assetMaterializations: [],
+            },
+            {
+              assetKey: { path: ["staging", "stg_sheets__cogs"] },
+              groupName: "staging",
+              description: null,
+              kinds: ["dbt"],
+              jobNames: ["dbt_build"],
+              dependencyKeys: [{ path: ["raw", "sheets", "cogs"] }],
+              assetMaterializations: [],
+            },
+          ],
+        },
+      },
+    });
+
+    const alerts = memoryAlerts();
+    await alerts.create({
+      id: "own-alert",
+      owner: "dev@acme.com",
+      name: "Order Drop",
+      note: null,
+      query: { measures: ["orders.count"] },
+      sql: "select 1 where orders_count < 5",
+      schedule: "0 9 * * *",
+      channel: "email",
+      options: {},
+      app: null,
+      state: "active",
+      pausedReason: null,
+      createdAt: "2026-11-01T00:00:00.000Z",
+      updatedAt: "2026-11-01T00:00:00.000Z",
+    });
+    await alerts.create({
+      id: "private-alert",
+      owner: "other@acme.com",
+      name: "Private Finance Alert",
+      note: null,
+      query: { measures: ["orders.count"] },
+      sql: "select 1",
+      schedule: "0 9 * * *",
+      channel: "email",
+      options: {},
+      app: null,
+      state: "active",
+      pausedReason: null,
+      createdAt: "2026-11-01T00:00:00.000Z",
+      updatedAt: "2026-11-01T00:00:00.000Z",
+    });
+
+    const loads = fakeLoads([
+      sampleLoad("shopify_orders_dlt_load", "Shopify orders", {
+        dataset: "raw_shopify_orders",
+        lastRun: { id: "run-1", status: "succeeded" },
+      }),
+      sampleLoad("sheets_cogs_load", "Google Sheets COGS", {
+        dataset: "raw_sheets",
+        schedules: [
+          {
+            name: "sheets_cogs_refresh",
+            title: "Keep up to date",
+            when: "Daily",
+            cron: "0 6 * * *",
+            on: false,
+          },
+        ],
+      }),
+      sampleLoad("pipe_helpdesk_load", "Pipe Helpdesk", {
+        dataset: "raw_helpdesk",
+        origin: "pipe",
+        lastRun: { id: "run-3", status: "failed" },
+      }),
+    ]);
+
+    const context: Context = {
+      person: findPerson(restrictedAccess, "dev@acme.com"),
+      surface: { name: "cli" },
+      cube: fake.cube,
+      timezone: "America/New_York",
+      weekStart: "monday",
+      repoDir,
+      now: () => new Date("2026-11-18T14:00:00.000Z"),
+      sources: { contract: contractFile, settingsDir: contractDir },
+      dagster: dagsterReads(dagster.url),
+      loads,
+      alerts,
+    };
+
+    const graph = await buildLineage(context);
+    expect(graph.dagsterConnected).toBe(true);
+
+    // Check raw node deep links and health statuses.
+    const rawOrders = graph.nodes.find((n) => n.id === "raw:raw/shopify_orders/orders");
+    expect(rawOrders).toMatchObject({
+      href: "/data/raw/shopify_orders_dlt_load/orders",
+      freshness: { status: "fresh" },
+      dagster: { rowCount: 1200 },
+    });
+
+    const rawCogs = graph.nodes.find((n) => n.id === "raw:raw/sheets/cogs");
+    expect(rawCogs?.freshness).toMatchObject({
+      status: "stale",
+      note: "Schedule is off",
+    });
+
+    const rawPipe = graph.nodes.find((n) => n.id === "raw:raw/helpdesk/pipe_helpdesk_raw");
+    expect(rawPipe).toMatchObject({
+      href: "/data/raw/pipe_helpdesk_load/tickets",
+      rawTables: ["tickets"],
+      freshness: { status: "failed", note: "Last load failed" },
+      dagster: { rowCount: 250 },
+    });
+
+    // Resolves pipe raw table lookup from /data/raw/:load/:table.
+    expect(
+      resolveLineageNodeId(graph, {
+        kind: "raw",
+        load: "pipe_helpdesk_load",
+        table: "TICKETS",
+      }),
+    ).toBe("raw:raw/helpdesk/pipe_helpdesk_raw");
+
+    // Permission boundaries: secret cube, restricted app, archived app, and other person's alert are absent.
+    const nodeIds = new Set(graph.nodes.map((n) => n.id));
+    expect(nodeIds.has("cube:secret_fin")).toBe(false);
+    expect(nodeIds.has("consumer:app:secret-fin")).toBe(false);
+    expect(nodeIds.has("consumer:app:archived-app")).toBe(false);
+    expect(nodeIds.has("consumer:alert:private-alert")).toBe(false);
+    expect(nodeIds.has("consumer:alert:own-alert")).toBe(true);
+    expect(nodeIds.has("consumer:app:exec")).toBe(true);
+
+    // End-to-end path: raw -> staging -> intermediate -> model -> view -> app & alert.
+    const edgeIds = new Set(graph.edges.map((e) => e.id));
+    expect(edgeIds.has("raw:raw/shopify_orders/orders->model:stg_shopify_orders__orders")).toBe(
+      true,
+    );
+    expect(edgeIds.has("model:stg_shopify_orders__orders->model:int_order_items")).toBe(true);
+    expect(edgeIds.has("model:int_order_items->model:fct_orders")).toBe(true);
+    expect(edgeIds.has("model:fct_orders->cube:orders")).toBe(true);
+    expect(edgeIds.has("model:dim_customers->cube:orders")).toBe(true);
+    expect(edgeIds.has("model:fct_orders->cube:overview")).toBe(true);
+    expect(edgeIds.has("cube:overview->consumer:app:exec")).toBe(true);
+    expect(edgeIds.has("cube:orders->consumer:alert:own-alert")).toBe(true);
+
+    // Staleness from raw COGS propagates through fct_orders -> orders/overview -> exec app & alert.
+    const neighborhood = extractNeighborhood(graph, "model:fct_orders");
+    expect(neighborhood.stalePathNodeIds.has("raw:raw/sheets/cogs")).toBe(true);
+    expect(neighborhood.stalePathNodeIds.has("model:fct_orders")).toBe(true);
+    expect(neighborhood.stalePathNodeIds.has("cube:overview")).toBe(true);
+    expect(neighborhood.stalePathNodeIds.has("consumer:app:exec")).toBe(true);
+
+    // An admin developer sees everyone's alerts (including private-alert).
+    const adminGraph = await buildLineage({
+      ...context,
+      person: findPerson(restrictedAccess, "admin-dev@acme.com"),
+    });
+    expect(adminGraph.nodes.some((n) => n.id === "consumer:alert:private-alert")).toBe(true);
+  });
+
+  it("degrades gracefully when Dagster is unreachable", async () => {
+    fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+    dagster.replies.push({ status: 500, body: { error: "boom" } });
+
+    const context: Context = {
+      person: findPerson(acmeAccess, "dev@acme.com"),
+      surface: { name: "cli" },
+      cube: fake.cube,
+      timezone: "America/New_York",
+      weekStart: "monday",
+      repoDir: acmeDir,
+      now: () => new Date("2026-11-18T14:00:00.000Z"),
+      dagster: dagsterReads(dagster.url),
+    };
+
+    const graph = await buildLineage(context);
+    expect(graph.dagsterConnected).toBe(false);
+    expect(graph.dagsterWarning).toBeDefined();
+    expect(graph.nodes.some((node) => node.id === "model:fct_orders")).toBe(true);
+    expect(graph.nodes.some((node) => node.id === "cube:orders")).toBe(true);
+  });
+});

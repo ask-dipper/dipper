@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <!--
+    Dipper's mark (1b eye, 2e beak, 5a coral). All one color, plain geometry:
+    head circle at 42,50 r32; beak triangle overlapping it; white eye centered
+    in the head; pupil centered in the eye. The coral fill is the default accent
+    preset. The dip (thinking) rotates the whole mark around 42,50.
+    Sizes: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
+  -->
+  <polygon points="54,28 92,50 54,72" fill="#D9574F"/>
+  <circle cx="42" cy="50" r="32" fill="#D9574F"/>
+  <circle cx="42" cy="50" r="11.5" fill="#FFFFFF"/>
+  <circle cx="42" cy="50" r="5.2" fill="#16181D"/>
+</svg>

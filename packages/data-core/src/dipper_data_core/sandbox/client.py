@@ -1,0 +1,133 @@
+"""The `dipper` module a script imports in a code run (concept/sandbox.md).
+
+`dipper.call` runs a command as the person who asked, with their role and groups, and
+`dipper.query` reads rows through query.run. `dipper.answer` sets the run's answer: text, and at
+most one table, which the chat shows labeled Analysis.
+"""
+
+import math
+from collections.abc import Mapping, Sequence
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, JsonValue
+
+from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table
+
+
+class CommandFailedError(Exception):
+    """A command the script called failed, with Dipper's code and message."""
+
+    def __init__(self, command: str, code: str, message: str) -> None:
+        """Keep the code, such as forbidden, and Dipper's message."""
+        super().__init__(f"{command} failed ({code}): {message}")
+        self.code = code
+
+
+class Frame(Protocol):
+    """A table such as a pandas DataFrame, which gives its rows as records."""
+
+    def to_dict(self, *, orient: Literal["records"]) -> Sequence[Mapping[str, object]]:
+        """One mapping per row, keyed by column name."""
+        ...
+
+
+class _Run:
+    """The pipe, and the answer the run returns at its end."""
+
+    def __init__(self) -> None:
+        self.pipe: Pipe | None = None
+        self.text: str | None = None
+        self.table: Table | None = None
+
+
+_run = _Run()
+
+
+def connect(pipe: Pipe) -> None:
+    """Start a run on this pipe, with no answer yet."""
+    _run.pipe = pipe
+    _run.text = None
+    _run.table = None
+
+
+def answered() -> tuple[str | None, Table | None]:
+    """The run's answer so far: its text and its table."""
+    return _run.text, _run.table
+
+
+def call(command: str, command_input: Mapping[str, JsonValue] | None = None) -> JsonValue:
+    """Run a command as the person and return its result, or raise CommandFailedError.
+
+    A read or a draft edit runs now. A change that would ask the person first isn't run: its
+    result says it was asked, and Dipper asks the person about it after the run.
+    """
+    if _run.pipe is None:
+        msg = "dipper.call works only inside a code run."
+        raise RuntimeError(msg)
+    _run.pipe.send(Call(call=command, input=dict(command_input or {})))
+    envelope = _run.pipe.reply()
+    if envelope.error is not None:
+        raise CommandFailedError(command, envelope.error.code, envelope.error.message)
+    return envelope.result
+
+
+class _Rows(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    rows: list[dict[str, Cell]]
+
+
+def query(cube_query: Mapping[str, JsonValue]) -> list[dict[str, Cell]]:
+    """Run a Cube query through query.run and return its rows, one dict per row."""
+    return _Rows.model_validate(call("query.run", dict(cube_query))).rows
+
+
+def _cell(value: object) -> Cell:
+    """A value a table cell can hold: times as ISO text, numbers that aren't finite as null."""
+    if value is None or isinstance(value, bool | int | str):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    item = getattr(value, "item", None)
+    if callable(item):
+        return _cell(item())
+    isoformat = getattr(value, "isoformat", None)
+    if callable(isoformat):
+        return str(isoformat())
+    return str(value)
+
+
+type Kind = Literal["number", "string", "time", "boolean"]
+
+
+def _kind(value: object) -> Kind:
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int | float):
+        return "number"
+    if callable(getattr(value, "isoformat", None)):
+        return "time"
+    item = getattr(value, "item", None)
+    return _kind(item()) if callable(item) else "string"
+
+
+def _column(name: str, values: list[object]) -> Column:
+    kinds: set[Kind] = {_kind(value) for value in values if value is not None}
+    kind: Kind = kinds.pop() if len(kinds) == 1 else "string"
+    return Column(name=name, title=name, type=kind)
+
+
+def _table(table: Frame | Sequence[Mapping[str, object]]) -> Table:
+    records = table if isinstance(table, Sequence) else table.to_dict(orient="records")
+    names = list(dict.fromkeys(str(name) for record in records for name in record))
+    columns = [_column(name, [record.get(name) for record in records]) for name in names]
+    rows = [{str(name): _cell(value) for name, value in record.items()} for record in records]
+    return Table(columns=columns, rows=rows)
+
+
+def answer(
+    text: str | None = None, table: Frame | Sequence[Mapping[str, object]] | None = None
+) -> None:
+    """Set the run's answer: text, and at most one table. A later call replaces both."""
+    _run.text = text
+    _run.table = None if table is None else _table(table)

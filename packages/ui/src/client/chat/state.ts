@@ -1,0 +1,381 @@
+// What the chat shows of one conversation: its stored history, and the run in progress built up from
+// the agent's events. The history is the truth once a run ends, so the run's own part is dropped
+// whenever a fresh history arrives after it.
+import type { Message } from "./chat-api.ts";
+import {
+  toolDisplayOf,
+  type StreamEvent,
+  type Answer,
+  type AnsweredSet,
+  type ConversationDetail,
+  type FollowedRun,
+  type HistoryItem,
+  type OpenQuestions,
+  type ThinkingLevel,
+  type ToolDisplay,
+} from "@dipper/agent/browser";
+
+/**
+ * A piece of the run in progress: text the agent is writing, a command it runs, or a message the
+ * person wrote while it worked, where the agent read it.
+ */
+export type Segment =
+  | { readonly kind: "text"; readonly text: string }
+  | ({ readonly kind: "person" } & Submitted)
+  /** Dipper's own line, such as when a run the agent started ended. It is saved once it shows. */
+  | { readonly kind: "dipper"; readonly text: string }
+  | (Readonly<ToolDisplay> & {
+      readonly kind: "tool";
+      readonly callId: string;
+      readonly tool: string;
+      readonly state: "running" | "ok" | "failed";
+    });
+
+/** A message in the browser, with the ID used to send it and find it in saved history. */
+export interface Submitted {
+  readonly message: Message;
+  readonly requestId: string;
+}
+
+export interface ChatView {
+  /** The conversation shown. None for a new chat that has no message yet. */
+  readonly conversation?: string | undefined;
+  readonly fast?: boolean | undefined;
+  readonly thinking?: ThinkingLevel | undefined;
+  readonly thinkingLevels?: readonly ThinkingLevel[] | undefined;
+  readonly history: readonly HistoryItem[];
+  /** The runs Dipper waits on for this conversation (concept/chat.md#a-followed-run). */
+  readonly following?: readonly FollowedRun[] | undefined;
+  readonly questions: readonly OpenQuestions[];
+  /** Questions the person just answered, shown until the history holds them. */
+  readonly settled: readonly AnsweredSet[];
+  /** The run in progress, oldest piece first. */
+  readonly live: readonly Segment[];
+  /** The person's message, shown until the history holds it. */
+  readonly sent?: Submitted | undefined;
+  /** The messages sent while the agent works that it hasn't read yet, oldest first. */
+  readonly waiting: readonly Submitted[];
+  /** A message sent while the agent worked whose send failed, which Try again sends again. */
+  readonly unsent?: Message | undefined;
+  readonly running: boolean;
+  /** The first message is still waiting for its conversation or stream. */
+  readonly starting?: boolean | undefined;
+  /** The current request has asked the person for a decision. */
+  readonly asked?: boolean | undefined;
+  /** Why the last run, message, or chat action failed. */
+  readonly problem?: string | undefined;
+  /** Whether sending the last message again addresses the problem. */
+  readonly canResend?: boolean | undefined;
+  /** The AI model's failure the agent is retrying after. */
+  readonly retrying?: string | undefined;
+  /** Why the agent stopped before it finished. */
+  readonly stopped?: "turn_limit" | undefined;
+}
+
+/** What the view keeps of a conversation the server sent. */
+type Detail = Pick<
+  ConversationDetail,
+  "history" | "questions" | "fast" | "thinking" | "thinkingLevels" | "following"
+>;
+
+export type ChatAction =
+  /** A conversation's history arrived. One for a conversation no longer shown is dropped. */
+  | {
+      readonly type: "loaded";
+      readonly conversation: string;
+      readonly detail: Detail;
+    }
+  | { readonly type: "fast"; readonly conversation: string | undefined; readonly fast: boolean }
+  | {
+      readonly type: "thinking";
+      readonly conversation: string | undefined;
+      readonly thinking: ThinkingLevel;
+    }
+  | { readonly type: "event"; readonly event: StreamEvent }
+  | { readonly type: "sent"; readonly submission: Submitted; readonly starting?: true }
+  /** The person wrote while the agent works. The message waits until the agent reads it. */
+  | { readonly type: "waiting"; readonly submission: Submitted }
+  /**
+   * The person's answers to one set of questions reached the server. It carries the questions,
+   * since the stream may close them before the answer returns.
+   */
+  | {
+      readonly type: "answered";
+      readonly conversation: string;
+      readonly open: OpenQuestions;
+      readonly answers: readonly Answer[];
+    }
+  /** The stream opened again, and resends the answer in flight from its start. */
+  | { readonly type: "connected" }
+  /** Something failed in a conversation. One for a conversation no longer shown is dropped. */
+  | {
+      readonly type: "failed";
+      readonly conversation: string | undefined;
+      readonly message: string;
+      readonly operation?: "send" | "stop" | "withdraw" | "setting";
+      /** The ID of the message whose send failed, when it was sent while the agent worked. */
+      readonly requestId?: string;
+    }
+  | { readonly type: "first_settled"; readonly cancelled?: true }
+  /** A new chat's first message made its conversation. */
+  | { readonly type: "began"; readonly conversation: string }
+  /** Another conversation, or a new one, opens. */
+  | { readonly type: "reset"; readonly conversation: string | undefined };
+
+export const EMPTY_VIEW: ChatView = {
+  history: [],
+  questions: [],
+  settled: [],
+  live: [],
+  waiting: [],
+  running: false,
+};
+
+/** The run's pieces with text added to the last piece of text, or a new one after a command. */
+function addText(live: readonly Segment[], text: string, replace: boolean): Segment[] {
+  const last = live.at(-1);
+  if (last?.kind !== "text") {
+    return [...live, { kind: "text", text }];
+  }
+  return [...live.slice(0, -1), { kind: "text", text: replace ? text : last.text + text }];
+}
+
+function endTool(
+  live: readonly Segment[],
+  event: Extract<StreamEvent, { type: "tool_end" }>,
+): Segment[] {
+  const { callId, ok } = event;
+  const shown = toolDisplayOf(event);
+  return live.map((segment) =>
+    segment.kind === "tool" && segment.callId === callId
+      ? { ...segment, state: ok ? "ok" : "failed", ...shown }
+      : segment,
+  );
+}
+
+/** The view's run, changed by an event that adds to it. */
+function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
+  const { live } = view;
+  if (event.type === "placed") {
+    const read = view.waiting.find(({ requestId }) => requestId === event.requestId);
+    return read === undefined ? live : [...live, { kind: "person", ...read }];
+  }
+  if (event.type === "dipper") {
+    return [...live, { kind: "dipper", text: event.text }];
+  }
+  if (event.type === "text") {
+    return addText(live, event.delta, false);
+  }
+  if (event.type === "text_replace") {
+    return addText(live, event.text, true);
+  }
+  if (event.type === "tool_start") {
+    return [...live, { kind: "tool", callId: event.callId, tool: event.tool, state: "running" }];
+  }
+  return event.type === "tool_end" ? endTool(live, event) : live;
+}
+
+function questionsAfter(view: ChatView, event: StreamEvent): readonly OpenQuestions[] {
+  if (event.type === "questions") {
+    const known = view.questions.some(({ id }) => id === event.id);
+    return known
+      ? view.questions
+      : [...view.questions, { id: event.id, kind: event.kind, questions: event.questions }];
+  }
+  if (event.type === "questions_closed") {
+    return view.questions.filter(({ id }) => id !== event.id);
+  }
+  return view.questions;
+}
+
+/** Events that show the agent at work. */
+const WORKING = new Set<StreamEvent["type"]>(["text", "text_replace", "tool_start"]);
+
+/** The run's state after an event: whether it runs, and what went wrong. */
+function runAfter(event: StreamEvent): Partial<ChatView> {
+  if (event.type === "run_start") {
+    return { running: true, problem: undefined, retrying: undefined, stopped: undefined };
+  }
+  if (WORKING.has(event.type)) {
+    return { running: true, retrying: undefined };
+  }
+  if (event.type === "retry") {
+    return { retrying: event.message };
+  }
+  if (event.type === "error") {
+    return { problem: event.message, retrying: undefined };
+  }
+  if (event.type === "run_end") {
+    return { running: false, retrying: undefined, stopped: event.stopped };
+  }
+  if (event.type === "idle") {
+    return { running: false, retrying: undefined };
+  }
+  return {};
+}
+
+function withEvent(view: ChatView, event: StreamEvent): ChatView {
+  return {
+    ...view,
+    ...runAfter(event),
+    ...(event.type === "questions" ? { asked: true } : {}),
+    ...(event.type === "error" ? { canResend: view.asked !== true } : {}),
+    live: liveAfter(view, event),
+    waiting:
+      event.type === "placed" || event.type === "withdrawn"
+        ? view.waiting.filter(({ requestId }) => requestId !== event.requestId)
+        : view.waiting,
+    questions: questionsAfter(view, event),
+  };
+}
+
+function withDetail(view: ChatView, detail: Detail) {
+  const { history, questions, fast, thinking, thinkingLevels, following } = detail;
+  const saved = new Set(
+    history.flatMap((item) =>
+      item.type === "person" && item.requestId !== undefined ? [item.requestId] : [],
+    ),
+  );
+  // Everything before the last saved follow-up, or Dipper's last line, also belongs to the saved
+  // history.
+  const through = view.live.findLastIndex(
+    (segment) =>
+      (segment.kind === "person" && saved.has(segment.requestId)) || segment.kind === "dipper",
+  );
+  return {
+    ...view,
+    history,
+    questions,
+    fast,
+    thinking,
+    thinkingLevels,
+    following,
+    asked: view.asked === true || questions.length > 0,
+    settled: [],
+    live: view.running ? view.live.slice(through + 1) : [],
+    sent: view.sent !== undefined && saved.has(view.sent.requestId) ? undefined : view.sent,
+    waiting: view.waiting.filter(({ requestId }) => !saved.has(requestId)),
+  };
+}
+
+/** Whether the action is for a conversation the view no longer shows. */
+const isStale = (view: ChatView, action: ChatAction): boolean =>
+  (action.type === "loaded" ||
+    action.type === "failed" ||
+    action.type === "fast" ||
+    action.type === "thinking" ||
+    action.type === "answered") &&
+  action.conversation !== view.conversation;
+
+/** The view with one set of questions moved from waiting to answered, even once closed. */
+function withAnswers(view: ChatView, open: OpenQuestions, answers: readonly Answer[]): ChatView {
+  return {
+    ...view,
+    questions: view.questions.filter((each) => each.id !== open.id),
+    settled: [
+      ...view.settled,
+      { kind: open.kind, questions: open.questions, answers: [...answers] },
+    ],
+  };
+}
+
+type SendChange = Extract<ChatAction, { type: "sent" | "waiting" | "failed" | "first_settled" }>;
+
+const KEEP_RUNNING = new Set<string>(["stop", "withdraw", "setting"]);
+
+/** The view once something failed. A failed send of a message that waited leaves the run going. */
+function failedState(view: ChatView, action: Extract<ChatAction, { type: "failed" }>): ChatView {
+  const unsent = view.waiting.find(({ requestId }) => requestId === action.requestId);
+  const goesOn = action.operation !== undefined && KEEP_RUNNING.has(action.operation);
+  return {
+    ...view,
+    running: (goesOn || unsent !== undefined) && view.running,
+    starting: action.operation === "setting" ? view.starting : undefined,
+    problem: action.message,
+    canResend: action.operation === "send",
+    waiting: view.waiting.filter((each) => each !== unsent),
+    unsent: unsent?.message ?? view.unsent,
+  };
+}
+
+function sentState(view: ChatView, action: SendChange): ChatView {
+  switch (action.type) {
+    case "sent":
+      return {
+        ...view,
+        sent: action.submission,
+        running: true,
+        asked: undefined,
+        starting: action.starting,
+        canResend: undefined,
+        problem: undefined,
+        stopped: undefined,
+        unsent: undefined,
+      };
+    case "waiting": {
+      // Sent again after a failed send, it takes the place it had.
+      const others = view.waiting.filter(
+        ({ requestId }) => requestId !== action.submission.requestId,
+      );
+      return {
+        ...view,
+        waiting: [...others, action.submission],
+        canResend: undefined,
+        problem: undefined,
+        unsent: undefined,
+      };
+    }
+    case "first_settled":
+      return action.cancelled === true
+        ? { ...view, starting: undefined, running: false, sent: undefined }
+        : { ...view, starting: undefined };
+    case "failed":
+      return failedState(view, action);
+  }
+}
+
+const SEND_CHANGES = new Set<ChatAction["type"]>(["sent", "waiting", "failed", "first_settled"]);
+
+function isSendChange(action: ChatAction): action is SendChange {
+  return SEND_CHANGES.has(action.type);
+}
+
+type SettingChange = Extract<ChatAction, { type: "fast" | "thinking" }>;
+
+const SETTING_CHANGES = new Set<ChatAction["type"]>(["fast", "thinking"]);
+
+function isSettingChange(action: ChatAction): action is SettingChange {
+  return SETTING_CHANGES.has(action.type);
+}
+
+function settingState(view: ChatView, action: SettingChange): ChatView {
+  return action.type === "fast"
+    ? { ...view, fast: action.fast }
+    : { ...view, thinking: action.thinking };
+}
+
+export function chatReducer(view: ChatView, action: ChatAction): ChatView {
+  if (isStale(view, action)) {
+    return view;
+  }
+  if (isSendChange(action)) {
+    return sentState(view, action);
+  }
+  if (isSettingChange(action)) {
+    return settingState(view, action);
+  }
+  switch (action.type) {
+    case "loaded":
+      return withDetail(view, action.detail);
+    case "event":
+      return withEvent(view, action.event);
+    case "answered":
+      return withAnswers(view, action.open, action.answers);
+    case "connected":
+      return { ...view, live: [] };
+    case "began":
+      return { ...view, conversation: action.conversation };
+    case "reset":
+      return { ...EMPTY_VIEW, conversation: action.conversation };
+  }
+}

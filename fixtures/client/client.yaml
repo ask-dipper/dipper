@@ -1,0 +1,52 @@
+# Acme's Pipelines configuration (aligned with TOOLKIT_VERSION in toolkit.env).
+version: 1
+client: acme
+reporting_time_zone: America/New_York
+warehouse: ducklake
+dbt:
+  build_after_loads: true
+sources:
+  shopify_orders:
+    history_start: "2024-11-01"
+    schedule: { refresh: hourly }
+  shopify_products:
+    schedule: { refresh: hourly }
+  shopify_costs:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  shopify_sessions:
+    history_start: "2024-11-01"
+    schedule: { refresh: hourly }
+  shopify_landing_pages:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  shopify_customers:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  shopify_discounts:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  shopify_inventory:
+    schedule: { refresh: hourly }
+  shopify_inventory_history:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  loop_returns:
+    shop_id: gid://shopify/Shop/1001
+    history_start: "2024-11-01"
+    schedule: { refresh: hourly }
+  google_ads:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  meta_ads_objects:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  meta_ads_insights:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  meta_ads_breakdowns:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }
+  tiktok_ads:
+    history_start: "2024-11-01"
+    schedule: { refresh: daily }

@@ -1,0 +1,495 @@
+// The only browser module that calls Dipper's server, with fetch on the web page (oxlint.config.ts)
+// and through the host's MCP tools in a chat. Every reply is checked against a schema before the
+// page uses it.
+import {
+  AccessResult,
+  AddedAnswer,
+  type AnswerParts,
+  type AppOp,
+  AppSummary,
+  AuthRedirect,
+  McpClient,
+  Session,
+  CalendarResult,
+  DatasetResult,
+  type DatasetSlice,
+  DiscardedApp,
+  DOWNLOAD_TIME_LIMIT_MS,
+  DraftView,
+  EditedApp,
+  Event,
+  ExportedFile,
+  HomeMetricResult,
+  HomeMetrics,
+  type HomeRange,
+  HubSummary,
+  LiveHub,
+  OpenedApp,
+  OptionsResult,
+  PinnedApp,
+  Published,
+  PublishedVersion,
+  RecentApp,
+  SkillSummary,
+  SplitDimensionsResult,
+  Term,
+  ThemeResult,
+  UsageStatus,
+  type Look,
+} from "@dipper/core/browser";
+import Type, { type Static, type TSchema } from "typebox";
+import { Value } from "typebox/value";
+import { ApiError, parsed } from "./response.ts";
+import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
+import { reportSignedOut } from "./states/sign-in-ended.ts";
+
+/** Cube itself gives up after 2 minutes, so a reply later than this won't come. */
+const TIMEOUT_MS = 150_000;
+/** A download fails on the server at its own limit. Waiting past it shows that failure. */
+const DOWNLOAD_TIMEOUT_MS = DOWNLOAD_TIME_LIMIT_MS + 30_000;
+
+const Envelope = Type.Union([
+  Type.Object({
+    ok: Type.Literal(true),
+    result: Type.Unknown(),
+    asOf: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  }),
+  Type.Object({
+    ok: Type.Literal(false),
+    error: Type.Object({ code: Type.String(), message: Type.String() }),
+  }),
+]);
+
+export type { McpClient, Session } from "@dipper/core/browser";
+
+export { ApiError, parsed } from "./response.ts";
+
+/** Better Auth's own routes, where a 401 doesn't mean a sign-in ended. */
+const AUTH_PATH = "/api/auth/";
+
+async function readJson(response: Response): Promise<unknown> {
+  return response.json().catch((cause: unknown) => {
+    throw new ApiError("Dipper's server sent a reply the page can't read.", { cause });
+  });
+}
+
+async function getJson(path: string, init?: RequestInit): Promise<unknown> {
+  return readJson(await fetchOrFail(path, init, TIMEOUT_MS));
+}
+
+/**
+ * A reply with a good status, or with `envelopes`, any reply in JSON. Throws an ApiError when there
+ * is none in time.
+ */
+async function fetchOrFail(
+  path: string,
+  init: RequestInit | undefined,
+  timeoutMs: number,
+  envelopes = false,
+): Promise<Response> {
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const caller = init?.signal ?? undefined;
+  const signal = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
+  const response = await fetch(path, { ...init, signal }).catch((error: unknown) => {
+    throw requestError(error, signal, deadline, timeoutMs);
+  });
+  if (response.status === 401 && !path.startsWith(AUTH_PATH)) {
+    throw await signedOut(response);
+  }
+  if (!response.ok && !(envelopes && isJson(response))) {
+    throw new ApiError(`Dipper's server failed (${String(response.status)}).`);
+  }
+  return response;
+}
+
+function requestError(
+  cause: unknown,
+  signal: AbortSignal,
+  deadline: AbortSignal,
+  timeoutMs: number,
+): ApiError {
+  if (!signal.aborted) {
+    return new ApiError("Can't reach Dipper's server.", { cause });
+  }
+  const timedOut = deadline.aborted && signal.reason === deadline.reason;
+  return new ApiError(
+    timedOut
+      ? `Dipper didn't answer within ${String(timeoutMs / 1000)} seconds.`
+      : "The request was canceled.",
+    { cause },
+  );
+}
+
+const isJson = (response: Response): boolean =>
+  response.headers.get("content-type")?.includes("json") === true;
+
+/**
+ * Calls one of Dipper's own routes besides the commands, such as the chat's
+ * (packages/ui/src/server/chat.ts), and returns the result in its envelope. A failure throws an
+ * ApiError with the server's message and code, whatever the status.
+ */
+export async function callRoute(
+  path: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  body?: object,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const init = { method, signal: signal ?? null, ...jsonBody(body) };
+  return successful(await readJson(await fetchOrFail(path, init, TIMEOUT_MS, true))).result;
+}
+
+const jsonBody = (body: object | undefined): RequestInit =>
+  body === undefined
+    ? {}
+    : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+
+interface RouteWatcher {
+  readonly onOpen: () => void;
+  readonly onDrop: (closed: boolean) => void;
+  readonly onMessage: (data: unknown) => void;
+}
+
+/** Watches server-sent events, letting the browser reconnect after temporary drops. */
+export function watchRoute(path: string, watcher: RouteWatcher): () => void {
+  const source = new EventSource(path);
+  const probe = new AbortController();
+  source.onopen = watcher.onOpen;
+  source.onmessage = (event: MessageEvent<unknown>) => {
+    watcher.onMessage(event.data);
+  };
+  source.onerror = () => {
+    const closed = source.readyState === EventSource.CLOSED;
+    if (closed) {
+      // EventSource hides HTTP status. Check only sign-in, without opening a second stream.
+      void fetchOrFail(path, { method: "HEAD", signal: probe.signal }, 5000).catch(() => undefined);
+    }
+    watcher.onDrop(closed);
+  };
+  return () => {
+    probe.abort();
+    source.close();
+  };
+}
+
+/**
+ * The server answers 401 once the person's sign-in has ended (packages/ui/src/server/person.ts).
+ * Tells the page, which asks them to sign in again, and returns the failure to throw.
+ */
+async function signedOut(response: Response): Promise<ApiError> {
+  reportSignedOut();
+  const body: unknown = await response.json().catch(() => undefined);
+  const error = Value.Check(Envelope, body) && !body.ok ? body.error : undefined;
+  return new ApiError(error?.message ?? "Sign in first.", { code: error?.code ?? "forbidden" });
+}
+
+/** A successful command envelope, or an ApiError with the command's message. */
+function successful(body: unknown): Extract<Static<typeof Envelope>, { ok: true }> {
+  const envelope = parsed(Envelope, body);
+  if (!envelope.ok) {
+    throw new ApiError(envelope.error.message, { code: envelope.error.code });
+  }
+  return envelope;
+}
+
+/** Runs a command and checks its result against the command's schema. */
+async function run<T extends TSchema>(
+  name: string,
+  input: object,
+  schema: T,
+  signal?: AbortSignal,
+): Promise<Static<T>> {
+  return parsed(schema, successful(await post(name, input, signal)).result);
+}
+
+/** A command's envelope. A refusal's status isn't 200, and its envelope still says why. */
+async function post(name: string, input: object, signal?: AbortSignal): Promise<unknown> {
+  const init = { method: "POST", signal: signal ?? null, ...jsonBody(input) };
+  return readJson(await fetchOrFail(`/api/commands/${name}`, init, TIMEOUT_MS, true));
+}
+
+/** `draft: true` for a read of the app's draft, and nothing for the published app. */
+const from = (draft: boolean | undefined): { draft?: true } => (draft === true ? { draft } : {});
+
+/** How a dataset is read: from the app's draft, split for sparkline/ad-hoc tree, or sliced. */
+interface DatasetReadOptions {
+  readonly draft?: boolean;
+  readonly sparkline?: boolean;
+  readonly splitBy?: string;
+  readonly slice?: readonly DatasetSlice[];
+  readonly signal?: AbortSignal;
+}
+
+/** A dataset's result, with the time its data is complete up to when the command says. */
+async function runDataset(
+  app: string,
+  dataset: string,
+  inputs: Inputs,
+  { draft, sparkline, splitBy, slice, signal }: DatasetReadOptions = {},
+): Promise<DatasetAnswer> {
+  const input = {
+    app,
+    dataset,
+    inputs,
+    ...from(draft),
+    ...(sparkline === true ? { sparkline } : {}),
+    ...(splitBy === undefined ? {} : { splitBy }),
+    ...(slice === undefined ? {} : { slice }),
+  };
+  return dated(await post("dataset.run", input, signal), DatasetResult);
+}
+
+/** A command's result, with the time the command says its data is complete up to. */
+function dated<T extends TSchema>(body: unknown, schema: T): Static<T> & AsOf {
+  const { result, asOf } = successful(body);
+  const value = parsed(schema, result);
+  return asOf === undefined ? value : { ...value, asOf };
+}
+
+/**
+ * Downloads a dataset's CSV, which the server writes while it pages through Cube. A failure
+ * before the first line comes as the command's envelope. One after it cuts the connection.
+ */
+async function downloadCsv(app: string, dataset: string, inputs: Inputs): Promise<DatasetCsv> {
+  const response = await fetchOrFail(
+    "/api/downloads/dataset",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ app, dataset, inputs }),
+    },
+    DOWNLOAD_TIMEOUT_MS,
+    true,
+  );
+  if (response.headers.get("content-type")?.startsWith("text/csv") !== true) {
+    successful(await readJson(response));
+    throw new ApiError("Dipper's server sent a reply the page can't read.");
+  }
+  const csv = await response.blob().catch((error: unknown) => {
+    throw new ApiError("The download stopped before it finished. Try again.", { cause: error });
+  });
+  const filename = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
+  return { filename: filename?.[1] ?? `${app}-${dataset}.csv`, csv };
+}
+
+export type Inputs = Readonly<Record<string, unknown>>;
+
+/**
+ * A dataset's result. `asOf` is the time up to which its data is known to be complete, as an ISO
+ * instant: null when that isn't known, and left out where the surface doesn't say.
+ */
+/** The time a result's data is complete up to, when its command said. Null is unknown. */
+interface AsOf {
+  readonly asOf?: string | null;
+}
+
+export type DatasetAnswer = DatasetResult & AsOf;
+
+/** A Home tile's number, with its value on each day of both periods. */
+export type HomeMetricAnswer = HomeMetricResult & AsOf;
+
+/**
+ * The choices to change on the person's Home, as home.set takes them. Null puts one back to the
+ * default, and one left out stays as it is.
+ */
+export interface HomeChange {
+  readonly metrics?: readonly string[] | null;
+  readonly range?: HomeRange | null;
+}
+
+/** A dataset's CSV, ready to save. */
+interface DatasetCsv {
+  readonly filename: string;
+  readonly csv: Blob;
+}
+
+/** Days to list events between, as YYYY-MM-DD. A side left out is open. */
+export interface EventRange {
+  readonly from?: string;
+  readonly to?: string;
+}
+
+interface AppExport {
+  readonly app: string;
+  readonly inputs: Inputs;
+  readonly format: "pdf" | "png";
+  readonly component?: string;
+}
+
+/** Better Auth's routes (packages/ui/src/server/sign-in.ts). */
+async function auth(path: string, body: object): Promise<unknown> {
+  return getJson(`/api/auth/${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** The app a chat answer is added to: one that exists, or a new one with this title. */
+export type AddTo = { readonly app: string } | { readonly title: string };
+
+/** Who sees an app: a restricted one's groups, or the whole workspace. */
+interface Sharing {
+  readonly visibility: "restricted" | "workspace";
+  readonly groups?: readonly string[];
+}
+
+const setApp = async (app: string, settings: object): Promise<AppSummary> =>
+  run("app.set", { app, ...settings }, AppSummary);
+
+const PINS = Type.Array(PinnedApp);
+
+/**
+ * Every command the page runs. Tests pass their own. The three that draw an app take `draft`: true
+ * reads the app as its draft would publish it, which only its editors may.
+ */
+export const api = {
+  session: async (): Promise<Session> => parsed(Session, await getJson("/api/session")),
+  /**
+   * Emails a sign-in link that returns to `back`. A link that fails, used or expired, returns
+   * there too, with the reason in ?error=, where the sign-in page shows it.
+   */
+  emailLink: async (email: string, back: string): Promise<void> => {
+    await auth("sign-in/magic-link", {
+      email,
+      callbackURL: back,
+      errorCallbackURL: back,
+    });
+  },
+  /** The address where Google's sign-in starts, which returns to `back`, failed or not. */
+  googleUrl: async (back: string): Promise<string> => {
+    const body = { provider: "google", callbackURL: back, errorCallbackURL: back };
+    return parsed(AuthRedirect, await auth("sign-in/social", body)).url;
+  },
+  signOut: async (): Promise<void> => {
+    await auth("sign-out", {});
+  },
+  /** Renames the person who signed in. */
+  updateName: async (name: string): Promise<void> => {
+    await auth("update-user", { name });
+  },
+  /**
+   * Carries on an app's sign-in, from its signed request, once the person has signed in. Returns
+   * where to send the browser: the consent page, or back to the app.
+   */
+  resumeConnect: async (request: string): Promise<string> =>
+    parsed(AuthRedirect, await auth("oauth2/continue", { postLogin: true, oauth_query: request }))
+      .url,
+  /** The app with this client ID, which asks to act as the person. */
+  mcpClient: async (clientId: string): Promise<McpClient> =>
+    parsed(
+      McpClient,
+      await getJson(
+        `/api/auth/oauth2/public-client?${new URLSearchParams({ client_id: clientId })}`,
+      ),
+    ),
+  /**
+   * Allows or declines the app's request, and returns the app's address to send the browser to.
+   * With `scope`, allows only those of the scopes the app asked for.
+   */
+  answerApp: async (request: string, allow: boolean, scope?: string): Promise<string> =>
+    parsed(
+      AuthRedirect,
+      await auth("oauth2/consent", {
+        accept: allow,
+        oauth_query: request,
+        scope,
+      }),
+    ).url,
+  listApps: async (): Promise<AppSummary[]> => run("app.list", {}, Type.Array(AppSummary)),
+  listArchivedApps: async (): Promise<AppSummary[]> =>
+    run("app.list", { archived: true }, Type.Array(AppSummary)),
+  restoreApp: async (app: string): Promise<AppSummary> => setApp(app, { archived: false }),
+  listPins: async (): Promise<PinnedApp[]> => run("pin.list", {}, PINS),
+  recentApps: async (): Promise<RecentApp[]> => run("app.recent", {}, Type.Array(RecentApp)),
+  /** The app, or who archived it and when. Either says what the person may do with it. */
+  getApp: async (app: string): Promise<OpenedApp> => run("app.get", { app }, OpenedApp),
+  renameApp: async (app: string, title: string): Promise<AppSummary> => setApp(app, { title }),
+  // The picker sets both: one it leaves out goes back to the plain one.
+  setAppIcon: async (app: string, { icon, color }: Look): Promise<AppSummary> =>
+    setApp(app, { icon: icon ?? null, color: color ?? null }),
+  setAppVisibility: async (app: string, sharing: Sharing): Promise<AppSummary> =>
+    setApp(app, sharing),
+  setAppOwner: async (app: string, owner: string): Promise<AppSummary> => setApp(app, { owner }),
+  lockApp: async (app: string): Promise<AppSummary> => setApp(app, { locked: true }),
+  unlockApp: async (app: string): Promise<AppSummary> => setApp(app, { locked: false }),
+  archiveApp: async (app: string): Promise<AppSummary> => setApp(app, { archived: true }),
+  pinApp: async (app: string): Promise<PinnedApp[]> => run("pin.add", { app }, PINS),
+  unpinApp: async (app: string): Promise<PinnedApp[]> => run("pin.remove", { app }, PINS),
+  /** The groups an app can name, and for an admin the people who could own it. */
+  getAccess: async (): Promise<AccessResult> => run("access.get", {}, AccessResult),
+  /** Adds a chat answer to the app's draft, and returns the draft with the new component's ID. */
+  addAnswer: async (to: AddTo, answer: AnswerParts): Promise<AddedAnswer> =>
+    run("app.add_answer", { ...to, answer }, AddedAnswer),
+  /** The app's draft as Review shows it. Fails with not_found when the app has none. */
+  getDraft: async (app: string): Promise<DraftView> => run("app.draft.get", { app }, DraftView),
+  /** Undoes the change with this id, or the person's own most recent change without one. */
+  undoChange: async (app: string, change?: string): Promise<DraftView> =>
+    run("app.draft.undo", change === undefined ? { app } : { app, change }, DraftView),
+  /** Makes one op's change in the draft as it is now. Starts the draft if there is none. */
+  editApp: async (app: string, op: AppOp): Promise<DraftView> =>
+    run("app.edit", { app, ops: [op] }, EditedApp),
+  /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
+  publishDraft: async (app: string, version: number): Promise<Published> =>
+    run("app.publish", { app, version }, Published),
+  discardDraft: async (app: string): Promise<void> => {
+    await run("app.discard", { app }, DiscardedApp);
+  },
+  /** Each published version, newest first. */
+  appHistory: async (app: string): Promise<PublishedVersion[]> =>
+    run("app.history", { app }, Type.Array(PublishedVersion)),
+  /** Puts an earlier version into the draft. `replace` discards the draft's changes first. */
+  restoreVersion: async (app: string, commit: string, replace: boolean): Promise<DraftView> =>
+    run("app.restore_version", { app, commit, replace }, DraftView),
+  listHubs: async (): Promise<HubSummary[]> => run("hub.list", {}, Type.Array(HubSummary)),
+  /** The hub with the tabs the person can open. */
+  getHub: async (hub: string): Promise<LiveHub> => run("hub.get", { hub }, LiveHub),
+  pinHub: async (hub: string): Promise<PinnedApp[]> => run("pin.add", { hub }, PINS),
+  unpinHub: async (hub: string): Promise<PinnedApp[]> => run("pin.remove", { hub }, PINS),
+  /** The metrics on the person's Home, and the days their number tiles cover. */
+  listHomeMetrics: async (): Promise<HomeMetrics> => run("home.metric.list", {}, HomeMetrics),
+  /** One metric's number as its tile on Home shows it. */
+  runHomeMetric: async (metric: string): Promise<HomeMetricAnswer> =>
+    dated(await post("home.metric.run", { metric }), HomeMetricResult),
+  /** Reads every tile some person's Home shows into the Home mirror now. */
+  refreshHome: async (): Promise<unknown> => run("home.mirror.refresh", {}, Type.Unknown()),
+  /** Changes the metrics or the days on the person's own Home, or puts them back to the default. */
+  setHome: async (change: HomeChange): Promise<HomeMetrics> => run("home.set", change, HomeMetrics),
+  listTerms: async (): Promise<Term[]> => run("term.list", {}, Type.Array(Term)),
+  /** The skills the person can run, by name, for the chat's / menu and search. */
+  listSkills: async (): Promise<SkillSummary[]> => run("skill.list", {}, Type.Array(SkillSummary)),
+  /** The events the person's groups allow that have a day in the range, by start day. */
+  listEvents: async (range: EventRange): Promise<Event[]> =>
+    run("event.list", range, Type.Array(Event)),
+  theme: async (): Promise<ThemeResult> => run("theme.get", {}, ThemeResult),
+  /** This month's AI model spend against the client's caps, by person for an admin. */
+  usageStatus: async (): Promise<UsageStatus> => run("usage.status", {}, UsageStatus),
+  calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
+  runDataset,
+  listSplitDimensions: async (
+    app: string,
+    dataset: string,
+    draft?: boolean,
+  ): Promise<SplitDimensionsResult> =>
+    run("dataset.dimensions", { app, dataset, ...from(draft) }, SplitDimensionsResult),
+  options: async (app: string, input: string, draft?: boolean): Promise<OptionsResult> =>
+    run("input.options", { app, input, ...from(draft) }, OptionsResult),
+  exportDataset: downloadCsv,
+  exportApp: async (request: AppExport): Promise<ExportedFile> =>
+    run("export.app", request, ExportedFile),
+  ...stackCommands(run),
+};
+
+export type Api = Readonly<typeof api>;
+
+/**
+ * The commands an app draws with. A view in a chat has no exports, so it shows no buttons. Without
+ * listEvents, charts mark no events.
+ */
+export type AppApi = Pick<Api, "runDataset" | "options"> &
+  Partial<
+    Pick<Api, "exportDataset" | "exportApp" | "listEvents" | "listGaps" | "listSplitDimensions"> &
+      AlertStartCommands
+  > & {
+    /** The underlying API when a draft wraps published reads on the same app page. */
+    readonly datasetSource?: AppApi;
+  };

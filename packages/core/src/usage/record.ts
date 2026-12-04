@@ -1,0 +1,86 @@
+// Records each command call as a usage event (concept/measurement.md#usage-events). The registry
+// runs every call on every surface through here, so no surface keeps a list of events.
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { AppId } from "../apps/schema.ts";
+import type { Context } from "../command.ts";
+
+/**
+ * The commands a page runs to draw an app once it has opened it: each dataset, each input's
+ * options, and the theme and calendar its charts and dates use. "The queries
+ * that draw an app's components count once, as the app being opened", and the open is app.get,
+ * which a page calls once for an app. So these aren't recorded where pages draw apps: the web app,
+ * and the external MCP, whose view draws through the same tools. Nothing draws from the CLI, or
+ * from a script that sends the web API a personal token, or for the in-app agent, so a call from
+ * there is recorded as itself. A model that runs a dataset through the external MCP can't be told from a view drawing
+ * one, and isn't recorded either.
+ */
+const DRAW_COMMANDS: ReadonlySet<string> = new Set([
+  "dataset.run",
+  "dataset.dimensions",
+  "input.options",
+  "theme.get",
+  "calendar.get",
+]);
+
+/** Whether a call of the command from the surface gets a usage event of its own. */
+function isRecorded(command: string, surface: Context["surface"]): boolean {
+  const draws = surface.name === "mcp" || (surface.name === "web" && surface.via !== "token");
+  return !draws || !DRAW_COMMANDS.has(command);
+}
+
+const NamesApp = Type.Object({ app: AppId });
+
+/**
+ * The app a call touched: its input's `app`, as every command names one, when it has the form of
+ * an app id. Any other text there is left out, and nothing else of the input is read. Only a call
+ * that worked touched its app: one that failed may name an app that doesn't exist, or that the
+ * person can't see, so its `app` is only what the caller typed, and recording it would keep that
+ * text in the daily totals for the contract term.
+ */
+export function touchedApp(input: unknown, ok: boolean): string | null {
+  return ok && Value.Check(NamesApp, input) ? input.app : null;
+}
+
+/** A call the registry is about to run. */
+interface Call {
+  readonly command: string;
+  readonly input: unknown;
+  readonly context: Context;
+}
+
+/**
+ * Runs the call and records that it ran: the command, who called and from where, the app when
+ * the call worked, how long it took, and whether it worked. A call that throws is recorded as one
+ * that didn't work. Without a usage log in the context, nothing is recorded.
+ */
+export async function recorded<T extends { readonly ok: boolean }>(
+  { command, input, context }: Call,
+  run: () => Promise<T>,
+): Promise<T> {
+  const { usage, now, person, surface } = context;
+  if (usage === undefined || !isRecorded(command, surface)) {
+    return run();
+  }
+  const started = now();
+  const record = (ok: boolean): void => {
+    usage.record({
+      at: started.toISOString(),
+      command,
+      person: person.email.toLowerCase(),
+      surface: surface.name,
+      app: touchedApp(input, ok),
+      ms: Math.max(0, now().getTime() - started.getTime()),
+      ok,
+    });
+  };
+  let answer;
+  try {
+    answer = await run();
+  } catch (error) {
+    record(false);
+    throw error;
+  }
+  record(answer.ok);
+  return answer;
+}

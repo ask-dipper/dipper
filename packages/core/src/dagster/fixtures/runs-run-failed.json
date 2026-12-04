@@ -1,0 +1,110 @@
+{
+  "data": {
+    "runOrError": {
+      "__typename": "Run",
+      "runId": "f4cdb323-820f-4043-a9a7-29cfb35d6a0b",
+      "status": "FAILURE",
+      "jobName": "broken_load",
+      "creationTime": 1795314634.977144,
+      "startTime": 1795314665.69444,
+      "endTime": 1795314667.104231,
+      "tags": [
+        {
+          "key": "dagster/code_location",
+          "value": "defs.py"
+        },
+        {
+          "key": "dagster/failure_reason",
+          "value": "STEP_FAILURE"
+        }
+      ],
+      "eventConnection": {
+        "hasMore": false,
+        "cursor": "",
+        "events": [
+          {
+            "__typename": "RunEnqueuedEvent"
+          },
+          {
+            "__typename": "RunStartingEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "RunStartEvent"
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "StepWorkerStartingEvent"
+          },
+          {
+            "__typename": "StepWorkerStartedEvent"
+          },
+          {
+            "__typename": "ResourceInitStartedEvent"
+          },
+          {
+            "__typename": "ResourceInitSuccessEvent"
+          },
+          {
+            "__typename": "LogsCapturedEvent"
+          },
+          {
+            "__typename": "ExecutionStepStartEvent"
+          },
+          {
+            "__typename": "ExecutionStepFailureEvent",
+            "error": {
+              "message": "dagster._core.errors.DagsterExecutionStepExecutionError: Error occurred while executing op \"boom\":\n",
+              "causes": [
+                {
+                  "message": "ValueError: The API said no.\nsecond line\n"
+                }
+              ]
+            }
+          },
+          {
+            "__typename": "EngineEvent"
+          },
+          {
+            "__typename": "RunFailureEvent",
+            "error": {
+              "message": "dagster._core.errors.DagsterExecutionStepExecutionError: Error occurred while executing op \"boom\":\n",
+              "causes": [
+                {
+                  "message": "ValueError: The API said no.\nsecond line\n"
+                }
+              ]
+            }
+          },
+          {
+            "__typename": "EngineEvent"
+          }
+        ]
+      }
+    },
+    "succeeded": {
+      "__typename": "Runs",
+      "results": [
+        {
+          "jobName": "source_check",
+          "startTime": 1795314660.585442,
+          "endTime": 1795314662.001973
+        },
+        {
+          "jobName": "shopify_orders_history",
+          "startTime": 1795314630.433254,
+          "endTime": 1795314656.878845
+        },
+        {
+          "jobName": "shopify_orders_history",
+          "startTime": 1795314600.288699,
+          "endTime": 1795314626.742446
+        }
+      ]
+    }
+  }
+}

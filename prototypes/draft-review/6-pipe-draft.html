@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css">
+<style>.kv { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; font-size: 13.5px; } .kv .k { color: var(--text-3); }
+  .tbl + .tbl { margin-top: 18px; } .tname { font-weight: 600; font-size: 13.5px; margin-bottom: 2px; }</style></head>
+<body data-layer="drafts">
+<div class="wrap">
+  <div class="dcard">
+    <div class="back"><svg class="svg"><use href="#i-chev"/></svg>Drafts</div>
+    <div class="card">
+      <div class="head" style="padding: 20px 24px 18px">
+        <div class="head-row">
+          <div class="tile"><svg class="svg"><use href="#i-plug"/></svg></div>
+          <div>
+            <div style="display:flex; gap: 8px; align-items:center"><span class="name">Klaviyo</span><span class="draft">Draft</span></div>
+            <div class="cap" style="margin-top: 3px">New pipe · changed by Maya 5 minutes ago</div>
+          </div>
+          <div class="grow"></div>
+          <span class="btn">Discard</span>
+          <span class="btn ink">Publish</span>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Check</h3>
+        <div class="line"><svg class="svg ok-i"><use href="#i-check"/></svg>Passed 2 minutes ago. Loaded 1,204 profiles and 96 campaigns.</div>
+      </div>
+      <div class="sec">
+        <div class="kv">
+          <span class="k">Runs</span><span>Every hour</span>
+          <span class="k">Connects to</span><span>a.klaviyo.com</span>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Tables</h3>
+        <div class="tbl">
+          <div class="tname">profiles</div>
+          <table class="simple">
+            <thead><tr><th style="width: 240px">Column</th><th style="width: 140px">Type</th><th>Personal data</th></tr></thead>
+            <tbody>
+              <tr><td>id</td><td class="t2">varchar</td><td class="t2">No</td></tr>
+              <tr><td>email</td><td class="t2">varchar</td><td>Yes</td></tr>
+              <tr><td>phone_number</td><td class="t2">varchar</td><td>Yes</td></tr>
+              <tr><td>created</td><td class="t2">timestamp</td><td class="t2">No</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tbl">
+          <div class="tname">campaigns</div>
+          <table class="simple">
+            <thead><tr><th style="width: 240px">Column</th><th style="width: 140px">Type</th><th>Personal data</th></tr></thead>
+            <tbody>
+              <tr><td>id</td><td class="t2">varchar</td><td class="t2">No</td></tr>
+              <tr><td>name</td><td class="t2">varchar</td><td class="t2">No</td></tr>
+              <tr><td>send_time</td><td class="t2">timestamp</td><td class="t2">No</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="icons.js"></script><script src="frame.js"></script>
+</body></html>

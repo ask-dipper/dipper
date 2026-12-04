@@ -1,0 +1,187 @@
+{
+  "data": {
+    "partitionBackfillOrError": {
+      "__typename": "PartitionBackfill",
+      "id": "uvgtejbk",
+      "status": "CANCELING",
+      "numPartitions": 42,
+      "partitionNames": [
+        "2026-07-21",
+        "2026-07-22",
+        "2026-07-23",
+        "2026-07-24",
+        "2026-07-25",
+        "2026-07-26",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-21",
+        "2026-08-22",
+        "2026-08-23",
+        "2026-08-24",
+        "2026-08-25",
+        "2026-08-26",
+        "2026-08-27",
+        "2026-08-28",
+        "2026-08-29",
+        "2026-08-30",
+        "2026-08-31",
+        "2026-09-01",
+        "2026-09-02",
+        "2026-09-03",
+        "2026-09-04",
+        "2026-09-05",
+        "2026-09-06",
+        "2026-09-07",
+        "2026-09-08",
+        "2026-09-09",
+        "2026-09-10",
+        "2026-09-11",
+        "2026-09-12",
+        "2026-09-13",
+        "2026-09-14",
+        "2026-09-15",
+        "2026-09-16",
+        "2026-09-17",
+        "2026-09-18",
+        "2026-09-19",
+        "2026-09-20"
+      ],
+      "timestamp": 1795706195.6979046,
+      "endTimestamp": null,
+      "tags": [
+        {
+          "key": "dipper/started-by",
+          "value": "li@acme.com"
+        },
+        {
+          "key": "dipper/surface",
+          "value": "cli"
+        }
+      ],
+      "runs": [
+        {
+          "status": "CANCELED",
+          "tags": [
+            {
+              "key": "dagster/asset_partition_range_end",
+              "value": "2026-09-20"
+            },
+            {
+              "key": "dagster/asset_partition_range_start",
+              "value": "2026-09-18"
+            },
+            {
+              "key": "dagster/backfill",
+              "value": "uvgtejbk"
+            }
+          ]
+        },
+        {
+          "status": "STARTED",
+          "tags": [
+            {
+              "key": "dagster/asset_partition_range_end",
+              "value": "2026-09-17"
+            },
+            {
+              "key": "dagster/asset_partition_range_start",
+              "value": "2026-09-11"
+            },
+            {
+              "key": "dagster/backfill",
+              "value": "uvgtejbk"
+            }
+          ]
+        },
+        {
+          "status": "CANCELING",
+          "tags": [
+            {
+              "key": "dagster/asset_partition_range_end",
+              "value": "2026-09-10"
+            },
+            {
+              "key": "dagster/asset_partition_range_start",
+              "value": "2026-09-04"
+            },
+            {
+              "key": "dagster/backfill",
+              "value": "uvgtejbk"
+            }
+          ]
+        },
+        {
+          "status": "CANCELING",
+          "tags": [
+            {
+              "key": "dagster/asset_partition_range_end",
+              "value": "2026-09-03"
+            },
+            {
+              "key": "dagster/asset_partition_range_start",
+              "value": "2026-08-28"
+            },
+            {
+              "key": "dagster/backfill",
+              "value": "uvgtejbk"
+            }
+          ]
+        },
+        {
+          "status": "CANCELING",
+          "tags": [
+            {
+              "key": "dagster/asset_partition_range_end",
+              "value": "2026-08-27"
+            },
+            {
+              "key": "dagster/asset_partition_range_start",
+              "value": "2026-08-21"
+            },
+            {
+              "key": "dagster/backfill",
+              "value": "uvgtejbk"
+            }
+          ]
+        },
+        {
+          "status": "CANCELING",
+          "tags": [
+            {
+              "key": "dagster/asset_partition_range_end",
+              "value": "2026-07-31"
+            },
+            {
+              "key": "dagster/asset_partition_range_start",
+              "value": "2026-07-28"
+            },
+            {
+              "key": "dagster/backfill",
+              "value": "uvgtejbk"
+            }
+          ]
+        },
+        {
+          "status": "CANCELING",
+          "tags": [
+            {
+              "key": "dagster/asset_partition_range_end",
+              "value": "2026-07-27"
+            },
+            {
+              "key": "dagster/asset_partition_range_start",
+              "value": "2026-07-21"
+            },
+            {
+              "key": "dagster/backfill",
+              "value": "uvgtejbk"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

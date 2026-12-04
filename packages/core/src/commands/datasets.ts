@@ -1,0 +1,168 @@
+import Type, { type Static } from "typebox";
+import { openDatasetCsv } from "../apps/export.ts";
+import { InputValues } from "../apps/inputs.ts";
+import { DatasetResult, DatasetSlice, SplitDimensionsResult } from "../apps/result.ts";
+import { membersRead } from "../apps/reads.ts";
+import { findDataset, runDataset, runSparkline, runSplit } from "../apps/run.ts";
+import { AppId, Name, type App } from "../apps/schema.ts";
+import { listSplitDimensions } from "../apps/split.ts";
+import { checkedCall, defineCommand, type Context, type Failure } from "../command.ts";
+import { coverageOf } from "../cube/coverage.ts";
+import { Member } from "../cube/schema.ts";
+import { appToRead, FromDraft } from "../drafts/read.ts";
+import { CommandError } from "../errors.ts";
+
+const DatasetRequest = Type.Object(
+  { app: AppId, dataset: Name, inputs: Type.Optional(InputValues), draft: FromDraft },
+  { additionalProperties: false },
+);
+
+const Sparkline = Type.Optional(
+  Type.Boolean({
+    description:
+      "True to split the dataset into buckets over its dates, a day, week, or month each by how long they are, as a KPI with sparkline: true draws it. Only for a Cube dataset with a timeDimension and no other grouping.",
+  }),
+);
+
+const SplitBy = Type.Optional({
+  ...Member,
+  description:
+    "A Cube dimension to split a scalar Cube dataset by ad hoc, sorted descending by its primary measure.",
+});
+
+const Slice = Type.Optional(
+  Type.Array(DatasetSlice, {
+    minItems: 1,
+    maxItems: 6,
+    description: "Dimension equality slices from parent driver-tree splits.",
+  }),
+);
+
+export const datasetRun = defineCommand({
+  name: "dataset.run",
+  description:
+    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true.",
+  guidance:
+    "Use it to read the numbers behind a component of an app, with the input values on the page, such as when the person asks about what they are looking at.",
+  input: Type.Object(
+    { ...DatasetRequest.properties, sparkline: Sparkline, splitBy: SplitBy, slice: Slice },
+    { additionalProperties: false },
+  ),
+  output: DatasetResult,
+  effects: "read",
+  role: "viewer",
+  run: async (input, context) => {
+    if (input.sparkline === true && input.splitBy !== undefined) {
+      throw new CommandError("invalid_input", "Choose either sparkline or splitBy, not both.");
+    }
+    const app = await appToRead(context, input.app, input.draft);
+    const extraMembers = [
+      ...(input.splitBy === undefined ? [] : [input.splitBy]),
+      ...(input.slice ?? []).map(({ member }) => member),
+    ];
+    const asOf = await datasetCoverage(context, app, input.dataset, extraMembers);
+    const request = {
+      app,
+      dataset: input.dataset,
+      inputs: input.inputs ?? {},
+      ...(input.slice === undefined ? {} : { slice: input.slice }),
+    };
+    const result =
+      input.sparkline === true
+        ? await runSparkline(context, request)
+        : input.splitBy !== undefined
+          ? await runSplit(context, request, input.splitBy)
+          : await runDataset(context, request);
+    return { result, asOf };
+  },
+});
+
+export const datasetDimensions = defineCommand({
+  name: "dataset.dimensions",
+  description: "Lists the Cube dimensions that can split a dataset.",
+  input: Type.Object(
+    { app: AppId, dataset: Name, draft: FromDraft },
+    { additionalProperties: false },
+  ),
+  output: SplitDimensionsResult,
+  effects: "read",
+  role: "viewer",
+  mcp: false,
+  agent: false,
+  run: async (input, context) => {
+    const app = await appToRead(context, input.app, input.draft);
+    return { result: await listSplitDimensions(context, { app, dataset: input.dataset }) };
+  },
+});
+
+const EXPORT = {
+  name: "export.dataset",
+  description:
+    "Exports every row of one of an app's datasets as CSV, up to 1,000,000, with the same input values as dataset.run. With a comparison, a period column marks each row current or comparison.",
+  input: DatasetRequest,
+  role: "viewer",
+} as const;
+
+export const exportDataset = defineCommand({
+  ...EXPORT,
+  output: Type.Object({ filename: Type.String(), csv: Type.String() }),
+  effects: "read",
+  mcp: false,
+  // A file is for a person to download, and a chat answer has its own Download button.
+  agent: false,
+  run: async (input, context) => {
+    const { filename, pieces, asOf } = await openExport(input, context);
+    let csv = "";
+    for await (const piece of pieces) {
+      csv += piece;
+    }
+    return { result: { filename, csv }, asOf };
+  },
+});
+
+/** A dataset's CSV, sent in pieces as it is written. */
+export interface DatasetDownload {
+  readonly filename: string;
+  /** Throw a CommandError for a failure after the first piece. */
+  readonly pieces: AsyncIterable<string>;
+  readonly asOf: string | null;
+}
+
+/**
+ * export.dataset's CSV in pieces, with the command's checks. registry.ts's downloadDataset runs it,
+ * so the surface's rules apply as to any command.
+ */
+export async function openDatasetDownload(
+  input: unknown,
+  context: Context,
+): Promise<{ readonly ok: true; readonly download: DatasetDownload } | Failure> {
+  return checkedCall(EXPORT, { input, context }, async (checked) => ({
+    ok: true,
+    download: await openExport(checked, context),
+  }));
+}
+
+async function openExport(
+  input: Static<typeof DatasetRequest>,
+  context: Context,
+): Promise<DatasetDownload> {
+  const app = await appToRead(context, input.app, input.draft);
+  const asOf = await datasetCoverage(context, app, input.dataset);
+  const request = { app, dataset: input.dataset, inputs: input.inputs ?? {} };
+  const pieces = await openDatasetCsv(context, request);
+  return { filename: `${input.app}-${input.dataset}.csv`, pieces, asOf };
+}
+
+/**
+ * The dataset's coverage, read before its rows so the rows are at least as complete. A derived
+ * dataset's is the oldest among the Cube members of the datasets it reads.
+ */
+async function datasetCoverage(
+  context: Context,
+  app: App,
+  dataset: string,
+  extra: readonly string[] = [],
+): Promise<string | null> {
+  findDataset(app, dataset);
+  return coverageOf(context, [...membersRead(app.datasets ?? {}, dataset), ...extra]);
+}

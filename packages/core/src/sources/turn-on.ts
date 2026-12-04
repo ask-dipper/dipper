@@ -1,0 +1,93 @@
+// Turning a preset on: its block goes into client.yaml, committed as the person, and Dagster loads
+// its code locations again until the source's load is there. If Dagster refuses the block, Dipper
+// takes it out and checks whether Dagster can reload (concept/connectors.md#the-standard-library).
+import type { Context } from "../command.ts";
+import type { Load } from "../loads/runner.ts";
+import { changeLoadConfiguration } from "../loads/configuration.ts";
+import { loadOnceReloaded, reloadUntilGone } from "../loads/reload.ts";
+import { blockText, withoutSource, withSource } from "./client-yaml.ts";
+import { readStaging } from "./library.ts";
+import type { AddedSource, KeyStatus } from "./schemas.ts";
+import { readClientYaml } from "../loads/current.ts";
+import { fullyLoaded, ownsLoad, unchanged } from "./load-owner.ts";
+import type { Placement } from "./placement.ts";
+import { sourcesOf } from "./setup.ts";
+
+/**
+ * Adds the block to client.yaml and has Dagster load it. The key must be set first: Dagster refuses
+ * to load a source client.yaml turns on without its settings file, and every other load with it.
+ */
+export async function addSource(
+  context: Context,
+  placement: Placement,
+  block: Record<string, unknown> | null,
+  key: KeyStatus,
+): Promise<AddedSource> {
+  const { path, label } = placement;
+  const checked = await readClientYaml(context);
+  const added = withSource(checked, path, block);
+  const owns = ownsLoad(placement, added);
+  const find = (loads: readonly Load[]) => loads.find((each) => owns(each.name));
+  const complete = fullyLoaded(placement, added);
+  const load = await changeLoadConfiguration(
+    context,
+    (before) => ({
+      text: withSource(unchanged(before, checked), path, block),
+      message: `Turn on ${label}`,
+      result: {
+        undo: (now) => withoutSource(now, path),
+        message: `Take ${label} back out: Dagster couldn't load it`,
+        reload: async (runner) => reloadUntilGone(runner, find, context.signal),
+        restored: "Dipper removed the new block from client.yaml.",
+      },
+    }),
+    async (runner) => loadOnceReloaded(runner, complete, context.signal),
+    `Dagster couldn't load ${label}`,
+  );
+  const base = {
+    source: placement.preset.source,
+    ...(placement.connection === undefined ? {} : { connection: placement.connection }),
+    wrote: blockText(path, block),
+    key,
+  };
+  if (load === undefined) {
+    return {
+      ...base,
+      next: "Dagster isn't set up here, so it loads the change when it next starts.",
+    };
+  }
+  return {
+    ...base,
+    load,
+    next: `${nextFor(load)}${await declaringOf(context, placement.preset.source)}`,
+  };
+}
+
+/**
+ * What to do first with a load just turned on. A load kept by day loads its days first: until
+ * then, load.start refuses it (concept/data-stack.md#history).
+ */
+function nextFor(load: Load): string {
+  const scheduled = load.schedules.length > 0;
+  if (load.byDay === true) {
+    const then = scheduled
+      ? "Then load.start runs it, and load.schedule switches its schedule on."
+      : "Then load.start runs it.";
+    return `Its days aren't loaded yet: load.history.start loads them from its first day. ${then}`;
+  }
+  return scheduled
+    ? "Its schedule is off: load.schedule switches it on, or load.start runs it once."
+    : "It runs by hand: load.start runs it.";
+}
+
+/**
+ * What is left for a source Pipelines builds no cleaned tables of, such as Google Sheets: dbt
+ * reads its raw tables only once source.declare has declared them. Nothing for any other source.
+ */
+async function declaringOf(context: Context, source: string): Promise<string> {
+  const staging = await readStaging(sourcesOf(context));
+  if (staging === undefined || staging.by_source[source] !== undefined) {
+    return "";
+  }
+  return " Pipelines builds no cleaned tables of it: after its first load, source.declare declares its raw tables, so a dbt model can read them.";
+}

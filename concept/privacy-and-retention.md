@@ -1,0 +1,64 @@
+# Privacy and retention
+
+Shopify and other sources hold personal data about the client's customers: names, emails, addresses, and phone numbers. Dipper processes it for the client, puts only what the apps need in the Cube model, flags it, shows it only to people allowed to see it (and to AI models working for them), and keeps everything else only as long as the schedule below says. Dipper doesn't delete a shopper's data from the lake on request.
+
+## Loading less
+
+- Loads keep what each source returns, street address lines and phone numbers included. The [pipelines](https://github.com/ask-dipper/pipelines) toolkit drops nothing at load, so the raw and staging tables hold them.
+- Marts and the Cube model leave street lines and phone numbers out. People and AI models read only through Cube, so what the model leaves out reaches no one. Country, region, and city are in the model, for maps.
+- Landing page paths load only for the home page, products, collections, pages, and blogs, lowercased and without a query string. Other paths, such as order status pages, can carry a token that opens a customer's order, so they load empty.
+- Customer names, emails, and postal codes load and are flagged as PII.
+- Staging adds `email_hash`, a SHA-256 of the trimmed, lowercased email. Joins across sources, such as Shopify customers to Klaviyo profiles, use the hash, so marts rarely need the email itself.
+- Other sources follow the same rule: keep identifiers no app needs out of the Cube model, and flag the rest.
+
+## PII flags
+
+- A measure or dimension that holds customer details is flagged with `meta: { pii: true }` in the Cube model ([Cube conventions](../docs/cube-conventions.md#personal-data)). Dipper reads only this flag, so masking depends on nothing below Cube.
+- People with the `pii` scope see a flagged member's values. For everyone else, every result shows `[hidden]` in their place, on every surface, and a query that filters or sorts by the member is refused, since either would reveal the values.
+- The starter kit's Cube model exposes no customer details, only a hashed customer key, so it flags nothing.
+- The starter kit's dbt project also flags personal fields it references in its staging source declarations. That tells whoever writes a Cube model which members to flag. Dipper doesn't read it.
+
+## What reaches an AI model
+
+Aggregated business data, such as revenue by week or return rate by product, goes to AI model providers normally. Personal data reaches an AI model only when the AI model is working for someone with the `pii` scope.
+
+- A result that goes to an AI model uses the access of the person it's for. For people with the `pii` scope, the in-app agent and Claude or ChatGPT through the external MCP get real names and emails. Everyone else's get masked values.
+- As a backstop, for people without the `pii` scope, Dipper masks any string that looks like an email address or phone number in a result before it reaches an AI model. This covers anything a flag missed.
+- Admins should give people `pii` only when their work needs customer details, since their questions then send those details to the AI model provider.
+- A developer's look at raw tables is the exception, and so are a developer's read of a model's rows with `mart.rows` and a developer's own query with `warehouse.query` ([data stack](data-stack.md#querying-the-warehouse)): the rows reach the AI model as the warehouse has them, whoever the developer is ([connectors](connectors.md#looking-at-raw-tables)). A look or `mart.rows` gives each value up to 200 characters, or up to 4,000 when `characters` asks. Raw columns carry no flags to mask by, and a developer builds on what they can see. The backstop above still masks what looks like an email address or phone number for a developer outside `pii`.
+- Text a person types into the chat goes to the AI model as typed. Masking covers query results, not messages.
+- An image a person pastes into the chat goes to the AI model as pasted, whether or not they have `pii`. A screenshot that shows customer details sends those details to the AI model provider.
+- A screenshot the agent takes of an app ([chat](chat.md#screenshots)) is drawn with the person's access, so values masked for them stay masked in the picture.
+
+## Retention
+
+| Data | Kept | Then |
+|---|---|---|
+| Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
+| Pins and each person's choice of Home metrics | The contract term | A person can unpin, or go back to the workspace's metrics, at any time, which deletes the row |
+| Alerts | The contract term | A person can delete their own at any time, which deletes its runs too ([alerts](alerts.md)) |
+| An alert's runs, with each check's row | 90 days | Deleted |
+| Routines | The contract term | A person can delete their own at any time, which deletes its grants and run summaries too ([routines](routines.md)) |
+| A routine's runs and summaries | 365 days | Deleted |
+| Usage events with names | 90 days | Rolled into daily totals with no names, kept for the contract term |
+| AI model requests | Fireworks: not stored. Anthropic API: up to 30 days | Deleted by the provider |
+| Emails and attachments at Postmark | 7 days, set below Postmark's 45-day default | Deleted by Postmark |
+
+### Trimmed source history
+
+A Developer can remove older history from the current warehouse and reports for supported Shopify
+sources. Dipper keeps the source and cutoff, who confirmed the trim, counts by table, and the job's
+outcome in Dagster. It does not copy the deleted rows into the record. A trim is not physical erasure:
+older DuckLake snapshots and backups follow their usual retention. Dipper does not restore trimmed
+history or use this operation to process a shopper's deletion request.
+
+### Deleted conversations
+
+- Deleting a conversation stops its run and hides it for good: it leaves its owner's list, and every lookup of it fails.
+- Its text and images, including the agent's screenshots, stay in the Pi Durable store until the client leaves. Pi Durable's transcript entries are append-only, and it has no way to remove one.
+- Removing the text would need one storage file per conversation, deleted with it. That is not built.
+
+## Agreements
+
+- Each client signs a data processing agreement with me. It says I read a conversation only when someone sends it with feedback ([reading conversations](measurement.md#reading-conversations)). It lists Fireworks, Anthropic, GitHub, and Postmark as subprocessors. The text of feedback the support account files with `feedback.file` goes to GitHub, in Dipper's own repo, and the agent is told to leave out the brand's figures and customer details ([chat](chat.md#feedback)).
+- A client can connect Pipelines to Shopify through a custom-distribution Shopify app. Custom-distribution Shopify apps get names and emails without review, but Shopify still expects every Shopify app to meet its [data protection requirements](https://shopify.dev/docs/apps/launch/protected-customer-data). The rules above cover loading less, flagging, and masking. Dipper doesn't act on a shopper's deletion request, so the brand handles one itself.

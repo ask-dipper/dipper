@@ -1,0 +1,12 @@
+{
+  "data": {
+    "launchRun": {
+      "__typename": "RunConfigValidationInvalid",
+      "errors": [
+        {
+          "message": "Invalid scalar at path root:ops:raw__shop__orders_raw:config:workers. Value \"many\" of type \"<class 'str'>\" is not valid for expected type \"Int\"."
+        }
+      ]
+    }
+  }
+}

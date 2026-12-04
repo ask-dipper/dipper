@@ -1,0 +1,96 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="../busy/mock.css">
+<style>
+  .page { width: 1152px; margin: 0 auto; padding: 36px 0; }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
+  .bar { display: flex; gap: 8px; margin: 20px 0 22px; align-items: center; }
+  .sbox { width: 280px; height: 36px; border: 1px solid var(--b); border-radius: 12px; background: var(--card); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--text-3); font-size: 13.5px; }
+  .pill { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--b); background: var(--card); display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-2); }
+  .pill.on { background: var(--selected); border-color: transparent; color: var(--text); }
+  .cols { display: grid; grid-template-columns: 728px 400px; gap: 24px; align-items: start; }
+  .grp { font-size: 14px; color: var(--text-2); margin: 0 0 8px; font-weight: 500; }
+  .list { margin-bottom: 24px; }
+  .mrow { display: flex; gap: 14px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--bf); }
+  .mrow:last-child { border-bottom: 0; }
+  .mrow.sel { background: var(--selected); }
+  .mrow:first-child { border-radius: 16px 16px 0 0; } .mrow:last-child { border-radius: 0 0 16px 16px; }
+  .mrow .t { font-weight: 600; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  .mrow .d { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+  .panel { padding: 20px; }
+  .kv { display: grid; grid-template-columns: 96px 1fr; gap: 10px 12px; font-size: 13.5px; margin-top: 16px; }
+  .kv .k { color: var(--text-3); }
+  .big { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1; }
+  .sunk { background: var(--sunken); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
+  .sunk .k { font-size: 12px; color: var(--text-3); margin-bottom: 2px; }
+  .actions { display: flex; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--bf); align-items: center; }
+</style></head>
+<body>
+<script src="../icons.js"></script>
+<div class="topbar">
+  <div class="bird"><i></i><b></b><em></em></div>
+  <div class="search"><svg class="svg"><use href="#i-search"/></svg>Ask dipper or search…</div>
+  <div class="navlinks"><span>Home</span><span>Apps</span><span>Conversations</span></div>
+  <div class="avatar">MK</div>
+</div>
+<div class="page">
+  <h1>Metrics</h1>
+  <div class="t2" style="margin-top: 8px">What each number means, what it can be split by, and where it's used.</div>
+  <div class="bar">
+    <div class="sbox"><svg class="svg"><use href="#i-search"/></svg>Search metrics</div>
+    <span class="pill">All</span><span class="pill">Sales</span><span class="pill on">Orders</span><span class="pill">Customers</span>
+  </div>
+  <div class="cols">
+    <div>
+      <div class="grp">Orders</div>
+      <div class="card list">
+        <div class="mrow">
+          <div class="tile"><svg class="svg"><use href="#i-receipt"/></svg></div>
+          <div><div class="t">Orders</div><div class="d">Orders placed, not counting test or cancelled orders.</div></div>
+        </div>
+        <div class="mrow sel">
+          <div class="tile"><svg class="svg"><use href="#i-receipt"/></svg></div>
+          <div><div class="t">Big orders <span class="draft">Draft</span></div><div class="d">Orders worth over $200, less those cancelled since.</div></div>
+        </div>
+        <div class="mrow">
+          <div class="tile"><svg class="svg"><use href="#i-trend"/></svg></div>
+          <div><div class="t">Average order value <span class="draft">Draft</span></div><div class="d">Net revenue divided by orders, now leaving out wholesale.</div></div>
+        </div>
+      </div>
+      <div class="grp">Not tracked yet</div>
+      <div class="card list">
+        <div class="mrow"><div><div class="t" style="font-weight:500">Wholesale account</div><div class="d">A store that buys from Acme at wholesale prices.</div></div></div>
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="head-row">
+        <div class="tile"><svg class="svg"><use href="#i-receipt"/></svg></div>
+        <div class="name">Big orders</div>
+        <span class="draft">Draft</span>
+      </div>
+      <div class="t2" style="margin-top: 12px; font-size: 13.5px">New metric, not published yet. Only developers see it here, and no app or chat answer can use it until it's published.</div>
+
+      <div style="margin-top: 18px">
+        <div class="big">50</div>
+        <div class="cap" style="margin-top: 6px">Big orders, last 30 days · Orders 1,253</div>
+      </div>
+
+      <div class="kv">
+        <span class="k">Direction</span><span>↑ Higher is better</span>
+        <span class="k">Split by</span><span>Sales channel, Customer type, Order date</span>
+        <span class="k">In cube</span><span>Orders</span>
+        <span class="k">Who sees it</span><span>Everyone who sees Orders</span>
+      </div>
+      <div class="sunk">
+        <div class="k">Counts orders where</div>
+        <div class="mono">order_value &gt; 200 and not is_cancelled</div>
+      </div>
+      <div class="actions">
+        <span class="cap grow">Drafted by you · 1 hour ago</span>
+        <span class="btn">Discard</span>
+        <span class="btn ink">Publish</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

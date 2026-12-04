@@ -1,0 +1,543 @@
+// The open agent: one Harness over one storage, with the dipper extension installed, and the calls
+// a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
+import {
+  DEFAULT_THINKING_LEVEL,
+  type Context,
+  type FeedbackStore,
+  type RoutineRunner,
+  type RoutineStore,
+  type ThinkingLevel,
+  type UsageLedger,
+} from "@dipper/core";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { Models } from "@earendil-works/pi-ai";
+import { createRegistry, Harness, type Storage } from "@earendil-works/pi-durable";
+import { droppedOnClose, markUnreadOnceIdle } from "./conversations/after-run.ts";
+import {
+  deleteConversation,
+  findConversation,
+  unrecordedConversations,
+  knownIds,
+  listConversations,
+  markUnread,
+  personKey,
+  summaryOf,
+  type Store,
+} from "./conversations/conversations.ts";
+import { QuestionsDoc } from "./conversations/docs.ts";
+import { watchConversation } from "./conversations/events.ts";
+import {
+  fastConversations,
+  fastRequests,
+  type FastConversations,
+} from "./conversations/fast-mode.ts";
+import {
+  conversationThinking,
+  defaultThinkingOf,
+  setConversationThinking,
+  thinkingOptionsOf,
+} from "./conversations/thinking.ts";
+import { followedFor } from "./follow/follow.ts";
+import { startFollowing, type Following } from "./follow/follower.ts";
+import { dipperExtension } from "./extension.ts";
+import { historyFor, usageOf } from "./conversations/history.ts";
+import { baselinesFor } from "./usage/baselines.ts";
+import { allowedRunner } from "./hooks/allowed.ts";
+import { checkFiles, keepFiles, type CheckedFile } from "./attachments/csv-files.ts";
+import { checkImages, imageOf, type StoredImage } from "./attachments/images.ts";
+import {
+  answerQuestions,
+  ownConversation,
+  sendMessage,
+  withdrawMessage,
+  type Message,
+} from "./conversations/messages.ts";
+import { settlePhrase } from "./phrases/phrase-run.ts";
+import { checkPhrases } from "./phrases/phrases.ts";
+import { withSkill } from "./conversations/skill-run.ts";
+import { saveRoutineGrant } from "./routines/routine-grants.ts";
+import { createRoutineRunner } from "./routines/runner.ts";
+import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
+import { MAX_TURNS, runStopper, throwLater, type Runtime } from "./runtime.ts";
+import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
+import { stepTelemetry } from "./usage/traces.ts";
+import type { ConversationDetail, ConversationSummary, ThinkingOptions } from "./browser.ts";
+import type {
+  AgentEvent,
+  AnswerOutcome,
+  CommandRun,
+  CreateConversationOptions,
+  StepTracer,
+  UsageAlert,
+  UsageTotals,
+  WithdrawOutcome,
+} from "./types.ts";
+
+const context = BACKGROUND_CONTEXT;
+
+/** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
+export interface Agent {
+  create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
+  /** Whether the person can turn on Fast for a new conversation. */
+  canUseFast(email: string): Promise<boolean>;
+  setFast(email: string, id: string, fast: boolean): Promise<void>;
+  /** The default thinking level and choices for new conversations, or undefined when there is none. */
+  thinking(): ThinkingOptions | undefined;
+  /** Changes a conversation's thinking level. Throws ThinkingLevelRefused when unsupported. */
+  setThinking(email: string, id: string, thinking: ThinkingLevel): Promise<void>;
+  list(email: string): Promise<ConversationSummary[]>;
+  /** The conversation with its history, or undefined when the person has none with this ID. */
+  get(email: string, id: string): Promise<ConversationDetail | undefined>;
+  /** Deletes the conversation. False when the person has none with this ID. */
+  remove(email: string, id: string): Promise<boolean>;
+  /**
+   * Sends a message. It resolves once the message is stored, before the agent answers. Rejects
+   * with UsageCeilingReached once the month's AI model spend reaches the client's ceiling, with
+   * ImagesNotSupported when the message has images the AI model can't read, with ImageRefused
+   * when one of them is wrong, and with FileRefused when one of its CSV files is.
+   */
+  send(email: string, id: string, message: Message): Promise<void>;
+  /** Whether the AI model reads images (concept/chat.md#images). */
+  seesImages(): boolean;
+  /** An image of the person's conversation, by its reference in the history, or undefined. */
+  image(email: string, id: string, ref: string): Promise<StoredImage | undefined>;
+  /**
+   * Answers the agent's open questions, by their ID. The first valid answer wins. `answers` is
+   * checked as Answer[], since it comes from a client.
+   */
+  answer(email: string, id: string, questionsId: string, answers: unknown): Promise<AnswerOutcome>;
+  /** Marks the conversation's replies as read. False when the person has none with this ID. */
+  read(email: string, id: string): Promise<boolean>;
+  /** Stops the agent's current run, and takes back the messages it hasn't read. */
+  abort(email: string, id: string): Promise<void>;
+  /** Takes back a message the agent hasn't read yet, by the ID it was sent with. */
+  withdraw(email: string, id: string, requestId: string): Promise<WithdrawOutcome>;
+  /** Resolves once the agent has finished working on the conversation. */
+  idle(email: string, id: string): Promise<void>;
+  /** Sends the conversation's events to the listener until the returned function is called. */
+  watch(
+    email: string,
+    id: string,
+    listener: (event: AgentEvent) => void,
+  ): Promise<() => Promise<void>>;
+  /** The conversation's AI model use so far. */
+  usage(email: string, id: string): Promise<UsageTotals>;
+  /** Runs scheduled routine turns in conversations (concept/routines.md). */
+  readonly routineRunner: RoutineRunner;
+  close(): Promise<void>;
+}
+
+export interface AgentSetup {
+  readonly storage: Storage;
+  readonly models: Models;
+  /** The AI model new conversations run on, as provider/model. */
+  readonly model: string;
+  /** The default thinking level for new conversations, clamped to the model. Defaults to high. */
+  readonly thinking?: ThinkingLevel;
+  /** The developer's local Pi sign-in is available. */
+  readonly localCodex?: boolean;
+  /** The command context of a person in the client repo. The agent sets the surface. */
+  readonly contextOf: (email: string) => Promise<Context>;
+  /** The client's time zone and caps, which a run is recorded in even once its person is gone. */
+  readonly clientOf: () => Promise<Pick<Context, "timezone" | "caps">>;
+  readonly maxTurns?: number;
+  readonly now?: () => Date;
+  /** Where a failure in the background goes, such as stopping a run. Left out, it is thrown. */
+  readonly onError?: (error: unknown) => void;
+  /** Where each run's AI model use is written. Left out, nothing is recorded or capped. */
+  readonly ledger?: UsageLedger;
+  /** Where the agent reports a question the Cube model can't answer. Left out, it can't. */
+  readonly feedback?: Pick<FeedbackStore, "reportGap">;
+  /** Told when the month's spend crosses 80% or 100% of fair use, or the ceiling. */
+  readonly onAlert?: (alert: UsageAlert) => void;
+  /** Where each run's steps go as a trace. Left out, nowhere. */
+  readonly tracer?: StepTracer | undefined;
+  /** Told of each command the agent ran, with its input and result. Left out, nothing is. */
+  readonly onCommand?: ((run: CommandRun) => void) | undefined;
+  /**
+   * How Dipper follows the runs the agent starts: how often, and what reads a run. Left out, every
+   * 15 seconds, through run.get and load.history.
+   */
+  readonly follow?: Pick<Following, "every" | "read"> | undefined;
+  /** Each person's routines, so deleting a conversation pauses any routine targeting it. */
+  readonly routines?: RoutineStore | undefined;
+}
+
+/** A provider/model name as Pi Durable takes it. */
+function modelRef(model: string): { provider: string; modelId: string } {
+  const slash = model.indexOf("/");
+  if (slash <= 0 || slash === model.length - 1) {
+    throw new Error(`An AI model is named provider/model, such as openai/gpt-6-sol, not ${model}.`);
+  }
+  return { provider: model.slice(0, slash), modelId: model.slice(slash + 1) };
+}
+
+async function openHarness(setup: AgentSetup, runtime: Runtime): Promise<Harness> {
+  const registry = createRegistry();
+  registry.install(dipperExtension(runtime));
+  const priority =
+    setup.localCodex === true ? fastRequests(setup.models, setup.contextOf) : undefined;
+  if (priority !== undefined) {
+    registry.install(priority.extension);
+  }
+  const telemetry = setup.tracer === undefined ? {} : { telemetry: stepTelemetry(setup.tracer) };
+  return Harness.open(
+    setup.storage,
+    { models: priority?.models ?? setup.models, registry, ...telemetry },
+    context,
+  );
+}
+
+function runtimeOf(
+  setup: AgentSetup,
+  harnessOf: () => Harness,
+  seesImages: boolean,
+  deps: { readonly now: () => Date; readonly late: { runner?: RoutineRunner } },
+): Runtime {
+  return {
+    seesImages,
+    contextOf: async (email) => ({
+      ...(await setup.contextOf(email)),
+      surface: { name: "chat" },
+      ...(deps.late.runner === undefined ? {} : { routineRunner: deps.late.runner }),
+    }),
+    harness: harnessOf,
+    maxTurns: setup.maxTurns ?? MAX_TURNS,
+    stopRun: runStopper(harnessOf, setup.onError),
+    ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
+    onCommand: setup.onCommand,
+  };
+}
+
+/** Opens the Harness, installs the dipper extension, and resumes work a last process left. */
+export async function startAgent(setup: AgentSetup): Promise<Agent> {
+  const opened: { harness?: Harness } = {};
+  const harnessOf = (): Harness => {
+    if (opened.harness === undefined) {
+      throw new Error("The agent isn't open yet.");
+    }
+    return opened.harness;
+  };
+  const now = setup.now ?? (() => new Date());
+  const model = modelRef(setup.model);
+  const requestedThinking = setup.thinking ?? DEFAULT_THINKING_LEVEL;
+  // A model Pi's catalog doesn't know counts as reading none, so nothing is dropped unseen.
+  const seesImages =
+    setup.models.getModel(model.provider, model.modelId)?.input.includes("image") ?? false;
+  // A phrase that could write stops Dipper here, before any message is settled.
+  checkPhrases();
+  const late: { runner?: RoutineRunner } = {};
+  const runtime = runtimeOf(setup, harnessOf, seesImages, { now, late });
+  const harness = await openHarness(setup, runtime);
+  opened.harness = harness;
+  const store: Store = {
+    harness,
+    ids: await knownIds(harness),
+    model,
+    thinking: defaultThinkingOf(setup.models, model, requestedThinking),
+    now,
+  };
+  // Before the Harness resumes a run, so a resumed run's use counts as from before.
+  const before = baselinesFor(setup.ledger, harness, store.ids);
+  harness.resume();
+  const spending: Spending = {
+    ledger: setup.ledger,
+    contextOf: setup.contextOf,
+    clientOf: setup.clientOf,
+    now: store.now,
+    onAlert: setup.onAlert,
+    baseline: before.of,
+  };
+  const onError = setup.onError ?? throwLater;
+  const recorder = runRecorder(spending, harnessOf, onError);
+  if (setup.ledger !== undefined) {
+    // In the background, so the conversations to record don't hold up the first message.
+    recordMissed(store, recorder).catch(onError);
+  }
+  return agentOver(store, runtime, {
+    spending,
+    recorder,
+    onError,
+    models: setup.models,
+    seesImages,
+    thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
+    fast: fastConversations(store, setup.models, setup.contextOf, setup.localCodex === true),
+    beforeRun: before.take,
+    follow: setup.follow,
+    routines: setup.routines,
+    late,
+  });
+}
+
+/** Queues a record for each conversation whose use the last process may never have written down. */
+async function recordMissed(store: Store, recorder: RunRecorder): Promise<void> {
+  for (const { conversation, owner, updatedAt } of await unrecordedConversations(store)) {
+    recorder.record(conversation, owner, new Date(updatedAt));
+  }
+}
+
+/** What keeps account of AI model spend, and what the AI model can read. */
+interface Accounts {
+  readonly spending: Spending;
+  readonly recorder: RunRecorder;
+  readonly onError: (error: unknown) => void;
+  readonly models: Models;
+  /** Whether the AI model reads images. */
+  readonly seesImages: boolean;
+  /** The default thinking level and choices for new conversations, if the model has any. */
+  readonly thinking: ThinkingOptions | undefined;
+  readonly fast: FastConversations;
+  /** Called with a conversation's ID before a message starts a run in it. */
+  readonly beforeRun: (id: string) => Promise<void>;
+  readonly follow: AgentSetup["follow"];
+  readonly routines: RoutineStore | undefined;
+  readonly late: { runner?: RoutineRunner };
+}
+
+/** Starts following the runs the agent starts in chat (concept/chat.md#a-followed-run). */
+function followFor(
+  store: Store,
+  runtime: Runtime,
+  accounts: Accounts,
+  open: Pick<Following, "afterRun"> & { readonly closed: () => boolean },
+): () => void {
+  const { spending, beforeRun, onError } = accounts;
+  return startFollowing({
+    ...accounts.follow,
+    store,
+    runtime,
+    capped: async (owner) => overCeiling(spending, owner),
+    beforeRun,
+    afterRun: open.afterRun,
+    onError: (error) => {
+      if (!droppedOnClose(error, open.closed())) {
+        onError(error);
+      }
+    },
+  });
+}
+
+/** Once the run a message started ends: its use is recorded, and its reply waits to be read. */
+function afterRunner(
+  store: Store,
+  { recorder, onError }: Accounts,
+  closed: () => boolean,
+): (email: string, id: string) => Promise<void> {
+  return async (email, id) => {
+    const conversation = await ownConversation(store, email, id);
+    recorder.record(conversation, personKey(email));
+    // In the background, so send doesn't wait for the agent's answer. Failures go to onError.
+    markUnreadOnceIdle(store, conversation, { onError, closed });
+  };
+}
+
+async function markRead(store: Store, email: string, id: string): Promise<boolean> {
+  const conversation = await findConversation(store, email, id);
+  if (conversation !== undefined) {
+    await markUnread(store, conversation.id, false);
+  }
+  return conversation !== undefined;
+}
+
+async function pauseConversationRoutines(
+  routines: RoutineStore | undefined,
+  email: string,
+  conversation: string,
+  now: Date,
+): Promise<void> {
+  if (routines === undefined) {
+    return;
+  }
+  const at = now.toISOString();
+  for (const routine of await routines.list({ owner: personKey(email), conversation })) {
+    if (routine.state === "active") {
+      await routines.setState(
+        routine.id,
+        {
+          state: "paused",
+          pausedReason: "Its conversation was removed from chat history.",
+          updatedAt: at,
+        },
+        routine.updatedAt,
+      );
+    }
+  }
+}
+
+function openRoutineRunner(
+  store: Store,
+  runtime: Runtime,
+  accounts: Accounts,
+  closed: () => boolean,
+): RoutineRunner {
+  const runner = createRoutineRunner({
+    store,
+    runtime,
+    spending: accounts.spending,
+    beforeRun: accounts.beforeRun,
+    recordUsage: (conversation, owner) => {
+      accounts.recorder.record(conversation, personKey(owner));
+    },
+    onError: accounts.onError,
+    closed,
+  });
+  accounts.late.runner = runner;
+  return runner;
+}
+
+async function sendChatMessage(
+  store: Store,
+  runtime: Runtime,
+  accounts: Accounts,
+  args: {
+    readonly email: string;
+    readonly id: string;
+    readonly message: Message;
+    readonly afterRun: (email: string, id: string) => Promise<void>;
+  },
+): Promise<void> {
+  const files = checkAttachments(args.message, accounts.seesImages);
+  await checkCeiling(accounts.spending, args.email);
+  await accounts.beforeRun(args.id);
+  if (
+    args.message.bar !== undefined ||
+    args.message.node !== undefined ||
+    !(await settlePhrase(runtime, store, { email: args.email, id: args.id, message: args.message }))
+  ) {
+    const sending = await outgoing(runtime, store, {
+      email: args.email,
+      id: args.id,
+      message: args.message,
+      files,
+    });
+    await sendMessage(store, args.email, args.id, sending);
+  }
+  await args.afterRun(args.email, args.id);
+}
+
+function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
+  const { spending, recorder, onError, models, seesImages, thinking, fast, beforeRun } = accounts;
+  const own = async (email: string, id: string) => ownConversation(store, email, id);
+  const run = allowedRunner(runtime, onError);
+  let closed = false;
+  const isClosed = (): boolean => closed;
+  const afterRun = afterRunner(store, accounts, isClosed);
+  const { setting, ...conversations } = fast;
+  const stopFollowing = followFor(store, runtime, accounts, { afterRun, closed: isClosed });
+  const runner = openRoutineRunner(store, runtime, accounts, isClosed);
+  return {
+    ...conversations,
+    thinking: () => thinking,
+    setThinking: async (email, id, level) =>
+      setConversationThinking(await own(email, id), models, level),
+    list: async (email) => listConversations(store, email),
+    get: async (email, id) => detailOf(store, email, id, { setting, models }),
+    remove: async (email, id) => {
+      const removed = await deleteConversation(store, email, id);
+      if (removed) {
+        await pauseConversationRoutines(accounts.routines, email, id, store.now());
+      }
+      return removed;
+    },
+    send: async (email, id, message) =>
+      sendChatMessage(store, runtime, accounts, { email, id, message, afterRun }),
+    seesImages: () => seesImages,
+    image: async (email, id, ref) => ownImage(store, { email, id, ref }),
+    answer: async (email, id, questionsId, answers) => {
+      await checkCeiling(spending, email);
+      await beforeRun(id);
+      const outcome = await answerQuestions(store, email, id, {
+        questionsId,
+        answers,
+        run,
+        onGrant: async (grant) => saveRoutineGrant(accounts.routines, email, grant, store.now()),
+      });
+      if (outcome.ok) {
+        await afterRun(email, id);
+      }
+      return outcome;
+    },
+    read: async (email, id) => markRead(store, email, id),
+    abort: async (email, id) => (await own(email, id)).abort(context),
+    withdraw: async (email, id, requestId) => withdrawMessage(store, email, id, requestId),
+    idle: async (email, id) => (await own(email, id)).waitForIdle(context),
+    watch: async (email, id, listener) =>
+      watchConversation(runtime, await own(email, id), listener),
+    usage: async (email, id) => usageOf(store.harness, await own(email, id)),
+    routineRunner: runner,
+    close: async () => {
+      closed = true;
+      stopFollowing();
+      recorder.close();
+      await store.harness.close(context);
+    },
+  };
+}
+
+/** Refuses a message's images and CSV files when one is wrong, and returns its checked files. */
+function checkAttachments(message: Message, seesImages: boolean): CheckedFile[] {
+  checkImages(message.images ?? [], seesImages);
+  return checkFiles(message.files ?? []);
+}
+
+interface Sending {
+  readonly email: string;
+  readonly id: string;
+  readonly message: Message;
+  readonly files: readonly CheckedFile[];
+}
+
+/**
+ * The message as the AI model is sent it: with a skill's steps, and a note for each of its checked
+ * CSV files, which are kept for the person in their conversation first.
+ */
+async function outgoing(runtime: Runtime, store: Store, { email, id, message, files }: Sending) {
+  const prompt = await withSkill(runtime, email, message.text);
+  if (files.length === 0) {
+    return { ...message, prompt };
+  }
+  const conversation = String((await ownConversation(store, email, id)).id);
+  const { attachedFiles } = await runtime.contextOf(email);
+  const attached = await keepFiles(attachedFiles, { conversation, person: email }, files);
+  const shownFiles = files.map(({ name, bytes }) => ({ name, bytes }));
+  return { ...message, prompt, attached, shownFiles };
+}
+
+/** An image of the person's conversation, or undefined when they have no such conversation. */
+async function ownImage(
+  store: Store,
+  { email, id, ref }: { readonly email: string; readonly id: string; readonly ref: string },
+): Promise<StoredImage | undefined> {
+  const conversation = await findConversation(store, email, id);
+  return conversation === undefined ? undefined : imageOf(conversation, ref);
+}
+
+async function detailOf(
+  store: Store,
+  email: string,
+  id: string,
+  { setting, models }: { readonly setting: FastConversations["setting"]; readonly models: Models },
+): Promise<ConversationDetail | undefined> {
+  const conversation = await findConversation(store, email, id);
+  const summary = conversation === undefined ? undefined : await summaryOf(store, conversation);
+  if (conversation === undefined || summary === undefined) {
+    return undefined;
+  }
+  const questions = await store.harness.snapshot(QuestionsDoc, conversation.id, context);
+  const open = questions?.open ?? [];
+  const fast = await setting(email, conversation);
+  const thinking = await conversationThinking(conversation, models);
+  const following = await followedFor(store.harness, summary.id);
+  return {
+    ...summary,
+    ...(fast === undefined ? {} : { fast }),
+    ...(thinking ?? {}),
+    ...(following.length === 0 ? {} : { following: [...following] }),
+    history: await historyFor(conversation, questions?.answered),
+    questions: open.map(({ id: setId, kind, questions: asked }) => ({
+      id: setId,
+      kind,
+      questions: asked,
+    })),
+  };
+}

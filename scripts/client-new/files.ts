@@ -1,0 +1,307 @@
+// The files `pnpm client:new` writes: a client repo that Pipelines' toolkit and Dipper both run
+// (concept/client-zero.md#a-new-client). Pipelines reads client.yaml, toolkit.env, and the dbt
+// project in transform/. Dipper reads the same client.yaml and transform/, and its own files beside
+// them. The repo starts with no source or mart, and two cubes: the coverage cube, which reads how
+// far Pipelines has loaded each source, so freshness shows once a load has run, and the calendar
+// cube, one row per day, which each cube with a date joins. The rest is added through Dipper.
+import { calendarCubeText, coverageCubeText } from "@dipper/core";
+
+/** What the person chose for the new client. */
+export interface NewClient {
+  /** The client's name in lowercase with dashes, such as beta-blankets. */
+  readonly name: string;
+  /** The IANA time zone its days and weeks follow, such as America/Los_Angeles. */
+  readonly timezone: string;
+  /** The first admin's email, for access.yaml. */
+  readonly admin: string;
+  /** Added to Acme's ports, so this client's stack runs beside the others. */
+  readonly offset: number;
+  /** The Pipelines toolkit version the client pins. */
+  readonly toolkit: string;
+  readonly warehouse: "ducklake" | "snowflake";
+  readonly adminRole: "developer" | "editor" | "viewer";
+}
+
+const CLIENT_YAML = ({
+  name,
+  timezone,
+  warehouse,
+}: NewClient) => `# ${name}'s settings, read by the Pipelines toolkit's images and by Dipper.
+version: 1
+client: ${name}
+reporting_time_zone: ${timezone}
+warehouse: ${warehouse}
+# Build the dbt project in transform/ after loads change raw data.
+dbt:
+  build_after_loads: true
+# Dipper adds each source here when someone turns it on.
+sources: {}
+`;
+
+const TOOLKIT_ENV = ({
+  toolkit,
+}: NewClient) => `# The Pipelines toolkit version this client runs: the one pin. To upgrade, change it, run
+# ./check, then deploy.
+TOOLKIT_VERSION=${toolkit}
+`;
+
+const DOCKERFILE = `# The client's transformations image: the pinned toolkit image plus this repository's dbt
+# project in transform/, the dbt root project. compose.yaml passes the pin from toolkit.env.
+ARG TOOLKIT_VERSION
+FROM analytics-transformations:\${TOOLKIT_VERSION}
+
+COPY --chown=analytics:analytics transform/ /opt/client/dbt/
+# Install the toolkit's dbt package now, so startup installs nothing. It is a local package
+# inside the toolkit image, so this needs no network.
+RUN DBT_LOG_PATH=/tmp/dbt-logs DBT_SEND_ANONYMOUS_USAGE_STATS=false \\
+    dbt deps --project-dir "$DBT_PROJECT_DIR" && rm -rf /tmp/dbt-logs
+`;
+
+const COMPOSE = ({
+  name,
+}: NewClient) => `# This client's image and offline check. ./check builds the image FROM the toolkit image of the
+# pinned version and checks it with no network and no secrets.
+name: ${name}
+
+services:
+  transformations-check:
+    network_mode: none
+    volumes:
+      - ./client.yaml:/etc/analytics/client.yaml:ro
+    image: ${name}-transformations:\${TOOLKIT_VERSION:?Pass --env-file toolkit.env}
+    build:
+      context: .
+      dockerfile: Dockerfile.transformations
+      args: { TOOLKIT_VERSION: "\${TOOLKIT_VERSION}" }
+    # dbt deps, parse, model checks and a build on empty typed tables.
+    command: ["analytics-check-client"]
+    mem_limit: 2g
+`;
+
+const CHECK = `#!/bin/sh
+# Builds this client's image from the pinned toolkit image and runs its offline check. Needs only
+# Docker and the toolkit image toolkit.env names. Exits nonzero if any step fails.
+set -eu
+cd "$(dirname "$0")"
+
+version=\${TOOLKIT_VERSION:-$(sed -n 's/^TOOLKIT_VERSION=//p' toolkit.env)}
+if ! docker image inspect "analytics-transformations:$version" >/dev/null 2>&1; then
+    echo "Toolkit image analytics-transformations:$version is missing; load toolkit $version first." >&2
+    exit 1
+fi
+docker compose --env-file toolkit.env -f compose.yaml build transformations-check
+docker compose --env-file toolkit.env -f compose.yaml run --rm --no-deps --pull never -T transformations-check
+echo "Client checks passed against toolkit $version."
+`;
+
+const IGNORED = `transform/target
+transform/logs
+transform/dbt_packages
+transform/package-lock.yml
+`;
+
+const DOCKERIGNORE = `# Keep secrets and local dbt output out of the client images.
+.env
+.env.*
+**/*.duckdb*
+${IGNORED}`;
+
+const GITIGNORE = `# Secrets and the warehouse login. Dipper's stack refuses to load a .env that git doesn't ignore.
+.env
+.env.*
+!.env.example
+# dbt's installed packages, target, and logs.
+${IGNORED}`;
+
+const DBT_PROJECT = ({ name }: NewClient) => {
+  const project = name.replaceAll("-", "_");
+  return `# ${name}'s own marts, built on the Pipelines toolkit's staging models.
+name: ${project}
+version: "0.1.0"
+config-version: 2
+# Toolkit-owned targets: the transformations image provides profiles.yml.
+profile: analytics
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  ${project}:
+    # Pipelines' check needs an owner on every model; a model's own meta can name another.
+    +meta:
+      owner: ${name}
+    # A raw table Pipelines doesn't clean, such as a Google Sheets tab, gets a staging model here,
+    # in staging/<source>/, named stg_<source>__<table>. Marts read it with ref(). The description
+    # is the Pipelines toolkit's own, word for word: its check refuses a schema with two.
+    staging:
+      +schema: staging
+      +materialized: view
+      +meta:
+        schema_description: >
+          Internal views, one per source entity: renamed, cast and lightly normalized raw data.
+          Not a consumer interface.
+    marts:
+      +schema: marts
+      +materialized: table
+      +access: public
+      +contract:
+        enforced: true
+      +meta:
+        schema_description: >
+          Tables that Dipper's Cube model reads.
+
+data_tests:
+  ${project}:
+    +severity: error
+`;
+};
+
+const PACKAGES = `packages:
+  # The toolkit's dbt project, at the version the client's image pins.
+  - local: "{{ env_var('ANALYTICS_TOOLKIT_DBT') }}"
+`;
+
+const SCHEMA_MACRO = `{#- The toolkit names every schema <DBT_NAMESPACE>_<layer>. A package's macro applies only to its own nodes, so the client's models delegate to it. -#}
+{% macro generate_schema_name(custom_schema_name, node) %}{{ return(analytics_toolkit.generate_schema_name(custom_schema_name, node)) }}{% endmacro %}
+`;
+
+const SNOWFLAKE_KEY = `// The Snowflake user signs in with a key file. A key has many lines and a .env value has one, so
+// .env holds the file in base64, and Cube's Snowflake driver gets the key itself.
+const key = process.env.SNOWFLAKE_PRIVATE_KEY_BASE64;
+if (key) {
+  process.env.CUBEJS_DB_SNOWFLAKE_PRIVATE_KEY = Buffer.from(key, "base64").toString("utf8");
+}
+
+`;
+
+const DUCKLAKE_DRIVER = `  // Pipelines owns the catalog and files. Cube reads both without permission to write.
+  driverFactory: () => ({
+    type: "duckdb",
+    initSql: "ATTACH 'ducklake:postgres:' AS lake (DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY, METADATA_SCHEMA 'lake')",
+  }),
+`;
+
+const CUBE_JS = ({
+  warehouse,
+}: NewClient) => `// Cube loads this file with require(). The warehouse login comes from .env (.env.example).
+${warehouse === "snowflake" ? SNOWFLAKE_KEY : ""}
+// Dipper's part of the configuration. Dipper's stack mounts it at this path.
+const dipper = require("/stack/cube/dipper.js");
+
+module.exports = {
+  // Dipper signs each request with the caller's groups, and Cube's access policies read them.
+  contextToGroups: ({ securityContext }) => securityContext.groups ?? [],
+  ...dipper({ model: "/cube/conf/model" }),
+${warehouse === "ducklake" ? DUCKLAKE_DRIVER : ""}};
+`;
+
+const CONFIG = `# Dipper settings (concept/hosting.md in Dipper's repo). The time zone lives in client.yaml.
+{}
+`;
+
+const ACCESS = ({
+  admin,
+  adminRole,
+}: NewClient) => `# People and groups (concept/access.md in Dipper's repo).
+people:
+  - { email: ${admin}, role: ${adminRole}, admin: true, groups: [] }
+groups: {}
+`;
+
+const SNOWFLAKE_ENV = `# Snowflake, read by Cube with a role that can only read this client's database.
+CUBEJS_DB_TYPE=snowflake
+CUBEJS_DB_SNOWFLAKE_ACCOUNT=
+CUBEJS_DB_SNOWFLAKE_WAREHOUSE=
+CUBEJS_DB_SNOWFLAKE_ROLE=
+CUBEJS_DB_NAME=
+CUBEJS_DB_USER=
+CUBEJS_DB_SNOWFLAKE_AUTHENTICATOR=SNOWFLAKE_JWT
+#   printf 'SNOWFLAKE_PRIVATE_KEY_BASE64=%s\\n' "$(base64 < path/to/key.p8 | tr -d '\\n')" >> .env
+SNOWFLAKE_PRIVATE_KEY_BASE64=
+`;
+
+const DUCKLAKE_ENV = `# Start Pipelines' DuckLake stack first. Use its Compose project name for the lake and network.
+DIPPER_LAKE_VOLUME=analytics-pipelines-development_lake
+DIPPER_LAKE_NETWORK=analytics-pipelines-development_network
+CUBEJS_DB_TYPE=duckdb
+CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres
+# Use Pipelines' container name, not the postgres service name shared with Dipper.
+PGHOST=analytics-pipelines-development-postgres-1
+# Use the reader password from Pipelines, not the catalog owner's password.
+PGPORT=5432
+PGDATABASE=ducklake
+PGUSER=ducklake_reader
+PGPASSWORD=
+# Once a plugin is set up, set a Cube query to check that the lake attached, for example:
+# DIPPER_READY_QUERY={"measures":["orders.count"]}
+`;
+
+const ENV_EXAMPLE = ({
+  offset,
+  warehouse,
+}: NewClient) => `# Copy to .env, which git ignores, and fill it in. Cube and Dipper's stack scripts read it.
+# Pipelines reads its own env file, outside this repo.
+
+# Cube's secret, which Dipper signs requests with: \`openssl rand -hex 32\`.
+CUBEJS_API_SECRET=
+
+${warehouse === "ducklake" ? DUCKLAKE_ENV : SNOWFLAKE_ENV}
+# Added to Acme's ports, so this stack runs beside every other client's.
+DIPPER_PORT_OFFSET=${String(offset)}
+
+# Pipelines, for loads, schedules, and sources: its Dagster, the contract.json of the toolkit
+# version this client pins, and the folder its loaders read keys from.
+DIPPER_DAGSTER_URL=http://localhost:3000
+DIPPER_PIPELINES_CONTRACT=
+DIPPER_SOURCE_SETTINGS_DIR=
+`;
+
+const README = ({ name, warehouse }: NewClient) => `# ${name} on Dipper
+
+${name}'s client repo for [Dipper](https://github.com/ask-dipper/dipper) and
+[Pipelines](https://github.com/ask-dipper/pipelines), made by Dipper's \`pnpm client:new\`.
+
+Pipelines reads \`client.yaml\`, \`toolkit.env\`, and the dbt project in \`transform/\`. Dipper reads
+the same \`client.yaml\` and \`transform/\`, and \`dipper.config.yaml\`, \`access.yaml\`, \`cube.js\`, and
+the Cube model in \`model/\`.
+
+It starts with no source or mart, and with two cubes. \`model/cubes/coverage.yml\` lets Dipper say
+how fresh the data is once a load has run. \`model/cubes/calendar.yml\` has one row per day, and
+Dipper joins each cube with a date to it. A developer can run a plugin, such as /shopify-sales, to
+add its marts and cubes.
+${warehouse === "ducklake" ? "\nStart Pipelines' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n" : ""}
+Secrets stay out of git: \`.env\` here for Cube and Dipper (\`.env.example\`), and Pipelines' own
+env file and source settings folder on the machine that runs the loads.
+`;
+
+/** Every file of the new repo, by its path, for the client. */
+export function filesFor(client: NewClient): Readonly<Record<string, string>> {
+  return {
+    "client.yaml": CLIENT_YAML(client),
+    "toolkit.env": TOOLKIT_ENV(client),
+    "Dockerfile.transformations": DOCKERFILE,
+    "compose.yaml": COMPOSE(client),
+    check: CHECK,
+    ".dockerignore": DOCKERIGNORE,
+    ".gitignore": GITIGNORE,
+    ".env.example": ENV_EXAMPLE(client),
+    "transform/dbt_project.yml": DBT_PROJECT(client),
+    "transform/packages.yml": PACKAGES,
+    "transform/macros/generate_schema_name.sql": SCHEMA_MACRO,
+    "transform/models/marts/.gitkeep": "",
+    "cube.js": CUBE_JS(client),
+    "model/cubes/coverage.yml": coverageCubeText(
+      client.warehouse === "ducklake"
+        ? { table: "lake.pipelines.coverage" }
+        : { warehouse: "snowflake" },
+    ),
+    "model/cubes/calendar.yml": calendarCubeText({
+      timezone: client.timezone,
+      warehouse: client.warehouse === "ducklake" ? "duckdb" : "snowflake",
+    }),
+    "dipper.config.yaml": CONFIG,
+    "access.yaml": ACCESS(client),
+    "README.md": README(client),
+  };
+}

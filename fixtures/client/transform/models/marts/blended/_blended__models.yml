@@ -1,0 +1,10 @@
+version: 2
+
+models:
+  - name: fct_blended_daily
+    description: Daily executive scorecard blending Shopify revenue, gross profit, orders, sessions, ad spend, and Loop returns.
+    columns:
+      - name: day_date
+        data_tests: [unique, not_null]
+      - name: day
+        data_tests: [not_null]

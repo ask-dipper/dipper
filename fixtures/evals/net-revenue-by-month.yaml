@@ -1,0 +1,10 @@
+ask: Show me a line chart of net revenue by month from July through October 2026.
+as: sam@acme.com
+expect:
+  chart: line
+  query:
+    measures: [sales.net_revenue]
+    timeDimension:
+      dimension: sales.happened_at
+      granularity: month
+      dateRange: ["2026-07-01", "2026-10-31"]

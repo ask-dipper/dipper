@@ -1,0 +1,106 @@
+import { contextFor, type ThinkingLevel } from "@dipper/core";
+import { createModels } from "@earendil-works/pi-ai/models";
+import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
+import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
+import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
+import { expect, it, vi } from "vitest";
+import { startAgent } from "../agent.ts";
+import { ThinkingLevelRefused } from "./thinking.ts";
+
+const SAM = "sam@acme.com";
+const MAYA = "maya@acme.com";
+
+async function start(
+  options: {
+    readonly reasoningModel?: boolean;
+    readonly thinking?: ThinkingLevel;
+    readonly storage?: Storage;
+  } = {},
+) {
+  const models = createModels();
+  const faux = fauxProvider();
+  faux.setResponses(Array.from({ length: 6 }, () => fauxAssistantMessage("Done.")));
+  models.setProvider(faux.provider);
+  models.setProvider(openaiCodexProvider());
+  const codex = models.getModels("openai-codex")[0];
+  const fake = models.getModels("faux")[0];
+  if (codex === undefined || fake === undefined) {
+    throw new Error("The test model catalog is empty.");
+  }
+  const chosen = options.reasoningModel === false ? `faux/${fake.id}` : `openai-codex/${codex.id}`;
+  const stream = models.streamSimple.bind(models);
+  const calls = vi
+    .spyOn(models, "streamSimple")
+    .mockImplementation((_model, context, streamOptions) => stream(fake, context, streamOptions));
+  const config = {
+    repoDir: "fixtures/client",
+    cube: { apiUrl: "http://localhost", secret: "test" },
+  };
+  const agent = await startAgent({
+    storage: options.storage ?? new MemoryStorage(),
+    models,
+    model: chosen,
+    ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
+    contextOf: async (email) => contextFor(config, email, { name: "chat" }),
+    clientOf: async () => contextFor(config, SAM, { name: "chat" }),
+  });
+  return { agent, calls };
+}
+
+it("defaults new conversations to high thinking and sends that reasoning level to the model", async () => {
+  const { agent, calls } = await start();
+  try {
+    const info = agent.thinking();
+    expect(info?.default).toBe("high");
+    expect(info?.levels).toContain("high");
+    const { id } = await agent.create(SAM);
+    await expect(agent.get(SAM, id)).resolves.toMatchObject({
+      thinking: "high",
+      thinkingLevels: info?.levels,
+    });
+    await agent.send(SAM, id, { text: "How were sales yesterday?" });
+    await agent.idle(SAM, id);
+    expect(calls.mock.calls[0]?.[2]).toMatchObject({ reasoning: "high" });
+  } finally {
+    await agent.close();
+  }
+});
+
+it("uses a configured default thinking level and lets any person change a conversation's level", async () => {
+  const { agent, calls } = await start({ thinking: "low" });
+  try {
+    expect(agent.thinking()?.default).toBe("low");
+    const first = await agent.create(MAYA);
+    const second = await agent.create(MAYA, { thinking: "medium" });
+    await expect(agent.get(MAYA, first.id)).resolves.toMatchObject({ thinking: "low" });
+    await expect(agent.get(MAYA, second.id)).resolves.toMatchObject({ thinking: "medium" });
+    await agent.send(MAYA, second.id, { text: "How were sales yesterday?" });
+    await agent.idle(MAYA, second.id);
+    expect(calls.mock.calls[0]?.[2]).toMatchObject({ reasoning: "medium" });
+    await agent.setThinking(MAYA, second.id, "off");
+    await expect(agent.get(MAYA, second.id)).resolves.toMatchObject({ thinking: "off" });
+    await agent.send(MAYA, second.id, { text: "And last week?" });
+    await agent.idle(MAYA, second.id);
+    expect(calls.mock.calls[1]?.[2]?.reasoning).toBeUndefined();
+    await expect(agent.setThinking(SAM, second.id, "high")).rejects.toThrow(
+      "There is no conversation",
+    );
+  } finally {
+    await agent.close();
+  }
+});
+
+it("hides thinking choices and refuses non-off levels for a non-reasoning model", async () => {
+  const { agent } = await start({ reasoningModel: false });
+  try {
+    expect(agent.thinking()).toBeUndefined();
+    const { id } = await agent.create(SAM);
+    const detail = await agent.get(SAM, id);
+    expect(detail?.thinking).toBeUndefined();
+    expect(detail?.thinkingLevels).toBeUndefined();
+    await expect(agent.create(SAM, { thinking: "high" })).rejects.toThrow(ThinkingLevelRefused);
+    await expect(agent.setThinking(SAM, id, "high")).rejects.toThrow(ThinkingLevelRefused);
+  } finally {
+    await agent.close();
+  }
+});

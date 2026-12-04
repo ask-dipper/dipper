@@ -1,0 +1,142 @@
+// Dipper's web server. It listens on 127.0.0.1 only, until a stack is hosted.
+import { createServer, type Server } from "node:http";
+import { pickerIsOn, serverAddresses, type Capture, type Config, type Stores } from "@dipper/core";
+import { mcpHandler } from "@dipper/mcp-server";
+import type { Agent } from "@dipper/agent";
+import express, { type Request } from "express";
+import { chatRoutes } from "./chat.ts";
+import { mountClient } from "./client.ts";
+import { commandRoutes, reportDraft } from "./commands.ts";
+import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
+import { webPort } from "./free-port.ts";
+import { identify, identifyMcp, personRoutes } from "./person.ts";
+import { requestBoundary } from "./request-boundary.ts";
+import type { SignIn } from "./sign-in.ts";
+import { memoryOnly } from "./usage.ts";
+import { log } from "./telemetry/log.ts";
+import { requestId } from "./telemetry/request-id.ts";
+import { healthRoutes } from "./telemetry/routes.ts";
+import { viewHtml } from "./view.ts";
+
+/**
+ * Room for a message's four images, each up to 2 MB as base64, and its two CSV files, each up to
+ * 2 MB, a third longer as base64, beside its text.
+ */
+const MESSAGE_LIMIT = "14mb";
+
+export interface ServerOptions {
+  /** Serve the browser app through Vite instead of the built files. */
+  readonly dev: boolean;
+  /** Sign-in, which main.ts starts from the config. Without it, only the picker says who views. */
+  readonly signIn?: SignIn | undefined;
+  /**
+   * Where usage events and pins are kept, which main.ts opens in the stack's Postgres. Without
+   * it, they are kept in memory while the server runs.
+   */
+  readonly stores?: Stores;
+  /** The in-app agent, which main.ts opens when an AI model is named. Without it, chat is off. */
+  readonly agent?: Agent | undefined;
+  /** Closes chat event streams when the process stops. */
+  readonly shutdown?: AbortSignal | undefined;
+  /** What draws an answer's PNG. Left out, a headless browser. */
+  readonly capture?: (capture: Capture) => Promise<Buffer>;
+}
+
+/** Warns once at startup when code runs have no kernel sandbox runtime (concept/sandbox.md). */
+function warnIfUnsandboxed(sandbox: Config["sandbox"]): void {
+  if (sandbox !== undefined && sandbox.runtime === undefined) {
+    log("warn", "sandbox_without_runtime", { image: sandbox.image });
+  }
+}
+
+/** Ensures the listen URL and sign-in boundary satisfy startup requirements. */
+function verifiedWebUrl(config: Config, signIn: SignIn | undefined, picker: boolean): string {
+  if (config.webUrl === undefined) {
+    throw new Error("Set DIPPER_WEB_URL to the address the web server listens on.");
+  }
+  if (signIn === undefined && !picker) {
+    throw new Error(
+      "A web server at an address other than this machine needs sign-in. Set DIPPER_AUTH_SECRET.",
+    );
+  }
+  return config.webUrl;
+}
+
+/** Starts the server on the port in config.webUrl. */
+export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
+  const { signIn, stores = memoryOnly() } = options;
+  const picker = pickerIsOn(config);
+  const webUrl = verifiedWebUrl(config, signIn, picker);
+  warnIfUnsandboxed(config.sandbox);
+  const app = express();
+  // First, so every request has an ID, and uptime checks pass every boundary below.
+  app.use(requestId, healthRoutes());
+  // No other site may show a page in a frame, where a hidden click could allow an app.
+  app.use((_request, response, next) => {
+    response.setHeader("x-frame-options", "DENY");
+    response.setHeader("content-security-policy", "frame-ancestors 'none'");
+    next();
+  });
+  // MCP checks its own host, origin, and tokens, outside the browser boundary.
+  app.all(
+    "/mcp{/*rest}",
+    express.json({ limit: "1mb" }),
+    keepMcpReply,
+    mcpHandler<Request>(config, identifyMcp(config, signIn), viewHtml(), {
+      stores,
+      report: reportDraft,
+      logError: reportMcpError,
+      challenge: signIn?.mcpChallenge,
+    }),
+  );
+  app.use(requestBoundary(serverAddresses(config)));
+  // Before the JSON parser, since Better Auth reads the body itself. Better Auth also answers the
+  // metadata that tells MCP clients where to sign in, which they look for at the root.
+  if (signIn !== undefined) {
+    app.all("/api/auth/{*rest}", signIn.handler);
+    app.get("/.well-known/{*rest}", signIn.handler);
+  }
+  // A message may hold images (concept/chat.md#images) and CSV files, so it alone may be larger. The parser
+  // below leaves a body that is already read as it is.
+  app.post("/api/chat/conversations/:id/messages", express.json({ limit: MESSAGE_LIMIT }));
+  app.use(express.json({ limit: "1mb" }));
+  app.use(personRoutes(config, signIn));
+  const whoIs = identify(config, signIn);
+  app.use(
+    commandRoutes(config, whoIs, {
+      signIn,
+      stores,
+      routineRunner: options.agent?.routineRunner,
+    }),
+  );
+  app.use(
+    chatRoutes({
+      agent: options.agent,
+      whoIs,
+      signsIn: signIn !== undefined,
+      feedback: stores.feedback,
+      shutdown: options.shutdown,
+      // Only the picker reads `as`, which is how the headless browser says who it draws for.
+      pagesUrl: picker ? config.webUrl : undefined,
+      capture: options.capture,
+    }),
+  );
+  const server = createServer(app);
+  await mountClient(app, options.dev ? server : undefined);
+  app.use(answerError);
+  return listen(server, webPort(new URL(webUrl)));
+}
+
+async function listen(server: Server, port: number): Promise<Server> {
+  return new Promise((resolve, reject) => {
+    const failed = (error: Error) => {
+      server.close();
+      reject(error);
+    };
+    server.once("error", failed);
+    server.listen(port, "127.0.0.1", () => {
+      server.off("error", failed);
+      resolve(server);
+    });
+  });
+}

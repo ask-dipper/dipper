@@ -1,0 +1,58 @@
+{
+  "data": {
+    "runOrError": {
+      "__typename": "Run",
+      "runId": "6b8f9e65-3fee-4908-ac1c-8581b9593647",
+      "status": "QUEUED",
+      "jobName": "source_check",
+      "creationTime": 1795314633.24442,
+      "startTime": null,
+      "endTime": null,
+      "tags": [
+        {
+          "key": "analytics/startable",
+          "value": "true"
+        },
+        {
+          "key": "dagster/code_location",
+          "value": "defs.py"
+        },
+        {
+          "key": "dipper/pipe-draft",
+          "value": "swagger_petstore_test"
+        },
+        {
+          "key": "dipper/pipe-draft-version",
+          "value": "2"
+        },
+        {
+          "key": "dipper/started-by",
+          "value": "isaac@example.com"
+        },
+        {
+          "key": "dipper/surface",
+          "value": "chat"
+        }
+      ],
+      "eventConnection": {
+        "hasMore": false,
+        "cursor": "",
+        "events": [
+          {
+            "__typename": "RunEnqueuedEvent"
+          }
+        ]
+      }
+    },
+    "succeeded": {
+      "__typename": "Runs",
+      "results": [
+        {
+          "jobName": "shopify_orders_history",
+          "startTime": 1795314600.288699,
+          "endTime": 1795314626.742446
+        }
+      ]
+    }
+  }
+}

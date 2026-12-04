@@ -1,0 +1,82 @@
+// Rules every command in the registry keeps, so its name tells the agent what it does.
+import { describe, expect, it } from "vitest";
+import { commandSummary } from "./commands/catalog.ts";
+import { metricDraft } from "./commands/metric-drafts.ts";
+import { segmentDraft } from "./commands/segment-commands.ts";
+import { commandIndex, commands } from "./registry.ts";
+
+describe("the registry's command names", () => {
+  it("rejects two commands with the same name when building the registry", () => {
+    expect(() => commandIndex([metricDraft, { ...segmentDraft, name: metricDraft.name }])).toThrow(
+      "Duplicate command name: metric.draft",
+    );
+  });
+
+  it("keep .draft for commands that save a draft, never for a check that saves nothing", () => {
+    const reads = commands.filter(
+      ({ name, effects }) => name.endsWith(".draft") && effects === "read",
+    );
+    expect(reads.map(({ name }) => name)).toEqual([]);
+  });
+});
+
+describe("the registry's command lines", () => {
+  it("each start with what the command does, such as Lists or Returns", () => {
+    const others = commands.filter((command) => !/^[A-Z][a-z]*s\b/.test(commandSummary(command)));
+    expect(others.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("say when to pick a command over the one the agent confuses it with", () => {
+    const neighbours = [
+      "discover",
+      "metric.list",
+      "cube.list",
+      "load.list",
+      "run.list",
+      "run.get",
+      "run.wait",
+      "draft.check.get",
+      "draft.check.get",
+    ];
+    const without = neighbours.filter(
+      (name) => commands.find((command) => command.name === name)?.guidance === undefined,
+    );
+    expect(without).toEqual([]);
+  });
+});
+
+/** Where a command's result names a run in Dagster it started (followed.ts). */
+const RUN_KEYS = ["run", "drop", "historyLoad"];
+/** Commands whose result is a run they stopped, not one they started. */
+const STOPS = new Set(["run.cancel", "load.history.cancel"]);
+
+const propertiesOf = (schema: unknown): string[] => {
+  if (typeof schema !== "object" || schema === null || !("properties" in schema)) {
+    return [];
+  }
+  const { properties } = schema;
+  return typeof properties === "object" && properties !== null ? Object.keys(properties) : [];
+};
+
+describe("the registry's commands that start a run", () => {
+  it("are marked starts run, so the chat follows the run and --wait waits on it", () => {
+    const unmarked = commands.filter(
+      (command) =>
+        command.effects === "write" &&
+        !STOPS.has(command.name) &&
+        propertiesOf(command.output).some((key) => RUN_KEYS.includes(key)) &&
+        command.starts !== "run",
+    );
+    expect(unmarked.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("are writes that answer with a run", () => {
+    const odd = commands.filter(
+      (command) =>
+        command.starts === "run" &&
+        (command.effects !== "write" ||
+          !propertiesOf(command.output).some((key) => RUN_KEYS.includes(key))),
+    );
+    expect(odd.map(({ name }) => name)).toEqual([]);
+  });
+});

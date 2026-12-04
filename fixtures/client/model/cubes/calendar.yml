@@ -1,0 +1,74 @@
+# One row per day, 2000-01-01 through 2049-12-31. Each cube that declares its date joins it, so a
+# view over two of them reads both by one day, and people group by its fields. Days begin in
+# America/New_York. Added by Dipper, which also writes each cube's join to it: don't edit either.
+cubes:
+  - name: calendar
+    title: Calendar
+    description: One row per day, with the day of the week and the same day a year earlier.
+    calendar: true
+    sql: |-
+      SELECT
+        date_key,
+        timezone('America/New_York', date_key::TIMESTAMP) AS day,
+        dayname(date_key) AS day_of_week,
+        isodow(date_key) AS day_of_week_number,
+        day(date_key) AS day_of_month,
+        dayofyear(date_key) AS day_of_year,
+        month(date_key) AS month_number,
+        isodow(date_key) IN (6, 7) AS is_weekend,
+        timezone('America/New_York', CAST(date_key - INTERVAL 1 YEAR AS DATE)::TIMESTAMP) AS same_date_last_year,
+        timezone('America/New_York', CAST(date_key - INTERVAL 364 DAY AS DATE)::TIMESTAMP) AS same_weekday_last_year
+      FROM (
+        SELECT CAST(d AS DATE) AS date_key
+        FROM generate_series(DATE '2000-01-01', DATE '2049-12-31', INTERVAL 1 DAY) AS days(d)
+      ) AS calendar_days
+    meta: { made_in_dipper: true }
+    dimensions:
+      - name: date_key
+        sql: date_key
+        type: time
+        primary_key: true
+        public: false
+      - name: day
+        title: Date
+        description: The day, which the cubes that join the calendar are counted by.
+        sql: day
+        type: time
+      - name: day_of_week
+        title: Day of week
+        description: The day's name, such as Monday.
+        sql: day_of_week
+        type: string
+      - name: day_of_week_number
+        title: Day of week number
+        description: 1 for Monday through 7 for Sunday.
+        sql: day_of_week_number
+        type: number
+      - name: day_of_month
+        title: Day of month
+        sql: day_of_month
+        type: number
+      - name: day_of_year
+        title: Day of year
+        sql: day_of_year
+        type: number
+      - name: month_number
+        title: Month number
+        description: 1 for January through 12 for December.
+        sql: month_number
+        type: number
+      - name: is_weekend
+        title: Weekend
+        description: True on Saturday and Sunday.
+        sql: is_weekend
+        type: boolean
+      - name: same_date_last_year
+        title: Same date last year
+        description: The same day of the month a year earlier.
+        sql: same_date_last_year
+        type: time
+      - name: same_weekday_last_year
+        title: Same weekday last year
+        description: The day 364 days earlier, which falls on the same day of the week.
+        sql: same_weekday_last_year
+        type: time

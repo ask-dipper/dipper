@@ -1,0 +1,64 @@
+/* Colors come from the Home scenery tokens in styles.css. */
+.home-sky {
+  --home-glow-height: 100px;
+  background:
+    radial-gradient(
+      ellipse at 87% var(--home-glow-height),
+      var(--theme-home-horizon),
+      transparent 62%
+    ),
+    linear-gradient(155deg, var(--theme-home-sky), var(--theme-home-sky-base));
+}
+.home-sky[data-sky="noon"] {
+  --home-glow-height: 60px;
+}
+.home-sky[data-sky="dusk"] {
+  --home-glow-height: 108px;
+}
+.dark .home-sky[data-sky] {
+  --home-glow-height: 70px;
+}
+.home-orb {
+  right: min(5%, 44px);
+  top: 39px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--theme-home-sun);
+  box-shadow: 0 0 12px 3px var(--theme-home-glow);
+}
+[data-sky="noon"] .home-orb {
+  right: 10%;
+  top: 0;
+}
+[data-sky="dusk"] .home-orb {
+  right: 2%;
+  top: 46px;
+  background: var(--theme-accent-coral);
+  opacity: 0.48;
+  box-shadow: none;
+}
+.dark [data-sky] .home-orb {
+  right: 5%;
+  top: 10px;
+  background: none;
+  opacity: 0.48;
+  box-shadow: none;
+}
+/* The night's moon: a faint whole disc, with the lit part of today's phase over it. */
+.home-moon {
+  display: none;
+  fill: var(--theme-text-2);
+}
+.home-moon circle {
+  fill-opacity: 0.22;
+}
+.dark .home-moon {
+  display: block;
+}
+@media (max-width: 600px) {
+  [data-sky] .home-orb,
+  .dark [data-sky] .home-orb {
+    right: 2%;
+  }
+}

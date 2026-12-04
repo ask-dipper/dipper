@@ -1,0 +1,10 @@
+ask: Show me a line chart of orders by hour on October 12 and 13, 2026.
+as: sam@acme.com
+expect:
+  chart: line
+  query:
+    measures: [orders.count]
+    timeDimension:
+      dimension: orders.ordered_at
+      granularity: hour
+      dateRange: ["2026-10-12", "2026-10-13"]

@@ -1,0 +1,153 @@
+// The top bar (concept/interface.md, "Top bar"): 56 px tall with 32 px controls, and always the
+// card color, never a filled bar. Left: the bird, which links to Home, then Home, Apps, and the
+// page's own title and "⋯" menu (slot.tsx). Center: the search box, only its icon on narrow
+// screens. Right: Ask, which opens the chat, and the avatar.
+import { topPage } from "@dipper/core/browser";
+import { MessageCircleIcon, SearchIcon, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { cn } from "../../vendor/shadcn/utils.ts";
+import type { Api, Session } from "../api.ts";
+import { UnreadDot } from "../chat/unread.tsx";
+import { Bird } from "../brand/bird.tsx";
+import { AvatarMenu } from "./avatar-menu.tsx";
+import { Kbd } from "./kbd.tsx";
+import { chatKeys, searchKeys } from "./keys.ts";
+import { PAGE_ICONS } from "./pages.ts";
+import { Link, type Route } from "./router.tsx";
+import { ASK_PROMPT, SEARCH_PROMPT } from "./search/palette.tsx";
+
+const TOP_BAR_PAGES: readonly ("home" | "apps")[] = ["home", "apps"];
+
+interface PageLinkProps {
+  readonly href: string;
+  readonly icon: LucideIcon;
+  readonly current: boolean;
+  readonly children: string;
+}
+
+/**
+ * A page's link. The current page gets accent text and a 2 px underline on the bar's edge. Below
+ * 640 px it shows its icon alone, so the search and the Ask button keep their room; its name stays
+ * for screen readers and as the tooltip.
+ */
+function PageLink({ href, icon: Icon, current, children }: PageLinkProps): ReactNode {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      title={children}
+      className={cn(
+        // A ring of its own: the browser's outline would also circle the underline below the bar.
+        "relative flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-4",
+        current &&
+          "text-brand-strong after:absolute after:inset-x-2.5 after:-bottom-3 after:h-0.5 after:bg-brand hover:text-brand-strong",
+      )}
+    >
+      <Icon />
+      <span className="max-sm:sr-only">{children}</span>
+    </Link>
+  );
+}
+
+export interface TopBarProps {
+  readonly session: Session;
+  readonly api: Pick<Api, "signOut">;
+  /** The link to light up, from the route on screen. */
+  readonly current: Route["current"];
+  readonly onOpenSearch: () => void;
+  /** Receives the element pages draw their title and menu into. */
+  readonly slotRef: (slot: HTMLElement | null) => void;
+  /** The chat's button. Left out where there is no chat. */
+  readonly chat?:
+    | {
+        readonly open: boolean;
+        readonly onToggle: () => void;
+        /** Whether a conversation holds a reply the person hasn't read. */
+        readonly unread?: boolean;
+      }
+    | undefined;
+}
+
+/** Opens and closes the chat panel, and stays lit while it is open. */
+function AskButton({ open, onToggle, unread }: NonNullable<TopBarProps["chat"]>): ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={open}
+      aria-keyshortcuts="Meta+J Control+J"
+      title={`Ask Dipper (${chatKeys()})`}
+      className={cn(
+        "flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 hover:bg-hover hover:text-foreground [&_svg]:size-4",
+        open && "bg-brand-tint text-brand-strong hover:bg-brand-tint hover:text-brand-strong",
+      )}
+    >
+      <MessageCircleIcon />
+      Ask
+      {unread === true ? <UnreadDot /> : null}
+    </button>
+  );
+}
+
+/**
+ * Opens search. Below 1024 px it shrinks to its icon, so the page's title and "⋯" menu on the
+ * left keep their room; its name stays the prompt either way.
+ */
+function SearchButton({ onClick, prompt }: { onClick: () => void; prompt: string }): ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={prompt}
+      aria-keyshortcuts="Meta+K Control+K"
+      title={`${prompt} (${searchKeys()})`}
+      className="flex size-8 items-center justify-center gap-2.5 rounded-full bg-sunken text-left text-[13px] text-fg-3 transition-colors hover:bg-hover lg:w-full lg:justify-start lg:px-3.5"
+    >
+      <SearchIcon className="size-4 shrink-0" />
+      <span className="hidden flex-1 truncate lg:block">{prompt}</span>
+      <span className="hidden lg:contents">
+        <Kbd>{searchKeys()}</Kbd>
+      </span>
+    </button>
+  );
+}
+
+export function TopBar(props: TopBarProps): ReactNode {
+  const { session, api, current, onOpenSearch, slotRef, chat } = props;
+  return (
+    <header className="sticky top-0 z-30 grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b bg-card px-4 lg:grid-cols-[1fr_18rem_1fr] xl:grid-cols-[1fr_minmax(240px,560px)_1fr]">
+      <div className="flex min-w-0 items-center gap-2">
+        <Link
+          href={topPage("home").path}
+          aria-label="Dipper home"
+          className="mr-1 shrink-0 rounded-full"
+        >
+          <Bird size={32} />
+        </Link>
+        <nav aria-label="Pages" className="flex shrink-0 items-center gap-1">
+          {TOP_BAR_PAGES.map((id) => {
+            const page = topPage(id);
+            return (
+              <PageLink key={id} href={page.path} icon={PAGE_ICONS[id]} current={current === id}>
+                {page.title}
+              </PageLink>
+            );
+          })}
+        </nav>
+        {/* A page's title and menu, after a rule. Empty, it takes no room. */}
+        <div
+          ref={slotRef}
+          className="ml-1 flex min-w-0 items-center gap-1 border-l pl-2 empty:hidden"
+        />
+      </div>
+      <SearchButton
+        onClick={onOpenSearch}
+        prompt={chat === undefined ? SEARCH_PROMPT : ASK_PROMPT}
+      />
+      <div className="flex items-center justify-end gap-1">
+        {chat === undefined ? null : <AskButton {...chat} />}
+        <AvatarMenu session={session} api={api} />
+      </div>
+    </header>
+  );
+}

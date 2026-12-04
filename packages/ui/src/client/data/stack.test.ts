@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import type { ChartSeries } from "./series.ts";
+import { stackedRows, stackOf, totals } from "./stack.ts";
+
+const revenue = {
+  name: "sales.net_revenue",
+  title: "Sales Net Revenue",
+  shortTitle: "Net Revenue",
+  type: "number" as const,
+  aggType: "sum",
+};
+const returns = { ...revenue, name: "sales.returns", shortTitle: "Returns" };
+const orders = { ...revenue, name: "orders.count", shortTitle: "Orders", aggType: "count" };
+const average = {
+  ...revenue,
+  name: "orders.average_order_value",
+  shortTitle: "Average Order Value",
+  aggType: "number",
+};
+
+const seriesOf = (
+  column: ChartSeries["column"],
+  key: string,
+  splitValue?: string,
+): ChartSeries => ({
+  key,
+  label: splitValue ?? column.shortTitle ?? column.title,
+  column,
+  color: "var(--chart-1)",
+  ...(splitValue === undefined ? {} : { splitValue }),
+});
+
+describe("stackOf", () => {
+  it("stacks one summed measure split by a dimension", () => {
+    const series = [seriesOf(revenue, "s0_0", "Online"), seriesOf(revenue, "s1_0", "Wholesale")];
+    expect(stackOf(series)).toEqual({ stacked: true });
+  });
+
+  it("stacks sums and counts that have no split, one segment per measure", () => {
+    expect(stackOf([seriesOf(revenue, "s0"), seriesOf(returns, "s1")])).toEqual({ stacked: true });
+    expect(stackOf([seriesOf(orders, "s0")])).toEqual({ stacked: true });
+  });
+
+  it.each(["number", "avg", "countDistinct", undefined])(
+    "doesn't stack a measure whose aggregation is %s, and says which",
+    (aggType) => {
+      const { aggType: _sum, ...bare } = average;
+      const column = aggType === undefined ? bare : { ...bare, aggType };
+      const series = [seriesOf(column, "s0_0", "Online"), seriesOf(column, "s1_0", "Wholesale")];
+      expect(stackOf(series)).toEqual({
+        stacked: false,
+        reason:
+          "Not stacked: Average Order Value isn't a sum or a count, so its parts don't add up.",
+      });
+    },
+  );
+
+  it("doesn't stack several measures under each value of a split", () => {
+    const series = [
+      seriesOf(revenue, "s0_0", "Online"),
+      seriesOf(returns, "s0_1", "Online"),
+      seriesOf(revenue, "s1_0", "Wholesale"),
+      seriesOf(returns, "s1_1", "Wholesale"),
+    ];
+    expect(stackOf(series)).toEqual({
+      stacked: false,
+      reason: "Not stacked: a stack holds one measure for each value it splits by.",
+    });
+  });
+});
+
+describe("totals", () => {
+  const series = [
+    { ...seriesOf(revenue, "s0"), comparisonKey: "s0_cmp" },
+    { ...seriesOf(returns, "s1"), comparisonKey: "s1_cmp" },
+  ];
+
+  it("adds a bucket's segments, negative ones too, and its comparison's", () => {
+    expect(totals(series, { s0: 100, s1: -30, s0_cmp: 80, s1_cmp: null })).toEqual({
+      current: 70,
+      comparison: 80,
+    });
+  });
+
+  it("has no total where no segment has a value", () => {
+    expect(totals(series, { s0: null, s1: null })).toEqual({ current: null, comparison: null });
+  });
+
+  it("has no comparison total without a comparison period", () => {
+    expect(totals([seriesOf(revenue, "s0")], { s0: 5 })).toEqual({ current: 5 });
+  });
+});
+
+describe("stackedRows", () => {
+  const series = [seriesOf(revenue, "s0"), seriesOf(revenue, "s1"), seriesOf(returns, "s2")];
+
+  it("says where each series' band starts and ends: positives up from zero, negatives down", () => {
+    expect(stackedRows(series, [{ label: "Feb", s0: 100, s1: 50, s2: -30 }])).toEqual([
+      {
+        label: "Feb",
+        s0: 100,
+        s1: 50,
+        s2: -30,
+        s0_base: 0,
+        s0_top: 100,
+        s1_base: 100,
+        s1_top: 150,
+        s2_base: 0,
+        s2_top: -30,
+        __stack_low: -30,
+        __stack_high: 150,
+      },
+    ]);
+  });
+
+  it("settles the series it is left with onto zero, and keeps the whole stack's ends", () => {
+    const [row] = stackedRows(
+      series,
+      [{ label: "Feb", s0: 100, s1: 50, s2: -30 }],
+      series.slice(1, 2),
+    );
+    expect(row).toMatchObject({ s1_base: 0, s1_top: 50, __stack_low: -30, __stack_high: 150 });
+    expect(row).not.toHaveProperty("s0_top");
+  });
+
+  it("counts a bucket a series lacks as zero, and leaves its own value empty", () => {
+    const [row] = stackedRows(series, [{ label: "Feb", s0: null, s1: 50 }]);
+    expect(row).toMatchObject({ s0: null, s0_base: 0, s0_top: 0, s1_base: 0, s1_top: 50 });
+    expect(row).toMatchObject({ s2_base: 50, s2_top: 50 });
+  });
+});

@@ -1,0 +1,77 @@
+# Customer-level traits for statistics; no raw Shopify customer ID or personal data is exposed.
+cubes:
+  - name: customers
+    description: >-
+      One row per known customer with at least one non-canceled order, with a summary of their
+      order history. Names and contact details are not included.
+    sql_table: lake.marts.dim_customers
+    meta: { sources: [shopify_orders] }
+    measures:
+      - name: count
+        title: Customers
+        description: Known customers with at least one non-cancelled order.
+        type: count
+    dimensions:
+      - name: customer_key
+        title: Hashed customer key
+        description: SHA-256 of the shop and customer identifiers; one row per customer.
+        sql: customer_key
+        type: string
+        primary_key: true
+        public: true
+      - name: order_count
+        title: Order count
+        description: All non-cancelled orders placed by this customer.
+        sql: order_count
+        type: number
+      - name: average_order_value
+        title: Customer average order value
+        description: >-
+          One customer's mean net revenue per order, before tax and excluding cancelled orders. A
+          period's average order value across all orders is orders.average_order_value.
+        sql: average_order_value
+        type: number
+        format: currency
+      - name: first_order_channel
+        title: First-order channel
+        description: The channel of the first non-cancelled order, ordered by placement time and ID.
+        sql: first_order_channel
+        type: string
+      - name: first_order_at
+        title: First order date
+        description: >-
+          When the customer's first non-cancelled order was placed. Group customers by its month
+          to compare cohorts, the customers who first bought in the same month.
+        sql: first_order_at
+        type: time
+        # Cube's own week starts on Monday. Brands whose weeks start on Sunday get this one
+        # (week_start in dipper.config.yaml, concept/datasets.md#dates).
+        granularities:
+          - name: week_sunday
+            interval: 1 week
+            origin: "2024-01-07"
+      - name: country
+        title: Country
+        description: >-
+          ISO country code of the customer's latest shipped order. Empty for customers who never
+          had an order shipped.
+        sql: country_code
+        type: string
+      - name: region
+        title: Region
+        description: State or province of the customer's latest shipped order.
+        sql: region
+        type: string
+      - name: city
+        title: City
+        description: City of the customer's latest shipped order.
+        sql: city
+        type: string
+      - name: days_since_last_order
+        title: Days since last order
+        description: Days from the last non-cancelled order to today, counted in whole calendar days.
+        sql: "DATEDIFF('day', {CUBE}.last_order_at, CURRENT_TIMESTAMP)"
+        type: number
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
