@@ -1,13 +1,11 @@
 # Runs the full gate (`pnpm check`) as two parallel jobs: `checks` for everything but the unit tests,
-# and `test` for the unit tests. They run on GitHub's Ubuntu image
-# while the org has free minutes left this month, and on a Blacksmith ARM runner after that.
-#
-# Each job is billed in whole minutes and pays for its own setup, so the tests run on one machine:
+# and `test` for the unit tests. The picker prefers Blacksmith, then Avrea, then standard
+# GitHub-hosted Ubuntu. Each job pays for its own setup, so the tests run on one machine:
 # three shards and a job to merge their coverage finished sooner and billed about a third more.
 name: check
 
 # Runs on a push to main. A pushed branch starts nothing, to save runner minutes: work merges to
-# main locally (AGENTS.md), so nobody waits on a branch's run. Start one by hand to check a branch.
+# main locally (AGENTS.md), so nobody waits on a branch's run. Manual runs also use main.
 #
 # A push is compared with the last commit whose push passed here, which `pick-runner` looks up, so
 # a failed or cancelled run's changes are checked again by the next one. When the push changed only
@@ -16,18 +14,12 @@ name: check
 # coverage thresholds (scripts/checks/unit-test.ts). The nightly run is what catches a test the
 # selection missed, a day late at most, and it skips a day with no commit.
 #
-# `pick-runner` runs first on a self-hosted Dipper runner on lyon-server and reads the org's Actions minutes for
-# this month from the billing API, with the `ACTIONS_BILLING_TOKEN` org secret: a fine-grained
-# token with read access to the org's Administration, since the workflow's own token can't read
-# billing.
-# Below STOP_AT minutes, the jobs run on GitHub's Ubuntu image, and at or above it on Blacksmith's
-# 4-core ARM machine. The Team plan includes 3,000 minutes, and usage is reported late, so STOP_AT
-# leaves some spare. A missing or rejected token, or any API error, picks Blacksmith with a
-# warning. A manual run can choose the runner with the `runner` input. Blacksmith bills its own
-# minutes, free each month up to its allowance and then paid, so they don't count toward STOP_AT.
+# Only the GitHub-hosted picker receives the main-only runner-billing environment. It checks
+# org-wide usage and keeps a buffer because concurrent runs can spend credit after the lookup.
+# An unavailable balance is not free credit. A manual choice skips both lookups.
 #
-# "Re-run failed jobs" reuses the runner `pick-runner` chose before, so a hosted run that failed
-# because the minutes ran out fails again. "Re-run all jobs" asks the billing API again.
+# "Re-run failed jobs" reuses the selected runner. If that runner cannot start, choose a different
+# one in a manual run on main, or "Re-run all jobs" to make a fresh choice.
 on:
   push:
     branches: [main]
@@ -39,7 +31,7 @@ on:
       runner:
         description: Where `check` runs
         type: choice
-        options: [auto, github-hosted, blacksmith]
+        options: [auto, blacksmith, avrea, github-hosted]
         default: auto
 
 concurrency:
@@ -54,12 +46,17 @@ permissions:
 
 jobs:
   pick-runner:
-    runs-on: [self-hosted, linux, x64, dipper]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: runner-billing
     timeout-minutes: 2
     outputs:
       runs-on: ${{ steps.pick.outputs.runs-on }}
       passed: ${{ steps.passed.outputs.sha }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - id: passed
         if: github.event_name == 'push'
         uses: actions/github-script@v8
@@ -76,63 +73,33 @@ jobs:
             const sha = data.workflow_runs[0]?.head_sha ?? "";
             core.info(sha === "" ? "No push to main has passed yet." : `The last push that passed is ${sha}.`);
             core.setOutput("sha", sha);
+      - id: blacksmith
+        name: Read Blacksmith billing usage
+        if: ${{ !inputs.runner || inputs.runner == 'auto' }}
+        continue-on-error: true
+        env:
+          BLACKSMITH_USAGE_TOKEN: ${{ secrets.BLACKSMITH_USAGE_TOKEN }}
+        run: bash scripts/ci/blacksmith-usage.sh
       - id: pick
         uses: actions/github-script@v8
         env:
-          BILLING_TOKEN: ${{ secrets.ACTIONS_BILLING_TOKEN }}
           CHOICE: ${{ inputs.runner || 'auto' }}
+          BLACKSMITH_USED: ${{ steps.blacksmith.outputs.used }}
+          AVREA_BILLING_TOKEN: ${{ secrets.AVREA_BILLING_TOKEN }}
+          AVREA_ORG_ID: ${{ vars.AVREA_ORG_ID }}
         with:
           script: |
-            const STOP_AT = 2900;
-            const HOSTED = "ubuntu-24.04";
-            const BLACKSMITH = "blacksmith-4vcpu-ubuntu-2404-arm";
-
-            async function minutesUsed() {
-              const now = new Date();
-              const query = new URLSearchParams({
-                year: String(now.getUTCFullYear()),
-                month: String(now.getUTCMonth() + 1),
-                product: "actions",
-              });
-              const url = `${process.env.GITHUB_API_URL}/organizations/${context.repo.owner}/settings/billing/usage/summary?${query}`;
-              const response = await fetch(url, {
-                headers: {
-                  Accept: "application/vnd.github+json",
-                  Authorization: `Bearer ${process.env.BILLING_TOKEN}`,
-                  "X-GitHub-Api-Version": "2022-11-28",
-                },
-              });
-              if (!response.ok) throw new Error(`HTTP ${response.status}`);
-              const data = await response.json();
-              if (!Array.isArray(data.usageItems)) throw new Error("the response has no usageItems");
-              return data.usageItems
-                .filter((item) => item.product?.toLowerCase() === "actions" && item.unitType === "minutes")
-                .reduce((sum, item) => sum + Number(item.grossQuantity), 0);
-            }
-
-            async function pick() {
-              const choice = process.env.CHOICE;
-              if (choice === "github-hosted") return { runner: HOSTED, reason: "chosen by hand" };
-              if (choice === "blacksmith") return { runner: BLACKSMITH, reason: "chosen by hand" };
-              if (!process.env.BILLING_TOKEN) {
-                core.warning("No ACTIONS_BILLING_TOKEN secret, so check runs on Blacksmith.");
-                return { runner: BLACKSMITH, reason: "no billing token" };
-              }
-              try {
-                const used = await minutesUsed();
-                if (!Number.isFinite(used)) throw new Error("the minutes used are not a number");
-                const runner = used < STOP_AT ? HOSTED : BLACKSMITH;
-                return { runner, used, reason: `${used} of ${STOP_AT} minutes used this month` };
-              } catch (error) {
-                core.warning(`Could not read Actions minutes (${error.message}), so check runs on Blacksmith.`);
-                return { runner: BLACKSMITH, reason: `billing API error: ${error.message}` };
-              }
-            }
-
-            const { runner, reason } = await pick();
+            const { pathToFileURL } = require("node:url");
+            const { resolve } = require("node:path");
+            const { pickRunner, avreaCredit } = await import(
+              pathToFileURL(resolve(process.env.GITHUB_WORKSPACE, "scripts/ci/runner.ts")).href
+            );
+            const { runner, reason } = await pickRunner(process.env.CHOICE, process.env.BLACKSMITH_USED, () =>
+              avreaCredit(process.env.AVREA_BILLING_TOKEN, process.env.AVREA_ORG_ID, context.repo.owner, fetch)
+            );
             core.info(`check runs on ${runner}: ${reason}.`);
             core.setOutput("runs-on", runner);
-            await core.summary.addRaw(`check runs on ${runner}: ${reason} (limit ${STOP_AT}).`, true).write();
+            await core.summary.addRaw(`check runs on ${runner}: ${reason}.`, true).write();
 
   checks:
     # The nightly run is for the unit tests alone: these checks ran on the push.

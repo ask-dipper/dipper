@@ -1,6 +1,5 @@
 # Runs the tests that need the local stack (`pnpm test:stack`), which `pnpm check` skips. They
-# need Docker Compose for Cube, Postgres, and Smokescreen. The runner image has Docker
-# without Compose, so this runs only when asked, until the image has it.
+# need Docker Compose for Cube, Postgres, and Smokescreen, so this runs only when asked.
 name: stack
 
 on:
@@ -11,9 +10,13 @@ permissions:
 
 jobs:
   stack:
-    runs-on: [self-hosted, linux, x64, dipper]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-pnpm
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: pnpm setup:duckdb
       - run: pnpm test:stack

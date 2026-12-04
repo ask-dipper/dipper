@@ -45,6 +45,24 @@ GitHub can skip large or complex pushes. Neither layer guarantees that every Git
 covered. Keep real client names out of non-Git content by policy, and review access to write to
 the repository. See [GitHub's push protection limits][limits].
 
+## Set up hosted CI
+
+The `check` workflow uses a standard GitHub-hosted Ubuntu picker. It prefers Blacksmith, then Avrea,
+then standard GitHub-hosted Ubuntu. A failed billing lookup skips that provider. The picker leaves
+100 Blacksmith billing minutes or 50 Avrea cents in reserve because other runs can use credit
+between the lookup and the jobs starting. This is not a spending cap. On a private repository,
+the GitHub-hosted picker and fallback jobs use the organization's GitHub Actions allowance.
+
+Store `BLACKSMITH_USAGE_TOKEN` and `AVREA_BILLING_TOKEN` in the `runner-billing` GitHub Actions
+environment and allow only the `main` branch to use it. Only the picker uses these secrets, and it
+never runs on pull requests. The Blacksmith lookup uses the organization's 3,000-minute plan
+allowance and billing usage since the first of the UTC month. If the Avrea organization slug
+isn't the same as the GitHub owner, set `AVREA_ORG_ID` in the environment's variables. Use a
+credential with billing access; a token without that access does not confirm free credit.
+
+If a selected runner cannot start, run `check` manually on `main` and choose another provider.
+The manual Docker stack test uses GitHub-hosted Ubuntu and doesn't need billing credentials.
+
 ## If something is already public
 
 Removing a mention from the current files does not remove old commits, tags, issues, forks, or
