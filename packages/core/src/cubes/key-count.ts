@@ -2,14 +2,13 @@
 // key's distinct values, from a draft the live model never holds.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import { runInCube } from "../model/publish.ts";
-import type { CubePlan } from "./plan.ts";
 
 /** The mart's rows and the key's distinct values, as Cube counts them from the draft. */
 export async function countKey(
   context: Context,
-  check: NonNullable<CubePlan["keyCheck"]>,
+  check: DraftFile & { readonly rows: string; readonly keys: string },
 ): Promise<{ rows: number; keys: number }> {
   const { rows: found } = await withCubeDraft(context, check, async (cube) =>
     runInCube(context, cube, {

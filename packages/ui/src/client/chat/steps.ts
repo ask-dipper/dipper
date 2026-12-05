@@ -89,6 +89,8 @@ const WORDS: Readonly<Record<string, Words>> = {
   "cube.join.remove": ["Removed a join between cubes", "Removing a join between cubes"],
   "cube.access.draft": ["Saved a draft of who sees a cube", "Saving a draft of who sees a cube"],
   "cube.draft": ["Saved a cube's draft", "Saving a cube's draft"],
+  "cube.get": ["Read a cube's YAML", "Reading a cube's YAML"],
+  "cube.yaml.draft": ["Saved a cube's YAML draft", "Saving a cube's YAML draft"],
   "cube.view.draft": ["Saved a Cube view's draft", "Saving a Cube view's draft"],
   "cube.view.remove": ["Removed a Cube view", "Removing a Cube view"],
   "dbt.draft": ["Saved a dbt model's draft", "Saving a dbt model's draft"],

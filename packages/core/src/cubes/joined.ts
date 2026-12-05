@@ -107,7 +107,7 @@ export async function addJoinTo(context: Context, ask: JoinAsk): Promise<Joined>
 }
 
 /** The cubes that reach the cube through joins, or that the cube reaches, itself among them. */
-function reach(model: readonly Located[], from: string, way: "to" | "from"): string[] {
+export function reach(model: readonly Located[], from: string, way: "to" | "from"): string[] {
   const seen = new Set([from]);
   for (const name of seen) {
     for (const { cube } of model) {

@@ -3,6 +3,7 @@
 // Cube counts a key dbt doesn't test before the change is written. Nothing is written here.
 import type { Warehouse } from "../cube/client.ts";
 import { CommandError, invalidInput } from "../errors.ts";
+import type { DraftFile } from "../model/cube-draft.ts";
 import { setMemberKeys, editPolicy } from "../metrics/member-edit.ts";
 import type { ModelCube, PolicyEntry } from "../model/model.ts";
 import { addMember } from "../model/write.ts";
@@ -11,9 +12,7 @@ import { columnOf } from "./members.ts";
 import type { CubeMart } from "./reads.ts";
 
 /** The draft Cube counts a key from, and the counts' names. */
-export interface KeyCount {
-  readonly file: string;
-  readonly text: string;
+export interface KeyCount extends DraftFile {
   readonly rows: string;
   readonly keys: string;
   readonly columns: readonly string[];

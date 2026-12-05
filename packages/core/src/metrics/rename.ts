@@ -4,6 +4,7 @@
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
+import { CUBE_YAML_DRAFTS } from "../cubes/stored.ts";
 import { CommandError } from "../errors.ts";
 import type { Named } from "./change.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
@@ -70,13 +71,23 @@ function titleOf({ cube }: Located, { noun, list }: Kind, short: string, to: str
   return member.title ?? short;
 }
 
-/** Throws while the member has a draft, which is kept by its name. */
+/** Throws while the member or its cube's YAML has a draft, which is kept by its name. */
 async function mustBeFree(context: Context, { noun }: Kind, full: string): Promise<void> {
-  const drafts = (await DRAFTS[noun].store(context)?.list()) ?? [];
-  if (drafts.some(({ name }) => name === full)) {
+  const cubeName = full.split(".", 1)[0] ?? "";
+  const [drafts, yamlDrafts] = await Promise.all([
+    DRAFTS[noun].store(context)?.list(),
+    CUBE_YAML_DRAFTS.store(context)?.list(),
+  ]);
+  if ((drafts ?? []).some(({ name }) => name === full)) {
     throw new CommandError(
       "conflict",
       `${full} has a draft. Publish it or discard it with draft.discard first, since a draft is kept by the name.`,
+    );
+  }
+  if ((yamlDrafts ?? []).some(({ name }) => name === cubeName)) {
+    throw new CommandError(
+      "conflict",
+      `${cubeName} has a cube YAML draft. Publish it or discard it with draft.discard first.`,
     );
   }
 }

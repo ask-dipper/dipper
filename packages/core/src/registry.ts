@@ -70,7 +70,9 @@ import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
 import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
 import { dbtSeedDraft, dbtSeedRemove } from "./commands/dbt-seed.ts";
 import { cubeDraft } from "./commands/cubes.ts";
+import { cubeGet } from "./commands/cube-get.ts";
 import { cubeViewCommands } from "./commands/cube-views.ts";
+import { cubeYamlDraft } from "./commands/cube-yaml.ts";
 import { cubeAccessDraft } from "./commands/cube-access.ts";
 import { dimensionDraft, dimensionGet, dimensionRemove } from "./commands/dimension-commands.ts";
 import { cubeChange } from "./commands/cube-change.ts";
@@ -163,6 +165,8 @@ export const commands: readonly Command[] = [
   ...martCommands,
   lineageGet,
   cubeDraft,
+  cubeGet,
+  cubeYamlDraft,
   ...cubeViewCommands,
   dbtDraft,
   dbtRemove,

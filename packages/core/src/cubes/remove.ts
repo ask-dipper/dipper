@@ -14,7 +14,7 @@ import { usesOfCube } from "../metrics/uses.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
 import { dropCube } from "../model/write.ts";
 import { changeRepoFile } from "../repo/change.ts";
-import { AUDIENCE_DRAFTS } from "./stored.ts";
+import { AUDIENCE_DRAFTS, CUBE_YAML_DRAFTS } from "./stored.ts";
 
 /** What a removal tells whoever made it. */
 export interface RemovedCube {
@@ -45,17 +45,19 @@ async function draftsIn<D extends { readonly cube: string }>(
 
 /** The drafts on the cube, which would have nothing to publish to. */
 export async function draftedOn(context: Context, cube: string): Promise<string[]> {
-  const [metrics, segments, dimensions, audiences] = await Promise.all([
+  const [metrics, segments, dimensions, audiences, yamls] = await Promise.all([
     draftsIn(context, METRIC_DRAFTS, cube),
     draftsIn(context, SEGMENT_DRAFTS, cube),
     draftsIn(context, DIMENSION_DRAFTS, cube),
     draftsIn(context, AUDIENCE_DRAFTS, cube),
+    draftsIn(context, CUBE_YAML_DRAFTS, cube),
   ]);
   return [
     ...metrics.map((name) => `the draft of the metric ${name}`),
     ...segments.map((name) => `the draft of the segment ${name}`),
     ...dimensions.map((name) => `the draft of the dimension ${name}`),
     ...audiences.map(() => "the draft of who sees it"),
+    ...yamls.map(() => "the cube YAML draft"),
   ];
 }
 

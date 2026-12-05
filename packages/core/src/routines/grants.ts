@@ -117,7 +117,7 @@ function draftPublishTarget(input: unknown): RoutineGrantTarget | undefined {
   }
   const kind = nonEmpty(record, "kind");
   const name = nonEmpty(record, "name");
-  if (kind === undefined || name === undefined || kind === "cube.access") {
+  if (kind === undefined || name === undefined || kind === "cube.access" || kind === "cube.yaml") {
     return undefined;
   }
   return { target: `${kind}:${name}`, label: `Publish ${kind} ${name}` };
