@@ -10,7 +10,6 @@ import type { Rewritten } from "../metrics/rename-stores.ts";
 import { filesNaming } from "../metrics/uses.ts";
 import { renameViewSources } from "../metrics/view-rename.ts";
 import { draftedOn } from "./remove.ts";
-import { CUBE_YAML_DRAFTS } from "./stored.ts";
 import {
   renameCubeIn,
   renameCubeInModel,
@@ -18,28 +17,14 @@ import {
   type CubeRename,
 } from "./rename-text.ts";
 
-async function isTargetTaken(
-  context: Context,
-  model: readonly Located[],
-  to: string,
-): Promise<boolean> {
-  if (model.some(({ cube }) => cube.name === to)) {
-    return true;
-  }
-  const [drafts, yamlDrafts] = await Promise.all([
-    context.draftStores?.cube?.list(),
-    CUBE_YAML_DRAFTS.store(context)?.list(),
-  ]);
-  return [...(drafts ?? []), ...(yamlDrafts ?? [])].some(({ name }) => name === to);
-}
-
 /** Throws unless the new name is free and nothing is drafted on the cube. */
 async function mustBeFree(context: Context, model: readonly Located[], rename: CubeRename) {
   const { from, to } = rename;
   if (from === to) {
     throw new CommandError("invalid_input", `${from} already has that name.`);
   }
-  if (await isTargetTaken(context, model, to)) {
+  const drafts = (await context.draftStores?.cube?.list()) ?? [];
+  if (model.some(({ cube }) => cube.name === to) || drafts.some(({ name }) => name === to)) {
     throw new CommandError(
       "conflict",
       `The model already has a cube named ${to}, or a draft of one. Pick another name.`,

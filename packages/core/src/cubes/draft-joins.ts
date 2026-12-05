@@ -4,15 +4,11 @@
 import type { Context } from "../command.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { runInCube } from "../model/publish.ts";
-import type { JoinPlan } from "./join.ts";
 import { counted, repeats } from "./joined.ts";
 import type { CubePlan } from "./plan.ts";
 
 /** Why each join can't be made: a joined key that repeats. None when every key tells rows apart. */
-export async function joinRepeats(
-  context: Context,
-  plan: { readonly joins: readonly JoinPlan[] },
-): Promise<string[]> {
+export async function joinRepeats(context: Context, plan: CubePlan): Promise<string[]> {
   const found: string[] = [];
   // One at a time, so Cube is asked for one draft's counts after another.
   for (const join of plan.joins) {

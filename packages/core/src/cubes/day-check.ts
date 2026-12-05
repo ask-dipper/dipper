@@ -18,7 +18,7 @@ export function behindUtc(timezone: string): boolean {
 }
 
 /** The warning for each time dimension of the cube that reads a date column as it is. */
-export function cubeWarnings({ cube }: Located, marts: readonly Mart[], zone: DayZone): string[] {
+function cubeWarnings({ cube }: Located, marts: readonly Mart[], zone: DayZone): string[] {
   const mart = columnsOf(cube, marts);
   return (cube.dimensions ?? []).flatMap(({ name, sql = "", type }) => {
     const read = sql.trim().replace(/^\{CUBE\}\./, "");

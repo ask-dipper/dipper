@@ -34,7 +34,7 @@ export interface Access {
 }
 
 /** Throws when another cube's policy is one Dipper can't reason about. */
-export function mustBeReadable(others: readonly ModelCube[]): void {
+function mustBeReadable(others: readonly ModelCube[]): void {
   const odd = others.find(
     (cube) =>
       cube.extends !== undefined ||

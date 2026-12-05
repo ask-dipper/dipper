@@ -4,10 +4,8 @@
 import { summaryOf } from "../drafts/versioned.ts";
 import { planAudience } from "./audience.ts";
 import { planCube } from "./plan.ts";
-import { AUDIENCE_DRAFTS, CUBE_DRAFTS, CUBE_YAML_DRAFTS, VIEW_DRAFTS } from "./stored.ts";
+import { AUDIENCE_DRAFTS, CUBE_DRAFTS, VIEW_DRAFTS } from "./stored.ts";
 import { planView } from "./view-plan.ts";
-import { planCubeYaml } from "./yaml-plan.ts";
-import type { CubeYamlMemberDiff } from "./yaml-preview-result.ts";
 
 const counted = (count: number, one: string): string =>
   `${String(count)} ${one}${count === 1 ? "" : "s"}`;
@@ -67,52 +65,4 @@ export const viewDraftSummary = summaryOf(VIEW_DRAFTS, async ({ definition }, co
       ? ""
       : ` Facts: ${pathsOf(paths.slice(0, multiFact.facts ?? 2))}. Shared dimensions: ${pathsOf(paths.slice(multiFact.facts ?? 2))}.`;
   return `${changes ? "Changes" : "Adds"} the Cube view "${title}" for ${groups.join(", ")}: ${fields.join(", ")}.${shared}${calculation}${used}`;
-});
-
-function memberSummaryParts(diff: CubeYamlMemberDiff, one: string): string[] {
-  return [
-    ...(diff.added.length === 0 ? [] : [`adds ${counted(diff.added.length, one)}`]),
-    ...(diff.changed.length === 0 ? [] : [`changes ${counted(diff.changed.length, one)}`]),
-    ...(diff.removed.length === 0 ? [] : [`removes ${counted(diff.removed.length, one)}`]),
-    ...(diff.reordered ? [`reorders ${one}s`] : []),
-  ];
-}
-
-function summaryEditsText(plan: Awaited<ReturnType<typeof planCubeYaml>>): string {
-  const { summary } = plan;
-  const cubeUpdates = plan.changes ? summary.cubeFields : [];
-  const edits = [
-    ...memberSummaryParts(summary.measures, "metric"),
-    ...memberSummaryParts(summary.dimensions, "dimension"),
-    ...memberSummaryParts(summary.segments, "segment"),
-    ...memberSummaryParts(summary.joins, "join"),
-    ...(cubeUpdates.length > 0 ? [`updates ${cubeUpdates.join(", ")}`] : []),
-  ];
-  return edits.length > 0 ? `: ${edits.join(", ")}` : "";
-}
-
-function formatYamlPlanSummary(plan: Awaited<ReturnType<typeof planCubeYaml>>): string {
-  const { summary, audience, retires, uses } = plan;
-  const head = `${plan.changes ? "Updates" : "Adds"} cube "${plan.title}" (${plan.file})`;
-  const candidates: readonly (readonly [string, readonly string[]])[] = [
-    ["Shows to", audience.gains],
-    ["Hides from", audience.loses],
-    ["Unflags PII on", summary.unflaggedPii],
-    ["Retires", retires.map((t) => t.title)],
-    ["Used by", uses],
-  ];
-  const sentences = candidates
-    .filter(([, items]) => items.length > 0)
-    .map(([prefix, items]) => `${prefix} ${items.join(", ")}.`);
-  const suffix = sentences.length > 0 ? ` ${sentences.join(" ")}` : "";
-  return `${head}${summaryEditsText(plan)}.${suffix}`;
-}
-
-/**
- * Offline summary of what publishing a cube.yaml draft does: new cube or semantic edits, audience
- * shifts, PII unflagging, retired terms, drift, and workspace uses.
- */
-export const cubeYamlDraftSummary = summaryOf(CUBE_YAML_DRAFTS, async ({ definition }, context) => {
-  const plan = await planCubeYaml(context, definition, { strictDrift: false });
-  return plan.drifted ? undefined : formatYamlPlanSummary(plan);
 });

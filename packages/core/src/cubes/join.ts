@@ -88,7 +88,7 @@ function martOf({ cube }: Located, marts: readonly Mart[]): Side {
 function typesOfSides(
   sides: { readonly from: Side; readonly to: Side },
   names: { readonly cube: string; readonly to: string },
-  pairs: readonly JoinColumns[],
+  pairs: readonly Columns[],
 ): JoinTypes {
   const { from, to } = sides;
   if (from.table === undefined || to.table === undefined) {
@@ -122,7 +122,7 @@ function mustHave(mart: Mart, column: string): void {
 }
 
 /** The columns a join is on, and whether dbt's relationships test names them. */
-export interface JoinColumns {
+interface Columns {
   readonly column: string;
   readonly toColumn: string;
   readonly related: boolean;
@@ -150,7 +150,7 @@ function relatedOf(ask: JoinAsk, from: Mart, to: Mart): MartColumn | undefined {
 }
 
 /** A single pair: the columns asked for, or the ones dbt's relationships test names. */
-function singlePair(ask: JoinAsk, from: Mart, to: Mart): JoinColumns {
+function singlePair(ask: JoinAsk, from: Mart, to: Mart): Columns {
   const related = relatedOf(ask, from, to);
   const column = ask.column ?? related?.name ?? "";
   const toColumn = ask.to_column ?? related?.references?.column;
@@ -162,7 +162,7 @@ function singlePair(ask: JoinAsk, from: Mart, to: Mart): JoinColumns {
   return { column, toColumn, related: related?.references?.column === toColumn };
 }
 
-function pairsOf(ask: JoinAsk, from: Mart, to: Mart): JoinColumns[] {
+function pairsOf(ask: JoinAsk, from: Mart, to: Mart): Columns[] {
   if (ask.columns === undefined) {
     return [singlePair(ask, from, to)];
   }
@@ -176,7 +176,20 @@ function pairsOf(ask: JoinAsk, from: Mart, to: Mart): JoinColumns[] {
   }));
 }
 
-function checkOtherJoinable(home: ModelCube, other: ModelCube): void {
+/** Throws when the cubes can't be joined this way, or already are. */
+function mustBeJoinable(home: ModelCube, other: ModelCube): void {
+  if (home.name === other.name) {
+    throw invalidInput("A cube isn't joined to itself.");
+  }
+  if (isCalendar(other)) {
+    throw new CommandError("conflict", calendarJoinIsDippers(home.name));
+  }
+  if ((home.joins ?? []).some(({ name }) => name === other.name)) {
+    throw new CommandError(
+      "conflict",
+      `${home.name} already joins ${other.name}. To change the join, remove it with cube.join.remove and add it again.`,
+    );
+  }
   if ((other.joins ?? []).some(({ name }) => name === home.name)) {
     throw new CommandError(
       "conflict",
@@ -189,23 +202,6 @@ function checkOtherJoinable(home: ModelCube, other: ModelCube): void {
       `The ${other.name} cube has no key, which Cube needs to join it. Give it one with cube.change and primary_key first.`,
     );
   }
-}
-
-/** Throws when the cubes can't be joined this way, or already are. */
-export function mustBeJoinable(home: ModelCube, other: ModelCube, allowExisting = false): void {
-  if (home.name === other.name) {
-    throw invalidInput("A cube isn't joined to itself.");
-  }
-  if (isCalendar(other)) {
-    throw new CommandError("conflict", calendarJoinIsDippers(home.name));
-  }
-  if (!allowExisting && (home.joins ?? []).some(({ name }) => name === other.name)) {
-    throw new CommandError(
-      "conflict",
-      `${home.name} already joins ${other.name}. To change the join, remove it with cube.join.remove and add it again.`,
-    );
-  }
-  checkOtherJoinable(home, other);
 }
 
 /**
@@ -247,12 +243,7 @@ function keyCheckOf(
 }
 
 /** What the person should know before the join is there. */
-function warningsOf(
-  from: Mart,
-  to: Mart,
-  pairs: readonly JoinColumns[],
-  tested: boolean,
-): string[] {
+function warningsOf(from: Mart, to: Mart, pairs: readonly Columns[], tested: boolean): string[] {
   const [first, ...rest] = pairs;
   if (first === undefined || rest.length > 0) {
     return [
@@ -278,7 +269,7 @@ function warningsOf(
  * Throws unless dbt tests the cube's own join columns as unique, which a one-to-one join needs:
  * otherwise two of its rows could meet the same row and count it twice.
  */
-function mustBeUniqueHere(from: Mart, pairs: readonly JoinColumns[]): void {
+function mustBeUniqueHere(from: Mart, pairs: readonly Columns[]): void {
   const columns = pairs.map(({ column }) => column);
   const [only] = columns;
   const unique =
@@ -302,28 +293,19 @@ export async function planJoin(context: Context, ask: JoinAsk): Promise<JoinPlan
   return planJoinIn(context, { model, marts }, ask);
 }
 
-/** Validates a join whose column pairs and relationship are already parsed. */
-export function validateJoinPairs(
+/** The join as planned in this model, which may hold a cube not yet written. */
+export function planJoinIn(
   context: Context,
-  {
-    home,
-    other,
-    marts,
-  }: { readonly home: Located; readonly other: Located; readonly marts: readonly Mart[] },
-  {
-    pairs,
-    relationship,
-  }: {
-    readonly pairs: readonly JoinColumns[];
-    readonly relationship: "many_to_one" | "one_to_one";
-  },
-): Omit<JoinPlan, "text"> {
+  { model, marts }: { readonly model: readonly Located[]; readonly marts: readonly Mart[] },
+  ask: JoinAsk,
+): JoinPlan {
+  const home = findCube(model, ask.cube);
+  const other = findCube(model, ask.to);
+  mustBeJoinable(home.cube, other.cube);
   const sides = { from: martOf(home, marts), to: martOf(other, marts) };
   const [from, to] = [sides.from.mart, sides.to.mart];
-  const types =
-    pairs.length > 1
-      ? typesOfSides(sides, { cube: home.cube.name, to: other.cube.name }, pairs)
-      : undefined;
+  const pairs = pairsOf(ask, from, to);
+  const types = pairs.length > 1 ? typesOfSides(sides, ask, pairs) : undefined;
   const toColumns = pairs.map(({ toColumn }) => toColumn);
   checkColumns(
     from,
@@ -335,15 +317,18 @@ export function validateJoinPairs(
       ? to.columns.some(({ name, unique }) => name === toColumns[0] && unique)
       : testsKey(to, toColumns);
   const sql = pairs
-    .map(({ column, toColumn }) => `{CUBE}.${column} = {${other.cube.name}}.${toColumn}`)
+    .map(({ column, toColumn }) => `{CUBE}.${column} = {${ask.to}}.${toColumn}`)
     .join(" AND ");
+  const relationship = ask.relationship ?? "many_to_one";
   if (relationship === "one_to_one") {
     mustBeUniqueHere(from, pairs);
   }
+  const text = addJoin(home.text, ask.cube, { name: ask.to, sql, relationship });
   return {
-    cube: home.cube.name,
-    to: other.cube.name,
+    cube: ask.cube,
+    to: ask.to,
     file: home.file,
+    text,
     sql,
     toColumns,
     tested,
@@ -351,24 +336,5 @@ export function validateJoinPairs(
     check: crossing(home.cube, other.cube),
     ...(tested ? {} : { keyCheck: keyCheckOf(other, toColumns, context.cube.warehouse) }),
     ...(types === undefined ? {} : { types }),
-  };
-}
-
-/** The join as planned in this model, which may hold a cube not yet written. */
-export function planJoinIn(
-  context: Context,
-  { model, marts }: { readonly model: readonly Located[]; readonly marts: readonly Mart[] },
-  ask: JoinAsk,
-): JoinPlan {
-  const home = findCube(model, ask.cube);
-  const other = findCube(model, ask.to);
-  mustBeJoinable(home.cube, other.cube);
-  const sides = { from: martOf(home, marts), to: martOf(other, marts) };
-  const pairs = pairsOf(ask, sides.from.mart, sides.to.mart);
-  const relationship = ask.relationship ?? "many_to_one";
-  const plan = validateJoinPairs(context, { home, other, marts }, { pairs, relationship });
-  return {
-    ...plan,
-    text: addJoin(home.text, ask.cube, { name: ask.to, sql: plan.sql, relationship }),
   };
 }
