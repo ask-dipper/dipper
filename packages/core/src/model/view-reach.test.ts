@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cubesIn, type ModelCube } from "./model.ts";
-import { buildModelReach, readModelReach } from "./view-reach.ts";
+import { buildModelReach, readModelReach, shortName, splitsOnly } from "./view-reach.ts";
 
 const CALENDAR = `cubes:
   - name: calendar
@@ -217,6 +217,33 @@ describe("buildModelReach", () => {
     expect([...(view?.measureFacts("a") ?? [])]).toEqual([]);
     expect(view?.canSplit("unknown_measure", "day")).toBe(true);
     expect(view?.canSplit("net_revenue", "unknown_dim")).toBe(true);
+  });
+});
+
+describe("splitsOnly", () => {
+  const reach = buildModelReach(cubesFrom(CALENDAR, SALES, PAID_ADS), [{ text: SCORECARD_VIEW }]);
+  const view = reach.views.get("scorecard");
+  const measures = ["scorecard.total_ad_spend", "scorecard.net_revenue", "scorecard.mer"];
+
+  it("names the measures a one-fact dimension splits, by their full names", () => {
+    expect(splitsOnly(view, measures, "scorecard.platform")).toEqual(["scorecard.total_ad_spend"]);
+  });
+
+  it("says nothing for a dimension that splits every measure", () => {
+    expect(splitsOnly(view, measures, "scorecard.day")).toBeUndefined();
+  });
+
+  it("says nothing without measures or without a view", () => {
+    expect(splitsOnly(view, [], "scorecard.platform")).toBeUndefined();
+    expect(splitsOnly(undefined, measures, "scorecard.platform")).toBeUndefined();
+  });
+});
+
+describe("shortName", () => {
+  it("drops the cube or view before the first dot, and keeps a name with none", () => {
+    expect(shortName("orders.count")).toBe("count");
+    expect(shortName("orders.created_at.day")).toBe("created_at.day");
+    expect(shortName("count")).toBe("count");
   });
 });
 

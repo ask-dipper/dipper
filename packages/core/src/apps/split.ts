@@ -5,18 +5,13 @@ import { loadMeta, type Meta } from "../cube/client.ts";
 import { personalMembers } from "../cube/personal.ts";
 import type { Filter } from "../cube/schema.ts";
 import { titleOf, wordingOf } from "../cube/wording.ts";
-import { EMPTY_REACH, readModelReach, type ModelReach } from "../model/view-reach.ts";
+import { EMPTY_REACH, readModelReach, shortName, type ModelReach } from "../model/view-reach.ts";
 import type { DatasetSlice, SplitDimension, SplitDimensionsResult } from "./result.ts";
 import { findDataset } from "./run-find.ts";
 import { isDerived, parseRef, type App, type CubeDataset, type Dataset } from "./schema.ts";
 
 function cubeOf(member: string): string {
   return member.split(".")[0] ?? "";
-}
-
-function shortOf(member: string): string {
-  const dot = member.indexOf(".");
-  return dot === -1 ? member : member.slice(dot + 1);
 }
 
 /** Why a dataset can't be split ad hoc by a dimension, or undefined when it can. */
@@ -93,8 +88,8 @@ function viewAllowsSplit(
   if (view?.isMultiFact !== true) {
     return true;
   }
-  const dimShort = shortOf(dimName);
-  return measures.every((measure) => view.canSplit(shortOf(measure), dimShort));
+  const dimShort = shortName(dimName);
+  return measures.every((measure) => view.canSplit(shortName(measure), dimShort));
 }
 
 interface CollectContext {
