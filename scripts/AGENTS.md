@@ -16,5 +16,8 @@ helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
 - `thread/` (`pnpm thread <id>`) prints a chat conversation by its ID, from a stack on this
   machine or over ssh, reading the stack's Pi Durable SQLite file read-only. The
   `dipper-thread` skill in `.agents/skills/` tells agents how to use it.
+- `jev/` (`pnpm jev:calibrate`) sends the made-up exchanges in `fixtures/jev/` to Jev, TypeSafe's
+  decision model, and prints its probability for each question the chat asks it before a write
+  runs unasked. It spends real TypeSafe usage; `--dry-run` lists the exchanges and sends nothing.
 - Scripts are TypeScript under the same lint, type, and test rules as the packages, and may
   print, as the CLI may.

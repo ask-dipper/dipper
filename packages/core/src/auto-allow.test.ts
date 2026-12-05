@@ -1,0 +1,89 @@
+// Every command that asks first is classified for the chat's auto-allow (concept/commands.md), so
+// a new one can never skip the person's Allow by being left out.
+import { describe, expect, it } from "vitest";
+import { asksFirst } from "./asks.ts";
+import { AUTO_ALLOW_POLICY, mayAutoAllow } from "./auto-allow.ts";
+import { commands } from "./registry.ts";
+
+const named = (name: string): (typeof commands)[number] => {
+  const command = commands.find((each) => each.name === name);
+  if (command === undefined) {
+    throw new Error(`No command ${name}.`);
+  }
+  return command;
+};
+
+const asks = (command: (typeof commands)[number]): boolean =>
+  asksFirst(command, {}) ||
+  (command.name === "app.restore_version" && asksFirst(command, { replace: true }));
+
+describe("AUTO_ALLOW_POLICY", () => {
+  it("classifies every command that asks first, and no command that doesn't exist", () => {
+    const missing = commands
+      .filter(asks)
+      .map(({ name }) => name)
+      .filter((name) => AUTO_ALLOW_POLICY[name] === undefined);
+    expect(missing).toEqual([]);
+    const registered = new Set(commands.map(({ name }) => name));
+    expect(Object.keys(AUTO_ALLOW_POLICY).filter((name) => !registered.has(name))).toEqual([]);
+  });
+
+  it("never judges an external command, a routine write, or a command the agent can't run", () => {
+    const wrong = commands.filter(
+      ({ name, effects, agent }) =>
+        AUTO_ALLOW_POLICY[name] === "judge" &&
+        (effects === "external" || name.startsWith("routine.") || agent === false),
+    );
+    expect(wrong.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("never judges access, keys, tokens, or what deletes warehouse data", () => {
+    for (const name of [
+      "access.edit",
+      "access.person.invite",
+      "token.create",
+      "token.revoke",
+      "source.key.set",
+      "source.key.remove",
+      "source.remove",
+      "source.data.remove",
+      "source.table.data.remove",
+      "load.history.trim.apply",
+      "load.history.trim.rebuild",
+      "dbt.remove",
+      "dbt.seed.remove",
+      "dbt.snapshot.remove",
+      "dbt.cleanup",
+      "feedback.file",
+    ]) {
+      expect(mayAutoAllow(named(name), {})).toBe(false);
+    }
+  });
+});
+
+describe("mayAutoAllow", () => {
+  it("lets a model removal and a publish be judged", () => {
+    expect(mayAutoAllow(named("metric.remove"), { metric: "orders.count" })).toBe(true);
+    expect(mayAutoAllow(named("cube.remove"), { cube: "coverage" })).toBe(true);
+    expect(mayAutoAllow(named("app.publish"), { app: "weekly-sales", version: 3 })).toBe(true);
+  });
+
+  it("never judges a change to who sees a cube", () => {
+    const publish = named("draft.publish");
+    expect(mayAutoAllow(publish, { kind: "cube", name: "orders", version: 1 })).toBe(true);
+    expect(mayAutoAllow(publish, { kind: "cube.access", name: "orders", version: 1 })).toBe(false);
+  });
+
+  it("never judges an app setting that changes who sees or owns the app, or locks it", () => {
+    const set = named("app.set");
+    expect(mayAutoAllow(set, { app: "weekly-sales", title: "Weekly revenue" })).toBe(true);
+    expect(mayAutoAllow(set, { app: "weekly-sales", archived: true })).toBe(true);
+    for (const field of ["visibility", "groups", "owner", "locked"]) {
+      expect(mayAutoAllow(set, { app: "weekly-sales", [field]: "x" })).toBe(false);
+    }
+  });
+
+  it("never judges a command that isn't classified", () => {
+    expect(mayAutoAllow({ name: "new.thing", effects: "write" }, {})).toBe(false);
+  });
+});

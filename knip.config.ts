@@ -3,9 +3,10 @@ import type { KnipConfig } from "knip";
 const config: KnipConfig = {
   workspaces: {
     // Cube loads fixtures/client/cube.js.
-    // `pnpm agent:ask` and `pnpm web` start theirs through stack/client.sh, where knip can't see them.
+    // `pnpm agent:ask`, `pnpm jev:calibrate`, and `pnpm web` start theirs through stack/client.sh,
+    // where knip can't see them.
     ".": {
-      entry: ["fixtures/client/cube.js", "scripts/agent-ask.ts"],
+      entry: ["fixtures/client/cube.js", "scripts/agent-ask.ts", "scripts/jev/main.ts"],
       // Cube loads the file's default export itself.
       includeEntryExports: false,
     },

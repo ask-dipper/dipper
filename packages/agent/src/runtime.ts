@@ -3,6 +3,7 @@ import type { Context, FeedbackStore } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import { InfoDoc } from "./conversations/docs.ts";
+import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
 
 /** What the report_gap tool needs: where gaps are kept, and the time. */
@@ -24,6 +25,11 @@ export interface Runtime {
   readonly gaps?: GapReports;
   /** Told of each command the agent ran, with its result, as the evals ask. Left out, nothing is. */
   readonly onCommand?: ((run: CommandRun) => void) | undefined;
+  /**
+   * Says whether the person's own message asked for a write, so it runs without asking. Left out,
+   * the agent asks before every write (concept/commands.md).
+   */
+  readonly judge?: Judge | undefined;
   /**
    * Aborts the conversation's run without waiting, since a hook of the run itself asks: the run
    * can't end while its hook waits for it.

@@ -13,6 +13,7 @@
     "dipper": "DIPPER_WEB_URL=http://127.0.0.1:5173 node packages/cli/src/launch.ts",
     "agent:ask": "DIPPER_PI_AUTH_FILE=\"$HOME/.pi/agent/auth.json\" stack/client.sh node scripts/agent-ask.ts",
     "thread": "node scripts/thread/main.ts",
+    "jev:calibrate": "stack/client.sh node scripts/jev/main.ts",
     "eval": "DIPPER_CLIENT_DIR= pnpm stack && pnpm eval:run",
     "eval:run": "DIPPER_REPO=fixtures/client DIPPER_SANDBOX_IMAGE=dipper-sandbox:local DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 DIPPER_CUBE_URL=http://localhost:4000/cubejs-api/v1 DIPPER_CUBE_SECRET=local-dev-only DIPPER_PI_AUTH_FILE=\"$HOME/.pi/agent/auth.json\" node scripts/evals/main.ts",
     "web": "stack/web.sh",

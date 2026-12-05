@@ -42,6 +42,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | A routine's runs and summaries | 365 days | Deleted |
 | Usage events with names | 90 days | Rolled into daily totals with no names, kept for the contract term |
 | AI model requests | Fireworks: not stored. Anthropic API: up to 30 days | Deleted by the provider |
+| Decision requests to TypeSafe, only with its key set: the person's last message, the agent's message before it, and the proposed call ([commands](commands.md)) | No fixed period: TypeSafe keeps them as long as it needs to provide the service, and deletes them as soon as it answers once zero data retention is on for the account. It doesn't train on them | Deleted by TypeSafe, or on request |
 | Emails and attachments at Postmark | 7 days, set below Postmark's 45-day default | Deleted by Postmark |
 
 ### Trimmed source history
@@ -60,5 +61,5 @@ history or use this operation to process a shopper's deletion request.
 
 ## Agreements
 
-- Each client signs a data processing agreement with me. It says I read a conversation only when someone sends it with feedback ([reading conversations](measurement.md#reading-conversations)). It lists Fireworks, Anthropic, GitHub, and Postmark as subprocessors. The text of feedback the support account files with `feedback.file` goes to GitHub, in Dipper's own repo, and the agent is told to leave out the brand's figures and customer details ([chat](chat.md#feedback)).
+- Each client signs a data processing agreement with me. It says I read a conversation only when someone sends it with feedback ([reading conversations](measurement.md#reading-conversations)). It lists Fireworks, Anthropic, GitHub, and Postmark as subprocessors. TypeSafe joins that list, with zero data retention turned on, before a client's stack gets its key. The text of feedback the support account files with `feedback.file` goes to GitHub, in Dipper's own repo, and the agent is told to leave out the brand's figures and customer details ([chat](chat.md#feedback)).
 - A client can connect Pipelines to Shopify through a custom-distribution Shopify app. Custom-distribution Shopify apps get names and emails without review, but Shopify still expects every Shopify app to meet its [data protection requirements](https://shopify.dev/docs/apps/launch/protected-customer-data). The rules above cover loading less, flagging, and masking. Dipper doesn't act on a shopper's deletion request, so the brand handles one itself.

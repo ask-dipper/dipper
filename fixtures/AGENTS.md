@@ -1,7 +1,7 @@
 # fixtures
 
 `client/` is Acme, a made-up outdoor clothing brand, laid out as a real client repo. Unit tests copy it into a
-temporary folder, and `pnpm stack` serves a copy of it from `~/.dipper/acme/repo`. `evals/` holds the agent evals, one question about Acme per file.
+temporary folder, and `pnpm stack` serves a copy of it from `~/.dipper/acme/repo`. `evals/` holds the agent evals, one question about Acme per file. `jev/` holds the made-up chat exchanges `pnpm jev:calibrate` sends to TypeSafe.
 The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
 
 This guide sits above `client/` because `pnpm acme:repo` copies that folder whole into Acme's

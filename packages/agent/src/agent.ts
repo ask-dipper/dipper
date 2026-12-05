@@ -59,6 +59,7 @@ import { saveRoutineGrant } from "./routines/routine-grants.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
 import { MAX_TURNS, runStopper, throwLater, type Runtime } from "./runtime.ts";
+import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type { ConversationDetail, ConversationSummary, ThinkingOptions } from "./browser.ts";
@@ -161,6 +162,11 @@ export interface AgentSetup {
   readonly follow?: Pick<Following, "every" | "read"> | undefined;
   /** Each person's routines, so deleting a conversation pauses any routine targeting it. */
   readonly routines?: RoutineStore | undefined;
+  /**
+   * Says whether the person's own message asked for a write, so it runs without asking. Left out,
+   * the agent asks before every write.
+   */
+  readonly judge?: Judge | undefined;
 }
 
 /** A provider/model name as Pi Durable takes it. */
@@ -206,6 +212,7 @@ function runtimeOf(
     stopRun: runStopper(harnessOf, setup.onError),
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,
+    judge: setup.judge,
   };
 }
 
@@ -533,7 +540,7 @@ async function detailOf(
     ...(fast === undefined ? {} : { fast }),
     ...(thinking ?? {}),
     ...(following.length === 0 ? {} : { following: [...following] }),
-    history: await historyFor(conversation, questions?.answered),
+    history: await historyFor(conversation, questions ?? {}),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({
       id: setId,
       kind,

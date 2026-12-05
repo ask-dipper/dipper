@@ -195,6 +195,20 @@ const Questions = Type.Object({
   answered: Type.Optional(
     Type.Array(Type.Object({ text: Type.String(), sets: Type.Array(Answered) })),
   ),
+  /**
+   * Writes Dipper let run without asking, since a decision model said the person's own message
+   * asked for them (hooks/auto-allow.ts): the call's ID, the line the chat shows, and the
+   * probability of yes for each question the model answered. Optional, as `running` is.
+   */
+  unasked: Type.Optional(
+    Type.Array(
+      Type.Object({
+        callId: Type.String(),
+        line: Type.String(),
+        probabilities: Type.Record(Type.String(), Type.Number()),
+      }),
+    ),
+  ),
 });
 
 /** Questions the agent asked, waiting for the person, and who settled each. */

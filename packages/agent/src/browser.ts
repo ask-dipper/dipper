@@ -275,6 +275,11 @@ export const HistoryItem = Type.Union([
     type: Type.Literal("tool"),
     callId: Type.String(),
     tool: Type.String(),
+    /**
+     * Set when Dipper let this write run without asking, since the person's own message asked for
+     * it: what the chat says of it, such as "Ran without asking: Rename Weekly sales".
+     */
+    unasked: Type.Optional(Type.String()),
   }),
   Type.Object({
     type: Type.Literal("tool_result"),
@@ -360,6 +365,8 @@ export const AgentEvent = Type.Union([
   /** The person's message sent with `requestId` was taken back before the agent read it. */
   Type.Object({ type: Type.Literal("withdrawn"), requestId: Type.String() }),
   Type.Object({ type: Type.Literal("retry"), attempt: Type.Number(), message: Type.String() }),
+  /** Dipper let the write with this call ID run without asking. `text` is what the chat says. */
+  Type.Object({ type: Type.Literal("unasked"), callId: Type.String(), text: Type.String() }),
   /** Dipper added its own line, such as when a run the agent started ended. */
   Type.Object({ type: Type.Literal("dipper"), text: Type.String() }),
   /** The AI model failed after Pi Durable's retries. */

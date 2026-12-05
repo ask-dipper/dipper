@@ -53,6 +53,7 @@ import {
   fieldsOf,
   type Wording,
 } from "./approval.ts";
+import { runsUnasked } from "./auto-allow.ts";
 import { wordingOf } from "./wordings.ts";
 import { dipperNote } from "../conversations/notes.ts";
 import { settingVerb } from "./setting-verb.ts";
@@ -369,7 +370,8 @@ function writeOpenSpec(
 /**
  * Refuses a write or external command that takes effect straight away, and asks the person. Their
  * Allow runs the call kept here, so the AI model never runs one itself. A write to a draft runs
- * unasked.
+ * unasked, and so does one the person's own message asked for, outside a recurring routine
+ * (hooks/auto-allow.ts).
  */
 export async function checkWrite(
   runtime: Runtime,
@@ -398,6 +400,11 @@ export async function checkWrite(
     title: await titleOf(write.as, write.input),
     summary: await publishSummary(write.as, key.command, write.input),
   };
+  const { question } = writeQuestion(key.command, write.input, shown);
+  const judged = { callId: call.id, command: write.command, input: write.input, question };
+  if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
+    return undefined;
+  }
   const spec = writeOpenSpec(key, write.input, shown, routine);
   await runtime.harness().commit(async (tx) => {
     const doc = await tx.doc(QuestionsDoc, api.conversationId);

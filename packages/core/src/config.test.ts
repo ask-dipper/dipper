@@ -167,6 +167,27 @@ describe("readConfig", () => {
     });
   });
 
+  describe("decisions", () => {
+    it("reads TypeSafe's key with the pinned Jev release, and leaves both out when unset", () => {
+      expect(readConfig({ ...ENV, DIPPER_TYPESAFE_API_KEY: " made-up-key\n" }).decisions).toEqual({
+        key: "made-up-key",
+        model: "jev-1.14.0",
+      });
+      expect(readConfig({ ...ENV, DIPPER_JEV_MODEL: "jev-1.13.0" })).not.toHaveProperty(
+        "decisions",
+      );
+    });
+
+    it("asks the Jev release DIPPER_JEV_MODEL names", () => {
+      const env = {
+        ...ENV,
+        DIPPER_TYPESAFE_API_KEY: "made-up-key",
+        DIPPER_JEV_MODEL: "jev-1.13.0",
+      };
+      expect(readConfig(env).decisions?.model).toBe("jev-1.13.0");
+    });
+  });
+
   describe("feedback", () => {
     const FEEDBACK = {
       ...ENV,

@@ -504,12 +504,13 @@ export default defineConfig({
     },
     {
       // Cube's API, Dagster's API for load.*, GitHub's API for feedback.file's issues, Dipper's own
-      // API as the browser calls it, Postmark's email API, and the test that proves the offline
-      // guard blocks fetch.
+      // API as the browser calls it, Postmark's email API, TypeSafe's decision API for the chat's
+      // auto-allow, and the test that proves the offline guard blocks fetch.
       files: [
         "packages/core/src/cube/client.ts",
         "packages/core/src/dagster/client.ts",
         "packages/core/src/github/issues.ts",
+        "packages/core/src/typesafe/client.ts",
         "packages/ui/src/client/api.ts",
         "packages/ui/src/server/email.ts",
         "vitest.setup.test.ts",

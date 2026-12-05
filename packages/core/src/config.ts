@@ -7,7 +7,8 @@
 // and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
 // conversations live in memory and app drafts have nowhere to live, and DIPPER_PI_AUTH_FILE is only for a developer's own AI model
 // login on this machine (concept/models-and-usage.md). DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages.
-// So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. And so is
+// So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. So is
+// DIPPER_TYPESAFE_API_KEY: without it the chat asks before every write, as it always did. And so is
 // DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
 // without it code.run and the stats.* commands run nothing; with it, DIPPER_SANDBOX_RUNTIME (such
 // as runsc for gVisor) is required unless DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 opts out for local dev.
@@ -83,6 +84,11 @@ export interface Config {
    * owner/name. Unset, feedback.file says it isn't set up.
    */
   readonly feedback?: { readonly token: string; readonly repo: string };
+  /**
+   * TypeSafe's decision model, which says whether the person's own message asked for a write, so
+   * the chat runs it without asking again (concept/commands.md). Unset, the chat always asks.
+   */
+  readonly decisions?: { readonly key: string; readonly model: string };
   /**
    * Pipelines' library and settings folder (concept/connectors.md#adding-an-api-source): the
    * contract.json of the toolkit the client pins, and the folder its loaders read keys from. Unset,
@@ -167,6 +173,7 @@ export function readConfig(env: Env = process.env): Config {
     ...dagster,
     ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
     ...feedbackSettings(env),
+    ...decisionSettings(env),
     ...sourceSettings(env),
     ...changelogSettings(env),
     ...sandboxSettings(env),
@@ -278,6 +285,19 @@ function feedbackSettings(env: Env): Pick<Config, "feedback"> {
     throw new Error("DIPPER_FEEDBACK_GITHUB_REPO isn't a GitHub repo as owner/name.");
   }
   return { feedback: { token, repo } };
+}
+
+/**
+ * The Jev release the chat's questions were tuned on. jev-latest moves when TypeSafe releases a
+ * model, which would shift what counts as a clear yes.
+ */
+const JEV_MODEL = "jev-1.14.0";
+
+/** TypeSafe's key and the Jev release to ask, left out when the key is unset. */
+function decisionSettings(env: Env): Pick<Config, "decisions"> {
+  const key = (env["DIPPER_TYPESAFE_API_KEY"] ?? "").trim();
+  const model = env["DIPPER_JEV_MODEL"] ?? "";
+  return key === "" ? {} : { decisions: { key, model: model === "" ? JEV_MODEL : model } };
 }
 
 /** Two settings that only work together: both values, or undefined when neither is set. */

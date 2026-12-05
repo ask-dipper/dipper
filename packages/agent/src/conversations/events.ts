@@ -260,7 +260,15 @@ function questionEvents(before: QuestionsState | null, after: QuestionsState): A
   const opened = after.open
     .filter(({ id }) => !shown.has(id))
     .map(({ id, kind, questions }): AgentEvent => ({ type: "questions", id, kind, questions }));
-  return [...closed, ...opened, ...ranEvents(before, after)];
+  return [...closed, ...opened, ...ranEvents(before, after), ...unaskedEvents(before, after)];
+}
+
+/** Each write Dipper let run without asking since `before`, for its step (hooks/auto-allow.ts). */
+function unaskedEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
+  const shown = new Set(before?.unasked?.map(({ callId }) => callId));
+  return (after.unasked ?? [])
+    .filter(({ callId }) => !shown.has(callId))
+    .map(({ callId, line }): AgentEvent => ({ type: "unasked", callId, text: line }));
 }
 
 /**

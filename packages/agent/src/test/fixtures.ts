@@ -31,6 +31,7 @@ import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { startAgent, type Agent, type AgentSetup } from "../agent.ts";
 import { messageText } from "../conversations/shown.ts";
+import type { Judge } from "../hooks/judge.ts";
 import { rulesFirst } from "./rules-first.ts";
 import type { AgentEvent, CommandRun, StepTracer, UsageAlert } from "../types.ts";
 
@@ -169,6 +170,8 @@ export interface TestAgentOptions {
   readonly follow?: AgentSetup["follow"];
   /** Each person's routines. */
   readonly routines?: RoutineStore;
+  /** What says a write was asked for, so it runs unasked. Left out, every write asks. */
+  readonly judge?: Judge;
 }
 
 /** What commands reach outside Dipper with, in place of the real ones. */
@@ -259,6 +262,7 @@ export async function watchedChat(
   cube: Pick<TestCube, "apiUrl">,
   email: string,
   responses: FauxResponseStep[],
+  options: Pick<TestAgentOptions, "issues" | "judge" | "onCommand" | "routines" | "sandbox"> = {},
 ): Promise<WatchedChat> {
   const repoDir = await testRepo();
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-agent-data-"));
@@ -267,6 +271,7 @@ export async function watchedChat(
     apiUrl: cube.apiUrl,
     responses: rulesFirst(responses),
     dataDir,
+    ...options,
   });
   const { id } = await agent.create(email);
   const events: AgentEvent[] = [];

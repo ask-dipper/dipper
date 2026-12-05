@@ -21,6 +21,7 @@ import { messageText, phraseShown, shownOf, textBlocks, type Called } from "./sh
 import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
 import { messageDataOf, type MessageData } from "./message-entry.ts";
+import type { QuestionsState } from "./docs.ts";
 import { combine, NONE, totalsOf } from "../usage/spending.ts";
 import type { UsageTotals } from "../types.ts";
 
@@ -123,19 +124,24 @@ function requestIdOf({ data }: EntryRecord): string | undefined {
   return undefined;
 }
 
+/** What the conversation's questions document keeps for its history. */
+type Kept = Partial<Pick<QuestionsState, "answered" | "unasked">>;
+
 /**
- * Every message of the conversation, oldest first, as history. A message of answers shows as the
+ * Every message of the conversation, oldest first, as history. The step of a write Dipper let
+ * run without asking says so. A message of answers shows as the
  * questions with the choices made.
  */
 export async function historyFor(
   conversation: Conversation,
-  answered: Answered = [],
+  { answered = [], unasked = [] }: Kept = {},
 ): Promise<HistoryItem[]> {
   const reading: Reading = {
     items: [],
     sources: new Map(),
     routineIndex: new Map(),
     answered,
+    unasked: new Map(unasked.map(({ callId, line }) => [callId, line])),
     placed: 0,
   };
   let cursor: Cursor | undefined;
@@ -155,6 +161,8 @@ interface Reading {
   readonly sources: Map<string, Called>;
   readonly routineIndex: Map<string, number>;
   readonly answered: Answered;
+  /** By call ID: what the chat says of a write Dipper let run without asking. */
+  readonly unasked: ReadonlyMap<string, string>;
   placed: number;
 }
 
@@ -226,6 +234,12 @@ function readEntry(entry: EntryRecord, reading: Reading): void {
   reading.items.push(...(phrase === undefined ? [] : phraseItems(phrase)));
 }
 
+/** The item, saying so when it is the step of a write Dipper let run without asking. */
+function marked(item: HistoryItem, { unasked }: Reading): HistoryItem {
+  const line = item.type === "tool" ? unasked.get(item.callId) : undefined;
+  return item.type !== "tool" || line === undefined ? item : { ...item, unasked: line };
+}
+
 /** Adds a message Dipper kept no details of, finding a message of answers by its text. */
 function readLegacy(
   message: Message,
@@ -235,9 +249,9 @@ function readLegacy(
 ): void {
   const answers = legacyAnswers(message, reading.answered, reading.placed);
   reading.placed += answers === undefined ? 0 : 1;
-  reading.items.push(
-    ...(answers === undefined ? historyOf(message, reading.sources, images, requestId) : [answers]),
-  );
+  const items =
+    answers === undefined ? historyOf(message, reading.sources, images, requestId) : [answers];
+  reading.items.push(...items.map((item) => marked(item, reading)));
 }
 
 /** The conversation's AI model and tool use so far, from Pi Durable's pi.usage document. */

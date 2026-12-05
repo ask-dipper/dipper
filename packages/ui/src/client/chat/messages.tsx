@@ -4,7 +4,13 @@
 import { counted } from "../data/format.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { MENTION_TAGS, type AnalysisResult } from "@dipper/core/browser";
-import { ChevronRightIcon, CircleAlertIcon, RotateCwIcon, SparklesIcon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  CircleAlertIcon,
+  RotateCwIcon,
+  SparklesIcon,
+  ZapIcon,
+} from "lucide-react";
 import { Fragment, lazy, Suspense, useState, type ComponentProps, type ReactNode } from "react";
 import type { Streamdown } from "streamdown";
 import { ShimmeringText } from "./shimmering-text.tsx";
@@ -360,10 +366,23 @@ function ActivityCards({ analyses, scripts }: Found): ReactNode {
   );
 }
 
+const UNASKED = "Ran without asking, because you asked for it";
+
+/** The mark on a change Dipper made without asking first, since the person had asked for it. */
+function Unasked(): ReactNode {
+  return (
+    <span title={UNASKED} className="inline-flex shrink-0 text-brand">
+      <ZapIcon aria-hidden className="size-3" fill="currentColor" />
+      <span className="sr-only">{UNASKED}</span>
+    </span>
+  );
+}
+
 export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
   const [open, setOpen] = useState(false);
   const found = foundIn(props);
   const count = steps.length;
+  const unasked = steps.flatMap((step) => (step.unasked === undefined ? [] : [step.unasked]));
   return (
     <div
       className={cn(
@@ -383,11 +402,18 @@ export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
           className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
         />
         View activity · {counted(count, "step")}
+        {unasked.length > 0 ? <Unasked /> : null}
       </button>
       {open ? (
         <ul className="ml-5 flex min-w-0 flex-col gap-0.5 text-[12.5px] wrap-anywhere text-fg-2">
           {activityLines(steps).map((text) => (
             <li key={text}>{text}</li>
+          ))}
+          {unasked.map((text) => (
+            <li key={text} className="flex items-baseline gap-1">
+              <ZapIcon aria-hidden className="size-3 shrink-0 self-center text-brand" />
+              {text}
+            </li>
           ))}
         </ul>
       ) : null}

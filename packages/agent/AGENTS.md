@@ -22,7 +22,9 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
 - `tools/` holds the tools. `commands.ts` gives a few typed tools plus one generic runner for
   every other command; `ask`, `plan`, `report_gap`, and `publish_cube_drafts` are not commands.
 - `hooks/` runs around tool calls: `writes.ts` asks the person before a write or an external
-  command, worded by `wordings.ts`; `run-limits.ts` caps a run; `web-hosts.ts` checks which pages
+  command, worded by `wordings.ts`; `auto-allow.ts` skips that question when `judge.ts`, on
+  TypeSafe's Jev, says the person's own message asked for the call, reading only what
+  `judged-context.ts` gives it; `run-limits.ts` caps a run; `web-hosts.ts` checks which pages
   `web.read` may open.
 - `phrases/` holds the few exact phrases Dipper settles without the AI model, and runs one.
 - `plans/` checks a plan's steps against the runs they stand for.

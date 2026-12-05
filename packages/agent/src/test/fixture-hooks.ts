@@ -108,8 +108,9 @@ export async function openChat(
   cube: Pick<TestCube, "apiUrl">,
   email: string,
   responses: FauxResponseStep[],
+  options?: Parameters<typeof watchedChat>[3],
 ): Promise<WatchedChat> {
-  const chat = await watchedChat(cube, email, responses);
+  const chat = await watchedChat(cube, email, responses, options);
   return { ...chat, close: closeAfterTest(chat.close) };
 }
 

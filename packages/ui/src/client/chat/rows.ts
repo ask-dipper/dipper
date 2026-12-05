@@ -32,6 +32,8 @@ export interface Step {
   readonly tool: string;
   /** Undefined while it runs. */
   readonly ok: boolean | undefined;
+  /** Set when Dipper let this write run without asking: what the chat says of it. */
+  readonly unasked?: string | undefined;
 }
 
 export type Row =
@@ -244,7 +246,12 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
         rows.push({ kind: "answer", text: item.text, streaming: false });
         break;
       case "tool":
-        transcript.addStep({ callId: item.callId, tool: item.tool, ok: undefined });
+        transcript.addStep({
+          callId: item.callId,
+          tool: item.tool,
+          ok: undefined,
+          unasked: item.unasked,
+        });
         break;
       case "tool_result":
         transcript.result(item, conversation, item.ok);
@@ -272,7 +279,12 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
       rows.push({ kind: "dipper", text: segment.text });
     } else {
       const ok = segment.state === "running" ? undefined : segment.state === "ok";
-      transcript.addStep({ callId: segment.callId, tool: segment.tool, ok });
+      transcript.addStep({
+        callId: segment.callId,
+        tool: segment.tool,
+        ok,
+        unasked: segment.unasked,
+      });
       transcript.result(segment, conversation);
     }
   }

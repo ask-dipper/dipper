@@ -29,6 +29,8 @@ export type Segment =
       readonly callId: string;
       readonly tool: string;
       readonly state: "running" | "ok" | "failed";
+      /** Set when Dipper let this write run without asking: what the chat says of it. */
+      readonly unasked?: string;
     });
 
 /** A message in the browser, with the ID used to send it and find it in saved history. */
@@ -51,6 +53,8 @@ export interface ChatView {
   readonly settled: readonly AnsweredSet[];
   /** The run in progress, oldest piece first. */
   readonly live: readonly Segment[];
+  /** Writes known to have run without asking before their step showed, by call. */
+  readonly unaskedEarly?: Readonly<Record<string, string>> | undefined;
   /** The person's message, shown until the history holds it. */
   readonly sent?: Submitted | undefined;
   /** The messages sent while the agent works that it hasn't read yet, oldest first. */
@@ -153,6 +157,25 @@ function endTool(
   );
 }
 
+/** The run's steps, changed by an event about one of them. */
+function toolsAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
+  const { live } = view;
+  if (event.type === "tool_start") {
+    const { callId, tool } = event;
+    const unasked = view.unaskedEarly?.[callId];
+    const mark = unasked === undefined ? {} : { unasked };
+    return [...live, { kind: "tool", callId, tool, state: "running", ...mark }];
+  }
+  if (event.type === "unasked") {
+    return live.map((segment) =>
+      segment.kind === "tool" && segment.callId === event.callId
+        ? { ...segment, unasked: event.text }
+        : segment,
+    );
+  }
+  return event.type === "tool_end" ? endTool(live, event) : live;
+}
+
 /** The view's run, changed by an event that adds to it. */
 function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   const { live } = view;
@@ -169,10 +192,7 @@ function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   if (event.type === "text_replace") {
     return addText(live, event.text, true);
   }
-  if (event.type === "tool_start") {
-    return [...live, { kind: "tool", callId: event.callId, tool: event.tool, state: "running" }];
-  }
-  return event.type === "tool_end" ? endTool(live, event) : live;
+  return toolsAfter(view, event);
 }
 
 function questionsAfter(view: ChatView, event: StreamEvent): readonly OpenQuestions[] {
@@ -221,6 +241,9 @@ function withEvent(view: ChatView, event: StreamEvent): ChatView {
     ...(event.type === "questions" ? { asked: true } : {}),
     ...(event.type === "error" ? { canResend: view.asked !== true } : {}),
     live: liveAfter(view, event),
+    ...(event.type === "unasked"
+      ? { unaskedEarly: { ...view.unaskedEarly, [event.callId]: event.text } }
+      : {}),
     waiting:
       event.type === "placed" || event.type === "withdrawn"
         ? view.waiting.filter(({ requestId }) => requestId !== event.requestId)

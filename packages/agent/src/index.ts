@@ -8,14 +8,17 @@ import {
   type FeedbackStore,
   type RoutineStore,
   type ThinkingLevel,
+  typesafeDecider,
   type UsageLedger,
 } from "@dipper/core";
 import { startAgent, type Agent } from "./agent.ts";
 import agentPackage from "../package.json" with { type: "json" };
 import type { CommandRun, StepTracer, UsageAlert } from "./types.ts";
+import { jevJudge } from "./hooks/judge.ts";
 import { openModels, openStorage } from "./setup.ts";
 
 export type { Agent } from "./agent.ts";
+export { jevJudge } from "./hooks/judge.ts";
 export { ConversationNotFound } from "./conversations/conversations.ts";
 export { FastModeRefused } from "./conversations/fast-mode.ts";
 export { ThinkingLevelRefused } from "./conversations/thinking.ts";
@@ -76,6 +79,19 @@ export interface AgentOptions {
   readonly routines?: RoutineStore | undefined;
 }
 
+/** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
+const asksInstead = (): void => undefined;
+
+/**
+ * The judge on TypeSafe's Jev, or none without TypeSafe's key, when every write asks. Its failures
+ * go to the host when it listens, and never stop the process.
+ */
+function judgeFor(config: Config, onError: AgentOptions["onError"] = asksInstead) {
+  return config.decisions === undefined
+    ? undefined
+    : jevJudge(typesafeDecider(config.decisions), onError);
+}
+
 /**
  * Opens the agent: its conversations in DIPPER_DATA_DIR, or in memory without it, and the AI
  * model the options or the client's config name. Resumes any run a last process left unfinished.
@@ -101,6 +117,8 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     // Read each time, as contextFor reads it, so a raised ceiling counts at once.
     clientOf: async () => readClientConfig(config.repoDir),
+    // With TypeSafe's key, a write the person's own message asked for runs without asking.
+    judge: judgeFor(config, options.onError),
     ...rest,
   });
 }

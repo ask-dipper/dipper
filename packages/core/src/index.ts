@@ -60,6 +60,14 @@ export { runDueAlerts, type AlertMessage } from "./alerts/scheduler.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { DRAFT_KINDS, KINDS } from "./commands/draft.ts";
 export { asksFirst } from "./asks.ts";
+export { AUTO_ALLOW_POLICY, mayAutoAllow } from "./auto-allow.ts";
+export {
+  typesafeDecider,
+  type Decided,
+  type Decider,
+  type DecisionSettings,
+  type YesNo,
+} from "./typesafe/client.ts";
 export { draftPublishApproval, removeSummary, unreadPublish } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
 export { JoinInput } from "./commands/cube-joins.ts";

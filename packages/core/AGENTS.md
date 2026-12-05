@@ -23,7 +23,8 @@ rules apply here too.
   ports alongside their adapters.
 - `chat/` holds attachments, mentions, and text shared with the agent. `feedback/` holds ratings,
   review, and issue filing. `privacy/` masks sensitive text, `schema/` explains union errors,
-  and `web/` holds page addresses and the web reader.
+  and `web/` holds page addresses and the web reader. `typesafe/` is the client for TypeSafe's
+  decision model, and `auto-allow.ts` says which commands the chat may run unasked on its yes.
 - Three small helpers serve several subsystems from the root. `kept.ts` checks for a configured
   store, `listed.ts` formats lists in sentences, and `upstream.ts` handles timeouts and failures
   for service clients.
