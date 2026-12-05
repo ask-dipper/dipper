@@ -70,6 +70,6 @@ export const viewDraftSummary = summaryOf(VIEW_DRAFTS, async ({ definition }, co
 
 /** What publishing a cube's file draft changes, who sees less, and what uses what it changes. */
 export const cubeEditSummary = summaryOf(CUBE_EDIT_DRAFTS, async (kept, context) => {
-  const { changes, narrows, uses } = await planCubeEdit(context, kept.definition);
-  return `Edits the cube ${kept.name}. ${[...changes, ...narrows, ...uses].join(" ")}`;
+  const { changes, uses, warnings } = await planCubeEdit(context, kept.definition);
+  return `Edits the cube ${kept.name}. ${[...changes, ...uses, ...warnings].join(" ")}`;
 });

@@ -20,11 +20,10 @@ import { publishChecked } from "../model/publish.ts";
 import { FOR_AUTHORS, modelKept, namedVersion, ONLY, type KeptKind } from "./model-drafts.ts";
 
 const Named = Type.Object({ cube: CubeEdit.properties.cube }, { additionalProperties: false });
-const toldOf = ({ name, file, changes, narrows, uses, warnings }: CubeEditPlan) => ({
+const toldOf = ({ name, file, changes, uses, warnings }: CubeEditPlan) => ({
   name,
   file,
   changes,
-  narrows,
   uses,
   warnings,
 });
@@ -54,7 +53,7 @@ export const cubeGet: Command = defineCommand({
 
 export const cubeEdit: Command = defineCommand({
   name: "cube.edit",
-  description: `Changes a cube by replacing text in its file, and saves the result as the cube's one shared draft. ${ONLY} Each replacement gives old, text that is in the file exactly once, and new, what takes its place. They are made in order, and one that can't be made leaves the draft as it was. The first call starts the draft from the published file. Each later call changes the draft, and names the version the last call returned. One draft may add, change, remove, retitle, and reorder any of the cube's metrics, dimensions, and segments, change the cube's title and description, and narrow who sees a member. A metric may read another the same draft adds. It is refused when something uses a member it removes or hides, when a group would see more than it does, when a member reads a column the model keeps from a group that would see it, and when it changes the cube's name, what it reads, its key, date, joins, or which groups see it: the refusal names the command for that. Returns what the draft changes, what uses it, and the draft's new version. Nothing is published: draft.preview has Cube compile the file and run what changed, and draft.publish writes it.`,
+  description: `Changes a cube by replacing text in its file, and saves the result as the cube's one shared draft. ${ONLY} Each replacement gives old, text that is in the file exactly once, and new, what takes its place. They are made in order, and one that can't be made leaves the draft as it was. The first call starts the draft from the published file. Each later call changes the draft, and names the version the last call returned. One draft may change anything in the file: the cube's metrics, dimensions, and segments, its title, description, joins, key, what it reads, pre-aggregations, and access policy, and any other cube or view in the same file. Cube decides whether the file is valid, at the preview and the publish. It is refused when an app, hub, alert, skill, setting, or Home uses a member the file would no longer hold: remove it from those first, or rename it with model.rename. The cube keeps its name. Returns what the draft changes, what uses it, the draft's new version, and warnings: changes to who can see something, to what the cube reads, or outside the cube, a metric's title another metric has, and personal data read without meta.pii: true. Tell the person every warning. Nothing is published: draft.preview has Cube compile the file and run what changed, and draft.publish writes it.`,
   input: Type.Object(
     { ...CubeEdit.properties, version: ReadVersion },
     { additionalProperties: false },

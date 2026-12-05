@@ -111,16 +111,16 @@ export function AccessDraftView({ preview }: { preview: AudiencePreviewResult })
   );
 }
 
-/** An edit of a cube's file: what it changes, each group that sees less, and what uses it. */
+/** An edit of a cube's file: its warnings, what it changes, and what uses it. */
 export function EditDraftView({ preview }: { preview: CubeEditPreviewResult }): ReactNode {
-  const { warnings, changes, narrows, uses } = preview;
+  const { warnings, changes, uses } = preview;
   return (
     <div className="flex flex-col gap-4 text-[13px] text-pretty text-fg-2">
       {warnings.map((warning) => (
         <p key={warning}>{warning}</p>
       ))}
       <ul className="flex flex-col gap-1 text-foreground">
-        {[...changes, ...narrows].map((line) => (
+        {changes.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>

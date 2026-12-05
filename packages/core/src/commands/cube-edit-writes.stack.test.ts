@@ -215,3 +215,72 @@ it("compiles a retitled key no query may name, and runs a segment with a key tha
   });
   expect(await published()).toBe(closed.replace(TAIL, `${segment}${TAIL}`));
 });
+
+const JOIN = `    joins:
+      - name: products
+        sql: "{CUBE}.shopify_variant_id = {products.variant_id}"
+        relationship: many_to_one
+`;
+
+it("changes a join and the access policy in one publish, and says it does", async () => {
+  const joined = CUBE.replace(TAIL, `${JOIN}${TAIL}`);
+  await writeFile(join(REPO, FILE), joined);
+  await commitFile(REPO, FILE, SETUP);
+  const edits = [
+    ["relationship: many_to_one", "relationship: one_to_one"],
+    ['member_level: { includes: "*" }', 'member_level: { includes: "*", excludes: [fourth] }'],
+  ] as const;
+  const version = await edit(edits);
+  await expect(run("draft.preview", KIND)).resolves.toMatchObject({
+    ok: true,
+    result: {
+      warnings: [
+        `Changes who can see ${NAME}: its access policy.`,
+        `Changes what ${NAME} reads or joins: joins.`,
+      ],
+    },
+  });
+  const before = await commits();
+  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  expect(await commits()).toBe(before + 1);
+  expect(await published()).toBe(joined.replace(edits[0][0], edits[0][1]).replace(...edits[1]));
+  await expect(run("query.run", { measures: [`${NAME}.first`] })).resolves.toMatchObject({
+    ok: true,
+  });
+  expect(said(await run("query.run", { measures: [`${NAME}.fourth`] }))).not.toContain('"rows"');
+});
+
+it("commits nothing and keeps the draft when another cube's join reads a removed dimension", async () => {
+  const reader = `  - name: ${NAME}_reader
+    sql_table: lake.marts.dim_products
+    joins:
+      - name: ${NAME}
+        sql: "{CUBE}.sku = {${NAME}.sku}"
+        relationship: many_to_one
+    measures:
+      - name: read
+        type: count
+    dimensions:
+      - name: of_type
+        sql: "{${NAME}.type}"
+        type: string
+`;
+  const both = `${CUBE}${reader}`;
+  await writeFile(join(REPO, FILE), both);
+  await commitFile(REPO, FILE, SETUP);
+  const version = await edit([[SKU, ""]]);
+  const head = await git(REPO, ["rev-parse", "HEAD"]);
+  for (const outcome of [
+    await run("draft.preview", KIND),
+    await run("draft.publish", { ...KIND, version }),
+  ]) {
+    expect(outcome.ok).toBe(false);
+    expect(said(outcome)).toContain("so nothing was published");
+  }
+  expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
+  expect(await published()).toBe(both);
+  await expect(run("draft.get", KIND)).resolves.toMatchObject({
+    ok: true,
+    result: { version, definition: { text: both.replace(SKU, "") } },
+  });
+});

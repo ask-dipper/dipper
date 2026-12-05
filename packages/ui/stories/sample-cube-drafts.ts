@@ -45,9 +45,8 @@ export const ORDERS_EDIT_PREVIEW: CubeEditPreviewResult = {
   name: "orders",
   file: "model/cubes/orders.yml",
   changes: ["Adds the metric net_orders.", "Moves the metric count."],
-  narrows: ["marketing stops seeing orders.discounts."],
   uses: ["orders.count is used by the app Weekly sales."],
-  warnings: [],
+  warnings: ["Changes who can see orders: its access policy."],
   version: 2,
 };
 

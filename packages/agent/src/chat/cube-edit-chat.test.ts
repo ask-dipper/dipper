@@ -17,6 +17,7 @@ const EDIT = {
   edits: [
     { old: "title: Gross profit\n", new: "title: Profit\n" },
     { old: "title: Sales channel\n", new: "title: Channel\n" },
+    { old: "relationship: many_to_one\n", new: "relationship: one_to_one\n" },
   ],
 };
 
@@ -52,6 +53,7 @@ it("drafts unasked, and asks before the publish though the judge would allow it"
   expect(text).toContain("Retitles the metric gross_profit.");
   expect(text).toContain("Retitles the dimension sales_channel.");
   expect(text).toContain("margins.gross_profit is used by");
+  expect(text).toContain("Changes what margins reads or joins: joins.");
   const margins = await readFile(join(t.repoDir, "model", "cubes", "margins.yml"), "utf8");
   expect(margins).toContain("title: Gross profit");
 });

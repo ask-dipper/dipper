@@ -202,24 +202,6 @@ export async function usesOf(
 }
 
 /**
- * Everything outside the model that names one granularity of a time dimension, such as
- * orders.created_at.week_sunday, or orders_created_at_week_sunday in SQL.
- */
-export async function usesOfGranularity(
-  context: Context,
-  name: string,
-  granularity: string,
-): Promise<string[]> {
-  const [cube = "", member = ""] = name.split(".");
-  const word = new RegExp(String.raw`(?<![\w.])${cube}[._]${member}[._]${granularity}(?!\w)`, "i");
-  const text = (value: string): boolean => word.test(value);
-  return [
-    ...(await inRepo(context.repoDir, text)),
-    ...(await inStores(context, { text, sql: text })),
-  ];
-}
-
-/**
  * Everything that uses any metric, dimension, or segment of the cube, in words a person can act
  * on: the files and stores that name one, and the other cubes' members built from one.
  */
