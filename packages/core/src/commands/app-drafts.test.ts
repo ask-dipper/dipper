@@ -281,6 +281,20 @@ describe("app.create", () => {
     expect(others).toHaveProperty("result.length", 1);
   });
 
+  it("lists never-published apps after published ones and leaves them out of archives", async () => {
+    await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
+    await repo.run("li@acme.com", "app.create", { app: "ads", title: "Ad spend" });
+    await expect(repo.run("li@acme.com", "app.list", {})).resolves.toMatchObject({
+      result: [
+        { id: "sales", draft: { published: true } },
+        { id: "ads", draft: { published: false } },
+      ],
+    });
+    await expect(repo.run("li@acme.com", "app.list", { archived: true })).resolves.toMatchObject({
+      result: [],
+    });
+  });
+
   it("links to the new draft in the web app, in full when Dipper knows its web address", async () => {
     const created = await repo.run("ana@acme.com", "app.create", { app: "ads", title: "Ads" });
     expect(created).toMatchObject({ ok: true, result: { path: "/apps/ads" } });

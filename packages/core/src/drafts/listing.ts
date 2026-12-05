@@ -2,7 +2,7 @@
 // far exist only as a draft, for the people their draft lets see them. Viewers learn nothing.
 import { hasRole } from "../access/access.ts";
 import { appCan, canEdit } from "../apps/permissions.ts";
-import type { App, AppCan, AppSummary, DraftInfo } from "../apps/schema.ts";
+import type { App, AppSummary, DraftInfo } from "../apps/schema.ts";
 import { placedComponents } from "../apps/tree.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -10,24 +10,14 @@ import { publishedText } from "./open.ts";
 import { appIn, formatted } from "./replay.ts";
 import type { Draft } from "./schema.ts";
 
-/** What a draft holds, apart from its changes themselves. */
-interface Held {
-  readonly version: number;
-  readonly entries: readonly unknown[];
-  readonly updatedAt: string;
-}
-
-/** What lists say of an app's or a hub's draft. `published` is false for one never published. */
-function draftInfoOf(draft: Held, published: boolean): DraftInfo {
+function infoOf(draft: Draft): DraftInfo {
   return {
     version: draft.version,
     changes: draft.entries.length,
     updatedAt: draft.updatedAt,
-    published,
+    published: draft.base.hash !== null,
   };
 }
-
-const infoOf = (draft: Draft): DraftInfo => draftInfoOf(draft, draft.base.hash !== null);
 
 /** The app's draft, for someone who may edit the app. */
 export async function draftInfo(context: Context, app: App): Promise<DraftInfo | undefined> {
@@ -97,46 +87,21 @@ export async function withDrafts(
   summaries: readonly AppSummary[],
   archived: boolean,
 ): Promise<AppSummary[]> {
-  return listWithDrafts(context, summaries, archived, {
-    store: context.drafts,
-    idOf: (draft) => draft.app,
-    infoOf,
-    fresh: (draft) => (draft.base.hash === null ? newSummary(context, draft) : []),
-  });
-}
-
-/** Where one kind of thing, apps or hubs, keeps its drafts, and what each draft says. */
-interface Drafted<D, S> {
-  readonly store: { readonly list: () => Promise<D[]> } | undefined;
-  readonly idOf: (draft: D) => string;
-  readonly infoOf: (draft: D) => DraftInfo;
-  /** The summary of one never published, from its draft, if the person may edit it. */
-  readonly fresh: (draft: D) => Promise<S[]> | S[];
-}
-
-/**
- * The summaries, each with its draft where the person may edit it, then the ones that exist only
- * as drafts. Viewers learn nothing of drafts, and the archived list has no new ones.
- */
-async function listWithDrafts<S extends { id: string; can: AppCan }, D>(
-  context: Context,
-  summaries: readonly S[],
-  archived: boolean,
-  { store, idOf, infoOf: info, fresh }: Drafted<D, S>,
-): Promise<S[]> {
-  if (store === undefined || !hasRole(context.person, "editor")) {
+  if (context.drafts === undefined || !hasRole(context.person, "editor")) {
     return [...summaries];
   }
-  const drafts = new Map((await store.list()).map((draft) => [idOf(draft), draft]));
+  const drafts = new Map((await context.drafts.list()).map((draft) => [draft.app, draft]));
   const listed = summaries.map((summary) => {
     const draft = drafts.get(summary.id);
     const editor = summary.can.edit || summary.can.restore;
-    return draft === undefined || !editor ? summary : { ...summary, draft: info(draft) };
+    return draft === undefined || !editor ? summary : { ...summary, draft: infoOf(draft) };
   });
   if (archived) {
     return listed;
   }
   const ids = new Set(summaries.map(({ id }) => id));
-  const unlisted = [...drafts.values()].filter((draft) => !ids.has(idOf(draft)));
-  return [...listed, ...(await Promise.all(unlisted.map(async (draft) => fresh(draft)))).flat()];
+  const fresh = [...drafts.values()].flatMap((draft) =>
+    draft.base.hash === null && !ids.has(draft.app) ? newSummary(context, draft) : [],
+  );
+  return [...listed, ...fresh];
 }
