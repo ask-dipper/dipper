@@ -46,7 +46,9 @@ const AddComponent = Type.Object(
 );
 const UpdateComponent = Type.Object(
   { op: Type.Literal("component.update"), id: Name, set: changes("component.add") },
-  about("Changes a component's fields."),
+  about(
+    "Changes a component's fields. Describe this op with type and field for the setting to put in set.",
+  ),
 );
 const RemoveComponent = Type.Object(
   { op: Type.Literal("component.remove"), id: Name },

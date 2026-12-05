@@ -12,8 +12,8 @@ description: Draft a new app with the person, starting from who it is for and th
    returns. If a decision needs data Dipper doesn't have, say so and leave it out.
 4. Propose the app in a few lines: its title, who sees it, and each part with the question it
    answers. Lead with the number the decision turns on. Ask whether to go ahead.
-5. Before you run a command for the first time, read its input with `command.describe`, whose
-   input is exactly { "name": "app.edit" } with the command's name. `command.list` with
+5. Before you run a command for the first time, read its input: run `command.describe` with
+   { "name": "app.edit" }, substituting the command's name. For component.add or component.update, include op, type and optionally field to look up a setting before editing. `command.list` with
    { "group": "app" } lists the app commands. Use each command's own tool when it has one.
    For other commands use run_command in Dipper chat, or run_read_command or run_write_command
    in an external assistant, according to the command's effect. This skill needs permission to

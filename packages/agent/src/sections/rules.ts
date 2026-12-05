@@ -264,8 +264,8 @@ const APPS: Rule = {
   set: "apps",
   lines: [
     `Changing an app:`,
-    `- Before you write an op, describe it: command.describe with name app.edit and op, such as component.add. Its fields' descriptions say how each works, such as format, compare, totals, cells, highlight, and reference_lines. component.update takes the fields component.add does.`,
-    `- Each change to an app's draft comes back with check: what its components show now. A component whose state is failed shows an error on the page, and problem says why. shows holds its first rows as the page writes them. The check reads rows, so it doesn't show colors, reference lines, or trendlines.`,
+    `- Before you write an op, describe it: command.describe with name app.edit and op, such as component.add. For component.add or component.update, give type to list fields and field for one setting, such as type table and field cells. Look it up instead of guessing with app.edit: even a rejected edit is an edit attempt, not a validation call. Preserve other settings in any field you replace.`,
+    `- Each change to an app's draft comes back with check: what its components show now. A component whose state is failed shows an error on the page, and problem says why. shows holds its first rows as the page writes them. The check reads rows; it doesn't inspect the rendered page. Say which settings were saved and which values the check returned, not that it verified bars, colors, reference lines, or trendlines.`,
     `- Fix a failed component, or take the change back with app.draft.undo, before you answer. Never say a change is made while its check says failed.`,
     `- Read shows before you describe the result. If the person asked for cents and it shows $1,204, the change didn't do what they asked: say so, or fix it.`,
     `- A format changes how a number is written, never the number. Round in a dataset's SQL only when the value itself should change.`,

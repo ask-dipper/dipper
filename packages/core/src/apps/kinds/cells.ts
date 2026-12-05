@@ -64,6 +64,7 @@ const CellDisplay = Type.Object(
 type CellDisplay = Static<typeof CellDisplay>;
 
 export const Cells = Type.Record(Field, CellDisplay, {
+  examples: [{ "sales.net_revenue": { show: "bar" } }],
   description:
     "How single columns draw their cells, by field name, such as { \"sales.net_revenue\": { show: bar } }: a bar or a heatmap behind the number, an address as a picture or a link, the column's width, or whether its text wraps. Each field must be one the table shows. The check doesn't show colors.",
 });

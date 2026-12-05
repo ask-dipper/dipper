@@ -66,6 +66,35 @@ describe("the check after an app edit", () => {
     );
   });
 
+  it("looks up inline bars before saving a checked table edit", async () => {
+    const previous = { "sales.net_revenue": { width: 180 } };
+    const setup = await resultOf("app.edit", {
+      app: "weekly-sales",
+      ops: [
+        { op: "component.update", id: "channels", set: { dataset: "totals", cells: previous } },
+      ],
+    });
+    expect(setup).toContain('"width":180');
+    const help = await resultOf("command.describe", {
+      name: "app.edit",
+      op: "component.update",
+      type: "table",
+      field: "cells",
+    });
+    expect(help).toContain('"examples":[{"sales.net_revenue":{"show":"bar"}}]');
+    expect(help).toContain("instead of guessing");
+    expect(help).toContain("doesn't inspect the rendered page");
+    const cells = { "sales.net_revenue": { ...previous["sales.net_revenue"], show: "bar" } };
+    const text = await resultOf("app.edit", {
+      app: "weekly-sales",
+      ops: [{ op: "component.update", id: "channels", set: { cells } }],
+    });
+    expect(text).toContain(JSON.stringify(cells));
+    expect(text).toContain(
+      '{"id":"channels","type":"table","state":"drawn","rows":1,"shows":[["Net revenue"],["41,200"]]}',
+    );
+  });
+
   it("adds no check to a result that isn't an app's draft", async () => {
     const text = await resultOf("app.draft.get", { app: "weekly-sales" });
     expect(text).not.toContain('"check"');
