@@ -10,7 +10,7 @@ import { defineCommand } from "../command.ts";
 import { CubeDraft, CubeDraftBody } from "../cubes/draft.ts";
 import type { Key } from "../cubes/members.ts";
 import { planCube } from "../cubes/plan.ts";
-import { joinRepeats, runJoins } from "../cubes/draft-joins.ts";
+import { joinRepeats, runJoins } from "../cubes/join.ts";
 import { lookupRepeats, plannedOf, previewCube } from "../cubes/preview.ts";
 import { countKey } from "../cubes/key-count.ts";
 import { CubePreviewResult, PlannedCube } from "../cubes/preview-result.ts";

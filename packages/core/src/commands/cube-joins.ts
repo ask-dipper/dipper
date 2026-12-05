@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { JoinRelationship } from "../cubes/draft.ts";
-import { addJoinTo, previewJoin, removeJoin } from "../cubes/joined.ts";
+import { addJoinTo, previewJoin, removeJoin } from "../cubes/join.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const CubeName = (description: string) =>
