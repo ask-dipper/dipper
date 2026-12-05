@@ -22,10 +22,9 @@ Developers.
    groups should see them. Dipper never picks the groups for you.
    Fields can come from more than one table. To put product fields on order lines, say so, and
    Dipper looks up the products table in the same cube, matching each line to one product.
-3. **Draft and preview.** `cube.draft` saves it, and `draft.preview` shows the numbers and who would
-   see them. In chat, review the fields in tables grouped by topic. Each row gives the field's
-   query name, what it means, and an example labeled as observed or illustrative. A value Dipper
-   could not safely sample is marked Not sampled.
+3. **Draft and preview.** `cube.draft` saves it, and `draft.preview` shows a card with the cube's
+   metrics, dimensions, key check, numbers, and who would see them. In chat, Dipper adds what
+   one row represents, any non-obvious rules, and warnings before you publish.
 4. **Publish** with `draft.publish`. Then ask for a number to check it.
 
 ## What changes and where

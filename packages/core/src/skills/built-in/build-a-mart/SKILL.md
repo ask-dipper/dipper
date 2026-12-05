@@ -57,10 +57,15 @@ the cube owns what people can count, split, filter, and see.
    personal data. Treat unexplained duplicate keys, cycles, and failed checks as blockers;
    say explicitly when a comparison could not run rather than calling it verified.
 4. Show `draft.preview` for the current version with its grain, keys, check and reconciliation
-   findings, and warnings. Group field tables by business topic with exact name, description,
-   and example. Label values Observed only from the same checked draft, Illustrative when
-   hypothetical, or Not sampled. Never show personal data, identifiers, or private free text
-   as examples. Ask to publish only after the person reviews that version.
+   findings, and warnings. Then show a short bullet summary grouped by business topic — never
+   Markdown tables — anchored to one real row from the same checked draft when `warehouse.query`
+   is available, putting observed non-sensitive values inline beside exact column names and
+   noting only non-obvious rules. On wide tables, roll straightforward pass-through columns into
+   grouped lines instead of listing each on its own. Never sample personal data, identifiers, or
+   private free text, never present an invented value as observed, and skip repetitive labels for
+   observed or unsampled values (list unsampled columns cleanly without values, or say nothing
+   was sampled when no safe row is available). Ask to publish only after the person reviews that
+   version.
 5. Use `draft.publish` on the approved, checked version and verify the build run returned
    by the command before relying on the table or moving to a dependent model or cube.
    If publication succeeds but the build is blocked, report those facts separately and

@@ -63,10 +63,11 @@ are obvious from the sample, and accept the decision to have none.
 1. Read the make-it-chartable guide with `guide.get` and inspect the input with
    `command.describe`. Use `cube.draft` for the agreed metrics, dimensions, date, lookups,
    and audience, then `draft.preview` for that version. Check its key and meaningful example
-   metrics. Show the warnings and field tables grouped by business topic with exact name,
-   description, and example. Label values from the draft preview Observed, hypothetical
-   values Illustrative, and unsafe or unavailable values Not sampled. Do not reveal a
-   value the person's Cube access keeps out of the preview.
+   metrics. The preview card already shows the cube's metrics, dimensions, key check, and
+   audience — pass on its warnings and add only what the card doesn't make obvious (what one
+   row represents, non-obvious metric or segment rules, and caveats) in short prose or grouped
+   bullets, never Markdown tables. Do not reveal a value the person's Cube access keeps out of
+   the preview.
 2. Publish the approved version with `draft.publish`. Segments, joins to cubes the model
    already has, an icon, dimension aliases, and dimensions written as SQL go in the same
    `cube.draft`, so the person reviews and publishes the whole cube once. `draft.preview`

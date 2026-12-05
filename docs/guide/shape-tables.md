@@ -41,10 +41,9 @@ Developers.
    waits, and `draft.check.get` says whether it built, whether its tests passed, and how many rows
    it has.
 4. **Preview and publish.** `draft.preview` shows what would change and what already reads the
-   table. In chat, review what one row represents and the fields grouped by topic, with each
-   column's name, meaning, and an example. Dipper labels examples observed in this draft's check
-   separately from illustrative ones, and does not sample personal data for this review.
-   `draft.publish` saves the table and starts a build.
+   table. In chat, Dipper summarizes what one row represents, its key, and compact grouped
+   bullets anchored to one real non-sensitive row from this draft's check, without sampling
+   personal data or private text. `draft.publish` saves the table and starts a build.
 5. **Keep a table's history, if you want one.** A snapshot keeps each version of a record, such as
    each product's category and price as they change. Name the table it watches, the column that
    names one record, and the columns to watch. `dbt.snapshot.draft` saves it, taking each

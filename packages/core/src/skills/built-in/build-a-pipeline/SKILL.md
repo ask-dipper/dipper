@@ -81,10 +81,12 @@ How to work:
    draft's version they saw. Dipper asks them. If a publish fails, say what failed from its
    result, and fix that before you ask again.
 8. After each step, say in one or two sentences what they now have and what comes next.
-   Before asking to publish a new dbt table or cube, also show the field review: what one
-   row represents, then tables grouped by business concept with Field, Description, and
-   Example columns. Label safe values from this version's check or preview Observed, made-up
-   examples Illustrative, and unavailable or sensitive examples Not sampled.
+   Before asking to publish a new dbt table, summarize what one row represents, its key, any
+   caveats, and compact bullets grouped by business concept anchored to one real non-sensitive
+   row from this version's check — never Markdown tables, and never personal data, identifiers,
+   or invented values presented as observed. Before asking to publish a new cube, let the
+   preview card carry the field list and add only what one row represents, non-obvious metric
+   or segment rules, and warnings.
 9. Finish by asking for one number from the new data with `query.run`, and say whether it looks
    right to them. Then check `freshness.list`. If the new data has no freshness, say so plainly
    and why, from the freshness page.

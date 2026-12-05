@@ -30,13 +30,20 @@ describe("the sets", () => {
     expect(setRules("model")).toContain("Build it with draft.check, kind dbt, and end your turn.");
   });
 
-  it("requires a field review of the checked draft before asking to publish a new dbt model or cube", () => {
+  it("requires a compact grouped bullet review for new dbt models and avoids redundant cube field lists or Markdown tables", () => {
+    expect(sharedRules()).toContain("Don't use Markdown tables in chat replies");
     const model = setRules("model");
-    expect(model).toContain("Before asking to publish a new dbt model or cube");
+    expect(model).toContain(
+      "Before asking to publish a new dbt model, show a short grouped bullet review",
+    );
+    expect(model).toContain("never Markdown tables");
     expect(model).toContain("same checked draft version");
-    expect(model).toContain("Illustrative");
-    expect(model).toContain("Not sampled");
-    expect(model).toContain("Never sample personal data");
+    expect(model).toContain("roll straightforward pass-through columns");
+    expect(model).toContain("never sample personal data");
+    expect(model).toContain("never pass off an invented value as observed");
+    expect(model).toContain("Don't list every field again");
+    expect(model).not.toContain("Field | Description | Example");
+    expect(model).not.toContain("Not sampled");
   });
 
   it("puts every command group in a set or names it as shared", () => {
@@ -97,6 +104,6 @@ describe("the sets", () => {
     expect(sharedRules()).toContain(
       "Only the person decides what is published, removed, renamed, or shared.",
     );
-    expect(shortRules("model")).not.toContain("Field | Description | Example");
+    expect(shortRules("model")).not.toContain("short grouped bullet review");
   });
 });
