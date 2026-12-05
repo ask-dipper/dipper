@@ -267,6 +267,24 @@ cubes:
 - **`dipper validate` warns** about a cube that has a date and no join, or a join that isn't the one Dipper writes for that date and the client's time zone, and names the `cube.change` call that writes it. A model whose cubes were dated before the calendar existed gets its joins this way, one cube at a time.
 - **Changing the client's time zone** leaves the calendar cube and the joins written for the old zone. `dipper validate` flags the joins.
 
+### Comparing with last year
+
+Use Dipper's date comparison with the managed calendar. It queries the earlier range separately. Do **not** put `time_shift` on a measure queried through the managed calendar: Cube can return this year's revenue as last year's without an error.
+
+On a `calendar: true` cube, Cube [shifts the calendar's primary key](https://github.com/cube-js/cube/blob/v1.8.15/rust/cube/cubesqlplanner/cubesqlplanner/src/planner/planners/multi_stage/time_shift_state.rs), not the raw warehouse column. With the managed join (`{calendar}.date_key`) and a separate reporting dimension (`calendar.day`), the generated SQL uses the same join and reporting dates for both sums. Moving the measure to the fact or declaring a named shift on the calendar day still returned the current value. [Multi-stage measures use Tesseract](https://github.com/cube-js/cube/blob/v1.8.15/docs-mintlify/docs/data-modeling/measures.mdx#multi-stage-measures), already on by default in the pinned release. [Omitting `time_dimension`](https://github.com/cube-js/cube/blob/v1.8.15/docs-mintlify/reference/data-modeling/measures.mdx#time_dimension) is valid.
+
+For a **custom DuckDB calendar**, the [Acme stack test](../packages/core/src/commands/cube-multi-fact-writes.stack.test.ts) contains the complete model: one fact with sales of 10 and 23 a year apart, one calendar, and one view. There is no second fact. Both calendar time members (`date_key` and `day`) read local midnight as an instant, `timezone('America/New_York', d)`, where `d` is a local midnight timestamp. The fact's local date joins to **the key member**, `"{CUBE}.day = {shift_calendar.date_key}"`. This lets Cube apply the shift and convert the key back to local time. The view can then use:
+
+```yaml
+- name: prior
+  type: number
+  multi_stage: true
+  sql: "{CUBE.revenue}"
+  time_shift: [{ interval: 1 year, type: prior }]
+```
+
+For January 2026 grouped by `shift_view.day` by month, the result is 23 current and 10 prior. To reproduce the silent error, join to `{shift_calendar}.d` instead: the raw column matches the current day even in the shifted sum. The raw-column reproduction returned 23 and 23 on both Cube v1.8.15 and v1.8.37. Changing only the join on Dipper's managed calendar is **not** the fix: its key reads a plain date, not the instant of local midnight.
+
 ## Coverage
 
 Each result carries `asOf`, the time up to which its data is known to be complete. Dipper reads it from a coverage cube before it reads the data.

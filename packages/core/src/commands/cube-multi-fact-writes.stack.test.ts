@@ -164,6 +164,59 @@ it("stitches orders and visits by day and channel without changing either total"
   }
 });
 
+// The second fact is not needed to reproduce the calendar spike's wrong prior year.
+it("reads last year's sales through a calendar key member, not its raw column", async () => {
+  const model = `cubes:
+  - name: shift_sales
+    sql: >
+      select * from (values (date '2025-01-02', 10), (date '2026-01-02', 23)) t(day, amount)
+    dimensions:
+      - { name: day, sql: day, type: time, primary_key: true }
+    measures:
+      - { name: revenue, sql: amount, type: sum }
+    joins:
+      - name: shift_calendar
+        relationship: many_to_one
+        sql: "{CUBE}.day = {shift_calendar.date_key}"
+  - name: shift_calendar
+    calendar: true
+    sql: >
+      select unnest(generate_series(date '2025-01-01', date '2026-01-31', interval 1 day)) as d
+    dimensions:
+      - { name: date_key, sql: "timezone('America/New_York', d)", type: time, primary_key: true }
+      - { name: day, sql: "timezone('America/New_York', d)", type: time }
+views:
+  - name: shift_view
+    cubes:
+      - { join_path: shift_sales, includes: [revenue] }
+      - { join_path: shift_calendar, includes: [day] }
+    measures:
+      - name: prior
+        type: number
+        multi_stage: true
+        sql: "{CUBE.revenue}"
+        time_shift: [{ interval: 1 year, type: prior }]
+`;
+  await writeFile(FILE, model, { flag: "wx" });
+  try {
+    const result = await rows({
+      measures: ["shift_view.revenue", "shift_view.prior"],
+      timeDimensions: [
+        {
+          dimension: "shift_view.day",
+          granularity: "month",
+          dateRange: ["2026-01-01", "2026-01-31"],
+        },
+      ],
+    });
+    expect(result).toEqual([
+      expect.objectContaining({ "shift_view.revenue": 23, "shift_view.prior": 10 }),
+    ]);
+  } finally {
+    await unlink(FILE);
+  }
+});
+
 async function cleanupManagedView(viewFile: string) {
   const files = [viewFile, SOURCE_FILE];
   for (const file of files) {
