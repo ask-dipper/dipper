@@ -227,7 +227,7 @@ function validateNonCalendarJoin(
     throw invalidInput("A cube isn't joined to itself.");
   }
   const other = findCube(otherModel, join.name);
-  mustBeJoinable(home.cube, other.cube, true);
+  mustBeJoinable(home.cube, other.cube, { allowExisting: true });
   if (!hasPrimaryKey(home.cube)) {
     throw invalidInput(`${home.cube.name} needs a primary_key dimension to join ${join.name}.`);
   }

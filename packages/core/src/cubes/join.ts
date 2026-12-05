@@ -191,8 +191,12 @@ function checkOtherJoinable(home: ModelCube, other: ModelCube): void {
   }
 }
 
-/** Throws when the cubes can't be joined this way, or already are. */
-export function mustBeJoinable(home: ModelCube, other: ModelCube, allowExisting = false): void {
+/** A join already on the home cube is allowed when validating its YAML definition. */
+export function mustBeJoinable(
+  home: ModelCube,
+  other: ModelCube,
+  { allowExisting = false }: { allowExisting?: boolean } = {},
+): void {
   if (home.name === other.name) {
     throw invalidInput("A cube isn't joined to itself.");
   }
