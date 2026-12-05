@@ -188,6 +188,7 @@ describe("cube.get and cube.edit", () => {
     });
     expect(text(await runCommand("draft.get", KIND, who))).toMatch(/^not_found: .*cube\.edit/);
     expect(text(await edit(who, RETITLE, 3))).toContain("There is no draft of orders at version 3");
+    expect(text(await edit(who, RETITLE, 0))).toContain("There is no draft of orders at version 0");
   });
 
   it("make replacements in order, and none of them when one can't be made", async () => {
@@ -209,6 +210,14 @@ describe("cube.get and cube.edit", () => {
         "Replacement 2 is in the file 2 times",
       ],
       [[["no such text", "x"]], "Replacement 1 is in the file nowhere"],
+      // Text that overlaps itself starts in two places, though it is cut out only once.
+      [
+        [
+          ["title: Orders placed", "title: aaa"],
+          ["aa", "x"],
+        ],
+        "Replacement 2 is in the file 2 times",
+      ],
     ];
     for (const [edits, said] of cases) {
       expect(text(await edit(who, edits, 1))).toContain(`invalid_input: ${said}`);
@@ -236,21 +245,21 @@ describe("cube.get and cube.edit", () => {
       {},
       [[FINANCE, `${FINANCE}  - name: extra\n    sql_table: lake.marts.fct_visits\n`]],
       "forbidden",
-      "outside the cube",
+      "add a cube with cube.draft",
     ],
     [
       "a sibling cube removed",
       { published: `${ORDERS}  - name: extra\n    sql_table: lake.marts.fct_visits\n` },
       [["  - name: extra\n    sql_table: lake.marts.fct_visits\n", ""]],
       "forbidden",
-      "outside the cube",
+      "with a cube.edit of its own",
     ],
     [
       "a views block",
       {},
       [[FINANCE, `${FINANCE}views:\n  - name: all_orders\n`]],
       "forbidden",
-      "outside the cube",
+      "a Cube view with cube.view.draft",
     ],
     [
       "the cube's name",
@@ -281,7 +290,21 @@ describe("cube.get and cube.edit", () => {
       "forbidden",
       "cube.change",
     ],
+    [
+      "the lookups its meta names, and nothing else",
+      { published: ORDERS.replace("    joins:\n", "    meta: { lookups: [] }\n    joins:\n") },
+      [["lookups: []", "lookups: [products]"]],
+      "forbidden",
+      "cube.change",
+    ],
     ["a join", {}, [["many_to_one", "one_to_one"]], "forbidden", "cube.join.add"],
+    [
+      "what it extends",
+      {},
+      [["    joins:\n", "    extends: products\n    joins:\n"]],
+      "forbidden",
+      "Dipper has no command for that yet",
+    ],
     [
       "a pre-aggregation",
       {},
@@ -292,7 +315,7 @@ describe("cube.get and cube.edit", () => {
         ],
       ],
       "forbidden",
-      "client repo",
+      "Dipper has no command for that yet",
     ],
     [
       "a first key",
@@ -397,6 +420,59 @@ describe("cube.get and cube.edit", () => {
     expect(text(none)).toContain("not_found: No file in model/cubes defines a cube named ghost");
   });
 
+  it("say where a cube is changed when it is written in JavaScript, or its file won't read", async () => {
+    const { repoDir, who } = await omar({
+      files: { "model/cubes/ghost.js": "cube(`ghost`, { sql_table: `lake.marts.fct_visits` });\n" },
+    });
+    for (const command of ["cube.get", "cube.edit"]) {
+      const none = await runCommand(
+        command,
+        { cube: "ghost", ...(command === "cube.edit" ? { edits: [{ old: "a", new: "b" }] } : {}) },
+        who,
+      );
+      expect(text(none)).toContain("not_found: ");
+      expect(text(none)).toContain("A cube written in JavaScript, or in a file with Jinja");
+      expect(text(none)).toContain("Dipper has no command for that yet");
+    }
+    // Jinja that leaves the file unreadable as YAML stops the model's read, which says the same.
+    await writeFile(
+      join(repoDir, "model", "cubes", "orders.yml"),
+      ORDERS.replace(MEASURES, `{% if true %}\n${MEASURES}{% endif %}\n`).replace(
+        "sql: cost\n",
+        "sql: {{ cost }}\n",
+      ),
+    );
+    expect(text(await edit(who, RETITLE))).toContain("in a file with Jinja, is changed in the");
+  });
+
+  it("let the dimensions of a two-column key trade places, and refuse a policy line with no group", async () => {
+    const second =
+      "      - name: line\n        sql: line_id\n        type: number\n        primary_key: true\n";
+    const first =
+      "      - name: id\n        sql: order_id\n        type: number\n        primary_key: true\n";
+    const { who } = await omar({ published: FULL.replace(first, `${first}${second}`) });
+    await expect(
+      edit(who, [
+        [second, ""],
+        [first, `${second}${first}`],
+      ]),
+    ).resolves.toMatchObject({ ok: true, result: { changes: ["Moves the dimension id."] } });
+    // Dipper can't tell who a line with no group lets in, so it can't tell who would see more.
+    const { who: other } = await omar({
+      published: ORDERS.replace(
+        FINANCE,
+        '      - role: staff\n        member_level: { includes: "*" }\n',
+      ).replace("        type: sum\n", "        type: sum\n        public: false\n"),
+    });
+    const refused = await edit(other, [
+      ["        type: sum\n        public: false\n", "        type: sum\n"],
+    ]);
+    expect(text(refused)).toContain(
+      "invalid_file: The orders cube's access policy has a line with no group",
+    );
+    expect(text(refused)).toContain("Dipper has no command for that yet");
+  });
+
   const HIDDEN: [what: string, change: Change, edits: Edits, said: string][] = [
     [
       "a private metric made public",
@@ -459,6 +535,22 @@ describe("cube.get and cube.edit", () => {
         ],
       ],
       "everyone would see orders.double, which reads orders.cogs",
+    ],
+    [
+      "a column that only a member nobody can query reads",
+      {
+        published: FULL.replace(
+          "        primary_key: true\n",
+          "        primary_key: true\n        public: false\n",
+        ),
+      },
+      [
+        [
+          MEASURES,
+          `${MEASURES}${metric("order_no", "        sql: order_id\n        type: max\n")}`,
+        ],
+      ],
+      "everyone would see orders.order_no, which reads the column order_id",
     ],
     [
       "a pii flag taken off",
@@ -592,18 +684,43 @@ describe("cube.get and cube.edit", () => {
     },
   );
 
-  it("let a draft remove a member with the only member that reads it", async () => {
-    const { who } = await omar({ published: FULL });
-    const reader = metric("cogs_x2", '        sql: "{cogs} * 2"\n        type: number\n');
+  it("let a draft remove a member only with the one member that reads it", async () => {
+    const base = metric("base", "        type: count\n        public: false\n");
+    const reader = metric("twice", '        sql: "{base} * 2"\n        type: number\n');
+    const published = FULL.replace(DIMENSIONS, `${base}${reader}${DIMENSIONS}`);
+    const { who } = await omar({ published });
+    expect(text(await edit(who, [[base, ""]]))).toContain(
+      "conflict: orders.base can't be removed: it is used by orders.twice.",
+    );
     await expect(
       edit(who, [
-        [metric("hidden", "        type: count\n        public: false\n"), ""],
+        [base, ""],
         [reader, ""],
       ]),
     ).resolves.toMatchObject({
       ok: true,
-      result: { changes: ["Removes the metrics hidden, cogs_x2."] },
+      result: { changes: ["Removes the metrics base, twice."] },
     });
+  });
+
+  it("refuse to remove a dimension a metric names outside its SQL", async () => {
+    const hidden = metric("hidden", "        type: count\n        public: false\n");
+    const drills = `${hidden}        drill_members: [ordered_at, CUBE.id]\n`;
+    const { who } = await omar({ published: FULL.replace(hidden, drills) });
+    const day =
+      "      - name: ordered_at\n        sql: ordered_at\n        type: time\n        granularities:\n          - { name: week_sunday, interval: 1 week, offset: -1 day }\n";
+    const refused = await edit(who, [[day, ""]]);
+    expect(text(refused)).toContain(
+      "conflict: orders.ordered_at can't be removed: it is used by orders.hidden.",
+    );
+    expect(text(refused)).toContain("model.rename");
+    // With the metric no longer naming it, the dimension goes.
+    await expect(
+      edit(who, [
+        [day, ""],
+        ["[ordered_at, CUBE.id]", "[CUBE.id]"],
+      ]),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   const titled = (name: string, title: string, more = ""): string =>
@@ -620,6 +737,12 @@ describe("cube.get and cube.edit", () => {
       {},
       [[DIMENSIONS, `${titled("items", "Products")}${DIMENSIONS}`]],
       'conflict: products.count is already titled "Products"',
+    ],
+    [
+      "a new metric whose name reads as another's title",
+      {},
+      [[DIMENSIONS, `${metric("sample_metric")}${titled("other", "Sample Metric")}${DIMENSIONS}`]],
+      'is already titled "Sample Metric"',
     ],
     [
       "two titles that swap",
@@ -675,6 +798,17 @@ describe("cube.get and cube.edit", () => {
         ],
         ["Moves the metric count."],
       ],
+      [
+        [
+          ["title: Orders\n", "title: Sold\n"],
+          ["        type: count\n        meta", "        type: count_distinct\n        meta"],
+        ],
+        ["Retitles the metric count.", "Changes the metric count."],
+      ],
+      [
+        [["    sql_table:", "    title: Sold orders\n    sql_table:"]],
+        ["Changes the cube's own title."],
+      ],
       [[[MEASURES, `${MEASURES}${metric("first")}`]], ["Adds the metric first."]],
       [
         [
@@ -688,7 +822,16 @@ describe("cube.get and cube.edit", () => {
     ];
     for (const [edits, changes] of cases) {
       const { who: each } = await omar({ published: FULL });
-      await expect(edit(each, edits)).resolves.toMatchObject({ ok: true, result: { changes } });
+      await expect(edit(each, edits)).resolves.toMatchObject({
+        ok: true,
+        result: {
+          changes,
+          // Whatever becomes of count, the app that shows it is named.
+          uses: changes.some((said) => said.includes("count"))
+            ? ["orders.count is used by the app sales."]
+            : [],
+        },
+      });
     }
     // Cogs is in use by the sales app, so it stays, and the rest is told kind by kind.
     await expect(
@@ -722,7 +865,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
   it("have Cube run what changed, then commit the file once as the person", async () => {
     const { repoDir, who } = await omar();
     await edit(who, [...ADD, ...RETITLE]);
-    cubeRuns("orders.net", "orders.paid");
+    cubeRuns("orders.net", "orders.count", "orders.paid");
     await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
       ok: true,
       result: {
@@ -732,6 +875,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     });
     expect(fake.queries).toEqual([
       { measures: ["orders.net"], limit: 1, timezone: "America/New_York" },
+      { measures: ["orders.count"], limit: 1, timezone: "America/New_York" },
       {
         measures: ["orders.count"],
         limit: 1,
@@ -746,7 +890,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
       "conflict",
     );
     const before = await logOf(repoDir);
-    cubeRuns("orders.net", "orders.paid");
+    cubeRuns("orders.net", "orders.count", "orders.paid");
     await expect(runCommand("draft.publish", { ...KIND, version: 1 }, who)).resolves.toMatchObject({
       ok: true,
       result: { name: "orders", file: "model/cubes/orders.yml" },
@@ -823,6 +967,40 @@ describe("draft.preview and draft.publish of a cube's file", () => {
       );
       expect(text(outcome)).toContain("draft.discard");
     }
+    // A file that no longer reads as YAML is as stale, and says so before the model is read.
+    await writeFile(join(repoDir, "model", "cubes", "orders.yml"), "cubes: [\n");
+    for (const outcome of [
+      await edit(who, [["title: Cost of goods\n", "title: Cost\n"]], 1),
+      await runCommand("draft.preview", KIND, who),
+      await runCommand("draft.publish", { ...KIND, version: 1 }, who),
+    ]) {
+      expect(text(outcome)).toContain(
+        "conflict: model/cubes/orders.yml changed after the draft of orders started",
+      );
+      expect(text(outcome)).toContain("draft.discard");
+    }
+  });
+
+  it("refuse a segment the cube has nothing a query may name to run it with", async () => {
+    const closed = `cubes:
+  - name: orders
+    sql_table: lake.marts.fct_orders
+    measures:
+      - name: count
+        type: count
+        public: false
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+`;
+    const { who } = await omar({ published: closed });
+    const refused = await edit(who, [
+      [
+        "    access_policy:",
+        `    segments:\n      - name: paid\n        sql: "{CUBE}.cost > 0"\n    access_policy:`,
+      ],
+    ]);
+    expect(text(refused)).toContain("invalid_input: Cube can't run the segment orders.paid");
   });
 
   it("refuse a draft whose cube's file was removed, and let a key be retitled", async () => {

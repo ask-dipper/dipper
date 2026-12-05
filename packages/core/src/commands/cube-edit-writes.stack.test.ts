@@ -9,6 +9,10 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Envelope } from "../command.ts";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
+import { hashOf } from "../cubes/edit-draft.ts";
+import { planCubeEdit } from "../cubes/edit-plan.ts";
+import { withCubeDraft } from "../model/cube-draft.ts";
+import { runInCube } from "../model/publish.ts";
 import { commitFile, git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 
@@ -68,6 +72,14 @@ const commits = async (): Promise<number> =>
   Number((await git(REPO, ["rev-list", "--count", "HEAD"])).trim());
 const published = async (): Promise<string> => readFile(join(REPO, FILE), "utf8");
 
+/** Twice is a number, and two times a base above zero. */
+function expectDoubled(answer: string): void {
+  const twice = /"stack_test_edit\.twice":"?(\d+)/.exec(answer)?.[1];
+  const base = /"stack_test_edit\.base":"?(\d+)/.exec(answer)?.[1];
+  expect(Number(base)).toBeGreaterThan(0);
+  expect(Number(twice)).toBe(Number(base) * 2);
+}
+
 beforeEach(async () => {
   await writeFile(join(REPO, FILE), CUBE);
   await commitFile(REPO, FILE, SETUP);
@@ -100,12 +112,24 @@ it("adds a metric and one that reads it in one draft, which Cube then answers fo
     ok: true,
     result: { changes: ["Adds the metrics base, twice."], version },
   });
+  // Cube answers for both from the draft, before anything is published.
+  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const text = CUBE.replace(KEY, `${metric("base")}${twice}${KEY}`);
+  const plan = await planCubeEdit(context, {
+    cube: NAME,
+    title: NAME,
+    file: FILE,
+    text,
+    base: hashOf(CUBE),
+  });
+  const query = { measures: [`${NAME}.twice`, `${NAME}.base`] };
+  const drafted = await withCubeDraft(context, plan, async (cube) =>
+    runInCube(context, cube, { what: "the draft", query, done: "published" }),
+  );
+  expectDoubled(JSON.stringify(drafted));
+  expect(await published()).toBe(CUBE);
   await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
-  const answer = await run("query.run", { measures: [`${NAME}.twice`, `${NAME}.base`] });
-  const found = /"stack_test_edit\.twice":(\d+),"stack_test_edit\.base":(\d+)/.exec(said(answer));
-  expect(said(answer)).toMatch(/"stack_test_edit\.twice":\d+/);
-  expect(Number(found?.[2])).toBeGreaterThan(0);
-  expect(Number(found?.[1])).toBe(Number(found?.[2]) * 2);
+  expectDoubled(said(await run("query.run", query)));
 });
 
 it("adds three dimensions, removes two, and retitles one with one publish and one commit", async () => {
@@ -160,5 +184,8 @@ it("commits nothing and keeps the draft when Cube can't compile the file", async
   }
   expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
   expect(await published()).toBe(CUBE);
-  await expect(run("draft.get", KIND)).resolves.toMatchObject({ ok: true, result: { version } });
+  await expect(run("draft.get", KIND)).resolves.toMatchObject({
+    ok: true,
+    result: { version, definition: { text: CUBE.replace(KEY, `${broken}${KEY}`) } },
+  });
 });

@@ -15,7 +15,7 @@ import { ReadVersion, Version } from "../drafts/inputs.ts";
 import { storeOf } from "../drafts/store.ts";
 import { readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { findCube, readModel } from "../model/model.ts";
+import { findCube, readModel, type Located } from "../model/model.ts";
 import { publishChecked } from "../model/publish.ts";
 import { FOR_AUTHORS, modelKept, namedVersion, ONLY, type KeptKind } from "./model-drafts.ts";
 
@@ -45,7 +45,7 @@ export const cubeGet: Command = defineCommand({
   ...FOR_AUTHORS,
   example: { cube: "orders" },
   run: async ({ cube }, context) => {
-    const { file, text } = findCube(await readModel(context.repoDir), cube);
+    const { file, text } = await fileOf(context, cube);
     const { version, draft } = await storeOf(CUBE_EDIT_DRAFTS.store(context)).get(cube);
     const open = draft && { text: draft.definition.text, version, by: draft.by, at: draft.at };
     return { result: { cube, file, text, ...(open && { draft: open }) } };
@@ -67,7 +67,7 @@ export const cubeEdit: Command = defineCommand({
     const stored = await storeOf(CUBE_EDIT_DRAFTS.store(context)).get(cube);
     const start = stored.draft?.definition ?? (await startOf(context, cube));
     const expected = stored.draft === undefined ? 0 : stored.version;
-    if (version !== expected && (stored.draft !== undefined || version !== undefined)) {
+    if (version !== (stored.draft && stored.version)) {
       throw new CommandError(
         "conflict",
         stored.draft === undefined
@@ -82,9 +82,25 @@ export const cubeEdit: Command = defineCommand({
   },
 });
 
+/** The cube's YAML file. Says what cube.edit needs where the model has none Dipper can read. */
+async function fileOf(context: Context, name: string): Promise<Located> {
+  try {
+    return findCube(await readModel(context.repoDir), name);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      throw new CommandError(
+        error.code,
+        `${error.message} cube.edit changes a cube that a plain YAML file defines. A cube written in JavaScript, or in a file with Jinja, is changed in the client repo: Dipper has no command for that yet.`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
 /** A new draft of the cube, which holds the published file as it is. */
 async function startOf(context: Context, name: string) {
-  const { cube, file, text } = findCube(await readModel(context.repoDir), name);
+  const { cube, file, text } = await fileOf(context, name);
   return { cube: name, title: cube.title ?? name, file, text, base: hashOf(text) };
 }
 

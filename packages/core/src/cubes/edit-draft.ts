@@ -44,7 +44,11 @@ export const hashOf = (text: string): string => createHash("sha256").update(text
 /** The text with each replacement made in order. Throws when one doesn't match exactly once. */
 export function replaced(text: string, edits: CubeEdit["edits"]): string {
   return edits.reduce((now, { old, new: next }, index) => {
-    const found = now.split(old).length - 1;
+    // Every place it starts is counted, so text that overlaps itself isn't taken for one match.
+    let found = 0;
+    for (let at = now.indexOf(old); at !== -1; at = now.indexOf(old, at + 1)) {
+      found += 1;
+    }
     if (found !== 1) {
       throw new CommandError(
         "invalid_input",
