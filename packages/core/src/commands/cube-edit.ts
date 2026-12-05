@@ -7,7 +7,7 @@ import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { checkCubeEdit } from "../cubes/edit-check.ts";
 import { CubeEdit, CubeEditBody, hashOf, replaced } from "../cubes/edit-draft.ts";
-import { planCubeEdit, type CubeEditPlan } from "../cubes/edit-plan.ts";
+import { liveOf, planCubeEdit, type CubeEditPlan } from "../cubes/edit-plan.ts";
 import { CubeEditPreviewResult, CubeEditTold as Told } from "../cubes/edit-told.ts";
 import { CUBE_EDIT_DRAFTS } from "../cubes/stored.ts";
 import { cubeEditSummary } from "../cubes/summary.ts";
@@ -75,6 +75,8 @@ export const cubeEdit: Command = defineCommand({
           : `The draft of ${cube} is at version ${String(expected)}. Read it with cube.get, then name that version, so nobody changes a draft they haven't seen.`,
       );
     }
+    // A draft the file changed under is told so, whatever the replacements are.
+    await liveOf(context, start);
     const definition = { ...start, text: replaced(start.text, edits) };
     const plan = await planCubeEdit(context, definition);
     const saved = await saveDraft(CUBE_EDIT_DRAFTS, context, { definition, expected });

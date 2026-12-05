@@ -189,3 +189,29 @@ it("commits nothing and keeps the draft when Cube can't compile the file", async
     result: { version, definition: { text: CUBE.replace(KEY, `${broken}${KEY}`) } },
   });
 });
+
+it("compiles a retitled key no query may name, and runs a segment with a key that is public", async () => {
+  // The key leaves out `public`, so Cube would refuse a query that names it.
+  const hidden = KEY.replace("        public: false\n", "");
+  await writeFile(join(REPO, FILE), CUBE.replace(KEY, hidden));
+  await commitFile(REPO, FILE, SETUP);
+  const first = await edit([
+    [
+      "        primary_key: true\n",
+      "        primary_key: true\n        title: Stack test variant\n",
+    ],
+  ]);
+  await expect(run("draft.publish", { ...KIND, version: first })).resolves.toMatchObject({
+    ok: true,
+  });
+  // Only the key can be queried, so the segment runs with it.
+  const closed = `${HEAD}${metric("first", "        type: count\n        public: false\n")}${KEY.replace("public: false", "public: true")}${TAIL}`;
+  await writeFile(join(REPO, FILE), closed);
+  await commitFile(REPO, FILE, SETUP);
+  const segment = `    segments:\n      - name: stack_test_sized\n        sql: "{CUBE}.size is not null"\n`;
+  const second = await edit([[TAIL, `${segment}${TAIL}`]]);
+  await expect(run("draft.publish", { ...KIND, version: second })).resolves.toMatchObject({
+    ok: true,
+  });
+  expect(await published()).toBe(closed.replace(TAIL, `${segment}${TAIL}`));
+});

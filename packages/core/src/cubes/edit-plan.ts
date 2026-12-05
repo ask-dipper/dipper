@@ -15,7 +15,6 @@ import {
   cubesIn,
   membersOf,
   readModel,
-  runnableMemberOf,
   type Located,
   type ModelCube,
   type ModelMember,
@@ -154,7 +153,7 @@ function lockedIn({ raw, rest }: Side): [what: string, value: unknown, how: stri
     [
       "anything in the file outside the cube",
       rest,
-      "Change another cube with a cube.edit of its own, a Cube view with cube.view.draft, and add a cube with cube.draft.",
+      "Change another cube with a cube.edit of its own, remove one with cube.remove, add one with cube.draft, and change a Cube view with cube.view.draft.",
     ],
     ...Object.entries(LOCKED).map(([key, how]): [string, unknown, string] => [
       `the cube's ${key}`,
@@ -269,7 +268,8 @@ function groupsOf(cube: ModelCube): string[] {
 const shown = (cube: ModelCube, member: ModelMember | undefined, group: string): boolean =>
   member !== undefined &&
   cube.public !== false &&
-  member.public !== false &&
+  // Cube leaves a key out of what a query may name unless the key says it is public.
+  (member.public ?? member.primary_key !== true) &&
   sees(cube, group, member.name);
 
 const memberIn = (cube: ModelCube, name: string): ModelMember | undefined =>
@@ -396,7 +396,8 @@ function reachIn({ reads, columns }: Guard, name: string): Reach {
 /** Whether the group can query a member that reads the column, in each cube that reads it at all. */
 const columnShown = (peers: readonly Peer[], group: string, column: string): boolean =>
   peers.every(({ cube, nameOf: named }) => {
-    const readers = readersOf(cube, named(column) ?? "");
+    const name = named(column);
+    const readers = name === undefined ? [] : readersOf(cube, name);
     return readers.length === 0 || readers.some((each) => shown(cube, memberIn(cube, each), group));
   });
 
@@ -487,29 +488,46 @@ async function refuseHidden(
     : [];
 }
 
-/** Keys whose text never names a member by its name alone. SQL is searched as SQL. */
-const WORDS = new Set(["name", "title", "description", "type", "format", "sql", "meta"]);
+/** Keys whose text never names a member by its name alone. */
+const WORDS = new Set(["name", "title", "description", "type", "format", "meta"]);
 
-/** Whether a value names one of these outside SQL, as a metric's drill_members names dimensions. */
-function mentions(value: unknown, wanted: readonly string[]): boolean {
+/**
+ * Whether a value names one of these outside SQL, as a metric's drill_members names dimensions.
+ * A granularity is looked for in SQL too, which the search for a member's uses doesn't read for one.
+ */
+function mentions(value: unknown, wanted: readonly string[], sql: "skip" | "read" | "in"): boolean {
   if (typeof value === "string") {
-    return wanted.includes(value);
+    return sql === "in" ? wanted.some((each) => value.includes(each)) : wanted.includes(value);
   }
-  return Array.isArray(value)
-    ? value.some((each) => mentions(each, wanted))
-    : Value.Check(Fields, value) &&
-        Object.entries(value).some(([key, each]) => !WORDS.has(key) && mentions(each, wanted));
+  if (Array.isArray(value)) {
+    return value.some((each) => mentions(each, wanted, sql));
+  }
+  return (
+    Value.Check(Fields, value) &&
+    Object.entries(value).some(([key, each]) =>
+      key === "sql"
+        ? sql !== "skip" && mentions(each, wanted, "in")
+        : !WORDS.has(key) && mentions(each, wanted, sql),
+    )
+  );
 }
 
-/** What of the finished cube names the member outside SQL: its other members, or the cube itself. */
-function namedIn({ raw, cube }: Side, name: string): string[] {
-  const wanted = [name, `${cube.name}.${name}`, `CUBE.${name}`];
-  const { measures, dimensions, segments, access_policy: _policy, ...own } = raw;
-  const members = [measures, dimensions, segments]
-    .flatMap(listOf)
-    .filter((each) => nameOf(each) !== name && mentions(each, wanted))
-    .map((each) => `${cube.name}.${nameOf(each)}`);
-  return [...members, ...(mentions(own, wanted) ? [`the cube ${cube.name}`] : [])];
+/** What of the finished model names the member this way: other members, or a cube itself. */
+function namedIn(
+  next: readonly Located[],
+  home: string,
+  name: string,
+  sql: "skip" | "read" = "skip",
+): string[] {
+  return next.flatMap(({ cube }) => {
+    const wanted = [`${home}.${name}`, ...(cube.name === home ? [name, `CUBE.${name}`] : [])];
+    const { measures = [], dimensions = [], segments = [], access_policy: _policy, ...own } = cube;
+    const members = [...measures, ...dimensions, ...segments]
+      .filter((each) => `${cube.name}.${each.name}` !== `${home}.${name}`)
+      .filter((each) => mentions(each, wanted, sql))
+      .map((each) => `${cube.name}.${each.name}`);
+    return [...members, ...(mentions(own, wanted, sql) ? [`the cube ${cube.name}`] : [])];
+  });
 }
 
 interface Searched {
@@ -519,13 +537,18 @@ interface Searched {
   readonly next: readonly Located[];
 }
 
+/** Everything that uses the cube's member: apps, hubs, stores, and the finished model. */
+async function usesIn({ context, model, next }: Searched, cube: string, name: string) {
+  const found = await usesOf(context, model, `${cube}.${name}`, next);
+  return [...new Set([...found, ...namedIn(next, cube, name)])];
+}
+
 /** Throws when something uses a member the draft removes, hides from a group, or takes a granularity from. */
 async function refuseUsed(
-  { context, model, next }: Searched,
-  sides: { readonly before: Side; readonly after: Side },
+  searched: Searched,
+  { before, after }: { readonly before: ModelCube; readonly after: ModelCube },
   { diffs, narrowed }: { readonly diffs: readonly Diff[]; readonly narrowed: readonly Lost[] },
 ): Promise<void> {
-  const [before, after] = [sides.before.cube, sides.after.cube];
   const full = (name: string): string => `${after.name}.${name}`;
   const lost = [
     ...diffs.flatMap(({ removed }) => removed.map((name) => ({ name, how: "removed" }))),
@@ -537,12 +560,7 @@ async function refuseUsed(
   const whole = await Promise.all(
     lost.map(async ({ name, how }) => ({
       what: `${full(name)} can't be ${how}`,
-      uses: [
-        ...new Set([
-          ...(await usesOf(context, model, full(name), next)),
-          ...namedIn(sides.after, name),
-        ]),
-      ],
+      uses: await usesIn(searched, after.name, name),
     })),
   );
   const grains = (after.dimensions ?? []).flatMap(({ name, granularities = [] }) =>
@@ -553,7 +571,10 @@ async function refuseUsed(
   const parts = await Promise.all(
     grains.map(async ({ name, granularity }) => ({
       what: `${full(name)} can't lose ${granularity}`,
-      uses: await usesOfGranularity(context, full(name), granularity),
+      uses: [
+        ...(await usesOfGranularity(searched.context, full(name), granularity)),
+        ...namedIn(searched.next, after.name, `${name}.${granularity}`, "read"),
+      ],
     })),
   );
   const used = [...whole, ...parts].filter(({ uses }) => uses.length > 0);
@@ -596,10 +617,16 @@ function refuseSharedTitles(next: readonly Located[], before: ModelCube, after: 
 
 /** What Cube runs: each member the draft adds, changes, or retitles that some group can query. */
 function checksOf(after: ModelCube, diffs: readonly Diff[]): CubeEditPlan["checks"] {
-  const base = runnableMemberOf(after);
+  const open = (member: ModelMember | undefined): boolean =>
+    groupsOf(after).some((group) => shown(after, member, group));
+  const [measure] = (after.measures ?? []).filter(open);
+  const [dimension] = (after.dimensions ?? []).filter(open);
+  const base: CubeQuery | undefined = measure
+    ? { measures: [`${after.name}.${measure.name}`], limit: 1 }
+    : dimension && { dimensions: [`${after.name}.${dimension.name}`], limit: 1 };
   return diffs.flatMap(({ list, added, changed, retitled }) =>
     [...new Set([...added, ...changed, ...retitled])]
-      .filter((name) => groupsOf(after).some((group) => shown(after, memberIn(after, name), group)))
+      .filter((name) => open(memberIn(after, name)))
       .flatMap((name) => {
         const what = `${after.name}.${name}`;
         const query: CubeQuery | undefined =
@@ -621,25 +648,29 @@ function checksOf(after: ModelCube, diffs: readonly Diff[]): CubeEditPlan["check
 
 /** What uses each member the draft changes and keeps, so the person knows what will show it. */
 async function usesOfChanged(
-  { context, model, next }: Searched,
+  searched: Searched,
   cube: string,
   diffs: readonly Diff[],
 ): Promise<string[]> {
   const kept = diffs.flatMap(({ retitled, changed, moved }) => [...retitled, ...changed, ...moved]);
   const found = await Promise.all(
     [...new Set(kept)].map(async (name) => {
-      const uses = await usesOf(context, model, `${cube}.${name}`, next);
+      const uses = await usesIn(searched, cube, name);
       return uses.length === 0 ? [] : [`${cube}.${name} is used by ${uses.join(", ")}.`];
     }),
   );
   return found.flat();
 }
 
-/** The draft's change, checked against the model as it is now. Throws when it can't be published. */
-export async function planCubeEdit(context: Context, draft: CubeEditDraft): Promise<CubeEditPlan> {
-  const { cube: name, file, text } = draft;
-  // The file is compared before the model is read, so one that no longer reads is stale too.
-  const stale = hashOf((await repoText(context.repoDir, file)) ?? "") !== draft.base;
+/**
+ * The model, and in it the cube's file as the draft started from it. Throws when the file changed
+ * since. The file is compared before the model is read, so one that no longer reads is stale too.
+ */
+export async function liveOf(
+  context: Context,
+  { cube: name, file, base }: CubeEditDraft,
+): Promise<{ model: Located[]; live: Located }> {
+  const stale = hashOf((await repoText(context.repoDir, file)) ?? "") !== base;
   const model = stale ? [] : await readModel(context.repoDir);
   const live = model.find((each) => each.cube.name === name && each.file === file);
   if (live === undefined) {
@@ -648,6 +679,13 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
       `${file} changed after the draft of ${name} started, so the draft no longer fits it. Discard the draft with draft.discard, read the cube again with cube.get, and make the changes again.`,
     );
   }
+  return { model, live };
+}
+
+/** The draft's change, checked against the model as it is now. Throws when it can't be published. */
+export async function planCubeEdit(context: Context, draft: CubeEditDraft): Promise<CubeEditPlan> {
+  const { cube: name, file, text } = draft;
+  const { model, live } = await liveOf(context, draft);
   if (text === live.text) {
     throw new CommandError("invalid_input", `The draft of ${name} changes nothing in ${file}.`);
   }
@@ -659,7 +697,7 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
   const diffs = LISTS.map((list) => diffOf(list, before, after));
   const narrowed = narrowedBy(before.cube, after.cube);
   const warnings = await refuseHidden(context, model, before, after);
-  await refuseUsed(searched, { before, after }, { diffs, narrowed });
+  await refuseUsed(searched, { before: before.cube, after: after.cube }, { diffs, narrowed });
   refuseSharedTitles(searched.next, before.cube, after.cube);
   await refuseBrokenViews(context.repoDir, edits);
   return {

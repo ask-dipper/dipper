@@ -12,7 +12,7 @@ import { commands, runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { logOf } from "./client-repo.ts";
+import { logOf, supportContext } from "./client-repo.ts";
 import { DRAFT_KINDS } from "./draft.ts";
 
 const fake = fakeCube(resetCube);
@@ -117,6 +117,10 @@ const WORTH = `cubes:
         member_level: { includes: "*" }
 `;
 
+/** A key on the order's own column, which nobody may query, before the policy. */
+const KEYED =
+  "    dimensions:\n      - name: id\n        sql: order_id\n        type: number\n        primary_key: true\n    access_policy:";
+
 describe("cube.get and cube.edit", () => {
   it("are for developers and support, and never Claude or ChatGPT", async () => {
     const { repoDir, who } = await omar();
@@ -127,6 +131,7 @@ describe("cube.get and cube.edit", () => {
         ["cube.get", { cube: "orders" }],
         ["cube.edit", { cube: "orders", edits: [{ old: "a", new: "b" }] }],
         ["draft.get", KIND],
+        ["draft.list", { kind: "cube.edit" }],
         ["draft.preview", KIND],
         ["draft.publish", { ...KIND, version: 1 }],
         ["draft.discard", KIND],
@@ -138,6 +143,15 @@ describe("cube.get and cube.edit", () => {
         });
       }
     }
+    const support = { ...who, person: supportContext(repoDir, fake.cube).person };
+    await expect(runCommand("cube.get", { cube: "orders" }, support)).resolves.toMatchObject({
+      ok: true,
+      result: { draft: { version: 1 } },
+    });
+    await expect(runCommand("draft.list", { kind: "cube.edit" }, support)).resolves.toMatchObject({
+      ok: true,
+      result: [{ name: "orders" }],
+    });
     const made = commands.filter(({ name }) => name === "cube.get" || name === "cube.edit");
     expect(made.map(({ mcp }) => mcp)).toEqual([false, false]);
   });
@@ -245,21 +259,21 @@ describe("cube.get and cube.edit", () => {
       {},
       [[FINANCE, `${FINANCE}  - name: extra\n    sql_table: lake.marts.fct_visits\n`]],
       "forbidden",
-      "add a cube with cube.draft",
+      "add one with cube.draft",
     ],
     [
       "a sibling cube removed",
       { published: `${ORDERS}  - name: extra\n    sql_table: lake.marts.fct_visits\n` },
       [["  - name: extra\n    sql_table: lake.marts.fct_visits\n", ""]],
       "forbidden",
-      "with a cube.edit of its own",
+      "remove one with cube.remove",
     ],
     [
       "a views block",
       {},
       [[FINANCE, `${FINANCE}views:\n  - name: all_orders\n`]],
       "forbidden",
-      "a Cube view with cube.view.draft",
+      "change a Cube view with cube.view.draft",
     ],
     [
       "the cube's name",
@@ -537,13 +551,8 @@ describe("cube.get and cube.edit", () => {
       "everyone would see orders.double, which reads orders.cogs",
     ],
     [
-      "a column that only a member nobody can query reads",
-      {
-        published: FULL.replace(
-          "        primary_key: true\n",
-          "        primary_key: true\n        public: false\n",
-        ),
-      },
+      "a column that only a key reads, which a query can't name unless it says it is public",
+      { published: FULL },
       [
         [
           MEASURES,
@@ -551,6 +560,23 @@ describe("cube.get and cube.edit", () => {
         ],
       ],
       "everyone would see orders.order_no, which reads the column order_id",
+    ],
+    [
+      "a column that only a key of another cube on the mart reads",
+      { files: { "model/cubes/worth.yml": WORTH.replace("    access_policy:", KEYED) } },
+      [
+        [
+          MEASURES,
+          `${MEASURES}${metric("order_no", "        sql: order_id\n        type: max\n")}`,
+        ],
+      ],
+      "which reads the column order_id",
+    ],
+    [
+      "a key made public",
+      { published: FULL },
+      [["        primary_key: true\n", "        primary_key: true\n        public: true\n"]],
+      "everyone would see orders.id",
     ],
     [
       "a pii flag taken off",
@@ -721,6 +747,37 @@ describe("cube.get and cube.edit", () => {
         ["[ordered_at, CUBE.id]", "[CUBE.id]"],
       ]),
     ).resolves.toMatchObject({ ok: true });
+  });
+
+  it("find a use in another cube's keys, and a granularity in a member's SQL", async () => {
+    const tally =
+      "cubes:\n  - name: tally\n    sql_table: lake.marts.fct_visits\n    measures:\n      - name: all\n        title: All visits\n        type: count\n        drill_members: [orders.email]\n";
+    const weekly = metric(
+      "weekly",
+      '        sql: "{CUBE.ordered_at.week_sunday}"\n        type: max\n        public: false\n',
+    );
+    const { who } = await omar({
+      published: FULL.replace(DIMENSIONS, `${weekly}${DIMENSIONS}`),
+      files: { "model/cubes/tally.yml": tally },
+    });
+    const email =
+      "      - name: email\n        sql: customer_email\n        type: string\n        meta: { pii: true }\n";
+    expect(text(await edit(who, [[email, ""]]))).toContain(
+      "conflict: orders.email can't be removed: it is used by tally.all.",
+    );
+    expect(text(await edit(who, [[WEEK, ""]]))).toContain(
+      "orders.ordered_at can't lose week_sunday: it is used by orders.weekly.",
+    );
+    // A retitle is allowed, and both the draft and its preview name the metric that drills to it.
+    const uses = ["orders.email is used by tally.all."];
+    await expect(
+      edit(who, [["sql: customer_email\n", "sql: customer_email\n        title: Buyer\n"]]),
+    ).resolves.toMatchObject({ ok: true, result: { uses } });
+    cubeRuns("orders.email");
+    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+      ok: true,
+      result: { uses },
+    });
   });
 
   const titled = (name: string, title: string, more = ""): string =>
@@ -959,6 +1016,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     );
     for (const outcome of [
       await edit(who, [["title: Cost of goods\n", "title: Cost\n"]], 1),
+      await edit(who, [["no such text", "x"]], 1),
       await runCommand("draft.preview", KIND, who),
       await runCommand("draft.publish", { ...KIND, version: 1 }, who),
     ]) {
@@ -971,6 +1029,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     await writeFile(join(repoDir, "model", "cubes", "orders.yml"), "cubes: [\n");
     for (const outcome of [
       await edit(who, [["title: Cost of goods\n", "title: Cost\n"]], 1),
+      await edit(who, [["no such text", "x"]], 1),
       await runCommand("draft.preview", KIND, who),
       await runCommand("draft.publish", { ...KIND, version: 1 }, who),
     ]) {
@@ -1001,6 +1060,26 @@ describe("draft.preview and draft.publish of a cube's file", () => {
       ],
     ]);
     expect(text(refused)).toContain("invalid_input: Cube can't run the segment orders.paid");
+    // A key that says it is public is one a query may name, so the segment runs with it.
+    const keyed = closed.replace(
+      "    access_policy:",
+      KEYED.replace("primary_key: true\n", "primary_key: true\n        public: true\n"),
+    );
+    const { who: other } = await omar({ published: keyed });
+    await expect(
+      edit(other, [["    access_policy:", `${SEGMENT}    access_policy:`]]),
+    ).resolves.toMatchObject({ ok: true });
+    fake.members.get("everyone")?.push({ name: "orders.id", kind: "dimension" });
+    cubeRuns("orders.paid");
+    await expect(runCommand("draft.preview", KIND, other)).resolves.toMatchObject({ ok: true });
+    expect(fake.queries).toEqual([
+      {
+        dimensions: ["orders.id"],
+        limit: 1,
+        segments: ["orders.paid"],
+        timezone: "America/New_York",
+      },
+    ]);
   });
 
   it("refuse a draft whose cube's file was removed, and let a key be retitled", async () => {
