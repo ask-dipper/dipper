@@ -3,7 +3,6 @@
 // the client's dbt snapshots, new or changed: the YAML that keeps each version of a record in the
 // table it watches. It goes the way a model's draft does (dbt.ts): Pipelines' rules check as it is
 // saved, and its dbt_check, which builds the whole project, when asked, under the snapshot's name.
-import { PREVIEWED, unsummed } from "../drafts/approval.ts";
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
@@ -11,13 +10,14 @@ import { Previewed } from "../dbt/previewed.ts";
 import { SnapshotDraft, SnapshotDraftBody, SnapshotName } from "../dbt/snapshot.ts";
 import { SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
 import { snapshotFilesOf, snapshotRemoval } from "../dbt/snapshot-files.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
-import { readDraft } from "../drafts/versioned.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "./dbt-draft-checks.ts";
 import { developerKept } from "./developer-drafts.ts";
 import { previewed, publishStep, Removed, removeUnread } from "./dbt-publishing.ts";
 import { RulesResult } from "./dbt-rules.ts";
-import { FOR_AUTHORS, ONLY, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import type { DraftStep, KeptKind } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ snapshot: SnapshotName }, { additionalProperties: false });
 const Kept = Type.Object({ ...SnapshotDraftBody.properties, version: Version });

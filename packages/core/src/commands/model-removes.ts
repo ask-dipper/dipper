@@ -6,7 +6,8 @@ import { defineCommand, type Command } from "../command.ts";
 import { removeCube } from "../cubes/remove.ts";
 import { cubeJoins } from "./cube-joins.ts";
 import { removeMember } from "../metrics/remove.ts";
-import { FOR_AUTHORS, MetricName, SegmentName } from "./model-drafts.ts";
+import { MetricName, SegmentName } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 const Removed = Type.Object({
   name: Type.String({ description: "Its name in queries, such as orders.big_orders." }),

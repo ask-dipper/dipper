@@ -1,8 +1,9 @@
-// What a draft holds (concept/edit-lifecycle.md#app-drafts), and what the draft commands
-// return. Browser code reads these, so nothing here reaches a Node built-in module.
+// What an app's draft holds (concept/edit-lifecycle.md#app-drafts), and what the app draft
+// commands return. Browser code reads these, so nothing here reaches a Node built-in module.
 import Type, { type Static } from "typebox";
-import { AppOp } from "../apps/ops/schema.ts";
-import { App, AppCan, AppId, AppSummary, Name } from "../apps/schema.ts";
+import type { Store } from "../../drafts/store.ts";
+import { AppOp } from "../ops/schema.ts";
+import { App, AppCan, AppId, AppSummary, Name } from "../schema.ts";
 
 const strict = { additionalProperties: false } as const;
 
@@ -28,10 +29,10 @@ export const DraftEntry = Type.Union([
 export type DraftEntry = Static<typeof DraftEntry>;
 
 /**
- * What a publish notes on an app's or a hub's draft before it commits, so a draft it couldn't
- * clear afterwards is told from one still to publish.
+ * What a publish notes on an app's draft before it commits, so a draft it couldn't clear
+ * afterwards is told from one still to publish.
  */
-export const Sent = Type.Object(
+const Sent = Type.Object(
   { hash: Type.String(), entries: Type.Array(Type.String()) },
   {
     ...strict,
@@ -39,7 +40,6 @@ export const Sent = Type.Object(
       "The last publish: the hash of the file it wrote and the ids of the changes it sent. A draft still here when the published file has that hash was published but not cleared.",
   },
 );
-export type Sent = Static<typeof Sent>;
 
 /** A draft without its version, which the store keeps. */
 export const DraftBody = Type.Object(
@@ -71,6 +71,9 @@ export type DraftBody = Static<typeof DraftBody>;
 
 export const Draft = Type.Object({ ...DraftBody.properties, version: Type.Integer() }, strict);
 export type Draft = Static<typeof Draft>;
+
+/** The store apps' drafts live in. */
+export type AppDraftStore = Store<DraftBody>;
 
 /** One change as Review lists it. */
 export const DraftChange = Type.Object(
@@ -161,7 +164,7 @@ export const EditedApp = Type.Object(
 );
 export type EditedApp = Static<typeof EditedApp>;
 
-/** What app.publish returns:the app as published, and the commit message made from the changes. */
+/** What app.publish returns: the app as published, and the commit message made from the changes. */
 export const Published = Type.Object(
   {
     app: AppSummary,
@@ -177,7 +180,7 @@ export const Published = Type.Object(
 );
 export type Published = Static<typeof Published>;
 
-/** One published version, as app.history lists it. */
+/** One published version, as app.history and hub.history list it. */
 export const PublishedVersion = Type.Object(
   {
     commit: Type.String(),

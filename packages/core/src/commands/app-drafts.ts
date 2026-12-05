@@ -4,27 +4,34 @@
 import { strict } from "../strict.ts";
 import Type from "typebox";
 import { stringify } from "yaml";
-import { AppOp } from "../apps/ops/schema.ts";
-import { AppId, Title } from "../apps/schema.ts";
-import { defineCommand, type Context } from "../command.ts";
-import { changeDraft, entriesOf, withEntries } from "../drafts/change.ts";
-import { draftsOf, publishedText } from "../drafts/open.ts";
-import { replay } from "../drafts/replay.ts";
+import {
+  changeAppDraft,
+  createAppDraft,
+  entriesOf,
+  readDraftView,
+  withEntries,
+} from "../apps/drafts/draft.ts";
+import { replay } from "../apps/drafts/replay.ts";
 import {
   CreatedApp,
   DiscardedApp,
   DraftView,
   EditedApp,
   type DraftEntry,
-} from "../drafts/schema.ts";
-import { readView } from "../drafts/view.ts";
+} from "../apps/drafts/schema.ts";
+import { AppOp } from "../apps/ops/schema.ts";
+import { AppId, Title } from "../apps/schema.ts";
+import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { pathOf } from "../web/view.ts";
-import { draftOps, draftVersion, startDraft } from "./draft-parts.ts";
 
 /** The version of the draft a change was made against. */
-const Version = draftVersion(
-  "The draft's version you read, from app.get or app.draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict. Leave it out to add the change to the draft as it is now.",
+const Version = Type.Optional(
+  Type.Integer({
+    minimum: 0,
+    description:
+      "The draft's version you read, from app.get or app.draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict. Leave it out to add the change to the draft as it is now.",
+  }),
 );
 
 const WHO =
@@ -38,8 +45,8 @@ async function editDraft(
   version?: number,
 ): Promise<DraftView> {
   const entries = entriesOf(context, ops);
-  await changeDraft(context, id, (draft) => withEntries(context, draft, entries), version);
-  return readView(context, id);
+  await changeAppDraft(context, id, (draft) => withEntries(context, draft, entries), version);
+  return readDraftView(context, id);
 }
 
 /** The file of a new app: its id, title, and owner, with no components yet. */
@@ -60,21 +67,7 @@ export async function createApp(
   title: string,
   sketch = false,
 ): Promise<void> {
-  const now = context.now().toISOString();
-  await startDraft(context, {
-    store: draftsOf(context),
-    id,
-    a: "an app",
-    published: async () => publishedText(context.repoDir, id),
-    body: {
-      app: id,
-      base: { text: newAppText(id, title, context.person.email, sketch), hash: null },
-      entries: [],
-      createdAt: now,
-      createdBy: context.person.email,
-      updatedAt: now,
-    },
-  });
+  await createAppDraft(context, id, newAppText(id, title, context.person.email, sketch));
 }
 
 export const appCreate = defineCommand({
@@ -100,7 +93,7 @@ export const appCreate = defineCommand({
   run: async ({ app: id, title, sketch }, context) => {
     await createApp(context, id, title, sketch);
     const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: id } };
-    return { result: { ...linked(context, await readView(context, id)), next } };
+    return { result: { ...linked(context, await readDraftView(context, id)), next } };
   },
 });
 
@@ -115,7 +108,10 @@ export const appEdit = defineCommand({
   summary: "Changes an app's draft with one or more edits, without publishing it.",
   example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
   description: `Changes an app's draft with one or more ops, in order, all or none: add, change, move, resize, or remove components, and add, change, or remove datasets, inputs, and sketch callouts. Each op must leave the app without problems. Starts the draft if the app has none. Returns the draft, with the link where people review it. ${WHO}`,
-  input: Type.Object({ app: AppId, version: Version, ops: draftOps(AppOp) }, strict),
+  input: Type.Object(
+    { app: AppId, version: Version, ops: Type.Array(AppOp, { minItems: 1, maxItems: 100 }) },
+    strict,
+  ),
   output: EditedApp,
   effects: "write",
   draft: true,
@@ -135,7 +131,7 @@ export const appDraftGet = defineCommand({
   output: DraftView,
   effects: "read",
   role: "editor",
-  run: async ({ app }, context) => ({ result: await readView(context, app) }),
+  run: async ({ app }, context) => ({ result: await readDraftView(context, app) }),
 });
 
 /** The id of the person's most recent change, which a plain undo takes out. */
@@ -156,7 +152,7 @@ export const appDraftUndo = defineCommand({
   draft: true,
   role: "editor",
   run: async ({ app, change }, context) => {
-    await changeDraft(context, app, (draft) => {
+    await changeAppDraft(context, app, (draft) => {
       const undone = change ?? lastChangeBy(draft.entries, context.person.email);
       const entries = draft.entries.filter(({ id }) => id !== undone);
       if (entries.length === draft.entries.length) {
@@ -175,7 +171,7 @@ export const appDraftUndo = defineCommand({
       }
       return { ...draft, entries, updatedAt: context.now().toISOString() };
     });
-    return { result: await readView(context, app) };
+    return { result: await readDraftView(context, app) };
   },
 });
 
@@ -187,7 +183,7 @@ export const appDiscard = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app }, context) => {
-    await changeDraft(context, app, (_, opened) => {
+    await changeAppDraft(context, app, (_, opened) => {
       if (opened.stored.draft === undefined) {
         throw new CommandError("not_found", `${opened.app.title} has no draft.`);
       }

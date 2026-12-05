@@ -12,7 +12,7 @@ import { readStaging, type Staging } from "../sources/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import type { SourceTable } from "../sources/tables-result.ts";
 import { CleanedTables } from "../sources/tables-result.ts";
-import { FOR_AUTHORS, ONLY } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 type Columns = Staging["by_source"][string][string];
 

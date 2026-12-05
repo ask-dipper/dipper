@@ -1,4 +1,3 @@
-import { PREVIEWED } from "../drafts/approval.ts";
 import Type from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { VIEW_DRAFTS } from "../cubes/stored.ts";
@@ -6,10 +5,11 @@ import { viewDraftSummary } from "../cubes/summary.ts";
 import { ViewDraft, ViewDraftBody, ViewName } from "../cubes/view-draft.ts";
 import { checkView, removeView } from "../cubes/view-lifecycle.ts";
 import { planView, type ViewPlan } from "../cubes/view-plan.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
-import { readDraft, saveDraft } from "../drafts/versioned.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { publishChecked } from "../model/publish.ts";
-import { FOR_AUTHORS, modelKept, ONLY, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { modelKept, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ view: ViewName }, { additionalProperties: false });
 const Planned = {

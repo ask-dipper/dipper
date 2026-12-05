@@ -6,7 +6,7 @@
 // it reads the files.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { draftBody, Version } from "../drafts/inputs.ts";
+import { draftBody, Version } from "../drafts/schemas.ts";
 import { MAX_CODE } from "./code.ts";
 
 /** A pipe's name, which is its file's, its settings file's, and its scratch dataset's. */

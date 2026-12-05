@@ -4,7 +4,7 @@
 import { mkdir, open, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { commitFiles, git } from "./git.ts";
-import { withWriteLock } from "./lock.ts";
+import { withWriteLock, type Held } from "./lock.ts";
 import type { Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -45,11 +45,11 @@ export async function changeRepoFile<T>(
   context: Context,
   file: string,
   edit: (before: string | undefined) => Edited<T> | Promise<Edited<T>>,
-  afterWrite?: () => Promise<void>,
+  afterWrite?: (held: Held) => Promise<void>,
 ): Promise<T> {
-  return withRepoChange(context, async (change) => {
+  return withRepoChange(context, async (change, held) => {
     const result = await change(file, edit);
-    await afterWrite?.();
+    await afterWrite?.(held);
     return result;
   });
 }
@@ -62,11 +62,11 @@ type ChangeFile = <T>(
 /** Holds the write lock while the caller discovers the files to edit and commits the change. */
 export async function withRepoChange<T>(
   context: Context,
-  prepare: (change: ChangeFile) => Promise<T>,
+  prepare: (change: ChangeFile, held: Held) => Promise<T>,
 ): Promise<T> {
   return withWriteLock(
     context.repoDir,
-    async ({ gitRoot }) =>
+    async (held) =>
       prepare(async (file, edit) => {
         const read = async (each: string): Promise<string | undefined> =>
           readFile(join(context.repoDir, each), "utf8").catch(ifMissing(undefined));
@@ -86,14 +86,14 @@ export async function withRepoChange<T>(
           new Map(changes.map((change) => [change.file, change.text])),
         );
         await writeAllOrUndo(context.repoDir, changes);
-        if (gitRoot) {
+        if (held.gitRoot) {
           await commitAllOrUndo(context, changes, message);
         }
         for (const change of changes.filter((each) => each.text === undefined)) {
           await removeEmptyFolder(context.repoDir, change.file);
         }
         return result;
-      }),
+      }, held),
     { signal: context.signal },
   );
 }

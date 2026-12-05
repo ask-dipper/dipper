@@ -1,15 +1,14 @@
-// Drafts in a folder, one JSON file per app or hub, for the CLI and the web server on one machine. A
-// change checks the version and replaces the file whole, so a reader never sees half of one. Whoever
-// changes a draft holds the client repo's write lock (held.ts), which holds off other processes
-// too, so no one else writes between the check and the write.
+// Drafts in a folder, one JSON file per draft, for the CLI and the web server on one machine. A
+// change checks the version and replaces the file whole, so a reader never sees half of one.
+// Whoever changes a draft holds the client repo's write lock, which holds off other processes too,
+// so no one else writes between the check and the write.
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { ifMissing } from "../repo/files.ts";
-import { DraftBody } from "./schema.ts";
-import type { DraftStore, Store, Stored } from "./store.ts";
+import type { Store, Stored } from "./store.ts";
 
 /** A draft file. A discarded or published draft leaves its version behind, with no draft. */
 const DraftFile = Type.Object({
@@ -59,19 +58,19 @@ async function readOrSkip<B>(path: string, isBody: IsBody<B>, report: Report): P
 
 /**
  * Drafts in the folder, which is made when first needed. A file the list can't read is left out
- * and told to `report`, so one bad file doesn't hide everyone's apps.
+ * and told to `report`, so one bad file doesn't hide everyone's drafts.
  */
 export function fileStore<B>(
   dir: string,
   isBody: IsBody<B>,
   report: Report = () => undefined,
 ): Store<B> {
-  const pathOf = (app: string): string => join(dir, `${app}.json`);
+  const pathOf = (name: string): string => join(dir, `${name}.json`);
   const ready = async (): Promise<void> => {
     await mkdir(dir, { recursive: true });
   };
   return {
-    get: async (app) => readStored(pathOf(app), isBody),
+    get: async (name) => readStored(pathOf(name), isBody),
     list: async () => {
       await ready();
       const names = (await readdir(dir)).filter((name) => name.endsWith(".json")).toSorted();
@@ -82,21 +81,16 @@ export function fileStore<B>(
         draft === undefined ? [] : [{ ...draft, version }],
       );
     },
-    update: async (app, expected, next) => {
+    update: async (name, expected, next) => {
       await ready();
-      const { version } = await readStored(pathOf(app), isBody);
+      const { version } = await readStored(pathOf(name), isBody);
       if (version !== expected) {
         return undefined;
       }
-      const aside = join(dir, `.${app}.${randomUUID()}.tmp`);
+      const aside = join(dir, `.${name}.${randomUUID()}.tmp`);
       await writeFile(aside, JSON.stringify({ version: version + 1, draft: next }));
-      await rename(aside, pathOf(app));
+      await rename(aside, pathOf(name));
       return version + 1;
     },
   };
-}
-
-/** The apps' drafts in the folder. */
-export function fileDrafts(dir: string, report?: Report): DraftStore {
-  return fileStore(dir, (value): value is DraftBody => Value.Check(DraftBody, value), report);
 }

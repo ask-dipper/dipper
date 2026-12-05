@@ -2,14 +2,12 @@
 // (concept/metrics.md#renaming-one): the drafts of apps, people's alerts, and the
 // metrics people put on their Home. It runs once the repo's files are committed under the new
 // name, so each of them reads the model as it now is.
-import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { Alert } from "../alerts/schema.ts";
+import { rewriteAppDrafts } from "../apps/drafts/draft.ts";
+import { hashOf } from "../apps/drafts/replay.ts";
+import type { DraftBody } from "../apps/drafts/schema.ts";
 import type { Context } from "../command.ts";
-import { changeStored } from "../drafts/held.ts";
-import { hashOf } from "../drafts/replay.ts";
-import { DraftBody } from "../drafts/schema.ts";
-import type { Store } from "../drafts/store.ts";
 import { datasetNamesInYaml, type SqlContext } from "../model/refs.ts";
 
 /** One file of the client repo a rename rewrote. */
@@ -89,39 +87,6 @@ function changerOf(
   return (value) => mapStrings(value, changers);
 }
 
-/** One kind of shared draft: its store, its shape, and what a person calls one. */
-interface Kept<S extends TSchema> {
-  readonly store: Store<Static<S>> | undefined;
-  readonly schema: S;
-  readonly called: (id: string) => string;
-}
-
-/** Rewrites every draft of the kind that holds the name, and says which. */
-async function inDrafts<S extends TSchema>(
-  context: Context,
-  { store, schema, called }: Kept<S>,
-  ids: readonly string[],
-  rename: StoreRename,
-): Promise<string[]> {
-  if (store === undefined) {
-    return [];
-  }
-  const done: string[] = [];
-  for (const id of ids) {
-    await changeStored(context, id, async () => {
-      const { version, draft } = await store.get(id);
-      const sqlContext = Value.Check(DraftBody, draft) ? draftSqlContext(draft) : undefined;
-      const next = changerOf(rename, sqlContext)(draft);
-      if (JSON.stringify(next) === JSON.stringify(draft) || !Value.Check(schema, next)) {
-        return version;
-      }
-      done.push(called(id));
-      return store.update(id, version, next);
-    });
-  }
-  return done;
-}
-
 /** Rewrites every alert that holds the name, and says whose. */
 async function inAlerts(context: Context, rename: StoreRename): Promise<string[]> {
   const done: string[] = [];
@@ -157,14 +122,11 @@ async function onHomes(context: Context, { metrics }: StoreRename): Promise<stri
  * that holds it, and returns what it changed, in words a person can check.
  */
 export async function renameInStores(context: Context, rename: StoreRename): Promise<string[]> {
-  const apps = ((await context.drafts?.list()) ?? []).map(({ app }) => app);
+  const drafts = await rewriteAppDrafts(context, (draft) =>
+    changerOf(rename, draftSqlContext(draft))(draft),
+  );
   return [
-    ...(await inDrafts(
-      context,
-      { store: context.drafts, schema: DraftBody, called: (id) => `the draft of the app ${id}` },
-      apps,
-      rename,
-    )),
+    ...drafts.map((id) => `the draft of the app ${id}`),
     ...(await inAlerts(context, rename)),
     ...(await onHomes(context, rename)),
   ];

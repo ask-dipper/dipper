@@ -256,8 +256,7 @@ A recurring routine run that found nothing noteworthy to report, recorded with i
 ## Changes
 
 **Draft**:
-An unpublished change to one file in the client repo, such as an app, term, event,
-or skill. An app draft is shared by every editor who can edit it.
+An unpublished change in the client repo. An **app draft** is an op log shared by every editor who can edit the app; a **versioned draft** holds a candidate definition for a metric, segment, dimension, cube, Cube view, cube access, dbt model, or pipe.
 _Avoid_: work in progress, unsaved changes
 
 **Publish**:

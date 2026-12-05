@@ -12,8 +12,9 @@ import { pickerIsOn, serverAddresses, type Config } from "./config.ts";
 import { Weekday } from "./dates/calendar.ts";
 import { dagsterPorts, type DagsterPorts } from "./dagster/client.ts";
 import { CommandError } from "./errors.ts";
+import { fileAppDrafts } from "./apps/drafts/draft.ts";
 import { openDraftStores } from "./commands/draft.ts";
-import { fileDrafts, fileStore, type Report } from "./drafts/file.ts";
+import { fileStore, type Report } from "./drafts/file.ts";
 import { repoText } from "./repo/files.ts";
 import { githubIssues } from "./github/issues.ts";
 import { dockerSandbox } from "./sandbox/docker.ts";
@@ -277,7 +278,7 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
   return {
     cubeDrafts: join(dir, "cube-drafts"),
     draftStores: openDraftStores((folder, isBody) => fileStore(join(dir, folder), isBody, report)),
-    drafts: fileDrafts(join(dir, "drafts"), report),
+    drafts: fileAppDrafts(join(dir, "drafts"), report),
     attachedFiles: folderFiles(join(dir, "attached-files")),
   };
 }

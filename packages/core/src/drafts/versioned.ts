@@ -1,10 +1,10 @@
-// Shared operations for drafts kept by name. Each feature supplies its name and store, while
-// writes use the client repo's lock and check the version the caller read.
+// Shared operations for versioned drafts kept by name (metrics, segments, dimensions, cubes,
+// Cube views, cube access, dbt models, and pipes). Each feature supplies its name and store, while
+// writes use the client repo's write lock and check the version the caller read.
 import type { DraftBodies, DraftStores, OpenStore } from "./stores.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { changeStored } from "./held.ts";
-import { withWriteLock } from "../repo/lock.ts";
+import { withWriteLock, type Held } from "../repo/lock.ts";
 import { isVersion, stale, storeOf, type Store } from "./store.ts";
 
 /** Whatever a draft defines: the kind says what it is called (Drafts.nameOf). */
@@ -35,6 +35,26 @@ export interface Drafts<D extends Definition> {
 /** A stored draft with its version. */
 export type Kept<D> = Body<D> & { readonly version: number };
 
+/** Says what publishing a draft would do, for whoever is asked to allow it. */
+export type DraftSummary = (
+  context: Context,
+  name: string,
+  version: number,
+) => Promise<string | undefined>;
+
+/** What the approval gate needs to ask a person before publishing a draft. */
+export interface DraftPublishApproval {
+  readonly guidance: string;
+  readonly summary: DraftSummary;
+}
+
+/** What draft.publish's guidance says for most kinds. */
+export const PREVIEWED =
+  "Show the person the draft with draft.preview, then run draft.publish with the version it returns.";
+
+/** A kind whose question says nothing of what its draft changes, or says it in its own words. */
+export const unsummed = async (): Promise<undefined> => Promise.resolve(undefined);
+
 /** Every draft of the kind, by name. */
 export async function listDrafts<D extends Definition>(
   drafts: Drafts<D>,
@@ -59,13 +79,6 @@ export async function readDraft<D extends Definition>(
   }
   return { ...draft, version };
 }
-
-/** Says what publishing a draft would do, for whoever is asked to allow it. */
-export type DraftSummary = (
-  context: Context,
-  name: string,
-  version: number,
-) => Promise<string | undefined>;
 
 /**
  * A summary of the draft at the version a publish names, in Dipper's own words from `say`.
@@ -106,6 +119,24 @@ export function mustBeVersion<D extends Definition>(
   }
 }
 
+async function changeLocked(
+  context: Context,
+  name: string,
+  change: () => Promise<number | undefined>,
+): Promise<number> {
+  return withWriteLock(
+    context.repoDir,
+    async () => {
+      const version = await change();
+      if (version === undefined) {
+        throw stale(name);
+      }
+      return version;
+    },
+    { signal: context.signal },
+  );
+}
+
 /**
  * Saves the definition as its draft and returns the new version. `expected` is the version the
  * caller read, 0 for a name with no draft: a draft that changed since is refused.
@@ -117,7 +148,7 @@ export async function saveDraft<D extends Definition>(
 ): Promise<number> {
   const name = drafts.nameOf(definition);
   const store = storeOf(drafts.store(context));
-  return changeStored(context, name, async () => {
+  return changeLocked(context, name, async () => {
     await drafts.beforeSave?.(context, name);
     const stored = await store.get(name);
     if (expected !== undefined && !isVersion(stored, expected)) {
@@ -136,7 +167,7 @@ export async function dropDraft<D extends Definition>(
 ): Promise<Kept<D>> {
   const store = storeOf(drafts.store(context));
   let dropped: Kept<D> | undefined;
-  await changeStored(context, name, async () => {
+  await changeLocked(context, name, async () => {
     const kept = await readDraft(drafts, context, name);
     mustBeVersion(kept, expected);
     dropped = kept;
@@ -153,29 +184,21 @@ type Published = Pick<Kept<Definition>, "name" | "version">;
 
 /**
  * Removes a draft a publish has just committed, if it is still the version published, and says
- * whether it went. A draft that changed since, or is gone, stays as it is. The caller holds the
- * client repo's write lock, as the store's update needs (store.ts): a publish clears inside the
- * lock its commit took, so no save lands between the two.
+ * whether it went. A draft that changed since, or is gone, stays as it is. Pass the `held` lock
+ * token when clearing inside an active `withWriteLock` / `changeRepoFile` / `withRepoChange`;
+ * omit it when clearing after the commit lock has been released (such as after turning on a pipe
+ * in Dagster) and this function takes the write lock itself.
  */
 export async function clearPublished<D extends Definition>(
   drafts: Drafts<D>,
   context: Context,
   { name, version }: Published,
+  held?: Held,
 ): Promise<boolean> {
-  return (await storeOf(drafts.store(context)).update(name, version, null)) !== undefined;
-}
-
-/**
- * As clearPublished, for a publish that clears after its commit's lock is gone, such as a pipe's,
- * whose draft stays until its load is on: takes the write lock itself. Never call it while
- * holding the lock, which it would wait for.
- */
-export async function clearPublishedUnheld<D extends Definition>(
-  drafts: Drafts<D>,
-  context: Context,
-  published: Published,
-): Promise<boolean> {
-  return withWriteLock(context.repoDir, async () => clearPublished(drafts, context, published), {
-    signal: context.signal,
-  });
+  const clear = async (): Promise<boolean> =>
+    (await storeOf(drafts.store(context)).update(name, version, null)) !== undefined;
+  if (held !== undefined) {
+    return clear();
+  }
+  return withWriteLock(context.repoDir, clear, { signal: context.signal });
 }

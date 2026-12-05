@@ -6,21 +6,23 @@ import { randomUUID } from "node:crypto";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
+import {
+  changeAppDraft,
+  openAppDraft,
+  publishAppDraft,
+  readDraftView,
+  withEntries,
+} from "../apps/drafts/draft.ts";
+import { hashOf } from "../apps/drafts/replay.ts";
+import { DraftView, Published, type DraftEntry } from "../apps/drafts/schema.ts";
 import { appFile, findApp } from "../apps/files.ts";
 import { canLock } from "../apps/permissions.ts";
 import { fileAt, isGitRoot } from "../repo/git.ts";
 import { AppId, type App } from "../apps/schema.ts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { changeDraft, withEntries } from "../drafts/change.ts";
-import { openDraft } from "../drafts/open.ts";
-import { hashOf } from "../drafts/replay.ts";
-import { DraftView, Published, type DraftEntry } from "../drafts/schema.ts";
-import { publishDraft } from "../drafts/publish.ts";
-import { readView } from "../drafts/view.ts";
 import { CommandError } from "../errors.ts";
 import { historyCommand } from "./app-or-hub.ts";
-import { draftVersion } from "./draft-parts.ts";
 
 export const appPublish = defineCommand({
   name: "app.publish",
@@ -31,8 +33,12 @@ export const appPublish = defineCommand({
   input: Type.Object(
     {
       app: AppId,
-      version: draftVersion(
-        "The draft's version you read, from app.get or app.draft.get. If the draft changed since, publish is refused as a conflict, so nothing you didn't read is published. The in-app agent must send it. Leave it out to publish the draft as it is now.",
+      version: Type.Optional(
+        Type.Integer({
+          minimum: 0,
+          description:
+            "The draft's version you read, from app.get or app.draft.get. If the draft changed since, publish is refused as a conflict, so nothing you didn't read is published. The in-app agent must send it. Leave it out to publish the draft as it is now.",
+        }),
       ),
     },
     strict,
@@ -41,7 +47,7 @@ export const appPublish = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app: id, version }, context) => {
-    const { app, ...published } = await publishDraft(context, id, version);
+    const { app, ...published } = await publishAppDraft(context, id, version);
     return { result: { app: await summarize(context, app), ...published } };
   },
 });
@@ -105,7 +111,7 @@ export const appRestoreVersion = defineCommand({
   role: "editor",
   run: async ({ app: id, commit, replace = false }, context) => {
     // Who may edit the app comes first, so a locked app says so before any version is read.
-    const { app } = await openDraft(context, id, { change: true });
+    const { app } = await openAppDraft(context, id, { change: true });
     const text = await versionAt(context.repoDir, id, commit);
     mayRestore(app, text, context);
     const entry: DraftEntry = {
@@ -116,7 +122,7 @@ export const appRestoreVersion = defineCommand({
       commit,
       text,
     };
-    await changeDraft(context, id, (draft, { text: now }) => {
+    await changeAppDraft(context, id, (draft, { text: now }) => {
       if (draft.entries.length > 0 && !replace) {
         throw new CommandError(
           "conflict",
@@ -129,6 +135,6 @@ export const appRestoreVersion = defineCommand({
           : draft;
       return withEntries(context, from, [entry]);
     });
-    return { result: await readView(context, id) };
+    return { result: await readDraftView(context, id) };
   },
 });

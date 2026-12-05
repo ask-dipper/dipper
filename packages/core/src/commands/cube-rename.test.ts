@@ -7,8 +7,8 @@ import { readApp } from "../apps/files.ts";
 import { runDataset } from "../apps/run.ts";
 import { placedComponents } from "../apps/tree.ts";
 import type { Context, Envelope } from "../command.ts";
-import { hashOf } from "../drafts/replay.ts";
-import { memoryDrafts } from "../drafts/store.ts";
+import { memoryAppDrafts } from "../apps/drafts/draft.ts";
+import { hashOf } from "../apps/drafts/replay.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { memoryHomeMetrics } from "../home/metrics.ts";
@@ -418,7 +418,7 @@ layout: []
       "--all",
       "--message=Use orders_count dataset",
     ]);
-    const drafts = memoryDrafts();
+    const drafts = memoryAppDrafts();
     await drafts.update("sales", 0, {
       app: "sales",
       base: { text: baseApp, hash: hashOf(baseApp) },

@@ -4,7 +4,7 @@ import { AppId, Name } from "../apps/schema.ts";
 import { defineCommand } from "../command.ts";
 import { loadQuery } from "../cube/client.ts";
 import { requestFor } from "../cube/request.ts";
-import { appToRead, FromDraft } from "../drafts/read.ts";
+import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";
 
 /** A select over a dimension offers at most this many values. */

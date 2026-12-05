@@ -122,8 +122,8 @@ export {
   EditedApp,
   Published,
   PublishedVersion,
-} from "./drafts/schema.ts";
-export { DraftNamed, DraftSummary, ListedDraft } from "./drafts/listed.ts";
+} from "./apps/drafts/schema.ts";
+export { DraftNamed, DraftSummary, ListedDraft } from "./drafts/schemas.ts";
 export { DbtModelPreview } from "./dbt/previewed.ts";
 export {
   KeptModelDraft,

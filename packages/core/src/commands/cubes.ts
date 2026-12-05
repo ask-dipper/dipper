@@ -4,7 +4,6 @@
 // add cubes. A cube changes what everyone's numbers can be, so it is checked against the dbt
 // project and the model's files, then run by Cube from a draft the live model never holds, before
 // it commits like a publish.
-import { PREVIEWED } from "../drafts/approval.ts";
 import { cubeDraftSummary } from "../cubes/summary.ts";
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
@@ -16,13 +15,14 @@ import { lookupRepeats, plannedOf, previewCube } from "../cubes/preview.ts";
 import { countKey } from "../cubes/key-count.ts";
 import { CubePreviewResult, PlannedCube } from "../cubes/preview-result.ts";
 import { CUBE_DRAFTS } from "../cubes/stored.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
-import { readDraft, saveDraft } from "../drafts/versioned.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { ADDED_CALENDAR, CALENDAR } from "../cubes/calendar-file.ts";
 import { ADDED_COVERAGE, withCoverageCube } from "../cubes/coverage-file.ts";
 import { publishChecked } from "../model/publish.ts";
-import { FOR_AUTHORS, modelKept, ONLY, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { modelKept, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { MODEL_NAME } from "../metrics/names.ts";
 
 /** A cube's name in queries, which its draft is kept by. */

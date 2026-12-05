@@ -2,7 +2,6 @@
 // command and how they publish, and for every kind of versioned draft, a dbt model's, a pipe's, and
 // who sees a cube's too, the kind the draft.* commands (draft.ts) take. Each kind names its own
 // input and says how its drafts are kept; who may run the commands is the same for all.
-import type { DraftPublishApproval } from "../drafts/approval.ts";
 import Type, {
   type Static,
   type TInteger,
@@ -12,19 +11,20 @@ import Type, {
 } from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import type { Started } from "../drafts/checked.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
+import { ReadVersion, Version, type Started } from "../drafts/schemas.ts";
 import {
   dropDraft,
   listDrafts,
   readDraft,
   saveDraft,
+  type DraftPublishApproval,
   type Drafts,
   type Noun,
 } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { plannedOf, publishDraft, type Publishing } from "../metrics/publish.ts";
 import { MEMBER_NAME } from "../metrics/names.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 /** A drafted metric's or segment's name in queries, which its draft is kept by. */
 const nameOf = (noun: string) =>
@@ -60,16 +60,6 @@ const Planned = {
       "The terms that go by one of its names. A term is a word with no data yet, so publishing removes them in the same commit.",
   }),
 };
-
-/**
- * Who may run these: the people who may change the model, which is developers and Dipper's
- * support account. An admin manages people and groups, and needs the developer role to build. Claude and ChatGPT never do.
- */
-export const FOR_AUTHORS = {
-  role: "developer",
-  orSupport: true,
-  mcp: false,
-} as const;
 
 /** What draftShapes makes of a kind's name, its definition's fields, and its stored draft's. */
 interface Shapes<N extends TProperties, D extends TProperties, B extends TProperties> {
@@ -288,9 +278,6 @@ interface Shared {
   readonly draft: Command;
   readonly kept: KeptKind;
 }
-
-/** Who may run every command here, as each one's description ends. */
-export const ONLY = "Developers and Dipper's support account only.";
 
 /** The kind's draft command, which checks a definition and saves it. */
 function draftCommand<D extends Definition, I extends TSchema>(

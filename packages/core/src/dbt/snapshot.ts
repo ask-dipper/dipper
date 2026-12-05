@@ -3,7 +3,7 @@
 // table, read with ref() or source(), its key, and the columns dbt's check strategy compares.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { draftBody } from "../drafts/inputs.ts";
+import { draftBody } from "../drafts/schemas.ts";
 import { MODEL_NAME } from "../metrics/names.ts";
 import { ColumnName, ModelName } from "./draft.ts";
 
