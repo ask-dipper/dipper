@@ -325,6 +325,58 @@ flowchart LR
   class hook,prepush,ci,nightly,kinds,real,answers work
 ```
 
+## What the maps show
+
+Observations from drawing these pages on 2026-12-05. Each package page has the measured details.
+
+```mermaid
+flowchart TB
+  subgraph holds["What holds"]
+    direction LR
+    h1["One door<br/>every surface runs runCommand"]
+    h2["Clean package edges<br/>only ui imports the others"]
+    h3["A real seam<br/>loads/ ports, dagster/ adapters, a fake"]
+  end
+
+  subgraph leaks["What leaks, in every package"]
+    direction LR
+    core["core<br/>repo/validate.ts, db/stores.ts"]
+    ui["ui<br/>shell and chat, components<br/>and layout import each other"]
+    agent["agent<br/>conversations/events.ts<br/>and history.ts"]
+  end
+
+  pattern{{"The same pattern:<br/>a file that gathers every feature<br/>sits at the bottom, not the top"}}
+  core --> pattern
+  ui --> pattern
+  agent --> pattern
+
+  classDef good fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
+  classDef bad fill:#fdecec,stroke:#c0392b,color:#5c1a13
+  classDef door fill:#1f2a44,stroke:#1f2a44,color:#ffffff
+  class h1,h2,h3 good
+  class core,ui,agent bad
+  class pattern door
+```
+
+- **The spine is sound.** Every way in reaches commands through `runCommand`, and the package
+  imports back it up: only `packages/ui` imports the other packages, and `agent`, `mcp-server`,
+  and `cli` each import only `core`.
+- **Inside each package, folders loop.** No file imports another in a cycle, since
+  dependency-cruiser blocks that, but at the level of folders most of each package is one loop:
+  31 of 42 folders in core, 9 of 10 in the agent. Most of it traces back to a few files that
+  gather every feature and sit below them. Moving those up is the first refactor worth doing.
+- **The weight is lopsided.** Core and the web client are about 70,000 and 65,000 lines; the CLI
+  and the MCP server are under 1,000 each. In core, `apps/` alone is about 10,000 lines. In the
+  web client, the Data and Data health pages are 12,000 lines between them, and the chat panel is
+  about as large as the whole agent behind it.
+- **The web server does a lot in one process.** It serves the browser's commands, the chat agent,
+  the `/mcp` endpoint, sign-in, and every timer. That fits one stack per client, and it is the
+  piece whose failure takes the most down with it.
+- **One spec gap.** [The edit lifecycle](concept/edit-lifecycle.md) keeps app drafts in a Pi
+  Durable document. Today a file per draft stands in for that (`packages/core/src/drafts/store.ts`).
+- **The docs are accurate.** Every `AGENTS.md` and spec page checked while drawing these matched
+  the code, which is why the maps took minutes, not days.
+
 ## Where to start reading
 
 In this order, each step is short and builds on the one before:
