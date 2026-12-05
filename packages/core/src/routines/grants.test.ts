@@ -99,21 +99,19 @@ describe("input-aware red lines for app.set and draft.publish", () => {
     }
   });
 
-  it("allows draft.publish by (kind, name) except cube.access", () => {
-    expect(
-      grantTargetOf("draft.publish", { kind: "cube.access", name: "orders", version: 1 }),
-    ).toBeUndefined();
+  it("allows draft.publish by (kind, name) except cube.access and cube.yaml", () => {
+    for (const kind of ["cube.access", "cube.yaml"] as const) {
+      expect(grantTargetOf("draft.publish", { kind, name: "orders", version: 1 })).toBeUndefined();
 
-    const accessGrant: RoutineGrant = {
-      id: "g-bad",
-      command: "draft.publish",
-      target: "cube.access:orders",
-      label: "Bad",
-      grantedAt: "2026-11-18T14:00:00.000Z",
-    };
-    expect(
-      grantMatches(accessGrant, "draft.publish", { kind: "cube.access", name: "orders" }),
-    ).toBe(false);
+      const blockedGrant: RoutineGrant = {
+        id: `g-bad-${kind}`,
+        command: "draft.publish",
+        target: `${kind}:orders`,
+        label: "Bad",
+        grantedAt: "2026-11-18T14:00:00.000Z",
+      };
+      expect(grantMatches(blockedGrant, "draft.publish", { kind, name: "orders" })).toBe(false);
+    }
 
     const target = grantTargetOf("draft.publish", {
       kind: "metric",
