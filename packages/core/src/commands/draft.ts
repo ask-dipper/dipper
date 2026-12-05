@@ -13,6 +13,7 @@ import { ReadVersion } from "../drafts/inputs.ts";
 import { DraftSummary } from "../drafts/listed.ts";
 import { CommandError } from "../errors.ts";
 import { cubeAccessKept } from "./cube-access.ts";
+import { cubeEditKept } from "./cube-edit.ts";
 import { viewKept } from "./cube-views.ts";
 import { cubeKept } from "./cubes.ts";
 import { dbtKind } from "./dbt.ts";
@@ -38,6 +39,7 @@ export const KINDS: readonly KeptKind[] = [
   cubeKept,
   viewKept,
   cubeAccessKept,
+  cubeEditKept,
   dbtKind,
   dbtSnapshotKind,
   dbtSeedKind,
@@ -60,7 +62,7 @@ const Kind = Type.Enum(
   KINDS.map(({ noun }) => noun),
   {
     description:
-      "The kind of draft, by the command that saves it: metric for metric.draft, cube.access for cube.access.draft, source.pipe for source.pipe.draft, and so on.",
+      "The kind of draft, by the command that saves it: metric for metric.draft, cube.access for cube.access.draft, cube.edit for cube.edit, source.pipe for source.pipe.draft, and so on.",
   },
 );
 

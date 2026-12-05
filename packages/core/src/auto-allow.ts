@@ -105,7 +105,10 @@ const entriesOf = (input: unknown): [string, unknown][] =>
 function changesAccess(name: string, input: unknown): boolean {
   const fields = entriesOf(input);
   if (name === "draft.publish") {
-    return fields.some(([key, value]) => key === "kind" && value === "cube.access");
+    // Who sees a cube, and a cube's file, which can narrow who sees a member.
+    return fields.some(
+      ([key, value]) => key === "kind" && (value === "cube.access" || value === "cube.edit"),
+    );
   }
   return name === "app.set" && fields.some(([key]) => APP_ACCESS_FIELDS.includes(key));
 }

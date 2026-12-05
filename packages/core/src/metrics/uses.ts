@@ -181,12 +181,14 @@ function memberTargetOf(model: readonly Located[], name: string): MemberTarget {
 
 /**
  * Everything that uses the metric, dimension, or segment with this full name, such as
- * orders.big_orders, in words a person can act on. Empty when nothing does.
+ * orders.big_orders, in words a person can act on. Empty when nothing does. `searched` is the
+ * model to look for it in, when that isn't the one that says what it is.
  */
 export async function usesOf(
   context: Context,
   model: readonly Located[],
   name: string,
+  searched: readonly Located[] = model,
 ): Promise<string[]> {
   const target = memberTargetOf(model, name);
   const matchText = (text: string): boolean => textUsesMember(text, target);
@@ -194,8 +196,26 @@ export async function usesOf(
     sqlUsesMember(sql, target, sqlContext);
   return [
     ...(await inRepo(context.repoDir, matchText)),
-    ...inModel(model, target),
+    ...inModel(searched, target),
     ...(await inStores(context, { text: matchText, sql: matchSql })),
+  ];
+}
+
+/**
+ * Everything outside the model that names one granularity of a time dimension, such as
+ * orders.created_at.week_sunday, or orders_created_at_week_sunday in SQL.
+ */
+export async function usesOfGranularity(
+  context: Context,
+  name: string,
+  granularity: string,
+): Promise<string[]> {
+  const [cube = "", member = ""] = name.split(".");
+  const word = new RegExp(String.raw`(?<![\w.])${cube}[._]${member}[._]${granularity}(?!\w)`, "i");
+  const text = (value: string): boolean => word.test(value);
+  return [
+    ...(await inRepo(context.repoDir, text)),
+    ...(await inStores(context, { text, sql: text })),
   ];
 }
 

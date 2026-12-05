@@ -110,6 +110,9 @@ function appSetTarget(input: unknown): RoutineGrantTarget | undefined {
     : { target: `app:${app}`, label: `Update settings for app ${app}` };
 }
 
+/** The kinds of draft no standing permission publishes: each is asked for every time. */
+const UNGRANTED = ["cube.access", "cube.edit"];
+
 function draftPublishTarget(input: unknown): RoutineGrantTarget | undefined {
   const record = recordOf(input);
   if (record === undefined) {
@@ -117,7 +120,7 @@ function draftPublishTarget(input: unknown): RoutineGrantTarget | undefined {
   }
   const kind = nonEmpty(record, "kind");
   const name = nonEmpty(record, "name");
-  if (kind === undefined || name === undefined || kind === "cube.access") {
+  if (kind === undefined || name === undefined || UNGRANTED.includes(kind)) {
     return undefined;
   }
   return { target: `${kind}:${name}`, label: `Publish ${kind} ${name}` };

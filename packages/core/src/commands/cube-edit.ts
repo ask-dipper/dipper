@@ -1,0 +1,133 @@
+// cube.get and cube.edit, and their kind of the draft.* commands
+// (concept/metrics.md#changing-the-model): developers and Dipper's support account change a cube by
+// changing its file's text as one shared draft. Dipper checks the file as it would be, Cube
+// compiles it and runs what changed, and a publish commits it as the person. The in-app agent
+// drafts unasked, and Dipper asks before every publish.
+import Type from "typebox";
+import { defineCommand, type Command, type Context } from "../command.ts";
+import { checkCubeEdit } from "../cubes/edit-check.ts";
+import { CubeEdit, CubeEditBody, hashOf, replaced } from "../cubes/edit-draft.ts";
+import { planCubeEdit, type CubeEditPlan } from "../cubes/edit-plan.ts";
+import { CubeEditPreviewResult, CubeEditTold as Told } from "../cubes/edit-told.ts";
+import { CUBE_EDIT_DRAFTS } from "../cubes/stored.ts";
+import { cubeEditSummary } from "../cubes/summary.ts";
+import { ReadVersion, Version } from "../drafts/inputs.ts";
+import { storeOf } from "../drafts/store.ts";
+import { readDraft, saveDraft } from "../drafts/versioned.ts";
+import { CommandError } from "../errors.ts";
+import { findCube, readModel } from "../model/model.ts";
+import { publishChecked } from "../model/publish.ts";
+import { FOR_AUTHORS, modelKept, namedVersion, ONLY, type KeptKind } from "./model-drafts.ts";
+
+const Named = Type.Object({ cube: CubeEdit.properties.cube }, { additionalProperties: false });
+const toldOf = ({ name, file, changes, narrows, uses, warnings }: CubeEditPlan) => ({
+  name,
+  file,
+  changes,
+  narrows,
+  uses,
+  warnings,
+});
+
+export const cubeGet: Command = defineCommand({
+  name: "cube.get",
+  description: `Returns a cube's file from the client repo as published, whole and as written, and the cube's open draft when it has one: the file as the draft would leave it, and the draft's version. ${ONLY} Read it before cube.edit, which replaces text of the draft where there is one, and of the published file where there isn't.`,
+  input: Named,
+  output: Type.Object({
+    cube: Type.String(),
+    file: Type.String({ description: "The file's path in the client repo." }),
+    text: Type.String({ description: "The published file's text." }),
+    draft: Type.Optional(
+      Type.Object({ text: Type.String(), version: Version, by: Type.String(), at: Type.String() }),
+    ),
+  }),
+  effects: "read",
+  ...FOR_AUTHORS,
+  example: { cube: "orders" },
+  run: async ({ cube }, context) => {
+    const { file, text } = findCube(await readModel(context.repoDir), cube);
+    const { version, draft } = await storeOf(CUBE_EDIT_DRAFTS.store(context)).get(cube);
+    const open = draft && { text: draft.definition.text, version, by: draft.by, at: draft.at };
+    return { result: { cube, file, text, ...(open && { draft: open }) } };
+  },
+});
+
+export const cubeEdit: Command = defineCommand({
+  name: "cube.edit",
+  description: `Changes a cube by replacing text in its file, and saves the result as the cube's one shared draft. ${ONLY} Each replacement gives old, text that is in the file exactly once, and new, what takes its place. They are made in order, and one that can't be made leaves the draft as it was. The first call starts the draft from the published file. Each later call changes the draft, and names the version the last call returned. One draft may add, change, remove, retitle, and reorder any of the cube's metrics, dimensions, and segments, change the cube's title and description, and narrow who sees a member. A metric may read another the same draft adds. It is refused when something uses a member it removes or hides, when a group would see more than it does, when a member reads a column the model keeps from a group that would see it, and when it changes the cube's name, what it reads, its key, date, joins, or which groups see it: the refusal names the command for that. Returns what the draft changes, what uses it, and the draft's new version. Nothing is published: draft.preview has Cube compile the file and run what changed, and draft.publish writes it.`,
+  input: Type.Object(
+    { ...CubeEdit.properties, version: ReadVersion },
+    { additionalProperties: false },
+  ),
+  output: CubeEditPreviewResult,
+  effects: "write",
+  draft: true,
+  ...FOR_AUTHORS,
+  run: async ({ cube, edits, version }, context) => {
+    const stored = await storeOf(CUBE_EDIT_DRAFTS.store(context)).get(cube);
+    const start = stored.draft?.definition ?? (await startOf(context, cube));
+    const expected = stored.draft === undefined ? 0 : stored.version;
+    if (version !== expected && (stored.draft !== undefined || version !== undefined)) {
+      throw new CommandError(
+        "conflict",
+        stored.draft === undefined
+          ? `There is no draft of ${cube} at version ${String(version)}. Leave the version out to start one from the published file.`
+          : `The draft of ${cube} is at version ${String(expected)}. Read it with cube.get, then name that version, so nobody changes a draft they haven't seen.`,
+      );
+    }
+    const definition = { ...start, text: replaced(start.text, edits) };
+    const plan = await planCubeEdit(context, definition);
+    const saved = await saveDraft(CUBE_EDIT_DRAFTS, context, { definition, expected });
+    return { result: { ...toldOf(plan), version: saved } };
+  },
+});
+
+/** A new draft of the cube, which holds the published file as it is. */
+async function startOf(context: Context, name: string) {
+  const { cube, file, text } = findCube(await readModel(context.repoDir), name);
+  return { cube: name, title: cube.title ?? name, file, text, base: hashOf(text) };
+}
+
+/** A cube's file draft, as the draft.* commands take it. No routine or batch publishes one. */
+export const cubeEditKept: KeptKind = {
+  ...modelKept({
+    approval: {
+      guidance:
+        "Show the person what the draft changes and what uses it with draft.preview, then run draft.publish with the version it returns.",
+      summary: cubeEditSummary,
+    },
+    drafts: CUBE_EDIT_DRAFTS,
+    key: "cube",
+    singular: "edit of the cube",
+    plural: "cube edits",
+    Named,
+    Kept: Type.Object({ ...CubeEditBody.properties, version: Version }),
+  }),
+  preview: {
+    output: CubeEditPreviewResult,
+    run: async ({ name }, context) => {
+      const kept = await readDraft(CUBE_EDIT_DRAFTS, context, name);
+      const plan = await planCubeEdit(context, kept.definition);
+      await checkCubeEdit(context, plan);
+      return { ...toldOf(plan), version: kept.version };
+    },
+  },
+  publish: {
+    output: Told,
+    run: async (call, context) =>
+      publishChecked(
+        context,
+        CUBE_EDIT_DRAFTS,
+        { name: call.name, version: namedVersion(call) },
+        {
+          plan: planCubeEdit,
+          first: async (planned) => checkCubeEdit(context, planned),
+          check: () => undefined,
+          commit: (planned) => ({
+            message: `Edit cube "${call.name}"`,
+            result: toldOf(planned),
+          }),
+        },
+      ),
+  },
+};

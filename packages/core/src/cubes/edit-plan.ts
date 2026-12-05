@@ -1,0 +1,618 @@
+// Checks a cube's draft, the file as it would be, against the file as published
+// (concept/metrics.md#changing-the-model), and says what the draft changes. It compares the two
+// files and refuses what it can't show to be safe. Nothing is written here, and Cube runs nothing.
+import { isDeepStrictEqual } from "node:util";
+import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
+import type { Context } from "../command.ts";
+import type { CubeQuery } from "../cube/schema.ts";
+import { CommandError } from "../errors.ts";
+import { readRelations, type Mart } from "../marts/dbt.ts";
+import { phraseOf } from "../metrics/match-names.ts";
+import { usesOf, usesOfGranularity } from "../metrics/uses.ts";
+import { peersFlag, peersShow, personalIn, type Peer } from "../metrics/visibility.ts";
+import {
+  cubesIn,
+  membersOf,
+  readModel,
+  runnableMemberOf,
+  type Located,
+  type ModelCube,
+  type ModelMember,
+} from "../model/model.ts";
+import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
+import { usesMemberInModelSql } from "../model/refs.ts";
+import { refuseBrokenViews } from "../model/view-check.ts";
+import { checkYaml } from "../parse.ts";
+import { hashOf, type CubeEditDraft } from "./edit-draft.ts";
+import { columnsOf, peersOf, readingOf } from "./reads.ts";
+
+const Fields = Type.Record(Type.String(), Type.Unknown());
+type Fields = Static<typeof Fields>;
+const FieldList = Type.Array(Fields);
+const CubeFile = Type.Intersect([Fields, Type.Object({ cubes: FieldList })]);
+
+const LISTS = [
+  ["measures", "metric"],
+  ["dimensions", "dimension"],
+  ["segments", "segment"],
+] as const;
+type List = (typeof LISTS)[number][0];
+
+/** The cube's keys a draft may not change, each with the way to change it. */
+const LOCKED = {
+  name: "Rename it with model.rename.",
+  sql_table: "Change what it reads with cube.change.",
+  sql: "Change what it reads with cube.change.",
+  extends: "Change what it reads in the client repo.",
+  data_source: "Change what it reads in the client repo.",
+  joins: "Add a join with cube.join.add, and remove one with cube.join.remove.",
+  pre_aggregations: "Change a pre-aggregation in the client repo.",
+} as const;
+
+/** The keys of the cube's meta that say what it reads, which cube.change writes. */
+const READS = ["date", "sources", "mart", "table", "lookups"];
+
+/** One file's cube: as Dipper reads it, as the file holds it, and everything else in the file. */
+interface Side {
+  readonly cube: ModelCube;
+  readonly raw: Fields;
+  readonly rest: unknown;
+}
+
+/** What a draft does to one list of the cube's members, by short name. */
+interface Diff {
+  readonly list: List;
+  readonly noun: string;
+  readonly added: string[];
+  readonly removed: string[];
+  readonly retitled: string[];
+  readonly changed: string[];
+  readonly moved: string[];
+}
+
+/** The draft worked out and not yet published. */
+export interface CubeEditPlan {
+  readonly name: string;
+  readonly file: string;
+  readonly text: string;
+  /** The published file the draft was checked against. */
+  readonly checkedInputs: string;
+  /** What the draft changes, one sentence for each kind of change. */
+  readonly changes: string[];
+  /** Each group that sees less, with what it stops seeing. */
+  readonly narrows: string[];
+  /** What uses each member the draft changes. */
+  readonly uses: string[];
+  readonly warnings: string[];
+  /** What Cube runs: each member the draft adds or changes that a query may name. */
+  readonly checks: { readonly what: string; readonly query: CubeQuery }[];
+}
+
+const refused = (message: string): CommandError => new CommandError("forbidden", message);
+const listOf = (value: unknown): Fields[] => (Value.Check(FieldList, value) ? value : []);
+const nameOf = (fields: Fields): string =>
+  typeof fields["name"] === "string" ? fields["name"] : "";
+const namesIn = (fields: readonly Fields[]): string[] => fields.map(nameOf);
+
+/** The cube as one text of its file holds it. Throws when the text isn't one Dipper can check. */
+function sideOf(file: string, text: string, name: string): Side {
+  if (/\{%|\{\{|\{#/.test(text)) {
+    throw new CommandError(
+      "invalid_file",
+      `${file} uses Jinja, which Dipper can't check, so it is edited in the client repo.`,
+    );
+  }
+  const checked = checkYaml(CubeFile, text);
+  if ("problems" in checked) {
+    throw new CommandError(
+      "invalid_input",
+      `${file} wouldn't read as cubes, so the draft stays as it was: ${checked.problems.join("; ")}`,
+    );
+  }
+  const { cubes } = checked.value;
+  const raws = cubes.filter((each) => each["name"] === name);
+  const [located] = cubesIn(file, text).filter(({ cube }) => cube.name === name);
+  const [raw] = raws;
+  if (raws.length !== 1 || raw === undefined || located === undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `${file} must hold the cube ${name} once. Rename a cube with model.rename, and remove one with cube.remove.`,
+    );
+  }
+  return {
+    cube: located.cube,
+    raw,
+    rest: { ...checked.value, cubes: cubes.filter((each) => each !== raw) },
+  };
+}
+
+/** A policy line less the members it lists, which are a draft's to change on a group's line. */
+function lineShape(entry: Fields): unknown {
+  const { member_level: level, ...rest } = entry;
+  if (typeof entry["group"] !== "string" || !Value.Check(Fields, level)) {
+    return entry;
+  }
+  const { includes: _includes, excludes: _excludes, ...other } = level;
+  return Object.keys(other).length === 0 ? rest : { ...rest, member_level: other };
+}
+
+/** Each part of the file a draft may not change: what it is, its value, and how to change it. */
+function lockedIn({ raw, rest }: Side): [what: string, value: unknown, how: string][] {
+  const meta = Value.Check(Fields, raw["meta"]) ? raw["meta"] : {};
+  const keys = listOf(raw["dimensions"])
+    .filter((dimension) => dimension["primary_key"] === true)
+    .map(({ name, sql, type }) => ({ name, sql, type }));
+  const policy = Value.Check(FieldList, raw["access_policy"])
+    ? raw["access_policy"].map(lineShape)
+    : raw["access_policy"];
+  return [
+    [
+      "anything in the file outside the cube",
+      rest,
+      "Edit another cube with a cube.edit of its own.",
+    ],
+    ...Object.entries(LOCKED).map(([key, how]): [string, unknown, string] => [
+      `the cube's ${key}`,
+      raw[key],
+      how,
+    ]),
+    [
+      `what the cube's meta says it reads (${READS.join(", ")})`,
+      READS.map((key) => meta[key]),
+      "Change its date, sources, mart, and lookups with cube.change.",
+    ],
+    ["the cube's key", keys, "Change its key with cube.change."],
+    [
+      "the cube's access policy, beyond the members a group's line lists",
+      policy,
+      "Change which groups see the cube with cube.access.draft.",
+    ],
+  ];
+}
+
+/** Throws when the draft changes a part of the file that keeps its own command. */
+function refuseLocked(before: Side, after: Side): void {
+  const now = lockedIn(after);
+  lockedIn(before).forEach(([what, value, how], index) => {
+    if (!isDeepStrictEqual(value, now[index]?.[1])) {
+      throw refused(`cube.edit can't change ${what}, so the draft stays as it was. ${how}`);
+    }
+  });
+}
+
+/**
+ * The names that changed place among those in both lists: the fewest whose move explains the new
+ * order, so a member added above the rest moves none of them.
+ */
+function movedIn(before: readonly string[], after: readonly string[]): string[] {
+  const kept = after.filter((name) => before.includes(name));
+  const at = kept.map((name) => before.indexOf(name));
+  // The longest run that keeps its order stays put, and the rest moved.
+  const runs: number[][] = [];
+  at.forEach((place, index) => {
+    const longest = runs
+      .filter((_, earlier) => (at[earlier] ?? 0) < place)
+      .reduce<number[]>((best, run) => (run.length > best.length ? run : best), []);
+    runs.push([...longest, index]);
+  });
+  const stay = new Set(
+    runs.reduce<number[]>((best, run) => (run.length > best.length ? run : best), []),
+  );
+  return kept.filter((_, index) => !stay.has(index));
+}
+
+function diffOf([list, noun]: (typeof LISTS)[number], before: Side, after: Side): Diff {
+  const was = new Map(listOf(before.raw[list]).map((each) => [nameOf(each), each]));
+  const now = listOf(after.raw[list]);
+  const differs = now.filter((each) => {
+    const old = was.get(nameOf(each));
+    return old !== undefined && !isDeepStrictEqual(old, each);
+  });
+  const untitled = ({ title: _title, ...rest }: Fields): Fields => rest;
+  const retitled = differs.filter((each) =>
+    isDeepStrictEqual(untitled(was.get(nameOf(each)) ?? {}), untitled(each)),
+  );
+  return {
+    list,
+    noun,
+    added: namesIn(now.filter((each) => !was.has(nameOf(each)))),
+    removed: [...was.keys()].filter((name) => !namesIn(now).includes(name)),
+    retitled: namesIn(retitled),
+    changed: namesIn(differs.filter((each) => !retitled.includes(each))),
+    moved: movedIn([...was.keys()], namesIn(now)),
+  };
+}
+
+/** What the draft changes in words, one sentence for each kind of change. */
+function changesOf(diffs: readonly Diff[], before: Side, after: Side): string[] {
+  const own = [...new Set([...Object.keys(before.raw), ...Object.keys(after.raw)])].filter(
+    (key) =>
+      !LISTS.some(([list]) => list === key) && !isDeepStrictEqual(before.raw[key], after.raw[key]),
+  );
+  const said = diffs.flatMap(({ noun, ...diff }) =>
+    (
+      [
+        ["Adds", diff.added],
+        ["Removes", diff.removed],
+        ["Retitles", diff.retitled],
+        ["Changes", diff.changed],
+        ["Moves", diff.moved],
+      ] as const
+    )
+      .filter(([, names]) => names.length > 0)
+      .map(
+        ([verb, names]) =>
+          `${verb} the ${noun}${names.length === 1 ? "" : "s"} ${names.join(", ")}.`,
+      ),
+  );
+  return [...said, ...(own.length === 0 ? [] : [`Changes the cube's own ${own.join(", ")}.`])];
+}
+
+const groupsOf = (cube: ModelCube): string[] =>
+  cube.access_policy === undefined
+    ? [EVERYONE]
+    : [...new Set(cube.access_policy.flatMap(({ group }) => group ?? []))];
+
+/** Whether a group can query the member: by the cube's and its own public flag, and the policy. */
+const shown = (cube: ModelCube, member: ModelMember | undefined, group: string): boolean =>
+  member !== undefined &&
+  cube.public !== false &&
+  member.public !== false &&
+  sees(cube, group, member.name);
+
+const memberIn = (cube: ModelCube, name: string): ModelMember | undefined =>
+  membersOf(cube).find((member) => member.name === name);
+
+/** A member a group stops seeing. */
+interface Lost {
+  readonly group: string;
+  readonly member: string;
+}
+
+/** What each group stops seeing. Throws when a group would see more of a member the cube has. */
+function narrowedBy(before: ModelCube, after: ModelCube): Lost[] {
+  const pairs = groupsOf(after).flatMap((group) =>
+    membersOf(after)
+      .filter(({ name }) => memberIn(before, name) !== undefined)
+      .map((member) => ({
+        group,
+        member: member.name,
+        was: shown(before, memberIn(before, member.name), group),
+        is: shown(after, member, group),
+      })),
+  );
+  const wider = pairs.filter(({ was, is }) => is && !was);
+  if (wider.length > 0) {
+    throw refused(
+      `cube.edit never shows a group more of what the cube has, so the draft stays as it was: ${wider.map(({ group, member }) => `${group} would see ${after.name}.${member}`).join(", ")}. Show one metric or dimension to more groups with its own draft, and the whole cube with cube.access.draft.`,
+    );
+  }
+  return pairs.filter(({ was, is }) => was && !is);
+}
+
+/** Every string a member holds under a key named sql, wherever Cube lets it write one. */
+function sqlIn(value: unknown, key = ""): string[] {
+  if (typeof value === "string") {
+    return key === "sql" ? [value] : [];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((each) => sqlIn(each));
+  }
+  return Value.Check(Fields, value)
+    ? Object.entries(value).flatMap(([name, each]) => sqlIn(each, name))
+    : [];
+}
+
+/** The finished cube's members, each with the SQL it holds and the other members that SQL names. */
+function readsIn(after: Side): Map<string, { sql: string[]; refs: string[] }> {
+  const all = LISTS.flatMap(([list]) => listOf(after.raw[list]));
+  return new Map(
+    all.map((each) => {
+      const sql = sqlIn(each);
+      const refs = namesIn(all).filter(
+        (member) =>
+          member !== nameOf(each) &&
+          sql.some((text) =>
+            usesMemberInModelSql(text, { cube: after.cube.name, member, granularities: [] }, true),
+          ),
+      );
+      return [nameOf(each), { sql, refs }];
+    }),
+  );
+}
+
+/** The member and every member it reads, through as many members as it takes. */
+function reachOf(name: string, reads: ReturnType<typeof readsIn>): string[] {
+  const seen = [name];
+  for (const each of seen) {
+    seen.push(...(reads.get(each)?.refs ?? []).filter((ref) => !seen.includes(ref)));
+  }
+  return seen;
+}
+
+/** What tells whether a member may read what it reads. */
+interface Guard {
+  readonly before: ModelCube;
+  readonly after: ModelCube;
+  readonly reads: ReturnType<typeof readsIn>;
+  /** The published cube and the other cubes on its marts, which say who sees each column. */
+  readonly peers: readonly Peer[];
+  /** The cube's columns that dbt flags as personal, and all of them: none where Dipper can't tell. */
+  readonly columns: readonly { readonly name: string; readonly pii?: boolean | undefined }[];
+}
+
+/** The members to check: new, or with new SQL or a new pii flag, and each that reads one of those. */
+function affectedIn({ before, after, reads }: Guard, was: Side, now: Side): string[] {
+  const sqlOf = (side: Side, name: string): string[] =>
+    sqlIn(LISTS.flatMap(([list]) => listOf(side.raw[list])).find((each) => nameOf(each) === name));
+  const direct = membersOf(after)
+    .filter(({ name, meta }) => {
+      const old = memberIn(before, name);
+      return (
+        old === undefined ||
+        isPersonal(old.meta) !== isPersonal(meta) ||
+        !isDeepStrictEqual(sqlOf(was, name), sqlOf(now, name))
+      );
+    })
+    .map(({ name }) => name);
+  return [...reads.keys()].filter((name) =>
+    reachOf(name, reads).some((each) => direct.includes(each)),
+  );
+}
+
+/** What a member reads: the members it reaches, itself first, and the cube's columns their SQL names. */
+interface Reach {
+  readonly name: string;
+  readonly members: readonly string[];
+  readonly columns: Guard["columns"];
+}
+
+function reachIn({ reads, columns }: Guard, name: string): Reach {
+  const members = reachOf(name, reads);
+  const words = members
+    .flatMap((each) => reads.get(each)?.sql ?? [])
+    .join(" ")
+    .toLowerCase()
+    .split(/[^a-z0-9_]+/);
+  return {
+    name,
+    members,
+    columns: columns.filter((column) => words.includes(column.name.toLowerCase())),
+  };
+}
+
+/** Why a group that would see the member may not, or nothing when every group may. */
+function keptFrom({ before, after, peers }: Guard, reach: Reach): string | undefined {
+  const { name } = reach;
+  for (const group of groupsOf(after).filter((each) => shown(after, memberIn(after, name), each))) {
+    const member = reach.members.find((each) => {
+      const old = memberIn(before, each);
+      return each !== name && old !== undefined && !shown(before, old, group);
+    });
+    const column = reach.columns.find((each) => !peersShow(peers, group, each.name));
+    const read =
+      member === undefined ? column && `the column ${column.name}` : `${after.name}.${member}`;
+    if (read !== undefined) {
+      return `${group} would see ${after.name}.${name}, which reads ${read}, and the model keeps that from ${group}.`;
+    }
+  }
+  return undefined;
+}
+
+/** Why the member may not read the customer details it reads, or nothing when it may or reads none. */
+function unflagged({ before, after, peers }: Guard, reach: Reach): string | undefined {
+  const { name } = reach;
+  // A flag the member had counts too, so a draft never takes one off.
+  const personal =
+    reach.members.some(
+      (each) =>
+        isPersonal(memberIn(before, each)?.meta) ||
+        (each !== name && isPersonal(memberIn(after, each)?.meta)),
+    ) ||
+    reach.columns.some(
+      (column) =>
+        column.pii === true ||
+        personalIn(before, [column.name]).length > 0 ||
+        peersFlag(peers, column.name),
+    );
+  const flagged = (after.dimensions ?? []).some(
+    (dimension) => dimension.name === name && isPersonal(dimension.meta),
+  );
+  return personal && !flagged
+    ? `${after.name}.${name} reads customer details (pii: true in dbt or the model). A dimension that reads them keeps meta.pii: true, and a metric or a segment can't read them.`
+    : undefined;
+}
+
+/** The dbt project's marts, or none where the repo has no dbt project. A broken one still throws. */
+async function martsIn(repoDir: string): Promise<Mart[]> {
+  try {
+    return await readRelations(repoDir);
+  } catch (error) {
+    if (error instanceof CommandError && error.code === "not_found") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/** Warns where Dipper can't tell the cube's columns. Throws when a member reads what it may not. */
+async function refuseHidden(
+  context: Context,
+  model: readonly Located[],
+  before: Side,
+  after: Side,
+): Promise<string[]> {
+  const reading = readingOf(before.cube);
+  const mart = columnsOf(before.cube, await martsIn(context.repoDir));
+  const guard: Guard = {
+    before: before.cube,
+    after: after.cube,
+    reads: readsIn(after),
+    peers: [
+      { cube: before.cube, nameOf: (column) => column },
+      ...(reading === undefined ? [] : peersOf(model, reading)),
+    ],
+    columns: mart?.columns ?? [],
+  };
+  const problems = affectedIn(guard, before, after).flatMap((name) => {
+    const reach = reachIn(guard, name);
+    return keptFrom(guard, reach) ?? unflagged(guard, reach) ?? [];
+  });
+  if (problems.length > 0) {
+    throw refused(`${problems.join(" ")} The draft stays as it was.`);
+  }
+  return mart === undefined
+    ? [
+        `Dipper can't tell which columns the ${before.cube.name} cube has, so it checked only the members the draft names, and no column a group is kept from. Check that by hand.`,
+      ]
+    : [];
+}
+
+interface Searched {
+  readonly context: Context;
+  readonly model: readonly Located[];
+  /** The model once the draft is published. */
+  readonly next: readonly Located[];
+}
+
+/** Throws when something uses a member the draft removes, hides from a group, or takes a granularity from. */
+async function refuseUsed(
+  { context, model, next }: Searched,
+  { before, after }: { readonly before: ModelCube; readonly after: ModelCube },
+  { diffs, narrowed }: { readonly diffs: readonly Diff[]; readonly narrowed: readonly Lost[] },
+): Promise<void> {
+  const full = (name: string): string => `${after.name}.${name}`;
+  const lost = [
+    ...diffs.flatMap(({ removed }) => removed.map((name) => ({ name, how: "removed" }))),
+    ...[...new Set(narrowed.map(({ member }) => member))].map((name) => ({
+      name,
+      how: "hidden from a group that sees it",
+    })),
+  ];
+  const whole = await Promise.all(
+    lost.map(async ({ name, how }) => ({
+      what: `${full(name)} can't be ${how}`,
+      uses: await usesOf(context, model, full(name), next),
+    })),
+  );
+  const grains = (after.dimensions ?? []).flatMap(({ name, granularities = [] }) =>
+    (memberIn(before, name)?.granularities ?? [])
+      .filter((old) => !granularities.some((kept) => kept.name === old.name))
+      .map((old) => ({ name, granularity: old.name })),
+  );
+  const parts = await Promise.all(
+    grains.map(async ({ name, granularity }) => ({
+      what: `${full(name)} can't lose ${granularity}`,
+      uses: await usesOfGranularity(context, full(name), granularity),
+    })),
+  );
+  const used = [...whole, ...parts].filter(({ uses }) => uses.length > 0);
+  if (used.length > 0) {
+    throw new CommandError(
+      "conflict",
+      `${used.map(({ what, uses }) => `${what}: it is used by ${uses.join(", ")}.`).join(" ")} The draft stays as it was. Change what uses it first, or rename it with model.rename, which changes every use.`,
+    );
+  }
+}
+
+const Unlisted = Type.Object({ unlisted: Type.Literal(true) });
+
+/** Throws when a metric's title that the draft adds or changes is another listed metric's. */
+function refuseSharedTitles(next: readonly Located[], before: ModelCube, after: ModelCube): void {
+  const listed = next.flatMap(({ cube }) =>
+    (cube.public === false ? [] : (cube.measures ?? []))
+      .filter(({ public: open, meta }) => open !== false && !Value.Check(Unlisted, meta))
+      .flatMap(({ name, title }) =>
+        title === undefined ? [] : [{ name: `${cube.name}.${name}`, title }],
+      ),
+  );
+  for (const { name, title } of listed.filter((each) => each.name.startsWith(`${after.name}.`))) {
+    const old = (before.measures ?? []).find((each) => `${after.name}.${each.name}` === name);
+    const same = listed.find(
+      (other) => other.name !== name && phraseOf(other.title) === phraseOf(title),
+    );
+    if (same !== undefined && old?.title !== title) {
+      throw new CommandError(
+        "conflict",
+        `${same.name} is already titled "${same.title}", so ${name} can't be. A title names one metric. Pick another.`,
+      );
+    }
+  }
+}
+
+/** What Cube runs: each member the draft adds or changes that some group can query. */
+function checksOf(after: ModelCube, diffs: readonly Diff[]): CubeEditPlan["checks"] {
+  const base = runnableMemberOf(after);
+  return diffs.flatMap(({ list, added, changed }) =>
+    [...added, ...changed]
+      .filter((name) => groupsOf(after).some((group) => shown(after, memberIn(after, name), group)))
+      .flatMap((name) => {
+        const what = `${after.name}.${name}`;
+        const query: CubeQuery | undefined =
+          list === "measures"
+            ? { measures: [what], limit: 1 }
+            : list === "dimensions"
+              ? { dimensions: [what], limit: 1 }
+              : base && { ...base, segments: [what] };
+        return query === undefined ? [] : [{ what, query }];
+      }),
+  );
+}
+
+/** What uses each member the draft changes and keeps, so the person knows what will show it. */
+async function usesOfChanged(
+  { context, model, next }: Searched,
+  cube: string,
+  diffs: readonly Diff[],
+): Promise<string[]> {
+  const names = diffs.flatMap(({ retitled, changed }) => [...retitled, ...changed]);
+  const found = await Promise.all(
+    names.map(async (name) => {
+      const uses = await usesOf(context, model, `${cube}.${name}`, next);
+      return uses.length === 0 ? [] : [`${cube}.${name} is used by ${uses.join(", ")}.`];
+    }),
+  );
+  return found.flat();
+}
+
+/** The draft's change, checked against the model as it is now. Throws when it can't be published. */
+export async function planCubeEdit(context: Context, draft: CubeEditDraft): Promise<CubeEditPlan> {
+  const { cube: name, file, text } = draft;
+  const model = await readModel(context.repoDir);
+  const live = model.find((each) => each.cube.name === name && each.file === file);
+  if (live === undefined || hashOf(live.text) !== draft.base) {
+    throw new CommandError(
+      "conflict",
+      `${file} changed after the draft of ${name} started, so the draft no longer fits it. Discard the draft with draft.discard, read the cube again with cube.get, and make the changes again.`,
+    );
+  }
+  if (text === live.text) {
+    throw new CommandError("invalid_input", `The draft of ${name} changes nothing in ${file}.`);
+  }
+  const before = sideOf(file, live.text, name);
+  const after = sideOf(file, text, name);
+  refuseLocked(before, after);
+  const edits = new Map([[file, text]]);
+  const searched = { context, model, next: await readModel(context.repoDir, edits) };
+  const diffs = LISTS.map((list) => diffOf(list, before, after));
+  const narrowed = narrowedBy(before.cube, after.cube);
+  const warnings = await refuseHidden(context, model, before, after);
+  await refuseUsed(searched, { before: before.cube, after: after.cube }, { diffs, narrowed });
+  refuseSharedTitles(searched.next, before.cube, after.cube);
+  await refuseBrokenViews(context.repoDir, edits);
+  return {
+    name,
+    file,
+    text,
+    checkedInputs: draft.base,
+    changes: changesOf(diffs, before, after),
+    narrows: Object.entries(Object.groupBy(narrowed, ({ group }) => group)).map(
+      ([group, lost = []]) =>
+        `${group} stops seeing ${lost.map(({ member }) => `${name}.${member}`).join(", ")}.`,
+    ),
+    uses: await usesOfChanged(searched, name, diffs),
+    warnings,
+    checks: checksOf(after.cube, diffs),
+  };
+}

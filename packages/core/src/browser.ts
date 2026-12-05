@@ -180,6 +180,7 @@ export {
 export { MetricPreviewResult } from "./metrics/preview-result.ts";
 export { CubePreviewResult } from "./cubes/preview-result.ts";
 export { AudiencePreviewResult } from "./cubes/audience-preview.ts";
+export { CubeEditPreviewResult } from "./cubes/edit-told.ts";
 export { KeptDimensionDraft } from "./dimensions/draft.ts";
 export { CubeDetails } from "./cubes/change-result.ts";
 export {

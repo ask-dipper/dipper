@@ -3,8 +3,9 @@
 // never from the AI model, so a description of the cube can't differ from the cube.
 import { summaryOf } from "../drafts/versioned.ts";
 import { planAudience } from "./audience.ts";
+import { planCubeEdit } from "./edit-plan.ts";
 import { planCube } from "./plan.ts";
-import { AUDIENCE_DRAFTS, CUBE_DRAFTS, VIEW_DRAFTS } from "./stored.ts";
+import { AUDIENCE_DRAFTS, CUBE_DRAFTS, CUBE_EDIT_DRAFTS, VIEW_DRAFTS } from "./stored.ts";
 import { planView } from "./view-plan.ts";
 
 const counted = (count: number, one: string): string =>
@@ -65,4 +66,10 @@ export const viewDraftSummary = summaryOf(VIEW_DRAFTS, async ({ definition }, co
       ? ""
       : ` Facts: ${pathsOf(paths.slice(0, multiFact.facts ?? 2))}. Shared dimensions: ${pathsOf(paths.slice(multiFact.facts ?? 2))}.`;
   return `${changes ? "Changes" : "Adds"} the Cube view "${title}" for ${groups.join(", ")}: ${fields.join(", ")}.${shared}${calculation}${used}`;
+});
+
+/** What publishing a cube's file draft changes, who sees less, and what uses what it changes. */
+export const cubeEditSummary = summaryOf(CUBE_EDIT_DRAFTS, async (kept, context) => {
+  const { changes, narrows, uses } = await planCubeEdit(context, kept.definition);
+  return `Edits the cube ${kept.name}. ${[...changes, ...narrows, ...uses].join(" ")}`;
 });

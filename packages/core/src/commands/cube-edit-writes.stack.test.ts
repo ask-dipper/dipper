@@ -1,0 +1,164 @@
+// Runs cube.edit and its publish against the real Cube in the local stack (compose.yaml), on a
+// cube of Acme's disposable test repo that each test writes and removes: the three changes the
+// one-member commands couldn't make, a key Dipper doesn't model, and a file Cube can't compile.
+// `pnpm test:stack` starts the stack first.
+import { existsSync } from "node:fs";
+import { readFile, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import type { Envelope } from "../command.ts";
+import { readTestStack } from "../config.ts";
+import { contextFor } from "../context.ts";
+import { commitFile, git } from "../repo/git.ts";
+import { runCommand } from "../registry.ts";
+
+const config = readTestStack();
+const REPO = config.repoDir;
+const NAME = "stack_test_edit";
+const FILE = `model/cubes/${NAME}.yml`;
+const KIND = { kind: "cube.edit", name: NAME };
+const SETUP = { author: "setup@acme.com", message: "Set up the stack test" };
+
+const metric = (name: string, more = "        type: count\n"): string =>
+  `      - name: ${name}\n        title: Stack test ${name}\n${more}`;
+const dimension = (name: string, column: string): string =>
+  `      - name: ${name}\n        title: Stack test ${name}\n        sql: ${column}\n        type: string\n`;
+
+const FIRST = metric("first");
+const SECOND = metric("second");
+const THIRD = metric("third");
+const FOURTH = metric("fourth");
+const TYPE = dimension("type", "product_type");
+const SIZE = dimension("size", "size");
+const SKU = dimension("sku", "sku");
+const TAIL = `    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+`;
+const HEAD = `cubes:
+  - name: ${NAME}
+    sql_table: lake.marts.dim_products
+    measures:
+`;
+const KEY = `    dimensions:
+      - name: variant_id
+        sql: shopify_variant_id
+        type: string
+        primary_key: true
+        public: false
+`;
+const CUBE = `${HEAD}${FIRST}${SECOND}${THIRD}${FOURTH}${KEY}${TYPE}${SIZE}${SKU}${TAIL}`;
+
+async function run(command: string, input: unknown): Promise<Envelope> {
+  return runCommand(command, input, await contextFor(config, "dev@acme.com", { name: "cli" }));
+}
+
+/** Starts the cube's draft with these replacements, and gives the draft's version. */
+async function edit(edits: readonly (readonly [string, string])[]): Promise<number> {
+  const input = { cube: NAME, edits: edits.map(([old, next]) => ({ old, new: next })) };
+  const drafted = await run("cube.edit", input);
+  const version = Number(/"version":(\d+)/.exec(said(drafted))?.[1]);
+  expect(said(drafted)).toContain(`"version":${String(version)}`);
+  return version;
+}
+
+const said = (envelope: Envelope): string =>
+  JSON.stringify(envelope.ok ? envelope.result : envelope.error);
+const commits = async (): Promise<number> =>
+  Number((await git(REPO, ["rev-list", "--count", "HEAD"])).trim());
+const published = async (): Promise<string> => readFile(join(REPO, FILE), "utf8");
+
+beforeEach(async () => {
+  await writeFile(join(REPO, FILE), CUBE);
+  await commitFile(REPO, FILE, SETUP);
+});
+
+afterEach(async () => {
+  await run("draft.discard", KIND);
+  if (existsSync(join(REPO, FILE))) {
+    await unlink(join(REPO, FILE));
+    await commitFile(REPO, FILE, { ...SETUP, message: "Undo the stack test" });
+  }
+});
+
+it("moves three metrics, and commits the file exactly as drafted", async () => {
+  // The last metric goes first, so the three before it each move down one.
+  const version = await edit([
+    [FOURTH, ""],
+    [FIRST, `${FOURTH}${FIRST}`],
+  ]);
+  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  expect(await published()).toBe(
+    `${HEAD}${FOURTH}${FIRST}${SECOND}${THIRD}${KEY}${TYPE}${SIZE}${SKU}${TAIL}`,
+  );
+});
+
+it("adds a metric and one that reads it in one draft, which Cube then answers for", async () => {
+  const twice = metric("twice", '        sql: "{base} * 2"\n        type: number\n');
+  const version = await edit([[KEY, `${metric("base")}${twice}${KEY}`]]);
+  await expect(run("draft.preview", KIND)).resolves.toMatchObject({
+    ok: true,
+    result: { changes: ["Adds the metrics base, twice."], version },
+  });
+  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  const answer = await run("query.run", { measures: [`${NAME}.twice`, `${NAME}.base`] });
+  const found = /"stack_test_edit\.twice":(\d+),"stack_test_edit\.base":(\d+)/.exec(said(answer));
+  expect(said(answer)).toMatch(/"stack_test_edit\.twice":\d+/);
+  expect(Number(found?.[2])).toBeGreaterThan(0);
+  expect(Number(found?.[1])).toBe(Number(found?.[2]) * 2);
+});
+
+it("adds three dimensions, removes two, and retitles one with one publish and one commit", async () => {
+  const added = [
+    dimension("product", "product_title"),
+    dimension("variant", "variant_title"),
+    dimension("vendor", "vendor"),
+  ].join("");
+  const version = await edit([
+    [SIZE, ""],
+    [SKU, added],
+    ["title: Stack test type\n", "title: Stack test kind\n"],
+  ]);
+  const before = await commits();
+  const done = await run("draft.publish", { ...KIND, version });
+  expect(said(done)).toContain("Adds the dimensions product, variant, vendor.");
+  expect(said(done)).toContain("Removes the dimensions size, sku.");
+  expect(said(done)).toContain("Retitles the dimension type.");
+  expect(await commits()).toBe(before + 1);
+  const answer = await run("query.run", {
+    measures: [`${NAME}.first`],
+    dimensions: [`${NAME}.vendor`, `${NAME}.type`],
+    limit: 1,
+  });
+  expect(answer).toMatchObject({ ok: true });
+});
+
+it("keeps a key Dipper doesn't model, which Cube accepts", async () => {
+  const drill = "        drill_members: [type, size]\n";
+  const version = await edit([[SECOND, `${SECOND}${drill}`]]);
+  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  expect(await published()).toContain(`${SECOND}${drill}`);
+  await expect(run("query.run", { measures: [`${NAME}.second`] })).resolves.toMatchObject({
+    ok: true,
+  });
+});
+
+it("commits nothing and keeps the draft when Cube can't compile the file", async () => {
+  // A metric that isn't public is never run, so only Cube's compile reads its SQL.
+  const broken = metric(
+    "broken",
+    '        sql: "{no_such_member} * 2"\n        type: number\n        public: false\n',
+  );
+  const version = await edit([[KEY, `${broken}${KEY}`]]);
+  const head = await git(REPO, ["rev-parse", "HEAD"]);
+  for (const outcome of [
+    await run("draft.preview", KIND),
+    await run("draft.publish", { ...KIND, version }),
+  ]) {
+    expect(outcome.ok).toBe(false);
+    expect(said(outcome)).toContain("so nothing was published");
+  }
+  expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
+  expect(await published()).toBe(CUBE);
+  await expect(run("draft.get", KIND)).resolves.toMatchObject({ ok: true, result: { version } });
+});

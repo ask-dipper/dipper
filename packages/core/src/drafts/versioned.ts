@@ -24,6 +24,8 @@ export type Noun = keyof DraftBodies;
 /** One kind of draft: what its commands call it, and where the context keeps its drafts. */
 export interface Drafts<D extends Definition> {
   readonly noun: Noun;
+  /** The command that saves a draft of the kind, when it isn't the noun's own, such as metric.draft. */
+  readonly command?: string;
   readonly openStore: (stores: DraftStores, open: OpenStore) => void;
   /** The name a definition's draft is kept by. */
   readonly nameOf: (definition: D) => string;
@@ -51,10 +53,9 @@ export async function readDraft<D extends Definition>(
 ): Promise<Kept<D>> {
   const { version, draft } = await storeOf(drafts.store(context)).get(name);
   if (draft === undefined) {
-    const { noun } = drafts;
     throw new CommandError(
       "not_found",
-      `There is no draft of ${name}. Draft it with ${noun}.draft, or see the drafts with draft.list.`,
+      `There is no draft of ${name}. Draft it with ${drafts.command ?? `${drafts.noun}.draft`}, or see the drafts with draft.list.`,
     );
   }
   return { ...draft, version };

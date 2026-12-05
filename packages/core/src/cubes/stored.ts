@@ -6,12 +6,14 @@ import type { Drafts } from "../drafts/versioned.ts";
 import { nameOf } from "../metrics/draft.ts";
 import { AudienceDraftBody, type AudienceDraft } from "./audience-draft.ts";
 import { CubeDraftBody, type CubeDraft } from "./draft.ts";
+import { CubeEditBody, type CubeEditDraft } from "./edit-draft.ts";
 import { isViewDraft, type ViewDraft, type ViewDraftBody } from "./view-draft.ts";
 
 declare module "../drafts/stores.ts" {
   interface DraftBodies {
     cube: CubeDraftBody;
     "cube.access": AudienceDraftBody;
+    "cube.edit": CubeEditBody;
     "cube.view": ViewDraftBody;
   }
 }
@@ -39,4 +41,15 @@ export const AUDIENCE_DRAFTS: Drafts<AudienceDraft> = {
 export const VIEW_DRAFTS: Drafts<ViewDraft> = {
   ...draftStorage("cube.view", "cube-views", isViewDraft),
   nameOf: ({ name }) => name,
+};
+
+function isCubeEdit(value: unknown): value is CubeEditBody {
+  return Value.Check(CubeEditBody, value);
+}
+
+/** The drafts of cubes' files, one per cube, kept by the cube's name and saved by cube.edit. */
+export const CUBE_EDIT_DRAFTS: Drafts<CubeEditDraft> = {
+  ...draftStorage("cube.edit", "cube-edits", isCubeEdit),
+  nameOf: ({ cube }) => cube,
+  command: "cube.edit",
 };

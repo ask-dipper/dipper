@@ -99,7 +99,7 @@ describe("input-aware red lines for app.set and draft.publish", () => {
     }
   });
 
-  it("allows draft.publish by (kind, name) except cube.access", () => {
+  it("allows draft.publish by (kind, name) except cube.access and cube.edit", () => {
     expect(
       grantTargetOf("draft.publish", { kind: "cube.access", name: "orders", version: 1 }),
     ).toBeUndefined();
@@ -113,6 +113,12 @@ describe("input-aware red lines for app.set and draft.publish", () => {
     };
     expect(
       grantMatches(accessGrant, "draft.publish", { kind: "cube.access", name: "orders" }),
+    ).toBe(false);
+
+    const edit = { kind: "cube.edit", name: "orders", version: 1 };
+    expect(grantTargetOf("draft.publish", edit)).toBeUndefined();
+    expect(
+      grantMatches({ ...accessGrant, target: "cube.edit:orders" }, "draft.publish", edit),
     ).toBe(false);
 
     const target = grantTargetOf("draft.publish", {

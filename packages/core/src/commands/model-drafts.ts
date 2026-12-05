@@ -228,7 +228,7 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
     singular,
     plural: kind.plural ?? `${singular}s`,
     ...(kind.batchable === undefined ? {} : { batchable: kind.batchable }),
-    draftCommand: `${noun}.draft`,
+    draftCommand: drafts.command ?? `${noun}.draft`,
   };
   return {
     noun,
