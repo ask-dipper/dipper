@@ -7,7 +7,7 @@ import { defineCommand, mayRun, type Command, type Context } from "../command.ts
 import { CommandError } from "../errors.ts";
 import { draft2020 } from "./json-schema.ts";
 import { browsableOn, credentialAllowsWrite } from "../surface.ts";
-import { firstSentence, opsShown, pointersShown } from "./describe-input.ts";
+import { componentHelp, firstSentence, opsShown, pointersShown } from "./describe-input.ts";
 
 export type CliTaskId = "query" | "apps" | "model" | "connect" | "monitor" | "access" | "guide";
 
@@ -118,8 +118,18 @@ export function commandSummary({
   return summary ?? firstSentence(description);
 }
 
+function metadata({
+  name,
+  description,
+  guidance,
+  effects,
+  role,
+}: Pick<Command, "name" | "description" | "effects" | "role"> & Pick<Command, "guidance">) {
+  return { name, description, ...(guidance === undefined ? {} : { guidance }), effects, role };
+}
+
 /** The command's details, including its portable input schema. */
-export function describeCommand({ name, description, guidance, effects, role, input }: Command): {
+export function describeCommand(command: Command): {
   name: string;
   description: string;
   guidance?: string;
@@ -128,12 +138,8 @@ export function describeCommand({ name, description, guidance, effects, role, in
   input: ReturnType<typeof draft2020>;
 } {
   return {
-    name,
-    description,
-    ...(guidance === undefined ? {} : { guidance }),
-    effects,
-    role,
-    input: draft2020(input),
+    ...metadata(command),
+    input: draft2020(command.input),
   };
 }
 
@@ -198,6 +204,15 @@ const Group = Type.String({
 const DescribeInput = Type.Object(
   {
     name: Type.String({ minLength: 1, description: "The command, such as app.get." }),
+    type: Type.Optional(
+      Type.String({
+        description:
+          "For app.edit component.add or component.update, list this component type's fields, such as table.",
+      }),
+    ),
+    field: Type.Optional(
+      Type.String({ description: "With type, show just this field's settings, such as cells." }),
+    ),
     op: Type.Optional(
       Type.String({
         minLength: 1,
@@ -242,7 +257,7 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
   const describe = defineCommand({
     name: "command.describe",
     description:
-      "Describes one command: what it does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, and the JSON Schema 2020-12 of its input. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields.",
+      "Describes one command: what it does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, and the JSON Schema 2020-12 of its input. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields and field for one setting's schema instead of the whole input.",
     input: DescribeInput,
     output: Type.Object({
       name: Type.String(),
@@ -250,14 +265,19 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
       guidance: Type.Optional(Type.String()),
       effects: Type.String(),
       role: Type.String(),
-      input: Type.Unknown(),
+      input: Type.Optional(Type.Unknown()),
+      component: Type.Optional(Type.Unknown()),
     }),
     effects: "read",
     role: "viewer",
-    run: async ({ name, op }, context) => {
+    run: async ({ name, op, type, field }, context) => {
       const command = availableCommands(all(), context).find((each) => each.name === name);
       if (command === undefined) {
         throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
+      }
+      if (type !== undefined || field !== undefined) {
+        const component = componentHelp(name, op, type, field);
+        return Promise.resolve({ result: { ...metadata(command), component } });
       }
       return Promise.resolve({ result: shortDescription(all(), command, op) });
     },

@@ -350,6 +350,44 @@ describe("command.describe for an input another command describes", () => {
   );
 });
 
+describe("component setting help", () => {
+  const lookup = async (selectors: Record<string, string>) =>
+    runCommand(
+      "command.describe",
+      { name: "app.edit", op: "component.update", ...selectors },
+      as("omar@acme.com"),
+    );
+
+  it.each(["component.add", "component.update"])(
+    "shows only the table cell setting for %s",
+    async (op) => {
+      const result = await lookup({ op, type: "table", field: "cells" });
+      expect(result).toMatchObject({
+        ok: true,
+        result: { component: { schema: { examples: [{ "sales.net_revenue": { show: "bar" } }] } } },
+      });
+      expect(JSON.stringify(result)).not.toContain("reference_lines");
+    },
+  );
+  it("lists fields for a chart whose type shares a schema", async () => {
+    const answer = await lookup({ type: "line" });
+    expect(answer.ok).toBe(true);
+    const text = JSON.stringify(answer);
+    expect(text).toContain('"y_axis"');
+    expect(text).toContain('"placeholder"');
+  });
+  it.each([
+    [{ field: "cells" }, "type"],
+    [{ type: "pie" }, "table"],
+    [{ type: "table", field: "bars" }, "cells"],
+    [{ op: "layout.move", type: "table" }, "component.update"],
+    [{ name: "app.get", type: "table" }, "app.edit"],
+  ] as const)("explains invalid selectors %o", async (selectors, hint) => {
+    const answer = await lookup(selectors);
+    expect(answer.ok ? undefined : answer.error.message).toContain(hint);
+  });
+});
+
 describe("COMMAND_GROUPS", () => {
   it("lists every registered command group once with a non-empty summary", () => {
     const listed = COMMAND_GROUPS.map(({ group }) => group);

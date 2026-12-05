@@ -2,6 +2,10 @@
 // commands): the JSON Schema, made short where it would repeat. A command whose input is a list of
 // ops lists them by name until one op is asked for, and a part another command describes points
 // there. Only what is shown changes: the command still checks its input against its whole schema.
+import Value from "typebox/value";
+import type { TSchema } from "typebox";
+import { Component, KINDS } from "../apps/kinds/index.ts";
+import { draft2020 } from "./json-schema.ts";
 import { CommandError } from "../errors.ts";
 import { SAME_AS } from "../strict.ts";
 
@@ -96,6 +100,54 @@ export function opsShown(name: string, input: Schema, op: string | undefined): S
     throw new CommandError("not_found", `${name} has no op ${op}. Its ops: ${names.join(", ")}.`);
   }
   return withItems(input, ops, schema, ops["description"]);
+}
+
+/** The real component and its sketch can share a type. List both sets of fields, preferring the real component's description where they overlap. */
+function componentFields(type: string): Map<string, TSchema> {
+  const fields = new Map<string, TSchema>();
+  for (const variant of Component.anyOf
+    .filter((each) => Value.Check(each.properties.type, type))
+    .toReversed()) {
+    const properties: Readonly<Record<string, TSchema>> = variant.properties;
+    for (const [key, schema] of Object.entries(properties)) {
+      fields.set(key, schema);
+    }
+  }
+  return fields;
+}
+
+/** Focused, read-only reference for a component op. */
+export function componentHelp(
+  name: string,
+  op: string | undefined,
+  type: string | undefined,
+  field: string | undefined,
+): Schema {
+  if (name !== "app.edit" || (op !== "component.add" && op !== "component.update")) {
+    throw new CommandError(
+      "invalid_input",
+      "Use type and field with app.edit and op component.add or component.update.",
+    );
+  }
+  if (type === undefined || !Object.hasOwn(KINDS, type)) {
+    throw new CommandError(
+      "invalid_input",
+      `Choose a component type: ${Object.keys(KINDS).join(", ")}.`,
+    );
+  }
+  const fields = componentFields(type);
+  const location = op === "component.update" ? "set" : "component";
+  if (field === undefined) {
+    return { type, location, fields: [...fields.keys()] };
+  }
+  const schema = fields.get(field);
+  if (schema === undefined) {
+    throw new CommandError(
+      "not_found",
+      `${type} has no field ${field}. Its fields: ${[...fields.keys()].join(", ")}.`,
+    );
+  }
+  return { type, location, field, schema: draft2020(schema) };
 }
 
 /** The fields of a schema that another command's input lacks. */
