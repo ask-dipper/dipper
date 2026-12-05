@@ -1,42 +1,35 @@
-// The agent asks the person before a write that takes effect straight away, and before an external
-// command, which sends something outside this Dipper (concept/commands.md). The hook only refuses
-// and asks: the call runs only through the person's "Allow" answer, never through anything the AI
-// model calls. Dipper then runs the call it kept with the question, the same command and the same
-// input, once, and the answer reaches the AI model with the result (hooks/allowed.ts, messages.ts).
-// The question is Dipper's own words, from the command and its input, in terms the
-// person knows: an app by its title, and the rest of the input beside it. A publish says what the
-// draft changes, in the words of the commit message it writes, and an issue shows its own text.
+// The agent asks the person before a write that takes effect straight away, before an external
+// command, and once after a code run that lists changes under asks (concept/commands.md,
+// concept/sandbox.md). The hook only refuses and asks: the call runs only through the person's
+// "Allow" answer, never through anything the AI model calls. Dipper then runs the exact call(s)
+// kept with the question as the person, once, and reports the result (hooks/allowed.ts, messages.ts).
 import type { Context as PiContext } from "@earendil-works/chord/context";
-import type { HookApi, ToolHookCall } from "@earendil-works/pi-durable";
+import type {
+  ConversationId,
+  HookApi,
+  ToolExecutionResult,
+  ToolHookCall,
+} from "@earendil-works/pi-durable";
 import {
   asksFirst,
-  CommandError,
-  commandGroup,
   commandsOn,
-  DRAFT_KINDS,
-  draftPublishApproval,
-  removeSummary,
   escapeClosingTag,
-  findApp,
   grantMatches,
   grantTargetOf,
   mayRun,
+  unreadPublish,
   type Command,
   type Context,
   type Routine,
   type RoutineGrantTarget,
+  type RunAsk,
   type Surface,
-  unreadPublish,
 } from "@dipper/core";
-
-/** What a command does in its group, such as publish for app.publish, or the whole name when it has no dot. */
-function actionOf(name: string): string {
-  const dot = name.indexOf(".");
-  return dot === -1 ? name : name.slice(dot + 1);
-}
 import { Value } from "typebox/value";
-import { QuestionsDoc, type CommandCall, type PendingGrant } from "../conversations/docs.ts";
 import type { Answer, Question } from "../browser.ts";
+import { QuestionsDoc, type CommandCall, type PendingGrant } from "../conversations/docs.ts";
+import { dipperNote } from "../conversations/notes.ts";
+import { CODE_RUN, isCode, resultIn, textBlocks } from "../conversations/shown.ts";
 import {
   pendingGrantOf,
   recurringRoutineFor,
@@ -51,13 +44,16 @@ import {
   CREATE_AND_TEST,
   CREATE_ONLY,
   fieldsOf,
-  type Wording,
 } from "./approval.ts";
 import { runsUnasked } from "./auto-allow.ts";
-import { wordingOf } from "./wordings.ts";
-import { dipperNote } from "../conversations/notes.ts";
-import { settingVerb } from "./setting-verb.ts";
 import { sourceOf } from "./results.ts";
+import {
+  routineCreateQuestion,
+  runQuestion,
+  shownOf,
+  writeQuestion,
+  type Shown,
+} from "./wordings.ts";
 
 const CHAT: Surface = { name: "chat" };
 
@@ -102,196 +98,6 @@ async function writeOf(
   return mayRun(as.person, command) ? { command, input, as } : undefined;
 }
 
-/** What the commands people know by name do, as a verb, by the command's name or its action. */
-const VERBS: Readonly<Record<string, string>> = {
-  "pin.add": "Pin",
-  "pin.remove": "Unpin",
-  restore_version: "Discard the draft's changes and restore an earlier version of",
-  discard: "Discard the draft of",
-  "draft.discard": "Discard the draft of",
-  "access.publish": "Change who sees",
-  "join.add": "Add a join from",
-  "join.remove": "Remove a join from",
-  "view.publish": "Publish",
-  "view.remove": "Remove",
-  "snapshot.remove": "Remove",
-  "seed.remove": "Remove",
-  "routine.grant.revoke": "Revoke a permission from",
-};
-
-/** What a draft.* question calls the thing a kind of draft is of, such as Cube view. */
-const DRAFTED: ReadonlyMap<string, string> = new Map(
-  DRAFT_KINDS.map(({ noun, singular }) => [noun, singular]),
-);
-
-/** The title of the app the input names, when the person can see one by that id. */
-export async function titleOf(as: Context, input: unknown): Promise<string | undefined> {
-  const id = [...fieldsOf(input)].find(([key]) => key === "app")?.[1];
-  if (typeof id !== "string") {
-    return undefined;
-  }
-  try {
-    return (await findApp(as, id)).title;
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-/** What the command does, as a verb, such as "Publish" for app.publish. */
-export function verbOf(name: string): string {
-  const action = actionOf(name);
-  const words = action.replaceAll(/[._]/g, " ");
-  return VERBS[name] ?? VERBS[action] ?? words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/**
- * The thing a write changes and the input key that names it. A pin names an app or a hub by its own
- * key, which the input gives.
- */
-export function writeTarget(
-  name: string,
-  input?: unknown,
-): { readonly label: string; readonly key: string } {
-  if (name === "routine.create") {
-    return { label: "routine", key: "name" };
-  }
-  if (name.startsWith("routine.")) {
-    return { label: "routine", key: "id" };
-  }
-  if (name.startsWith("pin.")) {
-    const noun = [...fieldsOf(input)].some(([key]) => key === "hub") ? "hub" : "app";
-    return { label: noun, key: noun };
-  }
-  if (name.startsWith("draft.")) {
-    return { label: "draft", key: "name" };
-  }
-  if (name === "model.rename") {
-    return { label: "model", key: "name" };
-  }
-  if (name.startsWith("dbt.snapshot.")) {
-    return { label: "dbt snapshot", key: "snapshot" };
-  }
-  if (name.startsWith("dbt.seed.")) {
-    return { label: "dbt seed", key: "seed" };
-  }
-  if (name.startsWith("cube.view.")) {
-    return { label: "Cube view", key: "view" };
-  }
-  const group = commandGroup(name);
-  return { label: group, key: group };
-}
-
-/**
- * "Publish the Cube view sales?" or "Rename the metric orders.count?", from a draft.* command or
- * model.rename, the kind of thing, and its name.
- */
-function kindAsking(name: string, kind: string, target: string): string {
-  if (name === "model.rename") {
-    return `${verbOf(name)} the ${kind} ${target}?`;
-  }
-  if (kind === "cube.access") {
-    return name === "draft.publish"
-      ? `Change who sees the cube ${target}?`
-      : `${verbOf(name)} ${DRAFTED.get(kind) ?? kind} ${target}?`;
-  }
-  return `${verbOf(name)} the ${DRAFTED.get(kind) ?? kind} ${target}?`;
-}
-
-/** "Archive Weekly sales?", from the command's name and the thing its input names. */
-function asking(name: string, input: unknown, title: string | undefined): string {
-  const { label, key } = writeTarget(name, input);
-  const verb = name === "app.set" ? settingVerb(input).verb : verbOf(name);
-  if (key === "app" && title !== undefined) {
-    return `${verb} ${title}?`;
-  }
-  const fields = fieldsOf(input);
-  const target = fields.get(key);
-  const kind = fields.get("kind");
-  const kinded = name.startsWith("draft.") || name === "model.rename";
-  if (kinded && typeof kind === "string" && typeof target === "string") {
-    return kindAsking(name, kind, target);
-  }
-  return typeof target === "string" ? `${verb} the ${label} ${target}?` : `${verb}: ${name}?`;
-}
-
-/**
- * Other fields the question leaves out: discard counters, and the kind and the flag the question's
- * own words already state.
- */
-const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
-  "app.restore_version": ["replace"],
-  "draft.discard": ["kind", "version"],
-  "draft.publish": ["kind"],
-  "model.rename": ["kind"],
-};
-
-/** What else the input holds, such as `title "Weekly revenue"`, so the person sees all they allow. */
-function details(name: string, input: unknown): string {
-  const unshown = [writeTarget(name, input).key, ...(UNSHOWN[name] ?? [])];
-  if (draftPublishApproval(name, input) !== undefined) {
-    unshown.push("version");
-  }
-  if (name === "app.set" && settingVerb(input).says) {
-    unshown.push("archived", "locked");
-  }
-  const rest = [...fieldsOf(input)].filter(([key]) => !unshown.includes(key));
-  const parts = rest.map(([key, value]) => `${key.replaceAll("_", " ")} ${JSON.stringify(value)}`);
-  return parts.length === 0 ? "" : `With ${parts.join(", ")}. `;
-}
-
-/**
- * What the draft changes, when the call publishes one at the version it names, or what a remove
- * deletes, when its question says so, such as a dbt snapshot's history. A draft that moved past
- * that version has no summary: the publish is refused, so nothing of it goes live.
- */
-export async function publishSummary(
-  as: Context,
-  name: string,
-  input: unknown,
-): Promise<string | undefined> {
-  const approval = draftPublishApproval(name, input);
-  if (approval === undefined) {
-    return removeSummary(as, name, input);
-  }
-  const fields = fieldsOf(input);
-  const version = fields.get("version");
-  const named = fields.get(writeTarget(name).key);
-  return typeof version === "number" && typeof named === "string"
-    ? approval.summary(as, named, version)
-    : undefined;
-}
-
-/** What the person sees of the thing a write is about: its title, and what it changes or deletes. */
-export interface Shown {
-  readonly title: string | undefined;
-  readonly summary: string | undefined;
-}
-
-/** A write: what it does, to what, and with what. */
-function writeWording(name: string, input: unknown, { title, summary }: Shown): Wording {
-  const changes = summary === undefined ? "" : `${summary} `;
-  return {
-    question: asking(name, input, title),
-    allowing: `${changes}${details(name, input)}Takes effect straight away.`,
-  };
-}
-
-/** The question Dipper asks before a write or external command. */
-export function writeQuestion(name: string, input: unknown, shown: Shown): Question {
-  const { question, allowing } = wordingOf(name, input) ?? writeWording(name, input, shown);
-  return {
-    header: "Permission",
-    question,
-    options: [
-      { label: ALLOW, description: allowing },
-      { label: "Don't allow", description: "Don't run it." },
-    ],
-  };
-}
-
 const same = (a: CommandCall) => (b: CommandCall) => a.command === b.command && a.input === b.input;
 
 const ALLOWING_CHOICES: ReadonlySet<string> = new Set([
@@ -304,24 +110,6 @@ const ALLOWING_CHOICES: ReadonlySet<string> = new Set([
 
 function isRecurringRoutineCreate(command: string, input: unknown): boolean {
   return command === "routine.create" && typeof fieldsOf(input).get("schedule") === "string";
-}
-
-function routineCreateQuestion(name: string, input: unknown): Question {
-  return {
-    header: "Permission",
-    question: asking(name, input, undefined),
-    options: [
-      {
-        label: CREATE_AND_TEST,
-        description: `${details(name, input)}Creates the routine, opens its conversation, and runs it now so you can verify it and grant permissions.`,
-      },
-      {
-        label: CREATE_ONLY,
-        description: "Creates the routine on its schedule without running it now.",
-      },
-      { label: "Don't allow", description: "Don't create it." },
-    ],
-  };
 }
 
 function routineWriteQuestion(
@@ -396,10 +184,7 @@ export async function checkWrite(
     return undefined;
   }
   const id = `write-${call.id}`;
-  const shown = {
-    title: await titleOf(write.as, write.input),
-    summary: await publishSummary(write.as, key.command, write.input),
-  };
+  const shown = await shownOf(write.as, key.command, write.input);
   const { question } = writeQuestion(key.command, write.input, shown);
   const judged = { callId: call.id, command: write.command, input: write.input, question };
   if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
@@ -426,6 +211,57 @@ export async function checkWrite(
   return {
     block: `Dipper asked the person whether to run ${key.command} with ${key.input}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
   };
+}
+
+/** Keeps the exact calls the person can allow, whether from a code run, ask_together, or a cube draft batch. */
+export async function keepBatch(
+  runtime: Runtime,
+  { conversationId, callId }: { readonly conversationId: ConversationId; readonly callId: string },
+  { asks, question }: { readonly asks: readonly RunAsk[]; readonly question: Question },
+  context: PiContext,
+): Promise<void> {
+  const calls = asks.map(({ command, input }) => ({ command, input: canonical(input) }));
+  const id = `write-${callId}`;
+  await runtime.harness().commit(async (tx) => {
+    const doc = await tx.doc(QuestionsDoc, conversationId);
+    if (!doc.open.some((open) => open.id === id)) {
+      doc.open.push({ id, kind: "write", calls, questions: [question] });
+    }
+  }, context);
+}
+
+/** The changes a code run's result lists for the person's answer, if any. */
+function asksOf(call: ToolHookCall, result: ToolExecutionResult): readonly RunAsk[] {
+  if (sourceOf(call) !== CODE_RUN || result.isError === true) {
+    return [];
+  }
+  return resultIn(textBlocks(result.output ?? []), isCode)?.result.asks ?? [];
+}
+
+/**
+ * After a code run, asks the person once about the changes it listed, and tells the AI model to
+ * end its turn. Any other result passes as it is.
+ */
+export async function askBatch(
+  runtime: Runtime,
+  call: ToolHookCall,
+  result: ToolExecutionResult,
+  { api, context }: { readonly api: HookApi; readonly context: PiContext },
+): Promise<ToolExecutionResult> {
+  const asks = asksOf(call, result);
+  if (asks.length === 0) {
+    return result;
+  }
+  const as = await ownerContext(runtime, api, api.conversationId, context);
+  const question = await runQuestion(as, asks);
+  await keepBatch(
+    runtime,
+    { conversationId: api.conversationId, callId: call.id },
+    { asks, question },
+    context,
+  );
+  const note = `Dipper asked the person once whether to run the ${String(asks.length)} changes the script listed under asks. End your turn now. If they allow it, Dipper runs them itself, one by one, and their answer arrives as their next message with each result. Don't run them yourself.`;
+  return { ...result, output: [...(result.output ?? []), { type: "text", text: note }] };
 }
 
 /** Whether the person picked Allow (or a routine permission/creation allowing option). */
