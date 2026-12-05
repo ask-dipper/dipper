@@ -16,13 +16,11 @@ import {
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { keepBatch, runQuestion } from "../hooks/batch.ts";
-import { owedSetRules } from "../hooks/set-rules.ts";
+import { keepBatch, togetherQuestion } from "../hooks/batch.ts";
+import { fieldsOf } from "../hooks/approval.ts";
 import { canonical } from "../hooks/writes.ts";
 import { callContext, type Runtime } from "../runtime.ts";
-
-/** The tool that asks once about several changes. */
-const ASK_TOGETHER = "ask_together";
+import { ASK_TOGETHER } from "./command-names.ts";
 
 const CHAT: Surface = { name: "chat" };
 
@@ -50,6 +48,32 @@ interface Ask {
   readonly input: unknown;
 }
 
+/**
+ * Publishes that can change who sees the thing: an event's or a skill's groups come with its text,
+ * and leaving them out opens it to everyone.
+ */
+const SHARES = new Set(["event.publish", "skill.publish"]);
+
+/** The loads these calls of one command name. */
+function loadsOf(asks: readonly Ask[], command: string): string[] {
+  return asks.flatMap((ask) => {
+    const load = ask.command === command ? fieldsOf(ask.input).get("load") : undefined;
+    return typeof load === "string" ? [load] : [];
+  });
+}
+
+/**
+ * Why a load's history start can't move back and its backfill start under one yes, if the calls do
+ * both: the person confirms the new start date before any days load.
+ */
+function extendedAndStarted(asks: readonly Ask[]): string | undefined {
+  const started = loadsOf(asks, "load.history.start");
+  const both = loadsOf(asks, "load.history.extend").find((load) => started.includes(load));
+  return both === undefined
+    ? undefined
+    : `Moving the history start of ${both} back and loading those days need separate answers. Ask about load.history.extend first, then load.history.start once it worked.`;
+}
+
 /** Why the write can't share a question, if it can't. */
 function whyAlone(command: Command, input: unknown): string | undefined {
   const { name } = command;
@@ -58,6 +82,9 @@ function whyAlone(command: Command, input: unknown): string | undefined {
   }
   if (VERSIONED.has(name)) {
     return `${name} doesn't go through ${ASK_TOGETHER}. Ask about several model drafts or joins with publish_cube_drafts, which checks each version, and about one on its own.`;
+  }
+  if (SHARES.has(name)) {
+    return `${name} can change who sees it, so the person is asked about it on its own. Run it by itself.`;
   }
   if (!mayAutoAllow(command, input)) {
     return `${name} deletes data, changes who gets in, or reaches outside Dipper, so the person is asked about it on its own. Run it by itself, and ask about the rest together.`;
@@ -86,7 +113,7 @@ function refusal(as: Context, { command: name, input = {} }: Call): string | und
 const failed = (text: string) => ({ isError: true, output: [{ type: "text" as const, text }] });
 
 const DESCRIPTION =
-  "Asks the person once about 2 to 50 changes that one request means, such as several schedule times, discarded drafts, removed metrics, renames, or history loads. Give each exact call: the command and its input, in the order to make them. Use it whenever two or more changes that ask first come from the same request, in place of one question each. On Allow, Dipper makes each itself, one by one in that order, and reports each result. It refuses a change that deletes warehouse data, changes who gets in, or reaches outside Dipper: run that one by itself. Publish several model drafts or joins with publish_cube_drafts.";
+  "Asks the person once about 2 to 50 changes that one request means, such as several schedule times, discarded drafts, removed metrics, renames, or history loads. Give each exact call: the command and its input, in the order to make them. Use it whenever two or more changes that ask first come from the same request, in place of one question each. On Allow, Dipper makes each itself, one by one in that order, and reports each result. It refuses a change that deletes warehouse data, changes who gets in or who sees an event or a skill, or reaches outside Dipper: run that one by itself. It also refuses load.history.extend with load.history.start for the same load, which need separate answers. Publish several model drafts or joins with publish_cube_drafts.";
 
 export function askTogetherTool(runtime: Runtime): ToolRegistration {
   return defineTool({
@@ -105,11 +132,11 @@ export function askTogetherTool(runtime: Runtime): ToolRegistration {
       if (new Set(keys).size !== asks.length) {
         return failed("List each change only once.");
       }
-      const rules = await owedSetRules(runtime, asks, api, context);
-      if (rules !== undefined) {
-        return failed(rules);
+      const pair = extendedAndStarted(asks);
+      if (pair !== undefined) {
+        return failed(pair);
       }
-      const question = await runQuestion(as, asks);
+      const question = await togetherQuestion(as, asks);
       await keepBatch(runtime, api, { asks, question }, context);
       return {
         output: [

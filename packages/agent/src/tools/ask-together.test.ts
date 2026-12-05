@@ -158,10 +158,14 @@ it("asks once about a mix of changes, in the order given", async () => {
   expect(order.every((each) => result.includes(each))).toBe(true);
 });
 
-/** What the agent is told when it asks about these calls together, and how many questions opened. */
+/**
+ * What the agent is told when it asks about these calls together, having read their sets' rules:
+ * the first try brings any rules still owed, and the second reaches the tool.
+ */
 async function refused(together: JsonObject[]) {
   const seen: Message[][] = [];
   const t = await openChat(cube, DEV, [
+    calls("ask_together", { calls: together }, "rules"),
     calls("ask_together", { calls: together }, "no"),
     answerAfter(seen),
   ]);
@@ -171,7 +175,7 @@ async function refused(together: JsonObject[]) {
     expect.objectContaining({ type: "tool_end", callId: "no", ok: false }),
   );
   expect(questionsIn(t.events)).toHaveLength(0);
-  return toolTexts(seen.at(-1) ?? []).join("\n");
+  return toolTexts(seen.at(-1) ?? []).at(-1) ?? "";
 }
 
 const pinned = pin("products");
@@ -216,7 +220,79 @@ it("refuses fewer than 2 calls and more than 50", async () => {
   expect(await refused(many)).not.toContain("Dipper asked");
 });
 
-it("refuses a command whose set rules the agent hasn't read, with the rules", async () => {
-  const text = await refused([discard("weekly-sales"), discard("margins")]);
-  expect(text).toContain('<set-rules set="apps">');
+it("refuses a publish that can change who sees an event", async () => {
+  const event = {
+    command: "event.publish",
+    input: {
+      id: "spring-sale",
+      type: "launch",
+      title: "Spring sale",
+      dates: { start: "2026-03-05", end: "2026-03-07" },
+    },
+  };
+  expect(await refused([pinned, event])).toContain("event.publish can change who sees it");
+});
+
+const history = (command: string, load: string, more: JsonObject = {}) => ({
+  command: `load.history.${command}`,
+  input: { load, from: "2024-01-01", ...more },
+});
+
+it("refuses to move a load's history start back and load those days under one yes", async () => {
+  const text = await refused([
+    history("extend", "shopify_costs_dlt_load"),
+    history("start", "shopify_costs_dlt_load"),
+  ]);
+  expect(text).toContain("need separate answers");
+});
+
+it("says on each line what its own question would, and once what every line shares", async () => {
+  const t = await openChat(cube, DEV, [
+    describing("load.history.start", "rules"),
+    calls(
+      "ask_together",
+      {
+        calls: [
+          history("start", "shopify_costs_dlt_load", { reload: true }),
+          history("start", "shopify_customers_dlt_load"),
+        ],
+      },
+      "loads",
+    ),
+  ]);
+  await t.agent.send(DEV, t.id, { text: "Load both." });
+  await t.agent.idle(DEV, t.id);
+  await vi.waitFor(() => {
+    expect(questionsIn(t.events)).toHaveLength(1);
+  });
+  const allowing = questionsIn(t.events)[0]?.questions[0]?.options[0]?.description ?? "";
+  expect(allowing).toContain(
+    "- Load the history of shopify_costs_dlt_load from 2024-01-01 on. Days already loaded are loaded again.\n",
+  );
+  expect(allowing).toContain(
+    "- Load the history of shopify_customers_dlt_load from 2024-01-01 on. Days already loaded are left out.\n",
+  );
+  expect(allowing.match(/Stopping it keeps the days loaded so far\./g)).toHaveLength(1);
+});
+
+it("refuses a set whose rules the agent hasn't read, as Dipper's own words, then asks", async () => {
+  const seen: Message[][] = [];
+  const both = { calls: [discard("weekly-sales"), discard("margins")] };
+  const t = await openChat(cube, DEV, [
+    calls("ask_together", both, "first"),
+    answerAfter(seen, "Reading the rules."),
+    calls("ask_together", both, "again"),
+  ]);
+  await t.agent.send(DEV, t.id, { text: "Discard both." });
+  await t.agent.idle(DEV, t.id);
+  await t.agent.send(DEV, t.id, { text: "Go on." });
+  await t.agent.idle(DEV, t.id);
+  const [first = ""] = toolTexts(seen.at(-1) ?? []);
+  expect(first).toContain('<set-rules set="apps">');
+  // A block inside a tool result is data, which the agent's rules tell it not to follow.
+  expect(first).not.toContain("<tool-result");
+  await vi.waitFor(() => {
+    expect(questionsIn(t.events)).toHaveLength(1);
+  });
+  expect(questionsIn(t.events)[0]?.id).toBe("write-again");
 });

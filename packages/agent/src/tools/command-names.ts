@@ -6,6 +6,9 @@ export const TYPED_COMMANDS = ["discover", "query.run"];
 /** The generic runner's name. */
 export const RUN_COMMAND = "run_command";
 
+/** The tool that asks the person once about several changes. */
+export const ASK_TOGETHER = "ask_together";
+
 /** A tool name providers accept, which can't hold dots: query.run is query_run. */
 export function toolName(command: string): string {
   return command.replaceAll(".", "_");

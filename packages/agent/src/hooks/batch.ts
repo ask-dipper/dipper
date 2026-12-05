@@ -46,8 +46,45 @@ function batchWording(asks: readonly RunAsk[]): string {
     : `Make these ${count} changes?`;
 }
 
-/** The one question for several changes, each named as its own question would name it. */
-export async function runQuestion(as: Context, asks: readonly RunAsk[]): Promise<Question> {
+const EFFECT = "Takes effect straight away.";
+const AFTER = "Each takes effect straight away, one by one.";
+
+/** What a change's own question says under Allow, a sentence each, without the words all share. */
+function sentencesOf(question: Question): string[] {
+  const allowing = (question.options[0]?.description ?? "").replace(EFFECT, "").trim();
+  return allowing === "" ? [] : allowing.split(/(?<=[.!?])\s+/);
+}
+
+/**
+ * One question for changes the agent asked about together (tools/ask-together.ts). Each line holds
+ * what the change's own question would say, so the person sees all they allow, such as whether a
+ * history load reloads days it has. What every line would repeat is said once, after the list.
+ */
+export async function togetherQuestion(as: Context, asks: readonly RunAsk[]): Promise<Question> {
+  const own = await Promise.all(
+    asks.map(async ({ command, input }) =>
+      writeQuestion(command, input, {
+        title: await titleOf(as, input),
+        summary: await publishSummary(as, command, input),
+      }),
+    ),
+  );
+  const said = own.map(sentencesOf);
+  const shared = (said[0] ?? []).filter((each) => said.every((other) => other.includes(each)));
+  const lines = own.map(({ question }, index) => {
+    const rest = (said[index] ?? []).filter((each) => !shared.includes(each));
+    return [question.replace(/\?$/, rest.length === 0 ? "" : "."), ...rest].join(" ");
+  });
+  return batchQuestion({
+    question: batchWording(asks),
+    lines,
+    after: [...shared, AFTER].join(" "),
+    none: "Run none of them.",
+  });
+}
+
+/** The one question for the run's changes, each named as its own question would name it. */
+async function runQuestion(as: Context, asks: readonly RunAsk[]): Promise<Question> {
   const shown = async ({ command, input }: RunAsk) => ({
     title: await titleOf(as, input),
     summary: asks.length === 1 ? await publishSummary(as, command, input) : undefined,
@@ -62,7 +99,7 @@ export async function runQuestion(as: Context, asks: readonly RunAsk[]): Promise
   return batchQuestion({
     question: batchWording(asks),
     lines: named.map((each) => each.replace(/\?$/, "")),
-    after: "Each takes effect straight away, one by one.",
+    after: AFTER,
     none: "Run none of them.",
   });
 }

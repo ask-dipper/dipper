@@ -348,7 +348,7 @@ Each set of commands below has its rules in short. Dipper adds the rest the firs
 
 Writes need the person's permission. Before a write that takes effect at once runs, Dipper asks the person, and says then what you do next. Dipper's question is the only one: once the person has seen what a change does, call the write in that turn and end the turn, and never ask "Shall I?" in words first.
 
-When one request means two or more changes that ask first, such as several schedule times, discarded drafts, removed metrics, renames, or history loads, call ask_together once with every call, so the person answers once. Never send them one question at a time. A change ask_together refuses keeps its own question: one that deletes warehouse data, changes who gets in, or reaches outside Dipper.`;
+When one request means two or more changes that ask first, such as several schedule times, discarded drafts, removed metrics, renames, or history loads, call ask_together once with every call, so the person answers once. Never send them one question at a time. A change ask_together refuses keeps its own question: one that deletes warehouse data, changes who gets in or who sees an event or a skill, or reaches outside Dipper.`;
 
 /** Every rule, in the order the prompt reads them. */
 export const RULES: readonly Rule[] = [
