@@ -168,8 +168,8 @@ export interface AddedTable extends Changed {
   readonly wrote: string;
 }
 
-const afterAdd = (load: string, perTable: boolean): string =>
-  `load.start runs ${load}, which loads ${perTable ? "this tab" : "every table it lists"}. Where Pipelines cleans none of them, source.declare declares the load's raw tables again after the table's first load, with every table's pii decisions, so a dbt model can read the new one.`;
+const afterAdd = (load: string, table: string, perTable: boolean): string =>
+  `load.start runs ${load}, which loads ${perTable ? "this tab" : "every table it lists"}. Where Pipelines cleans none of them, source.declare declares ${table} after its first load, with its pii decisions, so a dbt model can read it without re-declaring existing tables.`;
 
 /** Adds the table to the block's tables and has Dagster read it. */
 export async function addTable(
@@ -219,7 +219,7 @@ export async function addTable(
     `Dagster couldn't load the table ${table}`,
   );
   const base = { ...named(placement, table), wrote: tableText(table, settings) };
-  const next = afterAdd(targetLoad, perTable);
+  const next = afterAdd(targetLoad, table, perTable);
   return load === undefined
     ? {
         ...base,

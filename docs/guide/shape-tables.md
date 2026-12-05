@@ -1,7 +1,7 @@
 ---
 title: Shape tables
 for: developers
-commands: [source.declare, dbt.draft, draft.check, draft.check.get, dbt.snapshot.draft, dbt.snapshot.remove, dbt.seed.draft, dbt.seed.remove, draft.preview, draft.publish, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
+commands: [source.declared, source.declare, dbt.draft, draft.check, draft.check.get, dbt.snapshot.draft, dbt.snapshot.remove, dbt.seed.draft, dbt.seed.remove, draft.preview, draft.publish, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
 ---
 
 # Shape tables
@@ -21,7 +21,7 @@ Developers.
 
 1. **Clean a raw table first.** Tools from the library come already cleaned. A connector you
    built, a Google Sheets tab, or a BigQuery table does not. For a Sheets tab or a BigQuery table,
-   `source.declare` first tells dbt about it. Then, for each raw table, draft, check, and publish a small "staging" model that reads it and
+   `source.declared` checks what is already declared and `source.declare` tells dbt about new or changed tables. Then, for each raw table, draft, check, and publish a small "staging" model that reads it and
    tidies its names and types. Name it `stg_<source>__<table>` and put it in the folder
    `staging/<source>`. Only a staging model may read a raw table. The final table in step 2 reads
    the staging model, never the raw table.

@@ -1,7 +1,7 @@
 // What the agent asks before it changes a load's schedule or loads its history, in Dipper's own
 // words: which schedule or days, and what changes (concept/data-stack.md#schedules,
 // concept/data-stack.md#history).
-import { cadenceInWords } from "@dipper/core";
+import { cadenceInWords, listed } from "@dipper/core";
 import { fieldsOf, isPipeDraft, type Worded, type Wording } from "./approval.ts";
 
 /** Switching a load's schedule on or off. */
@@ -169,12 +169,22 @@ function pipeOffWording(input: unknown): Wording {
   };
 }
 
+function declaredTables(pii: unknown): string[] {
+  return typeof pii === "object" && pii !== null && !Array.isArray(pii) ? Object.keys(pii) : [];
+}
+
 /** Declaring a load's raw tables to dbt, which commits a sources file as the person. */
 function declareWording(input: unknown): Wording {
+  const fields = fieldsOf(input);
+  const tables = declaredTables(fields.get("pii"));
+  const one = tables.length === 1;
+  const question =
+    tables.length === 0
+      ? `Tell dbt about the tables ${String(fields.get("load"))} loaded?`
+      : `Tell dbt about the raw ${one ? "table" : "tables"} ${listed(tables)}?`;
   return {
-    question: `Tell dbt about the tables ${String(fieldsOf(input).get("load"))} loaded?`,
-    allowing:
-      "Dipper commits a note of the tables and their columns to the client repo as you, marking the columns you said hold personal data, so a dbt model can read them. Nothing is loaded or built.",
+    question,
+    allowing: `Dipper commits a note of ${one ? "this table and its columns" : "these tables and their columns"} to the client repo as you, marking the columns you said hold personal data and keeping any other declared tables as they are, so a dbt model can read ${one ? "it" : "them"}. Nothing is loaded or built.`,
   };
 }
 

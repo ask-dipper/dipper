@@ -137,3 +137,27 @@ it("asks before it removes a source's key, saying it can't be undone", async () 
     ],
   ]);
 });
+
+it("asks before it declares raw tables for dbt, naming the tables in pii and keeping others", async () => {
+  const load = "google_sheets_planning_daily_targets_load";
+  expect(await askedFor("source.declare", { load, pii: { daily_targets: [] } })).toEqual([
+    [
+      "Tell dbt about the raw table daily_targets?",
+      "Dipper commits a note of this table and its columns to the client repo as you, marking the columns you said hold personal data and keeping any other declared tables as they are, so a dbt model can read it. Nothing is loaded or built.",
+    ],
+  ]);
+  expect(
+    await askedFor("source.declare", { load, pii: { daily_targets: [], promo_dates: [] } }),
+  ).toEqual([
+    [
+      "Tell dbt about the raw tables daily_targets and promo_dates?",
+      "Dipper commits a note of these tables and their columns to the client repo as you, marking the columns you said hold personal data and keeping any other declared tables as they are, so a dbt model can read them. Nothing is loaded or built.",
+    ],
+  ]);
+  expect(await askedFor("source.declare", { load, pii: {} })).toEqual([
+    [
+      `Tell dbt about the tables ${load} loaded?`,
+      "Dipper commits a note of these tables and their columns to the client repo as you, marking the columns you said hold personal data and keeping any other declared tables as they are, so a dbt model can read them. Nothing is loaded or built.",
+    ],
+  ]);
+});

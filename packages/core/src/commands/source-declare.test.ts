@@ -9,6 +9,7 @@ import { parse } from "yaml";
 import type { Context } from "../command.ts";
 import type { Load } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
+import { git } from "../repo/git.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { contractWithSheets, contractWithVeraCore, messageOf, setUp } from "../test/sources.ts";
 
@@ -61,7 +62,9 @@ const COLUMNS = [
 ];
 
 /** A context whose Dagster lists the loads, whose Cube reads drafts, and whose repo has dbt. */
-async function declaring(email = "omar@acme.com"): Promise<Context & { repoDir: string }> {
+async function declaring(
+  email = "omar@acme.com",
+): Promise<Context & { repoDir: string; loads: Awaited<ReturnType<typeof setUp>>["loads"] }> {
   const { context, loads, repoDir } = await setUp(email);
   loads.list.mockReset().mockResolvedValue([SHEETS, ORDERS, VERACORE, CATALOG]);
   cube.members.set(
@@ -71,7 +74,7 @@ async function declaring(email = "omar@acme.com"): Promise<Context & { repoDir: 
   await mkdir(join(repoDir, "transform"), { recursive: true });
   await writeFile(join(repoDir, "transform/dbt_project.yml"), "name: acme\n");
   const cubeDrafts = await mkdtemp(join(tmpdir(), "dipper-drafts-"));
-  return { ...context, cube: cube.cube, cubeDrafts, repoDir };
+  return { ...context, cube: cube.cube, cubeDrafts, repoDir, loads };
 }
 
 const INPUT = { load: SHEETS.name, pii: { item_master: ["vendor_email"] } };
@@ -111,12 +114,17 @@ describe("source.declare", () => {
       },
     });
     const pii = (flag: boolean) => ({ config: { meta: { pii: flag } } });
-    expect(parse(await readFile(join(context.repoDir, FILE), "utf8"))).toEqual({
+    const text = await readFile(join(context.repoDir, FILE), "utf8");
+    expect(text).toContain(
+      "# The raw tables in raw_google_sheets, written by Dipper's source.declare.",
+    );
+    expect(text).not.toContain("google_sheets_load");
+    expect(parse(text)).toEqual({
       version: 2,
       sources: [
         {
           name: "google_sheets",
-          description: "The raw tables the load google_sheets_load writes.",
+          description: "The raw tables in raw_google_sheets.",
           schema: "raw_google_sheets",
           tables: [
             {
@@ -152,13 +160,19 @@ describe("source.declare", () => {
     expect(text).toContain("data_type: timestamp with time zone");
   });
 
-  it("refuses until someone decides which columns of every table hold personal data", async () => {
+  it("refuses until someone names at least one valid table and valid columns in pii", async () => {
     const context = await declaring();
-    cube.replies.push(reply(COLUMNS), reply(COLUMNS));
+    cube.replies.push(reply(COLUMNS), reply(COLUMNS), reply(COLUMNS));
     const undecided = await runCommand("source.declare", { load: SHEETS.name, pii: {} }, context);
     expect(messageOf(undecided)).toBe(
-      "Say which columns hold personal data in item_master too: pii names every table the load wrote, with an empty list where none does.",
+      "Name at least one table in pii, with an empty list where no column holds personal data. The dataset holds item_master.",
     );
+    const ghost = await runCommand(
+      "source.declare",
+      { load: SHEETS.name, pii: { ghost: [] } },
+      context,
+    );
+    expect(messageOf(ghost)).toBe("The dataset holds no table named ghost. It holds item_master.");
     const unknown = { load: SHEETS.name, pii: { item_master: ["email"] } };
     expect(messageOf(await runCommand("source.declare", unknown, context))).toBe(
       "item_master has no column named email. Its columns are sku, vendor_email, unit_cost, _dlt_load_id.",
@@ -229,5 +243,303 @@ describe("source.declare", () => {
       ok: false,
       error: { code: "forbidden" },
     });
+  });
+});
+
+const PLANNING_LOAD = "google_sheets_planning_daily_targets_load";
+const PLANNING_FILE = "transform/models/staging/planning/_planning__sources.yml";
+
+const planningRow = (table: string, column: string, type: string, position: number) => ({
+  ...listed(table, column, type, position),
+  "dipper_raw_look.table_schema": "raw_planning",
+});
+
+const PLANNING_COLUMNS = [
+  planningRow("catalog_items", "sku", "VARCHAR", 1),
+  planningRow("catalog_items", "contact_email", "VARCHAR", 2),
+  planningRow("daily_targets", "day", "DATE", 1),
+  planningRow("daily_targets", "target_revenue", "DOUBLE", 2),
+  planningRow("promo_dates", "day", "DATE", 1),
+  planningRow("promo_dates", "promo_name", "VARCHAR", 2),
+];
+
+async function perTabPlanning() {
+  const base = await declaring();
+  const sources = { contract: await contractWithSheets(true, true), settingsDir: tmpdir() };
+  base.loads.list.mockResolvedValue([
+    { ...SHEETS, name: "google_sheets_planning_catalog_items_load", dataset: "raw_planning" },
+    { ...SHEETS, name: PLANNING_LOAD, dataset: "raw_planning" },
+    { ...SHEETS, name: "google_sheets_planning_promo_dates_load", dataset: "raw_planning" },
+  ]);
+  await writeFile(
+    join(base.repoDir, "client.yaml"),
+    [
+      "version: 1",
+      "client: acme",
+      "sources:",
+      "  google_sheets:",
+      "    planning:",
+      "      tables:",
+      "        catalog_items: { spreadsheet_id: 1AbC, tab_id: 1 }",
+      "        daily_targets: { spreadsheet_id: 1AbC, tab_id: 2 }",
+      "        promo_dates: { spreadsheet_id: 1AbC, tab_id: 3 }",
+      "",
+    ].join("\n"),
+  );
+  return { context: { ...base, sources }, repoDir: base.repoDir };
+}
+
+describe("source.declare incremental updates", () => {
+  it("adds one or more tabs on a per-tab load while preserving already-declared tables", async () => {
+    const { context, repoDir } = await perTabPlanning();
+    await mkdir(join(repoDir, "transform/models/staging/planning"), { recursive: true });
+    await writeFile(
+      join(repoDir, PLANNING_FILE),
+      [
+        "version: 2",
+        "sources:",
+        "  - name: planning",
+        "    description: The raw tables in raw_planning.",
+        "    schema: raw_planning",
+        "    tables:",
+        "      - name: catalog_items",
+        "        description: The catalog_items table the load writes.",
+        "        columns:",
+        "          - name: sku",
+        "            data_type: varchar",
+        "            config: { meta: { pii: false } }",
+        "          - name: contact_email",
+        "            data_type: varchar",
+        "            config: { meta: { pii: true } }",
+        "",
+      ].join("\n"),
+    );
+
+    cube.replies.push(reply(PLANNING_COLUMNS));
+    const single = await runCommand(
+      "source.declare",
+      { load: PLANNING_LOAD, pii: { daily_targets: [] } },
+      context,
+    );
+    expect(single).toEqual({
+      ok: true,
+      result: {
+        source: "planning",
+        file: PLANNING_FILE,
+        tables: [
+          {
+            name: "daily_targets",
+            read: "{{ source('planning', 'daily_targets') }}",
+            staging: { model: "stg_planning__daily_targets", folder: "staging/planning" },
+          },
+        ],
+      },
+    });
+    expect(parse(await readFile(join(repoDir, PLANNING_FILE), "utf8"))).toMatchObject({
+      sources: [
+        {
+          name: "planning",
+          tables: [
+            {
+              name: "catalog_items",
+              columns: [
+                { name: "sku", config: { meta: { pii: false } } },
+                { name: "contact_email", config: { meta: { pii: true } } },
+              ],
+            },
+            {
+              name: "daily_targets",
+              columns: [
+                { name: "day", config: { meta: { pii: false } } },
+                { name: "target_revenue", config: { meta: { pii: false } } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(await readFile(join(repoDir, PLANNING_FILE), "utf8")).not.toContain("promo_dates");
+
+    cube.replies.push(reply(PLANNING_COLUMNS));
+    const multi = await runCommand(
+      "source.declare",
+      { load: PLANNING_LOAD, pii: { daily_targets: [], promo_dates: [] } },
+      context,
+    );
+    expect(multi).toMatchObject({
+      ok: true,
+      result: {
+        tables: [{ name: "daily_targets" }, { name: "promo_dates" }],
+      },
+    });
+    expect(parse(await readFile(join(repoDir, PLANNING_FILE), "utf8"))).toMatchObject({
+      sources: [
+        {
+          name: "planning",
+          tables: [
+            {
+              name: "catalog_items",
+              columns: [
+                { name: "sku", config: { meta: { pii: false } } },
+                { name: "contact_email", config: { meta: { pii: true } } },
+              ],
+            },
+            { name: "daily_targets" },
+            { name: "promo_dates" },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("replaces an already-declared table in place when refreshed with new columns", async () => {
+    const { context, repoDir } = await perTabPlanning();
+    cube.replies.push(reply(PLANNING_COLUMNS), reply(PLANNING_COLUMNS));
+    await expect(
+      runCommand(
+        "source.declare",
+        { load: PLANNING_LOAD, pii: { catalog_items: ["contact_email"] } },
+        context,
+      ),
+    ).resolves.toMatchObject({ ok: true });
+    await expect(
+      runCommand("source.declare", { load: PLANNING_LOAD, pii: { daily_targets: [] } }, context),
+    ).resolves.toMatchObject({ ok: true });
+
+    const withBackupPhone = [
+      ...PLANNING_COLUMNS,
+      planningRow("catalog_items", "backup_phone", "VARCHAR", 3),
+    ];
+    cube.replies.push(reply(withBackupPhone));
+    const refreshed = await runCommand(
+      "source.declare",
+      {
+        load: "google_sheets_planning_catalog_items_load",
+        pii: { catalog_items: ["contact_email", "backup_phone"] },
+      },
+      context,
+    );
+    expect(refreshed).toMatchObject({
+      ok: true,
+      result: { tables: [{ name: "catalog_items" }] },
+    });
+    expect(parse(await readFile(join(repoDir, PLANNING_FILE), "utf8"))).toMatchObject({
+      sources: [
+        {
+          name: "planning",
+          tables: [
+            {
+              name: "catalog_items",
+              columns: [
+                { name: "sku", config: { meta: { pii: false } } },
+                { name: "contact_email", config: { meta: { pii: true } } },
+                { name: "backup_phone", config: { meta: { pii: true } } },
+              ],
+            },
+            { name: "daily_targets" },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("prunes unlisted tables on merge and refuses declaring an unlisted table", async () => {
+    const context = await declaring();
+    const sources = { contract: await contractWithSheets(), settingsDir: tmpdir() };
+    await writeFile(
+      join(context.repoDir, "client.yaml"),
+      [
+        "version: 1",
+        "client: acme",
+        "sources:",
+        "  google_sheets:",
+        "    catalog:",
+        "      tables:",
+        "        item_master: { spreadsheet_id: 1AbC, tab_id: 0 }",
+        "        prices: { spreadsheet_id: 1AbC, tab_id: 2 }",
+        "",
+      ].join("\n"),
+    );
+    await mkdir(join(context.repoDir, "transform/models/staging/catalog"), { recursive: true });
+    const file = "transform/models/staging/catalog/_catalog__sources.yml";
+    await writeFile(
+      join(context.repoDir, file),
+      [
+        "version: 2",
+        "sources:",
+        "  - name: catalog",
+        "    description: The raw tables in raw_catalog.",
+        "    schema: raw_catalog",
+        "    tables:",
+        "      - name: item_master",
+        "        columns: [{ name: sku, data_type: varchar, config: { meta: { pii: false } } }]",
+        "      - name: old_tab",
+        "        columns: [{ name: sku, data_type: varchar, config: { meta: { pii: false } } }]",
+        "",
+      ].join("\n"),
+    );
+    const rows = [
+      ...COLUMNS,
+      listed("prices", "sku", "VARCHAR", 1),
+      listed("old_tab", "sku", "VARCHAR", 1),
+    ].map((row) => ({ ...row, "dipper_raw_look.table_schema": "raw_catalog" }));
+    cube.replies.push(reply(rows), reply(rows));
+
+    const refused = await runCommand(
+      "source.declare",
+      { load: CATALOG.name, pii: { old_tab: [] } },
+      { ...context, sources },
+    );
+    expect(refused).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+
+    const merged = await runCommand(
+      "source.declare",
+      { load: CATALOG.name, pii: { prices: [] } },
+      { ...context, sources },
+    );
+    expect(merged).toMatchObject({
+      ok: true,
+      result: { tables: [{ name: "prices" }] },
+    });
+    const text = await readFile(join(context.repoDir, file), "utf8");
+    expect(text).toContain("name: item_master");
+    expect(text).toContain("name: prices");
+    expect(text).not.toContain("old_tab");
+  });
+
+  it("is idempotent when declaring the same table and decisions again", async () => {
+    const context = await declaring();
+    cube.replies.push(reply(COLUMNS), reply(COLUMNS));
+    await expect(runCommand("source.declare", INPUT, context)).resolves.toMatchObject({ ok: true });
+    const headBefore = await git(context.repoDir, ["rev-parse", "HEAD"]);
+    const fileBefore = await readFile(join(context.repoDir, FILE), "utf8");
+
+    await expect(runCommand("source.declare", INPUT, context)).resolves.toMatchObject({ ok: true });
+    expect(await git(context.repoDir, ["rev-parse", "HEAD"])).toBe(headBefore);
+    expect(await readFile(join(context.repoDir, FILE), "utf8")).toBe(fileBefore);
+  });
+
+  it("refuses malformed or invalid existing sources files without modifying them", async () => {
+    const context = await declaring();
+    await mkdir(join(context.repoDir, "transform/models/staging/google_sheets"), {
+      recursive: true,
+    });
+    const invalidYaml = "version: 2\nsources: [\n";
+    await writeFile(join(context.repoDir, FILE), invalidYaml);
+    cube.replies.push(reply(COLUMNS));
+    await expect(runCommand("source.declare", INPUT, context)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(await readFile(join(context.repoDir, FILE), "utf8")).toBe(invalidYaml);
+
+    const missingSources = "version: 2\n";
+    await writeFile(join(context.repoDir, FILE), missingSources);
+    cube.replies.push(reply(COLUMNS));
+    await expect(runCommand("source.declare", INPUT, context)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(await readFile(join(context.repoDir, FILE), "utf8")).toBe(missingSources);
   });
 });

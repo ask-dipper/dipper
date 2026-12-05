@@ -110,6 +110,7 @@ import { loadTimeSet } from "./commands/load-time.ts";
 import { loadList, loadSchedule, loadStart } from "./commands/loads.ts";
 import { sourceDataRemove } from "./commands/source-data-remove.ts";
 import { sourceDeclare } from "./commands/source-declare.ts";
+import { sourceDeclared } from "./commands/source-declared.ts";
 import { sourceKeyRemove, sourceKeySet } from "./commands/source-keys.ts";
 import {
   sourcePipeDiagnose,
@@ -272,6 +273,7 @@ export const commands: readonly Command[] = [
   sourceTables,
   sourceRawLook,
   sourceDeclare,
+  sourceDeclared,
   sourceKeyForm,
   sourceKeySet,
   sourceKeyRemove,

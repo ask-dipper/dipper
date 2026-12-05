@@ -6,7 +6,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type, { type Static } from "typebox";
-import { Document } from "yaml";
+import { Document, isMap, isSeq, parseDocument, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "../repo/files.ts";
 import { projectFiles } from "../marts/dbt.ts";
@@ -59,11 +59,27 @@ export interface DeclaredSource {
   /** The schema the tables are in. */
   readonly schema: string;
   /** What wrote the tables, in the words a refusal uses. */
-  readonly by: { readonly subject: "check" | "load"; readonly verb: "loaded" | "wrote" };
+  readonly by: {
+    readonly subject: "check" | "load" | "dataset";
+    readonly verb: "loaded" | "wrote" | "holds";
+  };
   /** What its tables are of, as each table's description says it: "pipe loads" or "load writes". */
   readonly loads: string;
   /** The file's opening comment, which says who wrote it and how a model reads a table. */
   readonly comment: string;
+}
+
+/** Refuses pii decisions that name a column a table doesn't have. */
+function mustHaveColumns(tables: readonly DeclaredTable[], pii: PipePii): void {
+  for (const { name, columns } of tables) {
+    const unknown = (pii[name] ?? []).filter((column) => columns[column] === undefined);
+    if (unknown.length > 0) {
+      throw new CommandError(
+        "invalid_input",
+        `${name} has no column named ${listed(unknown)}. Its columns are ${listed(Object.keys(columns))}.`,
+      );
+    }
+  }
 }
 
 /** Refuses decisions that skip a table to declare, or name a table or column there isn't. */
@@ -87,15 +103,33 @@ function mustDecideAll(
       `The ${subject} ${verb} no table named ${listed(strangers)}. It ${verb} ${listed(found)}.`,
     );
   }
-  for (const { name, columns } of tables) {
-    const unknown = (pii[name] ?? []).filter((column) => columns[column] === undefined);
-    if (unknown.length > 0) {
-      throw new CommandError(
-        "invalid_input",
-        `${name} has no column named ${listed(unknown)}. Its columns are ${listed(Object.keys(columns))}.`,
-      );
-    }
+  mustHaveColumns(tables, pii);
+}
+
+/** Picks only the tables named in `pii`, refusing an empty selection or unknown tables/columns. */
+export function selectDeclaredTables(
+  { subject, verb }: DeclaredSource["by"],
+  available: readonly DeclaredTable[],
+  pii: PipePii,
+): DeclaredTable[] {
+  const names = Object.keys(pii);
+  const found = available.map(({ name }) => name);
+  if (names.length === 0) {
+    throw new CommandError(
+      "invalid_input",
+      `Name at least one table in pii, with an empty list where no column holds personal data. The ${subject} ${verb} ${listed(found)}.`,
+    );
   }
+  const strangers = names.filter((name) => !found.includes(name));
+  if (strangers.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `The ${subject} ${verb} no table named ${listed(strangers)}. It ${verb} ${listed(found)}.`,
+    );
+  }
+  const selected = available.filter(({ name }) => pii[name] !== undefined);
+  mustHaveColumns(selected, pii);
+  return selected;
 }
 
 /** One table of the source, with each column's type and decision. */
@@ -112,7 +146,7 @@ function tableOf({ name, columns }: DeclaredTable, loads: string, flagged: reado
 }
 
 /** A sources file for these tables. Throws invalid_input for decisions that don't fit them. */
-export function declaredText(
+function declaredText(
   source: DeclaredSource,
   tables: readonly DeclaredTable[],
   pii: PipePii,
@@ -126,6 +160,135 @@ export function declaredText(
   };
   const doc = new Document({ version: 2, sources: [declared] });
   doc.commentBefore = source.comment;
+  return doc.toString({ lineWidth: 100 });
+}
+
+function existingTableName(item: unknown): string | undefined {
+  if (!isMap(item)) {
+    return undefined;
+  }
+  const value: unknown = item.get("name");
+  return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
+}
+
+function mergeTableNodes(
+  doc: Document.Parsed,
+  existing: readonly unknown[],
+  updates: ReadonlyMap<string, ReturnType<typeof tableOf>>,
+  keep: (table: string) => boolean,
+): unknown[] {
+  const seen = new Set<string>();
+  const merged: unknown[] = [];
+  for (const item of existing) {
+    const name = existingTableName(item);
+    if (name === undefined) {
+      merged.push(item);
+      continue;
+    }
+    const key = name.toLowerCase();
+    const updated = updates.get(key);
+    if (updated !== undefined) {
+      if (!seen.has(key)) {
+        merged.push(doc.createNode(updated));
+        seen.add(key);
+      }
+      continue;
+    }
+    if (keep(name)) {
+      merged.push(item);
+    }
+  }
+  for (const [key, table] of updates) {
+    if (!seen.has(key)) {
+      merged.push(doc.createNode(table));
+    }
+  }
+  return merged;
+}
+
+function updateSourceEntry(
+  doc: Document.Parsed,
+  entry: YAMLMap,
+  updates: ReadonlyMap<string, ReturnType<typeof tableOf>>,
+  context: {
+    readonly file: string;
+    readonly source: DeclaredSource;
+    readonly keep: (table: string) => boolean;
+  },
+): void {
+  if (entry.get("schema") !== context.source.schema) {
+    entry.set("schema", context.source.schema);
+  }
+  const tablesNode: unknown = entry.get("tables", true);
+  if (tablesNode === undefined) {
+    entry.set("tables", doc.createNode([...updates.values()]));
+    return;
+  }
+  if (!isSeq(tablesNode)) {
+    throw new CommandError(
+      "invalid_input",
+      `${context.file}'s ${context.source.name} tables entry isn't a list. Fix it before declaring tables again.`,
+    );
+  }
+  tablesNode.items = mergeTableNodes(doc, tablesNode.items, updates, context.keep);
+}
+
+/**
+ * Adds or updates `selected` in `before`, or writes a fresh sources file when `before` is missing.
+ * Untouched existing tables stay as they were unless `keep(tableName)` returns false.
+ */
+export function upsertDeclaredText(
+  before: string | undefined,
+  source: DeclaredSource,
+  selected: readonly DeclaredTable[],
+  options: {
+    readonly pii: PipePii;
+    readonly keep: (table: string) => boolean;
+    readonly file: string;
+  },
+): string {
+  if (before === undefined) {
+    return declaredText(source, selected, options.pii);
+  }
+  const doc = parseDocument(before);
+  if (doc.errors.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `${options.file} doesn't parse as YAML. Fix it before declaring tables again.`,
+    );
+  }
+  const sources: unknown = doc.get("sources", true);
+  if (!isSeq(sources)) {
+    throw new CommandError(
+      "invalid_input",
+      `${options.file} has no sources list. Fix it before declaring tables again.`,
+    );
+  }
+  const updates = new Map(
+    selected.map((table) => [
+      table.name.toLowerCase(),
+      tableOf(table, source.loads, options.pii[table.name] ?? []),
+    ]),
+  );
+  const entry: unknown = sources.items.find(
+    (each) => isMap(each) && String(each.get("name")).toLowerCase() === source.name.toLowerCase(),
+  );
+  if (isMap(entry)) {
+    updateSourceEntry(doc, entry, updates, {
+      file: options.file,
+      source,
+      keep: options.keep,
+    });
+  } else {
+    sources.items.push(
+      doc.createNode({
+        name: source.name,
+        description: source.description,
+        schema: source.schema,
+        tables: [...updates.values()],
+      }),
+    );
+  }
   return doc.toString({ lineWidth: 100 });
 }
 

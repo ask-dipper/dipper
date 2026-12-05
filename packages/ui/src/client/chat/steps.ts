@@ -155,6 +155,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "source.tables": ["Read a source's tables", "Reading a source's tables"],
   "source.raw.look": ["Looked at raw tables", "Looking at raw tables"],
   "source.declare": ["Told dbt about raw tables", "Telling dbt about raw tables"],
+  "source.declared": ["Read declared raw tables", "Reading declared raw tables"],
   "source.key.form": ["Showed a key form", "Showing a key form"],
   "source.key.remove": ["Removed a source's key", "Removing a source's key"],
   "source.add": ["Turned on a source", "Turning on a source"],

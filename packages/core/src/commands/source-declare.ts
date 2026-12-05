@@ -8,9 +8,10 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import {
   declaredNameOf,
-  declaredText,
-  PipePii,
+  selectDeclaredTables,
   sourceFile,
+  upsertDeclaredText,
+  type DeclaredSource,
   type DeclaredTable,
 } from "../pipes/dbt-source.ts";
 import { changeRepoFile } from "../repo/change.ts";
@@ -96,7 +97,7 @@ async function writtenBy(
   load: string,
   dataset: string,
   checked: string | undefined,
-): Promise<{ schema: string; tables: DeclaredTable[] }> {
+): Promise<{ schema: string; tables: DeclaredTable[]; keep: (table: string) => boolean }> {
   const written = await stillWritten(context, load, checked);
   const found = (await readRawTables(context, dataset)).filter(
     ({ name }) => !isBookkeeping(name) && written(name),
@@ -117,21 +118,27 @@ async function writtenBy(
       }),
     ),
   }));
-  return { schema: first.schema, tables };
+  return { schema: first.schema, tables, keep: written };
 }
+
+const DeclarePii = Type.Record(Type.String(), Type.Array(Type.String()), {
+  description:
+    "The tables to declare or refresh now, mapped to the columns that hold personal data, such as { daily_targets: [], item_master: ['vendor_email'] }. Give an empty list where no column does; every column left out of a listed table is decided not to be personal data. Name only the tables you want to add or update — already-declared tables left out stay as they are. Ask the person: never decide for them.",
+});
 
 export const sourceDeclare = defineCommand({
   name: "source.declare",
   description:
-    "Declares the raw tables a load wrote to dbt, for developers and Dipper's support account, so a dbt model can read them: writes a dbt source in the client's dbt project, from each table's columns as the warehouse has them now and your pii decisions, and commits it as you. For a load Pipelines builds no cleaned tables of, such as Google Sheets tabs or a BigQuery connection's tables: until its tables are declared, dbt refuses a model that reads them. Returns the source's name, its file, and for each table the source() a staging model reads it with, and that staging model's name and folder. Run it again after the load gains a table or a column, such as after source.table.add and the new table's first load: it writes the file anew, so give every decision again. For a source that lists its tables in client.yaml it declares only the tables listed. It reads the columns through Cube, starts nothing in Dagster, and builds nothing.",
+    "Declares raw tables a load wrote to dbt, for developers and Dipper's support account, so a dbt model can read them: adds or refreshes the tables named in pii in the client's dbt source file, using each table's columns as the warehouse has them now and your pii decisions, and commits as you. For a load Pipelines builds no cleaned tables of, such as Google Sheets tabs or a BigQuery connection's tables: until a table is declared, dbt refuses a model that reads it. Returns the source's name, its file, and for each declared table the source() a staging model reads it with, and that staging model's name and folder. Name only the tables you are adding or refreshing now — already-declared tables left out of pii stay as they are, and tables no longer listed in client.yaml are pruned. It reads the columns through Cube, starts nothing in Dagster, and builds nothing.",
   guidance:
-    "Use after the first load of Google Sheets tabs, a BigQuery connection, or any load source.tables lists no tables for, before drafting a dbt model on it. Look at the tables with warehouse.query first, and ask the person which columns hold personal data. Then read each table with the source() this returns, in a staging model: never guess a source's name. Only a staging model reads a source(), so for each table draft stg_<source>__<table> in the folder staging/<source> with dbt.draft, check it, and publish it, before any mart, which reads the staging model with ref().",
+    "Check source.declared first to see which tables are already declared and their current pii decisions. Use after the first load of Google Sheets tabs, a BigQuery connection, or any load source.tables lists no tables for, before drafting a dbt model on the table. Look at the tables you need with warehouse.query first, and ask the person which columns hold personal data only for the table or tables being declared or refreshed — never re-ask about already-declared tables you aren't changing. Then read each table with the source() this returns, in a staging model: never guess a source's name. Only a staging model reads a source(), so for each table draft stg_<source>__<table> in the folder staging/<source> with dbt.draft, check it, and publish it, before any mart, which reads the staging model with ref().",
   input: Type.Object(
     {
       load: Type.String({
-        description: "The load whose raw tables to declare, by its name as load.list gives it.",
+        description:
+          "A load that writes to the raw dataset to declare tables from, by its name as load.list gives it (such as a per-tab load in that connection).",
       }),
-      pii: PipePii,
+      pii: DeclarePii,
     },
     { additionalProperties: false },
   ),
@@ -177,32 +184,35 @@ export const sourceDeclare = defineCommand({
     }
     await mustNeedDeclaring(context, load);
     const checked = await readClientYaml(context);
-    const { schema, tables } = await writtenBy(context, load, dataset, checked);
-    const text = declaredText(
-      {
-        name,
-        description: `The raw tables the load ${load} writes.`,
-        schema,
-        by: { subject: "load", verb: "wrote" },
-        loads: "load writes",
-        comment: ` The raw tables of the load ${load}, written by Dipper's source.declare.\n A model reads one with source('${name}', '<table>').`,
-      },
-      tables,
-      pii,
-    );
+    const { schema, tables, keep } = await writtenBy(context, load, dataset, checked);
+    const source: DeclaredSource = {
+      name,
+      description: `The raw tables in ${schema}.`,
+      schema,
+      by: { subject: "dataset", verb: "holds" },
+      loads: "load writes",
+      comment: ` The raw tables in ${schema}, written by Dipper's source.declare.\n A model reads one with source('${name}', '<table>').`,
+    };
+    const selected = selectDeclaredTables(source.by, tables, pii);
     const result = {
       source: name,
       file,
-      tables: tables.map((table) => ({
+      tables: selected.map((table) => ({
         name: table.name,
         read: readOf(name, table.name),
         staging: { model: stagingName(name, table.name), folder: `staging/${name}` },
       })),
     };
+    const [only] = selected;
+    const message =
+      selected.length === 1 && only !== undefined
+        ? `Declare ${only.name} in ${name} for dbt`
+        : `Declare ${name}'s raw tables for dbt`;
     return {
-      result: await changeRepoFile(context, file, async () => {
+      result: await changeRepoFile(context, file, async (before) => {
         unchanged(await readClientYaml(context), checked);
-        return { text, message: `Declare ${name}'s raw tables for dbt`, result };
+        const text = upsertDeclaredText(before, source, selected, { pii, keep, file });
+        return { text, message, result };
       }),
     };
   },
