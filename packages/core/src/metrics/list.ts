@@ -4,14 +4,9 @@ import { datasetMembers } from "../apps/reads.ts";
 import type { App } from "../apps/schema.ts";
 import type { Meta } from "../cube/client.ts";
 import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
-import type { ModelReach, ViewReach } from "../model/view-reach.ts";
+import { shortName, type ModelReach, type ViewReach } from "../model/view-reach.ts";
 import { phraseOf } from "./match-names.ts";
 import { DEFAULT_METRIC_ICON, type Metric } from "./result.ts";
-
-function shortName(name: string): string {
-  const dot = name.indexOf(".");
-  return dot === -1 ? name : name.slice(dot + 1);
-}
 
 function dimensionsForMeasure(
   dimensions: readonly MetaMember[],

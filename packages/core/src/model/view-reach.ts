@@ -54,6 +54,29 @@ export interface ModelReach {
   sharedDimensionCubes(facts: Iterable<string>): string[];
 }
 
+/** A member's name without its cube or view, such as count for orders.count. */
+export function shortName(member: string): string {
+  const dot = member.indexOf(".");
+  return dot === -1 ? member : member.slice(dot + 1);
+}
+
+/**
+ * The measures, by full name, that the dimension can split on a view of several facts. Undefined
+ * when it splits them all, as on any other view, so only a real limit is said.
+ */
+export function splitsOnly(
+  view: ViewReach | undefined,
+  measures: readonly string[],
+  dimension: string,
+): string[] | undefined {
+  if (view?.isMultiFact !== true || measures.length === 0) {
+    return undefined;
+  }
+  const short = shortName(dimension);
+  const compatible = measures.filter((measure) => view.canSplit(shortName(measure), short));
+  return compatible.length === measures.length ? undefined : compatible;
+}
+
 export const EMPTY_REACH: ModelReach = buildModelReach([], []);
 
 function addEdge(graph: Map<string, Set<string>>, from: string, to: string): void {

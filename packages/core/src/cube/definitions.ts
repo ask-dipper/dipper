@@ -1,5 +1,5 @@
 import Type, { type Static } from "typebox";
-import type { ModelReach, ViewReach } from "../model/view-reach.ts";
+import { splitsOnly, type ModelReach, type ViewReach } from "../model/view-reach.ts";
 import { STANDARD_GRANULARITIES } from "./schema.ts";
 import type { Meta } from "./client.ts";
 import { titleOf, wordingOf, type MetaMember } from "./wording.ts";
@@ -61,34 +61,18 @@ interface DefinitionsOptions {
   readonly reach?: ModelReach;
 }
 
-function shortName(name: string): string {
-  const dot = name.indexOf(".");
-  return dot === -1 ? name : name.slice(dot + 1);
-}
-
-function splitsOnlyFor(
-  cube: Meta["cubes"][number],
-  dimensionName: string,
-  view: ViewReach | undefined,
-): string[] | undefined {
-  if (view?.isMultiFact !== true || cube.measures.length === 0) {
-    return undefined;
-  }
-  const dimShort = shortName(dimensionName);
-  const compatible = cube.measures
-    .filter((measure) => view.canSplit(shortName(measure.name), dimShort))
-    .map(({ name }) => name);
-  return compatible.length === cube.measures.length ? undefined : compatible;
-}
-
 function dimensionDefinition(
   member: MetaMember,
   cube: Meta["cubes"][number],
   view: ViewReach | undefined,
 ): Definition {
   const definition = toDefinition(member, "dimension");
-  const splitsOnly = splitsOnlyFor(cube, member.name, view);
-  return splitsOnly === undefined ? definition : { ...definition, splitsOnly };
+  const only = splitsOnly(
+    view,
+    cube.measures.map(({ name }) => name),
+    member.name,
+  );
+  return only === undefined ? definition : { ...definition, splitsOnly: only };
 }
 
 /** Cube's measures, dimensions, and segments, with the titles and aliases people call them by. */
