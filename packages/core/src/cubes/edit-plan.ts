@@ -8,7 +8,6 @@ import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { readRelations, type Mart } from "../marts/dbt.ts";
 import { phraseOf } from "../metrics/match-names.ts";
 import { usesOf } from "../metrics/uses.ts";
 import {
@@ -20,6 +19,7 @@ import {
 } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 import { repoText } from "../repo/files.ts";
+import { martsOrNone } from "./calendar-join.ts";
 import {
   changesOf,
   diffOf,
@@ -171,18 +171,6 @@ function sqlIn(value: unknown, key = ""): string[] {
     : [];
 }
 
-/** The dbt project's marts, or none where the repo has no dbt project. A broken one still throws. */
-async function martsIn(repoDir: string): Promise<Mart[]> {
-  try {
-    return await readRelations(repoDir);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "not_found") {
-      return [];
-    }
-    throw error;
-  }
-}
-
 /** Each member the draft adds or changes whose SQL names a column dbt flags as personal, unflagged. */
 async function personalWarnings(
   context: Context,
@@ -195,7 +183,7 @@ async function personalWarnings(
   if (touched.length === 0) {
     return [];
   }
-  const mart = columnsOf(cube, await martsIn(context.repoDir));
+  const mart = columnsOf(cube, await martsOrNone(context.repoDir));
   if (mart === undefined) {
     return [
       `Dipper can't tell which columns the ${cube.name} cube has, so it didn't look for personal data in what the draft adds or changes.`,
