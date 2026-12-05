@@ -58,6 +58,7 @@ describe("the sets", () => {
 
   it("teaches the Cube view workflow in the model set", () => {
     expect(setOf("cube.view.draft")).toBe("model");
+    expect([setOf("cube.get"), setOf("cube.edit")]).toEqual(["model", "model"]);
     expect(setOf("draft.preview")).toBe("model");
     expect(setOf("draft.publish")).toBe("model");
     expect(shortRules("model")).toContain("Managing Cube views:");

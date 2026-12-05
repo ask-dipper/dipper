@@ -9,6 +9,7 @@ import {
   AlertView,
   AppCheck,
   AudiencePreviewResult,
+  CubeEditPreviewResult,
   CadenceSet,
   CheckResult,
   CleanedTables,
@@ -185,6 +186,9 @@ function dataCommands(run: Run) {
     /** The draft of who sees a cube: who sees each member now and after, and what stops showing. */
     previewCubeAccessDraft: async (cube: string): Promise<AudiencePreviewResult> =>
       run("draft.preview", { kind: "cube.access", name: cube }, AudiencePreviewResult),
+    /** The draft of a cube's file: what it changes, who sees less, and what uses it. */
+    previewCubeEditDraft: async (cube: string): Promise<CubeEditPreviewResult> =>
+      run("draft.preview", { kind: "cube.edit", name: cube }, CubeEditPreviewResult),
   };
 }
 

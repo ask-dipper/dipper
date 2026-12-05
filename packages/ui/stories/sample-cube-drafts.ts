@@ -1,7 +1,8 @@
 // Made-up drafts of Acme's Orders cube, for the Data page's stories and tests
-// (concept/interface.md#drafts-in-the-app): a new dimension, a change to a segment, and who sees it.
+// (concept/interface.md#drafts-in-the-app): a new dimension, a change to a segment, an edit of its file, and who sees it.
 import type {
   AudiencePreviewResult,
+  CubeEditPreviewResult,
   KeptDimensionDraft,
   ListedDraft,
   SegmentPreviewResult,
@@ -36,7 +37,18 @@ const CUSTOMER_REGION_DRAFT = listed("dimension", "customers.region", "Region", 
 export const CUBE_DRAFTS: Readonly<Record<string, ListedDraft[]>> = {
   dimension: [DISCOUNT_CODE_DRAFT, CUSTOMER_REGION_DRAFT],
   segment: [BIG_ORDERS_SEGMENT_DRAFT],
+  "cube.edit": [listed("cube.edit", "orders", "orders", "omar@acme.com")],
   "cube.access": [ORDERS_ACCESS_DRAFT],
+};
+
+export const ORDERS_EDIT_PREVIEW: CubeEditPreviewResult = {
+  name: "orders",
+  file: "model/cubes/orders.yml",
+  changes: ["Adds the metric net_orders.", "Moves the metric count."],
+  narrows: ["marketing stops seeing orders.discounts."],
+  uses: ["orders.count is used by the app Weekly sales."],
+  warnings: [],
+  version: 2,
 };
 
 export const DISCOUNT_CODE_KEPT: KeptDimensionDraft = {

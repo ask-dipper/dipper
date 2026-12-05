@@ -9,6 +9,7 @@ import {
   CUBE_DRAFTS,
   DISCOUNT_CODE_KEPT,
   ORDERS_ACCESS_PREVIEW,
+  ORDERS_EDIT_PREVIEW,
 } from "../../../../stories/sample-cube-drafts.ts";
 import { ACME_CUBES, sampleQuery } from "../../../../stories/sample-data.ts";
 import { DataPage } from "./data.tsx";
@@ -24,6 +25,7 @@ function acme(commands: Partial<Api> = {}): Api {
     previewSegmentDraft: async () => Promise.resolve(BIG_ORDERS_SEGMENT_PREVIEW),
     getDimensionDraft: async () => Promise.resolve(DISCOUNT_CODE_KEPT),
     previewCubeAccessDraft: async () => Promise.resolve(ORDERS_ACCESS_PREVIEW),
+    previewCubeEditDraft: async () => Promise.resolve(ORDERS_EDIT_PREVIEW),
     keptDraftSummary: async () => Promise.resolve(null),
     calendar: async () => Promise.resolve(CALENDAR),
     ...commands,
@@ -42,9 +44,10 @@ test("lists the cube's own drafts above its rows, with how many beside its title
   expect(list.getAllByRole("button").map((row) => row.textContent)).toEqual([
     "New dimensionDiscount code",
     "Changed segmentBig orders",
+    "Edit ofOrders",
     "Who sees itOrders",
   ]);
-  expect(screen.getByText("3 drafts")).toBeDefined();
+  expect(screen.getByText("4 drafts")).toBeDefined();
   expect(await screen.findByRole("table")).toBeDefined();
 });
 
@@ -132,6 +135,26 @@ test("shows who sees each field now and after, and what stops showing, then publ
     });
   });
   expect(await screen.findByText("Published who sees Orders.")).toBeDefined();
+});
+
+test("shows what an edit of the cube's file changes, then publishes the version shown", async () => {
+  const publishKeptDraft = vi.fn(async () => Promise.resolve());
+  render(<DataPage api={acme({ publishKeptDraft })} drafts={DEVELOPER} />);
+  const opened = await open(/Edit of/, "Orders");
+  expect(await opened.findByText("Moves the metric count.")).toBeDefined();
+  expect(opened.getByText("marketing stops seeing orders.discounts.")).toBeDefined();
+  expect(opened.getByText("orders.count is used by the app Weekly sales.")).toBeDefined();
+  fireEvent.click(opened.getByRole("button", { name: "Publish" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText("Publish the edit of Orders?")).toBeDefined();
+  fireEvent.click(dialog.getByRole("button", { name: "Publish" }));
+  await waitFor(() => {
+    expect(publishKeptDraft).toHaveBeenCalledWith({
+      kind: "cube.edit",
+      name: "orders",
+      version: 2,
+    });
+  });
 });
 
 test("shows a draft that changed since again instead of publishing it", async () => {

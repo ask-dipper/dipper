@@ -9,6 +9,7 @@ import {
   CUBE_DRAFTS,
   DISCOUNT_CODE_KEPT,
   ORDERS_ACCESS_PREVIEW,
+  ORDERS_EDIT_PREVIEW,
 } from "../../../../stories/sample-cube-drafts.ts";
 import { ACME_CUBES, ORDERS } from "../../../../stories/sample-data.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
@@ -34,12 +35,13 @@ export const Rows: Story = {};
 
 /** Orders' drafts as a developer sees them: a new dimension, a changed segment, and who sees it. */
 const withDrafts = {
-  drafts: ["dimension", "segment", "cube.access"] as const,
+  drafts: ["dimension", "segment", "cube.edit", "cube.access"] as const,
   api: sampleApi({
     listKeptDrafts: async (kind) => Promise.resolve(CUBE_DRAFTS[kind] ?? []),
     previewSegmentDraft: async () => Promise.resolve(BIG_ORDERS_SEGMENT_PREVIEW),
     getDimensionDraft: async () => Promise.resolve(DISCOUNT_CODE_KEPT),
     previewCubeAccessDraft: async () => Promise.resolve(ORDERS_ACCESS_PREVIEW),
+    previewCubeEditDraft: async () => Promise.resolve(ORDERS_EDIT_PREVIEW),
     keptDraftSummary: async () => Promise.resolve(null),
     calendar: async () => Promise.resolve(CALENDAR),
   }),

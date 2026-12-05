@@ -33,6 +33,13 @@ describe("activityLines", () => {
     ]);
   });
 
+  it("says a cube's file was read, and a draft of it saved", () => {
+    expect(activityLines([step("cube.get"), step("cube.edit")])).toEqual([
+      "Read a cube's file",
+      "Saved a draft of a cube's file",
+    ]);
+  });
+
   it("says that it asked once about several changes, which are made only after a yes", () => {
     expect(activityLines([step("publish_cube_drafts")])).toEqual(["Asked to make several changes"]);
     expect(workingText("publish_cube_drafts")).toBe("Asking to make several changes…");

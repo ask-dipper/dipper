@@ -18,12 +18,16 @@ import {
 } from "../../drafts/kept-draft-controls.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
 import { TileError } from "../../states/tile-states.tsx";
-import { AccessDraftView, DimensionDraftView } from "./cube-draft-previews.tsx";
+import { AccessDraftView, DimensionDraftView, EditDraftView } from "./cube-draft-previews.tsx";
 import type { CubeDraftRow } from "./cube-drafts.ts";
 
 export type CubeDraftApi = Pick<
   Api,
-  "previewSegmentDraft" | "getDimensionDraft" | "previewCubeAccessDraft" | "calendar"
+  | "previewSegmentDraft"
+  | "getDimensionDraft"
+  | "previewCubeAccessDraft"
+  | "previewCubeEditDraft"
+  | "calendar"
 > &
   KeptDraftActionsApi;
 
@@ -55,9 +59,19 @@ async function readShown(
     const kept = await api.getDimensionDraft(name);
     return { version: kept.version, body: <DimensionDraftView kept={kept} /> };
   }
+  if (kind === "cube.edit") {
+    const preview = await api.previewCubeEditDraft(name);
+    return { version: preview.version, body: <EditDraftView preview={preview} /> };
+  }
   const preview = await api.previewCubeAccessDraft(name);
   return { version: preview.version, body: <AccessDraftView preview={preview} /> };
 }
+
+/** How a draft of the whole cube is named where one of a member goes by the member's title. */
+const TITLED: Partial<Record<CubeDraftKind, (title: string) => string>> = {
+  "cube.access": (title) => `who sees ${title}`,
+  "cube.edit": (title) => `the edit of ${title}`,
+};
 
 export function CubeDraftPanel(props: PanelProps): ReactNode {
   const { row, api, notify, onClose } = props;
@@ -65,7 +79,7 @@ export function CubeDraftPanel(props: PanelProps): ReactNode {
   const { name } = row.draft;
   const shown = useLoad(useCallback(async () => readShown(api, { kind, name }), [api, kind, name]));
   const loaded = shown.state === "loaded" ? shown.value : undefined;
-  const title = row.kind === "cube.access" ? `who sees ${row.title}` : row.title;
+  const title = TITLED[row.kind]?.(row.title) ?? row.title;
   return (
     <section
       aria-label={`Draft: ${row.title}`}

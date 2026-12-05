@@ -1,7 +1,11 @@
 // What a cube's draft shows once opened on the Data page (concept/interface.md#drafts-in-the-app),
 // beside a segment's card from the chat: a dimension shows what it reads and who sees it, and who
 // sees the cube shows who sees each metric and dimension now and after, and what stops showing.
-import type { AudiencePreviewResult, KeptDimensionDraft } from "@dipper/core/browser";
+import type {
+  AudiencePreviewResult,
+  CubeEditPreviewResult,
+  KeptDimensionDraft,
+} from "@dipper/core/browser";
 import type { ReactNode } from "react";
 
 /** Groups as people read them: everyone as Everyone, and none as Nobody. */
@@ -103,6 +107,24 @@ export function AccessDraftView({ preview }: { preview: AudiencePreviewResult })
           Stops showing for {groupsText(loses)}: {uses.join(", ")}.
         </p>
       )}
+    </div>
+  );
+}
+
+/** An edit of a cube's file: what it changes, each group that sees less, and what uses it. */
+export function EditDraftView({ preview }: { preview: CubeEditPreviewResult }): ReactNode {
+  const { warnings, changes, narrows, uses } = preview;
+  return (
+    <div className="flex flex-col gap-4 text-[13px] text-pretty text-fg-2">
+      {warnings.map((warning) => (
+        <p key={warning}>{warning}</p>
+      ))}
+      <ul className="flex flex-col gap-1 text-foreground">
+        {[...changes, ...narrows].map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {uses.length === 0 ? null : <p>{uses.join(" ")}</p>}
     </div>
   );
 }

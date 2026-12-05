@@ -69,6 +69,23 @@ it("refuses the same join listed twice", async () => {
   expect(questionsIn(t.events)).toHaveLength(0);
 });
 
+it("refuses an edit of a cube's file, which is asked about on its own", async () => {
+  const edit = { kind: "cube.edit", name: "orders", version: 1 };
+  const t = await openChat(cube, DEV, [
+    calls(
+      "publish_cube_drafts",
+      { drafts: [edit, { kind: "cube.join", cube: "orders", to: "coverage" }] },
+      "edit",
+    ),
+  ]);
+  await t.agent.send(DEV, t.id, { text: "Publish the edit and the join." });
+  await t.agent.idle(DEV, t.id);
+  expect(t.events).toContainEqual(
+    expect.objectContaining({ type: "tool_end", callId: "edit", ok: false }),
+  );
+  expect(questionsIn(t.events)).toHaveLength(0);
+});
+
 it("does not ask about a dbt model with no draft", async () => {
   const t = await openChat(cube, DEV, [
     calls(

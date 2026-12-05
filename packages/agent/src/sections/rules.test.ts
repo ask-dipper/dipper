@@ -31,3 +31,12 @@ describe("the rules for asking the person", () => {
     expect(text).not.toContain("publish a draft only when the person says to");
   });
 });
+
+describe("the rules for a cube's file", () => {
+  it("send several changes to one cube, its order, and chained metrics to cube.edit", () => {
+    const text = rules();
+    expect(text).toContain("use cube.edit and not one draft per member");
+    expect(text).toContain("read the cube's file with cube.get");
+    expect(text).toContain("run draft.preview with kind cube.edit");
+  });
+});
