@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { findCube, readModel } from "../model/model.ts";
 import { runInCube, writeChecked } from "../model/publish.ts";
-import { refuseUsedJoin } from "../metrics/uses-across.ts";
+import { refuseUsedJoin } from "../model/uses.ts";
 import { dropJoin } from "../model/write.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
 import { checkJoinTypes } from "./join-types.ts";
