@@ -2,18 +2,19 @@
 import type { ConversationDetail, ConversationSummary } from "@dipper/agent/browser";
 import type { Rating, RoutineGrant, RoutineView } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 import { ApiError } from "../api.ts";
 import type { ChatApi, Watcher } from "./chat-api.ts";
 import { AnswerToolsProvider, PLAIN_LOOK } from "./answer-tools.ts";
+import { createChatSession } from "./chat-session.ts";
 import { FeedbackProvider } from "./feedback-tools.ts";
 import { ChatPanel } from "./panel.tsx";
 import type { ChatView } from "./state.ts";
 import { EMPTY_VIEW } from "./state.ts";
 import type { ChatController } from "./use-chat.ts";
-import { useRoutines } from "./use-routines.ts";
 
 const NOW = new Date("2026-12-06T15:00:00.000Z");
 
@@ -76,7 +77,13 @@ function PanelWithRoutines({
   readonly onRemove?: (id: string) => Promise<void>;
   readonly onSelect?: (id: string) => void;
 }) {
-  const routines = useRoutines(api, current, vi.fn());
+  const session = useMemo(() => {
+    const created = createChatSession({ api });
+    created.select(current);
+    return created;
+  }, [api, current]);
+  useLayoutEffect(() => session.connect(), [session]);
+  const { routines } = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const noop = (): void => undefined;
   const chat: ChatController = {
     conversations,

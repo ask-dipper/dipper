@@ -1,10 +1,44 @@
+import type { Answer, ConversationSummary, ThinkingLevel } from "@dipper/agent/browser";
+import type { RoutineView } from "@dipper/core/browser";
 import type { ListFailure } from "../page-chat.ts";
 import type { Message } from "./chat-api.ts";
 import type { ChatView } from "./state.ts";
-import type { FastControl } from "./use-fast.ts";
-import type { RoutineController } from "./use-routines.ts";
-import type { ThinkingControl } from "./use-thinking.ts";
-import type { Answer, ConversationSummary } from "@dipper/agent/browser";
+
+export interface FastControl {
+  readonly on: boolean;
+  readonly disabled: boolean;
+  readonly toggle: () => void;
+}
+
+export interface ThinkingControl {
+  readonly level: ThinkingLevel;
+  readonly levels: readonly ThinkingLevel[];
+  readonly disabled: boolean;
+  readonly select: (level: ThinkingLevel) => void;
+}
+
+export interface RoutineBusy {
+  readonly id: string;
+  readonly action: "pause" | "resume" | "run" | "remove" | "revoke";
+  readonly grantId?: string | undefined;
+}
+
+export interface RoutineController {
+  /** Active and paused recurring routines keyed by their dedicated conversation ID. */
+  readonly byConversation: ReadonlyMap<string, RoutineView>;
+  /** The recurring routine owning the open conversation, if any. */
+  readonly current: RoutineView | undefined;
+  /** Active one-off follow-up routines targeting the open conversation, soonest first. */
+  readonly pendingFollowUps: readonly RoutineView[];
+  readonly busy: RoutineBusy | undefined;
+  readonly error: string | undefined;
+  readonly refresh: () => void;
+  readonly pause: (id: string) => void;
+  readonly resume: (id: string) => void;
+  readonly runNow: (id: string) => void;
+  readonly remove: (id: string) => void;
+  readonly revokeGrant: (id: string, grantId: string) => void;
+}
 
 type Send = (message: Message) => void;
 

@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU } from "../components/more-menu.tsx";
-import type { ThinkingControl } from "./use-thinking.ts";
+import type { ThinkingControl } from "./chat-controller.ts";
 import type { ThinkingLevel } from "@dipper/agent/browser";
 
 const LABELS: Readonly<Record<ThinkingLevel, string>> = {

@@ -49,7 +49,7 @@ import { useAttachments } from "./use-attachments.ts";
 import type { Shrink } from "./shrink-image.ts";
 import { ThinkingPicker } from "./thinking-picker.tsx";
 import { useMenu, type Key } from "./use-menu.ts";
-import type { ThinkingControl } from "./use-thinking.ts";
+import type { ThinkingControl } from "./chat-controller.ts";
 
 interface AskBoxProps {
   readonly placeholder: string;

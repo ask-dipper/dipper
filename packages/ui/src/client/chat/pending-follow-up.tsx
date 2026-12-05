@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import { formatNextRun } from "./routine-time.ts";
-import type { RoutineBusy } from "./use-routines.ts";
+import type { RoutineBusy } from "./chat-controller.ts";
 
 interface PendingFollowUpProps {
   readonly followUps: readonly RoutineView[];

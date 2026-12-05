@@ -1,0 +1,359 @@
+import type { RoutineGrant, RoutineView } from "@dipper/core/browser";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { DETAIL, fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
+import { ApiError } from "../api.ts";
+import type { ChatApi, Watcher } from "./chat-api.ts";
+import { createChatSession } from "./chat-session.ts";
+
+const OTHER = { ...DETAIL, id: "c2" };
+const LEVELS = ["off", "low", "medium", "high"] as const;
+
+const GRANT: RoutineGrant = {
+  id: "g-1",
+  command: "app.publish",
+  target: "weekly-sales",
+  label: "Publish app weekly-sales",
+  grantedAt: "2026-11-28T14:00:00.000Z",
+};
+
+function routine(overrides: Partial<RoutineView> = {}): RoutineView {
+  return {
+    id: "r-1",
+    owner: "sam@acme.com",
+    name: "Monday sales briefing",
+    kind: "recurring",
+    schedule: "0 9 * * 1",
+    runAt: null,
+    delivery: "always",
+    state: "active",
+    pausedReason: null,
+    createdAt: "2026-11-15T14:00:00.000Z",
+    updatedAt: "2026-12-05T14:00:00.000Z",
+    lastRun: null,
+    spendUsd: 0.12,
+    scheduleInWords: "Mondays at 9:00 AM",
+    nextRunAt: "2026-12-07T14:00:00.000Z",
+    prompt: "Summarize weekly net revenue.",
+    skill: null,
+    skillInputs: {},
+    conversation: DETAIL.id,
+    grants: [GRANT],
+    ...overrides,
+  };
+}
+
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 6; i += 1) {
+    await Promise.resolve();
+  }
+};
+
+describe("ChatSession (plain Node)", () => {
+  it("deduplicates concurrent first sends and deletes an orphaned conversation on dispose", async () => {
+    const pending = Promise.withResolvers<typeof DETAIL>();
+    const create = vi.fn<ChatApi["create"]>().mockReturnValue(pending.promise);
+    const remove = vi.fn<ChatApi["remove"]>().mockResolvedValue(undefined);
+    const session = createChatSession({ api: fakeChatApi({ create, remove }) });
+
+    session.send({ text: "First" });
+    session.send({ text: "Second" });
+    expect(create).toHaveBeenCalledOnce();
+    expect(session.getSnapshot().view.starting).toBe(true);
+
+    session.dispose();
+    pending.resolve(DETAIL);
+    await flush();
+    expect(remove).toHaveBeenCalledExactlyOnceWith(DETAIL.id);
+  });
+
+  it("clears the first-send timeout once the stream opens and reuses requestId on retry", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const send = vi
+      .fn<ChatApi["send"]>()
+      .mockRejectedValueOnce(new ApiError("Network down"))
+      .mockResolvedValueOnce(undefined);
+    const session = createChatSession({ api: fakeChatApi({ send, watch }) });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    session.send({ text: "First" });
+    await flush();
+    expect(vi.getTimerCount()).toBe(1);
+
+    watch.mock.lastCall?.[1].onOpen();
+    await flush();
+    expect(send).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(session.getSnapshot().view.problem).toBe("Network down");
+
+    const firstRequestId = send.mock.calls[0]?.[1].requestId;
+    session.getSnapshot().retry?.();
+    await flush();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]?.[1].requestId).toBe(firstRequestId);
+  });
+
+  it("does not settle an old conversation's questions in a newly selected chat", async () => {
+    const pending = Promise.withResolvers<undefined>();
+    const answer = vi.fn<ChatApi["answer"]>().mockReturnValue(pending.promise);
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const session = createChatSession({ api: fakeChatApi({ answer, watch }) });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    session.select(DETAIL.id);
+    watch.mock.lastCall?.[1].onEvent({
+      type: "questions",
+      id: "q1",
+      kind: "ask",
+      questions: [{ header: "Time", question: "Which period?", options: [] }],
+    });
+
+    const settled = session.answer("q1", [{ question: 0 }]);
+    expect(answer).toHaveBeenCalledOnce();
+
+    session.select(OTHER.id);
+    pending.resolve(undefined);
+    await settled;
+    expect(session.getSnapshot().view.settled).toEqual([]);
+  });
+
+  it("keeps the newest history and shows a problem when the stream permanently drops", async () => {
+    const first = Promise.withResolvers<typeof DETAIL>();
+    const older = { ...DETAIL, history: [{ type: "person" as const, text: "Old" }] };
+    const newer = { ...DETAIL, history: [{ type: "person" as const, text: "New" }] };
+    const get = vi.fn<ChatApi["get"]>().mockReturnValueOnce(first.promise).mockResolvedValue(newer);
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const session = createChatSession({ api: fakeChatApi({ get, watch }) });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    session.select(DETAIL.id);
+    const events: Watcher | undefined = watch.mock.lastCall?.[1];
+    events?.onOpen();
+    events?.onDrop(true);
+    await flush();
+
+    first.resolve(older);
+    await flush();
+    expect(session.getSnapshot().view.history).toEqual(newer.history);
+    expect(session.getSnapshot().view.problem).toMatch(/connection.*closed/i);
+  });
+
+  it("keeps action references stable while streaming deltas and stops the active conversation", () => {
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const abort = vi.fn<ChatApi["abort"]>().mockResolvedValue(undefined);
+    const session = createChatSession({ api: fakeChatApi({ watch, abort }) });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    session.select(DETAIL.id);
+    const events = watch.mock.lastCall?.[1];
+    events?.onEvent({ type: "run_start" });
+    const { send, answer, stop, withdraw, select, startNew, remove, readAgain } = session;
+
+    for (const delta of ["Hello", " there"]) {
+      events?.onEvent({ type: "text", delta });
+      expect(session.send).toBe(send);
+      expect(session.answer).toBe(answer);
+      expect(session.stop).toBe(stop);
+      expect(session.withdraw).toBe(withdraw);
+      expect(session.select).toBe(select);
+      expect(session.startNew).toBe(startNew);
+      expect(session.remove).toBe(remove);
+      expect(session.readAgain).toBe(readAgain);
+    }
+    expect(session.getSnapshot().view.live).toContainEqual({ kind: "text", text: "Hello there" });
+
+    session.select(OTHER.id);
+    session.stop();
+    expect(abort).toHaveBeenCalledExactlyOnceWith(OTHER.id);
+  });
+
+  it("saves a Fast toggle once and retries after a failed save", async () => {
+    const pending = Promise.withResolvers<undefined>();
+    const setFast = vi
+      .fn<ChatApi["setFast"]>()
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(undefined);
+    const get = vi
+      .fn<ChatApi["get"]>()
+      .mockResolvedValueOnce({ ...DETAIL, fast: false })
+      .mockResolvedValue({ ...DETAIL, fast: true });
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const session = createChatSession({ api: fakeChatApi({ get, setFast, watch }) });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    session.select(DETAIL.id);
+    watch.mock.lastCall?.[1].onOpen();
+    await flush();
+
+    session.getSnapshot().fast?.toggle();
+    session.getSnapshot().fast?.toggle();
+    expect(setFast).toHaveBeenCalledExactlyOnceWith(DETAIL.id, true);
+    expect(session.getSnapshot().fast?.disabled).toBe(true);
+
+    pending.reject(new ApiError("Offline"));
+    await flush();
+    expect(session.getSnapshot().fast?.disabled).toBe(false);
+    expect(session.getSnapshot().view.problem).toBe("Couldn't change Fast mode. Offline");
+
+    session.getSnapshot().fast?.toggle();
+    await flush();
+    expect(setFast).toHaveBeenCalledTimes(2);
+    expect(session.getSnapshot().fast?.on).toBe(true);
+  });
+
+  it("loads Thinking defaults, saves changes, drops stale reads, and surfaces failures", async () => {
+    const staleRead = Promise.withResolvers<typeof DETAIL>();
+    const get = vi
+      .fn<ChatApi["get"]>()
+      .mockResolvedValueOnce({ ...DETAIL, thinking: "high", thinkingLevels: [...LEVELS] })
+      .mockReturnValueOnce(staleRead.promise)
+      .mockResolvedValueOnce({ ...DETAIL, thinking: "low", thinkingLevels: [...LEVELS] });
+    const setThinking = vi
+      .fn<ChatApi["setThinking"]>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new ApiError("Offline", { code: "upstream" }));
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const session = createChatSession({
+      api: fakeChatApi({
+        thinking: async () => Promise.resolve({ default: "high", levels: [...LEVELS] }),
+        get,
+        setThinking,
+        watch,
+      }),
+    });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    await flush();
+    expect(session.getSnapshot().thinking?.level).toBe("high");
+    session.getSnapshot().thinking?.select("medium");
+    expect(session.getSnapshot().thinking?.level).toBe("medium");
+
+    session.select(DETAIL.id);
+    watch.mock.lastCall?.[1].onOpen();
+    await flush();
+    expect(session.getSnapshot().view.thinking).toBe("high");
+
+    // End-of-run read starts before switching thinking level to low.
+    watch.mock.lastCall?.[1].onEvent({ type: "run_end" });
+    session.getSnapshot().thinking?.select("low");
+    await flush();
+    expect(session.getSnapshot().view.thinking).toBe("low");
+
+    staleRead.resolve({ ...DETAIL, thinking: "high", thinkingLevels: [...LEVELS] });
+    await flush();
+    expect(session.getSnapshot().view.thinking).toBe("low");
+
+    session.getSnapshot().thinking?.select("off");
+    await flush();
+    expect(session.getSnapshot().view.problem).toBe("Couldn't change thinking level. Offline");
+  });
+
+  it("refreshes conversations and switches selection on open_conversation", () => {
+    const refreshConversations = vi.fn();
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const session = createChatSession({
+      api: fakeChatApi({ watch }),
+      refreshConversations,
+    });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    session.select(DETAIL.id);
+    watch.mock.lastCall?.[1].onEvent({ type: "open_conversation", conversation: OTHER.id });
+    expect(refreshConversations).toHaveBeenCalledOnce();
+    expect(session.getSnapshot().current).toBe(OTHER.id);
+  });
+
+  it("loads routines, runs mutations, refreshes conversation on runNow, and follows change signals", async () => {
+    const active = routine();
+    const paused = routine({ state: "paused", nextRunAt: null });
+    const withoutGrant = routine({ state: "paused", nextRunAt: null, grants: [] });
+    const listRoutines = vi.fn<ChatApi["listRoutines"]>().mockResolvedValue([active]);
+    const pauseRoutine = vi.fn<ChatApi["pauseRoutine"]>().mockResolvedValue(paused);
+    const resumeRoutine = vi.fn<ChatApi["resumeRoutine"]>().mockResolvedValue(active);
+    const runRoutine = vi
+      .fn<ChatApi["runRoutine"]>()
+      .mockResolvedValue({ id: active.id, conversation: DETAIL.id, status: "started" });
+    const revokeRoutineGrant = vi
+      .fn<ChatApi["revokeRoutineGrant"]>()
+      .mockResolvedValue(withoutGrant);
+    const removeRoutine = vi.fn<ChatApi["removeRoutine"]>().mockResolvedValue(undefined);
+    const get = vi.fn<ChatApi["get"]>().mockResolvedValue(DETAIL);
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const refreshConversations = vi.fn();
+    let triggerRoutinesChanged: (() => void) | undefined;
+
+    const session = createChatSession({
+      api: fakeChatApi({
+        listRoutines,
+        pauseRoutine,
+        resumeRoutine,
+        runRoutine,
+        revokeRoutineGrant,
+        removeRoutine,
+        get,
+        watch,
+      }),
+      refreshConversations,
+      host: {
+        subscribeRoutinesChanged: (listener) => {
+          triggerRoutinesChanged = listener;
+          return () => {
+            triggerRoutinesChanged = undefined;
+          };
+        },
+      },
+    });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    session.select(DETAIL.id);
+    await flush();
+    expect(session.getSnapshot().routines.current?.id).toBe(active.id);
+
+    session.getSnapshot().routines.runNow(active.id);
+    await flush();
+    expect(runRoutine).toHaveBeenCalledExactlyOnceWith(active.id);
+    expect(get).toHaveBeenCalledWith(DETAIL.id);
+    expect(refreshConversations).toHaveBeenCalledOnce();
+
+    session.getSnapshot().routines.pause(active.id);
+    await flush();
+    expect(session.getSnapshot().routines.current?.state).toBe("paused");
+
+    session.getSnapshot().routines.revokeGrant(active.id, GRANT.id);
+    await flush();
+    expect(session.getSnapshot().routines.current?.grants).toEqual([]);
+
+    session.getSnapshot().routines.resume(active.id);
+    await flush();
+    expect(session.getSnapshot().routines.current?.state).toBe("active");
+
+    const beforeSignal = listRoutines.mock.calls.length;
+    triggerRoutinesChanged?.();
+    await flush();
+    expect(listRoutines.mock.calls.length).toBeGreaterThan(beforeSignal);
+
+    session.getSnapshot().routines.remove(active.id);
+    await flush();
+    expect(removeRoutine).toHaveBeenCalledExactlyOnceWith(active.id);
+    expect(session.getSnapshot().routines.current).toBeUndefined();
+  });
+});
