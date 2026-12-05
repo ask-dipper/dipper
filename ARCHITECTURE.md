@@ -333,9 +333,11 @@ In this order, each step is short and builds on the one before:
    maps the inside of core.
 2. One small command group, such as `packages/core/src/commands/loads.ts`, with its test.
 3. `packages/cli/src/cli.ts`: the thinnest way in, start to finish.
-4. `packages/ui/src/server/commands.ts`, then `chat.ts`: the same door from the browser.
+4. `packages/ui/src/server/commands.ts`, then `chat.ts`: the same door from the browser. [packages/ui/ARCHITECTURE.md](packages/ui/ARCHITECTURE.md)
+   maps the web app.
 5. `packages/agent/src/extension.ts`, `tools/commands.ts`, and `hooks/writes.ts`: how chat becomes
-   command calls, and where it asks first.
+   command calls, and where it asks first. [packages/agent/ARCHITECTURE.md](packages/agent/ARCHITECTURE.md)
+   maps the agent.
 6. `packages/core/src/commands/draft.ts` and `drafts/`: the draft and publish path.
 7. `fixtures/client`: what a client repo holds, as a complete made-up example.
 
