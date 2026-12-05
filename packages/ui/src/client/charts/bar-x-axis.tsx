@@ -5,10 +5,9 @@ import { memo, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { BAND_LABEL_GAP, bandLabelStep } from "./band-slots.ts";
-import { distinctKeys } from "./bar-chart-helpers.ts";
 import { useChart, useChartStable, usePortalContainer } from "./chart-context.tsx";
 import { labelWidth, useFontRevision } from "./label-measure.ts";
-import type { CategoryX } from "./x-model.ts";
+import { distinctKeys, type CategoryX } from "./x-model.ts";
 
 export interface BarXAxisProps {
   /** Width of the date ticker box for fade calculation. Default: 50 */

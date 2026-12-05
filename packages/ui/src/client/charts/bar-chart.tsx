@@ -19,14 +19,9 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { DEFAULT_ANIMATION_EASING } from "./animation.ts";
 import { BAR_GAP } from "./band-slots.ts";
 import { BarActions, moveBarFocus } from "./bar-actions.ts";
-import {
-  buildStackOffsets,
-  computeBarTooltip,
-  computeBarValueScales,
-  extractBarConfigs,
-  resolveDateFormat,
-} from "./bar-chart-helpers.ts";
-import { partitionChartChildren } from "./chart-child-passthrough.ts";
+import { buildStackOffsets, computeBarValueScales } from "./bar-value-scales.ts";
+import { resolveDateFormat } from "./chart-formatters.ts";
+import { forEachChartChild, partitionChartChildren } from "./chart-child-passthrough.ts";
 import {
   ChartProvider,
   type LineConfig,
@@ -40,7 +35,7 @@ import { FixedDomains } from "./fixed-domains.tsx";
 import { extractReferenceAreaConfigs } from "./reference-area-config.ts";
 import { useChartPhaseOrchestrator } from "./use-chart-phase-orchestrator.ts";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
-import { getPrimaryYScale } from "./y-axis-scales.ts";
+import { getPrimaryYScale, normalizeYAxisId } from "./y-axis-scales.ts";
 import { categoryX } from "./x-model.ts";
 
 type BarOrientation = "vertical" | "horizontal";
@@ -161,6 +156,35 @@ function useBarValueScales(options: {
   };
 }
 
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+function extractBarConfigs(children: ReactNode): LineConfig[] {
+  const configs: LineConfig[] = [];
+  forEachChartChild(children, (child) => {
+    if (typeof child.props !== "object" || child.props === null) {
+      return;
+    }
+    const props: Record<string, unknown> = Object.fromEntries(Object.entries(child.props));
+    const dataKey = nonEmptyString(props["dataKey"]);
+    if (dataKey === undefined) {
+      return;
+    }
+    const axis = props["yAxisId"];
+    configs.push({
+      dataKey,
+      stroke:
+        nonEmptyString(props["stroke"]) ??
+        nonEmptyString(props["fill"]) ??
+        "var(--chart-line-primary)",
+      strokeWidth: 0,
+      yAxisId: typeof axis === "string" || typeof axis === "number" ? axis : undefined,
+    });
+  });
+  return configs;
+}
+
 function useBarScales(
   props: BarChartProps,
   innerWidth: number,
@@ -196,38 +220,90 @@ function barSvgProps(hasActions: boolean) {
   };
 }
 
+function computeBarTooltipPositions(
+  d: Record<string, unknown>,
+  clampedIndex: number,
+  barPos: number,
+  scales: ReturnType<typeof useBarScales>,
+): { readonly xPositions: Record<string, number>; readonly yPositions: Record<string, number> } {
+  const { lines, x, isHorizontal, stackOffsets, yScales, valueScale, primaryYScale } = scales;
+  const stacked = stackOffsets !== undefined;
+  const fallbackScale = isHorizontal ? valueScale : primaryYScale;
+  const bandWidth = x.scale.bandwidth();
+  const yPositions: Record<string, number> = {};
+  const xPositions: Record<string, number> = {};
+  const seriesCount = lines.length;
+  const groupGap = seriesCount > 1 ? 4 : 0;
+  const itemSize =
+    seriesCount > 0 ? (bandWidth - groupGap * (seriesCount - 1)) / seriesCount : bandWidth;
+  const offsets = stackOffsets?.get(clampedIndex);
+
+  lines.forEach((line, idx) => {
+    const value = d[line.dataKey];
+    if (typeof value !== "number") {
+      return;
+    }
+    const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? fallbackScale;
+    const scaled = axisScale(stacked ? (offsets?.get(line.dataKey) ?? 0) + value : value);
+    const slotCenter = barPos + idx * (itemSize + groupGap) + itemSize / 2;
+    if (isHorizontal) {
+      xPositions[line.dataKey] = scaled;
+      yPositions[line.dataKey] = stacked ? barPos + bandWidth / 2 : slotCenter;
+    } else {
+      yPositions[line.dataKey] = scaled;
+      if (!stacked) {
+        xPositions[line.dataKey] = slotCenter;
+      }
+    }
+  });
+  return { xPositions, yPositions };
+}
+
+function computeBarTooltip(
+  pos: number,
+  columnWidth: number,
+  data: readonly Record<string, unknown>[],
+  scales: ReturnType<typeof useBarScales>,
+): TooltipData | null {
+  const { x, isHorizontal } = scales;
+  const clampedIndex = Math.max(0, Math.min(data.length - 1, Math.floor(pos / columnWidth)));
+  const d = data[clampedIndex];
+  if (d === undefined) {
+    return null;
+  }
+  const barPos = x.scale(x.key(d)) ?? 0;
+  const { xPositions, yPositions } = computeBarTooltipPositions(d, clampedIndex, barPos, scales);
+  const tooltipX = isHorizontal ? Math.max(...Object.values(xPositions), 0) : x.at(d);
+  return {
+    point: d,
+    index: clampedIndex,
+    x: tooltipX,
+    yPositions,
+    xPositions: Object.keys(xPositions).length > 0 ? xPositions : undefined,
+  };
+}
+
 function useBarHoverHandler(options: {
   readonly scales: ReturnType<typeof useBarScales>;
   readonly data: readonly Record<string, unknown>[];
   readonly columnWidth: number;
   readonly margin: Margin;
-  readonly stacked: boolean;
   readonly scheduleTooltip: (data: TooltipData) => void;
 }) {
-  const { scales, data, columnWidth, margin, stacked, scheduleTooltip } = options;
+  const { scales, data, columnWidth, margin, scheduleTooltip } = options;
   return useCallback(
     (event: MouseEvent<SVGGElement>) => {
       const point = localPoint(event);
       if (point === null) {
         return;
       }
-      const next = computeBarTooltip({
-        pos: scales.isHorizontal ? point.y - margin.top : point.x - margin.left,
-        columnWidth,
-        data,
-        lines: scales.lines,
-        x: scales.x,
-        isHorizontal: scales.isHorizontal,
-        stacked,
-        stackOffsets: scales.stackOffsets,
-        yScales: scales.yScales,
-        fallbackScale: scales.isHorizontal ? scales.valueScale : scales.primaryYScale,
-      });
+      const pos = scales.isHorizontal ? point.y - margin.top : point.x - margin.left;
+      const next = computeBarTooltip(pos, columnWidth, data, scales);
       if (next !== null) {
         scheduleTooltip(next);
       }
     },
-    [columnWidth, data, margin.left, margin.top, scales, scheduleTooltip, stacked],
+    [columnWidth, data, margin.left, margin.top, scales, scheduleTooltip],
   );
 }
 
@@ -301,7 +377,7 @@ function barPlotGroupProps(
 
 const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
   const { props, width, height, margin } = core;
-  const { data, animationDuration = 1100, stacked = false, children } = props;
+  const { data, animationDuration = 1100, children } = props;
   const fixed = useContext(FixedDomains);
   const actions = useContext(BarActions);
   const { tooltipData, setTooltipData, scheduleTooltip, clearTooltip } =
@@ -325,7 +401,6 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
     data,
     columnWidth,
     margin,
-    stacked,
     scheduleTooltip,
   });
   const referenceAreas = useMemo(() => extractReferenceAreaConfigs(children), [children]);
