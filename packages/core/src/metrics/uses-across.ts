@@ -58,7 +58,7 @@ async function inStores(context: Context, both: RegExp): Promise<string[]> {
 }
 
 /** The cubes that reach the cube through joins, or that the cube reaches, itself among them. */
-export function reach(model: readonly Located[], from: string, way: "to" | "from"): string[] {
+function reach(model: readonly Located[], from: string, way: "to" | "from"): string[] {
   const seen = new Set([from]);
   for (const name of seen) {
     for (const { cube } of model) {
@@ -93,7 +93,7 @@ export async function refuseUsedJoin(
 }
 
 /** Everything that reads a member of a cube on each side at once, in words a person can act on. */
-export async function usesOfBoth(
+async function usesOfBoth(
   context: Context,
   model: readonly Located[],
   sides: { readonly left: readonly string[]; readonly right: readonly string[] },
