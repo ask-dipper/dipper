@@ -6,9 +6,9 @@ import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
-import { findCube, readModel, type Located } from "../model/model.ts";
+import { findCube, readModel } from "../model/model.ts";
 import { runInCube, writeChecked } from "../model/publish.ts";
-import { usesOfBoth } from "../metrics/uses-across.ts";
+import { refuseUsedJoin } from "../metrics/uses-across.ts";
 import { dropJoin } from "../model/write.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
 import { checkJoinTypes } from "./join-types.ts";
@@ -106,23 +106,6 @@ export async function addJoinTo(context: Context, ask: JoinAsk): Promise<Joined>
   });
 }
 
-/** The cubes that reach the cube through joins, or that the cube reaches, itself among them. */
-export function reach(model: readonly Located[], from: string, way: "to" | "from"): string[] {
-  const seen = new Set([from]);
-  for (const name of seen) {
-    for (const { cube } of model) {
-      const joins = (cube.joins ?? []).map((join) => join.name);
-      if (way === "from" && cube.name === name) {
-        joins.forEach((joined) => seen.add(joined));
-      }
-      if (way === "to" && joins.includes(name)) {
-        seen.add(cube.name);
-      }
-    }
-  }
-  return [...seen];
-}
-
 /** A removal of a join worked out and not yet made. */
 interface Unjoined {
   readonly file: string;
@@ -139,16 +122,7 @@ async function planUnjoin(context: Context, name: string, to: string): Promise<U
   if (model.some(({ cube }) => cube.name === to && isCalendar(cube))) {
     throw new CommandError("conflict", calendarJoinIsDippers(name));
   }
-  const uses = await usesOfBoth(context, model, {
-    left: reach(model, name, "to"),
-    right: reach(model, to, "from"),
-  });
-  if (uses.length > 0) {
-    throw new CommandError(
-      "conflict",
-      `The join from ${name} to ${to} is used by ${uses.join(", ")}, which read both sides of it together. A join can be removed only while nothing does, so nothing that reads it breaks. Take it out of those first.`,
-    );
-  }
+  await refuseUsedJoin(context, model, name, to);
   const [measure] = home.cube.measures ?? [];
   return {
     file: home.file,

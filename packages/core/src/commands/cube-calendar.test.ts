@@ -179,6 +179,38 @@ describe("cube.change with a date", () => {
     await expect(calendarIn(repoDir)).resolves.toBe(CALENDAR_TEXT);
   });
 
+  it("lets an app's calendar join change dates but not disappear", async () => {
+    const { repoDir, who } = await dated();
+    const app = join(repoDir, "apps", "sales", "app.yaml");
+    await writeFile(
+      app,
+      (await readFile(app, "utf8")).replace(
+        "  totals:",
+        "  weekdays: { measures: [orders.count], dimensions: [calendar.day_of_week] }\n  totals:",
+      ),
+    );
+    const before = (await ordersIn(repoDir)).replace(
+      "    dimensions:",
+      "    dimensions:\n      - { name: shipped_at, sql: shipped_at, type: time }",
+    );
+    await writeFile(join(repoDir, "model", "cubes", "orders.yml"), before);
+    await commitAll(repoDir, "Count orders by weekday and add a shipping date");
+    cubeRuns();
+    const removal = await runCommand("cube.change", { cube: "orders", date: null }, who);
+    expect(removal).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(!removal.ok && removal.error.message).toContain("the app sales");
+    await expect(ordersIn(repoDir)).resolves.toBe(before);
+    fake.members
+      .get("everyone")
+      ?.push({ name: "orders.shipped_at", kind: "dimension", type: "time" });
+    await expect(
+      runCommand("cube.change", { cube: "orders", date: "shipped_at" }, who),
+    ).resolves.toMatchObject({ ok: true });
+    await expect(ordersIn(repoDir)).resolves.toContain(
+      JOIN_SQL.replace("ordered_at", "shipped_at"),
+    );
+  });
+
   it("keeps the date and the join while a view reads the cube through the calendar", async () => {
     const { repoDir, who } = await dated();
     await mkdir(join(repoDir, "model", "views"), { recursive: true });

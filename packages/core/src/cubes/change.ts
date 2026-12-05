@@ -7,6 +7,7 @@ import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
+import { refuseUsedJoin } from "../metrics/uses-across.ts";
 import { editCube } from "../metrics/member-edit.ts";
 import {
   cubesIn,
@@ -49,7 +50,7 @@ export const CubeChange = Type.Object(
     date: Type.Optional(
       Type.Union([Type.String({ pattern: MODEL_NAME }), Type.Null()], {
         description:
-          "The cube's time dimension its metrics are counted by, by its name in the cube, such as ordered_at. Dipper joins the cube to the calendar cube on it, so views and queries can read the cube by the calendar's day: giving the date the cube already has writes a join it lacks or rewrites one that is out of date, and the result's calendar says what was done. Null takes the date and the join off, and the cube's metrics then have no Home tiles.",
+          "The cube's time dimension its metrics are counted by, by its name in the cube, such as ordered_at. Dipper joins the cube to the calendar cube on it, so views and queries can read the cube by the calendar's day: giving the date the cube already has writes a join it lacks or rewrites one that is out of date, and the result's calendar says what was done. Null takes the date and the join off only if nothing reads across the join, and the cube's metrics then have no Home tiles.",
       }),
     ),
     sources: Type.Optional(
@@ -254,7 +255,12 @@ async function datedOf(context: Context, change: CubeChange, changed: Changed): 
     return { text, beside: [], joined: false };
   }
   const { cube } = findCube(cubesIn(file, text), changed.cube);
-  return datedCube(context, { text, cube, date, model });
+  const dated = await datedCube(context, { text, cube, date, model });
+  // Without a replacement join, datedCube changes the text only to drop an existing join.
+  if (!dated.joined && dated.text !== text) {
+    await refuseUsedJoin(context, model, cube.name, CALENDAR);
+  }
+  return dated;
 }
 
 /** What the result says of the calendar, for a change that gave a date. */

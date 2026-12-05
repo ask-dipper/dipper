@@ -6,12 +6,11 @@ import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
-import { usesOfBoth } from "../metrics/uses-across.ts";
+import { reach, usesOfBoth } from "../metrics/uses-across.ts";
 import { cubesIn, findCube, type Located, type ModelCube } from "../model/model.ts";
 import { CALENDAR, isCalendar, withCalendarCube } from "./calendar-file.ts";
 import { calendarJoinOf, datedCube, type Dated } from "./calendar-join.ts";
 import { mustBeJoinable, validateJoinPairs, type JoinColumns, type JoinPlan } from "./join.ts";
-import { reach } from "./joined.ts";
 
 export interface ValidatedJoins {
   readonly text: string;

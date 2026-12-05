@@ -4,6 +4,7 @@
 import { parse } from "yaml";
 import type { Context } from "../command.ts";
 import { membersOf, type Located } from "../model/model.ts";
+import { CommandError } from "../errors.ts";
 import { filesNaming } from "./uses.ts";
 
 /** The keys a query holds its members under. */
@@ -54,6 +55,41 @@ async function inStores(context: Context, both: RegExp): Promise<string[]> {
       .filter((each) => holds(each, both))
       .map(({ name, owner }) => `${owner}'s alert "${name}"`),
   ];
+}
+
+/** The cubes that reach the cube through joins, or that the cube reaches, itself among them. */
+export function reach(model: readonly Located[], from: string, way: "to" | "from"): string[] {
+  const seen = new Set([from]);
+  for (const name of seen) {
+    for (const { cube } of model) {
+      const joins = (cube.joins ?? []).map((join) => join.name);
+      if (way === "from" && cube.name === name) {
+        joins.forEach((joined) => seen.add(joined));
+      }
+      if (way === "to" && joins.includes(name)) {
+        seen.add(cube.name);
+      }
+    }
+  }
+  return [...seen];
+}
+
+export async function refuseUsedJoin(
+  context: Context,
+  model: readonly Located[],
+  name: string,
+  to: string,
+): Promise<void> {
+  const uses = await usesOfBoth(context, model, {
+    left: reach(model, name, "to"),
+    right: reach(model, to, "from"),
+  });
+  if (uses.length > 0) {
+    throw new CommandError(
+      "conflict",
+      `The join from ${name} to ${to} is used by ${uses.join(", ")}, which read both sides of it together. A join can be removed only while nothing does, so nothing that reads it breaks. Take it out of those first.`,
+    );
+  }
 }
 
 /** Everything that reads a member of a cube on each side at once, in words a person can act on. */
