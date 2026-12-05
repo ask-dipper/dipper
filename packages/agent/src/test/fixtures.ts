@@ -262,7 +262,10 @@ export async function watchedChat(
   cube: Pick<TestCube, "apiUrl">,
   email: string,
   responses: FauxResponseStep[],
-  options: Pick<TestAgentOptions, "issues" | "judge" | "onCommand" | "routines" | "sandbox"> = {},
+  options: Pick<
+    TestAgentOptions,
+    "issues" | "judge" | "loads" | "onCommand" | "routines" | "sandbox"
+  > = {},
 ): Promise<WatchedChat> {
   const repoDir = await testRepo();
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-agent-data-"));

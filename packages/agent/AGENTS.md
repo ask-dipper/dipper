@@ -20,7 +20,8 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
   command sets, and `sets.ts` lists the command sets, by command group, that the command sections
   are built from. `index.ts` orders the sections so what changes least comes first.
 - `tools/` holds the tools. `commands.ts` gives a few typed tools plus one generic runner for
-  every other command; `ask`, `plan`, `report_gap`, and `publish_cube_drafts` are not commands.
+  every other command; `ask`, `plan`, `report_gap`, `publish_cube_drafts`, and
+  `ask_together`, which asks once about several like changes, are not commands.
 - `hooks/` runs around tool calls: `writes.ts` asks the person before a write or an external
   command, worded by `wordings.ts`; `auto-allow.ts` skips that question when `judge.ts`, on
   TypeSafe's Jev, says the person's own message asked for the call, reading only what

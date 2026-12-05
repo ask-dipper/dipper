@@ -139,3 +139,26 @@ it("does not ask to publish a batch containing a draft that has changed", async 
   );
   expect(questionsIn(t.events)).toHaveLength(0);
 });
+
+it("asks once about 13 drafts, more than one question used to hold", async () => {
+  const many = Array.from({ length: 13 }, (_each, index) => ({
+    ...big,
+    title: `Orders over ${String(200 + index)}`,
+    filter: `{CUBE}.order_value > ${String(200 + index)}`,
+  }));
+  const drafts = many.map(({ title }) => ({
+    kind: "metric",
+    name: `orders.${title.toLowerCase().replaceAll(" ", "_")}`,
+    version: 1,
+  }));
+  const t = await openChat(cube.cube, DEV, [
+    ...many.map((metric, index) => runs("metric.draft", metric, `draft-${String(index)}`)),
+    calls("publish_cube_drafts", { drafts }, "many"),
+  ]);
+  await t.agent.send(DEV, t.id, { text: "Add all thirteen." });
+  await t.agent.idle(DEV, t.id);
+  await vi.waitFor(() => {
+    expect(questionsIn(t.events)).toHaveLength(1);
+  });
+  expect(questionsIn(t.events)[0]?.questions[0]?.question).toBe("Publish these 13 metrics?");
+});

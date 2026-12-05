@@ -22,3 +22,12 @@ describe("the rules for the calendar cube", () => {
     expect(text).toContain("set its date with cube.change and date");
   });
 });
+
+describe("the rules for asking the person", () => {
+  it("send several like changes through one question, and never ask in words first", () => {
+    const text = rules();
+    expect(text).toContain("call ask_together once with every call");
+    expect(text).toContain("Dipper's question is the only one");
+    expect(text).not.toContain("publish a draft only when the person says to");
+  });
+});

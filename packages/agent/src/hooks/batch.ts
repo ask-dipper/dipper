@@ -46,8 +46,8 @@ function batchWording(asks: readonly RunAsk[]): string {
     : `Make these ${count} changes?`;
 }
 
-/** The one question for the run's changes, each named as its own question would name it. */
-async function runQuestion(as: Context, asks: readonly RunAsk[]): Promise<Question> {
+/** The one question for several changes, each named as its own question would name it. */
+export async function runQuestion(as: Context, asks: readonly RunAsk[]): Promise<Question> {
   const shown = async ({ command, input }: RunAsk) => ({
     title: await titleOf(as, input),
     summary: asks.length === 1 ? await publishSummary(as, command, input) : undefined,

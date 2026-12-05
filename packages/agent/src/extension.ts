@@ -17,6 +17,7 @@ import { checkWrite } from "./hooks/writes.ts";
 import type { Runtime } from "./runtime.ts";
 import { sections } from "./sections/index.ts";
 import { askTool } from "./tools/ask.ts";
+import { askTogetherTool } from "./tools/ask-together.ts";
 import { gapTool } from "./tools/gap.ts";
 import { publishCubeDraftsTool } from "./tools/publish-cube-drafts.ts";
 import { planTool } from "./tools/plan.ts";
@@ -29,6 +30,7 @@ export function dipperExtension(runtime: Runtime): Extension {
       ...typedTools(runtime),
       runCommandTool(runtime),
       publishCubeDraftsTool(runtime),
+      askTogetherTool(runtime),
       askTool(),
       planTool(runtime),
       ...(runtime.gaps === undefined ? [] : [gapTool(runtime, runtime.gaps)]),

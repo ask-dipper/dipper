@@ -204,6 +204,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   ask: ["Asked you a question", "Asking you a question"],
   plan: ["Updated the plan", "Planning the work"],
   publish_cube_drafts: ["Asked to make several changes", "Asking to make several changes"],
+  ask_together: ["Asked to make several changes", "Asking to make several changes"],
   report_gap: [
     "Told the Dipper team what it couldn't answer",
     "Telling the Dipper team what it couldn't answer",

@@ -49,7 +49,7 @@ function aboutOf(call: Pick<ToolHookCall, "name" | "arguments">): string {
  */
 async function owed(
   { set, callId }: { readonly set: string | undefined; readonly callId?: string },
-  api: HookApi,
+  api: Pick<HookApi, "snapshot" | "conversationId">,
   context: PiContext,
 ): Promise<{ readonly set: string; readonly rules: string } | undefined> {
   const rules = set === undefined ? undefined : setRules(set);
@@ -65,7 +65,7 @@ async function owed(
 async function delivered(
   runtime: Runtime,
   { set, callId }: { readonly set: string; readonly callId: string },
-  api: HookApi,
+  api: Pick<HookApi, "conversationId">,
   context: PiContext,
 ): Promise<void> {
   await runtime.harness().commit(async (tx) => {
@@ -139,4 +139,31 @@ export async function checkSetRules(
   return {
     block: `${sourceOf(call)} is in the ${owing.set} commands, whose rules you haven't read yet. Read them, then run the call again if it still fits them.\n${block(owing.set, rules)}`,
   };
+}
+
+/**
+ * The refusal for writes asked about together (tools/ask-together.ts) while a set of theirs has
+ * rules that haven't come yet, with those rules.
+ */
+export async function owedSetRules(
+  runtime: Runtime,
+  writes: readonly { readonly command: string; readonly input: unknown }[],
+  api: Pick<HookApi, "snapshot" | "conversationId"> & { readonly callId: string },
+  context: PiContext,
+): Promise<string | undefined> {
+  const sets = [...new Set(writes.map(({ command, input }) => setOfCommand(command, input)))];
+  const { callId } = api;
+  const found = await Promise.all(sets.map(async (set) => owed({ set, callId }, api, context)));
+  const owing = found.flatMap((each) => each ?? []);
+  if (owing.length === 0) {
+    return undefined;
+  }
+  await runtime.harness().commit(async (tx) => {
+    const doc = await tx.doc(SetRulesDoc, api.conversationId);
+    for (const { set } of owing) {
+      doc.delivered[set] = callId;
+    }
+  }, context);
+  const names = owing.map(({ set }) => set).join(", ");
+  return `These changes are in the ${names} commands, whose rules you haven't read yet. Read them, then ask again if the changes still fit them.\n${owing.map(({ set, rules }) => block(set, rules)).join("\n")}`;
 }

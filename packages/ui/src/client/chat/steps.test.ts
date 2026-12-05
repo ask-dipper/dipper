@@ -36,6 +36,8 @@ describe("activityLines", () => {
   it("says that it asked once about several changes, which are made only after a yes", () => {
     expect(activityLines([step("publish_cube_drafts")])).toEqual(["Asked to make several changes"]);
     expect(workingText("publish_cube_drafts")).toBe("Asking to make several changes…");
+    expect(activityLines([step("ask_together")])).toEqual(["Asked to make several changes"]);
+    expect(workingText("ask_together")).toBe("Asking to make several changes…");
   });
 
   it("says each step of a history trim in plain words", () => {

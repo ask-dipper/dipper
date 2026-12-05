@@ -62,7 +62,7 @@ type Join = Static<typeof Join>;
 type Change = Draft | Join;
 
 const Input = Type.Object(
-  { drafts: Type.Array(Type.Union([Draft, Join]), { minItems: 2, maxItems: 12 }) },
+  { drafts: Type.Array(Type.Union([Draft, Join]), { minItems: 2, maxItems: 50 }) },
   { additionalProperties: false },
 );
 
@@ -152,7 +152,7 @@ function askOf(change: Change): { readonly command: string; readonly input: unkn
 }
 
 const DESCRIPTION =
-  "Asks once to make 2 to 12 related model changes together in chat: publishing drafted metrics, dimensions, segments, cubes, Cube views, dbt models, dbt snapshots, or dbt seeds, and adding joins between cubes (kind cube.join, with cube.join.add's input). Review each first as its own rules say: preview drafts, run cube.join.preview for each join, and check each dbt draft. Include each exact reviewed draft version, and only the changes the person asked for, in the order they must happen, such as a cube before a join to it and joins before a view that reaches through them. On Allow, Dipper makes them separately in the order given and reports each result. Use draft.publish or cube.join.add instead for one change.";
+  "Asks once to make 2 to 50 related model changes together in chat: publishing drafted metrics, dimensions, segments, cubes, Cube views, dbt models, dbt snapshots, or dbt seeds, and adding joins between cubes (kind cube.join, with cube.join.add's input). Review each first as its own rules say: preview drafts, run cube.join.preview for each join, and check each dbt draft. Include each exact reviewed draft version, and only the changes the person asked for, in the order they must happen, such as a cube before a join to it and joins before a view that reaches through them. On Allow, Dipper makes them separately in the order given and reports each result. Use draft.publish or cube.join.add instead for one change.";
 
 export function publishCubeDraftsTool(runtime: Runtime): ToolRegistration {
   return defineTool({
