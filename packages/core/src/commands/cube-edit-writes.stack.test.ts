@@ -250,8 +250,7 @@ it("changes a join and the access policy in one publish, and says it does", asyn
   expect(said(await run("query.run", { measures: [`${NAME}.fourth`] }))).not.toContain('"rows"');
 });
 
-it("commits nothing and keeps the draft when another cube's join reads a removed dimension", async () => {
-  const reader = `  - name: ${NAME}_reader
+const READER = `  - name: ${NAME}_reader
     sql_table: lake.marts.dim_products
     joins:
       - name: ${NAME}
@@ -261,26 +260,57 @@ it("commits nothing and keeps the draft when another cube's join reads a removed
       - name: read
         type: count
     dimensions:
-      - name: of_type
-        sql: "{${NAME}.type}"
+      - name: variant
+        sql: shopify_variant_id
         type: string
+        primary_key: true
 `;
-  const both = `${CUBE}${reader}`;
+
+it("refuses to remove a dimension only another cube's join reads, which Cube would compile", async () => {
+  const both = `${CUBE}${READER}`;
   await writeFile(join(REPO, FILE), both);
   await commitFile(REPO, FILE, SETUP);
-  const version = await edit([[SKU, ""]]);
+  // The join works as published: Cube answers a query that crosses it.
+  const across = { measures: [`${NAME}_reader.read`], dimensions: [`${NAME}.type`], limit: 1 };
+  await expect(run("query.run", across)).resolves.toMatchObject({ ok: true });
+  const head = await git(REPO, ["rev-parse", "HEAD"]);
+  const refused = await run("cube.edit", { cube: NAME, edits: [{ old: SKU, new: "" }] });
+  expect(refused).toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(said(refused)).toContain(
+    `${NAME}.sku can't be removed: it is used by the join from ${NAME}_reader to ${NAME}.`,
+  );
+  expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
+  expect(await published()).toBe(both);
+  await expect(run("draft.get", KIND)).resolves.toMatchObject({ ok: false });
+});
+
+it("runs a member added to another cube of the file, and publishes nothing when Cube can't", async () => {
+  const both = `${CUBE}${READER}`;
+  await writeFile(join(REPO, FILE), both);
+  await commitFile(REPO, FILE, SETUP);
+  // The file compiles with it: only a query that names it reaches the column that isn't there.
+  const broken = `      - name: broken\n        sql: no_such_column\n        type: sum\n`;
+  const version = await edit([["      - name: read\n", `${broken}      - name: read\n`]]);
   const head = await git(REPO, ["rev-parse", "HEAD"]);
   for (const outcome of [
     await run("draft.preview", KIND),
     await run("draft.publish", { ...KIND, version }),
   ]) {
     expect(outcome.ok).toBe(false);
+    expect(said(outcome)).toContain(`${NAME}_reader.broken`);
     expect(said(outcome)).toContain("so nothing was published");
   }
   expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
   expect(await published()).toBe(both);
-  await expect(run("draft.get", KIND)).resolves.toMatchObject({
+});
+
+it("removes a metric, which Cube then has no answer for", async () => {
+  const version = await edit([[FOURTH, ""]]);
+  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  await expect(run("query.run", { measures: [`${NAME}.fourth`] })).resolves.toMatchObject({
+    ok: false,
+  });
+  await expect(run("query.run", { measures: [`${NAME}.third`] })).resolves.toMatchObject({
     ok: true,
-    result: { version, definition: { text: both.replace(SKU, "") } },
   });
 });

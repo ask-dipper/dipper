@@ -19,12 +19,20 @@ export const LISTS = [
 ] as const;
 type List = (typeof LISTS)[number][0];
 
-/** One text of the file: every cube in it as Dipper reads it, the one drafted, and the rest. */
+/** One cube in one text of the file: as Dipper reads it, and as the file writes it. */
 export interface Side {
-  readonly cubes: readonly ModelCube[];
   readonly cube: ModelCube;
   readonly raw: Fields;
+}
+
+/** One text of the file: every cube in it, and the file without the cube that is drafted. */
+export interface FileSide {
+  readonly cubes: readonly ModelCube[];
   readonly rest: unknown;
+  /** The cube with this name, or nothing when the text holds none. */
+  readonly pick: (name: string) => Side | undefined;
+  /** The cube that is drafted. Throws when the text doesn't hold it once. */
+  readonly drafted: () => Side;
 }
 
 /** What a draft does to one list of the cube's members, by short name. */
@@ -45,14 +53,8 @@ const namesIn = (fields: readonly Fields[]): string[] => fields.map(nameOf);
 export const memberIn = (cube: ModelCube, name: string): ModelMember | undefined =>
   membersOf(cube).find((member) => member.name === name);
 
-/** One text of the file. Throws when it isn't one Dipper can read, or lacks the cube. */
-export function sideOf(
-  file: string,
-  text: string,
-  name: string,
-): Omit<Side, "cube" | "raw"> & {
-  readonly drafted: () => Side;
-} {
+/** One text of the file. Throws when it isn't one Dipper can read. */
+export function sideOf(file: string, text: string, name: string): FileSide {
   if (/\{%|\{\{|\{#/.test(text)) {
     throw new CommandError(
       "invalid_file",
@@ -66,25 +68,26 @@ export function sideOf(
       `${file} wouldn't read as cubes, so the draft stays as it was: ${checked.problems.join("; ")}`,
     );
   }
-  const raws = checked.value.cubes.filter((each) => each["name"] === name);
+  const raws = checked.value.cubes;
   const cubes = cubesIn(file, text).map(({ cube }) => cube);
-  const rest = {
-    ...checked.value,
-    cubes: checked.value.cubes.filter((each) => each["name"] !== name),
+  const pick = (wanted: string): Side | undefined => {
+    const cube = cubes.find((each) => each.name === wanted);
+    const raw = raws.find((each) => each["name"] === wanted);
+    return cube === undefined || raw === undefined ? undefined : { cube, raw };
   };
   return {
     cubes,
-    rest,
+    rest: { ...checked.value, cubes: raws.filter((each) => each["name"] !== name) },
+    pick,
     drafted: () => {
-      const cube = cubes.find((each) => each.name === name);
-      const [raw] = raws;
-      if (raws.length !== 1 || raw === undefined || cube === undefined) {
+      const side = pick(name);
+      if (side === undefined || raws.filter((each) => each["name"] === name).length !== 1) {
         throw new CommandError(
           "invalid_input",
           `${file} must hold the cube ${name} once. Rename a cube with model.rename, and remove one with cube.remove.`,
         );
       }
-      return { cubes, rest, cube, raw };
+      return side;
     },
   };
 }

@@ -1,7 +1,8 @@
 // Reads a cube's draft, the file as it would be, against the file as published
 // (concept/metrics.md#changing-the-model): what it changes, what uses that, and what to warn the
-// person about. It refuses only a member that would disappear while something of Dipper's names
-// it. Whether the file is valid is Cube's to say (edit-check.ts). Nothing is written here.
+// person about, for every cube in the file. It refuses only a member that would disappear while
+// something names it. Whether the file is valid is Cube's to say (edit-check.ts). Nothing is
+// written here.
 import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -18,6 +19,7 @@ import {
   type ModelMember,
 } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
+import { allMembersOf } from "../model/refs.ts";
 import { repoText } from "../repo/files.ts";
 import { martsOrNone } from "./calendar-join.ts";
 import {
@@ -51,26 +53,33 @@ export interface CubeEditPlan {
   readonly uses: string[];
   /** What the person should know before publishing, which Dipper doesn't block. */
   readonly warnings: string[];
-  /** What Cube runs: each member the draft adds or changes that a query may name. */
+  /** What Cube runs: each member the draft adds or changes, in any cube of the file, that a query may name. */
   readonly checks: { readonly what: string; readonly query: CubeQuery }[];
 }
 
-/** Throws when something of Dipper's names a member the draft's file no longer holds. */
+/** A cube's members by short name, with those it takes from the cubes it extends. */
+const namesOf = (model: readonly Located[], cube: ModelCube): string[] =>
+  (allMembersOf(model, cube) ?? membersOf(cube)).map(({ name }) => name);
+
+/**
+ * Throws when a member some cube has now, its own or one it extends, is gone from the model as
+ * drafted while something names it: of Dipper's, or the SQL of a member or a join left in the model.
+ */
 async function refuseUsed(
   context: Context,
   model: readonly Located[],
-  before: readonly ModelCube[],
-  after: readonly ModelCube[],
+  next: readonly Located[],
 ): Promise<void> {
-  const gone = before.flatMap((cube) => {
-    const kept = after.find((each) => each.name === cube.name);
-    return membersOf(cube)
-      .filter(({ name }) => kept === undefined || memberIn(kept, name) === undefined)
-      .map(({ name }) => `${cube.name}.${name}`);
+  const gone = model.flatMap(({ cube }) => {
+    const kept = next.find((each) => each.cube.name === cube.name);
+    const left = new Set(kept === undefined ? [] : namesOf(next, kept.cube));
+    return namesOf(model, cube)
+      .filter((name) => !left.has(name))
+      .map((name) => `${cube.name}.${name}`);
   });
   const used = await Promise.all(
-    // The model isn't searched: Cube compiles it, and refuses a file that breaks what reads it.
-    gone.map(async (name) => ({ name, uses: await usesOf(context, model, name, []) })),
+    // Cube reads a join's SQL only when a query crosses it, so the model as drafted is searched too.
+    gone.map(async (name) => ({ name, uses: await usesOf(context, model, name, next) })),
   );
   const said = used
     .filter(({ uses }) => uses.length > 0)
@@ -102,20 +111,30 @@ function undated(before: Side, after: Side): string[] {
   ];
 }
 
-/** What the draft changes that the person should weigh: who sees the cube, what it reads, the rest of the file. */
-function shapeWarnings(file: string, before: Side, after: Side): string[] {
+/** Whether a query may name the member: Cube hides a key unless the key says it is public. */
+const shown = (member: ModelMember): boolean => member.public ?? member.primary_key !== true;
+
+/** Each member a query may newly name or no longer name, and each the draft adds that says it is public. */
+function shownChanges(before: ModelCube, after: ModelCube): string[] {
+  return membersOf(after).flatMap((member) => {
+    const old = memberIn(before, member.name);
+    if (old === undefined) {
+      return member.public === true ? [`${member.name} is added as public`] : [];
+    }
+    return shown(old) === shown(member)
+      ? []
+      : [`${member.name} becomes ${shown(member) ? "visible" : "hidden"}`];
+  });
+}
+
+/** What the draft changes in one cube that the person should weigh: who sees it, and what it reads. */
+function shapeWarnings(before: Side, after: Side): string[] {
   const name = after.cube.name;
   const differs = (key: string): boolean => !isDeepStrictEqual(before.raw[key], after.raw[key]);
-  const flags = membersOf(after.cube)
-    .filter((member) => {
-      const old = memberIn(before.cube, member.name);
-      return old !== undefined && old.public !== member.public;
-    })
-    .map((member) => `whether ${member.name} is public`);
   const seen = [
     ...(differs("access_policy") ? ["its access policy"] : []),
     ...(differs("public") ? ["whether the cube is public"] : []),
-    ...flags,
+    ...shownChanges(before.cube, after.cube),
   ];
   const reads = [
     ...READS.filter(differs),
@@ -125,9 +144,6 @@ function shapeWarnings(file: string, before: Side, after: Side): string[] {
     ...undated(before, after),
     ...(seen.length === 0 ? [] : [`Changes who can see ${name}: ${seen.join(", ")}.`]),
     ...(reads.length === 0 ? [] : [`Changes what ${name} reads or joins: ${reads.join(", ")}.`]),
-    ...(isDeepStrictEqual(before.rest, after.rest)
-      ? []
-      : [`Changes ${file} outside the cube ${name}.`]),
   ];
 }
 
@@ -281,6 +297,33 @@ export async function liveOf(
   return { model, live };
 }
 
+type Part = Pick<CubeEditPlan, "changes" | "uses" | "warnings" | "checks">;
+
+/** What the draft does to one cube of the file. A cube beside the drafted one is named in each change. */
+async function partOf(
+  context: Context,
+  models: { readonly now: readonly Located[]; readonly next: readonly ModelCube[] },
+  { before, after }: { readonly before: Side | undefined; readonly after: Side },
+  beside: boolean,
+): Promise<Part> {
+  const name = after.cube.name;
+  const was = before ?? { cube: { name }, raw: { name } };
+  const diffs = LISTS.map((list) => diffOf(list, was, after));
+  const changes = before === undefined ? [`Adds the cube ${name}.`] : changesOf(diffs, was, after);
+  return {
+    changes:
+      beside && before !== undefined ? changes.map((each) => `In ${name}: ${each}`) : changes,
+    uses: await usesOfChanged(context, models.now, name, diffs),
+    warnings: [
+      // A cube the draft adds changes nothing that was there: the change itself says it is new.
+      ...(before === undefined ? [] : shapeWarnings(was, after)),
+      ...titleWarnings(models.next, was.cube, after.cube),
+      ...(await personalWarnings(context, after, diffs)),
+    ],
+    checks: checksOf(after.cube, diffs),
+  };
+}
+
 /** The draft's change, read against the model as it is now. Throws when it can't be published. */
 export async function planCubeEdit(context: Context, draft: CubeEditDraft): Promise<CubeEditPlan> {
   const { cube: name, file, text } = draft;
@@ -288,27 +331,45 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
   if (text === live.text) {
     throw new CommandError("invalid_input", `The draft of ${name} changes nothing in ${file}.`);
   }
-  const before = sideOf(file, live.text, name).drafted();
+  const published = sideOf(file, live.text, name);
+  const before = published.drafted();
   const drafted = sideOf(file, text, name);
-  await refuseUsed(context, model, before.cubes, drafted.cubes);
-  const after = drafted.drafted();
-  const diffs = LISTS.map((list) => diffOf(list, before, after));
   const next = [
-    ...model.filter((each) => each.file !== file).map(({ cube }) => cube),
-    ...after.cubes,
+    ...model.filter((each) => each.file !== file),
+    ...drafted.cubes.map((cube) => ({ file, text, cube })),
   ];
+  await refuseUsed(context, model, next);
+  const after = drafted.drafted();
+  // Every other cube of the file the draft adds or changes is read the same way as the drafted one.
+  const beside = [...new Set(drafted.cubes.map((cube) => cube.name))]
+    .filter((each) => each !== name)
+    .flatMap((each) => {
+      const pair = { before: published.pick(each), after: drafted.pick(each) };
+      return pair.after === undefined || isDeepStrictEqual(pair.before?.raw, pair.after.raw)
+        ? []
+        : [{ before: pair.before, after: pair.after }];
+    });
+  const models = { now: model, next: next.map(({ cube }) => cube) };
+  const parts = await Promise.all([
+    partOf(context, models, { before, after }, false),
+    ...beside.map(async (pair) => partOf(context, models, pair, true)),
+  ]);
+  const removed = published.cubes
+    .filter((cube) => drafted.pick(cube.name) === undefined)
+    .map((cube) => `Removes the cube ${cube.name}.`);
   return {
     name,
     file,
     text,
     checkedInputs: draft.base,
-    changes: changesOf(diffs, before, after),
-    uses: await usesOfChanged(context, model, name, diffs),
+    changes: [...parts.flatMap((part) => part.changes), ...removed],
+    uses: parts.flatMap((part) => part.uses),
     warnings: [
-      ...shapeWarnings(file, before, after),
-      ...titleWarnings(next, before.cube, after.cube),
-      ...(await personalWarnings(context, after, diffs)),
+      ...parts.flatMap((part) => part.warnings),
+      ...(isDeepStrictEqual(published.rest, drafted.rest)
+        ? []
+        : [`Changes ${file} outside the cube ${name}.`]),
     ],
-    checks: checksOf(after.cube, diffs),
+    checks: parts.flatMap((part) => part.checks),
   };
 }

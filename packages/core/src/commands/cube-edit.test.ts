@@ -248,7 +248,12 @@ describe("cube.get and cube.edit", () => {
     "      - name: id\n        sql: order_id\n        type: number\n        primary_key: true\n";
   const ROLE = '      - role: staff\n        member_level: { includes: "*" }\n';
   /** Changes the one-member commands kept to themselves, each with the warning the draft carries. */
-  const FREE: [what: string, change: Change, edits: Edits, warning: string | undefined][] = [
+  const FREE: [
+    what: string,
+    change: Change,
+    edits: Edits,
+    warning: string | string[] | undefined,
+  ][] = [
     [
       "a sibling cube inserted",
       {},
@@ -296,7 +301,10 @@ describe("cube.get and cube.edit", () => {
       "a first key",
       {},
       [["        meta: { pii: true }\n", `        meta: { pii: true }\n${KEY_LINE}`]],
-      "Changes what orders reads or joins: its key.",
+      [
+        "Changes who can see orders: email becomes hidden.",
+        "Changes what orders reads or joins: its key.",
+      ],
     ],
     [
       "a key's SQL",
@@ -331,13 +339,13 @@ describe("cube.get and cube.edit", () => {
       "a private metric made public",
       { published: FULL },
       [["        type: count\n        public: false\n", "        type: count\n"]],
-      "Changes who can see orders: whether hidden is public.",
+      "Changes who can see orders: hidden becomes visible.",
     ],
     [
       "a key made public, on a cube whose policy has a line with no group",
       { published: FULL.replace(FINANCE, ROLE) },
       [[KEY_LINE, `${KEY_LINE}        public: true\n`]],
-      "Changes who can see orders: whether id is public.",
+      "Changes who can see orders: id becomes visible.",
     ],
     [
       "a metric on a column only a key reads",
@@ -351,7 +359,7 @@ describe("cube.get and cube.edit", () => {
     const { who } = await omar(change);
     await expect(edit(who, edits)).resolves.toMatchObject({
       ok: true,
-      result: { warnings: warning === undefined ? [] : [warning], version: 1 },
+      result: { warnings: [warning ?? []].flat(), version: 1 },
     });
   });
 
@@ -360,7 +368,7 @@ describe("cube.get and cube.edit", () => {
       "the cube's name, while an app names a metric of it",
       [["- name: orders\n", "- name: sold\n"]],
       "conflict",
-      "model.rename",
+      "it is used by the app sales. The draft stays as it was. Change what uses it first, or rename it with model.rename",
     ],
     [
       "Jinja",
@@ -489,7 +497,7 @@ describe("cube.get and cube.edit", () => {
     [
       "a removed metric",
       [[COGS, ""]],
-      "orders.cogs can't be removed: it is used by the app sales, the hub ops.",
+      "orders.cogs can't be removed: it is used by the app sales, the hub ops, orders.cogs_x2.",
     ],
   ];
 
@@ -501,10 +509,7 @@ describe("cube.get and cube.edit", () => {
       const refused = await edit(who, edits, 1);
       expect(text(refused)).toContain(`conflict: ${said}`);
       expect(text(refused)).toContain("model.rename");
-      await expect(runCommand("draft.get", KIND, who)).resolves.toMatchObject({
-        ok: true,
-        result: { version: 1 },
-      });
+      await draftStays(who, FULL);
     },
   );
 
@@ -538,16 +543,97 @@ describe("cube.get and cube.edit", () => {
     });
   });
 
-  it("leave what the model itself reads to Cube, which compiles the whole model", async () => {
+  it("refuse a removed member the model still reads, in a member's SQL or another cube's join", async () => {
     const base = metric("base", "        type: count\n        public: false\n");
     const reader = metric("twice", '        sql: "{base} * 2"\n        type: number\n');
+    // Cube reads a join's SQL only when a query crosses the join, so it compiles this model.
+    const lines =
+      '  - name: lines\n    sql_table: lake.marts.fct_lines\n    joins:\n      - name: orders\n        sql: "{CUBE}.order_id = {orders.id}"\n        relationship: many_to_one\n';
     const { who } = await omar({
       published: FULL.replace(DIMENSIONS, `${base}${reader}${DIMENSIONS}`),
+      files: { "model/cubes/lines.yml": `cubes:\n${lines}` },
     });
-    // Dipper saves the draft, and the preview has Cube compile it, which is where this one stops.
-    await expect(edit(who, [[base, ""]])).resolves.toMatchObject({
+    await edit(who, RETITLE);
+    const published = FULL.replace(DIMENSIONS, `${base}${reader}${DIMENSIONS}`);
+    for (const [gone, said] of [
+      [base, "orders.base can't be removed: it is used by orders.twice."],
+      [ID, "orders.id can't be removed: it is used by the join from lines to orders."],
+    ] as const) {
+      const refused = await edit(who, [[gone, ""]], 1);
+      expect(text(refused)).toContain(`conflict: ${said}`);
+      await draftStays(who, published);
+    }
+    // Taken out with what reads it, the member is free to go.
+    await expect(edit(who, [[`${base}${reader}`, ""]], 1)).resolves.toMatchObject({
       ok: true,
-      result: { changes: ["Removes the metric base."] },
+      result: { changes: ["Removes the metrics base, twice.", "Retitles the metric count."] },
+    });
+  });
+
+  const CHILD = "  - name: recent\n    extends: orders\n";
+  const RECENT_HUB = { "hubs/new.yaml": "id: new\ntitle: New\nmetrics: [recent.cogs]\n" };
+  it.each([
+    ["the cube that extends it is removed", [[CHILD, ""]]],
+    ["the cube it extends loses the member", [[COGS, ""]]],
+    [
+      "the cube no longer extends another",
+      [["    extends: orders\n", "    sql_table: lake.marts.fct_orders\n"]],
+    ],
+  ] satisfies [string, Edits][])(
+    "refuse to lose a member a cube takes from another while a hub names it, when %s",
+    async (_what, edits) => {
+      const { who } = await omar({ published: `${ORDERS}${CHILD}`, files: RECENT_HUB });
+      const refused = await edit(who, edits);
+      expect(text(refused)).toContain("recent.cogs can't be removed: it is used by the hub new.");
+    },
+  );
+
+  it("read every cube of the file as it reads the drafted one", async () => {
+    const extra = `  - name: extra\n    sql_table: lake.marts.fct_visits\n${MEASURES}${metric("visits")}    access_policy:\n${FINANCE}`;
+    const { who } = await omar({
+      published: `${ORDERS}${extra}`,
+      files: { "hubs/web.yaml": "id: web\ntitle: Web\nmetrics: [extra.visits]\n" },
+    });
+    const bounced = metric("bounced", "        sql: no_such_column\n        type: sum\n");
+    cubeRuns("extra.visits", "extra.bounced");
+    const saved = await edit(who, [
+      [
+        `${metric("visits")}    access_policy:\n${FINANCE}`,
+        `${metric("visits", "        title: Visits\n        type: count\n")}${bounced}    access_policy:\n${FINANCE.replace("finance", "marketing")}`,
+      ],
+    ]);
+    expect(saved).toMatchObject({
+      ok: true,
+      result: {
+        changes: [
+          "In extra: Adds the metric bounced.",
+          "In extra: Retitles the metric visits.",
+          "In extra: Changes the cube's own access_policy.",
+        ],
+        uses: ["extra.visits is used by the hub web."],
+        warnings: ["Changes who can see extra: its access policy.", OUT],
+      },
+    });
+    // Cube runs the other cube's members too, so one whose SQL fails is found before publish.
+    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+      ok: true,
+      result: { warnings: ["Changes who can see extra: its access policy.", OUT] },
+    });
+    expect(JSON.stringify(fake.queries)).toContain('"measures":["extra.bounced"]');
+  });
+
+  it("say when a member the draft adds says it is public", async () => {
+    const { who } = await omar();
+    await expect(
+      edit(who, [
+        [
+          DIMENSIONS,
+          `${metric("open", "        type: count\n        public: true\n")}${DIMENSIONS}`,
+        ],
+      ]),
+    ).resolves.toMatchObject({
+      ok: true,
+      result: { warnings: ["Changes who can see orders: open is added as public."] },
     });
   });
 
@@ -746,9 +832,9 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     const warnings = [
       "Changes who can see orders: its access policy.",
       "Changes what orders reads or joins: joins.",
-      "Changes model/cubes/orders.yml outside the cube orders.",
       'orders.buyers has the title "Orders", which orders.count has too.',
       "orders.buyers reads the column customer_email, which dbt flags as personal data.",
+      "Changes model/cubes/orders.yml outside the cube orders.",
     ];
     await expect(
       edit(who, [
@@ -948,7 +1034,12 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     expect(text(refused)).toContain(
       "conflict: orders.hidden can't be removed: it is used by the hub late.",
     );
+    expect(text(refused)).toContain("model.rename");
     expect(await ordersIn(repoDir)).toBe(FULL);
+    await expect(runCommand("draft.get", KIND, who)).resolves.toMatchObject({
+      ok: true,
+      result: { version: 1 },
+    });
   });
 
   it("are asked for every time, by no routine's standing permission and in no batch", () => {
