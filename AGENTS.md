@@ -60,7 +60,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   file named like a test that no runner collects fails the check.
   *(check: `scripts/checks/test-files.ts`)*
 - Tests run offline, in the America/New_York time zone. A missing snapshot fails instead of being written. *(check: `vitest.setup.ts`, `conftest.py`, `pyproject.toml`, `package.json`)*
-- For data stack changes, run relevant offline and synthetic stack tests. Report coverage and gaps to the user. Live `pnpm e2e` is not a Dipper merge requirement;
+- For data stack changes, run relevant offline and synthetic stack tests. Report coverage and gaps in the pull request. Live `pnpm e2e` is not a Dipper merge requirement;
   run it only on an approved machine when needed and attach its report ([docs/end-to-end-check.md](docs/end-to-end-check.md)). *(advice)*
 - Name a test that needs the local stack `*.stack.test.ts`. `pnpm check` skips it, and `pnpm test:stack` starts the stack and runs it: run it after
   changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. No CI job runs it on its own. *(check: `vitest.config.ts`)*
@@ -74,7 +74,5 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - Uncommitted work exists only on this laptop, and `main` on GitHub is shared history. Git
   commands that destroy work (`reset --hard`, `clean -f`, `checkout -- .`, force-push) are
   off limits; ask the user to run them. *(advice)*
-- Pull from and push to `main` on GitHub directly, and never open a pull request. Commit and merge
-  to `main` locally from worktrees, pull, then push. *(advice)*
 - New dependencies use exact versions at least 7 days old, and run no install scripts unless
   `pnpm-workspace.yaml` allows them. *(check: `pnpm-workspace.yaml`, `pyproject.toml`)*
