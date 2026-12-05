@@ -329,7 +329,8 @@ flowchart LR
 
 In this order, each step is short and builds on the one before:
 
-1. `packages/core/src/command.ts` and `registry.ts`: what a command is and the one door.
+1. `packages/core/src/command.ts` and `registry.ts`: what a command is and the one door. [packages/core/ARCHITECTURE.md](packages/core/ARCHITECTURE.md)
+   maps the inside of core.
 2. One small command group, such as `packages/core/src/commands/loads.ts`, with its test.
 3. `packages/cli/src/cli.ts`: the thinnest way in, start to finish.
 4. `packages/ui/src/server/commands.ts`, then `chat.ts`: the same door from the browser.
