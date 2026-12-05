@@ -7,7 +7,8 @@ loads the raw data and stages it; Dipper builds everything on top and can drive 
 schedules, and checks through Dagster.
 
 This page is the map. The rules for changing code are in [AGENTS.md](AGENTS.md), and the design is
-in the spec, [CONCEPT.md](CONCEPT.md).
+in the spec, [CONCEPT.md](CONCEPT.md). [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect and
+how the main flows run.
 
 ## How the pieces fit
 
