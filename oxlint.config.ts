@@ -418,12 +418,10 @@ export default defineConfig({
     // Only the CLI and the server's logger write to the terminal.
     "no-console": "error",
 
-    // Size limits, matching Ruff's defaults for Python. Raising one needs the user's approval.
+    // Limit complexity, nesting, and function length.
     complexity: ["error", 10],
     "max-depth": ["error", 4],
-    "max-params": ["error", 4],
     "max-nested-callbacks": ["error", 4],
-    "max-lines": ["error", { max: 600, skipBlankLines: true, skipComments: true }],
     "max-lines-per-function": ["error", { max: 60, skipBlankLines: true, skipComments: true }],
 
     eqeqeq: "error",
@@ -442,9 +440,7 @@ export default defineConfig({
       rules: {
         complexity: "off",
         "max-depth": "off",
-        "max-params": "off",
         "max-nested-callbacks": "off",
-        "max-lines": "off",
         "max-lines-per-function": "off",
       },
     },

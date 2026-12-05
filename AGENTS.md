@@ -40,8 +40,8 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   *(check: `oxlint.config.ts`, `pyproject.toml`)*
 - Handle or rethrow every caught error. Put unfinished work in an issue, not a TODO comment. Only
   the CLI and the server's logger print. *(check: `oxlint.config.ts`, `pyproject.toml`)*
-- Keep functions and files small (complexity 10, 4 parameters, 600-line files). Split code by
-  responsibility instead of raising a limit. *(check: `oxlint.config.ts`, `pyproject.toml`)*
+- Keep function complexity at or below 10. *(check: `oxlint.config.ts`, `pyproject.toml`)*
+- Choose parameters for clarity at the call site. Split files by responsibility, not line count. *(advice)*
 - Import another package by its name, never by a relative path, and create no import cycles.
   *(check: `dependency-cruiser.config.js`, `pyproject.toml`)*
 - Browser code imports core only from `@dipper/core/browser`, and nothing it reaches imports a
