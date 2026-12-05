@@ -22,11 +22,15 @@ const YES: Verdict = {
   probabilities: { asked: 0.98, target: 0.98, instruction: 0.98 },
 };
 
-/** A metric nothing uses, as someone wrote it into the model by hand. */
-const BIG_ORDERS = `      - name: big_orders
-        title: Big orders
-        sql: order_value
-        type: sum
+/** A cube nothing uses, as someone wrote it into the model by hand. */
+const SPARE = `cubes:
+  - name: spare
+    title: Spare
+    sql_table: lake.marts.dim_products
+    measures:
+      - name: count
+        title: Spare rows
+        type: count
 `;
 
 const CATALOG = {
@@ -82,24 +86,21 @@ async function started(
 }
 
 describe("a write the person already asked for", () => {
-  it("runs an asked-for metric removal without a card", async () => {
-    const metric = "orders.big_orders";
-    const line = "Ran without asking: Remove the metric orders.big_orders";
+  it("runs an asked-for cube removal without a card", async () => {
+    const line = "Ran without asking: Remove the cube spare";
     const t = await started(DEV, [
-      runs("metric.remove", { metric }, "call-3"),
+      runs("cube.remove", { cube: "spare" }, "call-3"),
       fauxAssistantMessage("Removed."),
     ]);
-    const orders = join(t.repoDir, "model", "cubes", "orders.yml");
-    const before = await readFile(orders, "utf8");
-    await writeFile(orders, before.replace("    measures:\n", `    measures:\n${BIG_ORDERS}`));
-    await t.say("Delete the metric orders.big_orders.");
+    await writeFile(join(t.repoDir, "model", "cubes", "spare.yml"), SPARE);
+    await t.say("Delete the cube spare.");
     expect(questionsIn(t.events)).toEqual([]);
-    const removals = t.ran.filter(({ command }) => command === "metric.remove");
+    const removals = t.ran.filter(({ command }) => command === "cube.remove");
     expect(removals).toHaveLength(1);
     // The call reached the command, which got as far as checking the model with Cube. The test's
     // Cube has no model to check, so the rename below is the test of a write that lands.
     expect(removals[0]?.envelope).toMatchObject({ ok: false });
-    expect(JSON.stringify(removals[0]?.envelope)).toContain("Cube couldn't run orders without");
+    expect(JSON.stringify(removals[0]?.envelope)).toContain("Cube couldn't run");
     await vi.waitFor(() => {
       expect(t.events).toContainEqual({ type: "unasked", callId: "call-3", text: line });
     });
@@ -108,7 +109,7 @@ describe("a write the person already asked for", () => {
     expect(history).toContainEqual({
       type: "tool",
       callId: "call-3",
-      tool: "metric.remove",
+      tool: "cube.remove",
       unasked: line,
     });
     expect(history.filter((item) => item.type === "dipper")).toEqual([]);

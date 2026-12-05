@@ -17,7 +17,10 @@ const EDIT = {
   edits: [
     { old: "title: Gross profit\n", new: "title: Profit\n" },
     { old: "title: Sales channel\n", new: "title: Channel\n" },
-    { old: "relationship: many_to_one\n", new: "relationship: one_to_one\n" },
+    {
+      old: '{products.variant_id}"\n        relationship: many_to_one\n',
+      new: '{products.variant_id}"\n        relationship: one_to_one\n',
+    },
   ],
 };
 

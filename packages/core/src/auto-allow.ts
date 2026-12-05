@@ -14,12 +14,9 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // The model: publishes, changes, and removals, each refused while something still uses it.
   "draft.publish": JUDGE,
   "draft.discard": JUDGE,
-  "metric.remove": JUDGE,
-  "segment.remove": JUDGE,
   "cube.remove": JUDGE,
   "cube.join.add": JUDGE,
   "cube.join.remove": JUDGE,
-  "dimension.remove": JUDGE,
   "cube.change": JUDGE,
   "model.rename": JUDGE,
   "cube.view.remove": JUDGE,

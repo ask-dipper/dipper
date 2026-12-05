@@ -9,7 +9,7 @@ import { checkYaml } from "../parse.ts";
 
 export const Fields = Type.Record(Type.String(), Type.Unknown());
 export type Fields = Static<typeof Fields>;
-export const FieldList = Type.Array(Fields);
+const FieldList = Type.Array(Fields);
 const CubeFile = Type.Intersect([Fields, Type.Object({ cubes: FieldList })]);
 
 export const LISTS = [

@@ -1,14 +1,13 @@
-// Changing a metric or a segment made in Dipper by drafting it again, and metric.remove and
-// segment.remove, over made-up client repos and a fake Cube.
+// Changing a metric or a segment made in Dipper by drafting it again, over made-up client repos
+// and a fake Cube.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { memoryAlerts } from "../alerts/store.ts";
 import type { Context, Envelope } from "../command.ts";
 import { metricDraftSummary } from "../metrics/summary.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
-import { failed, logOf } from "./client-repo.ts";
+import { logOf } from "./client-repo.ts";
 import {
   authorIn,
   BIG,
@@ -23,7 +22,6 @@ import { fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube(resetCube);
 
-const METRIC = { metric: "orders.big_orders" };
 const BIGGER = { ...BIG, name: "big_orders", title: "Bigger orders", filter: "order_value > 500" };
 
 const message = (envelope: Envelope): string => (envelope.ok ? "" : envelope.error.message);
@@ -101,9 +99,6 @@ describe("a draft under the name of a metric made in Dipper", () => {
     await expect(metricDraftSummary(omar, "orders.big_orders", version)).resolves.toContain(
       `Changes the metric "Bigger orders" in orders, which ${use} uses, for everyone to query.`,
     );
-    expect(message(await runCommand("metric.remove", METRIC, omar))).toContain(
-      `orders.big_orders is used by ${use}. A metric can be removed only while nothing uses it`,
-    );
   });
 
   it("changes a metric in use when published, and leaves what uses it alone", async () => {
@@ -121,47 +116,6 @@ describe("a draft under the name of a metric made in Dipper", () => {
     const { repoDir, omar } = await withBigOrders();
     await put(repoDir, "apps/weekly/app.yaml", "measures: [orders.big_orders_share]\n");
     expect((await runCommand("metric.draft", BIGGER, omar)).ok).toBe(true);
-  });
-
-  it("is refused while another metric is calculated from it, or an alert watches it", async () => {
-    const { repoDir, omar } = await withBigOrders();
-    cubeRuns(fake, "orders.big_share");
-    const share = {
-      ...BIG,
-      title: "Big share",
-      aliases: undefined,
-      type: "number",
-      sql: "{big_orders} / NULLIF({count}, 0)",
-      filter: undefined,
-      format: "percent",
-    };
-    expect((await publishDrafted(JSON.parse(JSON.stringify(share)), omar)).ok).toBe(true);
-    expect(message(await runCommand("metric.remove", METRIC, omar))).toContain(
-      "orders.big_orders is used by orders.big_share.",
-    );
-    await expect(ordersIn(repoDir)).resolves.toContain("name: big_orders");
-
-    const alerts = memoryAlerts();
-    const other = await withBigOrders();
-    await alerts.create({
-      id: "a1",
-      owner: "maya@acme.com",
-      name: "Big orders dropped",
-      note: null,
-      query: { measures: ["orders.big_orders"] },
-      sql: "",
-      schedule: "0 9 * * *",
-      channel: "email",
-      options: {},
-      app: null,
-      state: "active",
-      pausedReason: null,
-      createdAt: "2026-11-18T14:00:00.000Z",
-      updatedAt: "2026-11-18T14:00:00.000Z",
-    });
-    expect(message(await runCommand("metric.remove", METRIC, { ...other.omar, alerts }))).toContain(
-      'maya@acme.com\'s alert "Big orders dropped"',
-    );
   });
 });
 
@@ -238,29 +192,14 @@ describe("a metric written in the model by hand", () => {
     );
   });
 
-  it("is drafted while something uses it, and is not removed", async () => {
+  it("is drafted while something uses it", async () => {
     const { repoDir, omar, before } = await withByHand();
     await put(repoDir, "apps/weekly/app.yaml", "measures: [orders.cogs]\n");
     await expect(runCommand("metric.draft", COGS, omar)).resolves.toMatchObject({
       ok: true,
       result: { uses: ["the app weekly"] },
     });
-    expect(message(await runCommand("metric.remove", { metric: "orders.cogs" }, omar))).toContain(
-      "orders.cogs is used by the app weekly.",
-    );
     await expect(ordersIn(repoDir)).resolves.toBe(before);
-  });
-
-  it("is removed, with its name in the cube's access policy", async () => {
-    const { repoDir, omar, before } = await withByHand();
-    cubeRuns(fake, "orders.count");
-    await expect(runCommand("metric.remove", { metric: "orders.cogs" }, omar)).resolves.toEqual({
-      ok: true,
-      result: { name: "orders.cogs", title: "Cost of goods", file: "model/cubes/orders.yml" },
-    });
-    await expect(ordersIn(repoDir)).resolves.toBe(
-      before.replace(BY_HAND, "").replace(", excludes: [cogs] }", " }"),
-    );
   });
 
   it("is never changed by a draft of another kind", async () => {
@@ -280,71 +219,8 @@ describe("a metric written in the model by hand", () => {
   });
 });
 
-describe("metric.remove", () => {
-  it("takes the metric out of its cube, leaving the file as it was before", async () => {
-    const { repoDir, omar } = await withBigOrders();
-    cubeRuns(fake, "orders.count");
-    await expect(runCommand("metric.remove", METRIC, omar)).resolves.toEqual({
-      ok: true,
-      result: { name: "orders.big_orders", title: "Big orders", file: "model/cubes/orders.yml" },
-    });
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    expect((await logOf(repoDir))[0]).toContain('Remove metric "Big orders"');
-  });
-
-  it("takes its name out of the access policy with it", async () => {
-    const repoDir = await repoWithModel();
-    const omar = authorIn(fake, "omar@acme.com", repoDir);
-    cubeRuns(fake, "orders.big_orders");
-    expect((await publishDrafted({ ...BIG, groups: ["finance"] }, omar)).ok).toBe(true);
-    cubeRuns(fake, "orders.count");
-    expect((await runCommand("metric.remove", METRIC, omar)).ok).toBe(true);
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-  });
-
-  it("is for developers and the support account, and says when there is no such metric", async () => {
-    const { repoDir, omar } = await withBigOrders();
-    await expect(
-      runCommand("metric.remove", METRIC, authorIn(fake, "li@acme.com", repoDir)),
-    ).resolves.toEqual(
-      failed(
-        "forbidden",
-        "metric.remove needs the developer role or higher, or Dipper's support account.",
-      ),
-    );
-    await expect(runCommand("metric.remove", { metric: "orders.none" }, omar)).resolves.toEqual(
-      failed("not_found", "There is no metric orders.none."),
-    );
-  });
-
-  it("removes nothing when Cube can't run the cube without it", async () => {
-    const { repoDir, omar } = await withBigOrders();
-    const before = await ordersIn(repoDir);
-    fake.replies.push({ error: "Compile error" });
-    const removed = await runCommand("metric.remove", METRIC, omar);
-    expect(message(removed)).toContain("so nothing was removed");
-    await expect(ordersIn(repoDir)).resolves.toBe(before);
-  });
-
-  it("refuses with conflict naming a sibling measure that references the member as {CUBE.x}", async () => {
-    const { repoDir, omar, before } = await withByHand();
-    const withSibling = before.replace(
-      "    dimensions:",
-      `      - name: net_margin
-        sql: "{CUBE.count} - {CUBE.cogs}"
-        type: number
-    dimensions:`,
-    );
-    await put(repoDir, "model/cubes/orders.yml", withSibling);
-    const removed = await runCommand("metric.remove", { metric: "orders.cogs" }, omar);
-    expect(removed).toMatchObject({ ok: false, error: { code: "conflict" } });
-    expect(message(removed)).toContain("orders.cogs is used by orders.net_margin.");
-    await expect(ordersIn(repoDir)).resolves.toBe(withSibling);
-  });
-});
-
-describe("segment.remove", () => {
-  it("takes the cube's only segment out with its list, and changes one drafted again", async () => {
+describe("a segment made in Dipper", () => {
+  it("changes when drafted again", async () => {
     const repoDir = await repoWithModel();
     const omar = authorIn(fake, "omar@acme.com", repoDir);
     const big = { cube: "orders", title: "Big orders", description: "Over $200.", sql: "v > 200" };
@@ -363,11 +239,5 @@ describe("segment.remove", () => {
     ).resolves.toMatchObject({ ok: true, result: { changes: true } });
     expect(await ordersIn(repoDir)).toContain("v > 500");
     expect((await logOf(repoDir))[0]).toContain('Change segment "Big orders"');
-
-    cubeRuns(fake, "orders.count");
-    expect((await runCommand("segment.remove", { segment: "orders.big_orders" }, omar)).ok).toBe(
-      true,
-    );
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
   });
 });

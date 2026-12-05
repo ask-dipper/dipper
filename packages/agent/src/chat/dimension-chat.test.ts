@@ -27,7 +27,7 @@ const started = async (email: string, responses: FauxResponseStep[]) =>
 
 it("reads and drafts unasked, refuses a publish with no version, and asks before one with it", async () => {
   const t = await started(DEV, [
-    runs("dimension.get", { dimension: "orders.ordered_at" }, "call-1"),
+    runs("cube.get", { cube: "orders" }, "call-1"),
     runs("dimension.draft", ORDERED, "call-2"),
     runs("draft.publish", { kind: "dimension", name: "orders.ordered_at" }, "call-3"),
     runs("draft.publish", { kind: "dimension", name: "orders.ordered_at", version: 1 }, "call-4"),
@@ -61,7 +61,7 @@ it("reads and drafts unasked, refuses a publish with no version, and asks before
 
 it("doesn't let someone who can't change the model read or draft a dimension", async () => {
   const t = await started(PRIYA, [
-    runs("dimension.get", { dimension: "orders.ordered_at" }, "call-1"),
+    runs("cube.get", { cube: "orders" }, "call-1"),
     runs("dimension.draft", ORDERED, "call-2"),
   ]);
   await t.agent.send(PRIYA, t.id, { text: "Change the order date." });

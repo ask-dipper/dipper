@@ -522,6 +522,22 @@ describe("cube.get and cube.edit", () => {
     expect(text(refused)).toContain("model.rename");
   });
 
+  it("warn when the date the cube's metrics are counted by would go", async () => {
+    const date =
+      "      - name: ordered_at\n        sql: ordered_at\n        type: time\n        granularities:\n          - { name: week_sunday, interval: 1 week, offset: -1 day }\n";
+    const { who } = await omar({
+      published: FULL.replace("    joins:\n", "    meta: { date: ordered_at }\n    joins:\n"),
+    });
+    await expect(edit(who, [[date, ""]])).resolves.toMatchObject({
+      ok: true,
+      result: {
+        warnings: [
+          "orders counts its metrics by ordered_at, which the draft removes. Name another date in meta.date.",
+        ],
+      },
+    });
+  });
+
   it("leave what the model itself reads to Cube, which compiles the whole model", async () => {
     const base = metric("base", "        type: count\n        public: false\n");
     const reader = metric("twice", '        sql: "{base} * 2"\n        type: number\n');
@@ -790,6 +806,37 @@ describe("draft.preview and draft.publish of a cube's file", () => {
       ok: true,
       result: { version: 1 },
     });
+  });
+
+  it("take a metric, a dimension, and a segment nothing uses out of the cube in one commit", async () => {
+    const paid = '    segments:\n      - name: paid\n        sql: "{CUBE}.order_value > 0"\n';
+    const spare = metric("spare");
+    const note = "      - name: note\n        sql: note\n        type: string\n";
+    const published = ORDERS.replace(DIMENSIONS, `${spare}${paid}${DIMENSIONS}${note}`);
+    const { repoDir, who } = await omar({ published });
+    await expect(
+      edit(who, [
+        [spare, ""],
+        [paid, ""],
+        [note, ""],
+      ]),
+    ).resolves.toMatchObject({
+      ok: true,
+      result: {
+        changes: [
+          "Removes the metric spare.",
+          "Removes the dimension note.",
+          "Removes the segment paid.",
+        ],
+        warnings: [],
+      },
+    });
+    const commits = (await logOf(repoDir)).length;
+    await expect(runCommand("draft.publish", { ...KIND, version: 1 }, who)).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await logOf(repoDir)).toHaveLength(commits + 1);
   });
 
   it("refuse a draft whose published file changed since it started", async () => {

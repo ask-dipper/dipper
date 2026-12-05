@@ -63,7 +63,6 @@ describe("AUTO_ALLOW_POLICY", () => {
 
 describe("mayAutoAllow", () => {
   it("lets a model removal and a publish be judged", () => {
-    expect(mayAutoAllow(named("metric.remove"), { metric: "orders.count" })).toBe(true);
     expect(mayAutoAllow(named("cube.remove"), { cube: "coverage" })).toBe(true);
     expect(mayAutoAllow(named("app.publish"), { app: "weekly-sales", version: 3 })).toBe(true);
   });

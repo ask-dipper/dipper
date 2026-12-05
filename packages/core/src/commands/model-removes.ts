@@ -1,45 +1,10 @@
-// metric.remove, segment.remove, and cube.remove (concept/metrics.md#changing-or-removing-one,
-// #removing-a-cube): take a metric, a segment, or a whole cube out of the model, while nothing
-// uses it.
+// cube.remove (concept/metrics.md#removing-a-cube): takes a whole cube out of the model, while
+// nothing uses it. A metric, a dimension, or a segment is removed with cube.edit.
 import Type from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { removeCube } from "../cubes/remove.ts";
 import { cubeJoins } from "./cube-joins.ts";
-import { removeMember } from "../metrics/remove.ts";
-import { FOR_AUTHORS, MetricName, SegmentName } from "./model-drafts.ts";
-
-const Removed = Type.Object({
-  name: Type.String({ description: "Its name in queries, such as orders.big_orders." }),
-  title: Type.String(),
-  file: Type.String({ description: "The cube file in the client repo that held it." }),
-});
-
-const describe = (noun: string): string =>
-  `Removes a ${noun} from its cube in the model, whether Dipper added it or a person wrote it there, and commits the change as the person. Developers and Dipper's support account only. Only while nothing uses it: it is refused, naming what uses it, when an app, a hub, a skill, an alert, a draft, someone's Home, or another metric does. Cube must run the cube without it first; if it can't, nothing is removed. To change one instead, draft it again under the same name with ${noun}.draft.`;
-
-const metricRemove: Command = defineCommand({
-  name: "metric.remove",
-  description: describe("metric"),
-  input: Type.Object({ metric: MetricName }, { additionalProperties: false }),
-  output: Removed,
-  effects: "write",
-  ...FOR_AUTHORS,
-  run: async ({ metric }, context) => ({
-    result: await removeMember(context, metric, { noun: "metric", list: "measures" }),
-  }),
-});
-
-const segmentRemove: Command = defineCommand({
-  name: "segment.remove",
-  description: describe("segment"),
-  input: Type.Object({ segment: SegmentName }, { additionalProperties: false }),
-  output: Removed,
-  effects: "write",
-  ...FOR_AUTHORS,
-  run: async ({ segment }, context) => ({
-    result: await removeMember(context, segment, { noun: "segment", list: "segments" }),
-  }),
-});
+import { FOR_AUTHORS } from "./model-drafts.ts";
 
 const cubeRemove: Command = defineCommand({
   name: "cube.remove",
@@ -64,5 +29,5 @@ const cubeRemove: Command = defineCommand({
   run: async ({ cube }, context) => ({ result: await removeCube(context, cube) }),
 });
 
-/** metric.remove, segment.remove, and cube.remove, and the commands for a cube's joins. */
-export const modelRemoves: Command[] = [metricRemove, segmentRemove, cubeRemove, ...cubeJoins];
+/** cube.remove, and the commands for a cube's joins. */
+export const modelRemoves: Command[] = [cubeRemove, ...cubeJoins];

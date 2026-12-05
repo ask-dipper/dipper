@@ -33,10 +33,13 @@ describe("the rules for asking the person", () => {
 });
 
 describe("the rules for a cube's file", () => {
-  it("send several changes to one cube, its order, and chained metrics to cube.edit", () => {
+  it("send any change to a cube's file, and a remove, to cube.edit, with every warning", () => {
     const text = rules();
-    expect(text).toContain("use cube.edit and not one draft per member");
-    expect(text).toContain("read the cube's file with cube.get");
+    expect(text).toContain("cube.edit changes anything in the file of a cube the model has");
+    expect(text).toContain("to remove a metric, a dimension, or a segment");
+    expect(text).toContain("every warning");
+    expect(text).not.toMatch(/(metric|segment|dimension)\.remove|dimension\.get/);
+    expect(text).toContain("read the file with cube.get");
     expect(text).toContain("run draft.preview with kind cube.edit");
   });
 });

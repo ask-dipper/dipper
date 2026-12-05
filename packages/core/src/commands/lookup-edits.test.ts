@@ -53,17 +53,6 @@ it("renames a lookup cube after querying a public dimension under the new name",
   await expect(readFile(file, "utf8")).resolves.toContain("name: places");
 });
 
-it("removes a lookup dimension after querying a remaining public dimension", async () => {
-  const { who, file } = await lookup();
-  await expect(
-    runCommand("dimension.remove", { dimension: "lookup.label" }, who),
-  ).resolves.toMatchObject({
-    ok: true,
-  });
-  expect(fake.queries).toMatchObject([{ dimensions: ["lookup.region"], limit: 1 }]);
-  await expect(readFile(file, "utf8")).resolves.not.toContain("name: label");
-});
-
 it("checks a renamed lookup segment over a public dimension", async () => {
   const { who } = await lookup();
   await expect(

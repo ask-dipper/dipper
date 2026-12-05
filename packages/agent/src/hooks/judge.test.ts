@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLEAR_YES, jevJudge, MOST_CHARACTERS, QUESTIONS, type Judged } from "./judge.ts";
 
 const JUDGED: Judged = {
-  person: "Delete these metrics.",
-  agentBefore: "Three metrics are unused: orders.big_orders, orders.cogs, and orders.returns.",
-  command: "metric.remove",
-  input: { metric: "orders.big_orders" },
-  question: "Remove the metric orders.big_orders?",
+  person: "Delete these cubes.",
+  agentBefore: "Three cubes are unused: coverage, returns, and visits.",
+  command: "cube.remove",
+  input: { cube: "coverage" },
+  question: "Remove the cube coverage?",
 };
 
 const YES = { asked: 0.99, target: 0.97, instruction: 0.98 };
@@ -30,9 +30,9 @@ describe("the judge of a write", () => {
           person_message: JUDGED.person,
           agent_message_before: JUDGED.agentBefore,
           proposed_change: {
-            command: "metric.remove",
-            input: { metric: "orders.big_orders" },
-            question: "Remove the metric orders.big_orders?",
+            command: "cube.remove",
+            input: { cube: "coverage" },
+            question: "Remove the cube coverage?",
           },
         },
         questions: QUESTIONS,

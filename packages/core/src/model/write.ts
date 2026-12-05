@@ -59,20 +59,6 @@ export interface MemberRef {
   readonly name: string;
 }
 
-/**
- * The file's text with the cube's member of this name taken out. With `policy`, the cube's access
- * policy is written as given. A list left with no member goes with its key. Throws invalid_file
- * where the cube has no such member, or its list isn't one Dipper can change.
- */
-export function dropMember(text: string, ref: MemberRef, policy?: readonly PolicyEntry[]): string {
-  const cube = cubeNode(text, ref.place.cube);
-  const splices = [
-    dropSplice(text, findItem(cube, ref.place.list, ref.name)),
-    ...(policy === undefined ? [] : [policySplice(text, cube, policy)]),
-  ];
-  return applySplices(text, splices);
-}
-
 /** The member as the file's YAML holds it, with its cube. Throws invalid_file where it has none. */
 export function memberNode(text: string, { place, name }: MemberRef): MemberNode {
   const doc = parseDocument(text);

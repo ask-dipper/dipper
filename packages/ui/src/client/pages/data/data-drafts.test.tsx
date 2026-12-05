@@ -142,7 +142,7 @@ test("shows what an edit of the cube's file changes, then publishes the version 
   render(<DataPage api={acme({ publishKeptDraft })} drafts={DEVELOPER} />);
   const opened = await open(/Edit of/, "Orders");
   expect(await opened.findByText("Moves the metric count.")).toBeDefined();
-  expect(opened.getByText("marketing stops seeing orders.discounts.")).toBeDefined();
+  expect(opened.getByText("Changes who can see orders: its access policy.")).toBeDefined();
   expect(opened.getByText("orders.count is used by the app Weekly sales.")).toBeDefined();
   fireEvent.click(opened.getByRole("button", { name: "Publish" }));
   const dialog = within(await screen.findByRole("dialog"));

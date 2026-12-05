@@ -1,4 +1,4 @@
-// dimension.draft, draft.publish of a dimension, dimension.remove and a dimension's stored draft, over
+// dimension.draft, draft.publish of a dimension, and a dimension's stored draft, over
 // made-up client repos with a dbt project and a fake Cube.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -222,43 +222,8 @@ describe("draft.publish of a dimension", () => {
   });
 });
 
-describe("dimension.remove", () => {
-  it("takes a dimension made in Dipper out of its cube and commits as the person", async () => {
-    const repoDir = await repoWithMarts();
-    const omar = as("omar@acme.com", repoDir);
-    expect((await publishDrafted(ORDERED, omar)).ok).toBe(true);
-    fake.replies.push({
-      annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
-      data: [{ "orders.count": 1 }],
-    });
-    await expect(runCommand("dimension.remove", DIMENSION, omar)).resolves.toEqual({
-      ok: true,
-      result: { name: "orders.ordered_at", title: "Ordered at", file: "model/cubes/orders.yml" },
-    });
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    expect((await logOf(repoDir))[0]).toBe('omar@acme.com: Remove dimension "Ordered at"');
-  });
-
-  it("takes out a dimension written in the model by hand, and its list when it was the last", async () => {
-    const repoDir = await repoWithMarts();
-    fake.replies.push({
-      annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
-      data: [{ "orders.count": 1 }],
-    });
-    const removed = await runCommand(
-      "dimension.remove",
-      { dimension: "orders.email" },
-      as("omar@acme.com", repoDir),
-    );
-    expect(removed.ok).toBe(true);
-    await expect(ordersIn(repoDir)).resolves.toBe(
-      ORDERS.replace(/ {4}dimensions:\n(?: {6,}.*\n)+/, ""),
-    );
-  });
-});
-
 describe("a dimension written in the model by hand", () => {
-  it("is drafted while a metric reads it, naming the metric, and is not removed", async () => {
+  it("is drafted while a metric reads it, naming the metric", async () => {
     const repoDir = await repoWithMarts();
     const omar = as("omar@acme.com", repoDir);
     await writeFile(
@@ -272,11 +237,6 @@ describe("a dimension written in the model by hand", () => {
     await expect(
       runCommand("dimension.draft", { ...email, title: "Customer email" }, omar),
     ).resolves.toMatchObject({ ok: true, result: { changes: true, uses: ["orders.buyers"] } });
-    expect(
-      text(await runCommand("dimension.remove", { dimension: "orders.email" }, omar)),
-    ).toContain(
-      "orders.email is used by orders.buyers. A dimension can be removed only while nothing uses it",
-    );
   });
 
   it("changes in place, and stays flagged as personal data", async () => {

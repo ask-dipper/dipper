@@ -1,17 +1,14 @@
-// dimension.draft, its kind of the draft.* commands, which publish it, dimension.get, and
-// dimension.remove (concept/metrics.md#changing-the-model). Admins,
+// dimension.draft and its kind of the draft.* commands, which publish it
+// (concept/metrics.md#changing-the-model). Admins,
 // developers, and Dipper's support account add a dimension to a cube the model already has, over
 // one column of the cube's dbt mart. It goes the way a new metric does: a shared draft, a check
 // Cube runs from a draft the live model never holds, and a publish that commits like any other.
 import { dimensionDraftSummary } from "../dimensions/summary.ts";
 import Type from "typebox";
-import { defineCommand, type Command } from "../command.ts";
 import { DimensionDraft, DimensionDraftBody, KeptDimensionDraft } from "../dimensions/draft.ts";
-import { DimensionDetails, getDimension } from "../dimensions/get.ts";
 import { planDimension } from "../dimensions/plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
-import { removeMember } from "../metrics/remove.ts";
-import { draftCommands, draftShapes, FOR_AUTHORS } from "./model-drafts.ts";
+import { draftCommands, draftShapes } from "./model-drafts.ts";
 import { MEMBER_NAME } from "../metrics/names.ts";
 
 const DimensionName = Type.String({
@@ -44,32 +41,4 @@ export const { draft: dimensionDraft, kept: dimensionKept } = draftCommands({
   Named,
   Kept: KeptDimensionDraft,
   drafted: ({ version, ...definition }) => ({ definition, expected: version }),
-});
-
-export const dimensionRemove: Command = defineCommand({
-  name: "dimension.remove",
-  description:
-    "Removes a dimension from its cube in the model, whether Dipper added it or a person wrote it there, and commits the change as the person. Developers and Dipper's support account only. Only while nothing uses it: it is refused, naming what uses it, when an app, a hub, a skill, an alert, a draft, or a metric does. The cube's key and the date its metrics are counted by are never removed. Cube must run the cube without it first; if it can't, nothing is removed. To change one instead, draft it again under the same name with dimension.draft.",
-  input: Named,
-  output: Type.Object({
-    name: Type.String({ description: "Its name in queries, such as orders.channel." }),
-    title: Type.String(),
-    file: Type.String({ description: "The cube file in the client repo that held it." }),
-  }),
-  effects: "write",
-  ...FOR_AUTHORS,
-  run: async ({ dimension }, context) => ({
-    result: await removeMember(context, dimension, { noun: "dimension", list: "dimensions" }),
-  }),
-});
-
-export const dimensionGet: Command = defineCommand({
-  name: "dimension.get",
-  description:
-    "Returns one dimension as the model has it: its title, description, the SQL it reads, its type, whether it is flagged as customer details, whether it is the cube's key or the date the cube's metrics are counted by, the groups that see it, and what uses it. Developers and Dipper's support account only. Read it before changing a dimension: a change is drafted whole with dimension.draft under the same name, so what the draft leaves out is taken off.",
-  input: Named,
-  output: DimensionDetails,
-  effects: "read",
-  ...FOR_AUTHORS,
-  run: async ({ dimension }, context) => ({ result: await getDimension(context, dimension) }),
 });

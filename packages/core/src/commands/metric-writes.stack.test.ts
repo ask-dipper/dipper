@@ -72,7 +72,7 @@ describe("draft.publish of a metric against Cube", () => {
     expect(rows).toMatch(/"orders\.stack_test_big_orders":\d+/);
   });
 
-  it("changes a metric nothing uses, then removes it, and Cube follows each time", async () => {
+  it("changes a metric nothing uses, and Cube follows each time", async () => {
     before = await fileNow();
     await draft(BIG);
     expect((await run("dev@acme.com", "draft.publish", METRIC_DRAFT)).ok).toBe(true);
@@ -93,14 +93,7 @@ describe("draft.publish of a metric against Cube", () => {
     expect(JSON.stringify(answer.ok ? answer.result : answer.error)).toMatch(
       /"orders\.stack_test_big_orders":\d+(?:\.\d+)?[,}]/,
     );
-    await expect(run("dev@acme.com", "metric.remove", METRIC)).resolves.toMatchObject({
-      ok: true,
-      result: { title: "Stack test big orders" },
-    });
-    await expect(lastCommit()).resolves.toBe('Remove metric "Stack test big orders"');
-    await expect(fileNow()).resolves.toBe(before);
-    expect((await run("sam@acme.com", "query.run", asked)).ok).toBe(false);
-    // Three changes to the model, each of which Cube runs and then loads.
+    // Two changes to the model, each of which Cube runs and then loads.
   }, 30_000);
 
   it("saves nothing when Cube can't run the metric, and Cube keeps answering", async () => {

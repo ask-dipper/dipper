@@ -90,6 +90,18 @@ const keyOf = (raw: Fields): unknown =>
     .map(({ name, sql, type }) => ({ name, sql, type }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
+/** A warning when the date the cube's metrics are counted by isn't a dimension of the draft's. */
+function undated(before: Side, after: Side): string[] {
+  const date = Value.Check(Fields, after.raw["meta"]) ? after.raw["meta"]["date"] : undefined;
+  if (typeof date !== "string" || memberIn(after.cube, date) !== undefined) {
+    return [];
+  }
+  const how = memberIn(before.cube, date) === undefined ? "doesn't hold" : "removes";
+  return [
+    `${after.cube.name} counts its metrics by ${date}, which the draft ${how}. Name another date in meta.date.`,
+  ];
+}
+
 /** What the draft changes that the person should weigh: who sees the cube, what it reads, the rest of the file. */
 function shapeWarnings(file: string, before: Side, after: Side): string[] {
   const name = after.cube.name;
@@ -110,6 +122,7 @@ function shapeWarnings(file: string, before: Side, after: Side): string[] {
     ...(isDeepStrictEqual(keyOf(before.raw), keyOf(after.raw)) ? [] : ["its key"]),
   ];
   return [
+    ...undated(before, after),
     ...(seen.length === 0 ? [] : [`Changes who can see ${name}: ${seen.join(", ")}.`]),
     ...(reads.length === 0 ? [] : [`Changes what ${name} reads or joins: ${reads.join(", ")}.`]),
     ...(isDeepStrictEqual(before.rest, after.rest)

@@ -79,32 +79,6 @@ export async function changeable(
   };
 }
 
-/**
- * The cube's member to remove, or undefined when the cube has nothing by the name. Throws
- * conflict as changeable does, and when anything uses the member.
- */
-export async function removable(
-  context: Context,
-  model: readonly Located[],
-  home: Located,
-  named: Named,
-): Promise<ModelMember | undefined> {
-  const existing = await changeable(context, model, home, named);
-  if (existing?.date === true) {
-    throw new CommandError(
-      "conflict",
-      `${home.cube.name}.${named.short} is the date the cube's metrics are counted by, so it can't be removed. Change the cube's date with cube.change first.`,
-    );
-  }
-  if (existing !== undefined && existing.uses.length > 0) {
-    throw new CommandError(
-      "conflict",
-      `${home.cube.name}.${named.short} is used by ${existing.uses.join(", ")}. A ${named.noun} can be removed only while nothing uses it, so nothing that reads it breaks. Take it out of those first.`,
-    );
-  }
-  return existing?.member;
-}
-
 /** What a draft says when it would change a member something uses. */
 export function usesNote(name: string, uses: readonly string[]): string[] {
   return uses.length === 0

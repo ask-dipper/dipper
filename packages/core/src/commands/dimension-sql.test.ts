@@ -1,5 +1,5 @@
-// A dimension written as SQL over its mart's columns, the date a cube's metrics are counted by,
-// and dimension.get (concept/metrics.md#adding-a-dimension), over made-up client repos with a dbt
+// A dimension written as SQL over its mart's columns, and the date a cube's metrics are counted
+// by (concept/metrics.md#adding-a-dimension), over made-up client repos with a dbt
 // project and a fake Cube.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -181,7 +181,7 @@ describe("the date a cube's metrics are counted by", () => {
     );
   });
 
-  it("can't become another type, and can't be removed", async () => {
+  it("can't become another type", async () => {
     const { who } = await omar(DATED);
     const drafted = await runCommand(
       "dimension.draft",
@@ -191,35 +191,5 @@ describe("the date a cube's metrics are counted by", () => {
     expect(text(drafted)).toBe(
       "orders.ordered_at is the date the cube's metrics are counted by, so it stays a time. Change the cube's date with cube.change first.",
     );
-    const removed = await runCommand("dimension.remove", { dimension: "orders.ordered_at" }, who);
-    expect(text(removed)).toBe(
-      "orders.ordered_at is the date the cube's metrics are counted by, so it can't be removed. Change the cube's date with cube.change first.",
-    );
-  });
-});
-
-describe("dimension.get", () => {
-  it("returns a dimension as the model has it, with its SQL and who sees it", async () => {
-    const { who } = await omar(DATED);
-    await expect(runCommand("dimension.get", { dimension: "orders.email" }, who)).resolves.toEqual({
-      ok: true,
-      result: {
-        name: "orders.email",
-        title: "email",
-        sql: "customer_email",
-        type: "string",
-        pii: true,
-        key: false,
-        date: false,
-        visibleTo: ["everyone"],
-        uses: [],
-        file: "model/cubes/orders.yml",
-      },
-    });
-    await expect(
-      runCommand("dimension.get", { dimension: "orders.ordered_at" }, who),
-    ).resolves.toMatchObject({ ok: true, result: { date: true, type: "time" } });
-    const missing = await runCommand("dimension.get", { dimension: "orders.nope" }, who);
-    expect(text(missing)).toBe("orders has no dimension named nope.");
   });
 });

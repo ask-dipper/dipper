@@ -73,7 +73,7 @@ import { cubeDraft } from "./commands/cubes.ts";
 import { cubeViewCommands } from "./commands/cube-views.ts";
 import { cubeAccessDraft } from "./commands/cube-access.ts";
 import { cubeEdit, cubeGet } from "./commands/cube-edit.ts";
-import { dimensionDraft, dimensionGet, dimensionRemove } from "./commands/dimension-commands.ts";
+import { dimensionDraft } from "./commands/dimension-commands.ts";
 import { cubeChange } from "./commands/cube-change.ts";
 import { modelRemoves } from "./commands/model-removes.ts";
 import { modelRename } from "./commands/model-renames.ts";
@@ -158,8 +158,6 @@ export const commands: readonly Command[] = [
   cubeGet,
   cubeEdit,
   dimensionDraft,
-  dimensionGet,
-  dimensionRemove,
   cubeChange,
   modelRename,
   metricSetWording,
