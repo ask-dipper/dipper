@@ -360,36 +360,27 @@ interface ResolveContext {
   readonly treeFormat: NumberFormat | undefined;
 }
 
-interface ResolveChildrenInput {
-  readonly id: string;
-  readonly node: DriverNode;
-  readonly path: readonly number[];
-  readonly depth: number;
-  readonly parent: ParentSummary;
-  readonly parentColumn?: Column | undefined;
-  readonly parentFormat?: NumberFormat | undefined;
-  readonly ctx: ResolveContext;
-}
-
-function resolveExpandedChildren(input: ResolveChildrenInput): {
-  readonly children: readonly ResolvedDriverNode[];
-  readonly reconciliation: ReconciliationInfo;
-} {
-  const { id, node, path, depth, parent, parentColumn, parentFormat, ctx } = input;
-  const mapped = (node.children ?? []).map((child, index) =>
-    resolveNode(child, [...path, index], depth + 1, ctx),
+function expandNode(
+  base: ResolvedDriverNode,
+  path: readonly number[],
+  ctx: ResolveContext,
+): ResolvedDriverNode {
+  const parent: ParentSummary = { ...base, relation: base.node.relation ?? "sum" };
+  const mapped = (base.node.children ?? []).map((child, index) =>
+    resolveNode(child, [...path, index], base.depth + 1, ctx),
   );
   if (parent.relation === "sum" || parent.relation === "signed_sum") {
     const reconciled = reconcileAdditive({
-      nodeId: id,
-      depth,
+      nodeId: base.id,
+      depth: base.depth,
       parent,
       children: mapped,
       treeFormat: ctx.treeFormat,
-      parentColumn,
-      parentFormat,
+      parentColumn: base.column,
+      parentFormat: base.format,
     });
     return {
+      ...base,
       children: applyEdgeAttributions(parent, reconciled.children),
       reconciliation: reconciled.info,
     };
@@ -404,6 +395,7 @@ function resolveExpandedChildren(input: ResolveChildrenInput): {
           ? "no_compare"
           : "reconciled";
   return {
+    ...base,
     children: applyEdgeAttributions(parent, mapped),
     reconciliation: { status, residualCurrent: null, residualDelta: null },
   };
@@ -440,26 +432,7 @@ function resolveNode(
   if (!hasChildren || !ctx.expandedIds.has(id)) {
     return base;
   }
-  const parent: ParentSummary = {
-    relation: node.relation ?? "sum",
-    current: metrics.current,
-    prior: metrics.prior,
-    delta: metrics.delta,
-    direction,
-  };
-  return {
-    ...base,
-    ...resolveExpandedChildren({
-      id,
-      node,
-      path,
-      depth,
-      parent,
-      parentColumn: metrics.column,
-      parentFormat: base.format,
-      ctx,
-    }),
-  };
+  return expandNode(base, path, ctx);
 }
 
 export function resolveDriverTree(

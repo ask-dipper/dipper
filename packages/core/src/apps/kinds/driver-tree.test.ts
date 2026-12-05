@@ -258,10 +258,40 @@ function childAt(node: { readonly children: readonly unknown[] }, index: number)
 }
 
 describe("resolveDriverTree variance math and reconciliation", () => {
+  it("expands a nested branch without changing its children's order or path-based IDs", () => {
+    const metric = { dataset: "sales", field: "m.sales" };
+    const root: DriverNode = {
+      ...metric,
+      children: [
+        { ...metric, label: "Online" },
+        {
+          ...metric,
+          label: "Retail",
+          children: [
+            { ...metric, label: "West" },
+            { ...metric, label: "East" },
+          ],
+        },
+      ],
+    };
+    const states = new Map([["sales", readyState("m.sales", 0, 0)]]);
+    const closed = resolveDriverTree(root, states, new Set(["root"]));
+    expect(closed.children[1]).toMatchObject({ id: "node_1", children: [] });
+
+    const open = resolveDriverTree(root, states, new Set(["root", "node_1"]));
+    expect(
+      open.children[1]?.children.map(({ node, id, depth }) => [node.label, id, depth]),
+    ).toEqual([
+      ["West", "node_1_0", 2],
+      ["East", "node_1_1", 2],
+    ]);
+  });
+
   it("reconciles exact sums and creates synthetic Other when residual is within 5%", () => {
     const root: DriverNode = {
       id: "rev",
       label: "Revenue",
+      format: { decimals: 2 },
       dataset: "rev",
       field: "m.rev",
       relation: "sum",
@@ -278,6 +308,7 @@ describe("resolveDriverTree variance math and reconciliation", () => {
         ["b", readyState("m.rev", 40, 40)],
       ]),
       new Set(["rev"]),
+      { style: "currency", decimals: 0 },
     );
 
     expect(resolved.reconciliation).toMatchObject({ status: "adjusted" });
@@ -289,6 +320,7 @@ describe("resolveDriverTree variance math and reconciliation", () => {
       prior: 0,
       delta: 2,
       column: { format: "currency" },
+      format: { style: "currency", decimals: 2 },
       attribution: { sentiment: "neutral" },
     });
     expect(resolved.children[0]).toMatchObject({
