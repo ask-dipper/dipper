@@ -5,11 +5,42 @@ import {
   bucketTimeX,
   categoryX,
   dateOf,
+  distinctKeys,
   nearestIndex,
   numberOf,
   numberX,
   spanNumberX,
 } from "./x-model.ts";
+
+import { resolveDateFormat } from "./chart-formatters.ts";
+
+it("keeps category keys stable and distinguishes repeated labels", () => {
+  expect(distinctKeys(["East", "West", "East", "East"])).toEqual([
+    "East",
+    "West",
+    "East#1",
+    "East#2",
+  ]);
+});
+
+it("labels quarterly categories by quarter and distinguishes dates in different years", () => {
+  for (const [dates, expected] of [
+    [
+      [new Date(2026, 0, 1), new Date(2026, 3, 1)],
+      ["Q1", "Q2"],
+    ],
+    [
+      [new Date(2025, 1, 2), new Date(2026, 1, 2)],
+      ["Feb 2025", "Feb 2026"],
+    ],
+  ] as const) {
+    const formatter = resolveDateFormat(
+      dates.map((date) => ({ date })),
+      "date",
+    );
+    expect(dates.map((date) => formatter.format(date))).toEqual(expected);
+  }
+});
 
 const rows = [{ v: 0 }, { v: 1 }, { v: 4 }, { v: 10 }];
 const value = (row: Record<string, unknown>): number => numberOf(row["v"]);

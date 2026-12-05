@@ -50,5 +50,36 @@ export function dateBucketFormatter(dates: readonly Date[]): ((date: Date) => st
   return (date) => formatter.format(date);
 }
 
+const dateLabelFormats = [
+  shortDateFmt,
+  new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }),
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }),
+  new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }),
+] as const;
+
+export function resolveDateFormat(
+  data: readonly Record<string, unknown>[],
+  xDataKey: string,
+): { readonly format: (date: Date) => string } {
+  const dates = data
+    .map((d) => d[xDataKey])
+    .filter((value): value is Date => value instanceof Date);
+  const bucketFormat = dateBucketFormatter(dates);
+  if (bucketFormat !== null) {
+    return { format: bucketFormat };
+  }
+  return (
+    dateLabelFormats.find(
+      (format) => new Set(dates.map((date) => format.format(date))).size === dates.length,
+    ) ?? dateLabelFormats[3]
+  );
+}
+
 const intNumberFormat = new Intl.NumberFormat("en-US");
 export const intFmt = (value: number): string => intNumberFormat.format(value);

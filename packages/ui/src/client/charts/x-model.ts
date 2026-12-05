@@ -64,6 +64,19 @@ export function categoryX(scale: ScaleBand, key: (row: Row) => string): Category
   };
 }
 
+/**
+ * A React key for each band, from its label. Two rows can share a label, so a repeat gets its
+ * count after it, and a chart without repeats keeps its labels as keys.
+ */
+export function distinctKeys(labels: readonly string[]): string[] {
+  const seen = new Map<string, number>();
+  return labels.map((label) => {
+    const count = seen.get(label) ?? 0;
+    seen.set(label, count + 1);
+    return count === 0 ? label : `${label}#${String(count)}`;
+  });
+}
+
 /** A band for each of `keys`, across `width`, spaced as a bar chart's bands are. */
 export function bands(keys: readonly string[], width: number, gap = BAR_GAP): ScaleBand {
   return scaleBand<string>({ domain: [...keys], range: [0, width], padding: gap });

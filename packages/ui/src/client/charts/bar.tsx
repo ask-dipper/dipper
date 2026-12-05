@@ -6,10 +6,9 @@ import { motion } from "motion/react";
 import { memo, type ReactNode, useContext, useId, useMemo } from "react";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
 import { type BarAction, BarActions, barActionProps } from "./bar-actions.ts";
-import { distinctKeys } from "./bar-chart-helpers.ts";
 import { chartCssVars, useChart, useChartStable, useYScale } from "./chart-context.tsx";
 import { useSeriesFade } from "./series-fade.tsx";
-import type { CategoryX } from "./x-model.ts";
+import { distinctKeys, type CategoryX } from "./x-model.ts";
 
 type ScaleLinear = ReturnType<typeof scaleLinear<number>>;
 
