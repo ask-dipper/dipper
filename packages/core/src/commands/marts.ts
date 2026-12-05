@@ -12,7 +12,7 @@ import { cubesOn } from "../cubes/reads.ts";
 import { readModel } from "../model/model.ts";
 import { martRows } from "./mart-rows.ts";
 import { martSql } from "./mart-sql.ts";
-import { FOR_AUTHORS } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 /** Whether the mart's name, its description, or one of its columns' names holds the word. */
 function holds(mart: Mart, word: string): boolean {

@@ -10,7 +10,7 @@ import { planCube, type CubePlan } from "./plan.ts";
 import type { CubePreview } from "./preview-result.ts";
 import { repeatsOf, type LookupCount } from "./lookup-plan.ts";
 import { countKey } from "./key-count.ts";
-import { joinRepeats, runJoins } from "./draft-joins.ts";
+import { joinRepeats, runJoins } from "./join.ts";
 
 /** What every command tells a cube's author of the plan. */
 export function plannedOf(

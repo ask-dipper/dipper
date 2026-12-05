@@ -6,7 +6,7 @@ import { defineCommand, type Command } from "../command.ts";
 import { renameCube } from "../cubes/rename.ts";
 import { CommandError } from "../errors.ts";
 import { renameMember, type Kind } from "../metrics/rename.ts";
-import { FOR_AUTHORS } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 /** The kinds of member renamed by their name in queries, cube.member. */
 const MEMBERS: Readonly<Record<string, Kind>> = {

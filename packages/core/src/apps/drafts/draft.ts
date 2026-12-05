@@ -1,0 +1,625 @@
+// Deep App Draft module (concept/edit-lifecycle.md#app-drafts): creating, opening, viewing,
+// editing, publishing, listing, summarizing, and rewriting shared app drafts. Repo write locking
+// and post-publish self-healing (wasSent/unlessSent) are completely internal to this module.
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { accessNames, hasRole } from "../../access/access.ts";
+import { readAccessFile } from "../../access/file.ts";
+import type { Context } from "../../command.ts";
+import { fileStore, type Report } from "../../drafts/file.ts";
+import { isVersion, memoryDrafts, stale, storeOf, type Stored } from "../../drafts/store.ts";
+import { CommandError } from "../../errors.ts";
+import { commitOrUndo } from "../../repo/change.ts";
+import { repoText } from "../../repo/files.ts";
+import { withWriteLock } from "../../repo/lock.ts";
+import { appFile, findApp, folderProblems, openApp } from "../files.ts";
+import { withAuthor } from "../ops/callouts.ts";
+import type { AppOp } from "../ops/schema.ts";
+import { appCan, canEdit, canSee, mustEdit } from "../permissions.ts";
+import type { App, AppSummary, DraftInfo } from "../schema.ts";
+import { shrunkTooFar } from "../sizes.ts";
+import { finishSketch } from "../sketch.ts";
+import { placedComponents } from "../tree.ts";
+import { appCubeProblems } from "../validate.ts";
+import {
+  appIn,
+  changedComponents,
+  changesSentence,
+  describeEntry,
+  draftState,
+  formatted,
+  hashOf,
+  publishMessage,
+  replayWith,
+  titlesIn,
+  type DraftState,
+} from "./replay.ts";
+import {
+  DraftBody,
+  type AppDraftStore,
+  type Draft,
+  type DraftChange,
+  type DraftEntry,
+  type DraftView,
+} from "./schema.ts";
+
+type StoredDraft = Stored<DraftBody>;
+
+/** The apps' drafts in a folder on disk. */
+export function fileAppDrafts(dir: string, report?: Report): AppDraftStore {
+  return fileStore(dir, (value): value is DraftBody => Value.Check(DraftBody, value), report);
+}
+
+/** The apps' drafts in memory, for tests. */
+export function memoryAppDrafts(): AppDraftStore {
+  return memoryDrafts<DraftBody>();
+}
+
+/** An app opened for its draft. */
+export interface OpenedAppDraft {
+  /** The published app, or the draft's for an app never published. Who may do what follows it. */
+  readonly app: App;
+  /** The published file's text, or undefined for an app never published. */
+  readonly text: string | undefined;
+  readonly stored: StoredDraft;
+}
+
+/** The next draft, or null to delete it. */
+export type NextAppDraft = (draft: DraftBody, opened: OpenedAppDraft) => DraftBody | null;
+
+/**
+ * What publish did: the app as published, and the commit message it wrote. A warning says the
+ * draft couldn't be cleared; it clears itself the next time it opens.
+ */
+export interface PublishedApp {
+  readonly app: App;
+  readonly message: string;
+  readonly warning?: string;
+}
+
+/** The input that asks a read command for the app's draft. */
+export const FromDraft = Type.Optional(
+  Type.Boolean({
+    description:
+      "True reads the app as its draft would publish it, for Review. Editors who can edit the app only; an app with no draft answers not_found.",
+  }),
+);
+
+function draftsOf(context: Context): AppDraftStore {
+  return storeOf(context.drafts);
+}
+
+async function publishedText(repoDir: string, id: string): Promise<string | undefined> {
+  return repoText(repoDir, appFile(id));
+}
+
+function written(version: number | undefined, id: string): number {
+  if (version === undefined) {
+    throw stale(id);
+  }
+  return version;
+}
+
+/**
+ * Whether a publish that committed left this draft behind: the published file is the one that
+ * publish wrote, and the draft still holds exactly the changes it sent.
+ */
+function wasSent(draft: DraftBody | undefined, text: string | undefined): boolean {
+  const sent = draft?.sent;
+  if (draft === undefined || sent === undefined || text === undefined) {
+    return false;
+  }
+  return (
+    sent.hash === hashOf(text) &&
+    sent.entries.length === draft.entries.length &&
+    draft.entries.every((entry) => sent.entries.includes(entry.id))
+  );
+}
+
+/**
+ * Deletes a draft that a prior publish committed but couldn't clear. Caller holds the write lock.
+ */
+async function unlessSent(
+  store: AppDraftStore,
+  id: string,
+  stored: StoredDraft,
+  text: string | undefined,
+): Promise<StoredDraft> {
+  if (!wasSent(stored.draft, text)) {
+    return stored;
+  }
+  const version = written(await store.update(id, stored.version, null), id);
+  return { version, draft: undefined };
+}
+
+/** The app a never-published draft makes, as its owner set it when they created it. */
+function newApp(draft: DraftBody | undefined, context: Context): App | undefined {
+  if (draft?.base.hash !== null) {
+    return undefined;
+  }
+  return appIn(formatted(draft.base.text), context.weekStart);
+}
+
+async function openedAs(
+  context: Context,
+  id: string,
+  change: boolean,
+  held: boolean,
+): Promise<OpenedAppDraft> {
+  const stored = await draftsOf(context).get(id);
+  const text = await publishedText(context.repoDir, id);
+  let app: App | undefined;
+  if (text === undefined) {
+    app = newApp(stored.draft, context);
+    if (app === undefined || !canSee(app, context.person)) {
+      throw new CommandError("not_found", `There is no app ${id}.`);
+    }
+  } else {
+    app = change ? await openApp(context, id) : await findApp(context, id);
+  }
+  mustEdit(app, context.person);
+  return {
+    app,
+    text,
+    stored: held ? await unlessSent(draftsOf(context), id, stored, text) : stored,
+  };
+}
+
+/**
+ * Opens the app's draft for the person. `change` refuses an archived app
+ * (concept/apps.md#archive). Throws not_found for an app the person can't see, and forbidden for a
+ * locked one they can't edit. A draft that a publish committed but couldn't clear is cleaned up
+ * under the repo write lock.
+ */
+export async function openAppDraft(
+  context: Context,
+  id: string,
+  { change }: { readonly change: boolean },
+): Promise<OpenedAppDraft> {
+  const opened = await openedAs(context, id, change, false);
+  if (!wasSent(opened.stored.draft, opened.text)) {
+    return opened;
+  }
+  return withWriteLock(context.repoDir, async () => openedAs(context, id, change, true), {
+    signal: context.signal,
+  });
+}
+
+function draftIn(opened: OpenedAppDraft): DraftBody {
+  const { draft } = opened.stored;
+  if (draft === undefined) {
+    throw new CommandError("not_found", `${opened.app.title} has no draft.`);
+  }
+  return draft;
+}
+
+function stateOf(context: Context, opened: OpenedAppDraft, draft: DraftBody): DraftState {
+  const state = draftState(draft, opened.text, context.weekStart);
+  if (state.app === undefined) {
+    return state;
+  }
+  const own = folderProblems(draft.app, state.app);
+  const small = shrunkTooFar(state.published?.layout ?? [], state.app.layout);
+  const more = [...own, ...small];
+  return more.length === 0 ? state : { ...state, problems: [...state.problems, ...more] };
+}
+
+function changesOf(draft: DraftBody, state: DraftState): DraftChange[] {
+  const titleOf = titlesIn(state.published, state.app);
+  return draft.entries.map((entry) => ({
+    id: entry.id,
+    by: entry.by,
+    at: entry.at,
+    summary: describeEntry(entry, titleOf),
+    ...(entry.kind === "op" ? { op: entry.op } : { commit: entry.commit }),
+  }));
+}
+
+function placedBy(draft: DraftBody): Set<string> {
+  const placed = new Set<string>();
+  for (const entry of draft.entries) {
+    if (entry.kind === "op" && (entry.op.op === "layout.move" || entry.op.op === "layout.resize")) {
+      placed.add(entry.op.id);
+    }
+  }
+  return placed;
+}
+
+/** The app's draft as Review shows it, for the person. */
+export async function readDraftView(context: Context, id: string): Promise<DraftView> {
+  const opened = await openAppDraft(context, id, { change: false });
+  const draft = draftIn(opened);
+  const state = stateOf(context, opened, draft);
+  return {
+    id: draft.app,
+    version: opened.stored.version,
+    published: opened.text !== undefined,
+    app: state.app ?? null,
+    can: appCan(opened.app, context.person),
+    createdAt: draft.createdAt,
+    createdBy: draft.createdBy,
+    updatedAt: draft.updatedAt,
+    changes: changesOf(draft, state),
+    changed: changedComponents(state.published, state.app, placedBy(draft)),
+    drift: state.drift,
+    problems: [...state.problems],
+  };
+}
+
+/** The app to read: its draft when `draft` is true, and otherwise the published app. */
+export async function appToRead(context: Context, id: string, draft = false): Promise<App> {
+  if (!draft) {
+    return openApp(context, id);
+  }
+  if (!hasRole(context.person, "editor")) {
+    throw new CommandError("forbidden", "Only editors can read an app's draft.");
+  }
+  const opened = await openAppDraft(context, id, { change: false });
+  const { app, problems } = stateOf(context, opened, draftIn(opened));
+  if (app === undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `The draft of ${opened.app.title} can't be drawn yet: ${problems.join(" ")}`,
+    );
+  }
+  return app;
+}
+
+/** Starts a new never-published app draft under the repo's write lock. */
+export async function createAppDraft(context: Context, id: string, text: string): Promise<void> {
+  const store = draftsOf(context);
+  const now = context.now().toISOString();
+  const body: DraftBody = {
+    app: id,
+    base: { text, hash: null },
+    entries: [],
+    createdAt: now,
+    createdBy: context.person.email,
+    updatedAt: now,
+  };
+  await withWriteLock(
+    context.repoDir,
+    async () => {
+      const stored = await store.get(id);
+      if (stored.draft !== undefined || (await publishedText(context.repoDir, id)) !== undefined) {
+        throw new CommandError("conflict", `There is already an app ${id}. Pick another id.`);
+      }
+      if ((await store.update(id, stored.version, body)) === undefined) {
+        throw new CommandError("conflict", `Someone created ${id} just now. Pick another id.`);
+      }
+    },
+    { signal: context.signal },
+  );
+}
+
+function started(context: Context, text: string, id: string): DraftBody {
+  const now = context.now().toISOString();
+  return {
+    app: id,
+    base: { text, hash: hashOf(text) },
+    entries: [],
+    createdAt: now,
+    createdBy: context.person.email,
+    updatedAt: now,
+  };
+}
+
+/**
+ * A draft with no changes left moves onto the newer published file, so it can't replace what
+ * changed there (concept/edit-lifecycle.md#drift).
+ */
+function caughtUp(draft: DraftBody, text: string): DraftBody {
+  return draft.entries.length > 0 || draft.base.hash === null || draft.base.hash === hashOf(text)
+    ? draft
+    : { ...draft, base: { text, hash: hashOf(text) } };
+}
+
+function current(context: Context, opened: OpenedAppDraft, id: string): DraftBody | undefined {
+  const { draft } = opened.stored;
+  if (opened.text === undefined) {
+    return draft;
+  }
+  return draft === undefined ? started(context, opened.text, id) : caughtUp(draft, opened.text);
+}
+
+/**
+ * Changes the draft of an app the person may edit, and returns the draft's new version. With
+ * `expected`, the version the caller read, a draft that changed since is a conflict.
+ */
+export async function changeAppDraft(
+  context: Context,
+  id: string,
+  next: NextAppDraft,
+  expected?: number,
+): Promise<number> {
+  return withWriteLock(
+    context.repoDir,
+    async () => {
+      const opened = await openedAs(context, id, true, true);
+      if (expected !== undefined && !isVersion(opened.stored, expected)) {
+        throw stale(id);
+      }
+      const draft = current(context, opened, id);
+      if (draft === undefined) {
+        throw new CommandError("not_found", `There is no app ${id}.`);
+      }
+      return written(
+        await draftsOf(context).update(id, opened.stored.version, next(draft, opened)),
+        id,
+      );
+    },
+    { signal: context.signal },
+  );
+}
+
+/** The ops as changes the person made now. */
+export function entriesOf(context: Context, ops: readonly AppOp[]): DraftEntry[] {
+  const at = context.now().toISOString();
+  const by = context.person.email;
+  return ops.map((op) => ({ kind: "op", id: randomUUID(), by, at, op: withAuthor(op, by) }));
+}
+
+/**
+ * The draft with more changes, which must each apply after the ones before. Throws, keeping none
+ * of them, when one doesn't.
+ */
+export function withEntries(
+  context: Context,
+  draft: DraftBody,
+  entries: readonly DraftEntry[],
+): DraftBody {
+  replayWith(draft.base.text, draft.entries, entries, context.weekStart);
+  return {
+    ...draft,
+    entries: [...draft.entries, ...entries],
+    updatedAt: context.now().toISOString(),
+  };
+}
+
+async function cubeProblems(context: Context, app: App): Promise<string[]> {
+  const access = await readAccessFile(context.repoDir);
+  const { repoDir, cube, weekStart } = context;
+  return appCubeProblems(app, { repoDir, cube, weekStart, ...accessNames(access) });
+}
+
+async function writePublished(
+  context: Context,
+  file: string,
+  text: string,
+  before: string | undefined,
+  message: string,
+  gitRoot: boolean,
+): Promise<void> {
+  const path = join(context.repoDir, file);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, text);
+  if (gitRoot) {
+    await commitOrUndo(context, file, message, before);
+  }
+}
+
+async function releaseDraft(
+  store: AppDraftStore,
+  id: string,
+  version: number,
+): Promise<string | undefined> {
+  try {
+    written(await store.update(id, version, null), id);
+  } catch (error) {
+    if (!(error instanceof Error)) {
+      throw error;
+    }
+    return `Published, but the draft remains: ${error.message}`;
+  }
+  return undefined;
+}
+
+/**
+ * Publishes the app's draft: validates it, notes what is sent, writes and commits the app file,
+ * and deletes the draft — all under one hold of the repo's write lock. With `expected`, a draft
+ * that changed since is refused as a conflict.
+ */
+export async function publishAppDraft(
+  context: Context,
+  id: string,
+  expected?: number,
+): Promise<PublishedApp> {
+  return withWriteLock(
+    context.repoDir,
+    async ({ gitRoot }) => {
+      const opened = await openedAs(context, id, true, true);
+      if (expected !== undefined && !isVersion(opened.stored, expected)) {
+        throw new CommandError(
+          "conflict",
+          `The draft of ${id} changed since you read it. Read it again with app.draft.get, then publish that version.`,
+        );
+      }
+      const draft = draftIn(opened);
+      const state = stateOf(context, opened, draft);
+      const doc = state.doc.clone();
+      const app = state.app === undefined ? undefined : finishSketch(doc, state.app);
+      const problems =
+        app === undefined || state.problems.length > 0
+          ? state.problems
+          : await cubeProblems(context, app);
+      if (app === undefined || problems.length > 0) {
+        throw new CommandError(
+          "invalid_input",
+          `The draft can't be published: ${problems.join(" ")}`,
+        );
+      }
+      const text = doc.toString();
+      const message = publishMessage(
+        app.title,
+        draft.entries,
+        titlesIn(state.published, app),
+        opened.text === undefined,
+      );
+      const store = draftsOf(context);
+      const sent = { hash: hashOf(text), entries: draft.entries.map((entry) => entry.id) };
+      const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
+      if (text !== opened.text) {
+        await writePublished(context, appFile(id), text, opened.text, message, gitRoot);
+      }
+      const warning = await releaseDraft(store, id, marked);
+      return warning === undefined ? { app, message } : { app, message, warning };
+    },
+    { signal: context.signal },
+  );
+}
+
+function infoOf(draft: Draft): DraftInfo {
+  return {
+    version: draft.version,
+    changes: draft.entries.length,
+    updatedAt: draft.updatedAt,
+    published: draft.base.hash !== null,
+  };
+}
+
+/** The app's draft info, for someone who may edit the app. */
+export async function draftInfo(context: Context, app: App): Promise<DraftInfo | undefined> {
+  if (context.drafts === undefined || !canEdit(app, context.person)) {
+    return undefined;
+  }
+  const { version, draft } = await context.drafts.get(app.id);
+  return draft === undefined ? undefined : infoOf({ ...draft, version });
+}
+
+function editableApp(context: Context, draft: Pick<Draft, "base">): App | undefined {
+  const app = appIn(formatted(draft.base.text), context.weekStart);
+  return app !== undefined && canEdit(app, context.person) ? app : undefined;
+}
+
+/**
+ * Why app.get finds no app with the id, for someone who may read the app's draft: it was never
+ * published and exists only as a draft. Undefined for everyone else, who learn nothing of drafts.
+ */
+export async function onlyADraft(context: Context, id: string): Promise<CommandError | undefined> {
+  if (context.drafts === undefined || (await publishedText(context.repoDir, id)) !== undefined) {
+    return undefined;
+  }
+  const { draft } = await context.drafts.get(id);
+  if (draft?.base.hash !== null || editableApp(context, draft) === undefined) {
+    return undefined;
+  }
+  return new CommandError(
+    "not_found",
+    `App ${id} isn't published yet, and app.get reads only published apps. It exists as a draft: read it with app.draft.get ${JSON.stringify({ app: id })}, and publish it with app.publish.`,
+  );
+}
+
+function newSummary(context: Context, draft: Draft): AppSummary[] {
+  const app = editableApp(context, draft);
+  if (app === undefined) {
+    return [];
+  }
+  return [
+    {
+      id: app.id,
+      title: app.title,
+      visibility: app.access?.visibility ?? "restricted",
+      groups: app.access?.groups ?? [],
+      ...(app.owner === undefined ? {} : { owner: app.owner }),
+      locked: app.locked ?? false,
+      components: placedComponents(app).flatMap(({ component }) => component.title ?? []),
+      createdAt: draft.createdAt,
+      updatedAt: draft.updatedAt,
+      can: appCan(app, context.person),
+      draft: infoOf(draft),
+    },
+  ];
+}
+
+/**
+ * The summaries, each with its draft where the person may edit the app, then the apps that exist
+ * only as drafts. Viewers learn nothing of drafts, and the archived list has no new ones.
+ */
+export async function withDrafts(
+  context: Context,
+  summaries: readonly AppSummary[],
+  archived: boolean,
+): Promise<AppSummary[]> {
+  if (context.drafts === undefined || !hasRole(context.person, "editor")) {
+    return [...summaries];
+  }
+  const drafts = new Map((await context.drafts.list()).map((draft) => [draft.app, draft]));
+  const listed = summaries.map((summary) => {
+    const draft = drafts.get(summary.id);
+    const editor = summary.can.edit || summary.can.restore;
+    return draft === undefined || !editor ? summary : { ...summary, draft: infoOf(draft) };
+  });
+  if (archived) {
+    return listed;
+  }
+  const ids = new Set(summaries.map(({ id }) => id));
+  const unlisted = [...drafts.values()].filter((draft) => !ids.has(draft.app));
+  return [
+    ...listed,
+    ...unlisted.flatMap((draft) => (draft.base.hash === null ? newSummary(context, draft) : [])),
+  ];
+}
+
+/**
+ * The changes in the app's draft at this version, in the words of the commit message publish
+ * writes, for whoever is asked to allow its publish.
+ */
+export async function draftSummary(
+  context: Context,
+  id: string,
+  version: number,
+): Promise<string | undefined> {
+  try {
+    const opened = await openAppDraft(context, id, { change: false });
+    const { draft } = opened.stored;
+    if (draft === undefined || !isVersion(opened.stored, version)) {
+      return undefined;
+    }
+    const state = draftState(draft, opened.text, context.weekStart);
+    const titleOf = titlesIn(state.published, state.app);
+    return changesSentence(draft.entries, titleOf, opened.text === undefined);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Rewrites every open app draft using `rewrite`, under the repo write lock, keeping only valid
+ * changed drafts. Returns the ids of the apps whose drafts changed.
+ */
+export async function rewriteAppDrafts(
+  context: Context,
+  rewrite: (draft: DraftBody) => unknown,
+): Promise<string[]> {
+  const store = context.drafts;
+  if (store === undefined) {
+    return [];
+  }
+  const ids = (await store.list()).map(({ app }) => app);
+  const changed: string[] = [];
+  for (const id of ids) {
+    await withWriteLock(
+      context.repoDir,
+      async () => {
+        const { version, draft } = await store.get(id);
+        if (draft === undefined) {
+          return;
+        }
+        const next = rewrite(draft);
+        if (JSON.stringify(next) === JSON.stringify(draft) || !Value.Check(DraftBody, next)) {
+          return;
+        }
+        written(await store.update(id, version, next), id);
+        changed.push(id);
+      },
+      { signal: context.signal },
+    );
+  }
+  return changed;
+}

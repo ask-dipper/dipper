@@ -2,7 +2,7 @@
 // source_check job, which loads a sample of a draft pipe's commit into the scratch dataset
 // check_<pipe> and reports each table's rows, columns, and a few sample rows.
 import Type, { type Static } from "typebox";
-import { CheckedNow } from "../drafts/checked.ts";
+import { CheckedNow } from "../drafts/schemas.ts";
 import type { NonLoadJob } from "../loads/pipelines-jobs.ts";
 import { LoadRun } from "../loads/runner.ts";
 

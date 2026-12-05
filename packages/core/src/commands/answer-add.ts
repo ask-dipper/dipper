@@ -7,10 +7,9 @@ import { answerOps } from "../apps/add-answer.ts";
 import { AnswerParts } from "../apps/answer.ts";
 import { AppId } from "../apps/schema.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { changeDraft, entriesOf, withEntries } from "../drafts/change.ts";
-import { AddedAnswer } from "../drafts/schema.ts";
-import { draftState } from "../drafts/state.ts";
-import { readView } from "../drafts/view.ts";
+import { changeAppDraft, entriesOf, readDraftView, withEntries } from "../apps/drafts/draft.ts";
+import { draftState } from "../apps/drafts/replay.ts";
+import { AddedAnswer } from "../apps/drafts/schema.ts";
 import { CommandError } from "../errors.ts";
 import { AppTitle, createApp } from "./app-drafts.ts";
 
@@ -80,7 +79,7 @@ export const appAddAnswer = defineCommand({
   run: async ({ app, title, answer }, context) => {
     const id = await targetOf(context, app, title);
     let component = "";
-    await changeDraft(context, id, (draft, opened) => {
+    await changeAppDraft(context, id, (draft, opened) => {
       const current = draftState(draft, opened.text, context.weekStart).app;
       if (current === undefined) {
         throw new CommandError(
@@ -92,6 +91,6 @@ export const appAddAnswer = defineCommand({
       component = added.component;
       return withEntries(context, draft, entriesOf(context, added.ops));
     });
-    return { result: { draft: await readView(context, id), component } };
+    return { result: { draft: await readDraftView(context, id), component } };
   },
 });

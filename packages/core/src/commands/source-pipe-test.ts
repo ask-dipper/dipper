@@ -6,7 +6,7 @@
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { mustBeVersion, readDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
@@ -14,7 +14,7 @@ import { converse } from "../sandbox/converse.ts";
 import { readPipeCodeRules } from "../sources/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { strict } from "../strict.ts";
-import { FOR_AUTHORS, ONLY } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { Named } from "./source-pipes.ts";
 
 /** The most the saved pages may hold together, so a trial fits in a run. */

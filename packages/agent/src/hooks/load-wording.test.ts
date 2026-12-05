@@ -3,7 +3,7 @@
 // Dipper's own words (concept/data-stack.md#loading, concept/commands.md). load-writes.test.ts
 // covers asking in a chat; these check the words alone.
 import { expect, it } from "vitest";
-import { writeQuestion } from "./writes.ts";
+import { writeQuestion } from "./wordings.ts";
 
 /** What Dipper asks before this one call: its question and what Allow lets through. */
 async function askedFor(command: string, input: unknown): Promise<[string, string | undefined][]> {

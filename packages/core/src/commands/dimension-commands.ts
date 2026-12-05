@@ -11,7 +11,8 @@ import { DimensionDetails, getDimension } from "../dimensions/get.ts";
 import { planDimension } from "../dimensions/plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
 import { removeMember } from "../metrics/remove.ts";
-import { draftCommands, draftShapes, FOR_AUTHORS } from "./model-drafts.ts";
+import { draftCommands, draftShapes } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 import { MEMBER_NAME } from "../metrics/names.ts";
 
 const DimensionName = Type.String({

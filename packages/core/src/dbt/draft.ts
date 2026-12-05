@@ -3,7 +3,7 @@
 // Jinja: ref(), source(), this, config(), macros, is_incremental() blocks, and comments (sql.ts).
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { draftBody, Version } from "../drafts/inputs.ts";
+import { draftBody, Version } from "../drafts/schemas.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { MODEL_NAME } from "../metrics/names.ts";
 

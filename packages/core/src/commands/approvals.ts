@@ -1,10 +1,10 @@
 // What a publish or a remove says in the question before it runs (concept/commands.md, "The
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
+import { draftSummary } from "../apps/drafts/draft.ts";
 import type { Context } from "../command.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
-import type { DraftPublishApproval } from "../drafts/approval.ts";
-import { draftSummary } from "../drafts/summary.ts";
+import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { KINDS } from "./draft.ts";
 
 /** The input's fields and their values. None when it isn't an object. */

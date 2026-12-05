@@ -10,10 +10,11 @@ import { AudienceDraft, AudienceDraftBody } from "../cubes/audience-draft.ts";
 import { AudienceChange } from "../cubes/audience-preview.ts";
 import { planAudience, type AudiencePlan } from "../cubes/audience.ts";
 import { AUDIENCE_DRAFTS } from "../cubes/stored.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { readDraft, saveDraft } from "../drafts/versioned.ts";
 import { publishChecked } from "../model/publish.ts";
-import { FOR_AUTHORS, keptKind, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { keptKind, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 // Who sees a cube is an admin's to change as well as a developer's: it is access, not building.
 const FLAGS = { ...FOR_AUTHORS, orAdmin: true } as const;

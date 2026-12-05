@@ -6,7 +6,7 @@ import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { findCube, readModel, type ModelCube, type ModelMember } from "../model/model.ts";
-import { usesOf } from "../metrics/uses.ts";
+import { usesOf } from "../model/uses.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 
 const Dated = Type.Object({ date: Type.String() });

@@ -7,7 +7,7 @@ import { defineCommand } from "../command.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { ModelSql } from "../marts/results.ts";
-import { FOR_AUTHORS } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 /** Reads only a regular model file inside the dbt project, not a link or a path outside it. */
 async function source(repoDir: string, file: string) {

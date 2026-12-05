@@ -8,8 +8,8 @@ import { hasRole, type Person, type Role } from "./access/access.ts";
 import type { CubeConnection } from "./cube/client.ts";
 import type { DagsterPorts } from "./dagster/client.ts";
 import type { Weekday } from "./dates/calendar.ts";
+import type { AppDraftStore } from "./apps/drafts/schema.ts";
 import type { DraftStores } from "./drafts/stores.ts";
-import type { DraftStore } from "./drafts/store.ts";
 import type { IssueFiler } from "./feedback/issue-filer.ts";
 import type { SourceSetup } from "./sources/library.ts";
 import type { WarehouseFacts } from "./warehouse/settings.ts";
@@ -98,7 +98,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    * The apps' shared drafts (concept/edit-lifecycle.md#app-drafts). Unset where there is
    * nowhere to keep them, and then the draft commands say so.
    */
-  readonly drafts?: DraftStore;
+  readonly drafts?: AppDraftStore;
   /** Versioned drafts, shared by the people who may edit each kind. */
   readonly draftStores?: DraftStores;
   /**

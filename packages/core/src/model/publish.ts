@@ -77,8 +77,8 @@ export async function publishChecked<D extends object, P extends FileChange, T>(
       }
       return checked.edit();
     },
-    async () => {
-      await clearPublished(drafts, context, kept);
+    async (held) => {
+      await clearPublished(drafts, context, kept, held);
     },
   );
 }

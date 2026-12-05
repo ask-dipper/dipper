@@ -8,9 +8,7 @@ import Type, { type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, mayRun, type Context } from "../command.ts";
 import type { DraftStores, OpenStore } from "../drafts/stores.ts";
-import { Started } from "../drafts/checked.ts";
-import { ReadVersion } from "../drafts/inputs.ts";
-import { DraftSummary } from "../drafts/listed.ts";
+import { DraftSummary, ReadVersion, Started } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { cubeAccessKept } from "./cube-access.ts";
 import { viewKept } from "./cube-views.ts";
@@ -20,14 +18,8 @@ import { dbtSeedKind } from "./dbt-seed.ts";
 import { dbtSnapshotKind } from "./dbt-snapshot.ts";
 import { dimensionKept } from "./dimension-commands.ts";
 import { metricKept } from "./metric-drafts.ts";
-import {
-  FOR_AUTHORS,
-  ONLY as AUTHORS_ONLY,
-  type DraftCheck,
-  type DraftKindMeta,
-  type DraftStep,
-  type KeptKind,
-} from "./model-drafts.ts";
+import type { DraftCheck, DraftKindMeta, DraftStep, KeptKind } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY as AUTHORS_ONLY } from "./roles.ts";
 import { segmentKept } from "./segment-commands.ts";
 import { pipeKind } from "./source-pipes.ts";
 

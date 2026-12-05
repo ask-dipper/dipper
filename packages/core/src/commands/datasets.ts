@@ -9,7 +9,7 @@ import { listSplitDimensions } from "../apps/split.ts";
 import { checkedCall, defineCommand, type Context, type Failure } from "../command.ts";
 import { coverageOf } from "../cube/coverage.ts";
 import { Member } from "../cube/schema.ts";
-import { appToRead, FromDraft } from "../drafts/read.ts";
+import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";
 
 const DatasetRequest = Type.Object(

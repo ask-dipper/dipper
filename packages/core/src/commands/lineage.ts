@@ -6,7 +6,7 @@ import { CommandError } from "../errors.ts";
 import { buildLineage } from "../lineage/build.ts";
 import { extractNeighborhood, findLineageNodeId } from "../lineage/graph.ts";
 import { LineageGraph } from "../lineage/schema.ts";
-import { FOR_AUTHORS, ONLY } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Direction = Type.Union(
   [Type.Literal("both"), Type.Literal("upstream"), Type.Literal("downstream")],

@@ -6,7 +6,8 @@ import { beforeEach } from "vitest";
 import { git } from "../repo/git.ts";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
-import { memoryDrafts, type DraftStore } from "../drafts/store.ts";
+import { memoryAppDrafts } from "../apps/drafts/draft.ts";
+import type { AppDraftStore } from "../apps/drafts/schema.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, contextIn } from "../commands/client-repo.ts";
 import { fakeCube, type StartedCube } from "./fake-cube.ts";
@@ -40,7 +41,7 @@ layout:
 
 export interface DraftsRepo {
   readonly repoDir: string;
-  readonly drafts: DraftStore;
+  readonly drafts: AppDraftStore;
   /** Runs a command as the person with this email. */
   readonly run: (email: string, name: string, input: unknown) => ReturnType<typeof runCommand>;
   readonly as: (email: string) => Context;
@@ -50,7 +51,7 @@ export interface DraftsRepo {
 export async function draftsRepo(
   cube: CubeConnection,
   app = SALES,
-  drafts: DraftStore = memoryDrafts(),
+  drafts: AppDraftStore = memoryAppDrafts(),
 ): Promise<DraftsRepo> {
   const repoDir = await clientRepo(true, app);
   const as = (email: string): Context => ({ ...contextIn(repoDir, email, cube), drafts });

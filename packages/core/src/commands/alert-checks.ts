@@ -9,7 +9,7 @@ import { AppId, Name } from "../apps/schema.ts";
 import { defineCommand } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";
 import { titleOf } from "../cube/wording.ts";
-import { appToRead } from "../drafts/read.ts";
+import { appToRead } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";
 import { alertsOf, owned } from "./alerts.ts";
 

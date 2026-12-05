@@ -9,7 +9,7 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { dayOf } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import { formatNextRun } from "./routine-time.ts";
-import type { RoutineBusy, RoutineController } from "./use-routines.ts";
+import type { RoutineBusy, RoutineController } from "./chat-controller.ts";
 
 interface RoutineHeaderProps {
   readonly routine: RoutineView;

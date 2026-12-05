@@ -15,15 +15,11 @@ import { repoText } from "../repo/files.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { dropAfter } from "../loads/drops.ts";
 import { withRepoChange } from "../repo/change.ts";
+import type { Held } from "../repo/lock.ts";
 import { checksOf, DBT_CHECKING } from "./dbt-draft-checks.ts";
 import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "./developer-drafts.ts";
-import {
-  FOR_AUTHORS,
-  namedVersion,
-  type DraftCall,
-  type DraftStep,
-  type KeptKind,
-} from "./model-drafts.ts";
+import { namedVersion, type DraftCall, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 /** Pipelines' build of the client's project, which publish starts. */
 const BUILD_JOB = "dbt_build";
@@ -156,7 +152,7 @@ async function publishChecked<D extends object, F extends Writes>(
   mustBeVersion(kept, version);
   const latest = await checksOf(context).latest(name, context.signal);
   const check = mustHavePassed(name, version, latest);
-  const { files, cleared } = await withRepoChange(context, async (change) => {
+  const { files, cleared } = await withRepoChange(context, async (change, held) => {
     const current = await readDraft(drafts, context, name);
     mustBeVersion(current, version);
     const written = await publishing.filesOf(context, current.definition);
@@ -175,7 +171,10 @@ async function publishChecked<D extends object, F extends Writes>(
     }));
     // The lock is still held, so each draft goes at the version the commit holds and no save
     // lands in between.
-    return { files: committed, cleared: await clearAll(drafts, context, [current, ...carried]) };
+    return {
+      files: committed,
+      cleared: await clearAll(drafts, context, [current, ...carried], held),
+    };
   });
   // The commit stands, so the build starts whatever clearing the checks runs into.
   const built = await startBuild(context, { [publishing.tag]: name });
@@ -195,10 +194,11 @@ async function clearAll<D extends object>(
   drafts: Drafts<D>,
   context: Context,
   published: readonly { readonly name: string; readonly version: number }[],
+  held: Held,
 ): Promise<string[]> {
   const cleared: string[] = [];
   for (const each of published) {
-    if (await clearPublished(drafts, context, each)) {
+    if (await clearPublished(drafts, context, each, held)) {
       cleared.push(each.name);
     }
   }

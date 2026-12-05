@@ -5,7 +5,6 @@
 // Dipper commits the draft beside the repo's history and starts dbt_rules as it saves the draft
 // (dbt-rules.ts), and dbt_check when asked, which builds it in a scratch namespace and reports
 // each model's and test's outcome.
-import { PREVIEWED } from "../drafts/approval.ts";
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import {
@@ -20,8 +19,8 @@ import { dbtDraftSummary } from "../dbt/summary.ts";
 import { chainFiles } from "../dbt/below.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { removalFiles } from "../dbt/remove.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
-import { readDraft, saveDraft } from "../drafts/versioned.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
@@ -30,7 +29,8 @@ import { DBT_CHECKS, dbtCheckOf, scratchName } from "./dbt-draft-checks.ts";
 import { developerKept } from "./developer-drafts.ts";
 import { previewed, removableKind } from "./dbt-publishing.ts";
 import { runRules, RulesResult } from "./dbt-rules.ts";
-import { FOR_AUTHORS, ONLY, type DraftStep } from "./model-drafts.ts";
+import type { DraftStep } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ model: ModelName }, { additionalProperties: false });
 

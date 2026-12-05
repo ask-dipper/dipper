@@ -5,7 +5,7 @@ import { appCan } from "../apps/permissions.ts";
 import { AppId, AppSummary, OpenedApp, type App, type DraftInfo } from "../apps/schema.ts";
 import { listSummaries } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
-import { draftInfo, onlyADraft, withDrafts } from "../drafts/listing.ts";
+import { draftInfo, onlyADraft, withDrafts } from "../apps/drafts/draft.ts";
 
 export const appList = defineCommand({
   name: "app.list",
