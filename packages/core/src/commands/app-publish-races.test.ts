@@ -1,8 +1,8 @@
 // Publish beside other changes to the same draft, and publish when the draft can't be cleared, plus
 // who may restore a version that was shared differently.
-import { chmod, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { git } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
@@ -19,14 +19,47 @@ import {
 
 const fake = salesCube();
 
+function pauseCubeCheck() {
+  const checking = Promise.withResolvers<undefined>();
+  const proceed = Promise.withResolvers<undefined>();
+  const fetch = globalThis.fetch;
+  const paused = vi.spyOn(globalThis, "fetch").mockImplementation(async (...args) => {
+    if (typeof args[0] === "string" && args[0].startsWith(`${fake.cube.apiUrl}/meta`)) {
+      checking.resolve(undefined);
+      await proceed.promise;
+    }
+    return fetch(...args);
+  });
+  return {
+    checking: checking.promise,
+    resume: () => {
+      proceed.resolve(undefined);
+      paused.mockRestore();
+    },
+  };
+}
+
 describe("publish beside other changes to the draft", () => {
   it("keeps a change that lands during a publish in the draft, on top of the published file", async () => {
-    const repo = await draftsRepo(fake.cube);
+    const store = memoryAppDrafts();
+    const committing = Promise.withResolvers<undefined>();
+    const continueCommit = Promise.withResolvers<undefined>();
+    const repo = await draftsRepo(fake.cube, SALES, {
+      ...store,
+      async update(app, expected, next) {
+        if (next?.sent !== undefined) {
+          committing.resolve(undefined);
+          await continueCommit.promise;
+        }
+        return store.update(app, expected, next);
+      },
+    });
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [retitleMargin] });
-    const [published, edited] = await Promise.all([
-      repo.run("li@acme.com", "app.publish", { app: "sales" }),
-      repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [addTrend] }),
-    ]);
+    const publish = repo.run("li@acme.com", "app.publish", { app: "sales" });
+    await committing.promise;
+    const edit = repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
+    continueCommit.resolve(undefined);
+    const [published, edited] = await Promise.all([publish, edit]);
     expect(published).toMatchObject({ ok: true });
     expect(edited).toMatchObject({ ok: true });
     const text = await fileIn(repo.repoDir);
@@ -35,6 +68,33 @@ describe("publish beside other changes to the draft", () => {
     await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toMatchObject(
       { ok: true, result: { drift: false, changes: [{ summary: "add Revenue trend" }] } },
     );
+  });
+
+  it("lets drafts change while Cube is checking, and refuses to publish the old version", async () => {
+    const repo = await draftsRepo(fake.cube);
+    const other = join(repo.repoDir, "apps", "other");
+    await mkdir(other);
+    await writeFile(join(other, "app.yaml"), SALES.replace("id: sales", "id: other"));
+    await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [retitleMargin] });
+    const { version } = await repo.drafts.get("sales");
+
+    const check = pauseCubeCheck();
+    const publish = repo.run("li@acme.com", "app.publish", { app: "sales", version });
+    try {
+      await check.checking;
+      const edit = async (app: string) =>
+        repo.run("omar@acme.com", "app.edit", { app, ops: [addTrend] });
+      let results: Awaited<ReturnType<typeof edit>>[] | undefined;
+      const edited = Promise.all([edit("other"), edit("sales")]).then((saved) => {
+        results = saved;
+      });
+      await vi.waitFor(() =>{  expect(results?.map(({ ok }) => ok)).toEqual([true, true]); });
+      await edited;
+    } finally {
+      check.resume();
+    }
+    await expect(publish).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
   });
 
   it("refuses a draft that changed since the version the caller read, and publishes that version", async () => {
@@ -73,12 +133,41 @@ describe("publish beside other changes to the draft", () => {
       changed: text.includes("title: Cost of goods,"),
       draftLeft: (await repo.drafts.get("sales")).draft !== undefined,
     };
-    // Whichever ran first, the other saw what it left: never a published change that was undone.
+    // An undo during validation can leave an empty draft and refuse the checked version.
     expect([
+      { undone: true, published: false, changed: false, draftLeft: true },
       { undone: true, published: true, changed: false, draftLeft: false },
       { undone: false, published: true, changed: true, draftLeft: false },
     ]).toContainEqual(outcome);
   });
+});
+
+it("refuses a checked settings edit if the published text changed during validation", async () => {
+  const repo = await draftsRepo(fake.cube);
+  const check = pauseCubeCheck();
+  const sharing = repo.run("li@acme.com", "app.set", {
+    app: "sales",
+    visibility: "restricted",
+    groups: ["finance"],
+    title: "Title from the checked edit",
+  });
+  try {
+    await check.checking;
+    let renamed = false;
+    const rename = repo
+      .run("omar@acme.com", "app.set", { app: "sales", title: "New title" })
+      .then((result) => {
+        renamed = result.ok;
+      });
+    await vi.waitFor(() => {
+      expect(renamed).toBe(true);
+    });
+    await rename;
+  } finally {
+    check.resume();
+  }
+  await expect(sharing).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+  await expect(fileIn(repo.repoDir)).resolves.toContain("title: New title");
 });
 
 /** A memory store that fails to delete a draft while `failing` is set. */

@@ -421,47 +421,51 @@ async function releaseDraft(
   return undefined;
 }
 
+function publishConflict(id: string): CommandError {
+  return new CommandError(
+    "conflict",
+    `The draft of ${id} changed since you read it. Read it again with app.draft.get, then publish that version.`,
+  );
+}
+
 /**
- * Publishes the app's draft: validates it, notes what is sent, writes and commits the app file,
- * and deletes the draft — all under one hold of the repo's write lock. With `expected`, a draft
- * that changed since is refused as a conflict.
+ * Checks the draft against Cube before taking the repo lock. Under the lock, checks the same
+ * draft version and published text still stand before noting, writing, and clearing the draft.
  */
 export async function publishAppDraft(
   context: Context,
   id: string,
   expected?: number,
 ): Promise<PublishedApp> {
+  const checked = await openAppDraft(context, id, { change: true });
+  if (expected !== undefined && !isVersion(checked.stored, expected)) {
+    throw publishConflict(id);
+  }
+  const draft = draftIn(checked);
+  const state = stateOf(context, checked, draft);
+  const doc = state.doc.clone();
+  const app = state.app === undefined ? undefined : finishSketch(doc, state.app);
+  const problems =
+    app === undefined || state.problems.length > 0
+      ? state.problems
+      : await cubeProblems(context, app);
+  if (app === undefined || problems.length > 0) {
+    throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
+  }
+  const text = doc.toString();
+  const message = publishMessage(
+    app.title,
+    draft.entries,
+    titlesIn(state.published, app),
+    checked.text === undefined,
+  );
   return withWriteLock(
     context.repoDir,
     async ({ gitRoot }) => {
       const opened = await openedAs(context, id, true, true);
-      if (expected !== undefined && !isVersion(opened.stored, expected)) {
-        throw new CommandError(
-          "conflict",
-          `The draft of ${id} changed since you read it. Read it again with app.draft.get, then publish that version.`,
-        );
+      if (!isVersion(opened.stored, checked.stored.version) || opened.text !== checked.text) {
+        throw publishConflict(id);
       }
-      const draft = draftIn(opened);
-      const state = stateOf(context, opened, draft);
-      const doc = state.doc.clone();
-      const app = state.app === undefined ? undefined : finishSketch(doc, state.app);
-      const problems =
-        app === undefined || state.problems.length > 0
-          ? state.problems
-          : await cubeProblems(context, app);
-      if (app === undefined || problems.length > 0) {
-        throw new CommandError(
-          "invalid_input",
-          `The draft can't be published: ${problems.join(" ")}`,
-        );
-      }
-      const text = doc.toString();
-      const message = publishMessage(
-        app.title,
-        draft.entries,
-        titlesIn(state.published, app),
-        opened.text === undefined,
-      );
       const store = draftsOf(context);
       const sent = { hash: hashOf(text), entries: draft.entries.map((entry) => entry.id) };
       const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
