@@ -107,7 +107,7 @@ const PROJECTS = [
 // Tests run in 3 workers, however they are started. Each worker loads the modules again and holds
 // about 1 GB, so more workers leave a laptop too slow to use. `pnpm check` runs one check at a time
 // for the same reason. CI passes its own `--maxWorkers`.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   test: {
     // A focused test (.only) fails the run here too, not only in CI.
     allowOnly: false,
@@ -138,8 +138,9 @@ export default defineConfig({
       include: ["packages/*/src/**/*.{ts,tsx}", "scripts/**/*.ts"],
       exclude: ["**/*.test.{ts,tsx}", "**/vendor/**", "**/*.stories.tsx"],
       reporter: ["text-summary", "json-summary"],
-      thresholds: COVERAGE_THRESHOLDS,
+      // CI enforces these on the merged report, not on each third of the suite.
+      ...(mode === "shard" ? {} : { thresholds: COVERAGE_THRESHOLDS }),
     },
     projects: PROJECTS,
   },
-});
+}));
