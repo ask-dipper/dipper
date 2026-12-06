@@ -14,7 +14,7 @@ The app server writes all three to the container's output through one structured
 
 ### Uptime and missed schedules
 
-- Each stack answers `/healthz` at its web app and `/mcp/healthz` at its MCP address, to anyone and with nothing but that it is up, so any uptime checker can call them.
+- Each stack answers `/healthz` at its web app and `/mcp/healthz` at its MCP address, to anyone and with nothing but that it is up, so any uptime checker can call them. Its web app also answers `/version` to anyone, with the Dipper release it runs, so whoever looks after a client can tell when it is behind.
 - The alert and routine schedulers each log a line every ten minutes that they are running, with the client's name, so one that stops shows as that line going missing ([alerts](alerts.md#schedule), [routines](routines.md#schedule-and-guardrails)).
 
 ## Usage events

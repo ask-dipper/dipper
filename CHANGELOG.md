@@ -1,12 +1,18 @@
 # Changelog
 
-Each Dipper version is one commit, tagged `v<version>` by `pnpm release`
+Each Dipper version is one commit, tagged `v<version>` and published as a GitHub release by the
+`check` workflow once a push with entries under "## Unreleased" passes
 ([docs/release-policy.md](docs/release-policy.md)). Each client pins a version in its
-`dipper.env`, and `pnpm client:restart` runs that tag. The release command refuses a version
-without a section here. Each section lists the changes a person would notice, starting breaking
-ones with "Breaking:", and the steps a client upgrade needs.
+`dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
+would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
+- Each push to `main` with entries here becomes a release once every check and test passes: CI
+  raises `VERSION`, moves the entries under it, tags `v<version>`, and publishes a GitHub release
+  that says whether the upgrade is a restart only or needs steps. `pnpm release` is gone. The web
+  app answers `/version` with the release it runs, to anyone, and `dipper --version` prints the
+  release instead of 0.0.0. Upgrade step: none.
+
 - Admins can save or clear shared palette slots for individual chart series in chat or the CLI
   using `theme.series.set` (#39). Upgrade step: none.
 

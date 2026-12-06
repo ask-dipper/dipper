@@ -2,13 +2,15 @@
 
 Each client runs one released version of Dipper, and moves to a newer one only when we choose,
 one client at a time. A release is a tagged commit with notes in [CHANGELOG.md](../CHANGELOG.md)
-that say what changed and what an upgrade needs. There are no Dipper images yet: a release is the
-source at its tag.
+that say what changed and what an upgrade needs, published as a
+[GitHub release](https://github.com/ask-dipper/dipper/releases). There are no Dipper images yet:
+a release is the source at its tag.
 
 ## Versions
 
 `VERSION`, at the root of the repo, holds the latest release as `MAJOR.MINOR.PATCH`. Between
-releases it stays at the last one, so a new client pins a version that exists.
+releases it stays at the last one, so a new client pins a version that exists. Only a release
+changes it.
 
 A change is breaking when it does either of these:
 
@@ -30,29 +32,38 @@ An entry for a breaking change starts with "Breaking:". Make breaking changes di
 the upgrade step; don't keep the old shape working beside the new one.
 
 `pnpm check:changelog` checks part of this against `main`, and in CI against the last push that
-passed. A change to `VERSION` needs its section, the newest, under an empty `## Unreleased`, in
-the commit that changed it. A change to a command's role, effects, or input or output schema, or
-to the files `pnpm client:new` writes (`scripts/client-new/files.ts`), needs a change to
-`CHANGELOG.md`. Commands are tracked through `packages/core/command-shapes.json`, one fingerprint
-of each command's shape, without its wording: `pnpm check:changelog --write` updates it. Whether a
-change is breaking stays your call.
+passed: a change to a command's role, effects, or input or output schema, or to the files `pnpm
+client:new` writes (`scripts/client-new/files.ts`), needs a change to `CHANGELOG.md`. Commands are
+tracked through `packages/core/command-shapes.json`, one fingerprint of each command's shape,
+without its wording: `pnpm check:changelog --write` updates it. Whether a change is breaking stays
+your call, and decides the next version.
 
-## When to release
+## How a release happens
 
-- Before any client moves to Dipper code newer than its pin. Try unreleased code on Acme instead.
-- Whenever a breaking change merges, so its upgrade step belongs to one version.
+Every push to `main` whose `## Unreleased` has entries becomes a release once it passes, as
+Lightdash and other tools that ship from `main` do. Nobody cuts one by hand. The `check` workflow
+([check.yml](../.github/workflows/check.yml)):
 
-## Make a release
+1. Runs every unit test and every Python test, not only the ones the push can affect, beside the
+   other checks.
+2. Once all of them pass, `scripts/release.ts` picks the next version from the entries, with the
+   rules above, and moves them under `## <version>`, below a new, empty `## Unreleased`.
+3. Commits `VERSION` and `CHANGELOG.md` to `main` as "Release v<version>", tags that commit
+   `v<version>` with an annotated tag, and publishes a GitHub release with the notes.
 
-1. Open one pull request that sets `VERSION` to the new version and renames `## Unreleased` in
-   `CHANGELOG.md` to that version, with a new, empty `## Unreleased` above it.
-2. Merge it with a merge commit, so the released commit stays in `main`'s history.
-3. Check out that merge commit, such as with `git switch main && git pull` when nothing merged
-   after it, and run `pnpm release`. It checks that `VERSION` is a version, that the changelog's
-   newest section is that version under an empty `## Unreleased`, that the checkout has no
-   uncommitted change, and that it is the merge commit that changed `VERSION`, not a later one.
-   Then it makes the annotated tag `v<version>` on this machine.
-4. Push the tag: `git push origin v<version>`. `pnpm release` never pushes.
+A push with an empty `## Unreleased`, such as one that changes only tests or docs, makes no
+release. When `main` moved on while a release's checks ran, that run releases nothing, and the run
+for the newer push releases both. To release without a new push, such as after a failed run, start
+the `check` workflow by hand on `main`.
+
+Each GitHub release starts with what the upgrade takes: **restart only**, when every entry says
+"Upgrade step: none." and none is breaking, or **needs steps**, with the entries whose steps to do
+first. The changes follow.
+
+The release commit lands on `main` after your push, so run `git pull` before your next push to
+`main`.
+
+To try unreleased code, run it on Acme. No client runs code newer than its pin.
 
 ## Pin and upgrade a client
 
@@ -73,10 +84,15 @@ stopping anything when the pin is missing, the tag isn't in this checkout (run `
 --tags`), the tag isn't an annotated tag of that version, or the release checkout has moved or has
 edits or new files. Acme, `pnpm stack`, and `pnpm web` still run this checkout as it is.
 
+Move each client to the latest release at least once a month, so no client falls far behind and
+an upgrade never piles up many steps. To see what a client runs, open `/version` on its web app,
+which answers anyone with the release, or run `pnpm dipper --version` in its release checkout.
+
 To upgrade a client:
 
-1. Read `CHANGELOG.md` from the client's version up to the new one, and do each upgrade step,
-   most of all the "Breaking:" ones.
+1. Read the GitHub releases from the client's version up to the new one, or `CHANGELOG.md`, and
+   do each upgrade step, most of all the "Breaking:" ones. A release marked "restart only" has
+   none.
 2. Set `DIPPER_VERSION` in the client's `dipper.env` and commit it in the client's repo.
 3. Run `pnpm client:restart <client>`. When `dipper.env` names the client's live web app in
    `DIPPER_WEB_SERVICE`, this moves that systemd service to the release too

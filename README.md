@@ -136,7 +136,8 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 - [docs/new-client.md](docs/new-client.md): how to set up and smoke test a new client, step by
   step.
 - [docs/release-policy.md](docs/release-policy.md): versions, [CHANGELOG.md](CHANGELOG.md), how
-  to release (`pnpm release`), and how each client pins and upgrades its Dipper version.
+  each passing push to `main` with changelog entries becomes a release, and how each client pins
+  and upgrades its Dipper version.
 - [Command conventions](docs/command-conventions.md): how to add a command, and three examples
   of finding one from a task.
 - [docs/dagster-conventions.md](docs/dagster-conventions.md) and

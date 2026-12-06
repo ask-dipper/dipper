@@ -14,9 +14,9 @@ helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
   its first failed step; `petstore.ts` and `shopify.ts` are the two paths.
 - `client-new.ts` (`pnpm client:new`) makes a new client repo; `acme-repo.ts` makes Acme's copy.
 - `checks/changelog.ts` (`pnpm check:changelog`) checks that `CHANGELOG.md` keeps up with
-  `VERSION`, command shapes, and new client repos.
-- `release.ts` (`pnpm release`) tags a release on this machine
-  ([docs/release-policy.md](../docs/release-policy.md)). It never pushes.
+  command shapes and new client repos.
+- `release.ts` picks the next version and moves the changelog under it for the `check`
+  workflow's release job ([docs/release-policy.md](../docs/release-policy.md)). Only CI runs it.
 - `thread/` (`pnpm thread <id>`) prints a chat conversation by its ID, from a stack on this
   machine or over ssh, reading the stack's Pi Durable SQLite file read-only. The
   `dipper-thread` skill in `.agents/skills/` tells agents how to use it.

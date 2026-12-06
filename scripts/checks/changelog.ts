@@ -1,8 +1,7 @@
 // `pnpm check:changelog`: CHANGELOG.md keeps up with what a client or a script would notice
-// (docs/release-policy.md). Since main, or in CI since the last push that passed:
-// - a change to VERSION has its section, the newest, under an empty "## Unreleased", in the commit
-//   that changed it;
-// - a change to a command's shape, or to the files `pnpm client:new` writes, changes CHANGELOG.md.
+// (docs/release-policy.md). Since main, or in CI since the last push that passed, a change to a
+// command's shape, or to the files `pnpm client:new` writes, changes CHANGELOG.md. Only the release
+// job in check.yml changes VERSION (scripts/release.ts), and it checks its own changelog.
 // A command's shape is its role, effects, and input and output schemas without their wording. The
 // full shapes run to megabytes, so packages/core/command-shapes.json keeps a fingerprint of each,
 // and this check refuses a stale one. `--write` writes it again.
@@ -10,7 +9,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { git, report, ROOT } from "./files.ts";
-import { baseCommit, changedSinceBase, pushedFrom } from "./py-test.ts";
+import { changedSinceBase, pushedFrom } from "./py-test.ts";
 
 /** The fingerprint of each command's shape, by name. */
 export const SHAPES_FILE = "packages/core/command-shapes.json";
@@ -35,7 +34,6 @@ export function sections(changelog: string): { heading: string; body: string }[]
     });
 }
 
-/** Why the changelog isn't ready to release this version: its newest section, under an empty Unreleased. */
 const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
 
 /** The version a VERSION file names: its text without line ends, as `pnpm client:restart` reads it. */
@@ -43,6 +41,7 @@ export function readVersion(text: string): string {
   return text.replace(/\n+$/u, "");
 }
 
+/** Why the changelog isn't ready to release this version: its newest section, under an empty Unreleased. */
 export function versionProblems(version: string, changelog: string): string[] {
   if (!SEMVER.test(version)) {
     return [`VERSION is ${version}, not MAJOR.MINOR.PATCH.`];
@@ -68,32 +67,19 @@ export function versionProblems(version: string, changelog: string): string[] {
   return problems;
 }
 
-/** What the rules compare: the paths changed since the base, or undefined with no base. */
-interface Changes {
-  readonly changed: readonly string[] | undefined;
-  readonly version: string;
-  readonly changelog: string;
-}
-
-/** Why the changes need more in CHANGELOG.md. */
-export function changelogRuleProblems({ changed, version, changelog }: Changes): string[] {
-  if (changed === undefined) {
+/**
+ * Why the changed paths need more in CHANGELOG.md. `changed` is undefined when there is no base
+ * to compare with.
+ */
+export function changelogRuleProblems(changed: readonly string[] | undefined): string[] {
+  if (changed === undefined || changed.includes("CHANGELOG.md")) {
     return [];
   }
-  const problems = changed.includes("VERSION")
-    ? versionProblems(version, changelog).map(
-        (problem) => `VERSION changed to ${version}. ${problem}`,
-      )
-    : [];
-  if (!changed.includes("CHANGELOG.md")) {
-    for (const path of WATCHED.filter((watched) => changed.includes(watched))) {
-      problems.push(
-        `${path} changed, so a command's shape or a new client's repo did. Add an entry under ` +
-          '"## Unreleased" in CHANGELOG.md, naming its upgrade step or saying there is none.',
-      );
-    }
-  }
-  return problems;
+  return WATCHED.filter((watched) => changed.includes(watched)).map(
+    (path) =>
+      `${path} changed, so a command's shape or a new client's repo did. Add an entry under ` +
+      '"## Unreleased" in CHANGELOG.md, naming its upgrade step or saying there is none.',
+  );
 }
 
 /** How `shape` reads a value: as a schema, a map of names to schemas, or data. */
@@ -206,19 +192,6 @@ export function shapesProblems(
 /** Runs git and returns what it prints. */
 type Git = (args: readonly string[]) => string;
 
-/**
- * The commit since `base` that last changed VERSION, where its changelog is checked, so entries
- * added under "## Unreleased" after a release pass. Undefined when VERSION has an uncommitted
- * change, which is read from the files, or no commit since `base` changed it.
- */
-export function releaseCommit(run: Git, base: string): string | undefined {
-  if (run(["status", "--porcelain", "--", "VERSION"]).trim() !== "") {
-    return undefined;
-  }
-  const commit = run(["log", "-1", "--format=%H", `${base}..HEAD`, "--", "VERSION"]).trim();
-  return commit === "" ? undefined : commit;
-}
-
 /** Checks each first-parent change included in a push to main against that change's parent. */
 export function mergedChangelogProblems(run: Git, base: string): string[] {
   const commits = run(["rev-list", "--first-parent", "--reverse", `${base}..HEAD`])
@@ -235,31 +208,10 @@ export function mergedChangelogProblems(run: Git, base: string): string[] {
       commit,
       "--",
       ...WATCHED,
-      "VERSION",
       "CHANGELOG.md",
     ]).split("\0");
-    const release = changed.includes("VERSION");
-    const version = release ? readVersion(run(["show", `${commit}:VERSION`])) : "";
-    const changelog = release ? run(["show", `${commit}:CHANGELOG.md`]) : "";
-    return changelogRuleProblems({ changed, version, changelog }).map(
-      (problem) => `${commit.slice(0, 12)}: ${problem}`,
-    );
+    return changelogRuleProblems(changed).map((problem) => `${commit.slice(0, 12)}: ${problem}`);
   });
-}
-
-/** VERSION and CHANGELOG.md as the release commit had them, or as the files have them. */
-function releaseState(): { version: string; changelog: string } {
-  const read = (file: string) => readFileSync(resolve(ROOT, file), "utf8");
-  const run: Git = (args) => git(args, { quiet: true });
-  const base = baseCommit();
-  const commit = base === undefined ? undefined : releaseCommit(run, base);
-  if (commit === undefined) {
-    return { version: readVersion(read("VERSION")), changelog: read("CHANGELOG.md") };
-  }
-  return {
-    version: readVersion(run(["show", `${commit}:VERSION`])),
-    changelog: run(["show", `${commit}:CHANGELOG.md`]),
-  };
 }
 
 async function main(write: boolean): Promise<void> {
@@ -273,7 +225,7 @@ async function main(write: boolean): Promise<void> {
   const pushed = pushedFrom();
   const problems =
     pushed === undefined
-      ? changelogRuleProblems({ changed: changedSinceBase(), ...releaseState() })
+      ? changelogRuleProblems(changedSinceBase())
       : mergedChangelogProblems((args) => git(args, { quiet: true }), pushed);
   report("check:changelog", [...shapesProblems(text, shapes), ...problems]);
 }

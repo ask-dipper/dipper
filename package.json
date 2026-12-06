@@ -26,7 +26,6 @@
     "acme:sync-contract": "node scripts/sync-acme-contract.ts",
     "client:new": "node scripts/client-new.ts",
     "client:restart": "stack/restart.sh",
-    "release": "node scripts/release.ts",
     "demo": "bash scripts/demo.sh",
     "stack": "stack/client.sh stack/up.sh",
     "e2e": "stack/e2e.sh",

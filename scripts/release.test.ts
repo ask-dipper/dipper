@@ -1,117 +1,100 @@
-// `pnpm release` on a made-up repo in a temporary folder: a release pull request merged with a
-// merge commit, which it tags.
-import { execFileSync } from "node:child_process";
-import { mkdtemp, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
-import { releaseProblems, tagRelease } from "./release.ts";
+// The release check.yml cuts after a push to main passes: what the next version is, how the
+// changelog moves under it, and what the GitHub release says.
+import { describe, expect, it } from "vitest";
+import { versionProblems } from "./checks/changelog.ts";
+import { cut, entries, nextVersion, notes, pending } from "./release.ts";
 
-const CHANGELOG = `# Changelog
+const RELEASED = `# Changelog
+
+Intro.
 
 ## Unreleased
 
-## 1.1.0
+## 0.3.2
 
-- Breaking: \`query.run\` takes \`measures\` only. Upgrade step: none for people; scripts rename
-  \`metrics\` to \`measures\`.
-
-## 1.0.0
-
-- The first release. Upgrade step: none.
+- Older. Upgrade step: none.
 `;
 
-const RELEASED = {
-  version: "1.1.0",
-  changelog: CHANGELOG,
-  clean: true,
-  merge: true,
-  bumped: true,
-  tagged: false,
-};
+const withEntries = (...lines: string[]) =>
+  RELEASED.replace("## Unreleased\n", `## Unreleased\n\n${lines.join("\n")}\n`);
 
-describe("releaseProblems", () => {
-  it("passes a release merge commit", () => {
-    expect(releaseProblems(RELEASED)).toEqual([]);
-  });
+const PLAIN = "- Charts load faster.\n  Upgrade step: none.";
+const STEP = "- Settings move to `access.yaml`. Upgrade step: move them.";
+const BREAKING = "- Breaking: `query.run` takes `measures` only. Upgrade step: rename `metrics`.";
 
-  it.each([
-    [{ version: "1.1" }, /VERSION is 1\.1, not MAJOR\.MINOR\.PATCH/u],
-    [{ version: "01.1.0" }, /not MAJOR\.MINOR\.PATCH/u],
-    [{ version: "1.2.0" }, /no "## 1\.2\.0" section/u],
-    [{ version: "1.0.0" }, /"## 1\.0\.0" is not the newest section/u],
-    [{ changelog: CHANGELOG.replace("## Unreleased\n", "") }, /starts with "## Unreleased"/u],
-    [{ changelog: CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n- New.\n") }, /empty/u],
-    [{ changelog: CHANGELOG.replace(/- Breaking:[^#]+/u, "") }, /lists no changes/u],
-    [{ clean: false }, /uncommitted changes/u],
-    [{ merge: false }, /merge commit/u],
-    [{ bumped: false }, /did not change VERSION/u],
-    [{ version: "1.1.0 " }, /not MAJOR\.MINOR\.PATCH/u],
-    [{ tagged: true }, /v1\.1\.0 exists already/u],
-  ])("refuses %o", (change, problem) => {
-    expect(releaseProblems({ ...RELEASED, ...change }).join("\n")).toMatch(problem);
+describe("pending", () => {
+  it("is true only when Unreleased has entries", () => {
+    expect(pending(RELEASED)).toBe(false);
+    expect(pending(withEntries(PLAIN))).toBe(true);
   });
 });
 
-describe("tagRelease", () => {
-  let repo: string;
-  const git = (...args: string[]) =>
-    execFileSync(
-      "git",
-      ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args],
-      { encoding: "utf8" },
-    ).trim();
+describe("entries", () => {
+  it("splits a section into its bullets, keeping their wrapped lines", () => {
+    expect(entries(`${PLAIN}\n\n${BREAKING}`)).toEqual([
+      "Charts load faster.\n  Upgrade step: none.",
+      BREAKING.slice(2),
+    ]);
+  });
+});
 
-  beforeEach(async () => {
-    repo = await realpath(await mkdtemp(join(tmpdir(), "dipper-release-")));
-    git("init", "--quiet", "--initial-branch=main");
-    // The tag is made without the -c settings above, so the repo carries who makes it.
-    git("config", "user.name", "Test");
-    git("config", "user.email", "test@example.com");
-    await writeFile(join(repo, "VERSION"), "1.0.0\n");
-    await writeFile(join(repo, "CHANGELOG.md"), CHANGELOG.replace(/## 1\.1\.0[^#]+/u, ""));
-    git("add", ".");
-    git("commit", "--quiet", "--message=Release 1.0.0");
-    git("switch", "--quiet", "--create", "release-1.1.0");
-    await writeFile(join(repo, "VERSION"), "1.1.0\n");
-    await writeFile(join(repo, "CHANGELOG.md"), CHANGELOG);
-    git("commit", "--quiet", "--all", "--message=Release 1.1.0");
-    git("switch", "--quiet", "main");
-    git("merge", "--quiet", "--no-ff", "--message=Merge the 1.1.0 release", "release-1.1.0");
+describe("nextVersion", () => {
+  it.each([
+    ["0.3.2", [PLAIN], "0.3.3"],
+    ["0.3.2", [PLAIN, STEP], "0.3.3"],
+    ["0.3.2", [PLAIN, BREAKING], "0.4.0"],
+    ["1.4.2", [PLAIN], "1.5.0"],
+    ["1.4.2", [BREAKING], "2.0.0"],
+  ])("moves %s with %j to %s", (version, lines, next) => {
+    expect(nextVersion(version, entries(lines.join("\n")))).toBe(next);
   });
 
-  it("tags the merge commit with an annotated tag and its notes, and pushes nothing", () => {
-    expect(tagRelease(repo)).toMatch(/Tagged v1\.1\.0 .*git push origin v1\.1\.0/su);
-    expect(git("cat-file", "-t", "v1.1.0")).toBe("tag");
-    expect(git("rev-parse", "v1.1.0^{commit}")).toBe(git("rev-parse", "HEAD"));
-    const notes = git("tag", "--list", "--format=%(contents)", "v1.1.0");
-    expect(notes).toMatch(/^Dipper 1\.1\.0\n\n- Breaking: `query\.run` takes/u);
+  it("refuses a version that isn't MAJOR.MINOR.PATCH", () => {
+    expect(() => nextVersion("1.2", [])).toThrow(/MAJOR\.MINOR\.PATCH/u);
+  });
+});
+
+describe("cut", () => {
+  it("moves the entries under the version, below an empty Unreleased", () => {
+    const changelog = cut(withEntries(PLAIN, "", BREAKING), "0.4.0");
+    expect(changelog).toBe(
+      RELEASED.replace("## Unreleased\n", `## Unreleased\n\n## 0.4.0\n\n${PLAIN}\n\n${BREAKING}\n`),
+    );
+    expect(versionProblems("0.4.0", changelog)).toEqual([]);
   });
 
-  it("refuses a later merge, which didn't change VERSION", async () => {
-    git("switch", "--quiet", "--create", "docs");
-    await writeFile(join(repo, "notes.md"), "Notes.\n");
-    git("add", ".");
-    git("commit", "--quiet", "--message=Notes");
-    git("switch", "--quiet", "main");
-    git("merge", "--quiet", "--no-ff", "--message=Merge notes", "docs");
-    expect(() => tagRelease(repo)).toThrow(/did not change VERSION/u);
-    expect(git("tag", "--list")).toBe("");
+  it("works on a changelog with no earlier version", () => {
+    const changelog = cut(
+      "# Changelog\n\n## Unreleased\n\n- First. Upgrade step: none.\n",
+      "0.0.1",
+    );
+    expect(changelog).toBe(
+      "# Changelog\n\n## Unreleased\n\n## 0.0.1\n\n- First. Upgrade step: none.\n",
+    );
   });
 
-  it("refuses a VERSION with spaces, which pnpm client:restart would not match", async () => {
-    git("switch", "--quiet", "--create", "spaced");
-    await writeFile(join(repo, "VERSION"), "1.1.1 \n");
-    git("commit", "--quiet", "--all", "--message=Spaced");
-    git("switch", "--quiet", "main");
-    git("merge", "--quiet", "--no-ff", "--message=Merge spaced", "spaced");
-    expect(() => tagRelease(repo)).toThrow(/VERSION is 1\.1\.1 , not MAJOR\.MINOR\.PATCH/u);
-    expect(git("tag", "--list")).toBe("");
+  it("refuses an empty Unreleased", () => {
+    expect(() => cut(RELEASED, "0.3.3")).toThrow(/nothing to release/u);
+  });
+});
+
+describe("notes", () => {
+  it("says a release with no upgrade steps needs only a restart", () => {
+    const text = notes("0.3.3", PLAIN);
+    expect(text).toMatch(/^\*\*Upgrade: restart only\.\*\*/u);
+    expect(text).toContain("DIPPER_VERSION=0.3.3");
+    expect(text).toContain(PLAIN);
   });
 
-  it("refuses an uncommitted change, and tags nothing", async () => {
-    await writeFile(join(repo, "VERSION"), "1.1.1\n");
-    expect(() => tagRelease(repo)).toThrow(/uncommitted changes/u);
-    expect(git("tag", "--list")).toBe("");
+  it.each([
+    ["a breaking entry", BREAKING],
+    ["an upgrade step", STEP],
+  ])("lists %s as a step the upgrade needs", (_name, entry) => {
+    const text = notes("0.4.0", `${PLAIN}\n\n${entry}`);
+    expect(text).toMatch(/^\*\*Upgrade: needs steps\.\*\*/u);
+    const [steps = "", changes = ""] = text.split("## Changes");
+    expect(steps).toContain(entry);
+    expect(steps).not.toContain("Charts load faster");
+    expect(changes).toContain(PLAIN);
   });
 });

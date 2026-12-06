@@ -13,6 +13,11 @@ name: check
 # push, a run started by hand, and the nightly run on main run every unit test and enforce the
 # coverage thresholds (scripts/checks/unit-test.ts). The nightly run is what catches a test the
 # selection missed, a day late at most, and it skips a day with no commit.
+#
+# A push or manual run on main whose CHANGELOG.md has entries under "## Unreleased" is a release
+# (docs/release-policy.md): it runs every unit and Python test, and once everything passes, the
+# `release` job commits the new VERSION and changelog to main, tags it `v<version>`, and publishes
+# a GitHub release. Its commit, made with the workflow's token, starts no run of its own.
 on:
   push:
     branches: [main]
@@ -22,9 +27,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # The nightly run and a push to main do not cancel each other.
+  # The nightly run and a push to main do not cancel each other. A run is never cancelled, so a
+  # release is never cut off halfway: a newer push waits, and only the newest waiting one runs.
   group: check-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || 'push' }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -38,7 +44,17 @@ jobs:
     timeout-minutes: 2
     outputs:
       sha: ${{ steps.passed.outputs.sha }}
+      release: ${{ steps.pending.outputs.release }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-pnpm
+        with:
+          install: "false"
+      - id: pending
+        if: github.event_name != 'schedule'
+        run: echo "release=$(node scripts/release.ts --pending)" >> "$GITHUB_OUTPUT"
       - id: passed
         if: github.event_name == 'push'
         uses: actions/github-script@v8
@@ -92,10 +108,16 @@ jobs:
           if [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
+      # A release runs every Python test in the next step instead of the ones the push can affect.
       - name: Run non-test checks
+        env:
+          RELEASE: ${{ needs.last-pass.outputs.release }}
         run: |
-          pattern=$(node -e 'const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && k !== "check:test").map((k) => k.slice(6)); console.log(`/^check:(${s.join("|")})$/`)')
+          pattern=$(node -e 'const skip = new Set(["check:test", ...(process.env.RELEASE === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log(`/^check:(${s.join("|")})$/`)')
           pnpm run --no-bail "$pattern"
+      - name: Run every Python test before a release
+        if: needs.last-pass.outputs.release == 'true'
+        run: pnpm exec node scripts/checks/py-test.ts --all
 
   test:
     needs: last-pass
@@ -116,9 +138,47 @@ jobs:
         env:
           CI: "1"
           EVENT: ${{ github.event_name }}
+          RELEASE: ${{ needs.last-pass.outputs.release }}
         run: |
           if [ "$EVENT" = schedule ] && [ -z "$(git log -1 --since='25 hours ago' --format=%H)" ]; then
             echo 'main has not changed since the last nightly run.'
             exit 0
           fi
-          pnpm exec node scripts/checks/unit-test.ts --ci
+          if [ "$RELEASE" = true ]; then
+            pnpm exec node scripts/checks/unit-test.ts --ci --all
+          else
+            pnpm exec node scripts/checks/unit-test.ts --ci
+          fi
+
+  release:
+    needs: [last-pass, checks, test]
+    if: needs.last-pass.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-node-pnpm
+        with:
+          install: "false"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED: ${{ github.sha }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$TESTED" ]; then
+            echo "main has moved past $TESTED, so the run for the newer commit releases."
+            exit 0
+          fi
+          notes="$RUNNER_TEMP/notes.md"
+          version=$(node scripts/release.ts --cut "$notes")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --all --message "Release v$version"
+          { printf 'Dipper %s\n\n' "$version"; cat "$notes"; } | git tag --annotate --cleanup=verbatim "v$version" --file -
+          git push --atomic origin HEAD:main "v$version"
+          gh release create "v$version" --title "Dipper $version" --notes-file "$notes" --verify-tag --latest

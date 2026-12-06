@@ -2,7 +2,7 @@
 // only Python, SQL, and the files they read can change their result, so a change to anything
 // else leaves them out. A branch is compared with main. A push to main is compared in CI with the
 // last commit that passed there. On a laptop main differs from nothing, so nothing runs: only CI
-// runs every test.
+// runs every test. `--all` runs every test whatever changed, as CI does before a release.
 import { spawnSync } from "node:child_process";
 import { git } from "./files.ts";
 import { changedPaths } from "./last-pass.ts";
@@ -47,16 +47,6 @@ function baseOrThrow(): string {
   return pushedFrom() ?? git(["merge-base", "origin/main", "HEAD"], { quiet: true }).trim();
 }
 
-/** The commit to compare with, or undefined when there is no origin/main to compare with. */
-export function baseCommit(): string | undefined {
-  try {
-    return baseOrThrow();
-  } catch {
-    // No origin/main in this checkout, so there is nothing to compare with.
-    return undefined;
-  }
-}
-
 /** Every path that differs from the base: committed since it, changed, or untracked. */
 export function changedSinceBase(): string[] | undefined {
   try {
@@ -71,7 +61,7 @@ export function changedSinceBase(): string[] | undefined {
 }
 
 if (import.meta.main) {
-  if (needsPythonTests(changedSinceBase())) {
+  if (process.argv.includes("--all") || needsPythonTests(changedSinceBase())) {
     const { status } = spawnSync("uv", ["run", "--locked", "pytest", "--cov"], {
       stdio: "inherit",
     });

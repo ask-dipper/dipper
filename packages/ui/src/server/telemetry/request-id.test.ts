@@ -1,4 +1,5 @@
-// The web server's request IDs, uptime checks, and crash lines. Nothing here reaches Cube.
+// The web server's request IDs, uptime checks, version, and crash lines. Nothing here reaches Cube.
+import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import express from "express";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -64,6 +65,14 @@ describe("the web server", () => {
       expect(await call(port, path, { headers })).toMatchObject({ status: 200, body: "ok" });
     }
     expect((await call(port, "/api/session", { headers })).status).toBe(403);
+  });
+
+  it("tells anyone the Dipper release it runs, from the repo's VERSION file", async () => {
+    const { port } = await startTestServer();
+    const released = readFileSync(new URL("../../../../../VERSION", import.meta.url), "utf8");
+    const reply = await call(port, "/version", { headers: { host: "uptime.example" } });
+    expect(reply).toMatchObject({ status: 200, body: released.trim() });
+    expect(reply.headers["cache-control"]).toBe("no-store");
   });
 
   it("logs a crash by its class with the request's ID, and reports what was thrown", async () => {

@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commandGroup, commandsOn, version } from "@dipper/core";
+import { commandGroup, commandsOn } from "@dipper/core";
 import { describe, expect, test } from "vitest";
 import { main as run } from "./cli.ts";
 
@@ -35,9 +35,11 @@ async function cli(settings: Record<string, string>, ...args: string[]) {
 const dipper = async (...args: string[]) => cli(env, ...args);
 
 // Node runs workspace packages from their TypeScript source, with no build step.
+// --version prints the release in the repo's VERSION file.
 test("node runs the CLI and its workspace imports from source", () => {
+  const released = readFileSync(new URL("../../../VERSION", import.meta.url), "utf8").trim();
   const started = spawnSync(process.execPath, [main, "--version"], { encoding: "utf8", env });
-  expect(started).toMatchObject({ status: 0, stdout: `${version}\n`, stderr: "" });
+  expect(started).toMatchObject({ status: 0, stdout: `${released}\n`, stderr: "" });
 });
 
 describe("dipper", () => {

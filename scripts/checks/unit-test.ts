@@ -5,7 +5,7 @@
 // CI runs it with `--ci` (check.yml). A push to main is compared with the last commit that passed
 // there, and runs the same selection when it changed only source and docs. Any other change, and
 // the nightly run, runs every test and measures coverage: Vitest can't see a file that a test reads
-// without importing it.
+// without importing it. `--all` does the same whatever changed, as CI does before a release.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -83,9 +83,10 @@ function vitest(args: readonly string[]): void {
 
 if (import.meta.main) {
   const ci = process.argv.includes("--ci");
+  const all = process.argv.includes("--all");
   // CI compares only with a commit that passed. A laptop also compares with where it left main.
   const changed = ci && pushedFrom() === undefined ? undefined : changedSinceBase();
-  if (ci && needsEveryTest(changed)) {
+  if (all || (ci && needsEveryTest(changed))) {
     console.log("Every unit test runs, with coverage.");
     vitest(["run", "--coverage", ...CI_WORKERS]);
   } else {
