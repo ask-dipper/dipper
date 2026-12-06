@@ -72,6 +72,41 @@ describe("access.edit", () => {
     expect(await logOf(dir)).toEqual(["setup@acme.com: Start"]);
   });
 
+  it("sets five people's roles in a single commit", async () => {
+    const dir = await clientRepo(true);
+    const people = ["sam", "li", "omar", "ana", "nia"].map((name) => `${name}@acme.com`);
+    const ops = people.map((email) => ({ op: "person.change", email, role: "developer" }));
+    const answer = await runCommand(
+      "access.edit",
+      { ops },
+      contextIn(dir, "maya@acme.com", fake.cube),
+    );
+    expect(answer).toMatchObject({ ok: true });
+    expect(await logOf(dir)).toHaveLength(2);
+    const updated = await accessIn(dir);
+    expect(people.map((email) => findPerson(updated, email).role)).toEqual(
+      Array.from({ length: 5 }, () => "developer"),
+    );
+  });
+
+  it("keeps existing roles when one person in a bulk role change is missing", async () => {
+    const dir = await clientRepo(true);
+    const before = await accessIn(dir);
+    const ops = ["sam@acme.com", "nobody@acme.com"].map((email) => ({
+      op: "person.change",
+      email,
+      role: "editor",
+    }));
+    const answer = await runCommand(
+      "access.edit",
+      { ops },
+      contextIn(dir, "maya@acme.com", fake.cube),
+    );
+    expect(answer).toMatchObject({ ok: false, error: { code: "not_found" } });
+    await expect(accessIn(dir)).resolves.toBe(before);
+    expect(await logOf(dir)).toEqual(["setup@acme.com: Start"]);
+  });
+
   it("renames or removes a group or a scope only on its own", async () => {
     const dir = await clientRepo(true);
     const ops = [

@@ -73,6 +73,20 @@ describe("api", () => {
     );
     await expect(pageApi.addPerson("maya@acme.com", "viewer")).rejects.toThrow(ApiError);
   });
+  it("sends all five role changes in one access.edit command", async () => {
+    const fetch = vi.fn(async () =>
+      Promise.resolve(Response.json({ ok: true, result: { results: [] } })),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const people = ["sam", "li", "omar", "ana", "nia"].map((name) => `${name}@acme.com`);
+    await pageApi.changePeopleRole(people, "editor");
+    const ops = people.map((email) => ({ op: "person.change", email, role: "editor" }));
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      "/api/commands/access.edit",
+      expect.objectContaining({ body: JSON.stringify({ ops }) }),
+    );
+  });
+
   it("sends one draft edit through app.edit and accepts its review link", async () => {
     const draft = draftView({ id: "sales", title: "Sales", layout: [] }, { version: 2 });
     const result = { ...draft, path: "/apps/sales" };

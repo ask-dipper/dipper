@@ -1,5 +1,5 @@
 // The bar over the People table while people are ticked: one change for all of them, such as
-// putting them in a group. Groups and scopes change in one commit, roles a person at a time.
+// putting them in a group. The selected changes commit together.
 import type { AccessList } from "@dipper/core/browser";
 import { ChevronDownIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -75,11 +75,9 @@ export function BulkBar({ access, people, me, change, onClear }: BulkBarProps): 
   const setRole = (picked: string) => {
     const role = roleOf(picked);
     const others = people.filter((email) => email.toLowerCase() !== me?.toLowerCase());
-    void change(["people role", others, role], async (api) => {
-      for (const email of others) {
-        await api.changePerson(email, { role });
-      }
-    });
+    if (others.length > 0) {
+      void change(["people role", others, role], async (api) => api.changePeopleRole(others, role));
+    }
   };
   return (
     <div

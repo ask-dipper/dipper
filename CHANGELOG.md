@@ -8,6 +8,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- Settings commits bulk role changes together. If one change is refused, every role stays as it was
+  (#100). Upgrade step: none.
+
 - Chat shows plain words for chart color reads and app draft undo (#106). Upgrade step: none.
 
 - Data health keeps slow reads running across poll ticks so their results can reach the page (#101).
