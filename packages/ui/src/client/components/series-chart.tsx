@@ -15,10 +15,13 @@ import {
   type YAxis,
 } from "@dipper/core/browser";
 import { isValidElement, useMemo, type ReactNode } from "react";
-import { FixedDomains } from "../charts/fixed-domains.tsx";
-import { ChartTooltip } from "../charts/tooltip/chart-tooltip.tsx";
-import { FadedSeries } from "../charts/series-fade.tsx";
-import type { TooltipRow } from "../charts/tooltip/tooltip-content.tsx";
+import {
+  FixedDomains,
+  ChartTooltip,
+  FadedSeries,
+  type TooltipRow,
+  type XKind,
+} from "@dipper/charts";
 import { formatTick } from "../data/format.ts";
 import { referenceMarks } from "../data/reference-lines.ts";
 import { withDepth } from "../data/depth.ts";
@@ -30,7 +33,6 @@ import { EventMarkers, EventTooltip, MARKER_ROOM, useEventMarks } from "./event-
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
 import { sided, stackRows, tooltipRows } from "./series-tooltip.ts";
 import { domainLinesOf, faded, SERIES_DRAWINGS, type SeriesDrawing } from "./series-types.tsx";
-import type { XKind } from "../charts/x-model.ts";
 import { ReferenceLabels, referenceLines } from "./reference-lines.tsx";
 import { useTwoAxes, type ValueAxes } from "./right-axis.tsx";
 import { frameOf, type SeriesFrame } from "./series-frame.tsx";

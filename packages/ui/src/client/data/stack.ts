@@ -1,7 +1,7 @@
 // Whether a chart's series can be stacked, a stack's totals, and each series' place in it. A
 // stack says its segments add up to its height, which only sums and counts do: an average or a
 // rate by channel has no total.
-import { stackOffsetsOf } from "../charts/stack-offsets.ts";
+import { stackOffsetsOf } from "@dipper/charts";
 import { columnLabel } from "./format.ts";
 import type { ChartSeries } from "./series.ts";
 
