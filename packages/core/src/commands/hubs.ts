@@ -98,8 +98,14 @@ async function keepStored(context: Context, hub: Hub, before: string | undefined
   return { hub: { ...hub, apps }, stored: checked.hub, hidden };
 }
 
-/** What a save refuses about the hub it writes: the apps' and Cube's problems. */
+/**
+ * What a save refuses about the hub it writes: a hub with no tab the person can open, which would
+ * shut them out of it, then the apps' and Cube's problems.
+ */
 async function savedProblems(context: Context, hub: Hub, kept: Kept): Promise<string[]> {
+  if ((await tabsFor(context, kept.hub)).length === 0) {
+    return ["The hub needs an app you can open that isn't archived."];
+  }
   const groups = listGroups(await readAccessFile(context.repoDir));
   const { repoDir, cube, weekStart } = context;
   return [

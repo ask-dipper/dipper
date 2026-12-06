@@ -207,6 +207,18 @@ describe("hub.save and hub.remove", () => {
     expect(parse(await hubFile())).toEqual({ ...REVENUE, title: "Money" });
   });
 
+  it("refuses a hub that would leave the person no tab to open", async () => {
+    const { run, hubFile } = await hubsRepo(fake.cube);
+    await run("li@acme.com", "app.set", { app: "sales", archived: true });
+    const text = await hubFile();
+    await expect(
+      run("omar@acme.com", "hub.save", { ...REVENUE, apps: ["sales"] }),
+    ).resolves.toEqual(
+      failed("invalid_input", "The hub needs an app you can open that isn't archived."),
+    );
+    await expect(hubFile()).resolves.toBe(text);
+  });
+
   it("refuses to save over a hub the person can't see, and leaves its file as it was", async () => {
     const hub = HUB.replace("  - sales\n", "");
     const { run, hubFile } = await hubsRepo(fake.cube, hub);
