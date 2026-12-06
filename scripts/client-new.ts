@@ -2,7 +2,7 @@
 // (concept/client-zero.md#a-new-client). It writes the starting files, makes the folder its own
 // git repo with one first commit, and says what is left: the .env, the warehouse, and the stacks.
 // It never overwrites a folder that holds anything.
-import { chmod, mkdir, readdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { git } from "./checks/files.ts";
@@ -10,6 +10,11 @@ import { filesFor, type NewClient } from "./client-new/files.ts";
 
 /** The toolkit version a new client pins until it upgrades. */
 const TOOLKIT = "2.1.1";
+/**
+ * The Dipper release a new client pins until it upgrades: this checkout's VERSION, which names the
+ * latest release (docs/release-policy.md).
+ */
+const DIPPER = (await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8")).trim();
 
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
@@ -69,7 +74,7 @@ export function clientFrom(asked: Asked): NewClient | string {
   if (adminRole !== "viewer" && adminRole !== "editor" && adminRole !== "developer") {
     return "Give --admin-role viewer, editor, or developer.";
   }
-  return { ...basics, name, toolkit: TOOLKIT, warehouse, adminRole };
+  return { ...basics, name, toolkit: TOOLKIT, dipper: DIPPER, warehouse, adminRole };
 }
 
 async function isEmptyOrMissing(folder: string): Promise<boolean> {

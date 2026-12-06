@@ -1,0 +1,76 @@
+# Release Dipper
+
+Each client runs one released version of Dipper, and moves to a newer one only when we choose,
+one client at a time. A release is a tagged commit with notes in [CHANGELOG.md](../CHANGELOG.md)
+that say what changed and what an upgrade needs. There are no Dipper images yet: a release is the
+source at its tag.
+
+## Versions
+
+`VERSION`, at the root of the repo, holds the latest release as `MAJOR.MINOR.PATCH`. Between
+releases it stays at the last one, so a new client pins a version that exists.
+
+A change is breaking when it does either of these:
+
+- It makes someone edit a client's repo: `access.yaml`, the Cube model, what Dipper expects of
+  `client.yaml`, or any other file there.
+- It removes, renames, or changes the input or output of a command or API that agents or scripts
+  use.
+
+While the version is below 1.0.0, a release with a breaking change raises the middle number
+(0.3.2 to 0.4.0), and any other release raises the last one (0.3.2 to 0.3.3). From 1.0.0 on, a
+breaking release raises the first number (1.4.2 to 2.0.0), and any other release raises the
+middle one (1.4.2 to 1.5.0).
+
+## The changelog
+
+A change a person would notice adds an entry under `## Unreleased` in `CHANGELOG.md`, in the same
+pull request. The entry says what changed and ends with its upgrade step, or "Upgrade step: none."
+An entry for a breaking change starts with "Breaking:". Make breaking changes directly and write
+the upgrade step; don't keep the old shape working beside the new one.
+
+## When to release
+
+- Before any client moves to Dipper code newer than its pin. Try unreleased code on Acme instead.
+- Whenever a breaking change merges, so its upgrade step belongs to one version.
+
+## Make a release
+
+1. Open one pull request that sets `VERSION` to the new version and renames `## Unreleased` in
+   `CHANGELOG.md` to that version, with a new, empty `## Unreleased` above it.
+2. Merge it with a merge commit, so the released commit stays in `main`'s history.
+3. Check out that merge commit, such as with `git switch main && git pull`, and run
+   `pnpm release`. It checks that `VERSION` is a version, that the changelog's newest section is
+   that version under an empty `## Unreleased`, that the checkout has no uncommitted change, and
+   that it is a merge commit. Then it makes the annotated tag `v<version>` on this machine.
+4. Push the tag: `git push origin v<version>`. `pnpm release` never pushes.
+
+## Pin and upgrade a client
+
+A client's repo pins the Dipper version it runs in `dipper.env`, beside the Pipelines pin in
+`toolkit.env`:
+
+```sh
+DIPPER_VERSION=0.0.1
+```
+
+`pnpm client:new` writes the current `VERSION`. `pnpm client:restart <client>` runs the pinned
+release, not this checkout. It checks out the tag `v<version>` once into
+`~/.dipper/releases/<version>`, installs its dependencies there, and starts the client's Dipper
+stack and web app from it, with this checkout's `.env`. It refuses before stopping anything when
+the pin is missing, the tag isn't in this checkout (run `git fetch --tags`), the tag isn't an
+annotated tag of that version, or the release checkout has moved or has edits. Acme, `pnpm stack`,
+and `pnpm web` still run this checkout as it is.
+
+To upgrade a client:
+
+1. Read `CHANGELOG.md` from the client's version up to the new one, and do each upgrade step,
+   most of all the "Breaking:" ones.
+2. Set `DIPPER_VERSION` in the client's `dipper.env` and commit it in the client's repo.
+3. Run `pnpm client:restart <client>`.
+
+To go back, set the earlier version and restart. Once no client pins a version, remove its
+checkout with `git worktree remove ~/.dipper/releases/<version>`.
+
+The pin is a file of its own, not a line in `toolkit.env`, because `toolkit.env` belongs to
+Pipelines: its `./check` and Compose read it, and Pipelines reads nothing of Dipper's.

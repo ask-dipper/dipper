@@ -5,6 +5,8 @@
 # <client> is the client's folder, or its name in the clients/ folder beside this repo. Its
 # Pipelines settings are in ~/.dipper/clients/<client>/pipelines (docs/new-client.md), and the
 # Pipelines checkout is the one beside this repo unless DIPPER_PIPELINES_DIR names another.
+# Dipper runs the release the client's dipper.env pins, from a checkout of its tag in
+# ~/.dipper/releases/<version>, never this checkout (docs/release-policy.md).
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -33,6 +35,38 @@ if [[ ! -f $env_file ]]; then
   echo "No $env_file. docs/new-client.md says how to make it." >&2
   exit 2
 fi
+
+# The Dipper release the client pins: an annotated tag v<version> whose VERSION matches, checked
+# out once, unchanged, in ~/.dipper/releases/<version>. Every check here runs before anything stops.
+dipper_version=$(sed -n 's/^DIPPER_VERSION=//p' "$dir/dipper.env" 2>/dev/null || true)
+if [[ ! $dipper_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Expected DIPPER_VERSION=MAJOR.MINOR.PATCH in $dir/dipper.env (docs/new-client.md)." >&2
+  exit 2
+fi
+tag=v$dipper_version
+if ! git -C "$root" rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
+  echo "This checkout has no release tag $tag. Run git fetch --tags, or release it first (docs/release-policy.md)." >&2
+  exit 2
+fi
+if [[ $(git -C "$root" cat-file -t "refs/tags/$tag") != tag ]]; then
+  echo "$tag is not an annotated release tag (docs/release-policy.md)." >&2
+  exit 2
+fi
+if [[ $(git -C "$root" show "$tag:VERSION" 2>/dev/null) != "$dipper_version" ]]; then
+  echo "VERSION at $tag is not $dipper_version, so it is not that release." >&2
+  exit 2
+fi
+dipper_commit=$(git -C "$root" rev-parse "$tag^{commit}")
+dipper_release=$HOME/.dipper/releases/$dipper_version
+check_release() {
+  [[ -d $dipper_release ]] || return 0
+  if [[ $(git -C "$dipper_release" rev-parse HEAD 2>/dev/null) != "$dipper_commit" ]] ||
+    [[ -n $(git -C "$dipper_release" status --porcelain --untracked-files=no) ]]; then
+    echo "$dipper_release is not a clean checkout of $tag. Remove it with git worktree remove, then restart." >&2
+    exit 2
+  fi
+}
+check_release
 export DIPPER_CLIENT_DIR=$dir
 # stack/client.sh checks the folder and reads its settings, without printing any secret.
 data_dir=$("$root/stack/client.sh" printenv DIPPER_DATA_DIR)
@@ -104,6 +138,18 @@ export ANALYTICS_ENVIRONMENT=development INGESTION_IMAGE=analytics-ingestion:$ve
 client_compose=(docker compose --env-file "$dir/toolkit.env" -f "$dir/compose.yaml")
 TRANSFORMATIONS_IMAGE=$("${client_compose[@]}" config --images transformations-check)
 export TRANSFORMATIONS_IMAGE
+
+# Check out the pinned Dipper release once, and install what it locks, which is quick once done.
+# It reads this checkout's .env, and builds a sandbox image of its own.
+if [[ ! -d $dipper_release ]]; then
+  mkdir -p "$(dirname "$dipper_release")"
+  git -C "$root" worktree add --quiet --detach "$dipper_release" "$dipper_commit"
+fi
+check_release
+export DIPPER_ENV_FILE=${DIPPER_ENV_FILE:-$root/.env}
+export DIPPER_SANDBOX_IMAGE=${DIPPER_SANDBOX_IMAGE:-dipper-sandbox:$dipper_version}
+(cd "$dipper_release" && pnpm install --frozen-lockfile)
+
 "${client_compose[@]}" build transformations-check
 
 # Only stop a listener that this command started for this client. Include the start
@@ -142,15 +188,15 @@ echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
   -f "deploy/compose/$warehouse.yaml" -f deploy/compose/release.yaml -- up --no-build \
   --detach --wait --wait-timeout 240 --force-recreate)
 
-echo "Restarting Dipper's stack."
-(cd "$root" && pnpm stack)
+echo "Restarting Dipper $dipper_version's stack from $dipper_release."
+(cd "$dipper_release" && pnpm stack)
 
 log=$data_dir/web.log
 mkdir -p "$data_dir"
 echo "Starting the web app with chat."
 # It holds none of this script's output open, so a caller reading that output stops waiting.
 set -m
-(cd "$root" && exec nohup pnpm web:chat --fixed-port) </dev/null >"$log" 2>&1 &
+(cd "$dipper_release" && exec nohup pnpm web:chat --fixed-port) </dev/null >"$log" 2>&1 &
 web=$!
 set +m
 trap 'kill -TERM -- "-$web" 2>/dev/null || true' EXIT
