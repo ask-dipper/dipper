@@ -1,10 +1,16 @@
 // Made-up days and history loads for the Data health page's History dialog: Acme on the morning of
 // November 18, 2026, in New York (sample-health.ts). Shopify orders keeps its days from 2023 and
 // has loaded only those since its refresh was switched on in July. Shopify sessions has every day.
-import type { HistoryLoad, LoadHistory, RunHistory } from "@dipper/core/browser";
+import {
+  historyDaysIn,
+  historyPlan,
+  type HistoryLoad,
+  type HistorySpan,
+  type LoadHistory,
+  type RunHistory,
+} from "@dipper/core/browser";
 import { ApiError } from "../src/client/api.ts";
 import type { HealthCommands } from "../src/client/stack-api.ts";
-import { daysIn, planOf, sum, type Span } from "../src/client/pages/data-health/history-days.ts";
 import { ACME_RUNS } from "./sample-runs.ts";
 
 const TODAY = "2026-11-18";
@@ -15,13 +21,13 @@ const PERSON = "dev@acme.com";
 /** How the orders load's days stand in each story. */
 export type HistoryState = "never" | "gaps" | "running" | "failed" | "succeeded";
 
-function daysOf(first: string, missing: readonly Span[]): NonNullable<LoadHistory["days"]> {
-  const missingDays = sum(missing.map(daysIn));
+function daysOf(first: string, missing: readonly HistorySpan[]): NonNullable<LoadHistory["days"]> {
+  const missingDays = missing.reduce((total, span) => total + historyDaysIn(span), 0);
   return {
     first,
     last: TODAY,
     perRun: 7,
-    loaded: daysIn({ from: first, to: TODAY }) - missingDays,
+    loaded: historyDaysIn({ from: first, to: TODAY }) - missingDays,
     missingDays,
     missing: [...missing],
   };
@@ -29,13 +35,13 @@ function daysOf(first: string, missing: readonly Span[]): NonNullable<LoadHistor
 
 const FIRST = "2023-01-01";
 /** The days before the hourly refresh was switched on, which no history load has loaded. */
-const OLD: Span = { from: FIRST, to: "2026-07-21" };
+const OLD: HistorySpan = { from: FIRST, to: "2026-07-21" };
 
 /** A history load of the old days, before it got anywhere. */
 const RUN = {
   id: "kvjtclec",
   ...OLD,
-  days: daysIn(OLD),
+  days: historyDaysIn(OLD),
   loaded: 0,
   failed: 0,
   canceled: 0,
@@ -111,7 +117,7 @@ export const RUNS_WITH_HISTORY: RunHistory = {
 type HistoryCommands = Pick<HealthCommands, "loadHistory" | "startHistory" | "cancelHistory">;
 
 /** A history load started in a story: running, with none of its days loaded yet. */
-function startedRun(span: Span, days: number): HistoryLoad {
+function startedRun(span: HistorySpan, days: number): HistoryLoad {
   return {
     id: "nw4qa2xm",
     status: "running",
@@ -148,13 +154,13 @@ export function sampleHistory(state: HistoryState = "never"): HistoryCommands {
       if (history.days === undefined) {
         throw new ApiError(`${load} reads its source whole.`, { code: "invalid_input" });
       }
-      const plan = planOf(history.days, { from, to }, reload);
+      const plan = historyPlan(history.days, { from, to }, reload);
       if (plan.days === 0) {
-        return Promise.resolve({ alreadyLoaded: plan.skipped, runs: 0 });
+        return Promise.resolve({ alreadyLoaded: plan.skipped ?? 0, runs: 0 });
       }
       const historyLoad = startedRun({ from, to }, plan.days);
       histories.set(load, { ...history, historyLoads: [historyLoad, ...history.historyLoads] });
-      return Promise.resolve({ historyLoad, alreadyLoaded: plan.skipped, runs: plan.runs });
+      return Promise.resolve({ historyLoad, alreadyLoaded: plan.skipped ?? 0, runs: plan.runs });
     },
     cancelHistory: async (id) => {
       const history = find(ORDERS);

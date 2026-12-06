@@ -5,7 +5,9 @@
 import { Problem } from "../../states/problem.tsx";
 import {
   historyGoing,
+  type HistoryDays,
   type HistoryLoad,
+  type HistorySpan,
   type HistoryStarted,
   type LoadHistory,
   type LoadList,
@@ -26,7 +28,6 @@ import { TileError } from "../../states/tile-states.tsx";
 import { ExtendHistory } from "./extend-history.tsx";
 import { HistoryForm } from "./history-form.tsx";
 import { counted, formatDay } from "../../data/format.ts";
-import type { Days, Span } from "./history-days.ts";
 import { HistoryEnded, HistoryRunning } from "./history-run.tsx";
 import { HistoryTrim } from "./history-trim.tsx";
 import { DaysStrip, DaysFacts } from "./history-strip.tsx";
@@ -189,7 +190,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
 
 /** What the dialog's buttons do: unset for someone who may not. */
 interface Acts {
-  readonly start: ((span: Span, reload: boolean) => void) | undefined;
+  readonly start: ((span: HistorySpan, reload: boolean) => void) | undefined;
   readonly cancel: ((id: string) => void) | undefined;
   readonly starting: boolean;
 }
@@ -295,7 +296,7 @@ function HistoryBody({ load, history, acts, after, clock, close }: BodyProps): R
 
 interface NotRunningProps {
   readonly load: OneLoad;
-  readonly days: Days;
+  readonly days: HistoryDays;
   readonly run: HistoryLoad | undefined;
   readonly acts: Acts;
   readonly after: HistoryStarted | undefined;

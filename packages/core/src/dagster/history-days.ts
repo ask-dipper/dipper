@@ -4,6 +4,7 @@
 // client's time zone and Dagster's calendar stay Dagster's.
 import type { Static } from "typebox";
 import { CommandError } from "../errors.ts";
+import { historyRunsFor } from "../loads/history-plan.ts";
 import type { LoadHistory } from "../loads/history.ts";
 import type { Tags } from "./schedules.ts";
 
@@ -82,7 +83,7 @@ export function daysOf(
  */
 export function runsFor(places: readonly number[], perRun: number): number {
   return spansOf(places).reduce(
-    (runs, { from, to }) => runs + Math.ceil((to - from + 1) / perRun),
+    (runs, { from, to }) => runs + historyRunsFor(to - from + 1, perRun),
     0,
   );
 }
