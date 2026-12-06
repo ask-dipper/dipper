@@ -22,7 +22,7 @@ import {
 } from "../loads/history-trim-configuration.ts";
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
-import { withWriteLock } from "../repo/lock.ts";
+import { withRepoOperationLock } from "../repo/lock.ts";
 import type { Placement } from "../sources/placement.ts";
 import { historySetting } from "../loads/history-extend.ts";
 
@@ -320,29 +320,34 @@ export const loadHistoryTrimRebuild = defineCommand({
     if (receipt === undefined) {
       throw new CommandError("conflict", "This preview has no committed deletion to rebuild from.");
     }
-    return withWriteLock(context.repoDir, async () => {
-      const existing = await jobs(context).trimBuild(receipt, context.signal);
-      if (existing !== undefined) {
-        if (existing.status !== "failed" && existing.status !== "canceled") {
-          return { result: { run: existing } };
+    return withRepoOperationLock(
+      context.repoDir,
+      "history-rebuild",
+      async () => {
+        const existing = await jobs(context).trimBuild(receipt, context.signal);
+        if (existing !== undefined) {
+          if (existing.status !== "failed" && existing.status !== "canceled") {
+            return { result: { run: existing } };
+          }
+          if (retry !== true) {
+            throw new CommandError(
+              "conflict",
+              "The reporting build did not finish. Retry just the build.",
+            );
+          }
         }
-        if (retry !== true) {
-          throw new CommandError(
-            "conflict",
-            "The reporting build did not finish. Retry just the build.",
-          );
-        }
-      }
-      const reviewed = await reviewedRevisions(context, id);
-      const run = await loadsOf(context).start(
-        {
-          load: "dbt_build",
-          settings: { ref: reviewed.buildRevision ?? reviewed.revision },
-          tags: { ...actor(context), [AFTER_TRIM]: receipt },
-        },
-        context.signal,
-      );
-      return { result: { run } };
-    });
+        const reviewed = await reviewedRevisions(context, id);
+        const run = await loadsOf(context).start(
+          {
+            load: "dbt_build",
+            settings: { ref: reviewed.buildRevision ?? reviewed.revision },
+            tags: { ...actor(context), [AFTER_TRIM]: receipt },
+          },
+          context.signal,
+        );
+        return { result: { run } };
+      },
+      { signal: context.signal },
+    );
   },
 });

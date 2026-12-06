@@ -9,6 +9,7 @@ import type { LoadHistories } from "../loads/history.ts";
 import { TrimPreview } from "../loads/history-trim.ts";
 import { runCommand } from "../registry.ts";
 import { headCommit } from "../repo/git.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import { setUp } from "../test/sources.ts";
 
 const LOAD = "shopify_orders_dlt_load";
@@ -376,7 +377,9 @@ it("starts one build from a receipt and retries only the build", async () => {
     .mockResolvedValue({ id: "existing", status: "failed" });
   loads.start.mockResolvedValue({ id: "fresh", status: "queued" });
   const run = async () => runCommand("load.history.trim.rebuild", { run: "trim" }, ctx);
-  await expect(run()).resolves.toMatchObject({ ok: true, result: { run: { id: "fresh" } } });
+  await withWriteLock(ctx.repoDir, async () => {
+    await expect(run()).resolves.toMatchObject({ ok: true, result: { run: { id: "fresh" } } });
+  });
   await expect(run()).resolves.toMatchObject({ ok: true, result: { run: { id: "existing" } } });
   await expect(run()).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
   await expect(
