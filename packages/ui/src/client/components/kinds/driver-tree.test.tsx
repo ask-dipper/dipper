@@ -1,11 +1,22 @@
 // @vitest-environment happy-dom
-import type { App, DatasetResult } from "@dipper/core/browser";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { App, DatasetResult, DriverTreeComponent } from "@dipper/core/browser";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Api } from "../../api.ts";
 import { fakeApi, THEME } from "../../../../test/client/fake-api.ts";
 import { AppView } from "../../app-view/app-view.tsx";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
+import { PageProvider } from "../../page.ts";
+import { pageOf } from "../../../../test/client/components/page.tsx";
+import { useTreeData } from "./driver-tree/use-tree-data.ts";
 
 const REV = "orders.net_revenue";
 const DAY = "orders.ordered_at.day";
@@ -128,6 +139,38 @@ function treeApp(): App {
 }
 
 describe("DriverTree component", () => {
+  it("restarts a lazy read after effect cleanup and ignores the cancelled reply", async () => {
+    const cancelled = Promise.withResolvers<DatasetResult>();
+    const current = scalarResult(142000);
+    const runDataset = vi
+      .fn<Api["runDataset"]>()
+      .mockReturnValueOnce(cancelled.promise)
+      .mockResolvedValue(current);
+    const page = pageOf(treeApp(), {}, { runDataset });
+    const component: DriverTreeComponent = {
+      id: "rev_tree",
+      type: "driver_tree",
+      root: { dataset: "rev", field: REV },
+    };
+    const expanded = new Set<string>();
+    const { result } = renderHook(() => useTreeData(component, expanded, "initial"), {
+      reactStrictMode: true,
+      wrapper: ({ children }) => <PageProvider value={page}>{children}</PageProvider>,
+    });
+
+    expect(runDataset).toHaveBeenCalledTimes(2);
+    expect(runDataset.mock.calls[0]?.[3]?.signal?.aborted).toBe(true);
+    expect(runDataset.mock.calls[1]?.[3]?.signal?.aborted).toBe(false);
+    await waitFor(() => {
+      expect(result.current.datasetStates.get("rev")).toEqual({ status: "ready", result: current });
+    });
+    await act(async () => {
+      cancelled.resolve(scalarResult(1));
+      await cancelled.promise;
+    });
+    expect(result.current.datasetStates.get("rev")).toEqual({ status: "ready", result: current });
+  });
+
   it("skips collapsed datasets on mount and shows root variance at rest", async () => {
     const runDataset = vi.fn<Api["runDataset"]>(async (_app, dataset) => {
       if (dataset === "rev") {

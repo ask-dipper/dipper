@@ -17,10 +17,9 @@ interface LazyResultState {
 }
 
 interface LazyTracker {
-  key: string;
-  names: Set<string>;
-  spark: Set<string>;
-  controller: AbortController | null;
+  readonly names: Set<string>;
+  readonly spark: Set<string>;
+  readonly controller: AbortController | null;
 }
 
 export interface TreeDataResult {
@@ -81,19 +80,11 @@ function activeSparklines(
 
 function useTrackerReset(trackerRef: React.RefObject<LazyTracker>, requestKey: string): void {
   useEffect(() => {
-    const prev = trackerRef.current;
-    if (prev.key !== requestKey) {
-      prev.controller?.abort();
-      trackerRef.current = {
-        key: requestKey,
-        names: new Set(),
-        spark: new Set(),
-        controller: new AbortController(),
-      };
-    }
-    const active = trackerRef.current.controller;
+    // Each setup owns its requests. A remount can start another setup for the same key.
+    const controller = new AbortController();
+    trackerRef.current = { names: new Set(), spark: new Set(), controller };
     return () => {
-      active?.abort();
+      controller.abort();
     };
   }, [requestKey, trackerRef]);
 }
@@ -135,6 +126,7 @@ function useLazyFetchRunner({
     (dataset: string, isSparkline: boolean, origin?: DriverNodeOrigin) => {
       const targetKey = keyRef.current;
       const signal = trackerRef.current.controller?.signal;
+      const isCurrent = (): boolean => keyRef.current === targetKey && signal?.aborted !== true;
       const setter = isSparkline ? setSparkMap : setLazyMap;
       const target = sparklineTarget(dataset, isSparkline, origin);
       updateLazyEntry(setter, dataset, targetKey, { status: "loading" });
@@ -146,12 +138,12 @@ function useLazyFetchRunner({
         })
         .then(
           (result) => {
-            if (keyRef.current === targetKey) {
+            if (isCurrent()) {
               updateLazyEntry(setter, dataset, targetKey, { status: "ready", result });
             }
           },
           (error: unknown) => {
-            if (keyRef.current === targetKey && signal?.aborted !== true) {
+            if (isCurrent()) {
               updateLazyEntry(setter, dataset, targetKey, errorState(error));
             }
           },
@@ -214,7 +206,6 @@ export function useTreeData(
   const [lazyMap, setLazyMap] = useState<ReadonlyMap<string, LazyResultState>>(() => new Map());
   const [sparkMap, setSparkMap] = useState<ReadonlyMap<string, LazyResultState>>(() => new Map());
   const trackerRef = useRef<LazyTracker>({
-    key: "",
     names: new Set(),
     spark: new Set(),
     controller: null,
