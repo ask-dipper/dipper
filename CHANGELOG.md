@@ -8,6 +8,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- History trim previews require write access because they start two Pipelines runs. Chat and
+  `--wait` now follow both (#14). Upgrade step: use a signed-in session or the local CLI to
+  start a preview.
+
 - People without the `pii` scope can no longer give a `dateRange` or `compareDateRange` on a
   time dimension flagged as personal data; the query is refused, as a filter on it is. Grouping by
   it still shows `[hidden]` (#7). Upgrade step: none.
@@ -53,6 +57,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 - Editors can set, replace, or clear a published app's description through chat or
   `app.set`. Publishing an open draft keeps description changes made since it opened (#35).
   Upgrade step: none.
+- Before the chat changes an app's description, it asks "Change the description of Weekly
+  sales?" or "Remove the description of Weekly sales?" instead of "Change the settings of Weekly
+  sales?" (#35). Upgrade step: none.
 - `pnpm client:new` generates client files with the same tagged Dipper release that it pins
   in `dipper.env` (#27). Upgrade step: none.
 - Publishing an app or checking a sharing change leaves other workspace edits free to run

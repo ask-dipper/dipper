@@ -48,3 +48,32 @@ describe("the words for home.set", () => {
     );
   });
 });
+
+describe("the question for app.set", () => {
+  const shown = { title: "Weekly sales", summary: undefined };
+
+  it("names the description when it is the one setting that changes", () => {
+    const input = { app: "sales", description: "Sales by week." };
+    expect(writeQuestion("app.set", input, shown)).toMatchObject({
+      question: "Change the description of Weekly sales?",
+      options: [
+        { description: 'With description "Sales by week.". Takes effect straight away.' },
+        { label: "Don't allow" },
+      ],
+    });
+  });
+
+  it("says a description goes, without showing null", () => {
+    expect(writeQuestion("app.set", { app: "sales", description: null }, shown)).toMatchObject({
+      question: "Remove the description of Weekly sales?",
+      options: [{ description: "Takes effect straight away." }, { label: "Don't allow" }],
+    });
+  });
+
+  it("still asks about the settings when several change", () => {
+    const input = { app: "sales", title: "Weekly revenue", description: null };
+    expect(writeQuestion("app.set", input, shown).question).toBe(
+      "Change the settings of Weekly sales?",
+    );
+  });
+});
