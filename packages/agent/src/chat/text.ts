@@ -16,6 +16,7 @@ import { stripRoutineSummary, stripStreamingRoutineSummary } from "../routines/r
 export interface Streamed {
   blocks: string[];
   sent: string;
+  saved?: string | undefined;
 }
 
 /** Each block's text, "" for a block that isn't text, so positions match `contentIndex`. */
@@ -63,6 +64,17 @@ function unsent(streamed: Streamed, full: string): AgentEvent[] {
     : [{ type: "text_replace", text: full }];
 }
 
+/** Finishes the streamed text and gives the client its identity in saved history. */
+function finishText(entry: EntryRecord, text: string, streamed: Streamed): AgentEvent[] {
+  const events = unsent(streamed, text);
+  const entryId = String(entry.id);
+  if (text !== "" && streamed.saved !== entryId) {
+    streamed.saved = entryId;
+    events.push({ type: "text_saved", entryId });
+  }
+  return events;
+}
+
 /**
  * Starts from a snapshot: the answer in flight, if any. Without one, the snapshot's last entry may
  * be the answer the client was receiving, which ended while it was behind.
@@ -70,6 +82,10 @@ function unsent(streamed: Streamed, full: string): AgentEvent[] {
 export function fromSnapshot(snapshot: SnapshotEvent, streamed: Streamed): AgentEvent[] {
   const partial = snapshot.generation?.message;
   if (partial !== undefined) {
+    if (streamed.saved !== undefined) {
+      streamed.sent = "";
+      streamed.saved = undefined;
+    }
     streamed.blocks = textByIndex(partial.content);
     return unsent(streamed, stripStreamingRoutineSummary(streamed.blocks.join("")));
   }
@@ -77,8 +93,9 @@ export function fromSnapshot(snapshot: SnapshotEvent, streamed: Streamed): Agent
   if (streamed.sent === "") {
     return [];
   }
-  const ended = answerText(snapshot.entries.at(-1));
-  return ended === "" ? [] : unsent(streamed, ended);
+  const ended = snapshot.entries.at(-1);
+  const text = answerText(ended);
+  return ended === undefined || text === "" ? [] : finishText(ended, text, streamed);
 }
 
 /** The text events of one Pi event. */
@@ -91,6 +108,7 @@ export function textEvents(event: PiEvent, streamed: Streamed): AgentEvent[] {
     const { message } = event;
     streamed.blocks = message.role === "assistant" ? textByIndex(message.content) : [];
     streamed.sent = "";
+    streamed.saved = undefined;
     return unsent(streamed, stripStreamingRoutineSummary(streamed.blocks.join("")));
   }
   if (event.type === "message_update") {
@@ -100,7 +118,10 @@ export function textEvents(event: PiEvent, streamed: Streamed): AgentEvent[] {
     return unsent(streamed, stripStreamingRoutineSummary(streamed.blocks.join("")));
   }
   if (event.type === "message_end") {
-    return [...unsent(streamed, answerText(event.entry)), ...failureOf(event.entry)];
+    return [
+      ...finishText(event.entry, answerText(event.entry), streamed),
+      ...failureOf(event.entry),
+    ];
   }
   return [];
 }

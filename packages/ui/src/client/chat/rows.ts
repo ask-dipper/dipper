@@ -339,19 +339,32 @@ function withPlansOnce(rows: readonly Row[]): Row[] {
   return out.flatMap((row) => (row === undefined ? [] : [row]));
 }
 
+/** Merge a saved tool start with its live completion in the same reply. */
+function mergeSteps(steps: Step[], indexes: Map<string, number>, incoming: readonly Step[]): void {
+  for (const step of incoming) {
+    const at = indexes.get(step.callId);
+    if (at === undefined) {
+      indexes.set(step.callId, steps.length);
+      steps.push(step);
+    } else if (step.ok !== undefined) {
+      steps[at] = { ...step, unasked: step.unasked ?? steps[at]?.unasked };
+    }
+  }
+}
+
 /** Keep one activity row at the first group of steps in each reply. */
 function withActivityOnce(rows: readonly Row[]): Row[] {
   const out: Row[] = [];
+  const indexes = new Map<string, number>();
   let activity: Activity | undefined;
   for (const row of rows) {
     if (row.kind === "steps") {
       if (activity === undefined) {
         activity = { kind: "steps", steps: [] };
+        indexes.clear();
         out.push(activity);
       }
-      for (const step of row.steps) {
-        activity.steps.push(step);
-      }
+      mergeSteps(activity.steps, indexes, row.steps);
       if (row.analyses !== undefined) {
         (activity.analyses ??= []).push(...row.analyses);
       }

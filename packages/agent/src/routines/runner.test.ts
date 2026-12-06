@@ -116,13 +116,13 @@ describe("RoutineRunner", () => {
     expect(detail?.unread).toBe(true);
     expect(detail?.history).toEqual([
       expect.objectContaining({ type: "person", text: "Track launch today." }),
-      { type: "agent", text: "Earlier reply about launch traffic." },
+      expect.objectContaining({ type: "agent", text: "Earlier reply about launch traffic." }),
       {
         type: "dipper",
         text: "Scheduled run: Check conversion (Nov 19, 2026, 9:00 AM)",
         at: "2026-11-19T14:00:00.000Z",
       },
-      { type: "agent", text: "Conversion held at 3.4%." },
+      expect.objectContaining({ type: "agent", text: "Conversion held at 3.4%." }),
     ]);
 
     await vi.waitFor(() => {
@@ -157,7 +157,7 @@ describe("RoutineRunner", () => {
         text: "Scheduled run: Daily check (Nov 19, 2026, 9:00 AM)",
         at: "2026-11-19T14:00:00.000Z",
       },
-      { type: "agent", text: "Fresh conversation answer." },
+      expect.objectContaining({ type: "agent", text: "Fresh conversation answer." }),
     ]);
   });
 
@@ -365,7 +365,7 @@ Check orders for the named campaign.`,
       text: "Scheduled run: Sale follow-up (Nov 19, 2026, 9:00 AM)",
       at: "2026-11-19T14:00:00.000Z",
     });
-    expect(detail?.history.at(-1)).toEqual({
+    expect(detail?.history.at(-1)).toMatchObject({
       type: "agent",
       text: "Orders held steady today.",
     });

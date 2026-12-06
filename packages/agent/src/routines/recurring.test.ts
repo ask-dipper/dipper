@@ -132,11 +132,11 @@ describe("recurring routines", () => {
     const detail = await agent.get(SAM, id);
     expect(detail?.history).toEqual([
       { type: "dipper", text: "Thursday, Nov 19 · 9:00 AM", at: run1At.toISOString() },
-      { type: "agent", text: "Net revenue hit $41,200." },
+      expect.objectContaining({ type: "agent", text: "Net revenue hit $41,200." }),
       expect.objectContaining({ type: "person", text: "Why did it move?" }),
-      { type: "agent", text: "Driven by the winter jacket drop." },
+      expect.objectContaining({ type: "agent", text: "Driven by the winter jacket drop." }),
       { type: "dipper", text: "Friday, Nov 20 · 9:00 AM", at: run2At.toISOString() },
-      { type: "agent", text: "Net revenue rose 8% today." },
+      expect.objectContaining({ type: "agent", text: "Net revenue rose 8% today." }),
     ]);
   });
 
@@ -246,7 +246,7 @@ describe("recurring routines", () => {
         at: quietAt.toISOString(),
         quiet: true,
       },
-      { type: "agent", text: "Checked all apps." },
+      expect.objectContaining({ type: "agent", text: "Checked all apps." }),
     ]);
     await vi.waitFor(() => {
       expect(ledger.runs().length).toBeGreaterThanOrEqual(1);

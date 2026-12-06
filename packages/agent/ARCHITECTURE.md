@@ -190,7 +190,8 @@ What this says:
 ## Start from a shared boundary
 
 - `browser.ts` defines the reply and event schemas the server and browser share. The history
-  and event readers in `chat/` translate stored conversations and runs into those shapes.
+  and event readers in `chat/` translate stored conversations and runs into those shapes. A saved
+  answer carries the same entry ID in both readers so chat can show it once.
 - `conversations/conversations.ts` owns the membership check every operation uses to open a
   conversation. `messages.ts` records a new message and its context. `answer-questions.ts`
   settles questions and submits the answers when the pending sets and approved writes finish.

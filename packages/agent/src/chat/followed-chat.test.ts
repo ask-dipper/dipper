@@ -139,7 +139,7 @@ describe("a run the agent started", () => {
     t.end(FAILED);
     await vi.waitFor(async () => {
       const detail = await t.agent.get(DEV, t.id);
-      expect(detail?.history.slice(-2)).toEqual([
+      expect(detail?.history.slice(-2)).toMatchObject([
         { type: "dipper", text: "Run of shop orders failed." },
         { type: "agent", text: "The load failed, so I'll look at why." },
       ]);
@@ -191,7 +191,7 @@ describe("a run the agent started", () => {
     await replaceFile(accessFile, listed);
     await vi.waitFor(async () => {
       const detail = await t.agent.get(DEV, t.id);
-      expect(detail?.history.slice(-2)).toEqual([
+      expect(detail?.history.slice(-2)).toMatchObject([
         { type: "dipper", text: "Run of shop orders failed." },
         { type: "agent", text: "Back to the failed load." },
       ]);
@@ -252,7 +252,7 @@ describe("a run the agent started", () => {
     t.fail(new CommandError("not_found", "Dagster has no run run-1."));
     await vi.waitFor(async () => {
       const detail = await t.agent.get(DEV, t.id);
-      expect(detail?.history.slice(-2)).toEqual([
+      expect(detail?.history.slice(-2)).toMatchObject([
         { type: "dipper", text: "Run run-1 can't be found." },
         { type: "agent", text: "That run is gone; want me to start it again?" },
       ]);
@@ -280,7 +280,7 @@ describe("a run the agent started", () => {
     t.end(FAILED);
     await vi.waitFor(async () => {
       const detail = await t.agent.get(DEV, t.id);
-      expect(detail?.history.slice(-2)).toEqual([
+      expect(detail?.history.slice(-2)).toMatchObject([
         { type: "dipper", text: "Run of shop orders failed." },
         { type: "agent", text: "Saw the failure." },
       ]);
