@@ -259,15 +259,19 @@ describe("DriverTree live split by dimension", () => {
     expect(screen.getByTitle("Reset to 100%").textContent).toBe(zoomBefore);
   });
 
-  it("uses directional connectors without Other for non-additive metrics and refetches on input change", async () => {
+  it("uses directional connectors without Other for non-additive metrics and refetches only for its inputs", async () => {
     const aovApp: App = {
       id: "aov-tree",
       title: "AOV Tree",
       inputs: {
         region: { type: "select", label: "Region", options: ["East", "West"] },
+        team: { type: "select", label: "Team", options: ["Retail", "Wholesale"] },
       },
       datasets: {
-        aov_ds: { measures: ["orders.average_order_value"] },
+        aov_ds: {
+          measures: ["orders.average_order_value"],
+          filters: [{ member: "orders.region", operator: "equals", values: ["$region"] }],
+        },
       },
       layout: {
         fill: {
@@ -351,6 +355,14 @@ describe("DriverTree live split by dimension", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Sales channel/i }));
     expect(await screen.findByText("All Channel 8")).toBeTruthy();
     expect(screen.queryByText(/Other \(/)).toBeNull();
+
+    const splitReads = () =>
+      runDataset.mock.calls.filter(([, , , opts]) => opts?.splitBy !== undefined).length;
+    expect(splitReads()).toBe(1);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Team" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "Wholesale" }));
+    expect(screen.getByText("All Channel 8")).toBeTruthy();
+    expect(splitReads()).toBe(1);
 
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Region" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("option", { name: "West" }));
