@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.0.5
+
 - Fix: Dipper reads the Pipelines 5 contract without breaking source and load controls. Pipelines 5
   handles its own history-trim lock; Dipper still sends the required tag on Pipelines 4. Upgrade
   step: none.
