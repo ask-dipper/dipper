@@ -14,6 +14,11 @@ ones with "Breaking:", and the steps a client upgrade needs.
 - `dbt.remove`, `dbt.seed.remove`, and `dbt.cleanup` are refused, naming the snapshot, while a
   dbt snapshot watches the model or seed, and `dbt.cleanup.list` leaves such a model out (#12).
   Upgrade step: none.
+- A pipe can no longer be named so its key file is a library source's connection's, such as
+  `bigquery_vendor` for BigQuery's connection `vendor`: `source.pipe.draft`, `draft.check`, and
+  `draft.publish` refuse the name, and `source.key.remove` and `source.key.set` leave that
+  connection's key alone. A library key is never set or removed over the key of a pipe
+  `client.yaml` lists with the same file (#13). Upgrade step: none.
 
 ## 0.0.1
 
