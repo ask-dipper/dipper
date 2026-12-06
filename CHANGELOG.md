@@ -8,6 +8,16 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Driver trees now show each link's impact in root units by default on currency-rooted trees (with
+  `impactUnits: "parent"` available for per-parent views and `≈` on directional estimates), show
+  each card's prior-period value when comparison is on (including in exports), and open the hover
+  card from anywhere on the card while suppressing it during canvas panning (#168). They also report
+  a validation problem when a node's dataset reads a comparing date input without `compare: true`
+  (#164), preserve the minus sign on share-of-parent pills for subtracted children under a
+  `signed_sum` parent (#165), and round edge pills under count-like parents to whole numbers unless
+  the parent sets `decimals` while keeping exact figures in the hover card (#166). Upgrade step:
+  none.
+
 ## 0.0.5
 
 - Fix: Dipper reads the Pipelines 5 contract without breaking source and load controls. Pipelines 5

@@ -14,7 +14,12 @@ import {
   type DriverNode,
   type DriverTreeComponent,
 } from "@dipper/contracts";
-import { resolveDriverTree, type DriverDatasetState } from "./driver-tree-math.ts";
+import {
+  rankDriverImpactsByField,
+  reconcilingLeafImpacts,
+  resolveDriverTree,
+  type DriverDatasetState,
+} from "./driver-tree-math.ts";
 
 const REVENUE_TREE: DriverTreeComponent = {
   id: "revenue_tree",
@@ -206,6 +211,71 @@ ${rootBody}
     expect(wrongFieldKind.ok ? [] : wrongFieldKind.problems).toContain(
       "tree's node root shows orders.channel, which is a dimension in dataset totals; driver tree nodes need a measure.",
     );
+  });
+
+  it("reports a problem when a driver tree dataset reads a comparing date input without compare: true", () => {
+    const treeYaml = (opts: {
+      readonly inputCompare?: boolean;
+      readonly datasetCompare?: boolean;
+      readonly derived?: boolean;
+      readonly derivedCompare?: boolean;
+    }): unknown =>
+      parse(`
+id: rev-tree
+title: Revenue Tree
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default: { operator: in_last, count: 30, unit: day${opts.inputCompare === true ? ", compare: previous_period" : ""} }
+datasets:
+  revenue:
+    measures: [orders.net_revenue, orders.gross_sales]
+    timeDimension: { dimension: orders.created_at, dateRange: $range }${opts.datasetCompare === true ? "\n    compare: true" : ""}${
+      opts.derived === true
+        ? `\n  derived_rev:\n    source: derived\n    sql: SELECT * FROM revenue${opts.derivedCompare === true ? "\n    compare: true" : ""}`
+        : ""
+    }
+layout:
+  fill:
+    id: rev_tree
+    type: driver_tree
+    root:
+      id: net_rev
+      dataset: ${opts.derived === true ? "derived_rev" : "revenue"}
+      field: orders.net_revenue
+      children:
+        - { id: gross, dataset: ${opts.derived === true ? "derived_rev" : "revenue"}, field: orders.gross_sales }
+`);
+
+    const missing = checkApp(treeYaml({ inputCompare: true }), "monday");
+    expect(missing.ok).toBe(false);
+    expect(missing.ok ? [] : missing.problems).toEqual([
+      "rev_tree reads dataset revenue under date input range, which compares periods, but dataset revenue lacks compare: true. Add compare: true to revenue, or remove compare from range.",
+    ]);
+
+    const fixed = checkApp(treeYaml({ inputCompare: true, datasetCompare: true }), "monday");
+    expect(fixed).toMatchObject({ ok: true });
+
+    const noInputCompare = checkApp(treeYaml({ inputCompare: false }), "monday");
+    expect(noInputCompare).toMatchObject({ ok: true });
+
+    const derivedMissing = checkApp(treeYaml({ inputCompare: true, derived: true }), "monday");
+    expect(derivedMissing.ok ? [] : derivedMissing.problems).toEqual([
+      "rev_tree reads dataset derived_rev under date input range, which compares periods, but dataset derived_rev lacks compare: true. Add compare: true to derived_rev, or remove compare from range.",
+    ]);
+
+    const derivedFixed = checkApp(
+      treeYaml({ inputCompare: true, derived: true, derivedCompare: true }),
+      "monday",
+    );
+    expect(derivedFixed).toMatchObject({ ok: true });
+
+    const upstreamFixed = checkApp(
+      treeYaml({ inputCompare: true, derived: true, datasetCompare: true }),
+      "monday",
+    );
+    expect(upstreamFixed).toMatchObject({ ok: true });
   });
 
   it("refuses trees exceeding 80 nodes", () => {
@@ -638,5 +708,216 @@ describe("resolveDriverTree variance math and reconciliation", () => {
       sentiment: "bad",
     });
     expect(ret?.attribution?.delta).toBeLessThan(0);
+  });
+
+  it("chains root-unit impacts across signed_sum, product, sum, and quotient so leaves sum to root change", () => {
+    const root: DriverNode = {
+      id: "net_rev",
+      dataset: "net_rev",
+      field: "m.net_rev",
+      relation: "signed_sum",
+      children: [
+        {
+          id: "gross",
+          dataset: "gross",
+          field: "m.gross",
+          sign: "add",
+          relation: "product",
+          children: [
+            { id: "orders", dataset: "orders", field: "m.orders" },
+            {
+              id: "aov",
+              dataset: "aov",
+              field: "m.aov",
+              relation: "product",
+              children: [
+                {
+                  id: "ipo",
+                  dataset: "ipo",
+                  field: "m.ipo",
+                  relation: "sum",
+                  children: [
+                    { id: "apparel_ipo", dataset: "apparel_ipo", field: "m.apparel_ipo" },
+                    { id: "comfort_ipo", dataset: "comfort_ipo", field: "m.comfort_ipo" },
+                  ],
+                },
+                { id: "ppi", dataset: "ppi", field: "m.ppi" },
+              ],
+            },
+          ],
+        },
+        {
+          id: "discounts",
+          dataset: "discounts",
+          field: "m.discounts",
+          sign: "subtract",
+          direction: "down_is_good",
+          relation: "quotient",
+          children: [
+            { id: "disc_num", dataset: "disc_num", field: "m.disc_num" },
+            { id: "disc_den", dataset: "disc_den", field: "m.disc_den" },
+          ],
+        },
+      ],
+    };
+
+    const states = new Map<string, DriverDatasetState>([
+      ["net_rev", readyState("m.net_rev", 93_900, 75_000, "currency")],
+      ["gross", readyState("m.gross", 102_900, 80_000, "currency")],
+      ["orders", readyState("m.orders", 1_250, 1_000, "number")],
+      ["aov", readyState("m.aov", 82.32, 80, "currency")],
+      ["ipo", readyState("m.ipo", 1.96, 2.0, "number")],
+      ["apparel_ipo", readyState("m.apparel_ipo", 0.68, 1.2, "number")],
+      ["comfort_ipo", readyState("m.comfort_ipo", 1.28, 0.8, "number")],
+      ["ppi", readyState("m.ppi", 42, 40, "currency")],
+      ["discounts", readyState("m.discounts", 9_000, 5_000, "currency")],
+      ["disc_num", readyState("m.disc_num", 45_000, 20_000, "currency")],
+      ["disc_den", readyState("m.disc_den", 5, 4, "number")],
+    ]);
+
+    const resolved = resolveDriverTree(
+      root,
+      states,
+      new Set(["net_rev", "gross", "aov", "ipo", "discounts"]),
+    );
+    const byId = new Map<string, number>();
+    const collect = (node: typeof resolved): void => {
+      if (node.attribution?.rootDelta !== null && node.attribution?.rootDelta !== undefined) {
+        byId.set(node.id, node.attribution.rootDelta);
+      }
+      node.children.forEach(collect);
+    };
+    collect(resolved);
+
+    // Near-zero-change parent (ipo delta = -0.04) with offsetting children (-0.52 and +0.48):
+    // midOrders = 1125, midPPI = 41 => M(ipo) = 1125 * 41 = 46,125 $/item-per-order
+    expect(byId.get("ipo")).toBeCloseTo(46_125 * -0.04, 4);
+    expect(byId.get("apparel_ipo")).toBeCloseTo(46_125 * -0.52, 4);
+    expect(byId.get("comfort_ipo")).toBeCloseTo(46_125 * 0.48, 4);
+    expect((byId.get("apparel_ipo") ?? 0) + (byId.get("comfort_ipo") ?? 0)).toBeCloseTo(
+      byId.get("ipo") ?? 0,
+      4,
+    );
+
+    // Subtracted quotient branch flips signs into root units and still reconciles
+    expect(byId.get("disc_num")).toBeLessThan(0);
+    expect(byId.get("disc_den")).toBeGreaterThan(0);
+    expect((byId.get("disc_num") ?? 0) + (byId.get("disc_den") ?? 0)).toBeCloseTo(-4_000, 4);
+
+    // All reconciling leaf root impacts sum exactly to root's change (+18,900)
+    const leaves = reconcilingLeafImpacts(resolved);
+    expect(leaves).toHaveLength(6);
+    expect(leaves.reduce((sum, item) => sum + item.rootDelta, 0)).toBeCloseTo(18_900, 4);
+  });
+
+  it("marks directional subtrees as root estimates and excludes them from reconciling leaf totals", () => {
+    const root: DriverNode = {
+      id: "net_rev",
+      dataset: "net_rev",
+      field: "m.net_rev",
+      relation: "product",
+      children: [
+        { id: "orders", dataset: "orders", field: "m.orders" },
+        {
+          id: "aov",
+          dataset: "aov",
+          field: "m.aov",
+          relation: "directional",
+          children: [
+            {
+              id: "units",
+              dataset: "units",
+              field: "m.units",
+              relation: "sum",
+              children: [{ id: "units_ecom", dataset: "units_ecom", field: "m.units" }],
+            },
+            { id: "price", dataset: "price", field: "m.price" },
+          ],
+        },
+      ],
+    };
+
+    const states = new Map<string, DriverDatasetState>([
+      ["net_rev", readyState("m.net_rev", 120_000, 100_000, "currency")],
+      ["orders", readyState("m.orders", 1_200, 1_000, "number")],
+      ["aov", readyState("m.aov", 100, 100, "currency")],
+      ["units", readyState("m.units", 2.1, 2.0, "number")],
+      ["units_ecom", readyState("m.units", 2.1, 2.0, "number")],
+      ["price", readyState("m.price", 48, 50, "currency")],
+    ]);
+
+    const resolved = resolveDriverTree(root, states, new Set(["net_rev", "aov", "units"]));
+    const aov = resolved.children[1];
+    const units = aov?.children[0];
+    const unitsEcom = units?.children[0];
+
+    expect(units?.attribution?.isRootEstimated).toBe(true);
+    expect(units?.attribution?.rootDelta).not.toBeNull();
+    // Descendants inside a directional branch also inherit isRootEstimated
+    expect(unitsEcom?.attribution?.isRootEstimated).toBe(true);
+
+    // Reconciling leaves stop at AOV (directional parent) and never count directional children
+    const leaves = reconcilingLeafImpacts(resolved);
+    expect(leaves.map((item) => item.id)).toEqual(["orders", "aov"]);
+    expect(leaves.reduce((sum, item) => sum + item.rootDelta, 0)).toBeCloseTo(20_000, 4);
+  });
+
+  it("groups repeated fields across leaves without double-counting parents", () => {
+    // Net sales = Gross sales - Discounts
+    // Gross sales = Volume × Gross price
+    // Discounts = Volume × Discount per unit
+    // Field m.volume appears in two leaves; m.gross is a parent and must not be double-counted.
+    const root: DriverNode = {
+      id: "net",
+      dataset: "net",
+      field: "m.net",
+      relation: "signed_sum",
+      children: [
+        {
+          id: "gross",
+          dataset: "gross",
+          field: "m.gross",
+          sign: "add",
+          relation: "product",
+          children: [
+            { id: "vol_gross", dataset: "vol", field: "m.volume" },
+            { id: "price", dataset: "price", field: "m.price" },
+          ],
+        },
+        {
+          id: "disc",
+          dataset: "disc",
+          field: "m.disc",
+          sign: "subtract",
+          direction: "down_is_good",
+          relation: "product",
+          children: [
+            { id: "vol_disc", dataset: "vol", field: "m.volume" },
+            { id: "disc_rate", dataset: "disc_rate", field: "m.disc_per_unit" },
+          ],
+        },
+      ],
+    };
+
+    const states = new Map<string, DriverDatasetState>([
+      ["net", readyState("m.net", 108_000, 90_000, "currency")],
+      ["gross", readyState("m.gross", 120_000, 100_000, "currency")],
+      ["disc", readyState("m.disc", 12_000, 10_000, "currency")],
+      ["vol", readyState("m.volume", 1_200, 1_000, "number")],
+      ["price", readyState("m.price", 100, 100, "currency")],
+      ["disc_rate", readyState("m.disc_per_unit", 10, 10, "currency")],
+    ]);
+
+    const resolved = resolveDriverTree(root, states, new Set(["net", "gross", "disc"]));
+    const ranked = rankDriverImpactsByField(resolved);
+
+    // Volume: +20,000 from gross and -2,000 from discounts => +18,000 net
+    expect(ranked[0]).toEqual({
+      field: "m.volume",
+      rootDelta: 18_000,
+      nodeIds: ["vol_gross", "vol_disc"],
+    });
+    expect(ranked.some((item) => item.field === "m.gross")).toBe(false);
+    expect(ranked.reduce((sum, item) => sum + item.rootDelta, 0)).toBeCloseTo(18_000, 4);
   });
 });

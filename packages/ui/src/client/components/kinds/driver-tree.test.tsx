@@ -196,7 +196,10 @@ describe("DriverTree component", () => {
     );
 
     expect(await screen.findByText("$142K")).toBeTruthy();
-    expect(screen.getByText(/\+\$14\.2K/)).toBeTruthy();
+    expect(screen.getByText("was $127.8K · +$14.2K vs prior period")).toBeTruthy();
+    expect(screen.getByText("was $72K")).toBeTruthy();
+    expect(screen.getByText("was $55.8K")).toBeTruthy();
+    expect(screen.getByText("was $72K").closest("[data-export-hidden]")).toBeNull();
     expect(screen.queryByText("Organic SEO")).toBeNull();
     const calledDatasets = runDataset.mock.calls.map(([, dataset, , opts]) => ({
       dataset,
@@ -269,6 +272,7 @@ describe("DriverTree component", () => {
     expect(await screen.findByText("$100K")).toBeTruthy();
     expect(screen.getByText(/65%/)).toBeTruthy();
     expect(screen.getByText(/35%/)).toBeTruthy();
+    expect(screen.queryByText(/^was /)).toBeNull();
   });
 
   it("isolates restricted and failed nodes and lets failed nodes retry", async () => {
@@ -453,7 +457,7 @@ describe("DriverTree component", () => {
     expect(screen.queryByRole("button", { name: /^Ask about / })).toBeNull();
   });
 
-  it("auto-compacts 10K+ nodes with exact hover values, drops pp, and shows parent-unit directional pills", async () => {
+  it("auto-compacts 10K+ nodes, shows root-unit directional pills by default, and supports impactUnits: parent", async () => {
     const numResult = (
       field: string,
       title: string,
@@ -476,7 +480,7 @@ describe("DriverTree component", () => {
       note: null,
     });
 
-    const app: App = {
+    const buildApp = (impactUnits?: "root" | "parent"): App => ({
       id: "large-directional",
       title: "Large Directional Tree",
       inputs: {
@@ -497,6 +501,7 @@ describe("DriverTree component", () => {
         fill: {
           id: "rev_tree",
           type: "driver_tree",
+          ...(impactUnits === undefined ? {} : { impactUnits }),
           root: {
             id: "net_rev",
             label: "Net revenue",
@@ -539,7 +544,7 @@ describe("DriverTree component", () => {
           },
         },
       },
-    };
+    });
 
     const runDataset = vi.fn<Api["runDataset"]>(async (_app, dataset) => {
       if (dataset === "rev") {
@@ -566,9 +571,9 @@ describe("DriverTree component", () => {
       );
     });
 
-    render(
+    const { rerender } = render(
       <AppView
-        app={app}
+        app={buildApp()}
         theme={THEME}
         weekStart="monday"
         timezone="America/New_York"
@@ -578,23 +583,97 @@ describe("DriverTree component", () => {
 
     const revHeadline = await screen.findByText("$66.3M");
     expect(revHeadline.closest("p")?.getAttribute("title")).toBe("$66,316,568");
-    expect(screen.getByText(/\+\$55\.3M vs prior period/)).toBeTruthy();
+    expect(screen.getByText(/was \$11M · \+\$55\.3M vs prior period/)).toBeTruthy();
     expect(screen.getByText("281.2K")).toBeTruthy();
-    expect(screen.getByText("-$0.80")).toBeTruthy();
-    expect(screen.getByText("-$24.55")).toBeTruthy();
+    expect(screen.getByText("was 42.3K")).toBeTruthy();
+    expect(screen.getByText("≈-$129.9K")).toBeTruthy();
+    expect(screen.getByText("≈-$4M")).toBeTruthy();
     expect(screen.queryByText(/pp\b/)).toBeNull();
 
-    fireEvent.focus(screen.getByRole("button", { name: /^Net revenue$/i }));
-    fireEvent.pointerEnter(screen.getByRole("button", { name: /^Net revenue$/i }));
+    // Hovering anywhere on the card (e.g., the headline value) opens the hover card
+    const revCard = revHeadline.closest('[data-slot="driver-node-card"]');
+    if (revCard === null) {
+      throw new Error("Expected driver-node-card element");
+    }
+    fireEvent.pointerEnter(revCard);
     expect(await screen.findByText("Current period")).toBeTruthy();
     expect(await screen.findByText("$66,316,568")).toBeTruthy();
+    fireEvent.pointerLeave(revCard);
 
+    // Keyboard focus on the title button also opens the hover card with root & parent impact
     fireEvent.focus(screen.getByRole("button", { name: /^Net product sales per unit$/i }));
-    fireEvent.pointerEnter(screen.getByRole("button", { name: /^Net product sales per unit$/i }));
     expect(
       await screen.findByText(
-        /Estimated impact: -\$24\.55 toward Revenue excluding shipping \(own change: -\$16\.50\)\./,
+        /Estimated impact: ≈-\$3,97\d,\d{3} toward Net revenue \(-\$24\.55 toward Revenue excluding shipping\)\./,
       ),
     ).toBeTruthy();
+
+    // Switching to impactUnits: "parent" restores parent-unit directional pills
+    rerender(
+      <AppView
+        app={buildApp("parent")}
+        theme={THEME}
+        weekStart="monday"
+        timezone="America/New_York"
+        api={fakeApi({ runDataset })}
+      />,
+    );
+    expect(await screen.findByText("-$0.80")).toBeTruthy();
+    expect(screen.getByText("-$24.55")).toBeTruthy();
+  });
+
+  it("suppresses the hover card while panning the canvas and keeps card buttons working", async () => {
+    const runDataset = vi.fn<Api["runDataset"]>(async (_app, dataset) => {
+      if (dataset === "rev") {
+        return Promise.resolve(scalarResult(142000, 127800));
+      }
+      if (dataset === "paid") {
+        return Promise.resolve(scalarResult(82000, 72000));
+      }
+      return Promise.resolve(scalarResult(60000, 55800));
+    });
+    const askAboutNode = vi.fn();
+    const chat: PageChat = {
+      conversations: undefined,
+      ask: vi.fn(),
+      open: vi.fn(),
+      askAboutNode,
+    };
+
+    render(
+      <PageChatProvider value={chat}>
+        <AppView
+          app={treeApp()}
+          theme={THEME}
+          weekStart="monday"
+          timezone="America/New_York"
+          api={fakeApi({ runDataset })}
+        />
+      </PageChatProvider>,
+    );
+
+    const paidValue = await screen.findByText("$82K");
+    const paidCard = paidValue.closest('[data-slot="driver-node-card"]');
+    if (paidCard === null) {
+      throw new Error("Expected driver-node-card element");
+    }
+
+    // Start dragging the canvas from the non-button card surface; hover card must stay closed
+    fireEvent.pointerDown(paidCard, { button: 0, clientX: 50, clientY: 50 });
+    fireEvent.pointerEnter(paidCard);
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(screen.queryByText("Prior period")).toBeNull();
+
+    // End drag, then hover card opens normally
+    fireEvent.pointerUp(window);
+    fireEvent.pointerLeave(paidCard);
+    fireEvent.pointerEnter(paidCard);
+    expect(await screen.findByText("Prior period")).toBeTruthy();
+
+    // Card buttons (Ask and branch toggle) still work
+    fireEvent.click(screen.getByRole("button", { name: "Ask about Paid social" }));
+    expect(askAboutNode).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /Expand Organic/i }));
+    expect(await screen.findByText("Organic SEO")).toBeTruthy();
   });
 });

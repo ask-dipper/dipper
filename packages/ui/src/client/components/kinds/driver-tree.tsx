@@ -284,6 +284,7 @@ function DriverTreeView({ component }: { readonly component: DriverTreeComponent
   const collapsedTarget = m.allExpandable.size <= 1 ? new Set<string>() : collapseBase;
   const canvasProps: SharedCanvasProps = {
     root: m.resolved,
+    impactUnits: component.impactUnits,
     expandedIds: m.expandedIds,
     allExpanded,
     selectedNodeId: m.selectedNodeId,
