@@ -92,8 +92,10 @@ describe("notes", () => {
   ])("lists %s as a step the upgrade needs", (_name, entry) => {
     const text = notes("0.4.0", `${PLAIN}\n\n${entry}`);
     expect(text).toMatch(/^\*\*Upgrade: needs steps\.\*\*/u);
-    // The steps say when they run, such as after the restart, so the pin moves first.
-    expect(text).toMatch(/DIPPER_VERSION=0\.4\.0.*do each of these steps when it says/u);
+    // A step runs before the restart unless it says otherwise, then the pin moves.
+    expect(text).toMatch(
+      /before the restart, unless it says to do it after\. Then set `DIPPER_VERSION=0\.4\.0`/u,
+    );
     const [steps = "", changes = ""] = text.split("## Changes");
     expect(steps).toContain(entry);
     expect(steps).not.toContain("Charts load faster");

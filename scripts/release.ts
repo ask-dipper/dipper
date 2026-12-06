@@ -2,8 +2,6 @@
 // `--pending` prints whether "## Unreleased" in CHANGELOG.md has entries, and `--cut <notes>`
 // raises VERSION, moves the entries under the new version, writes the GitHub release's notes to
 // <notes>, and prints the version. The workflow commits, tags, pushes, and publishes.
-// `--notes <notes>` writes the notes of the release VERSION names, from its section, for a tag
-// whose GitHub release is missing.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { readVersion, sections, versionProblems } from "./checks/changelog.ts";
@@ -82,7 +80,7 @@ export function notes(version: string, section: string): string {
     return `**Upgrade: restart only.** No change needs an upgrade step: ${move}.\n\n## Changes\n\n${section}\n`;
   }
   const list = steps.map((entry) => `- ${entry}`).join("\n");
-  return `**Upgrade: needs steps.** To move a client, ${move}, and do each of these steps when it says:\n\n${list}\n\n## Changes\n\n${section}\n`;
+  return `**Upgrade: needs steps.** Do each of these steps before the restart, unless it says to do it after. Then ${move}:\n\n${list}\n\n## Changes\n\n${section}\n`;
 }
 
 function release(notesPath: string): string {
@@ -101,27 +99,14 @@ function release(notesPath: string): string {
   return version;
 }
 
-/** Writes the notes of the release VERSION names, from its changelog section. */
-function releasedNotes(notesPath: string): void {
-  const version = readVersion(readFileSync(resolve(ROOT, "VERSION"), "utf8"));
-  const changelog = readFileSync(resolve(ROOT, "CHANGELOG.md"), "utf8");
-  const section = sections(changelog).find(({ heading }) => heading === version);
-  if (section === undefined) {
-    throw new Error(`CHANGELOG.md has no "## ${version}" section.`);
-  }
-  writeFileSync(notesPath, notes(version, section.body));
-}
-
 if (import.meta.main) {
   const [mode, notesPath] = process.argv.slice(2);
   if (mode === "--pending") {
     console.log(String(pending(readFileSync(resolve(ROOT, "CHANGELOG.md"), "utf8"))));
   } else if (mode === "--cut" && notesPath !== undefined) {
     console.log(release(resolve(notesPath)));
-  } else if (mode === "--notes" && notesPath !== undefined) {
-    releasedNotes(resolve(notesPath));
   } else {
-    console.error("Use --pending, --cut <notes file>, or --notes <notes file>.");
+    console.error("Use --pending, or --cut <notes file>.");
     process.exitCode = 1;
   }
 }
