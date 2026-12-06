@@ -64,6 +64,8 @@ export interface Held {
 /** The tail of each repo's queue in this process, by the repo's real path. */
 const queues = new Map<string, Promise<unknown>>();
 
+type RepoOperation = "write" | "history-rebuild";
+
 /**
  * Where a repo's lock file lives: inside its git folder, which git never commits, when the client
  * repo is its own git repo; otherwise in the temp folder, named for the repo's real path, so it
@@ -71,8 +73,9 @@ const queues = new Map<string, Promise<unknown>>();
  */
 export async function lockFileFor(
   repoDir: string,
+  operation: RepoOperation = "write",
 ): Promise<{ readonly path: string; readonly gitRoot: boolean }> {
-  const [inGit] = (await revParseAtRoot(repoDir, ["--git-path", "dipper-write.lock"])) ?? [];
+  const [inGit] = (await revParseAtRoot(repoDir, ["--git-path", `dipper-${operation}.lock`])) ?? [];
   if (inGit !== undefined) {
     return { path: resolve(await realpath(repoDir), inGit), gitRoot: true };
   }
@@ -80,7 +83,7 @@ export async function lockFileFor(
     .update(await realpath(repoDir))
     .digest("hex")
     .slice(0, 16);
-  return { path: join(tmpdir(), `dipper-write-${key}.lock`), gitRoot: false };
+  return { path: join(tmpdir(), `dipper-${operation}-${key}.lock`), gitRoot: false };
 }
 
 /**
@@ -93,14 +96,24 @@ export async function withWriteLock<T>(
   work: (held: Held) => Promise<T>,
   options: LockOptions = {},
 ): Promise<T> {
+  return withRepoOperationLock(repoDir, "write", work, options);
+}
+
+/** Serializes an operation across callers and processes that share the client repo. */
+export async function withRepoOperationLock<T>(
+  repoDir: string,
+  operation: RepoOperation,
+  work: (held: Held) => Promise<T>,
+  options: LockOptions = {},
+): Promise<T> {
   const timing: Timing = {
     now: options.now ?? Date.now,
     sleep: options.sleep ?? defaultSleep,
     alive: options.alive ?? isRunning,
   };
   // Found at once, so changes take their turns in the order they arrive.
-  return inTurn(realpathSync(repoDir), options.signal, async () => {
-    const { path, gitRoot } = await lockFileFor(repoDir);
+  return inTurn(`${operation}:${realpathSync(repoDir)}`, options.signal, async () => {
+    const { path, gitRoot } = await lockFileFor(repoDir, operation);
     const mine = await acquire(path, timing, options.signal);
     try {
       return await work({ gitRoot });
