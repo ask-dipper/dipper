@@ -1,8 +1,11 @@
 // Hubs (concept/apps.md#hubs): hub.list and hub.get, hub.save and hub.remove, pins, view.open, and
 // what dipper validate says about a hub file.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { LiveHub } from "../hubs/schema.ts";
 import { validateHubs } from "../hubs/validate.ts";
 import { failed, logOf, NOW } from "./client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -74,11 +77,19 @@ describe("hub.get and hub.list", () => {
 
   it("gives an editor the hub's apps as its file lists them, and a viewer only the tabs", async () => {
     const { run } = await hubsRepo(fake.cube);
-    await expect(run("li@acme.com", "hub.get", { hub: "revenue" })).resolves.toMatchObject({
-      result: { apps: ["sales", { app: "ads", inputs: { range: "period" } }], tabs: [SALES_TAB] },
+    await expect(run("omar@acme.com", "hub.get", { hub: "revenue" })).resolves.toMatchObject({
+      result: { apps: ["sales", { app: "ads", inputs: { range: "period" } }], hidden: 0 },
     });
     const viewer = await run("sam@acme.com", "hub.get", { hub: "revenue" });
     expect(viewer).not.toHaveProperty("result.apps");
+    expect(viewer).not.toHaveProperty("result.hidden");
+  });
+
+  it("gives an editor only the apps they can see, with a count of the others", async () => {
+    const { run } = await hubsRepo(fake.cube);
+    const li = await run("li@acme.com", "hub.get", { hub: "revenue" });
+    expect(li).toMatchObject({ result: { apps: ["sales"], hidden: 1, tabs: [SALES_TAB] } });
+    expect(JSON.stringify(li)).not.toContain("ads");
   });
 
   it("drops an archived app out of the hub's tabs", async () => {
@@ -133,11 +144,125 @@ describe("hub.save and hub.remove", () => {
     await expect(run("ana@acme.com", "hub.save", REVENUE)).resolves.toEqual(
       failed("invalid_input", "There is no app sales."),
     );
+    await expect(run("li@acme.com", "hub.save", REVENUE)).resolves.toEqual(
+      failed("invalid_input", "There is no app ads."),
+    );
+    await expect(
+      run("li@acme.com", "hub.save", { ...REVENUE, apps: [...REVENUE.apps, "nope"] }),
+    ).resolves.toEqual(failed("invalid_input", "There is no app ads. There is no app nope."));
     await expect(run("sam@acme.com", "hub.save", REVENUE)).resolves.toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
     await expect(hubFile()).resolves.toBe(HUB);
+  });
+
+  it("keeps the apps the person can't see, in place, when they change the hub", async () => {
+    const { run, hubFile } = await hubsRepo(fake.cube);
+    const got = await run("li@acme.com", "hub.get", { hub: "revenue" });
+    const { id, title, apps, filters } = Value.Parse(LiveHub, got.ok ? got.result : null);
+    await expect(
+      run("li@acme.com", "hub.save", { id, title: `${title} in`, apps, filters }),
+    ).resolves.toMatchObject({ ok: true, result: { title: "Revenue in", apps: ["sales"] } });
+    expect(parse(await hubFile())).toEqual({ ...REVENUE, title: "Revenue in" });
+  });
+
+  it("keeps the filters' names and types while the hub holds an app the person can't see", async () => {
+    const { run, hubFile } = await hubsRepo(fake.cube);
+    const refused = failed(
+      "invalid_input",
+      "The hub holds 1 app you can't see, so its filters keep their names, types, and order. You can change their defaults and options.",
+    );
+    const sales = { ...REVENUE, apps: ["sales"] };
+    const { filters: _gone, ...unfiltered } = sales;
+    const channel = { type: "select", options: ["web", "pos"] };
+    for (const filters of [
+      undefined,
+      { ...REVENUE.filters, channel },
+      { when: REVENUE.filters.range },
+    ]) {
+      const hub = filters === undefined ? unfiltered : { ...sales, filters };
+      await expect(run("li@acme.com", "hub.save", hub)).resolves.toEqual(refused);
+    }
+    await expect(hubFile()).resolves.toBe(HUB);
+    const range = { type: "date_range", default: { operator: "in_current", unit: "year" } };
+    await expect(
+      run("li@acme.com", "hub.save", { ...sales, filters: { range } }),
+    ).resolves.toMatchObject({ ok: true });
+    expect(parse(await hubFile())).toEqual({ ...REVENUE, filters: { range } });
+    await expect(
+      run("omar@acme.com", "hub.save", {
+        ...REVENUE,
+        filters: { ...REVENUE.filters, region: channel },
+      }),
+    ).resolves.toMatchObject({ ok: true });
+  });
+
+  it("lets a change through when an app the person can't see already didn't fit", async () => {
+    const { run, repoDir, hubFile } = await hubsRepo(fake.cube);
+    const ads = join(repoDir, "apps", "ads", "app.yaml");
+    await writeFile(ads, (await readFile(ads, "utf8")).replace("period:", "when:"));
+    const save = { ...REVENUE, title: "Money", apps: ["sales"] };
+    await expect(run("li@acme.com", "hub.save", save)).resolves.toMatchObject({ ok: true });
+    expect(parse(await hubFile())).toEqual({ ...REVENUE, title: "Money" });
+  });
+
+  it("refuses a hub that would leave the person no tab to open", async () => {
+    const { run, hubFile } = await hubsRepo(fake.cube);
+    await run("li@acme.com", "app.set", { app: "sales", archived: true });
+    const text = await hubFile();
+    await expect(
+      run("omar@acme.com", "hub.save", { ...REVENUE, apps: ["sales"] }),
+    ).resolves.toEqual(
+      failed("invalid_input", "The hub needs an app you can open that isn't archived."),
+    );
+    await expect(hubFile()).resolves.toBe(text);
+  });
+
+  it("refuses to save over a hub the person can't see, and leaves its file as it was", async () => {
+    const hub = HUB.replace("  - sales\n", "");
+    const { run, hubFile } = await hubsRepo(fake.cube, hub);
+    await expect(
+      run("li@acme.com", "hub.save", { id: "revenue", title: "Mine", apps: ["sales"] }),
+    ).resolves.toEqual(failed("invalid_input", "The id revenue is taken. Choose another."));
+    await expect(hubFile()).resolves.toBe(hub);
+  });
+
+  it("refuses to replace a hub file with problems that names an app the person can't see", async () => {
+    const hub = HUB.replace("  - sales\n", "").replace("unit: quarter", "unit: decade");
+    const { run, hubFile } = await hubsRepo(fake.cube, hub);
+    const save = { id: "revenue", title: "Mine", apps: ["sales"] };
+    await expect(run("li@acme.com", "hub.save", save)).resolves.toEqual(
+      failed("invalid_input", "The id revenue is taken. Choose another."),
+    );
+    await expect(hubFile()).resolves.toBe(hub);
+    await expect(run("omar@acme.com", "hub.save", save)).resolves.toMatchObject({ ok: true });
+  });
+
+  it("lets only an admin replace a hub file whose apps can't be read", async () => {
+    const { run, repoDir, hubFile } = await hubsRepo(fake.cube, "id: revenue\napps: [\n");
+    const save = { id: "revenue", title: "Mine", apps: ["sales"] };
+    await expect(run("li@acme.com", "hub.save", save)).resolves.toEqual(
+      failed("invalid_input", "The id revenue is taken. Choose another."),
+    );
+    await expect(hubFile()).resolves.toBe("id: revenue\napps: [\n");
+    await expect(run("maya@acme.com", "hub.save", save)).resolves.toMatchObject({ ok: true });
+    expect((await logOf(repoDir))[0]).toBe('maya@acme.com: Update hub "Mine"');
+  });
+
+  it("treats an app with problems as one the person can't see", async () => {
+    const { run, repoDir, hubFile } = await hubsRepo(fake.cube);
+    await writeFile(join(repoDir, "apps", "ads", "app.yaml"), "id: ads\ntitle: Ads\nlayout: 3\n");
+    const omar = await run("omar@acme.com", "hub.get", { hub: "revenue" });
+    expect(omar).toMatchObject({ result: { apps: ["sales"], hidden: 1 } });
+    expect(JSON.stringify(omar)).not.toContain("ads");
+    await expect(run("omar@acme.com", "hub.save", REVENUE)).resolves.toEqual(
+      failed("invalid_input", "There is no app ads."),
+    );
+    await expect(
+      run("omar@acme.com", "hub.save", { ...REVENUE, title: "Money", apps: ["sales"] }),
+    ).resolves.toMatchObject({ ok: true });
+    expect(parse(await hubFile())).toEqual({ ...REVENUE, title: "Money" });
   });
 
   it("removes a hub without touching its apps", async () => {

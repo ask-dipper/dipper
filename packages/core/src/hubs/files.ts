@@ -1,12 +1,14 @@
 // Hub files in the client repo: hubs/<id>.yaml (concept/apps.md#hubs).
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { parseDocument } from "yaml";
+import { Value } from "typebox/value";
+import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { Weekday } from "../dates/calendar.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkHub, type CheckedHub } from "./check.ts";
+import { AppId } from "../apps/schema.ts";
 import type { Hub } from "./schema.ts";
 import { tabsFor } from "./tabs.ts";
 
@@ -29,7 +31,7 @@ export async function listHubIds(repoDir: string): Promise<string[]> {
 }
 
 /** Checks a hub file's text. Its id must match the file's name. */
-function checkHubText(text: string, id: string, weekStart: Weekday): CheckedHub {
+export function checkHubText(text: string, id: string, weekStart: Weekday): CheckedHub {
   const document = parseDocument(text);
   if (document.errors.length > 0) {
     return { ok: false, problems: document.errors.map((error) => error.message) };
@@ -42,6 +44,22 @@ function checkHubText(text: string, id: string, weekStart: Weekday): CheckedHub 
     ok: false,
     problems: [`The hub's id is ${checked.hub.id}, but its file is ${id}${SUFFIX}.`],
   };
+}
+
+/**
+ * The apps a hub file names, read loosely from a file that may have problems. Undefined when its
+ * apps can't be read.
+ */
+export function appsNamedIn(text: string): string[] | undefined {
+  const document = parseDocument(text);
+  const apps: unknown = document.errors.length > 0 ? undefined : document.get("apps");
+  if (!isSeq(apps)) {
+    return undefined;
+  }
+  const named = apps.items.map((item) =>
+    isMap(item) ? item.get("app") : isScalar(item) ? item.value : undefined,
+  );
+  return named.every((id) => Value.Check(AppId, id)) ? named : undefined;
 }
 
 /** The hub file's text as published, or undefined when there is none. */
@@ -65,7 +83,7 @@ async function readChecked(context: Context, id: string): Promise<Hub | undefine
 }
 
 /** A hub shows to anyone who can open at least one of its apps (concept/apps.md#hubs). */
-async function seen(context: Context, hub: Hub): Promise<boolean> {
+export async function seen(context: Context, hub: Hub): Promise<boolean> {
   return (await tabsFor(context, hub)).length > 0;
 }
 
