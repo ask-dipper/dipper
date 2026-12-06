@@ -1,4 +1,4 @@
-// app.set: the app's settings menu (concept/interface.md#app-and-hub-pages), its title, icon,
+// app.set: the app's settings menu (concept/interface.md#app-and-hub-pages), its title, description, icon,
 // who sees it, owner, lock, and archive. Each call commits once, like a publish. Who may change
 // what is in apps/permissions.ts.
 import { strict } from "../strict.ts";
@@ -17,7 +17,7 @@ const Restricted = Type.Array(Type.String(), {
 
 export const appSet = defineCommand({
   name: "app.set",
-  description: `Changes an app's settings, the ones its settings menu holds: its title, its icon and color, who sees it, its owner, its lock, or whether it is archived. Give only the settings to change. Asked for an icon or a color without one named, pick one that fits what it is about. Who sees it is the groups a restricted app names, or everyone who can sign in for a workspace app: a group that can't see the app's metrics and dimensions whatever scopes its people hold is refused, and where only a scope shows some of them, restricted says what people without the scope see. Any editor who can see the app changes its title, icon, sharing, and archive, unless it is locked. Only its owner and admins lock and unlock it, and only admins hand it to another owner. Archive or restore it on its own. ${COMMITS}`,
+  description: `Changes an app's settings, the ones its settings menu holds: its title and description, its icon and color, who sees it, its owner, its lock, or whether it is archived. Give only the settings to change. Asked for an icon or a color without one named, pick one that fits what it is about. Who sees it is the groups a restricted app names, or everyone who can sign in for a workspace app: a group that can't see the app's metrics and dimensions whatever scopes its people hold is refused, and where only a scope shows some of them, restricted says what people without the scope see. Any editor who can see the app changes its title, description, icon, sharing, and archive, unless it is locked. Only its owner and admins lock and unlock it, and only admins hand it to another owner. Archive or restore it on its own. ${COMMITS}`,
   input: Type.Object({ app: AppId, ...SettingsInput }, strict),
   output: Type.Object({ ...AppSummary.properties, restricted: Type.Optional(Restricted) }, strict),
   effects: "write",

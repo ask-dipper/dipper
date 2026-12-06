@@ -76,13 +76,13 @@ describe("draftState", () => {
   });
 
   it("keeps the published file's settings, which don't count as drift", () => {
-    const renamed = BASE.replace("title: Sales", "title: Weekly sales").replace(
-      "locked: true\n",
-      "",
-    );
+    const renamed = BASE.replace(
+      "title: Sales",
+      "title: Weekly sales\ndescription: Sales and returns.",
+    ).replace("locked: true\n", "");
     const state = draftState(draftOf([retitleA]), renamed, "monday");
     expect(state).toMatchObject({ drift: false, problems: [] });
-    expect(state.app?.title).toBe("Weekly sales");
+    expect(state.app).toMatchObject({ title: "Weekly sales", description: "Sales and returns." });
     expect(state.app?.locked).toBeUndefined();
     expect(state.doc.toString()).toContain("title: Orders placed,");
   });
