@@ -4,6 +4,7 @@
 import { strict } from "../strict.ts";
 import Type from "typebox";
 import { stringify } from "yaml";
+import { copyAppDraft } from "../apps/drafts/copy.ts";
 import {
   changeAppDraft,
   createAppDraft,
@@ -91,10 +92,31 @@ export const appCreate = defineCommand({
   role: "editor",
   run: async ({ app: id, title, sketch }, context) => {
     await createApp(context, id, title, sketch);
-    const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: id } };
-    return { result: { ...linked(context, await readDraftView(context, id)), next } };
+    return { result: await created(context, id) };
   },
 });
+
+export const appCopy = defineCommand({
+  name: "app.copy",
+  description:
+    "Copies a published app's components, layout, inputs, datasets, description, and look into a new private draft owned by the caller. The original app stays as it is. Choose a new id and title, then review or edit the draft before publishing it.",
+  guidance:
+    "Use when an editor asks for a copy of an existing app. Read the original with app.get. Open the returned draft for review, and publish only when the person asks.",
+  input: Type.Object({ from: AppId, app: AppId, title: AppTitle }, strict),
+  output: CreatedApp,
+  effects: "write",
+  draft: true,
+  role: "editor",
+  run: async (given, context) => {
+    await copyAppDraft(context, given);
+    return { result: await created(context, given.app) };
+  },
+});
+
+async function created(context: Context, id: string): Promise<CreatedApp> {
+  const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: id } };
+  return { ...linked(context, await readDraftView(context, id)), next };
+}
 
 /** The draft with its address in the web app, and the full link when Dipper knows its own. */
 function linked({ pagesUrl }: Context, view: DraftView): EditedApp {

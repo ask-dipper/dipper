@@ -273,17 +273,13 @@ export async function appToRead(context: Context, id: string, draft = false): Pr
 }
 
 /** Starts a new never-published app draft under the repo's write lock. */
-export async function createAppDraft(context: Context, id: string, text: string): Promise<void> {
+export async function createAppDraft(
+  context: Context,
+  id: string,
+  text: string | (() => Promise<string>),
+): Promise<void> {
   const store = draftsOf(context);
   const now = context.now().toISOString();
-  const body: DraftBody = {
-    app: id,
-    base: { text, hash: null },
-    entries: [],
-    createdAt: now,
-    createdBy: context.person.email,
-    updatedAt: now,
-  };
   await withWriteLock(
     context.repoDir,
     async () => {
@@ -291,6 +287,15 @@ export async function createAppDraft(context: Context, id: string, text: string)
       if (stored.draft !== undefined || (await publishedText(context.repoDir, id)) !== undefined) {
         throw new CommandError("conflict", `There is already an app ${id}. Pick another id.`);
       }
+      const content = typeof text === "string" ? text : await text();
+      const body: DraftBody = {
+        app: id,
+        base: { text: content, hash: null },
+        entries: [],
+        createdAt: now,
+        createdBy: context.person.email,
+        updatedAt: now,
+      };
       if ((await store.update(id, stored.version, body)) === undefined) {
         throw new CommandError("conflict", `Someone created ${id} just now. Pick another id.`);
       }
