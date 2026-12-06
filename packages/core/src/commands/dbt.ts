@@ -3,7 +3,7 @@
 // new or changed: its SQL and its YAML. It is shared by developers and Dipper's support account,
 // not admins, since a model's SQL can read every staging table. The checks are Pipelines' own:
 // Dipper commits the draft beside the repo's history and starts dbt_rules as it saves the draft
-// (dbt-rules.ts), and dbt_check when asked, which builds it in a scratch namespace and reports
+// (dbt/rules-check.ts), and dbt_check when asked, which builds it in a scratch namespace and reports
 // each model's and test's outcome.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
@@ -25,10 +25,11 @@ import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
 import { declaredSources } from "../skills/reference-target.ts";
-import { DBT_CHECKS, dbtCheckOf, scratchName } from "./dbt-draft-checks.ts";
+import { DBT_CHECKS, dbtCheckOf, scratchName } from "../dbt/draft-checks.ts";
 import { developerKept } from "../drafts/checks.ts";
-import { previewed, removableKind } from "./dbt-publishing.ts";
-import { runRules, RulesResult } from "./dbt-rules.ts";
+import { previewed } from "../dbt/publish.ts";
+import { removableKind } from "./dbt-kind.ts";
+import { runRules, RulesResult } from "../dbt/rules-check.ts";
 import type { DraftStep } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 

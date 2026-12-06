@@ -6,7 +6,7 @@
 // so the next draft fixes them all. Dipper keeps no copy of the rules.
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
-import { CHECK_TAGS, checkBranch, CheckProblem, type DbtCheck } from "../dbt/checks.ts";
+import { CHECK_TAGS, checkBranch, CheckProblem, type DbtCheck } from "./checks.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { pause, withWaiting } from "../loads/waiting.ts";

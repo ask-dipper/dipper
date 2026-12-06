@@ -1,26 +1,20 @@
-// What publishing and removing share for each kind of the client's dbt project that Pipelines'
-// dbt_check builds, a model, a snapshot, and a seed (concept/data-stack.md#changing-dbt-models): a
-// preview's files, readers, and latest check; a publish that commits only the files a passed
-// check of that version built, then starts dbt_build; and a remove refused while anything reads
-// it, which once committed has Pipelines' dbt_model_drop delete its table.
-import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
-import Type, { type Static, type TString } from "typebox";
-import { defineCommand, type Command, type Context } from "../command.ts";
-import type { DbtCheck as Check } from "../dbt/checks.ts";
-import type { Previewed } from "../dbt/previewed.ts";
-import { isRead, namedReaders, readersOf, type Readers as Read } from "../dbt/uses.ts";
-import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
-import { DROPS } from "../loads/drop-runner.ts";
-import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
-import { LoadRun } from "../loads/runner.ts";
-import { dropAfter } from "../loads/drops.ts";
+// Previews and publishes a checked model, snapshot, or seed. The checked files are committed
+// as one change before the reporting build starts, and the draft's scratch build is cleared.
+import Type, { type Static } from "typebox";
 import { withRepoChange } from "../change-repo.ts";
-import type { Held } from "../repo/lock.ts";
-import { checksOf, DBT_CHECKING } from "./dbt-draft-checks.ts";
+import type { Context } from "../command.ts";
 import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "../drafts/checks.ts";
-import { namedVersion, type DraftCall, type DraftStep, type KeptKind } from "../drafts/kind.ts";
-import { FOR_AUTHORS } from "./roles.ts";
+import { namedVersion, type DraftCall, type DraftStep } from "../drafts/kind.ts";
+import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
+import { CommandError } from "../errors.ts";
+import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
+import { LoadRun } from "../loads/runner.ts";
+import { repoText } from "../repo/files.ts";
+import type { Held } from "../repo/lock.ts";
+import type { DbtCheck as Check } from "./checks.ts";
+import { checksOf, DBT_CHECKING } from "./draft-checks.ts";
+import type { Previewed } from "./previewed.ts";
+import { readersOf } from "./uses.ts";
 
 /** One file a draft writes: its path in the client repo and its new text. */
 interface Planned {
@@ -116,7 +110,7 @@ const Published = Type.Object({
 });
 
 /** How one kind publishes a draft. */
-interface Publishing<D extends object, F extends Writes = Writes> {
+export interface Publishing<D extends object, F extends Writes = Writes> {
   /** The key the result names the draft under, such as model. */
   readonly key: string;
   readonly drafts: Drafts<D>;
@@ -130,7 +124,7 @@ interface Publishing<D extends object, F extends Writes = Writes> {
 }
 
 /** What a kind's drafts write when published. */
-interface Writes {
+export interface Writes {
   readonly files: readonly Planned[];
 }
 
@@ -215,107 +209,5 @@ export function publishStep<D extends object, F extends Writes>(
       [publishing.key]: call.name,
       ...(await publishChecked(call, context, publishing)),
     }),
-  };
-}
-
-/** What a remove returns beside the name. */
-export const Removed = Type.Object({
-  files: Type.Array(Type.String(), { description: "The files the commit changed or removed." }),
-  drop: Type.Optional(LoadRun),
-  dropProblem: Type.Optional(
-    Type.String({ description: "Why dbt_model_drop didn't start, when it didn't." }),
-  ),
-});
-
-/** One file a remove changes: its new text, or undefined when it goes. */
-interface Removing {
-  readonly file: string;
-  readonly text: string | undefined;
-}
-
-/**
- * Removes a model, a snapshot, or a seed, committed as the person, unless a model, a snapshot, or a
- * cube reads it. Once it's committed, Pipelines' dbt_model_drop deletes its table.
- */
-export async function removeUnread(
-  context: Context,
-  { name, noun }: { readonly name: string; readonly noun: string },
-  planned: () => Promise<readonly Removing[]>,
-): Promise<Static<typeof Removed>> {
-  const files = await withRepoChange(context, async (change) => {
-    const readers: Read = await readersOf(context.repoDir, name);
-    if (isRead(readers)) {
-      throw new CommandError(
-        "conflict",
-        `${name} is read by ${namedReaders(readers)}, so it can't be removed. Change those first.`,
-      );
-    }
-    const [first, ...also] = await planned();
-    if (first === undefined) {
-      throw new CommandError("not_found", `The dbt project has no ${noun} named ${name}.`);
-    }
-    return change(first.file, () => ({
-      text: first.text,
-      message: `Remove ${noun} ${name}`,
-      result: [first, ...also].map(({ file }) => file),
-      also,
-    }));
-  });
-  return { files, ...(await dropAfter(context, DROPS.modelTable, name)) };
-}
-
-/** A kind's remove command, which removeUnread runs: what it takes and returns are under its key. */
-interface Removal {
-  readonly name: string;
-  readonly description: string;
-  readonly Name: TString;
-  readonly files: (repoDir: string, name: string) => Promise<readonly Removing[]>;
-}
-
-/** The remove command of a model or a seed, which nothing asks the person before. */
-function removeCommand(
-  { key, noun }: { readonly key: string; readonly noun: string },
-  { name, description, Name, files }: Removal,
-): Command {
-  return defineCommand({
-    name,
-    description,
-    input: Type.Object({ [key]: Name }, { additionalProperties: false }),
-    output: Type.Object({ [key]: Type.String(), ...Removed.properties }),
-    effects: "write",
-    starts: "run",
-    ...FOR_AUTHORS,
-    run: async (input, context) => {
-      const named = String(input[key]);
-      const removed = await removeUnread(context, { name: named, noun }, async () =>
-        files(context.repoDir, named),
-      );
-      return { result: { [key]: named, ...removed } };
-    },
-  });
-}
-
-/** What a kind whose remove asks nobody first brings: its drafts, preview, publish, and remove. */
-interface Removable<D extends object, F extends Writes> {
-  readonly kept: KeptKind;
-  readonly preview: DraftStep;
-  readonly publishing: Publishing<D, F>;
-  readonly removal: Removal;
-}
-
-/**
- * A model's or a seed's kind of the draft.* commands, with publishStep as its publish, and its
- * remove command, named and committed as its publish is.
- */
-export function removableKind<D extends object, F extends Writes>(
-  kind: Removable<D, F>,
-): {
-  kind: KeptKind;
-  remove: Command;
-} {
-  const { kept, preview, publishing, removal } = kind;
-  return {
-    kind: { ...kept, preview, publish: publishStep(publishing) },
-    remove: removeCommand(publishing, removal),
   };
 }

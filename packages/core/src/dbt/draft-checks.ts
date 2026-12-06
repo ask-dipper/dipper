@@ -4,12 +4,12 @@
 // name, and its latest check.
 import { createHash } from "node:crypto";
 import type { Context } from "../command.ts";
-import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "../dbt/checks.ts";
+import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "./checks.ts";
 import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
-import { runRules, type RulesResult } from "./dbt-rules.ts";
+import { runRules, type RulesResult } from "./rules-check.ts";
 import { CheckedNow, type Started } from "../drafts/schemas.ts";
 import { checkedWaiting, commitForCheck, type Checking } from "../drafts/checks.ts";
 import type { DraftCheck } from "../drafts/kind.ts";
