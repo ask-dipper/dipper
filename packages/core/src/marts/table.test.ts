@@ -46,6 +46,18 @@ describe("tableOf", () => {
     expect(tableOf(known, { mart: "fct_refunds" })).toBe("LAKE.analytics_finance.fct_refunds");
   });
 
+  it("asks for a table when the source schema name only occurs in the database name", () => {
+    const known = {
+      tables: ["orders_warehouse.custom_namespace.fct_orders"],
+      marts,
+      schemas: new Map([
+        ["fct_orders", "orders"],
+        ["fct_refunds", "finance"],
+      ]),
+    };
+    expect(() => tableOf(known, { mart: "fct_refunds" })).toThrow("Name it with table");
+  });
+
   it("spells the schema as the other cubes do, where the warehouse names it in capitals", () => {
     const known = {
       tables: ["DIPPER.DEVELOPMENT_MARTS.fct_orders"],

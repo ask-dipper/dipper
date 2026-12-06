@@ -1,6 +1,5 @@
-// A new cube's table as Cube reads it (concept/metrics.md#adding-a-cube): the mart's name after
-// what the model's other cubes put before theirs. Where dbt builds marts in schemas of their own,
-// the other cubes show where the schema goes, and the new mart's schema goes there.
+// A dbt relation as Cube reads it. Published cubes show which database and schema qualify the
+// table name. Cube drafts and snapshot history reads use the same inference.
 import { invalidInput } from "../errors.ts";
 
 /** What a cube's table is named from. */
@@ -26,7 +25,8 @@ function prefixFrom(known: KnownTables, table: string, mart: string): string | u
     return from === to ? prefix : undefined;
   }
   const at = prefix.toLowerCase().lastIndexOf(from.toLowerCase());
-  if (at < 0) {
+  // The catalog can contain the same word. Only its following schema is a candidate.
+  if (at <= prefix.lastIndexOf(".")) {
     return undefined;
   }
   // The other cube spells the schema as the warehouse does, in capitals on Snowflake, where the
