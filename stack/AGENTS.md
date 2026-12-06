@@ -8,6 +8,8 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   another client adds its `DIPPER_PORT_OFFSET`, so stacks run side by side.
 - `host.sh` refuses a client whose `dipper.env` names another machine in `DIPPER_HOST`, and warns
   when it names none. `client.sh`, `restart.sh`, and `web.sh` check it first; Acme is exempt.
+- `web-service.sh` lets `restart.sh` run a client's live web app, the systemd `--user` service
+  its `dipper.env` names in `DIPPER_WEB_SERVICE`, from the pinned release, through a drop-in.
 - `env.sh` loads the client's `.env`, then this repo's. Only the child process sees the values:
   never print them or read `.env` yourself.
 - `up.sh` is `pnpm stack`: for Acme it rebuilds the lake and the repo copy first, then starts

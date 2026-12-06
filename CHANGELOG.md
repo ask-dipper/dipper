@@ -32,6 +32,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
   on any other machine and name the right one; without `DIPPER_HOST` they warn and go on. `pnpm
   client:new` writes the machine it runs on. Acme runs anywhere. Upgrade step: run `hostname -s`
   on the machine that runs each client, add `DIPPER_HOST=<name>` to its `dipper.env`, and commit it.
+- A client's `dipper.env` can name its live web app's systemd `--user` service, as
+  `DIPPER_WEB_SERVICE=<name>.service`. `pnpm client:restart` then runs that service from the pinned
+  release, through a drop-in it writes, instead of a web app of its own on port 5173. Linux only.
+  Upgrade step: none, or add `DIPPER_WEB_SERVICE` to a client whose live web app is a service.
 
 ## 0.0.1
 

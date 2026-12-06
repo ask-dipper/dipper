@@ -76,7 +76,9 @@ To upgrade a client:
 1. Read `CHANGELOG.md` from the client's version up to the new one, and do each upgrade step,
    most of all the "Breaking:" ones.
 2. Set `DIPPER_VERSION` in the client's `dipper.env` and commit it in the client's repo.
-3. Run `pnpm client:restart <client>`.
+3. Run `pnpm client:restart <client>`. When `dipper.env` names the client's live web app in
+   `DIPPER_WEB_SERVICE`, this moves that systemd service to the release too
+   ([new-client.md](new-client.md#run-the-live-web-app-as-a-service)).
 
 To go back, set the earlier version and restart. Once no client pins a version, remove its
 checkout with `git worktree remove ~/.dipper/releases/<version>`.

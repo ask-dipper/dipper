@@ -111,6 +111,32 @@ stack, and the web app with chat, in the background, at the Dipper release `dipp
 refuses if a load is queued or running, or if it cannot check a running stack. If another app owns
 port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<client>/web.log`.
 
+### Run the live web app as a service
+
+The web app on port 5173 is for the person hosting the client. The one its people sign in to, such
+as behind Tailscale with Google sign-in, runs as a systemd `--user` service on the client's Linux
+machine, and `pnpm client:restart` keeps it on the pinned release too:
+
+1. Write the unit in `~/.config/systemd/user/<client>-web.service`. Set the address it serves on
+   with `Environment=DIPPER_WEB_URL=http://127.0.0.1:<port>`, and add the sign-in settings, such
+   as an `EnvironmentFile=`, `DIPPER_PUBLIC_URL`, `PATH` with Node and pnpm, `Restart=on-failure`,
+   and `WantedBy=default.target`. Its `ExecStart` can run this checkout's
+   `stack/web.sh --chat <absolute client folder> --fixed-port` until the first restart.
+2. Run `systemctl --user enable --now <client>-web.service`, and `loginctl enable-linger` so it
+   runs while nobody is signed in.
+3. Add `DIPPER_WEB_SERVICE=<client>-web.service` to the client's `dipper.env` and commit it.
+4. Run `pnpm client:restart <client>`.
+
+With `DIPPER_WEB_SERVICE` set, `pnpm client:restart` starts no web app on 5173, and stops the one
+an earlier restart started there. After the stack, it writes the service's drop-in,
+`~/.config/systemd/user/<service>.d/override.conf`, so the service runs `stack/web.sh` from the
+release's checkout in `~/.dipper/releases/<version>`, with the client's absolute folder, this
+checkout's `.env`, and the release's sandbox image. It reloads systemd when the file changed,
+restarts the service, and waits until `DIPPER_WEB_URL` answers. Each restart replaces that file, so
+put other settings in the unit itself or another drop-in. It refuses before stopping anything on a
+machine without systemd, or when the service isn't a `systemctl --user` unit there. When the
+service doesn't come up, read `journalctl --user -u <service>`.
+
 ## 2. Empty state
 
 Home, Data health, and chat load with no errors. Asked what data there is, Dipper says there is

@@ -40,7 +40,7 @@ function gitIn(dir: string, args: readonly string[]): string {
 /** A copy of the scripts `pnpm client:restart` runs, as a repo with release v1.2.0 and a later commit. */
 async function dipperRepo(): Promise<void> {
   await mkdir(join(dipper, "stack"), { recursive: true });
-  for (const file of ["restart.sh", "client.sh", "env.sh", "host.sh"]) {
+  for (const file of ["restart.sh", "client.sh", "env.sh", "host.sh", "web-service.sh"]) {
     await copyFile(join(ROOT, "stack", file), join(dipper, "stack", file));
   }
   await writeFile(join(dipper, "VERSION"), "1.2.0\n");
@@ -233,6 +233,93 @@ describe("pnpm client:restart", () => {
     await vi.waitFor(async () => {
       expect(await ranLog()).toHaveLength(5);
     });
+  });
+
+  describe("with a web service named in dipper.env", () => {
+    const service = "beta-web.service";
+    const dropIn = () => join(home, ".config/systemd/user", `${service}.d`, "override.conf");
+
+    /** Stand-in systemd on a Linux machine, where beta-web.service is a --user unit on port 5174. */
+    beforeEach(async () => {
+      await writeFile(
+        join(client, "dipper.env"),
+        `DIPPER_VERSION=1.2.0\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+      );
+      await stub(
+        join(bin, "uname"),
+        'if [[ $1 == -s ]]; then cat "$HOME/kernel" 2>/dev/null || echo Linux; else exec /usr/bin/uname "$@"; fi',
+      );
+      await stub(
+        join(bin, "systemctl"),
+        [
+          'if [[ "$*" == *LoadState* ]]; then cat "$HOME/load-state" 2>/dev/null || echo loaded',
+          'elif [[ "$*" == *Environment* ]]; then echo "PATH=/usr/bin DIPPER_WEB_URL=http://127.0.0.1:5174"',
+          'elif [[ $2 == is-active ]]; then cat "$HOME/active" 2>/dev/null || echo active',
+          'else echo "systemctl $*" >>"$HOME/ran.log"; fi',
+        ].join("\n"),
+      );
+    });
+
+    it("runs the client's web service from the pinned release, instead of its own web app", async () => {
+      const out = restart([client]);
+      const release = join(home, ".dipper/releases/1.2.0");
+      expect(await ranLog()).toEqual([
+        expect.stringContaining("pnpm install --frozen-lockfile"),
+        expect.stringContaining("build transformations-check"),
+        expect.stringContaining("up --no-build"),
+        expect.stringContaining(`pnpm stack in ${release}`),
+        "systemctl --user daemon-reload",
+        `systemctl --user restart ${service}`,
+      ]);
+      // The bare client name would resolve beside the release, so the service names the folder.
+      expect(await readFile(dropIn(), "utf8")).toBe(
+        [
+          "# Written by Dipper's pnpm client:restart: it runs the Dipper release the client's",
+          "# dipper.env pins. Each restart replaces this file.",
+          "[Service]",
+          `WorkingDirectory=${release}`,
+          `Environment="DIPPER_ENV_FILE=${join(dipper, ".env")}"`,
+          `Environment="DIPPER_SANDBOX_IMAGE=dipper-sandbox:1.2.0"`,
+          "ExecStart=",
+          `ExecStart="${release}/stack/web.sh" --chat "${client}" --fixed-port`,
+          "",
+        ].join("\n"),
+      );
+      expect(out).toContain(
+        `Dipper 1.2.0 for Beta Dipper is at http://127.0.0.1:5174 (${service})`,
+      );
+    });
+
+    it("reloads systemd only when the release changes", async () => {
+      restart([client]);
+      await rm(join(home, "ran.log"));
+      restart([client]);
+      expect(await ranLog()).toContainEqual(`systemctl --user restart ${service}`);
+      expect(await ranLog()).not.toContainEqual("systemctl --user daemon-reload");
+    });
+
+    it.each([
+      ["a machine without systemd", "kernel", "Darwin", /needs Linux with systemd/],
+      ["a service that isn't a --user unit here", "load-state", "not-found", /systemctl --user/],
+    ])("refuses %s, before anything stops", async (_, file, text, problem) => {
+      await writeFile(join(home, file), `${text}\n`);
+      expect(failure([client])).toMatch(problem);
+      expect(await ranLog()).toEqual([]);
+    });
+
+    it("refuses a service name that isn't a systemd service", async () => {
+      await writeFile(
+        join(client, "dipper.env"),
+        `DIPPER_VERSION=1.2.0\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=beta web\n`,
+      );
+      expect(failure([client])).toMatch(/DIPPER_WEB_SERVICE/);
+      expect(await ranLog()).toEqual([]);
+    });
+
+    it("says where to look when the service doesn't come up", async () => {
+      await writeFile(join(home, "active"), "failed\n");
+      expect(failure([client])).toMatch(/journalctl --user -u beta-web\.service/);
+    }, 15_000);
   });
 
   it("refuses a tag that isn't a release of its version", async () => {
