@@ -16,6 +16,9 @@ export const PipeName = Type.String({
     "The pipe's name, such as gorgias: lowercase letters, digits, and underscores. Its file is pipes/<pipe>.yaml and its key's file <pipe>.json.",
 });
 
+/** Input for commands that name one pipe. */
+export const NamedPipe = Type.Object({ pipe: PipeName }, { additionalProperties: false });
+
 const SettingName = Type.String({ pattern: "^[a-z][a-z0-9_]{0,39}$" });
 
 /** A secret, named and never written: the value is in the pipe's settings file. */

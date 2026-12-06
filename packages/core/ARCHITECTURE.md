@@ -293,7 +293,8 @@ flowchart LR
   lays out the YAML and access policy shared by drafts of metrics, segments, and dimensions.
 - `drafts/kind.ts` defines how versioned drafts plug into the shared commands. Each feature
   owns the rules for the draft it defines. `drafts/checks.ts` handles scratch commits,
-  verification, and cleanup for drafts checked by Dagster.
+  verification, and cleanup for drafts checked by Dagster. `pipes/check-draft.ts` and
+  `pipes/publish-draft.ts` apply those steps to connector drafts.
 - `repo/` owns file and git operations. Root workflows such as `validate-repo.ts` and
   `model-rename.ts` coordinate the features that use them.
 
