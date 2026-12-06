@@ -19,7 +19,7 @@ import type { Quiet } from "./schedule/cron.ts";
 import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
-import type { CommandStores } from "./db/types.ts";
+import type { CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
 import type { Sandbox } from "./sandbox/sandbox.ts";
 import type { WebReader } from "./web/reader.ts";
