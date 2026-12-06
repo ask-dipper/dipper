@@ -30,6 +30,16 @@ describe("inputsToSearch", () => {
 });
 
 describe("inputsFromSearch", () => {
+  it("round-trips multiple selected values, including punctuation", () => {
+    const shape: Pick<App, "inputs"> = {
+      inputs: {
+        channel: { type: "select", multiple: true, options: ["in store", "online, direct"] },
+      },
+    };
+    const values = { channel: ["in store", "online, direct"] };
+    expect(inputsFromSearch(shape, inputsToSearch(shape, values))).toEqual(values);
+  });
+
   it("reads back what inputsToSearch wrote", () => {
     const values = { range: RANGE, channel: "online", target: 5, other: null };
     const search = inputsToSearch(app, values);

@@ -25,6 +25,28 @@ function thrownBy(run: () => unknown): unknown {
 }
 
 describe("inputValues", () => {
+  it("validates a multiple selection and treats an empty list as clear", () => {
+    const app: App = {
+      ...APP,
+      inputs: {
+        channel: {
+          type: "select",
+          multiple: true,
+          options: ["online", "in store"],
+          default: ["online"],
+        },
+      },
+    };
+    expect(inputValues(app, {}, "monday")).toEqual({ channel: ["online"] });
+    expect(inputValues(app, { channel: [] }, "monday")).toEqual({ channel: null });
+    expect(inputValues(app, { channel: ["online", "in store"] }, "monday")).toEqual({
+      channel: ["online", "in store"],
+    });
+    for (const channel of [["unknown"], ["online", "online"], "online"]) {
+      expect(() => inputValues(app, { channel }, "monday")).toThrow(CommandError);
+    }
+  });
+
   it("takes each input's default, or null without one", () => {
     expect(inputValues(APP, {}, "monday")).toEqual({
       range: { operator: "in_current", unit: "month" },

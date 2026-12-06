@@ -78,8 +78,11 @@ function inputProblems(name: string, input: Input, weekStart: Weekday): string[]
     problems.push(...dateRangeProblems(input.default, weekStart).map((p) => `Input ${name}: ${p}`));
   }
   if (input.type === "select" && Array.isArray(input.options) && input.default !== undefined) {
-    if (!input.options.includes(input.default)) {
-      problems.push(`Input ${name}'s default, ${input.default}, isn't one of its options.`);
+    const defaults = typeof input.default === "string" ? [input.default] : input.default;
+    for (const choice of defaults) {
+      if (!input.options.includes(choice)) {
+        problems.push(`Input ${name}'s default, ${choice}, isn't one of its options.`);
+      }
     }
   }
   return problems;
@@ -135,21 +138,40 @@ function filterProblems(
   dataset: CubeDataset,
   inputs: Readonly<Record<string, Input>>,
 ): string[] {
-  const values = filterLeaves(dataset.filters).flatMap((filter) => filter.values ?? []);
-  const texts = values.filter((value) => typeof value === "string");
-  return texts.flatMap((value) => {
-    const problem = valueProblem(value, inputs);
-    return problem === undefined ? [] : [`Dataset ${name}'s filter value ${value} ${problem}.`];
-  });
+  return filterLeaves(dataset.filters).flatMap((filter) =>
+    (filter.values ?? []).flatMap((value) => {
+      if (typeof value !== "string") {
+        return [];
+      }
+      const problem = valueProblem(value, inputs, filter.operator);
+      return problem === undefined ? [] : [`Dataset ${name}'s filter value ${value} ${problem}.`];
+    }),
+  );
 }
 
 /** A filter value names a select or number input, or a date range's start or end. */
-function valueProblem(value: string, inputs: Readonly<Record<string, Input>>): string | undefined {
+function valueProblem(
+  value: string,
+  inputs: Readonly<Record<string, Input>>,
+  operator: string,
+): string | undefined {
   if (!value.startsWith("$")) {
     return undefined;
   }
   const ref = parseRef(value);
-  return ref === undefined ? "doesn't name an input" : inputRefProblem(ref, inputs);
+  if (ref === undefined) {
+    return "doesn't name an input";
+  }
+  const input = Object.hasOwn(inputs, ref.name) ? inputs[ref.name] : undefined;
+  if (
+    input?.type === "select" &&
+    input.multiple === true &&
+    operator !== "equals" &&
+    operator !== "notEquals"
+  ) {
+    return "needs an equals or notEquals filter because the input can hold several values";
+  }
+  return inputRefProblem(ref, inputs);
 }
 
 function componentProblems(

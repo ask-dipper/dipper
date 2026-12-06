@@ -132,6 +132,17 @@ describe("cubeQuery", () => {
     );
   });
 
+  it("expands several input choices into the same Cube predicate", () => {
+    const dataset: CubeDataset = {
+      measures: ["orders.count"],
+      filters: [{ member: "orders.channel", operator: "equals", values: ["$channel"] }],
+    };
+    const query = cubeQuery(dataset, { channel: ["online", "in store"] }, "monday");
+    expect(query.filters).toEqual([
+      { member: "orders.channel", operator: "equals", values: ["online", "in store"] },
+    ]);
+  });
+
   it("fills nested groups, keeping active branches when a bound input is empty", () => {
     const dataset: CubeDataset = {
       measures: ["orders.count"],

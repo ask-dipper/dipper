@@ -30,10 +30,13 @@ function control(name: string, filter: HubFilter, own: Input | undefined): Input
   if (filter.type !== "select") {
     return { ...filter, label };
   }
-  const { default: start, ...rest } = filter;
   // Options read from Cube load through the app's own input, which input.options knows.
   const options =
     Array.isArray(filter.options) || own?.type !== "select" ? filter.options : own.options;
+  if (filter.multiple === true) {
+    return { ...filter, options, label };
+  }
+  const { default: start, ...rest } = filter;
   return {
     ...rest,
     options,

@@ -83,7 +83,13 @@ export function keepHidden(
  * first of two filters on one input takes it.
  */
 function filterTypes(hub: Hub): string {
-  return JSON.stringify(Object.entries(hub.filters ?? {}).map(([name, { type }]) => [name, type]));
+  return JSON.stringify(
+    Object.entries(hub.filters ?? {}).map(([name, filter]) => [
+      name,
+      filter.type,
+      filter.type === "select" && filter.multiple === true,
+    ]),
+  );
 }
 
 /**

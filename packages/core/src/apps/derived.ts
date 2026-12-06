@@ -136,7 +136,11 @@ export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs
   }
   const refs = new Map(reads.inputs.map((ref) => [writeRef(ref), ref]));
   for (const [text, ref] of refs) {
-    const problem = inputRefProblem(ref, inputs);
+    const input = inputOf(inputs, ref.name);
+    const problem =
+      input?.type === "select" && input.multiple === true
+        ? "takes several values and can only be used in a Cube dataset filter"
+        : inputRefProblem(ref, inputs);
     if (problem !== undefined) {
       problems.push(`Dataset ${name}'s SQL reads ${text}, which ${problem}.`);
     }
@@ -195,7 +199,7 @@ function readingOf(ref: InputRef, taken: Set<string>): Reading {
 }
 
 /** An input's value with its dates worked out, as query.ts's ResolvedValue. */
-type Value = Resolved | string | number | null;
+type Value = Resolved | string | string[] | number | null;
 
 /**
  * The prepared SQL's parameters, each with its input's type: a select is text, a number is a
@@ -233,7 +237,7 @@ function parameterOf(
   if (type !== "date_range" || bound === undefined) {
     return undefined;
   }
-  const dates = typeof value === "object" ? value : null;
+  const dates = typeof value === "object" && !Array.isArray(value) ? value : null;
   return { type: "date", value: dates === null ? null : boundsOf(dates)[bound] };
 }
 

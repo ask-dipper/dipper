@@ -7,7 +7,7 @@ import { parseRef, type CubeDataset } from "@dipper/contracts";
 import { cubeGranularity } from "./weeks.ts";
 
 /** An input's value with its dates worked out. Null means no value. */
-export type ResolvedValue = Resolved | string | number | null;
+export type ResolvedValue = Resolved | string | string[] | number | null;
 type Values = Readonly<Record<string, ResolvedValue>>;
 
 import { Filter as CubeFilter } from "@dipper/contracts";
@@ -41,7 +41,7 @@ export function cubeQuery(
 export function datesOf(dataset: CubeDataset, values: Values): Resolved | null {
   const ref = dataset.timeDimension?.dateRange;
   const value = ref === undefined ? null : (values[ref.slice(1)] ?? null);
-  return typeof value === "object" ? value : null;
+  return typeof value === "object" && !Array.isArray(value) ? value : null;
 }
 
 function timeParts(
@@ -125,16 +125,19 @@ function inputFilters(dataset: CubeDataset, values: Values): Filter[] {
     const strings = filled.filter((value) => value !== null);
     return strings.length < filled.length
       ? undefined
-      : { member: filter.member, operator: filter.operator, values: strings };
+      : { member: filter.member, operator: filter.operator, values: strings.flat() };
   });
 }
 
-function fill(value: string | number | boolean, values: Values): string | null {
+function fill(value: string | number | boolean, values: Values): string | string[] | null {
   const ref = parseRef(value);
   if (ref === undefined) {
     return String(value);
   }
   const input = values[ref.name] ?? null;
+  if (Array.isArray(input)) {
+    return input.length === 0 ? null : input;
+  }
   if (input === null || typeof input !== "object") {
     return input === null ? null : String(input);
   }

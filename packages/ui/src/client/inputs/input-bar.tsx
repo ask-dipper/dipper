@@ -8,6 +8,7 @@ import { inputId, useReportDrawn } from "../data/ready.tsx";
 import { usePage } from "../page.ts";
 import { DateRangeControl } from "./date-range-control.tsx";
 import { CommitInput, PILL, PillChoice, PillName } from "./fields.tsx";
+import { MultipleChoice } from "./multiple-choice.tsx";
 import { inputLabel } from "./label.ts";
 
 interface InputBarProps {
@@ -105,6 +106,17 @@ function SelectControl({ name, input, value, onChange }: SelectProps) {
   useReportDrawn(inputId(name), load.state !== "loading");
   const label = inputLabel(name, input);
   const list = load.state === "loaded" ? load.value : [];
+  if (input.multiple === true) {
+    return (
+      <MultipleChoice
+        label={label}
+        value={value}
+        options={list}
+        loading={load.state === "loading"}
+        onChange={onChange}
+      />
+    );
+  }
   const current = typeof value === "string" ? value : ANY;
   // Keep the current value listed while options load, or if Cube no longer has it.
   const values = list.includes(current) || current === ANY ? list : [current, ...list];

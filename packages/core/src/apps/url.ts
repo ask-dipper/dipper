@@ -43,7 +43,7 @@ function written(input: Input, value: unknown): string {
 function read(input: Input, text: string): unknown {
   switch (input.type) {
     case "select":
-      return text;
+      return input.multiple === true ? parsedJson(text) : text;
     case "number": {
       const number = Number(text);
       return Number.isFinite(number) ? number : text;
