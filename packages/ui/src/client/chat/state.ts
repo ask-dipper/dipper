@@ -259,12 +259,25 @@ function withDetail(view: ChatView, detail: Detail) {
       item.type === "person" && item.requestId !== undefined ? [item.requestId] : [],
     ),
   );
-  // Everything before the last saved follow-up, or Dipper's last line, also belongs to the saved
-  // history.
-  const through = view.live.findLastIndex(
+  // The history covers the live prefix through its last saved follow-up or Dipper line.
+  let through = view.live.findLastIndex(
     (segment) =>
       (segment.kind === "person" && saved.has(segment.requestId)) || segment.kind === "dipper",
   );
+  const results = new Set(
+    history.flatMap((item) => (item.type === "tool_result" ? [item.callId] : [])),
+  );
+  // A saved result also covers the text before its call. Stop at the first call without a saved
+  // result so an overlapping call's later result does not hide unfinished work.
+  for (let index = through + 1; index < view.live.length; index++) {
+    const segment = view.live[index];
+    if (segment?.kind === "tool") {
+      if (!results.has(segment.callId)) {
+        break;
+      }
+      through = index;
+    }
+  }
   return {
     ...view,
     history,
