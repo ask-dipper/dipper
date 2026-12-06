@@ -5,6 +5,7 @@
 // Dipper hides in a list. Each allowed call still runs as the person, through its own command.
 import {
   asksFirst,
+  changesWhoSees,
   commandsOn,
   mayAutoAllow,
   mayRun,
@@ -48,12 +49,6 @@ interface Ask {
   readonly input: unknown;
 }
 
-/**
- * Publishes that can change who sees the thing: an event's or a skill's groups come with its text,
- * and leaving them out opens it to everyone.
- */
-const SHARES = new Set(["event.publish", "skill.publish"]);
-
 /** The loads these calls of one command name. */
 function loadsOf(asks: readonly Ask[], command: string): string[] {
   return asks.flatMap((ask) => {
@@ -83,7 +78,7 @@ function whyAlone(command: Command, input: unknown): string | undefined {
   if (VERSIONED.has(name)) {
     return `${name} doesn't go through ${ASK_TOGETHER}. Ask about several model drafts or joins with publish_cube_drafts, which checks each version, and about one on its own.`;
   }
-  if (SHARES.has(name)) {
+  if (changesWhoSees(name, input)) {
     return `${name} can change who sees it, so the person is asked about it on its own. Run it by itself.`;
   }
   if (!mayAutoAllow(command, input)) {
@@ -113,7 +108,7 @@ function refusal(as: Context, { command: name, input = {} }: Call): string | und
 const failed = (text: string) => ({ isError: true, output: [{ type: "text" as const, text }] });
 
 const DESCRIPTION =
-  "Asks the person once about 2 to 50 changes that one request means, such as several schedule times, discarded drafts, removed metrics, renames, or history loads. Give each exact call: the command and its input, in the order to make them. Use it whenever two or more changes that ask first come from the same request, in place of one question each. On Allow, Dipper makes each itself, one by one in that order, and reports each result. It refuses a change that deletes warehouse data, changes who gets in or who sees an event or a skill, or reaches outside Dipper: run that one by itself. It also refuses load.history.extend with load.history.start for the same load, which need separate answers. Publish several model drafts or joins with publish_cube_drafts.";
+  "Asks the person once about 2 to 50 changes that one request means, such as several schedule times, discarded drafts, removed metrics, renames, or history loads. Give each exact call: the command and its input, in the order to make them. Use it whenever two or more changes that ask first come from the same request, in place of one question each. On Allow, Dipper makes each itself, one by one in that order, and reports each result. It refuses a change that deletes warehouse data, changes who gets in or who sees something, such as an event's or a skill's publish or an app's visibility, or reaches outside Dipper: run that one by itself. It also refuses load.history.extend with load.history.start for the same load, which need separate answers. Publish several model drafts or joins with publish_cube_drafts.";
 
 export function askTogetherTool(runtime: Runtime): ToolRegistration {
   return defineTool({

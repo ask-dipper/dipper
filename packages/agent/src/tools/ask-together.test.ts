@@ -233,6 +233,16 @@ it("refuses a publish that can change who sees an event", async () => {
   expect(await refused([pinned, event])).toContain("event.publish can change who sees it");
 });
 
+it("refuses a skill's publish and an app's visibility, which can change who sees them", async () => {
+  const skill = {
+    command: "skill.publish",
+    input: { skill: "pricing", text: "---\nname: pricing\ndescription: Price a quote.\n---\n" },
+  };
+  expect(await refused([pinned, skill])).toContain("skill.publish can change who sees it");
+  const shared = { command: "app.set", input: { app: "weekly-sales", visibility: "workspace" } };
+  expect(await refused([pinned, shared])).toContain("app.set can change who sees it");
+});
+
 const history = (command: string, load: string, more: JsonObject = {}) => ({
   command: `load.history.${command}`,
   input: { load, from: "2024-01-01", ...more },

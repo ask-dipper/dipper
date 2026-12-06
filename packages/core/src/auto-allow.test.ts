@@ -82,6 +82,14 @@ describe("mayAutoAllow", () => {
     }
   });
 
+  it("never judges an event's or a skill's publish, whose text carries who sees it", () => {
+    const event = { id: "spring-sale", type: "launch", title: "Spring sale" };
+    expect(mayAutoAllow(named("event.publish"), event)).toBe(false);
+    expect(mayAutoAllow(named("event.publish"), { ...event, groups: ["finance"] })).toBe(false);
+    const text = "---\nname: pricing\ndescription: Price a quote.\n---\n\n1. Read the list.\n";
+    expect(mayAutoAllow(named("skill.publish"), { skill: "pricing", text })).toBe(false);
+  });
+
   it("never judges a command that isn't classified", () => {
     expect(mayAutoAllow({ name: "new.thing", effects: "write" }, {})).toBe(false);
   });
