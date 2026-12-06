@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.0.4
+
 - Driver trees now auto-compact node figures and root deltas to K/M/B from 10K up (unless
   `compact: false`, keeping exact figures in the hover card), auto-compact connector deltas from 1K
   up with consistent 1-decimal compact plain numbers and full cents on small currency values, remove
