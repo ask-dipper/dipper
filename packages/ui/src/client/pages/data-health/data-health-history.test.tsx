@@ -168,7 +168,10 @@ test("shows on the button how much of a history load under way has loaded", asyn
     const button = loads().getByRole("button", { name: /^History of Shopify orders/u });
     expect(button.textContent).toBe("History of Shopify orders, 32% loaded");
   });
-  expect(loadHistory.mock.calls).toEqual([["shopify_orders_dlt_load"]]);
+  expect(loadHistory).toHaveBeenCalledExactlyOnceWith(
+    "shopify_orders_dlt_load",
+    expect.any(AbortSignal),
+  );
 });
 
 test("with the dialog open on a history load under way, one reading each tick serves it and the button", async () => {
@@ -189,14 +192,17 @@ test("with the dialog open on a history load under way, one reading each tick se
   expect(dialog.getAllByText(/loaded/u).length).toBeGreaterThan(0);
   loadHistory.mockClear();
   await pass(15_000);
-  expect(loadHistory.mock.calls).toEqual([["shopify_orders_dlt_load"]]);
+  expect(loadHistory).toHaveBeenCalledExactlyOnceWith(
+    "shopify_orders_dlt_load",
+    expect.any(AbortSignal),
+  );
   expect(button.textContent).toBe("History of Shopify orders, 32% loaded");
 });
 
 test("reads the load's days when the dialog opens, and says them in words", async () => {
   const { loadHistory } = draw({ state: "gaps" });
   const dialog = await open();
-  expect(loadHistory).toHaveBeenCalledWith("shopify_orders_dlt_load");
+  expect(loadHistory).toHaveBeenCalledWith("shopify_orders_dlt_load", expect.any(AbortSignal));
   const facts = dialog.getAllByRole("definition").map((each) => each.textContent);
   expect(facts).toEqual([
     "Jan 1, 2023 to today · 1,418 days",

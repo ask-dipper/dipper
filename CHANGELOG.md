@@ -8,6 +8,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- Data health keeps slow reads running across poll ticks so their results can reach the page (#101).
+  Upgrade step: none.
+
 - Background draft checks on app pages no longer count as command usage (#104).
   Upgrade step: none.
 
