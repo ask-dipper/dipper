@@ -5,10 +5,10 @@ import type { Message } from "@earendil-works/pi-ai";
 import { barFrom } from "../attachments/bar-message.ts";
 import { nodeFrom } from "../attachments/node-message.ts";
 import { fileFrom } from "../attachments/csv-files.ts";
-import { messageText } from "./shown.ts";
-import { withoutNotes } from "./notes.ts";
-import { typedText } from "./skill-run.ts";
-import type { QuestionsState } from "./docs.ts";
+import { messageText } from "../conversations/shown.ts";
+import { withoutNotes } from "../conversations/notes.ts";
+import { typedText } from "../conversations/skill-run.ts";
+import type { QuestionsState } from "../conversations/docs.ts";
 import type { FileRef, HistoryItem, ImageRef } from "../browser.ts";
 
 export type Answered = NonNullable<QuestionsState["answered"]>;

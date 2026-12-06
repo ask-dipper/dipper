@@ -3,7 +3,7 @@
 // how often a schedule runs and starts a row's run here, and loads a load's past days from its
 // History dialog; the agent and the CLI do too. Anyone reads why a row's last run failed, and opens
 // or closes a connector's group, which stays as they left it while the page is open.
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import type { ListedDraft, LoadList } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { errorMessage, type Load } from "../../data/load.ts";

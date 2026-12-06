@@ -3,7 +3,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { LoadRun } from "./runner.ts";
-import type { Runs } from "../dagster/run-reader.ts";
+import type { Runs } from "./run-reader.ts";
 
 /** Dagster's runs, or not_set_up where there is no Dagster. */
 export function runsOf(context: Context): Runs {

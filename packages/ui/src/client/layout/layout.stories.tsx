@@ -27,7 +27,7 @@ import {
   TOTALS,
 } from "../../../stories/sample.ts";
 import { storyTheme } from "../../../stories/theme.ts";
-import type { SendOp } from "./edit/context.ts";
+import type { SendOp } from "../data/app-edit.ts";
 
 const RETURNS: Column = {
   name: "sales.returns",

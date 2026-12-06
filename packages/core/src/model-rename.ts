@@ -3,17 +3,17 @@
 // private Cube draft, re-plans under the repo write lock before committing, and rewrites external
 // stores (app drafts, alerts, Home choices).
 import { isMap, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from "yaml";
-import type { Context } from "../command.ts";
-import type { CubeQuery } from "../cube/schema.ts";
-import { CommandError } from "../errors.ts";
-import { changeRepoFile } from "../repo/change.ts";
-import { withCubeDrafts } from "./cube-draft.ts";
-import { modelFiles, VIEWS_DIR } from "./model.ts";
-import { runInCube } from "./publish.ts";
-import type { SqlContext } from "./refs.ts";
-import { filesNaming, renameInStores, type Rewritten } from "./uses.ts";
-import { refuseBrokenViews } from "./view-check.ts";
-import { applySplices, swap, type Splice } from "./write.ts";
+import type { Context } from "./command.ts";
+import type { CubeQuery } from "./cube/schema.ts";
+import { CommandError } from "./errors.ts";
+import { changeRepoFile } from "./repo/change.ts";
+import { withCubeDrafts } from "./model/cube-draft.ts";
+import { modelFiles, VIEWS_DIR } from "./model/model.ts";
+import { runInCube } from "./model/publish.ts";
+import type { SqlContext } from "./model/refs.ts";
+import { filesNaming, renameInStores, type Rewritten } from "./model-uses.ts";
+import { refuseBrokenViews } from "./model/view-check.ts";
+import { applySplices, swap, type Splice } from "./model/write.ts";
 
 /** How a source rename updates Cube views that expose the renamed cube or member. */
 export interface ViewSourceRename {

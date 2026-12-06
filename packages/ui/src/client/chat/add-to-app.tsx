@@ -1,7 +1,7 @@
 // "Add to app" in an answer's menu (concept/chat.md#answers), for editors: it asks which app, or a new
 // one, copies the answer's dataset and component into that app's draft, and opens the draft with
 // the new component highlighted. It isn't called pinning, which is for apps on the home page.
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import { ANSWER, boundOf, readsDataset, type AnswerParts } from "@dipper/core/browser";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";

@@ -1,4 +1,4 @@
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "./problem.tsx";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";

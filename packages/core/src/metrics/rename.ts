@@ -25,8 +25,8 @@ import {
   textUsesMember,
   type MemberTarget,
 } from "../model/refs.ts";
-import { applyRename, type Renamed, type RenamePlan } from "../model/rename.ts";
-import type { Rewritten } from "../model/uses.ts";
+import { applyRename, type Renamed, type RenamePlan } from "../model-rename.ts";
+import type { Rewritten } from "../model-uses.ts";
 import {
   applySplices,
   cubeMap,

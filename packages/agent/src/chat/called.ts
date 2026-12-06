@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { sourceOf } from "../hooks/results.ts";
-import { CODE_RUN, type Called } from "./shown.ts";
+import { CODE_RUN, type Called } from "../conversations/shown.ts";
 
 const CodeInput = Type.Object({ input: Type.Object({ code: Type.String() }) });
 

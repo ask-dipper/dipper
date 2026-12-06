@@ -31,7 +31,11 @@ flowchart TB
   hooks --> runtime
   runtime --> core[("@dipper/core<br/>runCommand as the person")]
 
-  agentts --> conv["conversations/<br/>history, events, questions,<br/>messages, Fast mode"]
+  agentts --> projection["chat/history.ts, chat/events.ts<br/>assemble what the browser reads"]
+  projection --> conv["conversations/<br/>documents, questions,<br/>messages, Fast mode"]
+  projection --> phrases
+  projection --> follow
+  projection --> routines
   agentts --> phrases["phrases/<br/>exact phrases settled<br/>without the AI model"]
   agentts --> follow["follow/<br/>runs the agent started,<br/>read every 15 seconds"]
   agentts --> routines["routines/<br/>scheduled prompts"]
@@ -44,13 +48,14 @@ flowchart TB
   classDef out fill:#f4ecfb,stroke:#7b4bb7,color:#2e1452
   class index,agentts,ext top
   class sections,tools,hooks,runtime way
-  class conv,phrases,follow,routines,usage work
+  class projection,conv,phrases,follow,routines,usage work
   class server,pi,core,model out
 ```
 
 | Folder           | Lines | What it holds                                                          |
 | ---------------- | ----- | ---------------------------------------------------------------------- |
-| `conversations/` | 2,900 | A conversation's history, the events the chat is sent, its questions   |
+| `conversations/` | 2,200 | Conversation documents, messages, questions, and Fast mode   |
+| `chat/`          | 800   | History and streamed events assembled for the browser                  |
 | `hooks/`         | 2,100 | Asking before a write, the judge, run limits, labeling results         |
 | `routines/`      | 900   | Turns a routine starts on a schedule, and what each may do unasked     |
 | `tools/`         | 800   | The tools the AI model calls                                           |
@@ -123,8 +128,8 @@ flowchart LR
 
 ## How the folders actually lean
 
-Nine of the agent's ten folders reach each other through some loop. `conversations/` sits in the
-middle of it: it imports from seven folders, and eight import from it.
+The original audit found a large folder-level loop around `conversations/`. Counts below are
+from that audit. `chat/history.ts` and `chat/events.ts` now sit in `chat/` and combine records from conversations, attachments, routines, followed runs, and settled phrases.
 
 ```mermaid
 flowchart LR
@@ -164,20 +169,14 @@ flowchart LR
 
 What this says:
 
-- **`conversations/` both serves and gathers.** Features read and write a conversation through
-  it, which is right. But `conversations/events.ts` and `history.ts` also import from each
-  feature, to turn each kind of entry (an attachment, a followed run, a routine's turn, a phrase)
-  into what the chat draws. Core moved its repo validator to `validate-repo.ts` at the package
-  root to keep that kind of coordination above the features it uses.
+- **Conversation storage and browser output have separate entry points.** Features keep state
+  through `conversations/`. The chat history and event modules assemble that state for the browser.
+  Routines read model usage through `usage/`.
 - **Hooks and tools import each other.** The write hook knows about the batch and publish tools,
   and those tools reuse the hook's asking. They are two halves of one job, asking before a write,
   split across two folders.
 - **The top files are clean.** `extension.ts` imports only hooks, sections, and tools, and
   `index.ts` and `browser.ts` are the only ways in. The loop is all inside.
-
-What would untie it: let each feature say how its entries are drawn, and have `conversations/`
-ask through a small list it is handed, instead of importing every feature. Then `conversations/`
-sits at the bottom, and the features above it.
 
 ## Where to start reading the agent
 
@@ -186,7 +185,7 @@ sits at the bottom, and the features above it.
 3. `tools/commands.ts`: how one generic tool runs any command as the person.
 4. `hooks/writes.ts`, then `hooks/judge.ts`: when the agent asks first, and when it doesn't.
 5. `sections/index.ts`, then `sections/rules.ts`: the prompt, and why its order matters.
-6. `agent.ts` and `conversations/`: storage, history, and the events the chat draws.
+6. `agent.ts` and `conversations/` for storage. `chat/history.ts` and `chat/events.ts` for what the chat draws.
 
 ## Keeping this current
 

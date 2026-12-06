@@ -51,6 +51,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
 - Editors can set, replace, or clear a published app's description through chat or
   `app.set`. Publishing an open draft keeps description changes made since it opened (#35).
   Upgrade step: none.
+- `pnpm client:new` generates client files with the same tagged Dipper release that it pins
+  in `dipper.env` (#27). Upgrade step: none.
 
 ## 0.0.1
 

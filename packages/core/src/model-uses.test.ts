@@ -1,17 +1,17 @@
 // Direct tests for the unified Cube-model reference tracking and cross-store rewriting seam
-// (packages/core/src/model/uses.ts).
+// (packages/core/src/model-uses.ts).
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { memoryAlerts } from "../alerts/store.ts";
-import { memoryAppDrafts } from "../apps/drafts/draft.ts";
-import { hashOf } from "../apps/drafts/replay.ts";
-import { memoryHomeMetrics } from "../home/metrics.ts";
-import { testContext } from "../test/context.ts";
-import { readModel } from "./model.ts";
-import { renameMemberInSql, renameMemberInText } from "./refs.ts";
-import { refuseUsedJoin, renameInStores, usesOf, usesOfCube } from "./uses.ts";
+import { memoryAlerts } from "./alerts/store.ts";
+import { memoryAppDrafts } from "./apps/drafts/draft.ts";
+import { hashOf } from "./apps/drafts/replay.ts";
+import { memoryHomeMetrics } from "./home/metrics.ts";
+import { testContext } from "./test/context.ts";
+import { readModel } from "./model/model.ts";
+import { renameMemberInSql, renameMemberInText } from "./model/refs.ts";
+import { refuseUsedJoin, renameInStores, usesOf, usesOfCube } from "./model-uses.ts";
 
 const NOW = "2026-06-01T12:00:00.000Z";
 

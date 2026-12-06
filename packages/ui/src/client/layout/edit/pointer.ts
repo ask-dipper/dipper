@@ -3,7 +3,7 @@
 // pointer lets go, so the gesture carries on outside the layout. Release sends the op, and Escape
 // or a cancelled pointer puts everything back.
 import { blocksOf, smallestSize, type Component } from "@dipper/core/browser";
-import type { SendOp } from "./context.ts";
+import type { SendOp } from "../../data/app-edit.ts";
 import { follow } from "./follow.ts";
 import { gripped, pressed, samePlace, stepped, type Edges, type Gesture } from "./gestures.ts";
 import { startsDrag } from "./handle.ts";

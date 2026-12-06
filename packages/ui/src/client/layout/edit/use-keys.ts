@@ -10,7 +10,7 @@ import {
   type MouseEvent,
   type RefObject,
 } from "react";
-import type { SendOp } from "./context.ts";
+import type { SendOp } from "../../data/app-edit.ts";
 import { fittedHeight } from "./fit.ts";
 import { samePlace, type Edges } from "./gestures.ts";
 import { nudged, sized } from "./keys.ts";
