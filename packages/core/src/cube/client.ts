@@ -17,6 +17,7 @@ import {
 import { memberOf, personalMembers, refuseProbes, shown } from "./personal.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
+import type { JoinReach } from "./view-reach.ts";
 import { translatedJoinError } from "./join-error.ts";
 import { isTimeout, noReply, within, type Upstream } from "../upstream.ts";
 
@@ -85,8 +86,8 @@ export interface LoadRequest {
   readonly timezone: string;
   /** Fires when the caller stops waiting. Dipper then stops asking Cube. */
   readonly signal?: AbortSignal | undefined;
-  /** Client repo path, used to explain join-path failures in plain words. */
-  readonly repoDir?: string | undefined;
+  /** The published model reach used to explain a join-path failure, loaded only if needed. */
+  readonly readJoinReach?: () => Promise<JoinReach>;
   /**
    * Every group in the client's access.yaml, and Dipper's own, which together see the whole
    * model. Read only when the caller's groups refuse a member, to tell a hidden member from one
