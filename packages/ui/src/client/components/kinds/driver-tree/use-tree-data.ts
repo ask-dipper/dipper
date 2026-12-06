@@ -204,12 +204,9 @@ function useTreeActions(
 export function useTreeData(
   component: DriverTreeComponent,
   expandedIds: ReadonlySet<string>,
+  requestKey: string,
 ): TreeDataResult {
   const page = usePage();
-  const requestKey = useMemo(
-    () => `${page.app.id}::${JSON.stringify(page.inputs)}`,
-    [page.app.id, page.inputs],
-  );
   const needed = useMemo(
     () => driverTreeDatasets(component, expandedIds),
     [component, expandedIds],
