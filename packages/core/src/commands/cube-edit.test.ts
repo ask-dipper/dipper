@@ -527,21 +527,38 @@ describe("cube.get and cube.edit", () => {
     expect(text(refused)).toContain("model.rename");
   });
 
-  it("warn when the date the cube's metrics are counted by would go", async () => {
-    const date =
-      "      - name: ordered_at\n        sql: ordered_at\n        type: time\n        granularities:\n          - { name: week_sunday, interval: 1 week, offset: -1 day }\n";
-    const { who } = await omar({
-      published: FULL.replace("    joins:\n", "    meta: { date: ordered_at }\n    joins:\n"),
-    });
-    await expect(edit(who, [[date, ""]])).resolves.toMatchObject({
-      ok: true,
-      result: {
-        warnings: [
-          "orders counts its metrics by ordered_at, which the draft removes. Name another date in meta.date.",
-        ],
-      },
-    });
-  });
+  const DATE =
+    "      - name: ordered_at\n        sql: ordered_at\n        type: time\n        granularities:\n          - { name: week_sunday, interval: 1 week, offset: -1 day }\n";
+  const DATED = "    meta: { date: ordered_at }\n";
+  it.each([
+    [
+      "its dimension is removed",
+      [[DATE, ""]],
+      "orders counts its metrics by ordered_at, which the draft removes. Name another date in meta.date.",
+    ],
+    [
+      "its dimension is no longer a time",
+      [[DATE, DATE.replace("type: time", "type: string").replace(/ {8}granularities:\n.*\n/, "")]],
+      "orders counts its metrics by ordered_at, which isn't a time dimension in the draft. Name another date in meta.date.",
+    ],
+    [
+      "the cube no longer names it",
+      [[DATED, ""]],
+      "orders no longer says which date its metrics are counted by. Name one in meta.date.",
+    ],
+  ] satisfies [string, Edits, string][])(
+    "warn when the date the cube's metrics are counted by would go, because %s",
+    async (_what, edits, warning) => {
+      const { who } = await omar({
+        published: FULL.replace("    joins:\n", `${DATED}    joins:\n`),
+      });
+      cubeRuns("orders.ordered_at");
+      await expect(edit(who, edits)).resolves.toMatchObject({
+        ok: true,
+        result: { warnings: [warning] },
+      });
+    },
+  );
 
   it("refuse a removed member the model still reads, in a member's SQL or another cube's join", async () => {
     const base = metric("base", "        type: count\n        public: false\n");

@@ -10,6 +10,7 @@ import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { phraseOf } from "../metrics/match-names.ts";
+import { dateOf } from "../metrics/preview.ts";
 import { joinsNaming, usesOf } from "../metrics/uses.ts";
 import {
   membersOf,
@@ -103,16 +104,23 @@ const keyOf = (raw: Fields): unknown =>
     .map(({ name, sql, type }) => ({ name, sql, type }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
-/** A warning when the date the cube's metrics are counted by isn't a dimension of the draft's. */
+/** A warning when the draft leaves the cube without a date its metrics are counted by. */
 function undated(before: Side, after: Side): string[] {
-  const date = Value.Check(Fields, after.raw["meta"]) ? after.raw["meta"]["date"] : undefined;
-  if (typeof date !== "string" || memberIn(after.cube, date) !== undefined) {
+  if (dateOf(after.cube) !== undefined) {
     return [];
   }
-  const how = memberIn(before.cube, date) === undefined ? "doesn't hold" : "removes";
-  return [
-    `${after.cube.name} counts its metrics by ${date}, which the draft ${how}. Name another date in meta.date.`,
-  ];
+  const name = after.cube.name;
+  const date = Value.Check(Fields, after.raw["meta"]) ? after.raw["meta"]["date"] : undefined;
+  if (typeof date !== "string") {
+    return dateOf(before.cube) === undefined
+      ? []
+      : [`${name} no longer says which date its metrics are counted by. Name one in meta.date.`];
+  }
+  const how =
+    memberIn(after.cube, date) === undefined
+      ? `which the draft ${memberIn(before.cube, date) === undefined ? "doesn't hold" : "removes"}`
+      : "which isn't a time dimension in the draft";
+  return [`${name} counts its metrics by ${date}, ${how}. Name another date in meta.date.`];
 }
 
 /** Whether a query may name the member: Cube hides a key unless the key says it is public. */
