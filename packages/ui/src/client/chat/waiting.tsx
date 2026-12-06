@@ -1,7 +1,13 @@
 // The line the chat ends on while Dipper waits on a run the agent started, and the mark beside a
 // conversation that waits (concept/chat.md#a-followed-run): each run by name with how it stands,
 // read again every few seconds, and nothing once every run has ended.
-import { loadTitle, pathOf, type HistoryLoad, type OneRun } from "@dipper/core/browser";
+import {
+  historyGoing,
+  loadTitle,
+  pathOf,
+  type HistoryLoad,
+  type OneRun,
+} from "@dipper/core/browser";
 import { HourglassIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { Bird } from "../brand/bird.tsx";
@@ -13,10 +19,6 @@ import { usePolled, useRuns, type ReadById } from "./use-runs.ts";
 import type { FollowedRun } from "@dipper/agent/browser";
 
 type History = Extract<FollowedRun, { kind: "history" }>;
-
-/** Whether a history load still goes. */
-const historyGoes = (load: HistoryLoad): boolean =>
-  load.status === "running" || load.status === "canceling";
 
 /** The history loads by id, read with load.history now and again while any still goes. */
 function useHistoryLoads(
@@ -44,7 +46,7 @@ function useHistoryLoads(
   return usePolled(
     histories.map(({ id }) => id),
     read,
-    historyGoes,
+    historyGoing,
   );
 }
 
@@ -90,7 +92,7 @@ function shownRun(id: string, run: OneRun | undefined): Shown | undefined {
 }
 
 function shownHistory(history: History, load: HistoryLoad | undefined): Shown | undefined {
-  if (load !== undefined && !historyGoes(load)) {
+  if (load !== undefined && !historyGoing(load)) {
     return undefined;
   }
   return {

@@ -227,6 +227,7 @@ export { Freshness } from "./sources/freshness.ts";
 export { LoadList, LoadRun, LoadStarted, SwitchedLoad } from "./loads/runner.ts";
 export { FIRST_CADENCE, PipeCheckNow } from "./pipes/checks.ts";
 export { HistoryCanceled, HistoryLoad, HistoryStarted, LoadHistory } from "./loads/history.ts";
+export { historyGoing } from "./loads/history.ts";
 export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { OneRun, RunCanceled, RunHistory } from "./dagster/run-reader.ts";

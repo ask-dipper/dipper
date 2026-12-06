@@ -2,11 +2,10 @@
 // dialog reads load.history when it opens, and again on the page's tick while a history load runs.
 // The card reads it here, so the load's History button shows the same reading while its dialog is
 // open (history-button.tsx).
-import type { LoadHistory } from "@dipper/core/browser";
+import { historyGoing, type LoadHistory } from "@dipper/core/browser";
 import { useCallback, useMemo, useState } from "react";
 import { useLoad, type Load } from "../../data/load.ts";
 import { inFlight } from "../../data/run-status.ts";
-import { going } from "./history-days.ts";
 
 /** What anyone who sees loads reads of their history. */
 export interface HistoryReads {
@@ -44,7 +43,8 @@ export function useOpenHistory(
     again: changed,
     poll: {
       ticks,
-      busy: ({ historyLoads, trimRun }) => going(historyLoads[0]) || inFlight(trimRun?.status),
+      busy: ({ historyLoads, trimRun }) =>
+        historyGoing(historyLoads[0]) || inFlight(trimRun?.status),
     },
   });
   const refresh = useCallback(() => {

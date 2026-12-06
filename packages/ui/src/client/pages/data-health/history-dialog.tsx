@@ -3,7 +3,13 @@
 // history load under way (concept/data-stack.md#history). The Loads card reads the history the
 // dialog shows (open-history.ts).
 import { Problem } from "../../components/problem.tsx";
-import type { HistoryLoad, HistoryStarted, LoadHistory, LoadList } from "@dipper/core/browser";
+import {
+  historyGoing,
+  type HistoryLoad,
+  type HistoryStarted,
+  type LoadHistory,
+  type LoadList,
+} from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import {
@@ -20,7 +26,7 @@ import { TileError } from "../../states/tile-states.tsx";
 import { ExtendHistory } from "./extend-history.tsx";
 import { HistoryForm } from "./history-form.tsx";
 import { counted, formatDay } from "../../data/format.ts";
-import { going, type Days, type Span } from "./history-days.ts";
+import type { Days, Span } from "./history-days.ts";
 import { HistoryEnded, HistoryRunning } from "./history-run.tsx";
 import { HistoryTrim } from "./history-trim.tsx";
 import { DaysStrip, DaysFacts } from "./history-strip.tsx";
@@ -111,7 +117,7 @@ function historyExtension(
   if (
     history?.canExtend !== true ||
     history.days === undefined ||
-    going(history.historyLoads[0]) ||
+    historyGoing(history.historyLoads[0]) ||
     extend === undefined
   ) {
     return null;
@@ -259,7 +265,7 @@ function HistoryBody({ load, history, acts, after, clock, close }: BodyProps): R
         <DaysStrip days={days} run={run} label={`${load.title} days`} />
         <DaysFacts days={days} />
       </div>
-      {going(run) ? (
+      {historyGoing(run) ? (
         <div className="flex flex-col gap-3 border-t pt-4">
           <StartedWords after={after} run={run} />
           <HistoryRunning

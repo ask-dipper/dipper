@@ -1,10 +1,10 @@
 // A load's days in its History dialog: as a strip from its first day to today, loaded days filled
 // and the rest marked, then in words (concept/data-stack.md#history).
-import { addDays, daysBetween, type HistoryLoad } from "@dipper/core/browser";
+import { addDays, daysBetween, historyGoing, type HistoryLoad } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { counted, formatCount, formatDay, monthWords, spanWords } from "../../data/format.ts";
-import { clip, daysIn, going, nextDay, sum, type Days, type Span } from "./history-days.ts";
+import { clip, daysIn, nextDay, sum, type Days, type Span } from "./history-days.ts";
 
 /** Where a day starts along the strip, in percent. */
 function placeOf(day: string, days: Days): number {
@@ -19,7 +19,7 @@ type Piece = Span & { readonly kind: Kind };
  * failed, and the rest of the days not loaded.
  */
 function piecesOf(days: Days, run: HistoryLoad | undefined): readonly Piece[] {
-  const kind: Kind | undefined = going(run)
+  const kind: Kind | undefined = historyGoing(run)
     ? "waiting"
     : run?.status === "failed"
       ? "failed"

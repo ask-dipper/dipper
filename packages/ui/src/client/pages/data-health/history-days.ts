@@ -90,13 +90,6 @@ export const firstSpan = (days: Days): Span => ({
   to: days.last,
 });
 
-/** A history load that hasn't ended. */
-type Going = HistoryLoad & { readonly status: "running" | "canceling" };
-
-/** Whether a history load hasn't ended. */
-export const going = (run: HistoryLoad | undefined): run is Going =>
-  run?.status === "running" || run?.status === "canceling";
-
 /** How much of its days a history load has loaded, as "32%". */
 export const percentOf = (run: HistoryLoad): string =>
   `${String(Math.floor((run.loaded / Math.max(1, run.days)) * 100))}%`;

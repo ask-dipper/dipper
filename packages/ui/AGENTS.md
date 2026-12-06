@@ -28,7 +28,8 @@ that serves it, runs commands, hosts chat, and serves external MCP. The repo's
   "1,234 rows", days, spans of days, and months), `clock.ts` (`useClock`: the client's time zone,
   which every time on a page is written in), `as-of.ts` (`formatAsOf`: "6:00 AM" or "Nov 8,
   11:30 PM"), `when.ts` ("12 minutes ago"), `run-status.ts` (`inFlight`: a run that is queued or
-  running), `refresh.ts` (`useEvery`: run on an interval while the tab shows), and `load.ts`.
+  running; a history load that hasn't ended is the predicate from `@dipper/core/browser`),
+  `refresh.ts` (`useEvery`: run on an interval while the tab shows), and `load.ts`.
   Write a date, a time, a count, a run's status, or a polling loop with these before adding
   another, and never write a time with `toLocaleString()` or a formatter without a `timeZone`. Write names in a sentence with `listed` from
   `@dipper/core/browser`, not a join by hand or a new `Intl.ListFormat`.
