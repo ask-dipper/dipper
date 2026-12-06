@@ -18,7 +18,7 @@ import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { contextIn, supportContext } from "./client-repo.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
-import { scratchName } from "./dbt-draft-checks.ts";
+import { scratchName } from "../dbt/draft-checks.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
