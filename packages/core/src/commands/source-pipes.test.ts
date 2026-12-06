@@ -119,6 +119,18 @@ describe("source.pipe.draft", () => {
     await expect(stat(file)).rejects.toThrow(/ENOENT/u);
   });
 
+  it("never checks or publishes a draft whose file the library came to read", async () => {
+    const named = { ...HELPDESK, pipe: "bigquery_vendor" };
+    await runCommand("source.pipe.draft", named, as(OMAR));
+    const withBigquery = await setUp();
+    const library = { ...as(OMAR), sources: withBigquery.context.sources };
+    const input = { kind: "source.pipe", name: "bigquery_vendor" };
+    const taken =
+      "bigquery_vendor is taken by Pipelines' library (bigquery, bigquery_<connection>.json). Name the pipe something else.";
+    expect(await refusal("draft.check", input, library)).toBe(taken);
+    expect(await refusal("draft.publish", { ...input, version: 1, pii: PII }, library)).toBe(taken);
+  });
+
   it("is for developers, not editors", async () => {
     await expect(runCommand("source.pipe.draft", HELPDESK, as(LI))).resolves.toMatchObject({
       ok: false,

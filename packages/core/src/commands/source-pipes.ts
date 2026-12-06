@@ -165,7 +165,10 @@ export function pipeChecksOf(context: Context): PipeChecks {
   return context.pipeChecks;
 }
 
-/** The draft at the version the caller read, whose key is set for its hosts. */
+/**
+ * The draft at the version the caller read, whose key is set for its hosts, and whose name no
+ * library source has come to take since it was saved.
+ */
 async function readyDraft(
   context: Context,
   pipe: string,
@@ -173,6 +176,9 @@ async function readyDraft(
 ): Promise<Kept<PipeDraft>> {
   const kept = await readDraft(PIPE_DRAFTS, context, pipe);
   mustBeVersion(kept, expected);
+  if (context.sources !== undefined) {
+    mustNotShadow(await readLibrary(context.sources), pipe);
+  }
   await mustHaveKeyFor(context, kept.definition);
   return kept;
 }
