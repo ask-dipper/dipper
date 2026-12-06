@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 
 /**
  * The commands a page runs to draw an app once it has opened it: each dataset, each input's
- * options, and the theme and calendar its charts and dates use. "The queries
+ * options, the theme and calendar its charts and dates use, and background draft checks. "The queries
  * that draw an app's components count once, as the app being opened", and the open is app.get,
  * which a page calls once for an app. So these aren't recorded where pages draw apps: the web app,
  * and the external MCP, whose view draws through the same tools. Nothing draws from the CLI, or
@@ -16,6 +16,7 @@ import type { Context } from "../command.ts";
  * one, and isn't recorded either.
  */
 const DRAW_COMMANDS: ReadonlySet<string> = new Set([
+  "app.draft.get",
   "dataset.run",
   "dataset.dimensions",
   "input.options",
