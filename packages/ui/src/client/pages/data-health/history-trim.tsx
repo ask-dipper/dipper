@@ -1,5 +1,5 @@
 import type { LoadRun, OneRun, TrimPreview, TrimStatus } from "@dipper/core/browser";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { formatAsOf } from "../../data/as-of.ts";
@@ -65,16 +65,8 @@ function useTrimProgress(api: TrimHistoryCommands, work: Work | undefined, chang
   return { progress, refresh };
 }
 
-function useTrimRebuild(
-  api: TrimHistoryCommands,
-  result: Progress | undefined,
-  changed: () => void,
-) {
-  const attempted = useRef<string>(undefined);
+function useTrimRebuild(api: TrimHistoryCommands, changed: () => void) {
   const [problem, setProblem] = useState<string>();
-  const run = result?.trim.run.id;
-  const receipt = result?.trim.receipt;
-  const build = result?.trim.build;
   const rebuild = useCallback(
     async (id: string, retry: boolean) => {
       setProblem(undefined);
@@ -87,17 +79,6 @@ function useTrimRebuild(
     },
     [api, changed],
   );
-  useEffect(() => {
-    if (
-      run !== undefined &&
-      receipt !== undefined &&
-      build === undefined &&
-      attempted.current !== receipt
-    ) {
-      attempted.current = receipt;
-      void rebuild(run, false);
-    }
-  }, [build, rebuild, receipt, run]);
   return { rebuild, problem };
 }
 
@@ -119,7 +100,7 @@ function useTrimWork(props: Props) {
   const [problem, setProblem] = useState<string>();
   const { progress, refresh } = useTrimProgress(api, work, changed);
   const now = progress.state === "loaded" ? progress.value : undefined;
-  const build = useTrimRebuild(api, work?.step === "applied" ? now : undefined, refresh);
+  const build = useTrimRebuild(api, refresh);
   async function act(next: () => Promise<Work>) {
     setProblem(undefined);
     setWorking(true);

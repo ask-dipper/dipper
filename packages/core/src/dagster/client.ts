@@ -43,7 +43,7 @@ import {
 import { scheduledStart, scheduleIdOf } from "./as-schedule.ts";
 import { runOf } from "./job-runs.ts";
 import { readsThrough } from "./overview.ts";
-import { latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
+import { finishedTrimApplies, latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
 import type { Runs } from "../loads/run-reader.ts";
 import { historiesThrough } from "./history.ts";
 import type { LoadHistories } from "../loads/history.ts";
@@ -491,6 +491,8 @@ export function dagsterLookups(url: string): Lookups {
 /** Pipelines' jobs on the Dagster at `url` that delete what a name owns. */
 export function dagsterDrops(url: string): Drops {
   return {
+    finishedTrimApplies: (signal) =>
+      finishedTrimApplies(async (question, schema) => ask(url, question, schema), signal),
     trimRevisions: async (id, signal) =>
       trimRevisions(async (question, schema) => ask(url, question, schema), id, signal),
     startTrim: async ({ job: name, settings, tags }, signal) => {

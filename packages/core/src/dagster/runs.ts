@@ -5,10 +5,12 @@ import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { CommandError } from "../errors.ts";
 import {
+  TRIM_APPLY,
   TRIM_CHECK_JOB,
   TRIM_CHECK_REPORT_STEP,
   TRIM_JOB,
   TRIM_REPORT_STEP,
+  type FinishedTrimApply,
   type TrimRevisions,
 } from "../loads/drop-runner.ts";
 import type {
@@ -64,8 +66,8 @@ ${ENTRY}`;
 /** How many runs one window lists. */
 const WINDOW_LIMIT = 500;
 
-const WINDOW = `query Window($filter: RunsFilter!, $limit: Int!) {
-  runsOrError(filter: $filter, limit: $limit) {
+const WINDOW = `query Window($filter: RunsFilter!, $limit: Int!, $cursor: String) {
+  runsOrError(filter: $filter, limit: $limit, cursor: $cursor) {
     __typename
     ... on Runs { results { ${RUN} } }
   }
@@ -205,6 +207,14 @@ async function usualSeconds(ask: Ask, job: string, signal: AbortSignal | undefin
     : undefined;
 }
 
+function nextCursor(runs: readonly Static<typeof Listed>[], cursor: string | undefined) {
+  const next = runs.length === FLIGHT_SIZE ? runs.at(-1)?.runId : undefined;
+  if (next !== undefined && next === cursor) {
+    throw new CommandError("upstream", "Dagster returned the same run cursor twice.");
+  }
+  return next;
+}
+
 async function active(ask: Ask, signal: AbortSignal | undefined): Promise<RunList> {
   const runs: Static<typeof Listed>[] = [];
   let cursor: string | undefined;
@@ -221,11 +231,7 @@ async function active(ask: Ask, signal: AbortSignal | undefined): Promise<RunLis
     }
     limits = limitsOf(data.instance.runQueueConfig);
     runs.push(...results);
-    const next = results.length === FLIGHT_SIZE ? results.at(-1)?.runId : undefined;
-    if (next !== undefined && next === cursor) {
-      throw new CommandError("upstream", "Dagster returned the same run cursor twice.");
-    }
-    cursor = next;
+    cursor = nextCursor(results, cursor);
   } while (cursor !== undefined);
 
   const usual = new Map<string, number>();
@@ -424,6 +430,34 @@ export async function trimRevisions(
     }
   }
   return undefined;
+}
+
+/** Successful applies written by Dipper, newest first. */
+export async function* finishedTrimApplies(
+  ask: Ask,
+  signal?: AbortSignal,
+): AsyncGenerator<FinishedTrimApply> {
+  let cursor: string | undefined;
+  do {
+    const variables = {
+      filter: { pipelineName: TRIM_JOB, statuses: ["SUCCESS"] },
+      limit: FLIGHT_SIZE,
+      cursor,
+    };
+    const { data } = await ask({ query: WINDOW, variables, signal }, Window);
+    const runs = data.runsOrError.results;
+    if (runs === undefined) {
+      throw new CommandError("upstream", "Dagster couldn't list completed history trims.");
+    }
+    for (const run of runs) {
+      const applyKey = run.tags.find(({ key }) => key === TRIM_APPLY)?.value;
+      const { startedBy } = factsOf(run);
+      if (applyKey !== undefined && startedBy !== undefined) {
+        yield { id: run.runId, startedBy, applyKey };
+      }
+    }
+    cursor = nextCursor(runs, cursor);
+  } while (cursor !== undefined);
 }
 
 export async function latestTaggedRun(
