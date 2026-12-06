@@ -304,6 +304,16 @@ describe("the chat routes", () => {
     expect(server.listening).toBe(false);
   });
 
+  it("returns service unavailable for a stream opened during shutdown", async () => {
+    const shuttingDown = new AbortController();
+    await start([], undefined, undefined, shuttingDown.signal);
+    const id = await create(SAM);
+    shuttingDown.abort();
+    const events = await stream(id, SAM);
+    expect(events.status).toBe(503);
+    events.close();
+  });
+
   it("send the whole answer so far to a stream opened mid-answer", async () => {
     const answer = Array.from({ length: 40 }, (_, n) => `word${String(n)}`).join(" ");
     await start([answer], 40);

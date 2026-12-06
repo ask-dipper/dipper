@@ -8,6 +8,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- Chat reconnects when its stream closes during a restart or a temporary server failure (#102).
+  Upgrade step: none.
+
 - Web writes finish or recover after the browser disconnects. Downloads and other reads still
   stop when their caller leaves (#99). Upgrade step: none.
 

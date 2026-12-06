@@ -25,6 +25,8 @@ import {
   type Submitted,
 } from "./state.ts";
 
+import { watchWithRetry } from "./stream-watch.ts";
+
 const OPEN_WAIT_MS = 5_000;
 const NO_ROUTINES: readonly RoutineView[] = [];
 
@@ -88,6 +90,7 @@ interface FailureNote {
 interface Watched {
   readonly id: string;
   readonly load: () => void;
+  readonly reconnect: () => Promise<undefined> | undefined;
   readonly stop: () => void;
 }
 
@@ -238,9 +241,9 @@ function createHistoryLoader(
   api: ChatApi,
   dispatch: (action: ChatAction) => void,
   isLive: () => boolean,
-): (closed?: boolean) => void {
+): (onRefused?: () => void) => void {
   let request = 0;
-  return (closed = false) => {
+  return (onRefused) => {
     const version = ++request;
     const latest = (): boolean => isLive() && version === request;
     void api.get(conversation).then(
@@ -249,16 +252,12 @@ function createHistoryLoader(
           return;
         }
         dispatch({ type: "loaded", conversation, detail });
-        if (closed) {
-          dispatch({
-            type: "failed",
-            conversation,
-            message: "The chat connection closed. Reload the page to reconnect.",
-          });
-        }
       },
       (error: unknown) => {
         if (latest()) {
+          if (hasCode(error, "forbidden")) {
+            onRefused?.();
+          }
           dispatch({ type: "failed", conversation, message: errorMessage(error) });
         }
       },
@@ -269,28 +268,25 @@ function createHistoryLoader(
 function startWatch(conversation: string, api: ChatApi, callbacks: WatchCallbacks): Watched {
   let live = true;
   let opens = 0;
-  let disconnected = false;
   const hostWatch = callbacks.host.watch?.();
   const load = createHistoryLoader(conversation, api, callbacks.dispatch, () => live);
-  const unwatch = api.watch(conversation, {
+  const stream = watchWithRetry((watcher) => api.watch(conversation, watcher), {
     onOpen: () => {
       if (!live) {
         return;
       }
       opens += 1;
-      disconnected = false;
       callbacks.dispatch({ type: "connected" });
       load();
       callbacks.openings.get(conversation)?.resolve(undefined);
     },
-    onDrop: (closed) => {
-      if (live && closed) {
-        disconnected = true;
-        load(true);
-      }
+    onDrop: () => {
+      load(() => {
+        stream.stop();
+      });
     },
     onEvent: (event) => {
-      if (!live || disconnected || (event.type === "idle" && opens < 2)) {
+      if (!live || (event.type === "idle" && opens < 2)) {
         return;
       }
       if (event.type === "open_conversation") {
@@ -310,9 +306,10 @@ function startWatch(conversation: string, api: ChatApi, callbacks: WatchCallback
     load: () => {
       load();
     },
+    reconnect: stream.reconnect,
     stop: () => {
       live = false;
-      unwatch();
+      stream.stop();
       hostWatch?.stop();
     },
   };
@@ -744,7 +741,10 @@ class SessionState {
       if (waits) {
         this.dispatch({ type: "waiting", submission });
       }
-      deliver(id).catch((error: unknown) => {
+      const opening = this.watched?.id === id ? this.watched.reconnect() : undefined;
+      const sent =
+        opening === undefined ? deliver(id) : whenOpen(opening).then(async () => deliver(id));
+      void sent.catch((error: unknown) => {
         this.dispatch({
           type: "failed",
           conversation: id,
