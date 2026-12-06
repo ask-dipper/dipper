@@ -5,7 +5,7 @@ import { pathOf, type CubeColumn } from "@dipper/core/browser";
 import { ArrowUpRightIcon, ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { CalculationLines } from "./calculation.tsx";
 import { typeText } from "./column-peek.tsx";
 import { iconOf, TypeIcon } from "./type-icon.tsx";

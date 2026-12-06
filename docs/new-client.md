@@ -58,6 +58,16 @@ step, most of all the "Breaking:" ones. Then set `DIPPER_VERSION` in `dipper.env
 the client's repo, and run `pnpm client:restart <client>`. A client made before Dipper 0.0.1
 has no `dipper.env`: add one with `DIPPER_VERSION=0.0.1` and commit it.
 
+### Pin the client to its machine
+
+Make the client's repo on the machine that will run it. `dipper.env` also names that machine, as
+`DIPPER_HOST=<hostname -s>`, and `pnpm client:new` writes the name of the machine it runs on. On
+any other machine, `pnpm client:restart`, `pnpm web`, `pnpm stack`, `pnpm dipper`, and every other
+command run with `DIPPER_CLIENT_DIR` naming the client refuse, and say which machine runs it. A
+client without `DIPPER_HOST` only gets a warning: run `hostname -s` on its machine, add the line to
+`dipper.env`, and commit it. To move a client to another machine, change `DIPPER_HOST` and commit
+it ([release-policy.md](release-policy.md#pin-a-client-to-its-machine)).
+
 ### Start the client's Pipelines
 
 Keep the client's Pipelines settings outside both repos, in
@@ -100,6 +110,51 @@ Later, `pnpm client:restart <client>` restarts all of it: the client's Pipelines
 stack, and the web app with chat, in the background, at the Dipper release `dipper.env` pins. It
 refuses if a load is queued or running, or if it cannot check a running stack. If another app owns
 port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<client>/web.log`.
+
+### Run the live web app as a service
+
+The web app on port 5173 is for the person hosting the client. The one its people sign in to, such
+as behind Tailscale with Google sign-in, runs as a systemd `--user` service on the client's Linux
+machine, and `pnpm client:restart` keeps it on the pinned release too:
+
+1. Write the unit in `~/.config/systemd/user/<client>-web.service`. Set the address it serves on
+   with `Environment=DIPPER_WEB_URL=http://127.0.0.1:<port>`, and add the sign-in settings, such
+   as an `EnvironmentFile=`, `DIPPER_PUBLIC_URL`, `PATH` with Node and pnpm, `Restart=on-failure`,
+   and `WantedBy=default.target`. Its `ExecStart` can run this checkout's
+   `stack/web.sh --chat <absolute client folder> --fixed-port` until the first restart.
+2. Run `systemctl --user enable --now <client>-web.service`, and `loginctl enable-linger` so it
+   runs while nobody is signed in.
+3. Add `DIPPER_WEB_SERVICE=<client>-web.service` to the client's `dipper.env` and commit it.
+4. Run `pnpm client:restart <client>`.
+
+With `DIPPER_WEB_SERVICE` set, `pnpm client:restart` starts no web app on 5173, and stops the one
+an earlier restart started there. It stops the service before its last look at Dagster, so
+nobody starts a load the restart would stop, and starts it again if it goes no further. After the
+stack, it writes the service's drop-in,
+`~/.config/systemd/user/<service>.d/override.conf`, so the service runs `stack/web.sh` from the
+release's checkout in `~/.dipper/releases/<version>`, with the client's absolute folder. Its
+`ExecStart` sets this checkout's `.env`, the client's data folder, the release's sandbox image,
+the pinned toolkit's contract and release notes, and `DIPPER_STACK_WAIT_SECONDS=120` itself, so
+no `EnvironmentFile=` of the unit's replaces them. It reloads systemd when the file changed or an
+earlier reload didn't take, checks that systemd now runs the release, restarts the service, and
+waits until the service's own process
+listens on its `DIPPER_WEB_URL` and answers. Each restart replaces that file, so put other
+settings, such as `DIPPER_WEB_URL`, in the unit itself or another drop-in.
+
+It refuses before stopping anything on a machine without systemd, when the service isn't a
+`systemctl --user` unit there, when the drop-in's `# Client:` line names another client's folder,
+since one service runs one client, when another drop-in of the service's sets `ExecStart`, which
+would win over Dipper's, or when an `override.conf` is there that doesn't start with
+Dipper's `# Written by Dipper's pnpm client:restart` line. Move that file's settings to another
+drop-in in the same folder, or delete it if it only ran Dipper, then run `pnpm client:restart`
+again. A drop-in of Dipper's under another name wouldn't do: systemd applies drop-ins in name
+order, so `override.conf` would win. When the service doesn't come up, read
+`journalctl --user -u <service>`.
+
+After the machine restarts, Docker starts the client's Pipelines and Dipper stacks again: a
+client's Dipper stack runs with `restart: unless-stopped`, and Acme's, or a copy of it, doesn't. A `--user` service
+can't wait on Docker with `After=`, so the web server waits up to `DIPPER_STACK_WAIT_SECONDS` for
+the client's Postgres before it starts, then exits, and `Restart=on-failure` tries again.
 
 ## 2. Empty state
 

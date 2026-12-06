@@ -7,7 +7,7 @@ import { useCallback, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { useHubChanges } from "../../data/change-signal.ts";
 import { pinnedHubs, usePins, type PinsApi } from "../../data/pins.ts";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { TopBarTitle } from "../../shell/slot.tsx";
 import { Opening } from "../../states/opening.tsx";
 import { usePageTitle } from "../../states/title.ts";

@@ -5,7 +5,7 @@ import type { Session } from "../api.ts";
 import { NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { SettingsPage } from "../pages/settings/settings.tsx";
-import type { Route } from "../shell/router.tsx";
+import type { Route } from "../navigation/router.tsx";
 import { Shell } from "../shell/shell.tsx";
 import { sampleSession } from "../../../stories/sample.ts";
 import { LiveSession } from "./session.tsx";

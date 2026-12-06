@@ -2,7 +2,7 @@
 
 import { memo, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { cn } from "../../vendor/shadcn/utils.ts";
+import { twMerge } from "tailwind-merge";
 import { AXIS_TWEEN_MS, CHART_TWEEN_EASE } from "./animation.ts";
 import { useChart, useChartStable, usePortalContainer } from "./chart-context.tsx";
 import { useFontRevision } from "./label-measure.ts";
@@ -70,7 +70,7 @@ function XAxisLabel({
       }}
     >
       <span
-        className={cn(
+        className={twMerge(
           "whitespace-nowrap text-chart-label text-xs",
           maxWidth !== undefined && "shrink-0 overflow-hidden text-ellipsis",
         )}

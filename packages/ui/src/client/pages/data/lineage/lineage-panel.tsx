@@ -4,7 +4,7 @@ import { resolveLineageNodeId, type LineageNode, type LineageTarget } from "@dip
 import { useMemo, type ReactNode } from "react";
 import type { Api } from "../../../api.ts";
 import { useClock } from "../../../data/clock.ts";
-import { navigate } from "../../../shell/router.tsx";
+import { navigate } from "../../../navigation/router.tsx";
 import { LoadingLine } from "../../../states/skeleton.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
 import { useLineage } from "../layers.tsx";

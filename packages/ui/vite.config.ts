@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
         rolldownOptions: {
           output: {
             codeSplitting: {
-              // Pages load on their own (src/client/shell/routes.tsx). The Lucide icons two or more
+              // Pages load on their own (src/client/routes.tsx). The Lucide icons two or more
               // of them share go in one file, not a file each, so the first page asks for a few
               // files rather than dozens. NamedIcon still fetches an icon by name on its own.
               groups: [

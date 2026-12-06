@@ -2,7 +2,9 @@
 # (concept/hosting.md). The lake's catalog will share this Postgres. Start it with `pnpm stack`,
 # which picks the client through stack/client.sh: the folder in DIPPER_CLIENT_DIR, or else Acme,
 # the made-up client in fixtures/client, whose settings and lake stack/acme.compose.yaml adds.
-# stack/client.sh names each client's stack and picks its ports, so stacks run side by side.
+# stack/client.sh names each client's stack and picks its ports, so stacks run side by side. It
+# sets DIPPER_RESTART to unless-stopped for a client, so Docker starts its stack again after the
+# machine restarts, as it does Pipelines'. Acme's stays stopped.
 name: dipper
 
 services:
@@ -13,6 +15,7 @@ services:
     build:
       context: stack/smokescreen
     ports: ["127.0.0.1:${DIPPER_PROXY_PORT:-4750}:4750"]
+    restart: ${DIPPER_RESTART:-no}
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -23,6 +26,7 @@ services:
     # The newest release at least 7 days old (AGENTS.md).
     image: postgres:18.4
     ports: ["127.0.0.1:${DIPPER_POSTGRES_PORT:-5432}:5432"]
+    restart: ${DIPPER_RESTART:-no}
     environment:
       POSTGRES_USER: dipper
       # Local only. Each stack's real password comes from its .env file.
@@ -39,6 +43,7 @@ services:
     # The newest release at least 7 days old (AGENTS.md). The DuckLake spike tested 1.8.19.
     image: cubejs/cube:v1.8.15
     ports: ["127.0.0.1:${DIPPER_CUBE_PORT:-4000}:4000"]
+    restart: ${DIPPER_RESTART:-no}
     # The client's secret and warehouse settings, such as CUBEJS_API_SECRET and CUBEJS_DB_TYPE,
     # come from its own .env, never from this file. Acme has none.
     env_file:

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { useAction } from "../data/action.ts";
 import type { Load } from "../data/load.ts";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 import { CardError } from "../states/tile-states.tsx";
 import { RowsCard, RowsSkeleton } from "./app-rows.tsx";
 import { Tile } from "../components/look.tsx";

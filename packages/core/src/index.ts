@@ -115,8 +115,8 @@ export { MetricPreviewResult } from "./metrics/preview-result.ts";
 export { CubePreviewResult } from "./cubes/preview-result.ts";
 export { DraftPreview } from "./metrics/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
-export type { Stores, OpenStores } from "./db/stores.ts";
-export { memoryStores, postgresStores } from "./db/stores.ts";
+export type { Stores, OpenStores } from "./store-types.ts";
+export { memoryStores, postgresStores } from "./stores.ts";
 export { readBrandContext } from "./repo/brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube on this machine, and a fake
 // code run. They

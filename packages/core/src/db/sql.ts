@@ -1,5 +1,5 @@
 // Shared Postgres query primitives. Written against the one call the stores make of a database,
-// so only db/stores.ts knows the driver.
+// so only db/postgres.ts knows the driver.
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 

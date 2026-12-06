@@ -2,8 +2,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { sampleSession } from "../../../../stories/sample.ts";
-import { matchRoute } from "../../shell/router.tsx";
-import { appRoutes } from "../../shell/routes.tsx";
+import { matchRoute } from "../../navigation/router.tsx";
+import { appRoutes } from "../../routes.tsx";
 
 const FAILED_PRODUCTS = /Shopify products, Failed/u;
 const SUCCESSFUL_PRODUCTS = /Shopify products, Succeeded/u;

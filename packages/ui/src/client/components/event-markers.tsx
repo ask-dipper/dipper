@@ -11,10 +11,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useMemo, type ReactNode } from "react";
-import { useChartStable } from "../charts/chart-context.tsx";
-import type { XModel } from "../charts/x-model.ts";
-import { MarkerTooltipContent, useActiveMarkers } from "../charts/markers/chart-markers.tsx";
-import { MarkerGroup, type ChartMarker } from "../charts/markers/marker-group.tsx";
+import {
+  useChartStable,
+  type XModel,
+  MarkerTooltipContent,
+  useActiveMarkers,
+  MarkerGroup,
+  type ChartMarker,
+} from "@dipper/charts";
+import { useReducedMotion } from "../motion.ts";
 import { eventMarks, type EventMark } from "../data/event-marks.ts";
 import { periodLabel } from "../data/periods.ts";
 import type { ChartData } from "../data/series.ts";
@@ -100,6 +105,7 @@ function markX(x: XModel, mark: EventMark): number {
  */
 export function EventMarkers({ marks }: { readonly marks: readonly EventMark[] }): ReactNode {
   const { x: model, innerHeight, margin, containerRef, data, setTooltipData } = useChartStable();
+  const reducedMotion = useReducedMotion();
   // Opens the chart's tooltip on the mark's bucket while the pointer is on its icon, as scrubbing
   // to the bucket does, and closes it when the pointer leaves.
   const showBucket = useCallback(
@@ -131,6 +137,7 @@ export function EventMarkers({ marks }: { readonly marks: readonly EventMark[] }
           markers={markers}
           size={MARKER_SIZE}
           animate={false}
+          reducedMotion={reducedMotion}
           containerRef={containerRef}
           lineHeight={innerHeight}
           marginLeft={margin.left}

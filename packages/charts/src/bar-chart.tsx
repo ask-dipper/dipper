@@ -15,7 +15,7 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { cn } from "../../vendor/shadcn/utils.ts";
+import { twMerge } from "tailwind-merge";
 import { DEFAULT_ANIMATION_EASING } from "./animation.ts";
 import { BAR_GAP } from "./band-slots.ts";
 import { BarActions, moveBarFocus } from "./bar-actions.ts";
@@ -440,7 +440,7 @@ export function BarChart(props: BarChartProps): ReactNode {
 
   return (
     <div
-      className={cn("relative w-full overflow-visible", className)}
+      className={twMerge("relative w-full overflow-visible", className)}
       ref={containerRef}
       style={{ aspectRatio }}
     >
