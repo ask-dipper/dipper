@@ -13,7 +13,7 @@ import { commands, runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { logOf, NOW, supportContext } from "./client-repo.ts";
+import { logOf, NOW, SALES, supportContext } from "./client-repo.ts";
 import { DRAFT_KINDS } from "./draft.ts";
 
 const fake = fakeCube(resetCube);
@@ -513,6 +513,21 @@ describe("cube.get and cube.edit", () => {
       await draftStays(who, FULL);
     },
   );
+
+  it("refuse a removed segment while an app's dataset asks for it by name", async () => {
+    const paid = '    segments:\n      - name: paid\n        sql: "{CUBE}.order_value > 0"\n';
+    const published = ORDERS.replace(DIMENSIONS, `${paid}${DIMENSIONS}`);
+    const app = SALES.replace(
+      "totals: { measures: [orders.count, orders.cogs] }",
+      "totals: { measures: [orders.count, orders.cogs], segments: [orders.paid] }",
+    );
+    const { repoDir, who } = await omar({ published, files: { "apps/sales/app.yaml": app } });
+    const refused = await edit(who, [[paid, ""]]);
+    expect(text(refused)).toContain(
+      "conflict: orders.paid can't be removed: it is used by the app sales.",
+    );
+    expect(await ordersIn(repoDir)).toBe(published);
+  });
 
   it("refuse a cube taken out of the file while a hub names one of its members", async () => {
     const extra =

@@ -12,9 +12,10 @@ Apps declare named datasets (Cube queries) and components bind to them. One quer
 
 ## Queries
 
+A dataset and a query can both name **segments**: filters saved in the Cube model under a name ([metrics](metrics.md#segments)), such as `orders.returning_customers`, beside their own filters. Cube's access policies cover them like any other member, and each is of a cube the metrics read or join.
+
 `query.run` takes Cube's REST query format, so the agent, the CLI, and MCP can ask for more than a dataset can:
 
-- **Segments**: filters saved in the Cube model under a name ([metrics](metrics.md#segments)). Cube's access policies cover them like any other member.
 - **And/or filters** nested up to three levels deep, such as orders from (NY or NJ) and (new customers or orders over $100).
 - **Ungrouped rows**: one row per row of the cube's table, such as the 50 largest orders this week, instead of totals. A person sees only the members their groups can see, as in any query. Row-level rules aren't in v1 ([access](access.md)).
 - **Sorting by a date at a granularity**, such as `orders.ordered_at.month`, when a query groups one date at two granularities: months in order, then each month's best days first.

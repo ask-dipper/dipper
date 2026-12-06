@@ -23,6 +23,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
   others, and `hub.save` keeps those others where they were. While a hub holds apps the editor
   can't see, its filters keep their names, types, and order. `hub.save` refuses to replace a hub
   the editor can't see, or to leave them no tab to open (#11). Upgrade step: none.
+- An app's dataset can name Cube segments, such as `orders.returning_customers`, beside its
+  filters, so an app filters by a segment the model publishes instead of repeating it. The agent
+  adds them with `app.edit`, an answer whose query used one can be added to an app, and renaming
+  or removing a segment finds the apps that use it. Upgrade step: none.
 
 ## 0.0.1
 

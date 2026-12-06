@@ -38,6 +38,13 @@ export const CubeDataset = Type.Object(
     source: Type.Optional(Type.Literal("cube")),
     measures: Type.Optional(Type.Array(Member)),
     dimensions: Type.Optional(Type.Array(Member)),
+    segments: Type.Optional(
+      Type.Array(Member, {
+        uniqueItems: true,
+        description:
+          "Filters saved in the Cube model by name, such as orders.returning_customers, kept beside filters. Each is of a cube the dataset's measures read or join. Prefer one that fits over repeating its filter.",
+      }),
+    ),
     timeDimension: Type.Optional(
       Type.Object(
         {

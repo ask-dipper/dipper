@@ -160,7 +160,7 @@ export async function runSparkline(
 
 /**
  * Runs a scalar Cube dataset grouped by `dimension`, sorted descending by its primary measure,
- * without totals, preserving the authored filters, slice filters, and comparison period.
+ * without totals, preserving the authored segments and filters, slice filters, and comparison period.
  */
 export async function runSplit(
   context: Context,

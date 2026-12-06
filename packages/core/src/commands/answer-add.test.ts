@@ -68,6 +68,19 @@ describe("app.add_answer", () => {
     await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
   });
 
+  it("copies the segments an answer's query used, so the app counts the same rows", async () => {
+    fake.members.get("finance")?.push({ name: "orders.returning_customers", kind: "segment" });
+    const returning = { ...answer.dataset, segments: ["orders.returning_customers"] };
+    const added = await repo.run(LI, "app.add_answer", {
+      app: "sales",
+      answer: { ...answer, dataset: returning },
+    });
+    expect(added).toMatchObject({
+      ok: true,
+      result: { draft: { problems: [], app: { datasets: { count: returning } } } },
+    });
+  });
+
   it("keeps clear of names the app already uses, and shares an input defined the same way", async () => {
     await repo.run(LI, "app.add_answer", { app: "sales", answer });
     const other = { ...range, default: { operator: "in_last", count: 4, unit: "week" } };

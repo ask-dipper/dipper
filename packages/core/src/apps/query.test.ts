@@ -29,6 +29,19 @@ describe("cubeQuery", () => {
     });
   });
 
+  it("asks for the dataset's segments by name, beside its filters", () => {
+    const dataset: CubeDataset = {
+      measures: ["orders.count"],
+      segments: ["orders.returning_customers"],
+      filters: [{ member: "orders.channel", operator: "equals", values: ["web"] }],
+    };
+    expect(cubeQuery(dataset, {}, "monday")).toEqual({
+      measures: ["orders.count"],
+      segments: ["orders.returning_customers"],
+      filters: [{ member: "orders.channel", operator: "equals", values: ["web"] }],
+    });
+  });
+
   it("turns one period into the time dimension's first and last day", () => {
     const range = { match: "in", spans: [{ start: "2026-11-01", end: "2026-11-18" }] } as const;
     expect(datesFor(range)).toEqual({

@@ -52,6 +52,7 @@ export function datasetMembers(dataset: Dataset): string[] {
   return [
     ...(dataset.measures ?? []),
     ...(dataset.dimensions ?? []),
+    ...(dataset.segments ?? []),
     ...(dataset.timeDimension === undefined ? [] : [dataset.timeDimension.dimension]),
     ...(dataset.filters ?? []).map((filter) => filter.member),
     ...(dataset.order ?? []).map(([member]) => member),

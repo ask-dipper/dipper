@@ -6,12 +6,16 @@ import { groupedOf } from "./reads.ts";
 import type { App, CubeDataset } from "./schema.ts";
 import { placedComponents } from "./tree.ts";
 
-/** The dataset with its filters and dates, and no dimensions, time buckets, order, or limit. */
+/**
+ * The dataset with its segments, filters, and dates, and no dimensions, time buckets, order, or
+ * limit.
+ */
 function ungrouped(dataset: CubeDataset): CubeDataset {
-  const { measures, timeDimension, filters } = dataset;
+  const { measures, segments, timeDimension, filters } = dataset;
   const { dimension, dateRange } = timeDimension ?? {};
   return {
     ...(measures === undefined ? {} : { measures }),
+    ...(segments === undefined ? {} : { segments }),
     ...(dimension === undefined || dateRange === undefined
       ? {}
       : { timeDimension: { dimension, dateRange } }),

@@ -274,7 +274,8 @@ const APPS: Rule = {
     `- Fix a failed component, or take the change back with app.draft.undo, before you answer. Never say a change is made while its check says failed.`,
     `- Read shows before you describe the result. If the person asked for cents and it shows $1,204, the change didn't do what they asked: say so, or fix it.`,
     `- A format changes how a number is written, never the number. Round in a dataset's SQL only when the value itself should change.`,
-    `- For a driver_tree: share one Cube dataset across nodes that filter the same way and add filtered cut datasets for segments; pick relation (sum, signed_sum with sign: subtract, product for A×B, quotient for A/B, or directional), put collapsed: true on deeper branches so they load on expand, and pass fill: true on component.add for a full-page tree on an empty app.`,
+    `- When a published segment keeps the rows a dataset's filter does, such as orders.ecommerce for the Ecommerce channel, put it in the dataset's segments instead of repeating its filter, with a dataset.update op. Find segments with discover; each must be of a cube the dataset's metrics read or join, so pick the one of that cube, such as product_performance.ecommerce for product metrics. When you add one, say which segment the dataset uses.`,
+    `- For a driver_tree: share one Cube dataset across nodes that filter the same way and add a filtered dataset for each cut; pick relation (sum, signed_sum with sign: subtract, product for A×B, quotient for A/B, or directional), put collapsed: true on deeper branches so they load on expand, and pass fill: true on component.add for a full-page tree on an empty app.`,
     `- app.check runs the same check on any app, or on a draft with draft: true.`,
   ],
 };

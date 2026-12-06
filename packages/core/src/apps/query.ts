@@ -20,12 +20,13 @@ export function cubeQuery(
   weekStart: Weekday,
   extraFilters: readonly Filter[] = [],
 ): CubeQuery {
-  const { measures, dimensions, order, limit } = dataset;
+  const { measures, dimensions, segments, order, limit } = dataset;
   const { time, filters: dateFilters } = timeParts(dataset, values, weekStart);
   const filters = [...inputFilters(dataset, values), ...dateFilters, ...extraFilters];
   return {
     ...(measures === undefined ? {} : { measures }),
     ...(dimensions === undefined ? {} : { dimensions }),
+    ...(segments === undefined || segments.length === 0 ? {} : { segments }),
     ...(time === undefined ? {} : { timeDimensions: [time] }),
     ...(filters.length === 0 ? {} : { filters }),
     ...(order === undefined ? {} : { order }),
