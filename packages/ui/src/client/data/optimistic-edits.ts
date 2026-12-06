@@ -1,7 +1,7 @@
 // Shows consecutive edits immediately, and sends them one by one in the order they were made.
 import type { AppOp } from "@dipper/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SendOp } from "../layout/edit/context.ts";
+import type { SendOp } from "./app-edit.ts";
 
 export type Preview<T> = (current: T, op: AppOp) => T | "send directly" | undefined;
 

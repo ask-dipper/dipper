@@ -15,7 +15,7 @@ import {
 } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../../vendor/shadcn/popover.tsx";
-import { useEdit } from "../../layout/edit/context.ts";
+import { useEdit } from "../../data/app-edit.ts";
 import { usePage } from "../../page.ts";
 import { ComponentForm } from "./form.tsx";
 

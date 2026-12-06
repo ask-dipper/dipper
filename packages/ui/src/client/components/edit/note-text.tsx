@@ -1,7 +1,7 @@
 // A note's text in its Edit menu (concept/apps.md#hand-edits): Markdown in a box, which the card
 // shows once it is kept. Leaving the box or Cmd/Ctrl+Enter keeps it, and Escape puts the old back.
 import type { KeyboardEvent, ReactNode } from "react";
-import { update, type SendOp } from "../../layout/edit/context.ts";
+import { update, type SendOp } from "../../data/app-edit.ts";
 import { useTyped } from "./typed.ts";
 
 interface NoteTextProps {

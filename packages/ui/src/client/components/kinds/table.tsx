@@ -9,7 +9,7 @@ import {
 import { useMemo, type ReactNode } from "react";
 import { titleOf } from "../../data/format.ts";
 import { useReportDrawn } from "../../data/ready.tsx";
-import { update, useEdit } from "../../layout/edit/context.ts";
+import { update, useEdit } from "../../data/app-edit.ts";
 import { usePage } from "../../page.ts";
 import { TableSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty } from "../../states/tile-states.tsx";

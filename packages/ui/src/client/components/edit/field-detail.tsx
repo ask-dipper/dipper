@@ -12,7 +12,7 @@ import { useId, type ReactNode } from "react";
 import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { clampWidth, withCellPart } from "../table-widths.ts";
-import { update, type SendOp } from "../../layout/edit/context.ts";
+import { update, type SendOp } from "../../data/app-edit.ts";
 import { withField } from "../../data/field-map.ts";
 import { fieldLabel, sampleOf, type ShownField } from "./fields.ts";
 import { FormatField } from "./format-field.tsx";

@@ -17,7 +17,7 @@ import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/router.tsx";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { ActionTable } from "../../components/action-table.tsx";
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import { PanelHeader, Section } from "./parts.tsx";
 
 export type TokenApi = Pick<Api, "listTokens" | "createToken" | "revokeToken" | "calendar">;

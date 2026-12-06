@@ -10,7 +10,7 @@ import { MetricTitle } from "./metric-card.tsx";
 import { usePageChat } from "../page-chat.ts";
 import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
-import { useEdit } from "../layout/edit/context.ts";
+import { useEdit } from "../data/app-edit.ts";
 import { usePage } from "../page.ts";
 import { AlertMe } from "./alert/alert-me.tsx";
 import { ExportMenu } from "./exports.tsx";

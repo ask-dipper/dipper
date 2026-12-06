@@ -10,7 +10,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import type { Named, PeopleCommands } from "../../stack-api.ts";
 import { ABOUT_LIMIT, About } from "./about.tsx";
 import { useAccessChanges, type Change } from "./access-changes.ts";
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import { Tag } from "../../components/tag.tsx";
 import { PanelHeader, Section } from "./parts.tsx";
 import { NamedMenu, type NamedMenuProps } from "./named-menu.tsx";

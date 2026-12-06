@@ -1,7 +1,7 @@
 // The frame every settings dialog shares: a title, a line on what the change does, its fields,
 // and Cancel beside the button that commits it. A refusal from the command shows in the dialog,
 // such as a sign-in the change needs or groups too wide for the app's data.
-import { Problem } from "./problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import type { ReactNode, SyntheticEvent } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {

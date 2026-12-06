@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
 import { usePageChat } from "../page-chat.ts";
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import { sinceText } from "../data/when.ts";
 import type { DraftActions } from "./use-draft.ts";
 
