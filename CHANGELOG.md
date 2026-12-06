@@ -38,6 +38,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   from app inputs (#42). Upgrade step: none.
 - Editors can ask Dipper to copy a published app into their own private draft for review
   and editing (#43). Upgrade step: none.
+- Hub history, hub restore, and app copy are available in Dipper’s chat, web session, and
+  CLI. The external MCP command list is unchanged. Upgrade step: none.
 - An app's dataset can name Cube segments, such as `orders.returning_customers`, beside its
   filters, so an app filters by a segment the model publishes instead of repeating it. The agent
   adds them with `app.edit`, an answer whose query used one can be added to an app, and renaming

@@ -271,6 +271,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "app.restore_version": NEVER,
   "hub.save": singlePolicy("id", "hub:", "Save hub"),
   "hub.remove": NEVER,
+  "hub.restore": NEVER,
   "access.edit": NEVER,
   "access.person.invite": NEVER,
   "pin.add": { allow: "target", derive: pinAddTarget },

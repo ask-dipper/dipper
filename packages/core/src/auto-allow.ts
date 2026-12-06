@@ -36,6 +36,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.restore_version": JUDGE,
   "hub.save": JUDGE,
   "hub.remove": JUDGE,
+  "hub.restore": NEVER,
   "pin.add": JUDGE,
   "pin.remove": JUDGE,
   "home.set": JUDGE,
