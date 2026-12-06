@@ -13,7 +13,7 @@ import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
 import { usesOfCube } from "../model-uses.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
 import { dropCube } from "../model/write.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { AUDIENCE_DRAFTS } from "./stored.ts";
 
 /** What a removal tells whoever made it. */

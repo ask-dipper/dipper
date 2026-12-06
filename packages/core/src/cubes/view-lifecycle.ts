@@ -7,7 +7,7 @@ import { withCubeDraft } from "../model/cube-draft.ts";
 import { readModel } from "../model/model.ts";
 import { usesOfCube } from "../model-uses.ts";
 import { EVERYONE } from "../model/policy.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { editableView, type ViewPlan } from "./view-plan.ts";
 
 async function visibleIn(

@@ -14,7 +14,7 @@ import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { dropAfter } from "../loads/drops.ts";
-import { withRepoChange } from "../repo/change.ts";
+import { withRepoChange } from "../change-repo.ts";
 import type { Held } from "../repo/lock.ts";
 import { checksOf, DBT_CHECKING } from "./dbt-draft-checks.ts";
 import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "./developer-drafts.ts";
