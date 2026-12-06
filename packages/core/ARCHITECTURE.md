@@ -287,6 +287,8 @@ flowchart LR
 - `loads/run.ts` and `loads/run-reader.ts` define run status and the read port. `dagster/`
   supplies the adapter, and command workflows use the port. `loads/history-plan.ts` lets the
   web preview and Dagster adapter count backfill runs by the same policy.
+- `routines/lifecycle.ts` owns routine changes. `routines/manual.ts` and `routines/scheduler.ts`
+  start the runner on demand and on schedule, respectively, and share the outcome recording.
 - `model/reads.ts` resolves marts and lookups for Cube, dbt, and lineage. `model/member-plan.ts`
   lays out the YAML and access policy shared by drafts of metrics, segments, and dimensions.
 - `repo/` owns file and git operations. Root workflows such as `validate-repo.ts` and

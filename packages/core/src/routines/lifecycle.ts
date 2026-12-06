@@ -1,0 +1,221 @@
+// Reads and changes routine records with the caller's ownership, timing, and delivery rules.
+import { randomUUID } from "node:crypto";
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { kept } from "../kept.ts";
+import { parseCron, parseInstant } from "../schedule/cron.ts";
+import { personKey } from "../usage/ledger.ts";
+import type { Routine, RoutineCreateInput, RoutineUpdateInput } from "./schema.ts";
+import type { RoutineStore, StoredRoutine } from "./store.ts";
+import {
+  checkActiveLimit,
+  resolveCreateConversation,
+  validateContent,
+  validateDelivery,
+  validateFutureInstant,
+  validateScheduleOrRunAt,
+} from "./validate.ts";
+
+export const routinesOf = (context: Context): RoutineStore =>
+  kept(context.routines, "Routines are");
+
+/** Reads a routine as its owner or an admin. Other people see it as missing. */
+export async function foundRoutine(context: Context, id: string): Promise<Routine> {
+  const routine = await routinesOf(context).get(id);
+  if (
+    routine === undefined ||
+    !(routine.owner === personKey(context.person.email) || context.person.admin)
+  ) {
+    throw new CommandError("not_found", `There is no routine ${id}.`);
+  }
+  return routine;
+}
+
+export async function ownedRoutine(context: Context, id: string, doing: string): Promise<Routine> {
+  const routine = await foundRoutine(context, id);
+  if (routine.owner !== personKey(context.person.email)) {
+    throw new CommandError("forbidden", `Only a routine's owner can ${doing}.`);
+  }
+  return routine;
+}
+
+function updatedInputs(
+  existing: Routine,
+  changes: {
+    readonly skill?: string | null | undefined;
+    readonly skillInputs?: Readonly<Record<string, string>> | undefined;
+  },
+): Readonly<Record<string, string>> | undefined {
+  if (changes.skillInputs !== undefined) {
+    return changes.skillInputs;
+  }
+  if (changes.skill === null) {
+    return {};
+  }
+  if (changes.skill !== undefined && changes.skill !== existing.skill) {
+    return {};
+  }
+  return existing.skillInputs;
+}
+
+function updatedTiming(
+  existing: Routine,
+  changes: Omit<RoutineUpdateInput, "id">,
+  now: Date,
+): { readonly schedule: string | null; readonly runAt: string | null } {
+  if (existing.kind === "recurring") {
+    if (changes.runAt !== undefined) {
+      throw new CommandError("invalid_input", "A recurring routine uses schedule, not runAt.");
+    }
+    const schedule =
+      changes.schedule === undefined ? existing.schedule : parseCron(changes.schedule).source;
+    return { schedule, runAt: null };
+  }
+  if (changes.schedule !== undefined) {
+    throw new CommandError("invalid_input", "A one-off routine uses runAt, not schedule.");
+  }
+  const runAt =
+    changes.runAt === undefined ? existing.runAt : validateFutureInstant(changes.runAt, now);
+  return { schedule: null, runAt };
+}
+
+export async function updateRoutine(
+  context: Context,
+  { id, ...changes }: RoutineUpdateInput,
+): Promise<Routine> {
+  const existing = await ownedRoutine(context, id, "change it");
+  if (existing.state === "completed") {
+    throw new CommandError("invalid_input", "A completed one-off routine cannot be changed.");
+  }
+  const now = context.now();
+  const timing = updatedTiming(existing, changes, now);
+  const delivery = validateDelivery(existing.kind, changes.delivery ?? existing.delivery);
+  const content = await validateContent(context, {
+    prompt: changes.prompt === undefined ? existing.prompt : changes.prompt,
+    skill: changes.skill === undefined ? existing.skill : changes.skill,
+    skillInputs: updatedInputs(existing, changes),
+  });
+  const { lastRun: _lastRun, spendUsd: _spend, ...stored } = existing;
+  const next: StoredRoutine = {
+    ...stored,
+    name: (changes.name ?? existing.name).trim(),
+    ...timing,
+    ...content,
+    delivery,
+    updatedAt: now.toISOString(),
+  };
+  await routinesOf(context).update(next);
+  return (await routinesOf(context).get(next.id)) ?? { ...next, lastRun: null, spendUsd: 0 };
+}
+
+async function setRoutineState(
+  context: Context,
+  existing: Routine,
+  state: "active" | "paused",
+): Promise<Routine> {
+  const { lastRun: _lastRun, spendUsd: _spend, ...stored } = existing;
+  const updated: StoredRoutine = {
+    ...stored,
+    state,
+    pausedReason: null,
+    updatedAt: context.now().toISOString(),
+  };
+  await routinesOf(context).update(updated);
+  return (await routinesOf(context).get(updated.id)) ?? { ...updated, lastRun: null, spendUsd: 0 };
+}
+
+export async function createRoutine(context: Context, input: RoutineCreateInput): Promise<Routine> {
+  const store = routinesOf(context);
+  const owner = personKey(context.person.email);
+  await checkActiveLimit(store, owner);
+  const now = context.now();
+  const timing = validateScheduleOrRunAt(input, now);
+  const delivery = validateDelivery(timing.kind, input.delivery);
+  const content = await validateContent(context, input);
+  const name = input.name.trim();
+  const conversation = await resolveCreateConversation(context, {
+    kind: timing.kind,
+    name,
+    conversation: input.conversation,
+  });
+  const at = now.toISOString();
+  const routine: StoredRoutine = {
+    id: randomUUID(),
+    owner,
+    name,
+    ...timing,
+    ...content,
+    delivery,
+    conversation,
+    grants: [],
+    state: "active",
+    pausedReason: null,
+    createdAt: at,
+    updatedAt: at,
+  };
+  await store.create(routine);
+  return { ...routine, lastRun: null, spendUsd: 0 };
+}
+
+export async function pauseRoutine(context: Context, id: string): Promise<Routine> {
+  const existing = await foundRoutine(context, id);
+  if (existing.state === "completed") {
+    throw new CommandError("invalid_input", "A completed one-off routine cannot be paused.");
+  }
+  return setRoutineState(context, existing, "paused");
+}
+
+export async function resumeRoutine(context: Context, id: string): Promise<Routine> {
+  const existing = await ownedRoutine(context, id, "turn it back on");
+  if (existing.state === "completed") {
+    throw new CommandError("invalid_input", "A completed one-off routine cannot be resumed.");
+  }
+  if (
+    existing.kind === "one_off" &&
+    (existing.runAt === null || parseInstant(existing.runAt).getTime() <= context.now().getTime())
+  ) {
+    throw new CommandError(
+      "invalid_input",
+      "Update runAt to a time in the future before resuming this one-off routine.",
+    );
+  }
+  if (existing.state !== "active") {
+    await checkActiveLimit(routinesOf(context), existing.owner);
+  }
+  return setRoutineState(context, existing, "active");
+}
+
+export async function removeRoutine(context: Context, id: string): Promise<{ id: string }> {
+  await foundRoutine(context, id);
+  await routinesOf(context).remove(id);
+  return { id };
+}
+
+export async function revokeRoutineGrant(
+  context: Context,
+  id: string,
+  grantId: string,
+): Promise<Routine> {
+  const existing = await ownedRoutine(context, id, "revoke its permissions");
+  if (!existing.grants.some((grant) => grant.id === grantId)) {
+    throw new CommandError(
+      "not_found",
+      `There is no permission grant ${grantId} on routine ${id}.`,
+    );
+  }
+  const { lastRun: _lastRun, spendUsd: _spend, ...stored } = existing;
+  const next: StoredRoutine = {
+    ...stored,
+    grants: existing.grants.filter((grant) => grant.id !== grantId),
+    updatedAt: context.now().toISOString(),
+  };
+  const store = routinesOf(context);
+  await store.update(next);
+  return (
+    (await store.get(id)) ?? {
+      ...next,
+      lastRun: existing.lastRun,
+      spendUsd: existing.spendUsd,
+    }
+  );
+}
