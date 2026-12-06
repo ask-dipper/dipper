@@ -15,5 +15,7 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
 - `cube-conventions.md` and `dagster-conventions.md` say what a Cube model or a Dagster must do
   for Dipper to work with it. Code comments link to their headings, so keep heading names.
 - `end-to-end-check.md` explains `pnpm e2e`.
+- `release-policy.md` says what a version and a breaking change are, what goes in the root
+  `CHANGELOG.md`, how to release, and how a client pins and upgrades its Dipper version.
 - `new-client.md` is the runbook for setting up and smoke testing a new client. Add what you
   learn from each new client to it.

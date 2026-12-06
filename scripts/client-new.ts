@@ -2,14 +2,20 @@
 // (concept/client-zero.md#a-new-client). It writes the starting files, makes the folder its own
 // git repo with one first commit, and says what is left: the .env, the warehouse, and the stacks.
 // It never overwrites a folder that holds anything.
-import { chmod, mkdir, readdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { readVersion } from "./checks/changelog.ts";
 import { git } from "./checks/files.ts";
 import { filesFor, type NewClient } from "./client-new/files.ts";
 
 /** The toolkit version a new client pins until it upgrades. */
 const TOOLKIT = "2.1.1";
+/**
+ * The Dipper release a new client pins until it upgrades: this checkout's VERSION, which names the
+ * latest release (docs/release-policy.md).
+ */
+const DIPPER = readVersion(await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8"));
 
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
@@ -69,7 +75,51 @@ export function clientFrom(asked: Asked): NewClient | string {
   if (adminRole !== "viewer" && adminRole !== "editor" && adminRole !== "developer") {
     return "Give --admin-role viewer, editor, or developer.";
   }
-  return { ...basics, name, toolkit: TOOLKIT, warehouse, adminRole };
+  return { ...basics, name, toolkit: TOOLKIT, dipper: DIPPER, warehouse, adminRole };
+}
+
+/** A release tag in this checkout: what kind of object it is, and the VERSION at it, if any. */
+export interface ReleaseTag {
+  readonly kind: string;
+  readonly version: string | undefined;
+}
+
+/**
+ * Why a new client can't pin this Dipper version, given its tag v<version> in this checkout, for
+ * the same reasons `pnpm client:restart` would refuse the pin.
+ */
+export function pinProblem(version: string, tag: ReleaseTag | undefined): string | undefined {
+  const name = `v${version}`;
+  if (tag === undefined) {
+    return `This checkout has no release tag ${name} for VERSION. Run git fetch --tags, or release it first (docs/release-policy.md).`;
+  }
+  if (tag.kind !== "tag") {
+    return `${name} is not an annotated release tag.`;
+  }
+  return tag.version === version
+    ? undefined
+    : `VERSION at ${name} is not ${version}, so it is not that release.`;
+}
+
+/** Runs git here, or returns undefined when it fails. */
+function gitOrUndefined(args: readonly string[]): string | undefined {
+  try {
+    return git(args, { quiet: true });
+  } catch {
+    // git fails when the tag, or VERSION at it, isn't there.
+    return undefined;
+  }
+}
+
+/** The tag in this checkout, or undefined when there is none. */
+function releaseTag(name: string): ReleaseTag | undefined {
+  const kind = gitOrUndefined(["cat-file", "-t", `refs/tags/${name}`])?.trim();
+  if (kind === undefined) {
+    return undefined;
+  }
+  const show = gitOrUndefined(["show", `${name}:VERSION`]);
+  const version = show === undefined ? undefined : readVersion(show);
+  return { kind, version };
 }
 
 async function isEmptyOrMissing(folder: string): Promise<boolean> {
@@ -140,6 +190,12 @@ async function main(args: readonly string[]): Promise<void> {
   });
   if (typeof client === "string") {
     console.error(`${client}\n${USAGE}`);
+    process.exitCode = 2;
+    return;
+  }
+  const pin = pinProblem(client.dipper, releaseTag(`v${client.dipper}`));
+  if (pin !== undefined) {
+    console.error(pin);
     process.exitCode = 2;
     return;
   }

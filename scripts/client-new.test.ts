@@ -2,9 +2,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { clientFrom, makeClientRepo } from "./client-new.ts";
+import { clientFrom, makeClientRepo, pinProblem } from "./client-new.ts";
+
+/** The Dipper release this checkout is, or follows: the one a new client pins. */
+const DIPPER = (await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8")).trim();
 
 const ASKED = { timezone: "America/Los_Angeles", admin: "dev@beta.com", offset: "7" };
 
@@ -30,13 +33,14 @@ async function made(options: { warehouse?: string; adminRole?: string } = {}): P
 }
 
 describe("clientFrom", () => {
-  it("names the client after its folder and pins the toolkit", () => {
+  it("names the client after its folder and pins the toolkit and this Dipper release", () => {
     expect(clientFrom({ folder: target, ...ASKED })).toEqual({
       name: "beta-blankets",
       timezone: "America/Los_Angeles",
       admin: "dev@beta.com",
       offset: 7,
       toolkit: "2.1.1",
+      dipper: DIPPER,
       warehouse: "snowflake",
       adminRole: "developer",
     });
@@ -54,6 +58,22 @@ describe("clientFrom", () => {
   });
 });
 
+describe("pinProblem", () => {
+  it("passes a version with its annotated release tag, and refuses one without", () => {
+    expect(pinProblem("0.0.1", { kind: "tag", version: "0.0.1" })).toBeUndefined();
+    expect(pinProblem("0.0.1", undefined)).toMatch(/no release tag v0\.0\.1.*fetch --tags/su);
+    expect(pinProblem("0.0.1", { kind: "commit", version: "0.0.1" })).toMatch(
+      /v0\.0\.1 is not an annotated release tag/u,
+    );
+  });
+
+  it("refuses a tag whose VERSION is another version, as pnpm client:restart does", () => {
+    for (const version of ["0.0.2", "0.0.1 ", undefined]) {
+      expect(pinProblem("0.0.1", { kind: "tag", version })).toMatch(/VERSION at v0\.0\.1 is not/u);
+    }
+  });
+});
+
 describe("makeClientRepo", () => {
   it("writes what Pipelines and Dipper each read, and commits it once as the admin", async () => {
     await made();
@@ -61,6 +81,7 @@ describe("makeClientRepo", () => {
       expect.arrayContaining([
         "client.yaml",
         "toolkit.env",
+        "dipper.env",
         "Dockerfile.transformations",
         "transform",
         "dipper.config.yaml",
@@ -95,6 +116,8 @@ describe("makeClientRepo", () => {
       "email: dev@beta.com, role: developer, admin: true",
     );
     expect(await read(".env.example")).toContain("DIPPER_PORT_OFFSET=7\n");
+    // pnpm client:restart runs the Dipper release this pins.
+    expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_VERSION=${DIPPER}$`, "mu"));
   });
 
   it("starts with the coverage cube, so freshness shows once a load has run", async () => {

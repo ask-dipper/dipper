@@ -12,7 +12,9 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   `compose.yaml` (at the repo root) and builds the sandbox image, which code runs and the
   statistics commands start from.
 - `restart.sh` is `pnpm client:restart <client>`: it restarts a client's Pipelines stack, its
-  Dipper stack, and the web app with chat, in the background, unless a load is running.
+  Dipper stack, and the web app with chat, in the background, unless a load is running. Dipper
+  runs from a checkout of the release tag the client's `dipper.env` pins, in
+  `~/.dipper/releases/<version>` ([docs/release-policy.md](../docs/release-policy.md)).
 - `web.sh` is `pnpm web [--chat] [client]` and `pnpm web:chat [client]`: it resolves a client
   folder or name in `../clients`, builds the MCP view, and starts the dev web server through
   `client.sh`.

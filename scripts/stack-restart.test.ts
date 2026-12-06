@@ -1,13 +1,24 @@
 // What `pnpm client:restart` runs, on a made-up client in a temporary folder. Stand-in pnpm,
-// docker, curl, lsof, and Pipelines commands log what would run, so nothing starts.
+// docker, curl, lsof, and Pipelines commands log what would run, so nothing starts. The script runs
+// from a temporary copy of this repo, tagged v1.2.0 with a later commit on top, so the release
+// checkout it makes under ~/.dipper/releases stays out of this repo.
 import { execFileSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const RESTART = join(ROOT, "stack/restart.sh");
 const RUNNING = '{"data":{"runsOrError":{"results":[{"runId":"r1","jobName":"shopify_orders"}]}}}';
 const IDLE = '{"data":{"runsOrError":{"results":[]}}}';
 
@@ -15,6 +26,31 @@ let home: string;
 let client: string;
 let bin: string;
 let pipelines: string;
+let dipper: string;
+let tagged: string;
+
+const AS_TEST = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+
+function gitIn(dir: string, args: readonly string[]): string {
+  return execFileSync("git", ["-C", dir, ...AS_TEST, ...args], { encoding: "utf8" }).trim();
+}
+
+/** A copy of the scripts `pnpm client:restart` runs, as a repo with release v1.2.0 and a later commit. */
+async function dipperRepo(): Promise<void> {
+  await mkdir(join(dipper, "stack"), { recursive: true });
+  for (const file of ["restart.sh", "client.sh", "env.sh"]) {
+    await copyFile(join(ROOT, "stack", file), join(dipper, "stack", file));
+  }
+  await writeFile(join(dipper, "VERSION"), "1.2.0\n");
+  execFileSync("git", ["init", "--quiet", dipper]);
+  gitIn(dipper, ["add", "."]);
+  gitIn(dipper, ["commit", "-qm", "Release 1.2.0"]);
+  gitIn(dipper, ["tag", "--annotate", "v1.2.0", "--message", "Dipper 1.2.0"]);
+  tagged = gitIn(dipper, ["rev-parse", "HEAD"]);
+  await writeFile(join(dipper, "unreleased.txt"), "newer than 1.2.0\n");
+  gitIn(dipper, ["add", "."]);
+  gitIn(dipper, ["commit", "-qm", "Unreleased work"]);
+}
 
 async function stub(path: string, body: string): Promise<void> {
   await writeFile(path, `#!/usr/bin/env bash\n${body}\n`);
@@ -26,6 +62,8 @@ beforeEach(async () => {
   client = join(home, "Beta Dipper");
   bin = join(home, "bin");
   pipelines = join(home, "pipelines");
+  dipper = join(home, "dipper");
+  await dipperRepo();
   await mkdir(join(client, "model"), { recursive: true });
   await writeFile(join(client, "cube.js"), "module.exports = {};\n");
   await writeFile(join(client, ".gitignore"), ".env\n");
@@ -42,6 +80,7 @@ beforeEach(async () => {
     'echo "platform $* CLIENT_DIR=$CLIENT_DIR ANALYTICS_PROJECT=$ANALYTICS_PROJECT ANALYTICS_ENV_FILE=$ANALYTICS_ENV_FILE" >>"$HOME/ran.log"',
   );
   await writeFile(join(client, "toolkit.env"), "TOOLKIT_VERSION=1.0.0\n");
+  await writeFile(join(client, "dipper.env"), "# The pin.\nDIPPER_VERSION=1.2.0\n");
   await writeFile(join(client, "client.yaml"), "warehouse: ducklake\n");
   await writeFile(join(pipelines, "contract.json"), "release contract");
   await writeFile(join(pipelines, "scripts/run_context.py"), "");
@@ -76,7 +115,7 @@ beforeEach(async () => {
   );
   await stub(
     join(bin, "pnpm"),
-    'echo "pnpm $* DIPPER_CLIENT_DIR=$DIPPER_CLIENT_DIR $(cat "$DIPPER_PIPELINES_CONTRACT")" >>"$HOME/ran.log"; if [[ $1 == web:chat ]]; then echo $$ >"$HOME/listener"; sleep 4; fi',
+    'echo "pnpm $* in $PWD DIPPER_CLIENT_DIR=$DIPPER_CLIENT_DIR $(cat "$DIPPER_PIPELINES_CONTRACT") $DIPPER_ENV_FILE $DIPPER_SANDBOX_IMAGE" >>"$HOME/ran.log"; if [[ $1 == web:chat ]]; then echo $$ >"$HOME/listener"; sleep 4; fi',
   );
   await stub(join(bin, "lsof"), '[[ -s $HOME/listener ]] && cat "$HOME/listener"');
   // Dagster's answer is the file runs.json; any other address answers as if the web app is up.
@@ -87,16 +126,16 @@ beforeEach(async () => {
   await writeFile(join(home, "runs.json"), IDLE);
 });
 
-function restart(args: readonly string[]): string {
-  return execFileSync(RESTART, args, {
+function restart(args: readonly string[], env: Readonly<Record<string, string>> = {}): string {
+  return execFileSync(join(dipper, "stack/restart.sh"), args, {
     cwd: home,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     env: {
       PATH: `${bin}:/usr/bin:/bin`,
       HOME: home,
-      DIPPER_ENV_FILE: join(home, "repo.env"),
       DIPPER_PIPELINES_DIR: pipelines,
+      ...env,
     },
   });
 }
@@ -119,24 +158,79 @@ const ranLog = async () => {
 };
 
 describe("pnpm client:restart", () => {
-  it("restarts the client's Pipelines, then its Dipper stack, then the web app", async () => {
+  it("restarts the client's Pipelines, then its pinned Dipper release, then the web app", async () => {
     const out = restart([client]);
     await vi.waitFor(async () => {
-      expect(await ranLog()).toHaveLength(4);
+      expect(await ranLog()).toHaveLength(5);
     });
     const env = join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env");
+    const release = join(home, ".dipper/releases/1.2.0");
+    // The release runs with this checkout's .env, and a sandbox image of its own.
+    const settings = `release contract ${join(dipper, ".env")} dipper-sandbox:1.2.0`;
     const ran = await ranLog();
     expect(ran).toEqual([
+      `pnpm install --frozen-lockfile in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
       expect.stringContaining("build transformations-check"),
       expect.stringMatching(
         new RegExp(`--env-file ${env} .*release.yaml .*up --no-build .*analytics-ingestion:1.0.0 `),
       ),
-      `pnpm stack DIPPER_CLIENT_DIR=${client} release contract`,
-      `pnpm web:chat --fixed-port DIPPER_CLIENT_DIR=${client} release contract`,
+      `pnpm stack in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
+      `pnpm web:chat --fixed-port in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
     ]);
-    expect(ran[1]).toContain(`CLIENT_DIR=${client} CLIENT_REPO_HOST_DIR=${client}`);
+    expect(ran[2]).toContain(`CLIENT_DIR=${client} CLIENT_REPO_HOST_DIR=${client}`);
+    // The release is the tagged commit, not what the checkout has now.
+    expect(gitIn(release, ["rev-parse", "HEAD"])).toBe(tagged);
+    expect(existsSync(join(release, "unreleased.txt"))).toBe(false);
+    expect(out).toContain("Dipper 1.2.0");
     expect(out).toContain("http://127.0.0.1:5173");
     expect(out).toContain(join(home, ".dipper/clients/Beta Dipper/web.log"));
+  });
+
+  it("reads a relative DIPPER_ENV_FILE from where it was run, not from the release", async () => {
+    restart([client], { DIPPER_ENV_FILE: "repo.env" });
+    await vi.waitFor(async () => {
+      expect(await ranLog()).toHaveLength(5);
+    });
+    expect(await ranLog()).toContainEqual(
+      expect.stringMatching(new RegExp(`^pnpm stack .* ${join(home, "repo.env")} `)),
+    );
+  });
+
+  it.each([
+    ["no pin", undefined, /DIPPER_VERSION=MAJOR\.MINOR\.PATCH in .*dipper\.env/],
+    ["a pin that isn't a version", "DIPPER_VERSION=main\n", /DIPPER_VERSION=MAJOR\.MINOR\.PATCH/],
+    ["a version with no release tag", "DIPPER_VERSION=1.3.0\n", /no release tag v1\.3\.0.*fetch/s],
+  ])("refuses a client with %s, before anything stops", async (_, pin, problem) => {
+    await rm(join(client, "dipper.env"));
+    if (pin !== undefined) {
+      await writeFile(join(client, "dipper.env"), pin);
+    }
+    expect(failure([client])).toMatch(problem);
+    expect(await ranLog()).toEqual([]);
+  });
+
+  it("refuses a tag that isn't a release of its version", async () => {
+    gitIn(dipper, ["tag", "v1.3.0"]);
+    await writeFile(join(client, "dipper.env"), "DIPPER_VERSION=1.3.0\n");
+    expect(failure([client])).toMatch(/v1\.3\.0 is not an annotated release tag/);
+    gitIn(dipper, ["tag", "--annotate", "v1.4.0", "--message", "Mistagged"]);
+    await writeFile(join(client, "dipper.env"), "DIPPER_VERSION=1.4.0\n");
+    expect(failure([client])).toMatch(/VERSION at v1\.4\.0 is not 1\.4\.0/);
+    expect(await ranLog()).toEqual([]);
+  });
+
+  it("refuses a release checkout that has moved or been edited", async () => {
+    const release = join(home, ".dipper/releases/1.2.0");
+    gitIn(dipper, ["worktree", "add", "--quiet", "--detach", release, "HEAD"]);
+    expect(failure([client])).toMatch(/not a clean checkout of v1\.2\.0/);
+    gitIn(release, ["checkout", "--quiet", "--detach", "v1.2.0"]);
+    await writeFile(join(release, "VERSION"), "edited\n");
+    expect(failure([client])).toMatch(/not a clean checkout of v1\.2\.0/);
+    gitIn(release, ["checkout", "--quiet", "--", "VERSION"]);
+    // Dipper reads some folders whole, such as docs/guide, so a new file there changes it too.
+    await writeFile(join(release, "page.md"), "Not in the release.\n");
+    expect(failure([client])).toMatch(/not a clean checkout of v1\.2\.0/);
+    expect(await ranLog()).toEqual([]);
   });
 
   it("refuses while a load is queued or running, since a restart stops it", async () => {
@@ -148,7 +242,10 @@ describe("pnpm client:restart", () => {
   it("checks again when a load enters the queue during the build", async () => {
     await writeFile(join(home, "after-build.json"), RUNNING);
     expect(failure([client])).toMatch(/shopify_orders/);
-    expect(await ranLog()).toEqual([expect.stringContaining("build transformations-check")]);
+    expect(await ranLog()).toEqual([
+      expect.stringContaining("pnpm install"),
+      expect.stringContaining("build transformations-check"),
+    ]);
   });
 
   it("refuses an unknown queue state", async () => {

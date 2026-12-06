@@ -1,0 +1,24 @@
+# Changelog
+
+Each Dipper version is one commit, tagged `v<version>` by `pnpm release`
+([docs/release-policy.md](docs/release-policy.md)). Each client pins a version in its
+`dipper.env`, and `pnpm client:restart` runs that tag. The release command refuses a version
+without a section here. Each section lists the changes a person would notice, starting breaking
+ones with "Breaking:", and the steps a client upgrade needs.
+
+## Unreleased
+
+## 0.0.1
+
+- The first release: commands, the web app with chat, the `dipper` CLI, and MCP, on a client
+  repo of `access.yaml`, `dipper.config.yaml`, a Cube model, and dbt over Pipelines' staging.
+  Each client now pins its Dipper release in `dipper.env`, and `pnpm client:restart` runs that
+  release from a checkout of its tag in `~/.dipper/releases/<version>` instead of the working
+  tree. `pnpm client:new` writes the pin. Upgrade step: add `DIPPER_VERSION=0.0.1` to a new
+  `dipper.env` in each existing client's repo and commit it, after this release is tagged.
+- The agent always asks before `event.publish` and `skill.publish`, which can change who sees
+  them, and a routine is never granted a call that changes who sees something (#2).
+- In a turn Dipper started, such as a routine, a write is judged on the person's own
+  instruction, not on an older typed message (#3).
+- Internal only, with no change a person would notice: lists in a sentence come from one helper,
+  also in the web app (#5), and one test says whether a history load hasn't ended (#6).
