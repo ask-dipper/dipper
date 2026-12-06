@@ -93,6 +93,23 @@ async function addReader(): Promise<void> {
   await git(repoDir, ["-c", "user.name=S", "-c", "user.email=s@acme.com", "commit", "-qm", "Add"]);
 }
 
+/** Adds a snapshot whose YAML, in the folder, watches fct_refunds, and commits it. */
+async function addSnapshot(folder = "snapshots", relation = 'ref( "fct_refunds" )'): Promise<void> {
+  const file = `transform/${folder}/refund_history.yml`;
+  await mkdir(join(repoDir, "transform", folder), { recursive: true });
+  await writeFile(
+    join(repoDir, file),
+    [
+      "snapshots:",
+      "  - name: refund_history",
+      `    relation: ${relation}`,
+      "    config: { unique_key: refund_id, strategy: check, check_cols: [refund_id] }",
+      "",
+    ].join("\n"),
+  );
+  await commitFile(repoDir, file, { author: OMAR, message: "Watch refunds" });
+}
+
 async function checkDraft(): Promise<string> {
   checks.start.mockResolvedValue(RUN);
   expect(await runCommand("draft.check", PUBLISH, as(OMAR))).toMatchObject({ ok: true });
@@ -404,6 +421,52 @@ describe("dbt.remove", () => {
     expect(drop).not.toHaveBeenCalled();
   });
 
+  it("refuses while a snapshot's YAML watches it, naming the snapshot", async () => {
+    await addSnapshot();
+    const head = await git(repoDir, ["rev-parse", "HEAD"]);
+    await expect(runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR))).resolves.toEqual({
+      ok: false,
+      error: {
+        code: "conflict",
+        message:
+          "fct_refunds is read by the snapshots refund_history, so it can't be removed. Change those first.",
+      },
+    });
+    expect(await git(repoDir, ["rev-parse", "HEAD"])).toBe(head);
+    expect(drop).not.toHaveBeenCalled();
+  });
+
+  it("refuses while a snapshot's YAML in the model folders watches it", async () => {
+    await addSnapshot("models");
+    const refused = await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR));
+    expect(refused.ok ? "" : refused.error.message).toContain("the snapshots refund_history");
+    expect(drop).not.toHaveBeenCalled();
+  });
+
+  it("refuses while a snapshot reads it with a spaced or versioned ref, naming the SQL snapshot's block", async () => {
+    await addSnapshot("models", "ref ('fct_refunds', version=1)");
+    const file = "transform/snapshots/history.sql";
+    await mkdir(join(repoDir, "transform", "snapshots"), { recursive: true });
+    await writeFile(
+      join(repoDir, file),
+      [
+        "{% snapshot orders_history %}",
+        "select * from {{ ref('fct_orders') }}",
+        "{% endsnapshot %}",
+        "{%- snapshot refund_rows -%}",
+        "select * from {{ ref ( 'fct_refunds', ) }}",
+        "{%- endsnapshot -%}",
+        "",
+      ].join("\n"),
+    );
+    await commitFile(repoDir, file, { author: OMAR, message: "Watch in SQL" });
+    const refused = await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR));
+    expect(refused.ok ? "" : refused.error.message).toContain(
+      "the snapshots refund_history, refund_rows,",
+    );
+    expect(drop).not.toHaveBeenCalled();
+  });
+
   it("removes the SQL file and only the model's own YAML entry, then drops its table", async () => {
     await writeFile(
       join(repoDir, "transform", "models", "fct_events.sql"),
@@ -529,6 +592,28 @@ describe("dbt.remove", () => {
     const restored = await cleanup();
     expect(restored.ok ? undefined : restored.error.code).toBe("conflict");
     expect(restored.ok ? "" : restored.error.message).toContain("still has");
+    expect(drop).not.toHaveBeenCalled();
+  });
+
+  it("does not clean up or list a removed model while a snapshot's YAML watches it", async () => {
+    await writeFile(join(repoDir, SQL), "select 1 as refund_id\n");
+    await commitFile(repoDir, SQL, { author: OMAR, message: "Add" });
+    expect((await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR))).ok).toBe(true);
+    drop.mockClear();
+    await addSnapshot();
+    await expect(runCommand("dbt.cleanup", { model: "fct_refunds" }, as(OMAR))).resolves.toEqual({
+      ok: false,
+      error: {
+        code: "conflict",
+        message:
+          "fct_refunds is read by the snapshots refund_history, so its table stays. Change those first.",
+      },
+    });
+    vi.mocked(existingDbtModels).mockResolvedValueOnce(["fct_refunds"]);
+    await expect(runCommand("dbt.cleanup.list", {}, as(OMAR))).resolves.toEqual({
+      ok: true,
+      result: [],
+    });
     expect(drop).not.toHaveBeenCalled();
   });
 

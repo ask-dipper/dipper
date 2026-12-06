@@ -10,7 +10,7 @@ import { Value } from "typebox/value";
 import { parse, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { snapshotFiles } from "../marts/dbt.ts";
+import { projectFiles, seedFiles, snapshotFiles } from "../marts/dbt.ts";
 import { entryNodeOf, withEntry } from "./files.ts";
 import { withoutEntry } from "./remove.ts";
 import { readsOf } from "../marts/feeds.ts";
@@ -71,11 +71,11 @@ interface ProjectSnapshot {
   readonly schema: string | undefined;
 }
 
-/** Every snapshot the project's YAML describes, and the SQL files of the older form, by path. */
-async function projectSnapshots(
+/** Every snapshot the YAML files describe. */
+async function yamlSnapshots(
   repoDir: string,
-): Promise<{ snapshots: ProjectSnapshot[]; folders: string[]; sql: string[] }> {
-  const { folders, files } = await snapshotFiles(repoDir);
+  files: readonly string[],
+): Promise<ProjectSnapshot[]> {
   const yaml = files.filter((file) => /\.ya?ml$/.test(file));
   const read = await Promise.all(
     yaml.map(async (file) => {
@@ -91,12 +91,67 @@ async function projectSnapshots(
       }));
     }),
   );
-  return { snapshots: read.flat(), folders, sql: files.filter((file) => file.endsWith(".sql")) };
+  return read.flat();
+}
+
+/** Every snapshot the project's YAML describes, and the SQL files of the older form, by path. */
+async function projectSnapshots(
+  repoDir: string,
+): Promise<{ snapshots: ProjectSnapshot[]; folders: string[]; sql: string[] }> {
+  const { folders, files } = await snapshotFiles(repoDir);
+  return {
+    snapshots: await yamlSnapshots(repoDir, files),
+    folders,
+    sql: files.filter((file) => file.endsWith(".sql")),
+  };
 }
 
 /** The name of every snapshot the project's YAML describes. */
 export async function snapshotNames(repoDir: string): Promise<string[]> {
   return (await projectSnapshots(repoDir)).snapshots.map(({ name }) => name);
+}
+
+/** Each snapshot block of an older form SQL file, by its declared name, or the file's name. */
+function snapshotBlocks(file: string, text: string): { name: string; text: string }[] {
+  const blocks = [
+    ...text.matchAll(/\{%-?\s*snapshot\s+(\w+)\s*-?%\}([\s\S]*?)\{%-?\s*endsnapshot\s*-?%\}/g),
+  ];
+  return blocks.length === 0
+    ? [{ name: basename(file, ".sql"), text }]
+    : blocks.map(([, name = "", body = ""]) => ({ name, text: body }));
+}
+
+/** Every snapshot the YAML under the model, seed, and snapshot folders describes, where dbt reads it. */
+async function everyYamlSnapshot(repoDir: string): Promise<ProjectSnapshot[]> {
+  const folders = await Promise.all([projectFiles(repoDir), seedFiles(repoDir)]);
+  const [inFolders, ...others] = await Promise.all([
+    projectSnapshots(repoDir).then(({ snapshots }) => snapshots),
+    ...folders.map(async ({ files }) => yamlSnapshots(repoDir, files)),
+  ]);
+  return [...inFolders, ...others.flat()];
+}
+
+/**
+ * The snapshots that read a table, by name: each whose YAML relation the test passes, wherever dbt
+ * reads snapshot YAML, and each snapshot block of the older form whose SQL it passes.
+ */
+export async function snapshotsReading(
+  repoDir: string,
+  reads: (text: string) => boolean,
+): Promise<string[]> {
+  const [snapshots, { sql }] = await Promise.all([
+    everyYamlSnapshot(repoDir),
+    projectSnapshots(repoDir),
+  ]);
+  const older = await Promise.all(
+    sql.map(async (file) =>
+      snapshotBlocks(file, await readFile(join(repoDir, file), "utf8"))
+        .filter((block) => reads(block.text))
+        .map(({ name }) => name),
+    ),
+  );
+  const named = snapshots.filter(({ relation }) => relation !== undefined && reads(relation));
+  return [...new Set([...named.map(({ name }) => name), ...older.flat()])].toSorted();
 }
 
 /** Two relations alike once spaces and the kind of quotes are set aside. */

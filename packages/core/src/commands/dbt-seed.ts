@@ -288,7 +288,7 @@ export const { kind: dbtSeedKind, remove: dbtSeedRemove } = removableKind({
   },
   removal: {
     name: "dbt.seed.remove",
-    description: `Removes one of the client's dbt seeds: its CSV and its YAML entry, or the YAML's whole file when it holds only that one, committed as the person. ${ONLY} Refused, naming them, while models read it with ref() or a cube is on it. Once it's committed, Dipper starts Pipelines' dbt_model_drop, which deletes the seed's table in the warehouse: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why, and the table stays until a drop of it runs.`,
+    description: `Removes one of the client's dbt seeds: its CSV and its YAML entry, or the YAML's whole file when it holds only that one, committed as the person. ${ONLY} Refused, naming them, while models read it with ref(), a snapshot watches it, or a cube is on it. Once it's committed, Dipper starts Pipelines' dbt_model_drop, which deletes the seed's table in the warehouse: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why, and the table stays until a drop of it runs.`,
     Name: SeedName,
     files: seedRemoval,
   },
