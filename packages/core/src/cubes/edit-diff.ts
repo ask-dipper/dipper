@@ -25,9 +25,10 @@ export interface Side {
   readonly raw: Fields;
 }
 
-/** One text of the file: every cube in it, and the file without the cube that is drafted. */
+/** One version of the file, its cubes and view names, and the part outside the drafted cube. */
 export interface FileSide {
   readonly cubes: readonly ModelCube[];
+  readonly views: readonly string[];
   readonly rest: unknown;
   /** The cube with this name, or nothing when the text holds none. */
   readonly pick: (name: string) => Side | undefined;
@@ -77,6 +78,7 @@ export function sideOf(file: string, text: string, name: string): FileSide {
   };
   return {
     cubes,
+    views: namesIn(listOf(checked.value["views"])).filter((view) => view !== ""),
     rest: { ...checked.value, cubes: raws.filter((each) => each["name"] !== name) },
     pick,
     drafted: () => {

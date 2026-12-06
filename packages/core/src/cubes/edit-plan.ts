@@ -238,16 +238,9 @@ async function listedElsewhere(
   }
 }
 
-/** Each metric's title the draft adds or changes that another listed metric has. */
-function titleWarnings(
-  {
-    next,
-    elsewhere,
-  }: { readonly next: readonly ModelCube[]; readonly elsewhere: readonly Titled[] },
-  before: ModelCube,
-  after: ModelCube,
-): string[] {
-  const inFiles = next.flatMap((cube) =>
+/** The listed metrics the model's cube files declare directly. */
+function listedInFiles(next: readonly ModelCube[]): Titled[] {
+  return next.flatMap((cube) =>
     (cube.public === false ? [] : (cube.measures ?? []))
       .filter(({ public: open, meta }) => open !== false && !Value.Check(Unlisted, meta))
       // Cube titles a metric with none by its name.
@@ -257,17 +250,26 @@ function titleWarnings(
         given: title,
       })),
   );
-  const listed = [...inFiles, ...elsewhere];
+}
+
+function sharedTitle({ name, title }: Titled, listed: readonly Titled[]): string[] {
+  const same = listed.find(
+    (other) => other.name !== name && phraseOf(other.title) === phraseOf(title),
+  );
+  return same === undefined
+    ? []
+    : [`${name} has the title "${title}", which ${same.name} has too.`];
+}
+
+/** Each metric's title the draft adds or changes that another listed metric has. */
+function titleWarnings(listed: readonly Titled[], before: ModelCube, after: ModelCube): string[] {
   return listed
     .filter(({ name }) => name.startsWith(`${after.name}.`))
-    .flatMap(({ name, title, given }) => {
-      const old = (before.measures ?? []).find((each) => `${after.name}.${each.name}` === name);
-      const same = listed.find(
-        (other) => other.name !== name && phraseOf(other.title) === phraseOf(title),
+    .flatMap((metric) => {
+      const old = (before.measures ?? []).find(
+        (each) => `${after.name}.${each.name}` === metric.name,
       );
-      return same !== undefined && (old === undefined || old.title !== given)
-        ? [`${name} has the title "${title}", which ${same.name} has too.`]
-        : [];
+      return old === undefined || old.title !== metric.given ? sharedTitle(metric, listed) : [];
     });
 }
 
@@ -409,9 +411,25 @@ async function titlesOf(
     return [];
   }
   const elsewhere = await models.elsewhere();
+  const inFiles = listedInFiles(models.next);
   return typeof elsewhere === "string"
-    ? [...titleWarnings({ next: models.next, elsewhere: [] }, before, after), elsewhere]
-    : titleWarnings({ next: models.next, elsewhere }, before, after);
+    ? [...titleWarnings(inFiles, before, after), elsewhere]
+    : titleWarnings([...inFiles, ...elsewhere], before, after);
+}
+
+/** A new view creates listed metric names even when its source measures didn't change. */
+async function titlesOfNewViews(models: Models, added: ReadonlySet<string>): Promise<string[]> {
+  if (added.size === 0) {
+    return [];
+  }
+  const elsewhere = await models.elsewhere();
+  if (typeof elsewhere === "string") {
+    return [elsewhere];
+  }
+  const listed = [...listedInFiles(models.next), ...elsewhere];
+  return elsewhere
+    .filter(({ name }) => added.has(name.split(".")[0] ?? ""))
+    .flatMap((metric) => sharedTitle(metric, listed));
 }
 
 interface Models {
@@ -485,6 +503,7 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
     ...beside.map(async (pair) => partOf(context, models, pair, true)),
   ]);
   const removed = published.cubes.filter((cube) => drafted.pick(cube.name) === undefined);
+  const addedViews = new Set(drafted.views.filter((view) => !published.views.includes(view)));
   return {
     name,
     file,
@@ -497,6 +516,7 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
     uses: parts.flatMap((part) => part.uses),
     warnings: [
       ...parts.flatMap((part) => part.warnings),
+      ...(await titlesOfNewViews(models, addedViews)),
       ...removed.flatMap((cube) => visibilityWarning(cube.name, removedPublicMembers(cube))),
       ...(isDeepStrictEqual(published.rest, drafted.rest)
         ? []
