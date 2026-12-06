@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.0.3
+
 - A client can pin Pipelines' nightly build with `TOOLKIT_VERSION=nightly` in its `toolkit.env`.
   `pnpm client:restart` runs it when the machine's nightly images match Pipelines' `nightly` tag,
   and `toolkit.get` reports the newest release and the changes nightly has beyond it. Upgrade step:
