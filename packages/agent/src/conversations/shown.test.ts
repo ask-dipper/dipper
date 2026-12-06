@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { calledOf } from "./called.ts";
+import { calledOf } from "../chat/called.ts";
 import { shownOf } from "./shown.ts";
 
 const labeled = (source: string, body: unknown, name = ""): string[] => [

@@ -6,7 +6,8 @@
 // was never written, and a run the Harness resumed was never queued
 // (concept/models-and-usage.md#the-usage-ledger).
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { UsageDoc, type Conversation, type Harness } from "@earendil-works/pi-durable";
+import type { Conversation, Harness } from "@earendil-works/pi-durable";
+import { readUsage } from "./conversation.ts";
 import { recordRun, type Spending } from "./spending.ts";
 import { clearMark, markOf } from "./unrecorded.ts";
 
@@ -34,7 +35,7 @@ export function runRecorder(
     const id = String(conversation.id);
     // Read before recording, so a message that comes meanwhile keeps its own mark.
     const mark = await markOf(harness(), id);
-    const usage = await harness().snapshot(UsageDoc, conversation.id, context);
+    const usage = await readUsage(harness(), conversation.id);
     const ended = { conversation: id, person, usage };
     await recordRun(spending, at === undefined ? ended : { ...ended, at });
     if (mark !== undefined) {

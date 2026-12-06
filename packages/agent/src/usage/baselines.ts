@@ -3,12 +3,10 @@
 // would otherwise book its whole life again. Its use is read once, just before its first run here,
 // and the ledger's rows are read on top of it (spending.ts). A run the last process left
 // unrecorded, or one the Harness resumed, is in that reading, so is not booked.
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { UsageDoc, type ConversationId, type Harness } from "@earendil-works/pi-durable";
+import type { ConversationId, Harness } from "@earendil-works/pi-durable";
 import type { UsageLedger } from "@dipper/core";
+import { readUsage } from "./conversation.ts";
 import type { ConversationUsage } from "./spending.ts";
-
-const context = BACKGROUND_CONTEXT;
 
 export interface Baselines {
   /** Reads the conversation's use so far, the first time it is called for one from before. */
@@ -62,7 +60,6 @@ export function baselinesFor(
   harness: Harness,
   before: ReadonlyMap<string, ConversationId>,
 ): Baselines {
-  const read = async (conversation: ConversationId) =>
-    harness.snapshot(UsageDoc, conversation, context);
+  const read = async (conversation: ConversationId) => readUsage(harness, conversation);
   return ledger?.lasts === false ? baselines(read, before) : NONE;
 }
