@@ -28,11 +28,12 @@ source, mart, or cube of its own, only the coverage cube and the calendar cube
 version's images on this machine. A new repo pins Pipelines' current `VERSION`, which may be
 older than Pipelines' main branch.
 
-Pin only a released version, `MAJOR.MINOR.PATCH`. Build its images in Pipelines with
-`./scripts/platform local release`. To run Pipelines code that is newer than its latest release,
-release it first: Pipelines' `engineering-standards.md` ("Containers and releases") gives the
-steps. Don't hand-build a test version for a client, because no changelog describes it. Try
-unreleased Pipelines code on Acme instead.
+Pin only a released version, `MAJOR.MINOR.PATCH`, from Pipelines'
+[GitHub releases](https://github.com/ask-dipper/pipelines/releases). Build its images in Pipelines
+from its tag with `./scripts/platform local release v<version>`. Pipelines releases each passing
+push to its `main` that has changelog entries, so newer Pipelines code becomes a release once it
+merges and passes. Don't hand-build a test version for a client, because no changelog describes
+it. Try unreleased Pipelines code on Acme instead.
 
 Set `TOOLKIT_VERSION` in `toolkit.env`, run `./check` in the client's repo, and commit the pin
 there. `./check` passes when it ends with "Client checks passed against toolkit <version>".
