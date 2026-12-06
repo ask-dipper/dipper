@@ -91,7 +91,9 @@ Move each client to the latest release at least once a month, so no client falls
 an upgrade never piles up many steps. To see what a client runs, open `/version` on its web app,
 which answers anyone with the release, or run `pnpm dipper --version` in its release checkout.
 
-To upgrade a client:
+Before changing both pins, follow the [client upgrade checklist](new-client.md#upgrade-an-existing-client).
+
+To upgrade Dipper for a client:
 
 1. Read the GitHub releases from the client's version up to the new one, or `CHANGELOG.md`, and
    do each upgrade step, most of all the "Breaking:" ones. A release marked "restart only" has
