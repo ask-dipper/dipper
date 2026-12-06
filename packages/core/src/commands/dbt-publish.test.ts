@@ -94,7 +94,7 @@ async function addReader(): Promise<void> {
 }
 
 /** Adds a snapshot whose YAML, in the folder, watches fct_refunds, and commits it. */
-async function addSnapshot(folder = "snapshots"): Promise<void> {
+async function addSnapshot(folder = "snapshots", relation = 'ref( "fct_refunds" )'): Promise<void> {
   const file = `transform/${folder}/refund_history.yml`;
   await mkdir(join(repoDir, "transform", folder), { recursive: true });
   await writeFile(
@@ -102,7 +102,7 @@ async function addSnapshot(folder = "snapshots"): Promise<void> {
     [
       "snapshots:",
       "  - name: refund_history",
-      '    relation: ref( "fct_refunds" )',
+      `    relation: ${relation}`,
       "    config: { unique_key: refund_id, strategy: check, check_cols: [refund_id] }",
       "",
     ].join("\n"),
@@ -440,6 +440,30 @@ describe("dbt.remove", () => {
     await addSnapshot("models");
     const refused = await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR));
     expect(refused.ok ? "" : refused.error.message).toContain("the snapshots refund_history");
+    expect(drop).not.toHaveBeenCalled();
+  });
+
+  it("refuses while a snapshot reads it with a spaced or versioned ref, naming the SQL snapshot's block", async () => {
+    await addSnapshot("models", "ref ('fct_refunds', version=1)");
+    const file = "transform/snapshots/history.sql";
+    await mkdir(join(repoDir, "transform", "snapshots"), { recursive: true });
+    await writeFile(
+      join(repoDir, file),
+      [
+        "{% snapshot orders_history %}",
+        "select * from {{ ref('fct_orders') }}",
+        "{% endsnapshot %}",
+        "{%- snapshot refund_rows -%}",
+        "select * from {{ ref ( 'fct_refunds' ) }}",
+        "{%- endsnapshot -%}",
+        "",
+      ].join("\n"),
+    );
+    await commitFile(repoDir, file, { author: OMAR, message: "Watch in SQL" });
+    const refused = await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR));
+    expect(refused.ok ? "" : refused.error.message).toContain(
+      "the snapshots refund_history, refund_rows,",
+    );
     expect(drop).not.toHaveBeenCalled();
   });
 

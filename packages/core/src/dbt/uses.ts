@@ -16,12 +16,16 @@ export interface Readers {
   readonly cubes: readonly string[];
 }
 
-/** Whether the SQL names the model with ref('model') or ref('package', 'model'). */
+/**
+ * Whether the SQL names the model with ref('model') or ref('package', 'model'), each also with
+ * keyword arguments such as version=1.
+ */
 function refers(sql: string, model: string): boolean {
   const name = `['"]${model}['"]`;
-  return new RegExp(String.raw`\bref\(\s*(?:['"][^'"]+['"]\s*,\s*)?${name}\s*\)`).test(
-    withoutComments(sql),
-  );
+  const keywords = String.raw`(?:\s*,\s*\w+\s*=[^)]*)?`;
+  return new RegExp(
+    String.raw`\bref\s*\(\s*(?:['"][^'"]+['"]\s*,\s*)?${name}${keywords}\s*\)`,
+  ).test(withoutComments(sql));
 }
 
 /** Every model, snapshot, and cube in the client repo that reads the model, by name. */
