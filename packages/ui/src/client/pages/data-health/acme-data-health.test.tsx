@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Suspense } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { sampleSession } from "../../../../stories/sample.ts";
@@ -16,7 +17,7 @@ function openDemo() {
   if (match === undefined) {
     throw new Error("No Data health route.");
   }
-  return render(<>{match.route.page(match.params)}</>);
+  return render(<Suspense fallback={null}>{match.route.page(match.params)}</Suspense>);
 }
 
 afterEach(() => {
