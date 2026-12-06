@@ -134,7 +134,7 @@ describe("routinePass", () => {
     const runner: RoutineRunner = {
       createConversation: async () => Promise.resolve("conv-1"),
       hasConversation: async () => Promise.resolve(true),
-      start: vi.fn<RoutineRunner["start"]>( async (selected) =>
+      start: vi.fn<RoutineRunner["start"]>(async (selected) =>
         Promise.resolve({
           status: "started",
           conversation: "conv-1",

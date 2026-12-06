@@ -60,7 +60,9 @@ export function startRoutines(
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const limit = new Promise<undefined>((resolve) => {
-        timer = setTimeout(() =>{  resolve(undefined); }, STOP_WAIT_MS);
+        timer = setTimeout(() => {
+          resolve(undefined);
+        }, STOP_WAIT_MS);
       });
       await Promise.race([stop(), limit]);
     } finally {
