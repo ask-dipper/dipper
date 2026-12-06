@@ -94,10 +94,19 @@ test("makes an alert from a preset, a daily schedule, and a name that follows th
   );
 });
 
-test("takes another measure, comparison, and a weekly schedule", async () => {
+test("uses the selected measure and comparison in the check", async () => {
   const { createAlert } = draw();
   pickChoice(screen.getByRole("combobox", { name: "Measure" }), "Orders");
   pickChoice(screen.getByRole("combobox", { name: "Comparison" }), "falls below");
+  type("Threshold", "10");
+  fireEvent.click(screen.getByRole("button", { name: "Make alert" }));
+  await screen.findByRole("status");
+  expect(createAlert.mock.calls[0]?.[0].name).toBe("Orders falls below 10");
+  expect(createAlert.mock.calls[0]?.[0].sql).toContain("coalesce(orders_count < 10, false)");
+});
+
+test("uses the selected weekday and time for a weekly schedule", async () => {
+  const { createAlert } = draw();
   type("Threshold", "10");
   pickChoice(screen.getByRole("combobox", { name: "How often" }), "Every week");
   pickChoice(screen.getByRole("combobox", { name: "Day of the week" }), "Friday");
@@ -107,11 +116,7 @@ test("takes another measure, comparison, and a weekly schedule", async () => {
   ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Make alert" }));
   await screen.findByRole("status");
-  expect(createAlert.mock.calls[0]?.[0]).toMatchObject({
-    name: "Orders falls below 10",
-    schedule: "0 15 * * 5",
-  });
-  expect(createAlert.mock.calls[0]?.[0].sql).toContain("coalesce(orders_count < 10, false)");
+  expect(createAlert.mock.calls[0]?.[0].schedule).toBe("0 15 * * 5");
 });
 
 test("previews the check on current data, and clears the preview when the condition changes", async () => {
