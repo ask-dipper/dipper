@@ -1,7 +1,5 @@
-# Runs the full gate (`pnpm check`) as two parallel jobs: `checks` for everything but the unit tests,
-# and `test` for the unit tests. Both run on GitHub's standard Ubuntu runner, which is free for a
-# public repository. Each job pays for its own setup, so the tests run on one machine: three shards
-# and a job to merge their coverage finished sooner and used about a third more machine time.
+# Checks and unit tests run in parallel. Selected tests use one runner. Full suites use three,
+# then a fourth merges their reports and enforces coverage before a release can proceed.
 name: check
 
 # Runs on a push to main. A pushed branch starts nothing: work merges to main locally (AGENTS.md),
@@ -45,6 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
+      scope: ${{ steps.scope.outputs.scope }}
       sha: ${{ steps.passed.outputs.sha }}
       release: ${{ steps.pending.outputs.release }}
       publish: ${{ steps.pending.outputs.publish }}
@@ -87,6 +86,25 @@ jobs:
             core.info(sha === "" ? "No push to main has passed yet." : `The last push that passed is ${sha}.`);
             core.setOutput("sha", sha);
 
+      - id: scope
+        name: Choose the unit test runners
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE: ${{ steps.pending.outputs.release }}
+          PASSED: ${{ steps.passed.outputs.sha }}
+        run: |
+          scope=full
+          if [ "$EVENT" = schedule ] && [ -z "$(git log -1 --since='25 hours ago' --format=%H)" ]; then
+            scope=skip
+          elif [ "$EVENT" = push ] && [ "$RELEASE" != true ] && [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
+            git update-ref refs/dipper/pushed-from "$PASSED"
+            scope=$(node --input-type=module -e '
+              import { changedSinceBase } from "./scripts/checks/py-test.ts";
+              import { needsEveryTest } from "./scripts/checks/unit-test.ts";
+              console.log(needsEveryTest(changedSinceBase()) ? "full" : "related");')
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+
   checks:
     # The nightly run is for the unit tests alone: these checks ran on the push.
     if: github.event_name != 'schedule'
@@ -128,7 +146,7 @@ jobs:
         env:
           RELEASE: ${{ needs.last-pass.outputs.release }}
         run: |
-          pattern=$(node -e 'const skip = new Set(["check:test", ...(process.env.RELEASE === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log(`/^check:(${s.join("|")})$/`)')
+          pattern=$(node -e 'const skip = new Set(["check:test", ...(process.env.RELEASE === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log("/^check:(" + s.join("|") + ")$/")')
           pnpm run --no-bail "$pattern"
       - name: Run every Python test before a release
         if: needs.last-pass.outputs.release == 'true'
@@ -136,39 +154,66 @@ jobs:
 
   test:
     needs: last-pass
+    if: needs.last-pass.outputs.scope != 'skip'
+    strategy:
+      matrix:
+        shard: ${{ fromJSON(needs.last-pass.outputs.scope == 'full' && '[1,2,3]' || '[1]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-node-pnpm
-      # Records the commit a push is compared with. Without one, every unit test runs.
-      - env:
-          PASSED: ${{ needs.last-pass.outputs.sha }}
-        run: |
-          git update-ref -d refs/dipper/pushed-from
-          if [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
-            git update-ref refs/dipper/pushed-from "$PASSED"
-          fi
-      - name: Run the unit tests
+      - name: Run the affected unit tests
+        if: needs.last-pass.outputs.scope == 'related'
         env:
           CI: "1"
-          EVENT: ${{ github.event_name }}
-          # A run started by hand runs every test, as a release does.
-          ALL: ${{ needs.last-pass.outputs.release == 'true' || github.event_name == 'workflow_dispatch' }}
+          PASSED: ${{ needs.last-pass.outputs.sha }}
         run: |
-          if [ "$EVENT" = schedule ] && [ -z "$(git log -1 --since='25 hours ago' --format=%H)" ]; then
-            echo 'main has not changed since the last nightly run.'
-            exit 0
-          fi
-          if [ "$ALL" = true ]; then
-            pnpm exec node scripts/checks/unit-test.ts --ci --all
-          else
-            pnpm exec node scripts/checks/unit-test.ts --ci
-          fi
+          git fetch --quiet --depth=1 origin "$PASSED"
+          git update-ref refs/dipper/pushed-from "$PASSED"
+          pnpm exec node scripts/checks/unit-test.ts --ci
+      - name: Run unit test shard ${{ matrix.shard }}/3
+        if: needs.last-pass.outputs.scope == 'full'
+        env:
+          CI: "1"
+          SHARD: ${{ matrix.shard }}
+        run: |
+          pnpm exec vitest run --project unit --project unit-dom --project unit-own-worker \
+            --mode shard --shard="$SHARD/3" --maxWorkers=100% --coverage \
+            --reporter=default --reporter=blob --outputFile.blob="reports/blob-$SHARD.json"
+      - uses: actions/upload-artifact@v7
+        if: needs.last-pass.outputs.scope == 'full'
+        with:
+          name: vitest-blob-${{ matrix.shard }}
+          path: reports/blob-${{ matrix.shard }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  coverage:
+    needs: [last-pass, test]
+    if: needs.last-pass.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-node-pnpm
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: vitest-blob-*
+          path: reports
+          merge-multiple: true
+      - name: Enforce coverage across all three reports
+        run: |
+          for shard in 1 2 3; do test -s "reports/blob-$shard.json"; done
+          pnpm exec vitest run --merge-reports=reports --coverage
 
   release:
-    needs: [last-pass, checks, test]
-    if: needs.last-pass.outputs.release == 'true' || needs.last-pass.outputs.publish == 'true'
+    needs: [last-pass, checks, test, coverage]
+    if: >-
+      !cancelled() && needs.checks.result == 'success' && needs.test.result == 'success' &&
+      (needs.coverage.result == 'success' || (needs.last-pass.outputs.scope == 'related' && needs.coverage.result == 'skipped')) &&
+      (needs.last-pass.outputs.release == 'true' || needs.last-pass.outputs.publish == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
