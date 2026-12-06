@@ -117,6 +117,47 @@ describe("the chat's view", () => {
     expect(view.live).toEqual([{ kind: "text", text: "So far" }]);
   });
 
+  it("drops the live prefix through a saved tool result and keeps newer activity", () => {
+    const history: HistoryItem[] = [
+      { type: "agent", text: "Let me check." },
+      { type: "tool", callId: "first", tool: "query.run" },
+      { type: "tool_result", callId: "first", ok: true },
+    ];
+    const view = play([
+      event({ type: "text", delta: "Let me check." }),
+      event({ type: "tool_start", callId: "first", tool: "query.run" }),
+      event({ type: "tool_end", callId: "first", tool: "query.run", ok: true }),
+      event({ type: "text", delta: "Checking another source." }),
+      event({ type: "tool_start", callId: "second", tool: "query.run" }),
+      { type: "loaded", conversation: "c1", detail: { history, questions: [] } },
+      event({ type: "tool_end", callId: "second", tool: "query.run", ok: true }),
+    ]);
+    expect(view.live).toEqual([
+      { kind: "text", text: "Checking another source." },
+      { kind: "tool", callId: "second", tool: "query.run", state: "ok" },
+    ]);
+  });
+
+  it("keeps a tool which is still running when another tool's result is saved", () => {
+    const history: HistoryItem[] = [
+      { type: "tool", callId: "first", tool: "query.run" },
+      { type: "tool", callId: "second", tool: "query.run" },
+      { type: "tool_result", callId: "second", ok: true },
+    ];
+    const view = play([
+      event({ type: "tool_start", callId: "first", tool: "query.run" }),
+      event({ type: "tool_start", callId: "second", tool: "query.run" }),
+      { type: "loaded", conversation: "c1", detail: { history, questions: [] } },
+      event({ type: "tool_end", callId: "first", tool: "query.run", ok: true }),
+    ]);
+    expect(view.live).toContainEqual({
+      kind: "tool",
+      callId: "first",
+      tool: "query.run",
+      state: "ok",
+    });
+  });
+
   it("drops a history and a failure that arrive for a conversation no longer shown", () => {
     const history = [{ type: "person" as const, text: "Revenue?" }];
     const view = play([
