@@ -7,7 +7,7 @@ import { withCubeDraft } from "../model/cube-draft.ts";
 import { readModel } from "../model/model.ts";
 import { usesOfCube } from "../model-uses.ts";
 import { EVERYONE } from "../model/policy.ts";
-import { changeRepoFile } from "../change-repo.ts";
+import { writeChecked } from "../model/publish.ts";
 import { editableView, type ViewPlan } from "./view-plan.ts";
 
 async function visibleIn(
@@ -100,29 +100,26 @@ export async function removeView(
   context: Context,
   name: string,
 ): Promise<{ name: string; file: string }> {
-  const { file, text } = await removalOf(context, name);
-  const groups = await modelGroups(context.repoDir);
-  await withCubeDraft(context, { file, text: "views: []\n" }, async (cube) => {
-    const meta = await loadMeta(cube, groups, context.signal);
-    if (meta.cubes.some((each) => each.name === name)) {
-      throw new CommandError(
-        "conflict",
-        `Cube still shows the view ${name} with its file removed. Nothing was removed.`,
-      );
-    }
-  });
-  return changeRepoFile(context, file, async () => {
-    const again = await removalOf(context, name);
-    if (again.text !== text) {
-      throw new CommandError(
-        "conflict",
-        `The view ${name} changed while Cube was checking it. Try again.`,
-      );
-    }
-    return {
-      text: undefined,
-      message: `Remove Cube view "${again.view.title ?? name}"`,
+  return writeChecked(context, {
+    done: "removed",
+    plan: async () => {
+      const own = await removalOf(context, name);
+      return { ...own, checkedInputs: own.text, text: undefined, draftText: "views: []\n" };
+    },
+    check: () => async (cube) => {
+      const groups = await modelGroups(context.repoDir);
+      const meta = await loadMeta(cube, groups, context.signal);
+      if (meta.cubes.some((each) => each.name === name)) {
+        throw new CommandError(
+          "conflict",
+          `Cube still shows the view ${name} with its file removed. Nothing was removed.`,
+        );
+      }
+    },
+    conflict: () => `The view ${name} changed while Cube was checking it. Try again.`,
+    commit: ({ view, file }) => ({
+      message: `Remove Cube view "${view.title ?? name}"`,
       result: { name, file },
-    };
+    }),
   });
 }

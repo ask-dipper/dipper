@@ -70,13 +70,15 @@ async function waitUntilReady(
   url: string,
   TimeoutError: typeof errors.TimeoutError,
 ): Promise<void> {
-  await page.goto(url, { timeout: OPEN_TIMEOUT_MS }).catch((error: unknown) => {
-    throw new CommandError(
-      "upstream",
-      `Can't open ${new URL(url).origin}. Is Dipper's web server running?`,
-      { cause: error },
-    );
-  });
+  await page
+    .goto(url, { waitUntil: "commit", timeout: OPEN_TIMEOUT_MS })
+    .catch((error: unknown) => {
+      throw new CommandError(
+        "upstream",
+        `Can't open ${new URL(url).origin}. Is Dipper's web server running?`,
+        { cause: error },
+      );
+    });
   await page
     .waitForSelector("[data-ready]", { state: "attached", timeout: DRAW_TIMEOUT_MS })
     .catch((error: unknown) => {

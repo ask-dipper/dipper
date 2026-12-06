@@ -1,6 +1,7 @@
 // Makes a change to the Cube model the one safe way (concept/metrics.md#adding-a-metric): Cube runs
 // the changed file first, from a draft the live model never holds, then the file is written and
 // committed as the person. Every kind of model edit goes through here.
+import { isDeepStrictEqual } from "node:util";
 import type { Context } from "../command.ts";
 import { loadQuery, type CubeConnection } from "../cube/client.ts";
 import { modelGroups } from "../cube/request.ts";
@@ -10,7 +11,7 @@ import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts
 import { CommandError } from "../errors.ts";
 import { changeRepoFile, type Edited } from "../change-repo.ts";
 import { refuseBrokenViews } from "./view-check.ts";
-import { withCubeDraft } from "./cube-draft.ts";
+import { withCubeDrafts, type DraftFile } from "./cube-draft.ts";
 
 /** What Cube is asked to run before a change to the model is written. */
 interface Checking {
@@ -21,10 +22,14 @@ interface Checking {
   readonly done: "published" | "removed" | "changed" | "renamed";
 }
 
-/** A change to the model as planned: one file, and its whole text once changed. */
+/** The file to write or remove, plus any files the change needs to check and commit with it. */
 interface FileChange {
   readonly file: string;
-  readonly text: string;
+  readonly text: string | undefined;
+  /** The draft's placeholder for a removed file, so Cube does not read the live copy. */
+  readonly draftText?: string;
+  readonly beside?: readonly DraftFile[];
+  readonly also?: readonly DraftFile[];
   /** Other inputs that must still match when Cube checked the file. */
   readonly checkedInputs?: string;
 }
@@ -37,8 +42,11 @@ export interface Checked<P extends FileChange, T> {
   readonly plan: () => Promise<P>;
   /** A check of the plan that runs before Cube's, and throws to refuse the change. */
   readonly first?: (planned: P) => Promise<void>;
-  /** What Cube runs from the draft. Undefined when the change leaves it nothing to run. */
-  readonly check: (planned: P) => Omit<Checking, "done"> | undefined;
+  /** What Cube verifies in the draft. Undefined when the change leaves it nothing to check. */
+  readonly check: (
+    planned: P,
+  ) => Omit<Checking, "done"> | ((cube: CubeConnection) => Promise<void>) | undefined;
+  readonly conflict?: (planned: P) => string;
   /** The commit's message and what the caller gets back, from the plan that is written. */
   readonly commit: (planned: P) => Omit<Edited<T>, "text"> | Promise<Omit<Edited<T>, "text">>;
 }
@@ -100,26 +108,56 @@ export async function writeChecked<P extends FileChange, T>(
 /** Validates the plan and returns the file edit to run under the repo lock. */
 async function checkedFile<P extends FileChange, T>(
   context: Context,
-  { done, plan, first, check, commit }: Checked<P, T>,
+  { done, plan, first, check, conflict, commit }: Checked<P, T>,
 ) {
   const planned = await plan();
-  await refuseBrokenViews(context.repoDir, new Map([[planned.file, planned.text]]));
+  await refuseBrokenViews(
+    context.repoDir,
+    new Map([
+      [planned.file, planned.text],
+      ...(planned.also ?? []).map(({ file, text }) => [file, text] as const),
+    ]),
+  );
   await first?.(planned);
   const checking = check(planned);
   if (checking !== undefined) {
-    await withCubeDraft(context, planned, async (cube) =>
-      runInCube(context, cube, { ...checking, done }),
+    const text = planned.text ?? planned.draftText;
+    if (text === undefined) {
+      throw new Error("A removed model file needs a placeholder for Cube to check.");
+    }
+    const otherModelFiles = (planned.also ?? []).filter(({ file }) => file.startsWith("model/"));
+    await withCubeDrafts(
+      context,
+      [{ file: planned.file, text }, ...(planned.beside ?? []), ...otherModelFiles],
+      async (cube) => {
+        if (typeof checking === "function") {
+          await checking(cube);
+        } else {
+          await runInCube(context, cube, { ...checking, done });
+        }
+      },
     );
   }
   const edit = async (): Promise<Edited<T>> => {
     const again = await plan();
-    if (again.text !== planned.text || again.checkedInputs !== planned.checkedInputs) {
+    if (
+      again.file !== planned.file ||
+      again.text !== planned.text ||
+      again.checkedInputs !== planned.checkedInputs ||
+      !isDeepStrictEqual(again.beside, planned.beside) ||
+      !isDeepStrictEqual(again.also, planned.also)
+    ) {
       throw new CommandError(
         "conflict",
-        `The model changed while Cube was checking it, so nothing was ${done}. Try again.`,
+        conflict?.(planned) ??
+          `The model changed while Cube was checking it, so nothing was ${done}. Try again.`,
       );
     }
-    return { text: again.text, ...(await commit(again)) };
+    return {
+      text: again.text,
+      ...(again.also === undefined ? {} : { also: again.also }),
+      ...(await commit(again)),
+    };
   };
   return { file: planned.file, edit };
 }
