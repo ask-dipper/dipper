@@ -140,14 +140,16 @@ function restart(args: readonly string[], env: Readonly<Record<string, string>> 
       PATH: `${bin}:/usr/bin:/bin`,
       HOME: home,
       DIPPER_PIPELINES_DIR: pipelines,
+      // Where the stand-in systemd service's process keeps its environment, as Linux's /proc does.
+      DIPPER_PROC_DIR: join(home, "proc"),
       ...env,
     },
   });
 }
 
-function failure(args: readonly string[]): string {
+function failure(args: readonly string[], env: Readonly<Record<string, string>> = {}): string {
   try {
-    restart(args);
+    restart(args, env);
   } catch (error) {
     if (error instanceof Error && "stderr" in error) {
       return String(error.stderr);
@@ -253,16 +255,28 @@ describe("pnpm client:restart", () => {
         join(bin, "systemctl"),
         [
           'if [[ "$*" == *LoadState* ]]; then cat "$HOME/load-state" 2>/dev/null || echo loaded',
-          'elif [[ "$*" == *Environment* ]]; then echo "PATH=/usr/bin DIPPER_WEB_URL=http://127.0.0.1:5174"',
+          'elif [[ "$*" == *MainPID* ]]; then echo 4242',
           'elif [[ $2 == is-active ]]; then cat "$HOME/active" 2>/dev/null || echo active',
           'else echo "systemctl $*" >>"$HOME/ran.log"; fi',
         ].join("\n"),
+      );
+      // The service's process listens on the port its environment names, set by an EnvironmentFile.
+      await stub(
+        join(bin, "ss"),
+        `echo "LISTEN 0 511 127.0.0.1:5174 0.0.0.0:* users:((\\"node\\",pid=\${LISTENER:-4242},fd=21))"`,
+      );
+      await mkdir(join(home, "proc/4242"), { recursive: true });
+      await writeFile(
+        join(home, "proc/4242/environ"),
+        "PATH=/usr/bin\0DIPPER_WEB_URL=http://127.0.0.1:5174\0",
       );
     });
 
     it("runs the client's web service from the pinned release, instead of its own web app", async () => {
       const out = restart([client]);
       const release = join(home, ".dipper/releases/1.2.0");
+      const revision = gitIn(pipelines, ["rev-parse", "HEAD"]);
+      const contract = join(home, ".dipper/clients/Beta Dipper/toolkit", revision, "contract.json");
       expect(await ranLog()).toEqual([
         expect.stringContaining("pnpm install --frozen-lockfile"),
         expect.stringContaining("build transformations-check"),
@@ -282,6 +296,9 @@ describe("pnpm client:restart", () => {
           `Environment="DIPPER_SANDBOX_IMAGE=dipper-sandbox:1.2.0"`,
           // After the machine restarts, the server waits for the client's stack to come back.
           `Environment="DIPPER_STACK_WAIT_SECONDS=120"`,
+          // The toolkit release's contract and notes, as the stack has them.
+          `Environment="DIPPER_PIPELINES_CONTRACT=${contract}"`,
+          `Environment="DIPPER_PIPELINES_CHANGELOG=${join(pipelines, "CHANGELOG.md")}"`,
           "ExecStart=",
           `ExecStart="${release}/stack/web.sh" --chat "${client}" --fixed-port`,
           "",
@@ -317,6 +334,11 @@ describe("pnpm client:restart", () => {
       expect(failure([client])).toMatch(/DIPPER_WEB_SERVICE/);
       expect(await ranLog()).toEqual([]);
     });
+
+    it("doesn't take another process on the service's port for the service", () => {
+      const problem = failure([client], { LISTENER: "777", DIPPER_WEB_WAIT_SECONDS: "2" });
+      expect(problem).toMatch(/didn't answer at http:\/\/127\.0\.0\.1:5174/);
+    }, 15_000);
 
     it("says where to look when the service doesn't come up", async () => {
       await writeFile(join(home, "active"), "failed\n");

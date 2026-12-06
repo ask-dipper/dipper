@@ -99,6 +99,9 @@ async function keepServing(args: readonly string[]): Promise<ReturnType<typeof s
 }
 
 async function stop(server: ReturnType<typeof spawn>): Promise<void> {
+  if (server.exitCode !== null || server.signalCode !== null) {
+    return;
+  }
   const exited = new Promise((done) => server.once("exit", done));
   server.kill("SIGKILL");
   await exited;
@@ -280,6 +283,36 @@ describe("stack/web.sh", () => {
     }
     expect(await ranLog()).toContainEqual(expect.stringContaining(`client=${gamma}|`));
   });
+
+  it("starts one of two servers started at once for a client whose lock is stale", async () => {
+    await mkdir(join(home, ".dipper/clients/sample-shop"), { recursive: true });
+    await writeFile(join(home, ".dipper/clients/sample-shop/web.lock"), "pid=999999\nurl=\n");
+    // A slow look at the old process, so both launchers find the stale lock before either takes it.
+    await stub(join(bin, "ps"), 'sleep 0.5; exec /bin/ps "$@"');
+    await writeFile(join(home, "hold"), "");
+    const servers = [0, 1].map(() =>
+      spawn(WEB, ["sample-shop"], {
+        cwd: ROOT,
+        env: webEnv(),
+        stdio: ["ignore", "ignore", "pipe"],
+      }),
+    );
+    const said = servers.map((server) => {
+      let text = "";
+      server.stderr.on("data", (chunk) => (text += String(chunk)));
+      return () => text;
+    });
+    try {
+      await vi.waitFor(async () => {
+        expect(await ranLog()).toContainEqual(expect.stringMatching(/^node /u));
+        expect(said.map((text) => text()).join("")).toMatch(/already runs|is starting/u);
+      }, 5000);
+      expect((await ranLog()).filter((line) => line.startsWith("node "))).toHaveLength(1);
+    } finally {
+      await Promise.all(servers.map(stop));
+      await rm(join(home, "hold"), { force: true });
+    }
+  }, 15_000);
 
   it("lets Acme run a web server from each worktree", async () => {
     const first = await keepServing([]);

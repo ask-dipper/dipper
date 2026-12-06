@@ -22,22 +22,27 @@ mkdir -p "$DIPPER_DATA_DIR"
 serving() {
   [[ $1 =~ ^[0-9]+$ ]] && [[ $(ps -p "$1" -o command= 2>/dev/null || true) == *packages/ui/src/server/main.ts* ]]
 }
-locked=false
-for _ in 1 2; do
-  if (set -o noclobber && printf 'pid=%s\nurl=%s\n' "$$" "${DIPPER_WEB_URL:-}" >"$lock") 2>/dev/null; then
-    locked=true
+# One launcher at a time reads the lock and takes it, inside the folder web.lock.taking, which
+# mkdir makes for one of them only. One left by a launcher that died there is gone after a minute.
+taking=$lock.taking
+find "$taking" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null || true
+for _ in {1..50}; do
+  if mkdir "$taking" 2>/dev/null; then
+    pid=$(sed -n 's/^pid=//p' "$lock" 2>/dev/null || true)
+    if serving "$pid"; then
+      rmdir "$taking"
+      url=$(sed -n 's/^url=//p' "$lock")
+      echo "$name's web server already runs, as process $pid${url:+ at $url}. Two would break each other's chats. Stop that one first, or restart it with pnpm client:restart." >&2
+      exit 2
+    fi
+    printf 'pid=%s\nurl=%s\n' "$$" "${DIPPER_WEB_URL:-}" >"$lock"
+    rmdir "$taking"
     break
   fi
-  pid=$(sed -n 's/^pid=//p' "$lock" 2>/dev/null || true)
-  if serving "$pid"; then
-    url=$(sed -n 's/^url=//p' "$lock")
-    echo "$name's web server already runs, as process $pid${url:+ at $url}. Two would break each other's chats. Stop that one first, or restart it with pnpm client:restart." >&2
-    exit 2
-  fi
-  rm -f "$lock"
+  sleep 0.1
 done
-if [[ $locked != true ]]; then
-  echo "Couldn't take $lock, since another web server is starting for $name." >&2
+if [[ $(sed -n 's/^pid=//p' "$lock" 2>/dev/null || true) != "$$" ]]; then
+  echo "Couldn't take $lock, since another web server is starting for $name. If none is, remove $taking." >&2
   exit 2
 fi
 

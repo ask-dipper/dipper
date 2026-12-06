@@ -82,9 +82,6 @@ export DIPPER_CLIENT_DIR=$dir
 # shellcheck source=stack/web-service.sh
 source "$root/stack/web-service.sh"
 web_service=$(web_service_of "$dir")
-if [[ -n $web_service ]]; then
-  check_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE"
-fi
 # stack/client.sh checks the folder and reads its settings, without printing any secret.
 data_dir=$("$root/stack/client.sh" printenv DIPPER_DATA_DIR)
 
@@ -150,6 +147,11 @@ export DIPPER_PIPELINES_CONTRACT=$release/contract.json
 # toolkit.get reads the notes of releases newer than the pin from the checkout as it is now.
 DIPPER_PIPELINES_CHANGELOG=$(cd "$pipelines" && pwd)/CHANGELOG.md
 export DIPPER_PIPELINES_CHANGELOG
+# A live web service runs from the release with these settings too, checked before anything stops.
+if [[ -n $web_service ]]; then
+  check_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" \
+    "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG"
+fi
 export TOOLKIT_VERSION=$version TOOLKIT_REVISION=$revision CLIENT_DIR=$dir CLIENT_REPO_HOST_DIR=$dir
 export ANALYTICS_ENVIRONMENT=development INGESTION_IMAGE=analytics-ingestion:$version
 client_compose=(docker compose --env-file "$dir/toolkit.env" -f "$dir/compose.yaml")
@@ -209,7 +211,8 @@ echo "Restarting Dipper $dipper_version's stack from $dipper_release."
 (cd "$dipper_release" && pnpm stack)
 
 if [[ -n $web_service ]]; then
-  restart_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" "$DIPPER_SANDBOX_IMAGE"
+  restart_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" \
+    "$DIPPER_SANDBOX_IMAGE" "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG"
   echo "Dipper $dipper_version for $name is at $web_service_url ($web_service)."
   exit 0
 fi

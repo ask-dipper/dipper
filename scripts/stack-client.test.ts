@@ -88,6 +88,39 @@ function attempt(env: Record<string, string>): { status: number | null; stderr: 
   return { status, stderr };
 }
 
+/** Runs `pnpm tunnel` for the client, with stand-ins for Tailscale and the web server. */
+async function tunnel(): Promise<{ status: number | null; stderr: string }> {
+  const stubs = {
+    tailscale: 'echo "tailscale $*" >>"$HOME/ran.log"; [[ $2 == status ]] && echo "{}"; true',
+    // The web server answers while it runs, as `serving` says, unless `node-fails` is there.
+    node: [
+      'echo "node $*" >>"$HOME/ran.log"',
+      "[[ -f $HOME/node-fails ]] && exit 1",
+      'touch "$HOME/serving"; sleep 3; rm -f "$HOME/serving"',
+    ].join("\n"),
+    curl: "[[ -f $HOME/serving ]]",
+  };
+  for (const [name, body] of Object.entries(stubs)) {
+    await writeFile(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
+    await chmod(join(bin, name), 0o755);
+  }
+  const { status, stderr } = spawnSync(join(ROOT, "scripts/tunnel.sh"), [], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: {
+      PATH: `${bin}:/usr/bin:/bin`,
+      HOME: home,
+      DIPPER_ENV_FILE: join(home, "repo.env"),
+      DIPPER_CLIENT_DIR: client,
+      DIPPER_TUNNEL_URL: "https://tunnel.example.test",
+    },
+  });
+  return { status, stderr };
+}
+
+const ranLog = async (): Promise<string[]> =>
+  (await readFile(join(home, "ran.log"), "utf8").catch(() => "")).split("\n").filter(Boolean);
+
 describe("stack/client.sh on the client's own machine", () => {
   it("runs a client on the machine its dipper.env names, in any case or with its domain", async () => {
     for (const host of [HOST, HOST.toUpperCase(), `${HOST}.example.test`]) {
@@ -116,26 +149,35 @@ describe("stack/client.sh on the client's own machine", () => {
   });
 
   it("keeps pnpm tunnel from turning Funnel on for a client pinned to another machine", async () => {
-    await writeFile(
-      join(bin, "tailscale"),
-      '#!/usr/bin/env bash\necho "tailscale $*" >>"$HOME/ran.log"\n',
-    );
-    await chmod(join(bin, "tailscale"), 0o755);
     await writeFile(join(client, "dipper.env"), "DIPPER_HOST=elsewhere\n");
-    const { status, stderr } = spawnSync(join(ROOT, "scripts/tunnel.sh"), [], {
-      cwd: ROOT,
-      encoding: "utf8",
-      env: {
-        PATH: `${bin}:/usr/bin:/bin`,
-        HOME: home,
-        DIPPER_ENV_FILE: join(home, "repo.env"),
-        DIPPER_CLIENT_DIR: client,
-        DIPPER_TUNNEL_URL: "https://tunnel.example.test",
-      },
-    });
+    const { status, stderr } = await tunnel();
     expect(status).toBe(2);
     expect(stderr).toContain("beta-dipper runs on elsewhere");
-    expect(await readFile(join(home, "ran.log"), "utf8").catch(() => "")).toBe("");
+    expect(await ranLog()).toEqual([]);
+  });
+
+  it("turns Funnel on only once the tunnel's own web server answers", async () => {
+    const { status } = await tunnel();
+    expect(status).toBe(0);
+    expect(await ranLog()).toEqual([
+      "tailscale funnel status --json",
+      "pnpm --filter @dipper/ui build",
+      "node packages/ui/src/server/main.ts",
+      "tailscale funnel --https=443 http://127.0.0.1:5174",
+    ]);
+  });
+
+  it("keeps Funnel off when the tunnel's web server stops, or another serves its port", async () => {
+    await writeFile(join(home, "node-fails"), "");
+    const stopped = await tunnel();
+    expect(stopped.status).toBe(1);
+    expect(stopped.stderr).toMatch(/web server stopped/u);
+    await rm(join(home, "node-fails"));
+    await writeFile(join(home, "serving"), "");
+    const taken = await tunnel();
+    expect(taken.status).toBe(1);
+    expect(taken.stderr).toMatch(/already serves port 5174/u);
+    expect(await ranLog()).not.toContainEqual(expect.stringContaining("--https"));
   });
 
   it("runs Acme, or a copy of it, on any machine without a word", async () => {
@@ -257,8 +299,6 @@ describe("stack/client.sh", () => {
 });
 
 describe("pnpm stack", () => {
-  const ranLog = async () => (await readFile(join(home, "ran.log"), "utf8")).trim().split("\n");
-
   it("loads Acme's lake and repo before starting the stack, then builds the sandbox image", async () => {
     run([join(ROOT, "stack/up.sh")]);
     expect(await ranLog()).toEqual([
