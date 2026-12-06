@@ -6,7 +6,7 @@ import { drawComponents } from "../apps/drawn.ts";
 import { InputValues } from "../apps/inputs.ts";
 import { AppId, Name } from "../apps/schema.ts";
 import { defineCommand } from "../command.ts";
-import { appToRead, FromDraft } from "../drafts/read.ts";
+import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 
 export const appCheck = defineCommand({
   name: "app.check",

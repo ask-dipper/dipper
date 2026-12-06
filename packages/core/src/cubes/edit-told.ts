@@ -1,7 +1,7 @@
 // What a cube's file draft tells its author and the Data page
 // (concept/metrics.md#changing-the-model), apart from the commands so the browser can read it.
 import Type, { type Static } from "typebox";
-import { Version } from "../drafts/inputs.ts";
+import { Version } from "../drafts/schemas.ts";
 
 /** What a checked draft tells its author. */
 export const CubeEditTold = Type.Object({

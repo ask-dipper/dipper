@@ -4,7 +4,7 @@
 import { defineCommand } from "../command.ts";
 import { changeCube, CubeChange } from "../cubes/change.ts";
 import { CubeDetails } from "../cubes/change-result.ts";
-import { FOR_AUTHORS } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 export const cubeChange = defineCommand({
   name: "cube.change",

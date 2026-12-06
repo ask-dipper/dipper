@@ -14,6 +14,9 @@ if [ "$node_major" -lt 24 ]; then
   exit 1
 fi
 
+# The push hook needs the private blocked-names list. A cloud environment supplies it as a variable.
+bash scripts/install-blocked-names.sh
+
 # pnpm comes from the version pinned in package.json.
 corepack enable
 corepack prepare --activate >/dev/null 2>&1 || true

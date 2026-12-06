@@ -13,7 +13,7 @@ import { SampleRows } from "../warehouse/sample-rows.ts";
 import { MOST_ROWS, queryWarehouse } from "../warehouse/query.ts";
 import { checkSelect } from "../warehouse/select.ts";
 import { dbtSqlOf } from "../warehouse/settings.ts";
-import { FOR_AUTHORS } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 /** How people write each kind. Any other kind is named as Cube names it. */
 const NAMES: Readonly<Record<string, string>> = {

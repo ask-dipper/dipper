@@ -1,96 +1,145 @@
-// The chat's state and actions: the person's conversations, the one open, its events while the
-// panel shows it, and what the person sends. Leaving a page doesn't stop a chat, since the agent
-// runs on the server (concept/chat.md#conversations).
+// React adapter over the plain-TypeScript Chat Session module (`chat-session.ts`): wires browser
+// side effects (`ChatHost`), subscribes via `useSyncExternalStore`, and adds full-page skill sends.
+import type { PageContext, StreamEvent } from "@dipper/agent/browser";
+import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type Dispatch,
-} from "react";
-import type { OpenAppStore } from "../data/open-app.ts";
-import type { ChatController } from "./chat-controller.ts";
-export type { ChatController } from "./chat-controller.ts";
+  reportDraftChanged,
+  reportEventsChanged,
+  reportHubChanged,
+  reportRoutinesChanged,
+  reportSkillsChanged,
+  reportWrote,
+  subscribeRoutinesChanged,
+} from "../data/change-signal.ts";
+import type { OpenApp, OpenAppStore } from "../data/open-app.ts";
+import { navigate } from "../shell/router.tsx";
+import { pageTitleNow } from "../states/title.ts";
+import { setAccent } from "../theme/accent.ts";
+import { setMode } from "../theme/mode.ts";
 import type { ChatApi, Message } from "./chat-api.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
-import { runsFullPage } from "./full-page.ts";
+import type { ChatController } from "./chat-controller.ts";
+export type { ChatController } from "./chat-controller.ts";
+import { createChatSession, type ChatHost } from "./chat-session.ts";
+import { fullPageOffers, runsFullPage } from "./full-page.ts";
+import { selectedIn } from "./mentions.ts";
 import { askPanel, offerFullPage } from "./panel-size.ts";
-import { chatReducer, EMPTY_VIEW, type ChatAction } from "./state.ts";
-import { useActions } from "./use-chat-actions.ts";
+import { pointer } from "./point.tsx";
+import { stopPointing } from "./pointing.ts";
 import { NO_CONVERSATIONS, type Listing } from "./use-conversations.ts";
-import { useFast } from "./use-fast.ts";
-import { useRoutines } from "./use-routines.ts";
-import { useThinking } from "./use-thinking.ts";
-import { useDelivery, useFirstSend, useSend } from "./use-send.ts";
-import { useWatch, type Openings } from "./use-watch.ts";
 
-interface WatchSyncParts {
-  readonly api: ChatApi;
-  readonly store: OpenAppStore;
-  readonly dispatch: Dispatch<ChatAction>;
-  readonly current: string | undefined;
-  readonly openings: Openings;
-  readonly refresh: () => void;
-  readonly select: (id: string) => void;
+/** The page on screen: its address and the title its tab shows. */
+function placeOf(): PageContext {
+  const { pathname, search, hash } = window.location;
+  const title = pageTitleNow();
+  return { path: `${pathname}${search}${hash}`, ...(title === undefined ? {} : { title }) };
 }
 
-function useRoutineWatchSync({
-  api,
-  store,
-  dispatch,
-  current,
-  openings,
-  refresh,
-  select,
-}: WatchSyncParts) {
-  const readAgainRef = useRef<() => void>(() => undefined);
-  const onRoutineRan = useCallback(() => {
-    readAgainRef.current();
-  }, []);
-  const routines = useRoutines(api, current, onRoutineRan);
-  const refreshRoutines = routines.refresh;
-  const refreshAll = useCallback(() => {
-    refresh();
-    refreshRoutines();
-  }, [refresh, refreshRoutines]);
-  const onOpenConversation = useCallback(
-    (conversationId: string) => {
-      refreshAll();
-      select(conversationId);
+/** The page the person is on, with the first named component of the open app selected. */
+function pageOf(store: OpenAppStore, text: string): PageContext {
+  const place = placeOf();
+  const open = store.get();
+  if (open === undefined) {
+    return place;
+  }
+  const named = selectedIn(text);
+  const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
+  return {
+    ...place,
+    app: open.app,
+    ...(open.hub === undefined ? {} : { hub: open.hub }),
+    inputs: open.inputs,
+    ...(selected === undefined ? {} : { selected }),
+  };
+}
+
+function showChoice(event: StreamEvent): void {
+  if (event.type === "mode") {
+    setMode(event.mode);
+  }
+  if (event.type === "accent") {
+    setAccent(event.accent);
+  }
+}
+
+function reportChanges(tool: string): void {
+  reportWrote();
+  if (tool.startsWith("event.")) {
+    reportEventsChanged();
+  }
+  if (tool.startsWith("skill.")) {
+    reportSkillsChanged();
+  }
+  if (tool.startsWith("app.")) {
+    reportDraftChanged();
+  }
+  if (tool.startsWith("hub.")) {
+    reportHubChanged();
+  }
+  if (tool.startsWith("routine.")) {
+    reportRoutinesChanged();
+  }
+}
+
+function follow(
+  opened: {
+    readonly path: string;
+    readonly app?: string;
+    readonly hub?: string;
+    readonly inputs?: OpenApp["inputs"];
+  },
+  open: OpenApp | undefined,
+): void {
+  if (open !== undefined && open.app.id === opened.app && open.hub?.id === opened.hub) {
+    if (Object.keys(opened.inputs ?? {}).length > 0) {
+      open.apply(opened.inputs ?? {});
+    }
+    return;
+  }
+  navigate(opened.path);
+}
+
+function browserChatHost(store: OpenAppStore): ChatHost {
+  return {
+    pageContext: (text) => pageOf(store, text),
+    watch: () => {
+      const point = pointer(store);
+      const offer = fullPageOffers(store);
+      return {
+        onEvent: (event) => {
+          point(event);
+          offer(event);
+          if (event.type === "open") {
+            askPanel("docked");
+            follow(event, store.get());
+          }
+          showChoice(event);
+          if (event.type === "questions_closed") {
+            reportRoutinesChanged();
+          }
+          if (event.type === "tool_end" && event.ok && event.wrote === true) {
+            reportChanges(event.tool);
+          }
+        },
+        stop: () => {
+          stopPointing();
+        },
+      };
     },
-    [refreshAll, select],
-  );
-  const readCurrent = useWatch(current, {
-    api,
-    dispatch,
-    store,
-    onRunEnd: refreshAll,
-    onOpenConversation,
-    openings,
-  });
-  const readAgain = useCallback(() => {
-    readCurrent();
-    refreshAll();
-  }, [readCurrent, refreshAll]);
-  useLayoutEffect(() => {
-    readAgainRef.current = readAgain;
-  }, [readAgain]);
-  return { routines, readCurrent, readAgain };
+    onRoutinesChanged: reportRoutinesChanged,
+    subscribeRoutinesChanged,
+  };
 }
 
-/** A send in a new conversation, which replaces the open one after `startNew` clears it. */
 interface NewChat {
   readonly replace: boolean;
   readonly startNew: () => void;
 }
 
-/**
- * A send that makes the chat a full page for a skill that builds something (full-page.ts). In the
- * open conversation it is an offer, which a person who docked it by hand has turned down. A new
- * conversation was never docked by hand, and its panel may not be open yet, so it is asked for.
- */
+const askFullPage = (): void => {
+  askPanel("full");
+};
+
 function useSkillSend(
   deliver: (message: Message, fresh?: boolean) => void,
   fresh?: NewChat,
@@ -112,57 +161,63 @@ function useSkillSend(
   );
 }
 
-const askFullPage = (): void => {
-  askPanel("full");
-};
-
 export function useChat(
   api: ChatApi,
   store: OpenAppStore,
   list: Listing,
 ): { chat: ChatController; sendNew: ChatController["send"] } {
   const { conversations, failure: listFailure, refresh } = list;
-  const [view, dispatch] = useReducer(chatReducer, EMPTY_VIEW);
-  const current = view.conversation;
-  const [openings] = useState<Openings>(() => new Map());
-  const prepare = useDelivery(api, store, refresh);
-  const { start, stopFirst } = useFirstSend(api, {
-    dispatch,
-    openings,
-    fast: view.fast === true,
-    thinking: view.thinking,
-  });
-  const deliver = useSend({ current, running: view.running, prepare, start, dispatch });
-  const send = useSkillSend(deliver);
-  const actions = useActions({ api, view, send, dispatch, refresh, stopFirst });
-  const { routines, readCurrent, readAgain } = useRoutineWatchSync({
-    api,
-    store,
-    dispatch,
-    current,
-    openings,
-    refresh,
-    select: actions.select,
-  });
-  const { startNew } = actions;
+  const session = useMemo(
+    () =>
+      createChatSession({
+        api,
+        refreshConversations: refresh,
+        host: browserChatHost(store),
+      }),
+    [api, store, refresh],
+  );
+  useLayoutEffect(() => session.connect(), [session]);
+  const { current, view, fast, thinking, routines, retry } = useSyncExternalStore(
+    session.subscribe,
+    session.getSnapshot,
+  );
+  const send = useSkillSend(session.send);
   const replace = current !== undefined || view.starting === true;
-  const sendNew = useSkillSend(deliver, { replace, startNew });
-  const fast = useFast(api, view, dispatch, readCurrent);
-  const thinking = useThinking(api, view, dispatch, readCurrent);
+  const sendNew = useSkillSend(session.send, { replace, startNew: session.startNew });
   const chat: ChatController = useMemo(
     () => ({
-      ...actions,
-      fast,
-      thinking,
-      routines,
-      current,
-      view,
       conversations: conversations ?? NO_CONVERSATIONS,
       listed: conversations !== undefined,
       listFailure,
-      readAgain,
+      refresh,
+      readAgain: session.readAgain,
+      current,
+      view,
+      fast,
+      thinking,
+      routines,
+      send,
+      answer: session.answer,
+      stop: session.stop,
+      withdraw: session.withdraw,
+      retry,
+      select: session.select,
+      startNew: session.startNew,
+      remove: session.remove,
     }),
-    [actions, fast, thinking, routines, current, view, conversations, listFailure, readAgain],
+    [
+      conversations,
+      listFailure,
+      refresh,
+      session,
+      current,
+      view,
+      fast,
+      thinking,
+      routines,
+      retry,
+      send,
+    ],
   );
   return { chat, sendNew };
 }

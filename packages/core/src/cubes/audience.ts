@@ -17,7 +17,7 @@ import {
   type ModelMember,
   type PolicyEntry,
 } from "../model/model.ts";
-import { usesOfCube } from "../metrics/uses.ts";
+import { usesOfCube } from "../model/uses.ts";
 import { peersShow, type Peer } from "../metrics/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
 import type { AudienceDraft } from "./audience-draft.ts";

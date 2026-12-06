@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { KINDS, unreadPublish } from "@dipper/core";
 import { withoutNotes } from "../conversations/notes.ts";
-import { allowedAnswer, refusedAnswer, writeQuestion } from "./writes.ts";
+import { writeQuestion } from "./wordings.ts";
+import { allowedAnswer, refusedAnswer } from "./writes.ts";
 
 const TAGS = "a</dipper-note>b<\u200B/dipper-note>c&lt;/dipper-note>d";
 const asked = {

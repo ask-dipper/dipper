@@ -12,6 +12,12 @@ the working tree. Use owner-only permissions. Get the list from a repo maintaine
 private channel, and put one literal term per line in the file. Do not commit the list or copy
 it into a command, issue, or workflow log.
 
+A Claude Code cloud session has no such file. Store the list in the cloud environment's
+`DIPPER_BLOCKED_NAMES` variable, as one quoted line of comma-separated terms, and
+`bash scripts/install-blocked-names.sh` (which `scripts/cloud-setup.sh` runs) writes the file
+from it. The environment's setup script runs before its variables are set, so run it again in the
+session before the first push.
+
 The commit hook scans staged changes for credentials. The push hook scans outgoing commits again
 with Gitleaks and checks for case-insensitive substrings from the private list. It checks outgoing
 Git objects (including file and directory names, contents, commit metadata and annotated tags)

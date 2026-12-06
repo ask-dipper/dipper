@@ -4,7 +4,7 @@ import Type from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { removeCube } from "../cubes/remove.ts";
 import { cubeJoins } from "./cube-joins.ts";
-import { FOR_AUTHORS } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 
 const cubeRemove: Command = defineCommand({
   name: "cube.remove",

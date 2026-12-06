@@ -11,13 +11,14 @@ import { liveOf, planCubeEdit, type CubeEditPlan } from "../cubes/edit-plan.ts";
 import { CubeEditPreviewResult, CubeEditTold as Told } from "../cubes/edit-told.ts";
 import { CUBE_EDIT_DRAFTS } from "../cubes/stored.ts";
 import { cubeEditSummary } from "../cubes/summary.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { findCube, readModel, type Located } from "../model/model.ts";
 import { publishChecked } from "../model/publish.ts";
-import { FOR_AUTHORS, modelKept, namedVersion, ONLY, type KeptKind } from "./model-drafts.ts";
+import { modelKept, namedVersion, type KeptKind } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ cube: CubeEdit.properties.cube }, { additionalProperties: false });
 const toldOf = ({ name, file, changes, uses, warnings }: CubeEditPlan) => ({

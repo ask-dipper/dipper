@@ -3,7 +3,7 @@ import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { fileDrafts } from "../drafts/file.ts";
+import { fileAppDrafts } from "../apps/drafts/draft.ts";
 import { runCommand } from "../registry.ts";
 import { contextIn, failed, fileIn } from "./client-repo.ts";
 import { draftsRepo, kpi, salesCube, SALES, type DraftsRepo } from "../test/drafts-repo.ts";
@@ -103,8 +103,8 @@ describe("app.edit", () => {
 
   it("lands every change made at once through two stores on one drafts folder", async () => {
     const dir = await mkdtemp(join(tmpdir(), "dipper-drafts-"));
-    const files = await draftsRepo(fake.cube, SALES, fileDrafts(dir));
-    const other = fileDrafts(dir);
+    const files = await draftsRepo(fake.cube, SALES, fileAppDrafts(dir));
+    const other = fileAppDrafts(dir);
     const edits = await Promise.all(
       Array.from({ length: 8 }, async (_, i) => {
         const op = { op: "component.add", component: kpi(`k${String(i)}`, `KPI ${String(i)}`) };

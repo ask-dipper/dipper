@@ -21,7 +21,7 @@ import { readRawTables } from "../sources/raw-read.ts";
 import { placementOf } from "../sources/placement.ts";
 import { listingOf, listedTables } from "../sources/tables.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { FOR_AUTHORS } from "./model-drafts.ts";
+import { FOR_AUTHORS } from "./roles.ts";
 import { datasetOf } from "./source-raw.ts";
 
 /**

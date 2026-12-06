@@ -6,7 +6,7 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { renderCubes, renderDbt, referenceOf } from "../skills/reference.ts";
 import { referenceTarget } from "../skills/reference-target.ts";
-import { FOR_AUTHORS, ONLY } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { SkillName } from "./skills.ts";
 
 const File = Type.Object({

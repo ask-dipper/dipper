@@ -1,7 +1,7 @@
 // What draft.preview returns for a dbt model, snapshot, or seed (concept/data-stack.md#changing-dbt-models),
 // as schemas with no Node modules, so the app can parse a preview too.
 import Type, { type Static } from "typebox";
-import { Version } from "../drafts/inputs.ts";
+import { Version } from "../drafts/schemas.ts";
 import { DbtCheck } from "./checks.ts";
 
 const Readers = Type.Object(

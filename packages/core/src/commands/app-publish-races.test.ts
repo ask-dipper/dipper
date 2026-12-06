@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { git } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
-import { memoryDrafts, type DraftStore } from "../drafts/store.ts";
+import { memoryAppDrafts } from "../apps/drafts/draft.ts";
+import type { AppDraftStore } from "../apps/drafts/schema.ts";
 import { failed, fileIn, logOf } from "./client-repo.ts";
 import {
   addTrend,
@@ -81,8 +82,8 @@ describe("publish beside other changes to the draft", () => {
 });
 
 /** A memory store that fails to delete a draft while `failing` is set. */
-function flakyStore(): DraftStore & { failing: boolean } {
-  const store = memoryDrafts();
+function flakyStore(): AppDraftStore & { failing: boolean } {
+  const store = memoryAppDrafts();
   return {
     failing: false,
     get: store.get,

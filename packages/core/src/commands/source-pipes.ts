@@ -3,16 +3,16 @@
 // hosts it may reach, and Python for the resources the settings can't describe (source-pipe-test.ts
 // tries it offline). Developers and Dipper's support account draft, check, and publish it; the
 // client owns the pipe, so it lives in the client repo, never in Pipelines.
-import { unsummed } from "../drafts/approval.ts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
 import {
-  clearPublishedUnheld,
+  clearPublished,
   mustBeVersion,
   readDraft,
   saveDraft,
+  unsummed,
   type Kept,
 } from "../drafts/versioned.ts";
 import { DROPS } from "../loads/drop-runner.ts";
@@ -54,14 +54,13 @@ import {
   type Checking,
 } from "./developer-drafts.ts";
 import {
-  FOR_AUTHORS,
   namedVersion,
-  ONLY,
   type DraftCall,
   type DraftCheck,
   type DraftStep,
   type KeptKind,
 } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 export const Named = Type.Object({ pipe: PipeName }, { additionalProperties: false });
 
@@ -324,7 +323,7 @@ const sourcePipePublish: DraftStep = {
     // The draft stays until the load is on, so a publish Dagster refused can be run again.
     const turned = await turnOnPipe(context, pipe);
     // Under the write lock, at the version committed: a draft saved since stays, with its checks.
-    const gone = await clearPublishedUnheld(PIPE_DRAFTS, context, kept);
+    const gone = await clearPublished(PIPE_DRAFTS, context, kept);
     // Its check passed and is the latest, so none is still running: its branch and scratch go.
     const cleared = gone ? await clearChecks(context, PIPE_CHECKING, pipe) : {};
     const codeFile = kept.definition.code === undefined ? {} : { code_file: pipeCodeFile(pipe) };

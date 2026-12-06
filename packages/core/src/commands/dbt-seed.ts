@@ -4,7 +4,6 @@
 // YAML that gives each column its type, description, and pii decision. It goes the way a model's
 // draft does (dbt.ts): Pipelines' rules check as it is saved, and its dbt_check, which builds the
 // whole project, when asked, under the seed's name.
-import { PREVIEWED, unsummed } from "../drafts/approval.ts";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
@@ -15,14 +14,15 @@ import { columnChanges, rowChanges } from "../dbt/seed-diff.ts";
 import { SeedDrafted, SeedDraftBody, SeedName, type SeedDraft } from "../dbt/seed.ts";
 import { publishedSeed, seedFilesOf, seedRemoval, type SeedFiles } from "../dbt/seed-files.ts";
 import { SEED_DRAFTS } from "../dbt/stored.ts";
-import { ReadVersion, Version } from "../drafts/inputs.ts";
-import { readDraft } from "../drafts/versioned.ts";
+import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "./dbt-draft-checks.ts";
 import { developerKept } from "./developer-drafts.ts";
 import { previewed, removableKind } from "./dbt-publishing.ts";
 import { RulesResult } from "./dbt-rules.ts";
-import { FOR_AUTHORS, ONLY, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import type { DraftStep, KeptKind } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Kept = Type.Object({ ...SeedDraftBody.properties, version: Version });
 

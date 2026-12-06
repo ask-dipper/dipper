@@ -2,7 +2,7 @@
 // takes, what is stored, and how a replacement of the file's text is made.
 import { createHash } from "node:crypto";
 import Type, { type Static } from "typebox";
-import { draftBody } from "../drafts/inputs.ts";
+import { draftBody } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { MODEL_NAME } from "../metrics/names.ts";
 

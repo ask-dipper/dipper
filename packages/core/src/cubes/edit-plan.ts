@@ -15,7 +15,7 @@ import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { phraseOf } from "../metrics/match-names.ts";
 import { dateOf } from "../metrics/preview.ts";
-import { joinsNaming, usesOf } from "../metrics/uses.ts";
+import { joinsNaming, usesOf } from "../model/uses.ts";
 import {
   membersOf,
   readModel,

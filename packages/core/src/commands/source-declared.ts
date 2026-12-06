@@ -9,7 +9,7 @@ import {
   type DeclaredSourceEntry,
   type DeclaredSourceTable,
 } from "../sources/declared.ts";
-import { FOR_AUTHORS, ONLY } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const DeclaredColumn = Type.Object({
   name: Type.String(),

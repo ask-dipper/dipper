@@ -6,9 +6,9 @@ import { CommandError, DRAFT_KINDS, JoinInput, runCommand, type Context } from "
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import type { Question } from "../browser.ts";
-import { keepBatch } from "../hooks/batch.ts";
 import { batchQuestion } from "../hooks/approval.ts";
-import { publishSummary } from "../hooks/writes.ts";
+import { publishSummary } from "../hooks/wordings.ts";
+import { keepBatch } from "../hooks/writes.ts";
 import { callContext, type Runtime } from "../runtime.ts";
 
 /** The deferred tool that publishes several cube drafts under one question. */

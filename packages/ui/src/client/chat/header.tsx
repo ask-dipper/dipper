@@ -30,8 +30,7 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { copy } from "../components/copy.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
-import type { ChatController } from "./use-chat.ts";
-import type { FastControl } from "./use-fast.ts";
+import type { ChatController, FastControl } from "./chat-controller.ts";
 
 /** A conversation's name in the list: its first message, or "New chat" before one. */
 const nameOf = (title: string): string => (title === "" ? "New chat" : title);

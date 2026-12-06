@@ -1,12 +1,10 @@
 // A draft against the published file: what it publishes, and when the published file drifted.
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "yaml";
-import type { AppOp } from "../apps/ops/schema.ts";
-import type { App } from "../apps/schema.ts";
-import { changesSentence, publishMessage } from "./message.ts";
-import { appIn, hashOf } from "./replay.ts";
+import type { AppOp } from "../ops/schema.ts";
+import type { App } from "../schema.ts";
+import { appIn, changesSentence, draftState, hashOf, publishMessage, titlesIn } from "./replay.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
-import { draftState, titlesIn } from "./state.ts";
 
 const BASE = `# Sales, for tests.
 id: sales

@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { removePipe } from "../pipes/turn-off.ts";
-import { FOR_AUTHORS, ONLY } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { Named } from "./source-pipes.ts";
 
 export const sourcePipeRemove = defineCommand({

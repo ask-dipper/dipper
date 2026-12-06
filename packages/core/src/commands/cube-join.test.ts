@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import type { Context, Envelope } from "../command.ts";
-import { planJoin } from "../cubes/join.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 import { readTablesNamed } from "../sources/raw-read.ts";
@@ -121,14 +120,20 @@ describe("a one-to-one join", () => {
   });
 
   it("is written as one_to_one", async () => {
-    const { who } = await omar();
-    const plan = await planJoin(who, {
-      ...TO_ORDERS,
-      column: "visit_id",
-      to_column: "order_id",
-      relationship: "one_to_one",
-    });
-    expect(plan.text).toContain("relationship: one_to_one");
+    const { repoDir, who } = await omar();
+    cubeRuns(fake, "visits.sessions");
+    const added = await runCommand(
+      "cube.join.add",
+      {
+        ...TO_ORDERS,
+        column: "visit_id",
+        to_column: "order_id",
+        relationship: "one_to_one",
+      },
+      who,
+    );
+    expect(added.ok).toBe(true);
+    expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toContain("relationship: one_to_one");
   });
 });
 

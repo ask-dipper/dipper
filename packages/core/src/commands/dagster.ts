@@ -8,7 +8,7 @@ import { defineCommand, type Command, type Context } from "../command.ts";
 import { DagsterAsset, DagsterJob, DagsterSensor, type DagsterReads } from "../dagster/reads.ts";
 import { CommandError } from "../errors.ts";
 import { NOTHING } from "../strict.ts";
-import { FOR_AUTHORS, ONLY } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 function readsOf(context: Context): DagsterReads {
   if (context.dagster === undefined) {

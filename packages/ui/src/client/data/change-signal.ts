@@ -3,12 +3,17 @@
 import { store } from "./store.ts";
 
 /** A way to say a change happened, and how many there have been since the page loaded. */
-function changeSignal(): { readonly report: () => void; readonly useChanges: () => number } {
+function changeSignal(): {
+  readonly report: () => void;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly useChanges: () => number;
+} {
   const changes = store(0);
   return {
     report: () => {
       changes.set(changes.get() + 1);
     },
+    subscribe: changes.subscribe,
     useChanges: changes.use,
   };
 }
@@ -35,7 +40,8 @@ export const { report: reportDraftChanged, useChanges: useDraftChanges } = chang
 export const { report: reportHubChanged, useChanges: useHubChanges } = changeSignal();
 
 /** A routine was created, updated, paused, resumed, removed, or changed grants. */
-export const { report: reportRoutinesChanged, useChanges: useRoutinesChanges } = changeSignal();
+export const { report: reportRoutinesChanged, subscribe: subscribeRoutinesChanged } =
+  changeSignal();
 
 /**
  * Any command that changes something ran, so everything the page loaded with useLoad, and the

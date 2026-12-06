@@ -3,9 +3,8 @@
 // account add a segment, a filter saved in the Cube model under a name, to a cube the model
 // already has. It goes the way a new metric does: a shared draft, a preview Cube runs from a
 // draft the live model never holds, and a publish that commits like any other.
-import { PREVIEWED } from "../drafts/approval.ts";
 import { segmentDraftSummary } from "../metrics/summary.ts";
-import { readDraft } from "../drafts/versioned.ts";
+import { PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { planSegment, type Plan } from "../metrics/plan.ts";
 import { SegmentDraft, SegmentDraftBody } from "../metrics/segment-draft.ts";
 import { previewSegment } from "../metrics/segment-preview.ts";

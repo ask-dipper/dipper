@@ -19,7 +19,12 @@ import {
   type ListedCube,
 } from "../cubes/listed.ts";
 import { readModel, type Located } from "../model/model.ts";
-import { readModelReach, type ModelReach, type ViewReach } from "../model/view-reach.ts";
+import {
+  readModelReach,
+  splitsOnly,
+  type ModelReach,
+  type ViewReach,
+} from "../model/view-reach.ts";
 import { NOTHING } from "../strict.ts";
 
 export const cubeList = defineCommand({
@@ -51,28 +56,11 @@ export const cubeList = defineCommand({
 
 type MetaCube = Meta["cubes"][number];
 
-function shortName(name: string): string {
-  const dot = name.indexOf(".");
-  return dot === -1 ? name : name.slice(dot + 1);
-}
-
 function viewColumns(columns: readonly CubeColumn[], view: ViewReach | undefined): CubeColumn[] {
-  if (view?.isMultiFact !== true) {
-    return [...columns];
-  }
-  const metrics = columns.filter((column) => column.kind === "metric");
-  if (metrics.length === 0) {
-    return [...columns];
-  }
+  const metrics = columns.flatMap((column) => (column.kind === "metric" ? [column.name] : []));
   return columns.map((column) => {
-    if (column.kind !== "dimension") {
-      return column;
-    }
-    const dimShort = shortName(column.name);
-    const compatible = metrics
-      .filter((metric) => view.canSplit(shortName(metric.name), dimShort))
-      .map((metric) => metric.name);
-    return compatible.length === metrics.length ? column : { ...column, splitsOnly: compatible };
+    const only = column.kind === "dimension" ? splitsOnly(view, metrics, column.name) : undefined;
+    return only === undefined ? column : { ...column, splitsOnly: only };
   });
 }
 

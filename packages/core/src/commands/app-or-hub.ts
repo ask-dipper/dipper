@@ -3,7 +3,7 @@
 import Type, { type TObject, type TProperties } from "typebox";
 import { AppId } from "../apps/schema.ts";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { PublishedVersion } from "../drafts/schema.ts";
+import { PublishedVersion } from "../apps/drafts/schema.ts";
 import { HubId } from "../hubs/schema.ts";
 import { fileLog } from "../repo/git.ts";
 import { strict } from "../strict.ts";

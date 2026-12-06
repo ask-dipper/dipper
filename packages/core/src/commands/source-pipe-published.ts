@@ -5,7 +5,7 @@
 // the load's place in the data, nor its schedule.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { Version } from "../drafts/inputs.ts";
+import { Version } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { Load, LoadRun } from "../loads/runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
@@ -15,7 +15,7 @@ import { PIPE_DRAFTS } from "../pipes/stored.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { git, isGitRoot } from "../repo/git.ts";
 import { NOTHING } from "../strict.ts";
-import { FOR_AUTHORS, ONLY } from "./model-drafts.ts";
+import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { checkedWaiting } from "./developer-drafts.ts";
 import { forPerson, Named, pipeChecksOf } from "./source-pipes.ts";
 

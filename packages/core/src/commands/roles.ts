@@ -1,0 +1,16 @@
+// Shared role flags and description text for commands that only developers and Dipper's support
+// account may run.
+
+/**
+ * Who may run these: the people who may change the model and data stack, which is developers and
+ * Dipper's support account. An admin manages people and groups, and needs the developer role to
+ * build. Claude and ChatGPT never do.
+ */
+export const FOR_AUTHORS = {
+  role: "developer",
+  orSupport: true,
+  mcp: false,
+} as const;
+
+/** Who may run these commands, as each one's description ends. */
+export const ONLY = "Developers and Dipper's support account only.";

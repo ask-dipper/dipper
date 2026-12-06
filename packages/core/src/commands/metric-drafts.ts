@@ -3,12 +3,11 @@
 // have and shared by everyone who may add metrics: developers and Dipper's support account. A
 // draft changes nothing anyone queries, so it saves with no approval. Publishing has Cube run the
 // metric first.
-import { PREVIEWED } from "../drafts/approval.ts";
 import { metricDraftSummary } from "../metrics/summary.ts";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { ReadVersion } from "../drafts/inputs.ts";
-import { readDraft } from "../drafts/versioned.ts";
+import { ReadVersion } from "../drafts/schemas.ts";
+import { PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { MetricDraft, MetricDraftBody } from "../metrics/draft.ts";
 import { planMetric } from "../metrics/plan.ts";
 import { previewMetric } from "../metrics/preview.ts";
