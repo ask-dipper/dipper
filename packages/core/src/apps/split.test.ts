@@ -6,7 +6,7 @@ import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { runSplit } from "./run.ts";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 import { listSplitDimensions } from "./split.ts";
 
 const APP: App = {

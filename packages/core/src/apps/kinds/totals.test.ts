@@ -9,7 +9,7 @@ import {
   totalledFields,
   totalsLabel,
   totalText,
-} from "./totals.ts";
+} from "@dipper/contracts";
 
 const channel = { name: "sales.channel", title: "Channel", type: "string" as const };
 const revenue = {

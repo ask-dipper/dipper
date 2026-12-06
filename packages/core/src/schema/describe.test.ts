@@ -1,6 +1,6 @@
 import Type from "typebox";
 import { describe, expect, it } from "vitest";
-import { Component } from "../apps/kinds/index.ts";
+import { Component } from "@dipper/contracts";
 import { describeErrors } from "./describe.ts";
 
 const Shape = Type.Union([

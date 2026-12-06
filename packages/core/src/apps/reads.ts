@@ -1,15 +1,15 @@
 // What a dataset reads: its inputs, so a page reruns a dataset only when one of them changes, and
 // its Cube members. And what a component reads: its dataset, grouped by that dataset's dimensions.
 import { sqlInputs, upstreamsOf } from "./derived.ts";
-import type { Grouped } from "./kinds/parts.ts";
 import {
+  type Grouped,
   isDerived,
   parseRef,
   type Component,
   type CubeDataset,
   type DataComponent,
   type Dataset,
-} from "./schema.ts";
+} from "@dipper/contracts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 

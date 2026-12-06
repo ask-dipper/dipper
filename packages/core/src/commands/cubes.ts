@@ -23,7 +23,7 @@ import { ADDED_COVERAGE, withCoverageCube } from "../cubes/coverage-file.ts";
 import { publishChecked } from "../model/publish.ts";
 import { modelKept, type DraftStep, type KeptKind } from "./model-drafts.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 
 /** A cube's name in queries, which its draft is kept by. */
 const CubeName = Type.String({

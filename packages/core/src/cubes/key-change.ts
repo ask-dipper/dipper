@@ -3,7 +3,7 @@
 // Cube counts a key dbt doesn't test before the change is written. Nothing is written here.
 import type { Warehouse } from "../cube/client.ts";
 import { CommandError, invalidInput } from "../errors.ts";
-import { setMemberKeys, editPolicy } from "../metrics/member-edit.ts";
+import { setMemberKeys, editPolicy } from "../model/member-edit.ts";
 import type { ModelCube, PolicyEntry } from "../model/model.ts";
 import { addMember } from "../model/write.ts";
 import { joinedKeySql, keySql, testsKey } from "./key-sql.ts";

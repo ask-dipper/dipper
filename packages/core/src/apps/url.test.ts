@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 import { inputsFromSearch, inputsToSearch } from "./url.ts";
 
 const app: App = {

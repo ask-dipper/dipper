@@ -9,9 +9,9 @@ import { CommandError } from "../errors.ts";
 import { readModel } from "../model/model.ts";
 import { MetricWording } from "../metrics/result.ts";
 import { rewordingWarnings } from "../metrics/wording-check.ts";
-import { setWording, type MeasureRef, type Wording } from "../metrics/wording-edit.ts";
+import { setWording, type MeasureRef, type Wording } from "../model/wording-edit.ts";
 import { changeRepoFile } from "../repo/change.ts";
-import { ICON_NAME } from "../metrics/names.ts";
+import { ICON_NAME } from "../model/names.ts";
 
 const Description = Type.String({
   minLength: 1,

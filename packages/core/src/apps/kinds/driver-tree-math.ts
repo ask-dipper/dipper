@@ -1,14 +1,14 @@
 // Variance math, reconciliation, and primary-driver scoring for driver trees
 // (concept/apps.md#driver-trees). Pure and browser-safe so the UI and app.check share exact math.
 import type { Column } from "../../cube/schema.ts";
-import type { NumberFormat } from "../format.ts";
-import type { DatasetResult } from "../result.ts";
 import {
+  type NumberFormat,
   driverNodeId,
   type DriverDirection,
   type DriverNode,
   type DriverRelation,
-} from "./driver-tree.ts";
+} from "@dipper/contracts";
+import type { DatasetResult } from "../result.ts";
 import {
   childSign,
   reconcileAdditive,

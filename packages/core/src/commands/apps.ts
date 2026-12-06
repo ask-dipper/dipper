@@ -2,7 +2,7 @@ import Type from "typebox";
 import type { Person } from "../access/access.ts";
 import { findApp } from "../apps/files.ts";
 import { appCan } from "../apps/permissions.ts";
-import { AppId, AppSummary, OpenedApp, type App, type DraftInfo } from "../apps/schema.ts";
+import { AppId, AppSummary, OpenedApp, type App, type DraftInfo } from "@dipper/contracts";
 import { listSummaries } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
 import { draftInfo, onlyADraft, withDrafts } from "../apps/drafts/draft.ts";

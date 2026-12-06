@@ -1,7 +1,6 @@
 // A sketch becomes the app once nothing on it is a placeholder (concept/apps.md#sketches).
 import type { Document } from "yaml";
-import { placeholder } from "./kinds/placeholder.ts";
-import type { App } from "./schema.ts";
+import { placeholder, type App } from "@dipper/contracts";
 import { placedComponents } from "./tree.ts";
 
 /** Whether the app is a sketch with every component promoted. */

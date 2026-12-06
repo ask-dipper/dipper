@@ -19,7 +19,7 @@ import { cubeQuery, datesOf, type ResolvedValue } from "./query.ts";
 import { compares } from "./derived.ts";
 import { runDerived, type Ran } from "./derived-run.ts";
 import { findDataset } from "./run-find.ts";
-import { isDerived, type App, type CubeDataset } from "./schema.ts";
+import { isDerived, type App, type CubeDataset } from "@dipper/contracts";
 import { sliceFilters, splitDataset, unsplittable } from "./split.ts";
 import { totalsDataset } from "./totals.ts";
 import { bucketed, sparklineBucket, unbucketable } from "./sparkline.ts";

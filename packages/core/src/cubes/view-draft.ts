@@ -1,6 +1,6 @@
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { MODEL_NAME, SOURCE_NAME } from "../metrics/names.ts";
+import { MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 
 export const ViewName = Type.String({
   pattern: MODEL_NAME,

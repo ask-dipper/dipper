@@ -15,7 +15,7 @@ import { retireNotes, termsReplacedBy } from "./retire.ts";
 import { wordingWarnings } from "./wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
 import { printMeasure, type Measure, type MemberList } from "../model/write.ts";
-import { isModelName } from "./names.ts";
+import { isModelName } from "../model/names.ts";
 import type { Warehouse } from "../cube/client.ts";
 
 export interface Plan {

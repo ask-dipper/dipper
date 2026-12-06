@@ -4,7 +4,7 @@
 import type { Checked } from "../apps/check.ts";
 import { readApp } from "../apps/files.ts";
 import { canSee } from "../apps/permissions.ts";
-import type { App } from "../apps/schema.ts";
+import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { appOf, inputsOf } from "./check.ts";
 import type { Hub, HubApp, HubTab } from "./schema.ts";

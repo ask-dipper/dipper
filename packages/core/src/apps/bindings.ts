@@ -3,12 +3,13 @@ import type { Weekday } from "../dates/calendar.ts";
 import { dateRangeProblems } from "../dates/expression.ts";
 import { derivedProblems, readsDateRange } from "./derived.ts";
 import { driverTreeProblems } from "./driver-tree-bindings.ts";
-import { boundOf } from "./kinds/index.ts";
-import { driverTree, walkDriverNodes } from "./kinds/driver-tree.ts";
-import { unbucketable } from "./sparkline.ts";
-import { NAME, NAME_LENGTH, type Bound } from "./kinds/parts.ts";
-import { groupedOf, readsDataset } from "./reads.ts";
 import {
+  boundOf,
+  driverTree,
+  walkDriverNodes,
+  NAME,
+  NAME_LENGTH,
+  type Bound,
   inputRefProblem,
   isDerived,
   parseRef,
@@ -17,7 +18,9 @@ import {
   type DataComponent,
   type Dataset,
   type Input,
-} from "./schema.ts";
+} from "@dipper/contracts";
+import { unbucketable } from "./sparkline.ts";
+import { groupedOf, readsDataset } from "./reads.ts";
 import { placedComponents } from "./tree.ts";
 import { compareProblems } from "./kpi-compare.ts";
 import { sparklineProblems } from "./sparkline.ts";

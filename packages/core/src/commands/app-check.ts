@@ -4,7 +4,7 @@ import Type from "typebox";
 import { AppCheck } from "../apps/check-result.ts";
 import { drawComponents } from "../apps/drawn.ts";
 import { InputValues } from "../apps/inputs.ts";
-import { AppId, Name } from "../apps/schema.ts";
+import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 

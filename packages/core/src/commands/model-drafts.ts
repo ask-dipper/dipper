@@ -23,7 +23,7 @@ import {
 } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { plannedOf, publishDraft, type Publishing } from "../metrics/publish.ts";
-import { MEMBER_NAME } from "../metrics/names.ts";
+import { MEMBER_NAME } from "../model/names.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
 /** A drafted metric's or segment's name in queries, which its draft is kept by. */

@@ -9,6 +9,7 @@
     "./browser": "./src/browser.ts"
   },
   "dependencies": {
+    "@dipper/contracts": "workspace:*",
     "@duckdb/node-api": "1.5.6-r.2",
     "cron-parser": "5.10.5",
     "culori": "4.0.2",

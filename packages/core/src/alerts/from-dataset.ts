@@ -4,7 +4,7 @@
 import { inputValues } from "../apps/inputs.ts";
 import { cubeQuery, type ResolvedValue } from "../apps/query.ts";
 import { findDataset } from "../apps/run.ts";
-import { isDerived, type App, type CubeDataset } from "../apps/schema.ts";
+import { isDerived, type App, type CubeDataset } from "@dipper/contracts";
 import type { Weekday } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import type { AlertQuery } from "./schema.ts";

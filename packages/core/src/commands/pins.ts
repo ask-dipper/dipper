@@ -4,7 +4,7 @@
 // comes back where it was (concept/apps.md#archive).
 import Type from "typebox";
 import { listApps } from "../apps/files.ts";
-import { AppId } from "../apps/schema.ts";
+import { AppId } from "@dipper/contracts";
 import { addDays } from "../dates/calendar.ts";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";

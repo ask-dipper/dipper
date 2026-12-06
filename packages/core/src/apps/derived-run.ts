@@ -9,7 +9,7 @@ import { CommandError } from "../errors.ts";
 import { prepareSql, sqlParameters, upstreamsOf } from "./derived.ts";
 import type { ResolvedValue } from "./query.ts";
 import type { DatasetResult } from "./result.ts";
-import { isDerived, type App, type DerivedDataset } from "./schema.ts";
+import { isDerived, type App, type DerivedDataset } from "@dipper/contracts";
 
 type Values = Readonly<Record<string, ResolvedValue>>;
 

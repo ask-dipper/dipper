@@ -1,7 +1,6 @@
 // The app.check result as seen in the browser and by the agent.
 import Type, { type Static } from "typebox";
-import { Name } from "./schema.ts";
-import { COMPONENT_TYPES } from "./sizes.ts";
+import { Name, COMPONENT_TYPES } from "@dipper/contracts";
 
 const Drawn = Type.Object(
   {

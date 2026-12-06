@@ -1,6 +1,6 @@
 import Type from "typebox";
 import { OptionsResult } from "../apps/result.ts";
-import { AppId, Name } from "../apps/schema.ts";
+import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { loadQuery } from "../cube/client.ts";
 import { requestFor } from "../cube/request.ts";

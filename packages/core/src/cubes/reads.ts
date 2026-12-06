@@ -3,7 +3,7 @@
 // here, so a column a lookup brings reads like one of the mart's own.
 import type { Mart, MartColumn } from "../marts/dbt.ts";
 import type { Located, ModelCube } from "../model/model.ts";
-import type { Peer } from "../metrics/visibility.ts";
+import type { Peer } from "../model/visibility.ts";
 import { declaredMartOf, lookupsIn, nameOfPicked, type StoredLookup } from "./lookups.ts";
 
 /**

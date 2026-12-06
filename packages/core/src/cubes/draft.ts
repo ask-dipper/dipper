@@ -2,7 +2,7 @@
 // other marts it looks up, its dimensions, its metrics, and the groups that see it.
 import Type, { type Static, type TArray, type TString, type TUnion } from "typebox";
 import { MetricDraft } from "../metrics/draft.ts";
-import { ICON_NAME, MODEL_NAME, SOURCE_NAME } from "../metrics/names.ts";
+import { ICON_NAME, MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 import { SEGMENT_FIELDS } from "../metrics/draft-fields.ts";
 import { lookupsInput } from "./lookups.ts";
 

@@ -5,8 +5,15 @@
 // model defines it.
 import { daysBetween, type Unit } from "../dates/calendar.ts";
 import type { Resolved } from "../dates/resolve.ts";
-import { kpi, sparklineSource } from "./kinds/kpi.ts";
-import { isDerived, type App, type Component, type CubeDataset, type Dataset } from "./schema.ts";
+import {
+  kpi,
+  sparklineSource,
+  isDerived,
+  type App,
+  type Component,
+  type CubeDataset,
+  type Dataset,
+} from "@dipper/contracts";
 import { placedComponents } from "./tree.ts";
 
 /** The longest dates drawn a day at a time, and then a week at a time. Longer ones are months. */

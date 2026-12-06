@@ -1,7 +1,7 @@
 // What the commands an app and a hub share word for word are built from: the input that names
 // one by its own key, `app` or `hub`, and the command that lists its published versions.
 import Type, { type TObject, type TProperties } from "typebox";
-import { AppId } from "../apps/schema.ts";
+import { AppId } from "@dipper/contracts";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { PublishedVersion } from "../apps/drafts/schema.ts";
 import { HubId } from "../hubs/schema.ts";

@@ -1,7 +1,7 @@
 // Series styles (concept/apps.md#series-styles): the colors and strokes a chart sets by hand.
 import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
-import { boundOf, Component } from "./index.ts";
+import { boundOf, Component } from "@dipper/contracts";
 
 const line = {
   id: "c",

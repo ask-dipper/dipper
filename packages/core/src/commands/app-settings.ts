@@ -4,7 +4,7 @@
 import { strict } from "../strict.ts";
 import Type from "typebox";
 import { changeApp } from "../apps/change.ts";
-import { AppId, AppSummary } from "../apps/schema.ts";
+import { AppId, AppSummary } from "@dipper/contracts";
 import { checkedGroups, COMMITS, settingsChange, SettingsInput } from "../apps/settings.ts";
 import { summarize } from "../apps/summary.ts";
 import { accessProblems, restrictedNotes } from "../apps/validate.ts";

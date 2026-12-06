@@ -9,8 +9,7 @@ import { CommandError } from "../../errors.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { applyOp, reapplyOp } from "../ops/apply.ts";
-import type { AppOp } from "../ops/schema.ts";
-import type { App, Component } from "../schema.ts";
+import type { AppOp, App, Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
 

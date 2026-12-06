@@ -5,7 +5,7 @@ import {
   referenceLineProblems,
   ReferenceLines,
   ScatterReferenceLines,
-} from "./reference-lines.ts";
+} from "@dipper/contracts";
 
 describe("ReferenceLines", () => {
   it("takes a preset value, and an average or a median", () => {

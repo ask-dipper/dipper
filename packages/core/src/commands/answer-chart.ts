@@ -6,7 +6,7 @@ import {
   ChartRequest,
   type ChartResult,
 } from "../apps/answer.ts";
-import type { SeriesComponent } from "../apps/kinds/series.ts";
+import type { SeriesComponent } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";

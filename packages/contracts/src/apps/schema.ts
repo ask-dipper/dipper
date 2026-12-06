@@ -11,7 +11,7 @@ import { Color, Icon } from "./look.ts";
 
 // Components (concept/apps.md#components) are in kinds/, a file for each kind.
 export { Component, type DataComponent } from "./kinds/index.ts";
-export { At, Name, Title } from "./kinds/parts.ts";
+export { At, Name } from "./kinds/parts.ts";
 
 export const AppId = Type.String({
   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$",

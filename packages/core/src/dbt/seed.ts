@@ -6,7 +6,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { draftBody } from "../drafts/schemas.ts";
 import { FILE_ID } from "../chat/attached-files.ts";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 import { COLUMN_TYPE, ColumnName } from "./draft.ts";
 import { PASTE_CAP, SEED_FILE_CAP } from "./seed-csv.ts";
 

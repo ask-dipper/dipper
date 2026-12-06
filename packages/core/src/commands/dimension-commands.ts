@@ -9,7 +9,7 @@ import { DimensionDraft, DimensionDraftBody, KeptDimensionDraft } from "../dimen
 import { planDimension } from "../dimensions/plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
 import { draftCommands, draftShapes } from "./model-drafts.ts";
-import { MEMBER_NAME } from "../metrics/names.ts";
+import { MEMBER_NAME } from "../model/names.ts";
 
 const DimensionName = Type.String({
   pattern: MEMBER_NAME,

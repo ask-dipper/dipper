@@ -2,7 +2,7 @@
 // note, what the check found, how far the data went, and links to the alert and its app. Every channel
 // sends these words. A check that reads personal data sends none of its values.
 import type { Column } from "../cube/schema.ts";
-import { formatCell } from "../apps/format.ts";
+import { formatCell } from "@dipper/contracts";
 import { pathOf } from "../web/view.ts";
 import type { AlertMessage } from "./scheduler.ts";
 import { TRIGGERED } from "./schema.ts";
