@@ -109,8 +109,8 @@ export type ChatAction =
       readonly open: OpenQuestions;
       readonly answers: readonly Answer[];
     }
-  /** The stream opened again, and resends the answer in flight from its start. */
-  | { readonly type: "connected" }
+  /** The stream reopened or needs to reconnect. */
+  | { readonly type: "connection"; readonly connected: boolean }
   /** Something failed in a conversation. One for a conversation no longer shown is dropped. */
   | {
       readonly type: "failed";
@@ -377,6 +377,16 @@ function settingState(view: ChatView, action: SettingChange): ChatView {
     : { ...view, thinking: action.thinking };
 }
 
+const RECONNECTING = "The chat connection closed. Reconnecting…";
+
+function streamState(view: ChatView, connected: boolean): ChatView {
+  if (connected) {
+    const { problem } = view;
+    return { ...view, live: [], problem: problem === RECONNECTING ? undefined : problem };
+  }
+  return view.problem === undefined ? { ...view, problem: RECONNECTING } : view;
+}
+
 export function chatReducer(view: ChatView, action: ChatAction): ChatView {
   if (isStale(view, action)) {
     return view;
@@ -394,8 +404,8 @@ export function chatReducer(view: ChatView, action: ChatAction): ChatView {
       return withEvent(view, action.event);
     case "answered":
       return withAnswers(view, action.open, action.answers);
-    case "connected":
-      return { ...view, live: [] };
+    case "connection":
+      return streamState(view, action.connected);
     case "began":
       return { ...view, conversation: action.conversation };
     case "reset":

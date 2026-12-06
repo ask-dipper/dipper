@@ -102,7 +102,7 @@ it("keeps the newest history across a terminal stream drop", async () => {
     await first.promise;
   });
   expect(result.current.view.history).toEqual(newer.history);
-  expect(result.current.view.problem).toBeUndefined();
+  expect(result.current.view.problem).toMatch(/reconnecting/i);
 });
 
 it("ignores an older list response even if it finishes last", async () => {
