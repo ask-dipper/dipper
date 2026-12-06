@@ -286,6 +286,8 @@ flowchart LR
   reachability, freshness, and SQL execution.
 - `loads/run.ts` and `loads/run-reader.ts` define run status and the read port. `dagster/`
   supplies the adapter, and command workflows use the port.
+- `model/reads.ts` resolves marts and lookups for Cube, dbt, and lineage. `model/member-plan.ts`
+  lays out the YAML and access policy shared by drafts of metrics, segments, and dimensions.
 - `repo/` owns file and git operations. Root workflows such as `validate-repo.ts` and
   `model-rename.ts` coordinate the features that use them.
 

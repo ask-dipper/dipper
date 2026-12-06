@@ -7,7 +7,7 @@ import Type, { type Static } from "typebox";
 import { NOTHING } from "../strict.ts";
 import { defineCommand, mayRun } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { tablesOf } from "../cubes/reads.ts";
+import { tablesOf } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
 import { SampleRows } from "../warehouse/sample-rows.ts";
 import { MOST_ROWS, queryWarehouse } from "../warehouse/query.ts";

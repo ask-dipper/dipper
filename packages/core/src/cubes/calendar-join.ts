@@ -15,7 +15,7 @@ import type { Located, ModelCube } from "../model/model.ts";
 import { addJoin, dropJoin } from "../model/write.ts";
 import { CALENDAR, DATE_KEY, isCalendar, withCalendarCube } from "./calendar-file.ts";
 import { dayStartSql, isDateOnly, type DayZone } from "./day-sql.ts";
-import { columnsOf } from "./reads.ts";
+import { columnsOf } from "../model/reads.ts";
 
 /** A cube's calendar join as Dipper would write it, or why it writes none. */
 export type CalendarJoin =

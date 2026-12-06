@@ -22,7 +22,7 @@ import { readTablesNamed } from "../sources/raw-read.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
 import { countKey } from "./key-count.ts";
 import { keySql, testsKey } from "./key-sql.ts";
-import { columnsOf, martNameOf, tablesOf, unnamedMart } from "./reads.ts";
+import { columnsOf, martNameOf, tablesOf, unnamedMart } from "../model/reads.ts";
 
 interface ColumnPair {
   readonly column: string;

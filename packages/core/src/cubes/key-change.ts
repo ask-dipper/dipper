@@ -8,7 +8,7 @@ import type { ModelCube, PolicyEntry } from "../model/model.ts";
 import { addMember } from "../model/write.ts";
 import { joinedKeySql, keySql, testsKey } from "./key-sql.ts";
 import { columnOf } from "./members.ts";
-import type { CubeMart } from "./reads.ts";
+import type { CubeMart } from "../model/reads.ts";
 
 /** The draft Cube counts a key from, and the counts' names. */
 export interface KeyCount {

@@ -26,11 +26,11 @@ import { datedCube, type Dated } from "./calendar-join.ts";
 import { ADDED_COVERAGE, withCoverageCube } from "./coverage-file.ts";
 import { planLookupChange, type LookupChange } from "./lookup-change.ts";
 import { CubeDetails } from "./change-result.ts";
-import { lookupsInput } from "./lookups.ts";
+import { lookupsInput } from "../model/lookups.ts";
 import { lookupRepeats } from "./preview.ts";
 import { countKey } from "./key-count.ts";
 import { planReading, type ReadingChange } from "./reading-change.ts";
-import { tablesOf } from "./reads.ts";
+import { tablesOf } from "../model/reads.ts";
 import { keyInput, tableInput } from "./draft.ts";
 
 /** What to change. A key left out stays as it is. */

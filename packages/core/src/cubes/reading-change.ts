@@ -9,9 +9,9 @@ import { editCube } from "../model/member-edit.ts";
 import { addMember } from "../model/write.ts";
 import { changeKey, type KeyCount } from "./key-change.ts";
 import { testsKey } from "./key-sql.ts";
-import { lookupsIn } from "./lookups.ts";
+import { lookupsIn } from "../model/lookups.ts";
 import { columnOf, findMart } from "./members.ts";
-import { columnsOf, tablesOf, withLookups, type CubeMart } from "./reads.ts";
+import { columnsOf, tablesOf, withLookups, type CubeMart } from "../model/reads.ts";
 import { tableOf } from "./table.ts";
 
 export interface ReadingAsk {
