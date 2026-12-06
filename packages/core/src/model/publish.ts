@@ -8,7 +8,7 @@ import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { isVersion, stale, storeOf } from "../drafts/store.ts";
 import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { changeRepoFile, type Edited } from "../repo/change.ts";
+import { changeRepoFile, type Edited } from "../change-repo.ts";
 import { refuseBrokenViews } from "./view-check.ts";
 import { withCubeDraft } from "./cube-draft.ts";
 

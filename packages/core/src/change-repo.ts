@@ -1,0 +1,116 @@
+// Applies client-repo edits after checking model impact, then commits them as the person
+// (concept/edit-lifecycle.md).
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Person } from "./access/access.ts";
+import type { Context } from "./command.ts";
+import { CommandError } from "./errors.ts";
+import { refuseBrokenViews } from "./model/view-check.ts";
+import { applyRepoChanges } from "./repo/change.ts";
+import { ifMissing } from "./repo/files.ts";
+import { withWriteLock, type Held } from "./repo/lock.ts";
+
+/**
+ * What a change makes of the file: its new text, or undefined to remove it, the commit's one
+ * line, and what to return.
+ */
+export interface Edited<T> {
+  readonly text: string | undefined;
+  readonly message: string;
+  readonly result: T;
+  /**
+   * Other files the change writes in the same commit, each with its new text, or undefined to
+   * remove it: a metric's publish removes the term the metric replaces.
+   */
+  readonly also?: readonly { readonly file: string; readonly text: string | undefined }[];
+}
+
+/**
+ * Reads the file, undefined when it is missing, and hands it to `edit`, which throws to refuse
+ * the change. Writes what `edit` returns and, where the client repo is its own git repo, commits
+ * it as the person. A new file gets its folder made; a removed file takes its folder with it when
+ * nothing else is left there. A change that alters nothing writes and commits nothing. Changes to
+ * one client repo run one at a time, so each reads the file the one before it left. After a
+ * successful edit, including one with no file changes, `afterWrite` runs with the lock still held.
+ */
+export async function changeRepoFile<T>(
+  context: Context,
+  file: string,
+  edit: (before: string | undefined) => Edited<T> | Promise<Edited<T>>,
+  afterWrite?: (held: Held) => Promise<void>,
+): Promise<T> {
+  return withRepoChange(context, async (change, held) => {
+    const result = await change(file, edit);
+    await afterWrite?.(held);
+    return result;
+  });
+}
+
+type ChangeFile = <T>(
+  file: string,
+  edit: (before: string | undefined) => Edited<T> | Promise<Edited<T>>,
+) => Promise<T>;
+
+/** Holds the write lock while the caller discovers the files to edit and commits the change. */
+export async function withRepoChange<T>(
+  context: Context,
+  prepare: (change: ChangeFile, held: Held) => Promise<T>,
+): Promise<T> {
+  return withWriteLock(
+    context.repoDir,
+    async (held) =>
+      prepare(async (file, edit) => {
+        const read = async (each: string): Promise<string | undefined> =>
+          readFile(join(context.repoDir, each), "utf8").catch(ifMissing(undefined));
+        const before = await read(file);
+        const { text, message, result, also = [] } = await edit(before);
+        const others = await Promise.all(
+          also.map(async (other) => ({ ...other, before: await read(other.file) })),
+        );
+        const changes = [{ file, before, text }, ...others].filter(
+          (change) => change.text !== change.before,
+        );
+        if (changes.length === 0) {
+          return result;
+        }
+        await refuseBrokenViews(
+          context.repoDir,
+          new Map(changes.map((change) => [change.file, change.text])),
+        );
+        await applyRepoChanges(context, changes, message, held.gitRoot);
+        return result;
+      }, held),
+    { signal: context.signal },
+  );
+}
+
+/** What `removeById` needs to know about one kind of item in a repo file. */
+export interface Removal<T> {
+  readonly file: string;
+  /** What the item is called in messages, such as "event". */
+  readonly kind: string;
+  readonly itemsIn: (text: string | undefined) => T[];
+  readonly drop: (text: string, id: string) => string;
+  /** Items the person may not see read as missing. Everything is visible when left out. */
+  readonly visible?: (person: Person, item: T) => boolean;
+}
+
+/** Removes the item with this id from the file and commits it. Throws not_found when missing. */
+export async function removeById<T extends { id: string; title: string }>(
+  context: Context,
+  id: string,
+  removal: Removal<T>,
+): Promise<T> {
+  const { file, kind, itemsIn, drop, visible = () => true } = removal;
+  return changeRepoFile(context, file, (before) => {
+    const removed = itemsIn(before).find((item) => item.id === id);
+    if (before === undefined || removed === undefined || !visible(context.person, removed)) {
+      throw new CommandError("not_found", `There is no ${kind} ${id}.`);
+    }
+    return {
+      text: drop(before, id),
+      message: `Remove ${kind} "${removed.title}"`,
+      result: removed,
+    };
+  });
+}

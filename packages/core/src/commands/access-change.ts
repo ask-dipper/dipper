@@ -24,7 +24,7 @@ import { describeErrors } from "../schema/describe.ts";
 import { strict } from "../strict.ts";
 import { checkNameFree } from "../access/rules.ts";
 import { CommandError } from "../errors.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 
 const ACCESS_FILE = "access.yaml";
 

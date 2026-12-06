@@ -5,7 +5,7 @@ import { NOTHING } from "../strict.ts";
 import Type from "typebox";
 import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "../repo/brand-context.ts";
 import { defineCommand } from "../command.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 
 const Warnings = Type.Array(Type.String(), {
   description:

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { clientRepo, clientRepoWith, fileIn, SALES } from "../commands/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { changeRepoFile } from "./change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { git } from "./git.ts";
 
 vi.mock("node:fs/promises", { spy: true });

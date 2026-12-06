@@ -3,7 +3,7 @@
 import { parse } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { repoText } from "../repo/files.ts";
 import { checkApp } from "./check.ts";
 import { editYaml, type KeyChange } from "./edit.ts";

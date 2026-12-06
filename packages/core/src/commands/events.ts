@@ -21,7 +21,7 @@ import {
   unknownGroups,
 } from "../events/file.ts";
 import { scopeProblems } from "../events/scope.ts";
-import { changeRepoFile, removeById, type Removal } from "../repo/change.ts";
+import { changeRepoFile, removeById, type Removal } from "../change-repo.ts";
 
 export const eventList = defineCommand({
   name: "event.list",
