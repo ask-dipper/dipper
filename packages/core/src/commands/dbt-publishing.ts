@@ -7,7 +7,7 @@ import Type, { type Static, type TString } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import type { DbtCheck as Check } from "../dbt/checks.ts";
 import type { Previewed } from "../dbt/previewed.ts";
-import { namedReaders, readersOf, type Readers as Read } from "../dbt/uses.ts";
+import { isRead, namedReaders, readersOf, type Readers as Read } from "../dbt/uses.ts";
 import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { CommandError } from "../errors.ts";
@@ -234,8 +234,8 @@ interface Removing {
 }
 
 /**
- * Removes a model or a snapshot, committed as the person, unless a model or a cube reads it. Once
- * it's committed, Pipelines' dbt_model_drop deletes its table.
+ * Removes a model, a snapshot, or a seed, committed as the person, unless a model, a snapshot, or a
+ * cube reads it. Once it's committed, Pipelines' dbt_model_drop deletes its table.
  */
 export async function removeUnread(
   context: Context,
@@ -244,7 +244,7 @@ export async function removeUnread(
 ): Promise<Static<typeof Removed>> {
   const files = await withRepoChange(context, async (change) => {
     const readers: Read = await readersOf(context.repoDir, name);
-    if (readers.models.length > 0 || readers.cubes.length > 0) {
+    if (isRead(readers)) {
       throw new CommandError(
         "conflict",
         `${name} is read by ${namedReaders(readers)}, so it can't be removed. Change those first.`,

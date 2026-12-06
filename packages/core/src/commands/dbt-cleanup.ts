@@ -4,7 +4,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
 import { ModelCleanup, ModelName } from "../dbt/draft.ts";
-import { namedReaders, readersOf } from "../dbt/uses.ts";
+import { isRead, namedReaders, readersOf } from "../dbt/uses.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { CommandError } from "../errors.ts";
 import { startDrop } from "../loads/drops.ts";
@@ -53,7 +53,7 @@ async function checkRemoved(context: Context, model: string, gitRoot: boolean): 
     );
   }
   const readers = await readersOf(repoDir, model);
-  if (readers.models.length > 0 || readers.cubes.length > 0) {
+  if (isRead(readers)) {
     throw new CommandError(
       "conflict",
       `${model} is read by ${namedReaders(readers)}, so its table stays. Change those first.`,
@@ -92,8 +92,7 @@ export const dbtCleanupList = defineCommand({
     );
     const allowed = await Promise.all(
       existing.map(async (model) => {
-        const { models, cubes } = await readersOf(repoDir, model);
-        return models.length === 0 && cubes.length === 0 ? [model] : [];
+        return isRead(await readersOf(repoDir, model)) ? [] : [model];
       }),
     );
     return { result: allowed.flat() };
@@ -103,7 +102,7 @@ export const dbtCleanupList = defineCommand({
 export const dbtCleanup = defineCommand({
   name: "dbt.cleanup",
   description:
-    "Deletes the warehouse table or view a removed dbt model left behind, for Developers. Refused unless the client repo records its removal and no model or cube reads it. Starts Pipelines’ dbt_model_drop with the model name, never a table name or SQL. Returns its run, which run.wait waits for. Changes no files.",
+    "Deletes the warehouse table or view a removed dbt model left behind, for Developers. Refused unless the client repo records its removal and no model, snapshot, or cube reads it. Starts Pipelines’ dbt_model_drop with the model name, never a table name or SQL. Returns its run, which run.wait waits for. Changes no files.",
   guidance:
     "Use when a Developer asks to retry table cleanup after dbt.remove reports dropProblem, or to clean up a dbt model already removed in a commit. Ask first: say which model’s leftover warehouse table or view will be permanently deleted. If Dagster lacks dbt_model_drop, say the client’s Pipelines stack must be updated before retrying. Do not use SQL or try dbt.remove again.",
   input: Type.Object({ model: ModelName }, { additionalProperties: false }),

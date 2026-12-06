@@ -183,7 +183,7 @@ export const { kind: dbtKind, remove: dbtRemove } = removableKind({
   },
   removal: {
     name: "dbt.remove",
-    description: `Removes one of the client's own dbt models: its SQL file and its YAML entry, committed as the person. ${ONLY} Refused, naming them, while other models read it with ref() or a cube is on it. Once it's committed, Dipper starts Pipelines' dbt_model_drop, which deletes the model's table in the warehouse, so nothing is left that no model builds: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why and the table stays. Once the problem is fixed, dbt.cleanup retries the table cleanup without removing the model again.`,
+    description: `Removes one of the client's own dbt models: its SQL file and its YAML entry, committed as the person. ${ONLY} Refused, naming them, while other models read it with ref(), a snapshot watches it, or a cube is on it. Once it's committed, Dipper starts Pipelines' dbt_model_drop, which deletes the model's table in the warehouse, so nothing is left that no model builds: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why and the table stays. Once the problem is fixed, dbt.cleanup retries the table cleanup without removing the model again.`,
     Name: ModelName,
     files: removalFiles,
   },

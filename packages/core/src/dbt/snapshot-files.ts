@@ -99,6 +99,24 @@ export async function snapshotNames(repoDir: string): Promise<string[]> {
   return (await projectSnapshots(repoDir)).snapshots.map(({ name }) => name);
 }
 
+/**
+ * The snapshots that read a table, by name: each whose YAML relation the test passes, and each SQL
+ * file of the older form whose text it passes, by the file's name.
+ */
+export async function snapshotsReading(
+  repoDir: string,
+  reads: (text: string) => boolean,
+): Promise<string[]> {
+  const { snapshots, sql } = await projectSnapshots(repoDir);
+  const older = await Promise.all(
+    sql.map(async (file) =>
+      reads(await readFile(join(repoDir, file), "utf8")) ? [basename(file, ".sql")] : [],
+    ),
+  );
+  const named = snapshots.filter(({ relation }) => relation !== undefined && reads(relation));
+  return [...new Set([...named.map(({ name }) => name), ...older.flat()])].toSorted();
+}
+
 /** Two relations alike once spaces and the kind of quotes are set aside. */
 const sameRelation = (a: string | undefined, b: string): boolean =>
   (a ?? "").replaceAll(/\s/g, "").replaceAll('"', "'") === b.replaceAll(/\s/g, "");

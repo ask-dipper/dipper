@@ -424,6 +424,19 @@ describe("dbt.seed.remove", () => {
     expect(drop).not.toHaveBeenCalled();
   });
 
+  it("refuses while a snapshot's YAML watches it, naming the snapshot", async () => {
+    await mkdir(join(repoDir, "transform", "snapshots"), { recursive: true });
+    await writeFile(
+      join(repoDir, "transform", "snapshots", "target_history.yml"),
+      `snapshots:\n  - name: target_history\n    relation: ref('${NAME}')\n    config: { unique_key: region, strategy: check, check_cols: all }\n`,
+    );
+    await commit("Watch the seed");
+    const refused = await runCommand("dbt.seed.remove", { seed: NAME }, as(OMAR));
+    expect(refused).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(messageOf(refused)).toContain("the snapshots target_history");
+    expect(drop).not.toHaveBeenCalled();
+  });
+
   it("removes its CSV and YAML as the person, then has Pipelines delete its table", async () => {
     expect(await runCommand("dbt.seed.remove", { seed: NAME }, as(OMAR))).toEqual({
       ok: true,
