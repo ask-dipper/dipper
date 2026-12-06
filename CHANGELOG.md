@@ -46,6 +46,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   `DIPPER_WEB_SERVICE` to a client whose live web app is a service; once, move the settings of a
   hand-written `override.conf` in that service's drop-in folder to another drop-in, or delete it
   if it only ran Dipper.
+- A restart that reuses the Dipper process ID can recover a repo lock left by the previous
+  process immediately (#18). Upgrade step: none.
 - A client's second web server refuses to start and names the one that runs, since two write the
   same chats and break each other's. Acme's worktrees still each run one. Upgrade step: none.
 - A client's Dipper stack starts again after its machine restarts, and the live web service that
