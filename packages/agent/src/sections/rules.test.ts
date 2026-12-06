@@ -43,3 +43,12 @@ describe("the rules for a cube's file", () => {
     expect(text).toContain("run draft.preview with kind cube.edit");
   });
 });
+
+describe("the rules for metric tags, app edits, and plain confirmations", () => {
+  it("avoid blindly obeying auto-tagged metrics that clash with the page or minting model metrics for an app card", () => {
+    const text = rules();
+    expect(text).toContain("quietly auto-tagged inside a larger phrase");
+    expect(text).toContain("Match the app's existing date basis and datasets");
+    expect(text).toContain("lead with a plain yes or no and the plain-English formula");
+  });
+});
