@@ -43,3 +43,16 @@ export async function namedSchedule(
   }
   return { found, named };
 }
+
+/** Finds the cron after a reload, optionally waiting for the cadence metadata too. */
+export function cronIn(
+  loads: readonly Load[],
+  load: string,
+  schedule: string,
+  { withCadence = false }: { readonly withCadence?: boolean } = {},
+): string | undefined {
+  const found = loads
+    .find((each) => each.name === load)
+    ?.schedules.find((each) => each.name === schedule);
+  return withCadence && found?.cadence === undefined ? undefined : found?.cron;
+}
