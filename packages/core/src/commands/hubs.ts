@@ -4,6 +4,7 @@
 import { strict } from "../strict.ts";
 import Type from "typebox";
 import { Document, isMap, isNode, parseDocument } from "yaml";
+import { PublishedVersion } from "../apps/drafts/schema.ts";
 import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { defineCommand, type Context } from "../command.ts";
@@ -12,6 +13,7 @@ import { changeRepoFile } from "../change-repo.ts";
 import { keepFormat } from "../repo/yaml-print.ts";
 import { checkHub } from "../hubs/check.ts";
 import { appsNamedIn, checkHubText, findHub, hubFile, seen } from "../hubs/files.ts";
+import { hubVersions, restorableHub } from "../hubs/history.ts";
 import { hiddenIds, hiddenProblems, keepHidden, seenEntries, unseenIds } from "../hubs/hidden.ts";
 import { Hub, HubId, HubSummary, LiveHub } from "../hubs/schema.ts";
 import { hubCan, listSummaries } from "../hubs/summary.ts";
@@ -186,18 +188,58 @@ export const hubSave = defineCommand({
 export const hubRemove = defineCommand({
   name: "hub.remove",
   description:
-    "Removes a hub, deleting hubs/<id>.yaml in a commit as the person. Its apps stay as they are, and git keeps the file, so hub.save can bring it back. Any editor who can see the hub can.",
+    "Removes a hub, deleting hubs/<id>.yaml in a commit as the person. Its apps stay as they are, and git keeps the file. Use hub.history and hub.restore to bring it back. Any editor who can see the hub can.",
   input: Type.Object({ hub: HubId }, strict),
   output: Type.Object({ hub: HubId }, strict),
   effects: "write",
   role: "editor",
   run: async ({ hub: id }, context) => {
-    const hub = await findHub(context, id);
-    await changeRepoFile(context, hubFile(id), () => ({
-      text: undefined,
-      message: `Remove hub "${hub.title}"`,
-      result: undefined,
-    }));
+    await changeRepoFile(context, hubFile(id), async () => {
+      const hub = await findHub(context, id);
+      return { text: undefined, message: `Remove hub "${hub.title}"`, result: undefined };
+    });
+    return { result: { hub: id } };
+  },
+});
+
+export const hubHistory = defineCommand({
+  name: "hub.history",
+  description:
+    "Lists a hub's restorable versions from the workspace repo, newest first, even after it was removed. Shows only versions whose apps the editor can open. Use the full commit from this list with hub.restore.",
+  input: Type.Object({ hub: HubId }, strict),
+  output: Type.Array(PublishedVersion),
+  effects: "read",
+  role: "editor",
+  run: async ({ hub }, context) => ({ result: await hubVersions(context, hub) }),
+});
+
+export const hubRestore = defineCommand({
+  name: "hub.restore",
+  description:
+    "Brings back a removed hub from a full commit returned by hub.history. Restores its title, tabs and filters after checking all its apps and filters. Refuses if a hub with that id already exists.",
+  guidance: "Read hub.history first. Ask before restoring the version the editor chooses.",
+  input: Type.Object(
+    {
+      hub: HubId,
+      commit: Type.String({
+        pattern: "^[a-f0-9]{40}$",
+        description: "The full commit from hub.history.",
+      }),
+    },
+    strict,
+  ),
+  output: Type.Object({ hub: HubId }, strict),
+  effects: "write",
+  role: "editor",
+  run: async ({ hub: id, commit }, context) => {
+    await changeRepoFile(context, hubFile(id), async (before) => {
+      if (before !== undefined) {
+        throw new CommandError("conflict", `A hub with id ${id} already exists.`);
+      }
+      const { hub, text } = await restorableHub(context, id, commit);
+      refuseAny(await savedProblems(context, hub, { hub, hidden: new Set() }));
+      return { text, message: `Restore hub "${hub.title}"`, result: undefined };
+    });
     return { result: { hub: id } };
   },
 });
