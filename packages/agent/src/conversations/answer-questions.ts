@@ -25,7 +25,7 @@ import type { Answer } from "../browser.ts";
 import type { AnswerOutcome } from "../types.ts";
 import { grantChosen } from "../routines/routine-grants.ts";
 import { answerText, checkAnswers } from "./questions.ts";
-import { settleCutOff, startRunning, stopRunning, type RunningIn } from "./running.ts";
+import { settleCutOff, startRunning, stopRunning } from "./running.ts";
 import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -182,23 +182,6 @@ async function finish(
   }, context);
 }
 
-/**
- * Runs an allowed write and keeps how it went. Once that is done, or failed, this process no
- * longer runs it, so a mark a failed commit left is settled later as cut off.
- */
-async function runAllowed(
-  conversation: Conversation,
-  at: RunningIn,
-  starting: Starting,
-  run: RunAllowed,
-): Promise<Answers | undefined> {
-  try {
-    return await finish(conversation, starting, await runEach(run, conversation.id, starting));
-  } finally {
-    stopRunning(at, starting.id);
-  }
-}
-
 /** Runs the allowed calls one by one, in the order asked, each once. */
 async function runEach(
   run: RunAllowed,
@@ -246,45 +229,57 @@ export async function answerQuestions(
   const conversation = await ownConversation(store, email, id);
   const by = personKey(email);
   const at = { harness: store.harness, conversation: conversation.id };
-  const settled = await conversation.commit(async (tx): Promise<Settled> => {
-    const doc = await tx.doc(QuestionsDoc, conversation.id);
-    const open = doc.open.find((each) => each.id === questionsId);
-    if (open === undefined) {
-      return closedMessage(doc, questionsId);
+  let running: string | undefined;
+  try {
+    const settled = await conversation.commit(async (tx): Promise<Settled> => {
+      const doc = await tx.doc(QuestionsDoc, conversation.id);
+      const open = doc.open.find((each) => each.id === questionsId);
+      if (open === undefined) {
+        return closedMessage(doc, questionsId);
+      }
+      const outcome = settle(doc, open, answers, by);
+      if ("ok" in outcome) {
+        return outcome;
+      }
+      if (outcome.run !== undefined) {
+        running = outcome.run.id;
+        startRunning(at, running);
+      }
+      await touch(tx, store, { id: conversation.id, owner: by }, doc.pending.join(" "));
+      // A write a stopped process left running would hold these answers back for good.
+      const cutOff = settleCutOff(doc, at);
+      if (cutOff !== undefined) {
+        doc.pending.push(cutOff);
+      }
+      const grant = outcome.grant ?? outcome.run?.grant;
+      return { ok: true, text: ready(doc), run: outcome.run, grant };
+    }, context);
+    if (!settled.ok) {
+      return settled;
     }
-    const outcome = settle(doc, open, answers, by);
-    if ("ok" in outcome) {
-      return outcome;
+    if (settled.grant !== undefined && onGrant !== undefined) {
+      await onGrant(settled.grant);
     }
-    if (outcome.run !== undefined) {
-      startRunning(at, outcome.run.id);
+    const text =
+      settled.run === undefined
+        ? settled.text
+        : await finish(conversation, settled.run, await runEach(run, conversation.id, settled.run));
+    if (text !== undefined) {
+      await conversation.submit(
+        {
+          type: "input",
+          content: text.text,
+          entry: messageEntry({ answered: text.answered }),
+        },
+        context,
+      );
     }
-    await touch(tx, store, { id: conversation.id, owner: by }, doc.pending.join(" "));
-    // A write a stopped process left running would hold these answers back for good.
-    const cutOff = settleCutOff(doc, at);
-    if (cutOff !== undefined) {
-      doc.pending.push(cutOff);
+    return { ok: true };
+  } finally {
+    // A commit or grant write can fail before the allowed command starts. Release the in-process
+    // mark as well so the next message or answer can recover anything the commit left behind.
+    if (running !== undefined) {
+      stopRunning(at, running);
     }
-    const grant = outcome.grant ?? outcome.run?.grant;
-    return { ok: true, text: ready(doc), run: outcome.run, grant };
-  }, context);
-  if (!settled.ok) {
-    return settled;
   }
-  if (settled.grant !== undefined && onGrant !== undefined) {
-    await onGrant(settled.grant);
-  }
-  const text =
-    settled.run === undefined ? settled.text : await runAllowed(conversation, at, settled.run, run);
-  if (text !== undefined) {
-    await conversation.submit(
-      {
-        type: "input",
-        content: text.text,
-        entry: messageEntry({ answered: text.answered }),
-      },
-      context,
-    );
-  }
-  return { ok: true };
 }
