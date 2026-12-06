@@ -26,6 +26,8 @@ acme-dipper/     one repo per client
   dipper.config.yaml
   access.yaml    people, roles, groups
   client.yaml    Pipelines' settings: sources, schedules, warehouse (a client Pipelines loads)
+  toolkit.env    the Pipelines toolkit version the client pins
+  dipper.env     the Dipper version the client pins
   AGENTS.md
   transform/     dbt project: marts over Pipelines staging
   cube.js        Cube's configuration: the warehouse it attaches and how it reads groups
