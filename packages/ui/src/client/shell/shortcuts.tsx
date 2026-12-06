@@ -7,9 +7,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
-import { shortcutRows, type Reach } from "./go-keys.ts";
-import { Kbd } from "./kbd.tsx";
-import { chatKeys, newChatKeys, searchKeys, undoKeys } from "./keys.ts";
+import { shortcutRows, type Reach } from "../navigation/go-keys.ts";
+import { Kbd } from "../navigation/kbd.tsx";
+import { chatKeys, newChatKeys, searchKeys, undoKeys } from "../navigation/keys.ts";
 
 interface Shortcut {
   readonly keys: readonly string[];

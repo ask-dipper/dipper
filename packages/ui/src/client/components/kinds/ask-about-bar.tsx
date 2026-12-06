@@ -1,6 +1,6 @@
 import { MessageCircleIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
-import { BarActions, type BarAction } from "../../charts/bar-actions.ts";
+import { BarActions, type BarAction } from "@dipper/charts";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../../vendor/shadcn/popover.tsx";
 import type { BarSelection } from "@dipper/agent/browser";

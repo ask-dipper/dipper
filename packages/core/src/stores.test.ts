@@ -1,7 +1,7 @@
 // Opening the stores over a database: only the web server changes tables, at its start. The CLI
 // opens them on every command, so it only checks the database isn't behind.
 import { describe, expect, it } from "vitest";
-import { CHANGES } from "./changes.ts";
+import { CHANGES } from "./db/changes.ts";
 import { sqlStores } from "./stores.ts";
 
 /** A database at the code's version that keeps what it was asked. */

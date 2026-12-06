@@ -13,9 +13,9 @@ import {
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Pond } from "../brand/pond.tsx";
-import { useChatChord } from "../shell/go-hint.tsx";
-import { Kbd } from "../shell/kbd.tsx";
-import { chatKeys } from "../shell/keys.ts";
+import { useChatChord } from "../navigation/go-hint.tsx";
+import { Kbd } from "../navigation/kbd.tsx";
+import { chatKeys } from "../navigation/keys.ts";
 import { AnsweredQuestions } from "./answered.tsx";
 import { AnswerCard } from "./answer-card.tsx";
 import type { ChatApi } from "./chat-api.ts";

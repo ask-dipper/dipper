@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { KINDS } from "./commands/draft.ts";
-import { memoryStores } from "./db/stores.ts";
+import { memoryStores } from "./stores.ts";
 import { runCommand } from "./registry.ts";
 import type { Config } from "./config.ts";
 import { contextFor, readClientConfig } from "./context.ts";

@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { memo, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { cn } from "../../vendor/shadcn/utils.ts";
+import { twMerge } from "tailwind-merge";
 import { BAND_LABEL_GAP, bandLabelStep } from "./band-slots.ts";
 import { useChart, useChartStable, usePortalContainer } from "./chart-context.tsx";
 import { labelWidth, useFontRevision } from "./label-measure.ts";
@@ -61,7 +61,9 @@ function BarXAxisLabel({
     >
       <motion.span
         animate={{ opacity }}
-        className={cn("overflow-hidden text-ellipsis whitespace-nowrap text-chart-label text-xs")}
+        className={twMerge(
+          "overflow-hidden text-ellipsis whitespace-nowrap text-chart-label text-xs",
+        )}
         style={{ maxWidth, flexShrink: 0 }}
         initial={{ opacity: 1 }}
         transition={{ duration: 0.4, ease: "easeInOut" }}

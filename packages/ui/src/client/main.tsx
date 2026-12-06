@@ -1,4 +1,4 @@
-// The browser app: the shell with the page its address names (shell/routes.tsx), or the sign-in
+// The browser app: the shell with the page its address names (routes.tsx), or the sign-in
 // page for someone who hasn't signed in. An MCP client sends people to /connect to sign in and
 // allow it.
 import "@fontsource-variable/plus-jakarta-sans";
@@ -10,8 +10,8 @@ import { chatApi } from "./chat/chat-api.ts";
 import { Loaded } from "./states/loaded.tsx";
 import { useLoad } from "./data/load.ts";
 import { LiveSession } from "./data/session.tsx";
-import { usePathname } from "./shell/router.tsx";
-import { appRoutes, authPage } from "./shell/routes.tsx";
+import { usePathname } from "./navigation/router.tsx";
+import { appRoutes, authPage } from "./routes.tsx";
 import { Shell } from "./shell/shell.tsx";
 import { SignedOutPrompt } from "./states/signed-out.tsx";
 import "./styles.css";
@@ -49,7 +49,7 @@ function Page({ session }: { readonly session: Awaited<ReturnType<typeof api.ses
 const RELOAD_SETTLE_MS = 10_000;
 
 /**
- * Pages load the first time they open (shell/routes.tsx). After a deploy, this tab's old build
+ * Pages load the first time they open (routes.tsx). After a deploy, this tab's old build
  * asks for files the server no longer has, so load the page again, on the new build. A file still
  * missing just after a reload is really missing, so the page doesn't try again and can't loop.
  */

@@ -2,7 +2,7 @@
 // at a time, under the action's title, each answered with Enter. A required question waits for an
 // answer; Enter skips one that isn't. After the last answer, the action runs with them all.
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Kbd } from "../kbd.tsx";
+import { Kbd } from "../../navigation/kbd.tsx";
 import type { Action, ActionInput } from "./results.ts";
 
 interface ActionInputsProps {

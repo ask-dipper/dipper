@@ -12,7 +12,7 @@ import {
   subscribeRoutinesChanged,
 } from "../data/change-signal.ts";
 import type { OpenApp, OpenAppStore } from "../data/open-app.ts";
-import { navigate } from "../shell/router.tsx";
+import { navigate } from "../navigation/router.tsx";
 import { pageTitleNow } from "../states/title.ts";
 import { setAccent } from "../theme/accent.ts";
 import { setMode } from "../theme/mode.ts";

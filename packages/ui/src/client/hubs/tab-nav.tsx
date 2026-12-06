@@ -9,7 +9,7 @@ import {
   type LiveHub,
 } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import { Link, useSearch } from "../shell/router.tsx";
+import { Link, useSearch } from "../navigation/router.tsx";
 
 interface TabNavProps {
   readonly hub: Pick<LiveHub, "id" | "filters" | "tabs">;

@@ -1,7 +1,7 @@
 // What the charts with two value axes share, a combo chart and a line chart with a right axis:
 // the axes' names as Bklit takes them, the room the right one needs, and an axis as it is written.
 import type { ReactNode } from "react";
-import { YAxis } from "../charts/y-axis.tsx";
+import { YAxis } from "@dipper/charts";
 import type { Axis } from "../data/combo-axes.ts";
 import { formatTick } from "../data/format.ts";
 import type { ChartSeries } from "../data/series.ts";

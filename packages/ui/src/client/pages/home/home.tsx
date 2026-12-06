@@ -24,7 +24,7 @@ import { errorMessage, useLoad, type Load } from "../../data/load.ts";
 import { sinceText } from "../../data/when.ts";
 import { usePins, type Pins, type PinsApi } from "../../data/pins.ts";
 import { TileError } from "../../states/tile-states.tsx";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import {
   AppCard,

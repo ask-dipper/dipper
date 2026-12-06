@@ -9,7 +9,7 @@ import {
   CheckIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { CalculationLines } from "./calculation.tsx";
 import { TypeIcon } from "./type-icon.tsx";
 import type { Sort } from "./view.ts";
