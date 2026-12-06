@@ -345,4 +345,54 @@ datasets:
     await writeModel(goodShared);
     await expect(problemsOf(goodShared)).resolves.toEqual([[]]);
   });
+
+  it("checks a dataset's segments like its other members: in the model, and seen by every group it is shared with", async () => {
+    fake.members.get("everyone")?.push({ name: "orders.returning_customers", kind: "segment" });
+    fake.members.get("finance")?.push({ name: "orders.wholesale", kind: "segment" });
+    const fine = await repoWith(`access: { visibility: restricted, groups: [marketing] }
+datasets:
+  main: { measures: [orders.count], segments: [orders.returning_customers] }`);
+    await expect(problemsOf(fine)).resolves.toEqual([[]]);
+    const missing = await repoWith(`datasets:
+  main: { measures: [orders.count], segments: [orders.nope] }`);
+    await expect(problemsOf(missing)).resolves.toEqual([["orders.nope isn't in the Cube model."]]);
+    const hidden = await repoWith(`access: { visibility: restricted, groups: [marketing] }
+datasets:
+  main: { measures: [orders.count], segments: [orders.wholesale] }`);
+    await expect(problemsOf(hidden)).resolves.toEqual([
+      ["The app is shared with marketing, which can't see orders.wholesale."],
+    ]);
+  });
+
+  it("refuses a segment of a cube the dataset's metrics can't join", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "orders.big", kind: "segment" },
+      { name: "products.count", kind: "measure" },
+      { name: "products.ecommerce", kind: "segment" },
+    ]);
+    const writeModel = async (repoDir: string) => {
+      tempDirs.push(repoDir);
+      await mkdir(join(repoDir, "model/cubes"), { recursive: true });
+      await writeFile(
+        join(repoDir, "model/cubes/orders.yml"),
+        'cubes:\n  - name: orders\n    measures: [{ name: count, type: count }]\n    segments: [{ name: big, sql: "1 = 1" }]\n',
+      );
+      await writeFile(
+        join(repoDir, "model/cubes/products.yml"),
+        'cubes:\n  - name: products\n    measures: [{ name: count, type: count }]\n    segments: [{ name: ecommerce, sql: "1 = 1" }]\n',
+      );
+    };
+    const unjoined = await repoWith(`datasets:
+  main: { measures: [orders.count], segments: [products.ecommerce] }`);
+    await writeModel(unjoined);
+    const [problems] = await problemsOf(unjoined);
+    expect(problems).toHaveLength(1);
+    expect(problems?.[0]).toContain("Dataset main:");
+    expect(problems?.[0]).toContain("Can't filter orders.count by products.ecommerce");
+    const own = await repoWith(`datasets:
+  main: { measures: [orders.count], segments: [orders.big] }`);
+    await writeModel(own);
+    await expect(problemsOf(own)).resolves.toEqual([[]]);
+  });
 });

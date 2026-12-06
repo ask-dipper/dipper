@@ -311,6 +311,26 @@ describe("model.rename of a dimension or a segment", () => {
     expect(JSON.stringify(fake.queries)).toContain('"segments":["orders.large"]');
   });
 
+  it("renames a segment in the datasets of the apps that ask for it", async () => {
+    const { repoDir, who } = await omar(BUILT);
+    const app = SALES.replace(
+      "totals: { measures: [orders.count, orders.cogs] }",
+      "totals: { measures: [orders.count, orders.cogs], segments: [orders.big] }",
+    );
+    await writeFile(join(repoDir, "apps", "sales", "app.yaml"), app);
+    await git(repoDir, [...SETUP, "commit", "--quiet", "--all", "--message=Use big"]);
+    fake.members.get("everyone")?.push({ name: "orders.large", kind: "segment" });
+    cubeRuns(fake, "orders.count");
+    const large = { kind: "segment", name: "orders.big", to: "large" };
+    await expect(runCommand("model.rename", large, who)).resolves.toMatchObject({
+      ok: true,
+      result: { files: ["model/cubes/orders.yml", "apps/sales/app.yaml"] },
+    });
+    await expect(read(repoDir, "apps/sales/app.yaml")).resolves.toBe(
+      app.replace("segments: [orders.big]", "segments: [orders.large]"),
+    );
+  });
+
   it("renames granularity keys, derived SQL columns, and alert SQL", async () => {
     const { repoDir, who } = await omar(BUILT);
     const appWithDerived = `id: weekly

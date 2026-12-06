@@ -267,6 +267,27 @@ describe("applyOp", () => {
     );
   });
 
+  it("adds a dataset's segments, changes them, and takes them off", () => {
+    const segments = ["orders.returning_customers"];
+    const added = edit({ op: "dataset.update", name: "spare", set: { segments } });
+    expect(added.toJS()).toMatchObject({ datasets: { spare: { segments } } });
+    const changed = edit(
+      { op: "dataset.update", name: "spare", set: { segments } },
+      { op: "dataset.update", name: "spare", set: { segments: ["orders.new_customers"] } },
+    );
+    expect(changed.toJS()).toMatchObject({
+      datasets: { spare: { segments: ["orders.new_customers"] } },
+    });
+    const removed = edit(
+      { op: "dataset.update", name: "spare", set: { segments } },
+      { op: "dataset.update", name: "spare", set: { segments: null } },
+    );
+    expect(String(removed)).toBe(APP);
+    expect(() =>
+      edit({ op: "dataset.update", name: "spare", set: { segments: "orders.big" } }),
+    ).toThrow(/segments/);
+  });
+
   it("adds, updates, and removes inputs", () => {
     const doc = edit(
       { op: "input.add", name: "channel", input: { type: "select", options: ["online"] } },

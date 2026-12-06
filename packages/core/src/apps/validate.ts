@@ -107,6 +107,7 @@ function datasetQueryParts(dataset: CubeDataset): QueryParts {
   return {
     measures: dataset.measures,
     dimensions: dataset.dimensions,
+    segments: dataset.segments,
     timeDimensions: dataset.timeDimension === undefined ? [] : [dataset.timeDimension],
     filters: dataset.filters,
     order: dataset.order,

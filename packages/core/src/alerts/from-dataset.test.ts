@@ -26,6 +26,7 @@ const APP: App = {
       compare: true,
     },
     all: { measures: ["orders.net_revenue"] },
+    returning: { measures: ["orders.net_revenue"], segments: ["orders.returning_customers"] },
     grouped: { dimensions: ["orders.channel"] },
     share: { source: "derived", sql: "SELECT 1 AS n FROM revenue" },
   },
@@ -55,6 +56,13 @@ describe("alertQueryOf", () => {
       measures: ["orders.net_revenue"],
     });
     expect(alertQueryOf(APP, "all", {}, "monday")).toEqual({ measures: ["orders.net_revenue"] });
+  });
+
+  it("keeps the dataset's segments, so the alert checks the same rows", () => {
+    expect(alertQueryOf(APP, "returning", {}, "monday")).toEqual({
+      measures: ["orders.net_revenue"],
+      segments: ["orders.returning_customers"],
+    });
   });
 
   it("refuses a derived dataset, and one with no measure", () => {

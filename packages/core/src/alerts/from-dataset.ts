@@ -27,10 +27,11 @@ function checkable(app: App, name: string): CubeDataset {
   return dataset;
 }
 
-/** The dataset's measures and filters alone, so its query returns one row. */
-function ungrouped({ measures, filters }: CubeDataset): CubeDataset {
+/** The dataset's measures, segments, and filters alone, so its query returns one row. */
+function ungrouped({ measures, segments, filters }: CubeDataset): CubeDataset {
   return {
     ...(measures === undefined ? {} : { measures }),
+    ...(segments === undefined ? {} : { segments }),
     ...(filters === undefined ? {} : { filters }),
   };
 }

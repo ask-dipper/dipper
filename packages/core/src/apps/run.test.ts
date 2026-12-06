@@ -339,6 +339,7 @@ describe("runDataset", () => {
         top: {
           measures: ["orders.net_revenue"],
           dimensions: ["orders.channel"],
+          segments: ["orders.returning_customers"],
           timeDimension: {
             dimension: "orders.ordered_at",
             granularity: "week",
@@ -351,7 +352,12 @@ describe("runDataset", () => {
       },
       layout: [{ id: "t", type: "table", dataset: "top", totals: true }],
     };
-    fake.members.get("everyone")?.push({ name: "orders.channel", kind: "dimension" });
+    fake.members
+      .get("everyone")
+      ?.push(
+        { name: "orders.channel", kind: "dimension" },
+        { name: "orders.returning_customers", kind: "segment" },
+      );
     const reply = (query: unknown) =>
       revenue(JSON.stringify(query).includes('orders.channel"]') ? "170" : "999");
     fake.replies.push(reply, reply);
@@ -363,8 +369,10 @@ describe("runDataset", () => {
     expect(result.totals).toEqual({ "orders.net_revenue": 999 });
     expect(result.current.rows).toEqual([{ "orders.net_revenue": 170 }]);
     // Cube's client adds the row limit and the time zone to every query.
+    // The totals keep the dataset's segments, so they count the same rows.
     expect(fake.queries).toContainEqual({
       measures: ["orders.net_revenue"],
+      segments: ["orders.returning_customers"],
       timeDimensions: [{ dimension: "orders.ordered_at", dateRange: ["2026-11-01", "2026-11-17"] }],
       filters: [{ member: "orders.channel", operator: "notEquals", values: ["Gift"] }],
       limit: 10_001,

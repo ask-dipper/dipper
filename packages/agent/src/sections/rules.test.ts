@@ -52,3 +52,12 @@ describe("the rules for metric tags, app edits, and plain confirmations", () => 
     expect(text).toContain("lead with a plain yes or no and the plain-English formula");
   });
 });
+
+describe("the rules for an app's datasets", () => {
+  it("prefer a published segment over repeating its filter, and say which one is used", () => {
+    const text = rules();
+    expect(text).toContain("put it in the dataset's segments instead of repeating its filter");
+    expect(text).toContain("say which segment the dataset uses");
+    expect(text).not.toContain("add filtered cut datasets for segments");
+  });
+});
