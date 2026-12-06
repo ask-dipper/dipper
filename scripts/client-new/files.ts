@@ -20,6 +20,8 @@ export interface NewClient {
   readonly toolkit: string;
   /** The Dipper release the client pins. */
   readonly dipper: string;
+  /** The short host name of the one machine that runs the client's stack, as `hostname -s` gives it. */
+  readonly host: string;
   readonly warehouse: "ducklake" | "snowflake";
   readonly adminRole: "developer" | "editor" | "viewer";
 }
@@ -49,10 +51,14 @@ TOOLKIT_VERSION=${toolkit}
 
 const DIPPER_ENV = ({
   dipper,
+  host,
 }: NewClient) => `# The Dipper release this client runs, tagged v<version> in Dipper's repo. pnpm client:restart
 # runs that release. To upgrade, read Dipper's CHANGELOG.md, do its upgrade steps, change this, and
 # restart.
 DIPPER_VERSION=${dipper}
+# The one machine that runs this client's stack, as \`hostname -s\` names it. Dipper's stack commands
+# refuse to run it anywhere else. If the client moves, change this and commit it.
+DIPPER_HOST=${host}
 `;
 
 const DOCKERFILE = `# The client's transformations image: the pinned toolkit image plus this repository's dbt

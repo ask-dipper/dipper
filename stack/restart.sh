@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # `pnpm client:restart <client>`: restarts all one client runs on this laptop, in order: its
 # Pipelines stack (Dagster and the lake), its Dipper stack (`pnpm stack`), and then the web app
-# with chat (`pnpm web:chat`) in the background, which logs to the client's data folder.
+# with chat (`pnpm web:chat`) in the background, which logs to the client's data folder. When the
+# client's dipper.env names its live web app's systemd service in DIPPER_WEB_SERVICE, it restarts
+# that service from the release instead (stack/web-service.sh).
 # <client> is the client's folder, or its name in the clients/ folder beside this repo. Its
 # Pipelines settings are in ~/.dipper/clients/<client>/pipelines (docs/new-client.md), and the
 # Pipelines checkout is the one beside this repo unless DIPPER_PIPELINES_DIR names another.
@@ -25,6 +27,10 @@ if ! dir=$(cd "$dir" 2>/dev/null && pwd); then
   exit 2
 fi
 name=$(basename "$dir")
+# Only the machine the client's dipper.env names runs it, checked before anything else.
+# shellcheck source=stack/host.sh
+source "$root/stack/host.sh"
+check_host "$dir" || exit 2
 pipelines=${DIPPER_PIPELINES_DIR:-$root/../pipelines}
 env_file=$HOME/.dipper/clients/$name/pipelines/pipelines.env
 if [[ ! -x $pipelines/scripts/platform ]]; then
@@ -73,6 +79,9 @@ if [[ -n ${DIPPER_ENV_FILE:-} && $DIPPER_ENV_FILE != /* ]]; then
 fi
 export DIPPER_ENV_FILE=${DIPPER_ENV_FILE:-$root/.env}
 export DIPPER_CLIENT_DIR=$dir
+# shellcheck source=stack/web-service.sh
+source "$root/stack/web-service.sh"
+web_service=$(web_service_of "$dir")
 # stack/client.sh checks the folder and reads its settings, without printing any secret.
 data_dir=$("$root/stack/client.sh" printenv DIPPER_DATA_DIR)
 
@@ -138,6 +147,11 @@ export DIPPER_PIPELINES_CONTRACT=$release/contract.json
 # toolkit.get reads the notes of releases newer than the pin from the checkout as it is now.
 DIPPER_PIPELINES_CHANGELOG=$(cd "$pipelines" && pwd)/CHANGELOG.md
 export DIPPER_PIPELINES_CHANGELOG
+# A live web service runs from the release with these settings too, checked before anything stops.
+if [[ -n $web_service ]]; then
+  check_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" \
+    "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG" "$data_dir"
+fi
 export TOOLKIT_VERSION=$version TOOLKIT_REVISION=$revision CLIENT_DIR=$dir CLIENT_REPO_HOST_DIR=$dir
 export ANALYTICS_ENVIRONMENT=development INGESTION_IMAGE=analytics-ingestion:$version
 client_compose=(docker compose --env-file "$dir/toolkit.env" -f "$dir/compose.yaml")
@@ -170,10 +184,11 @@ descends_from_web() {
   done
   return 1
 }
+ours() { [[ $1 =~ ^[0-9]+$ && -s $owner ]] && current=$(identity "$1") && [[ $current == "$(<"$owner")" ]]; }
 check_runs
-if pid=$(listener); then
-  if [[ ! $pid =~ ^[0-9]+$ || ! -s $owner ]] || ! current=$(identity "$pid") ||
-    [[ $current != "$(<"$owner")" ]]; then
+# With a web service, stop only a web app an earlier restart started here, so no older one runs.
+if pid=$(listener) && { [[ -z $web_service ]] || ours "$pid"; }; then
+  if ! ours "$pid"; then
     echo "Another process owns port $web_port; stop it yourself before restarting." >&2
     exit 1
   fi
@@ -185,6 +200,9 @@ if pid=$(listener); then
   if listener >/dev/null; then echo "Port $web_port is still busy." >&2; exit 1; fi
 fi
 
+if [[ -n $web_service ]]; then
+  stop_web_service "$web_service"
+fi
 check_runs
 echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
 (cd "$release" && python3 scripts/run_context.py --env-file "$env_file" --project-name "$ANALYTICS_PROJECT" \
@@ -194,6 +212,13 @@ echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
 
 echo "Restarting Dipper $dipper_version's stack from $dipper_release."
 (cd "$dipper_release" && pnpm stack)
+
+if [[ -n $web_service ]]; then
+  restart_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" \
+    "$DIPPER_SANDBOX_IMAGE" "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG" "$data_dir"
+  echo "Dipper $dipper_version for $name is at $web_service_url ($web_service)."
+  exit 0
+fi
 
 log=$data_dir/web.log
 mkdir -p "$data_dir"
@@ -216,5 +241,5 @@ for _ in {1..120}; do
   fi
   sleep 1
 done
-echo "The web app didn't answer in 2 minutes. Its log is $log." >&2
+echo "The web app stopped, or didn't answer in 2 minutes. Its log is $log." >&2
 exit 1
