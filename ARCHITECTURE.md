@@ -376,19 +376,21 @@ flowchart TB
 
 ### Trace a command from its entry point
 
-In this order, each step is short and builds on the one before:
+Start with the surface that makes the call, then follow it into core:
 
-1. `packages/core/src/command.ts` and `registry.ts`: what a command is and the one door. [packages/core/ARCHITECTURE.md](packages/core/ARCHITECTURE.md)
-   maps the inside of core.
-2. One small command group, such as `packages/core/src/commands/loads.ts`, with its test.
-3. `packages/cli/src/cli.ts`: the thinnest way in, start to finish.
-4. `packages/ui/src/server/commands.ts`, then `chat.ts`: the same door from the browser. [packages/ui/ARCHITECTURE.md](packages/ui/ARCHITECTURE.md)
-   maps the web app.
-5. `packages/agent/src/extension.ts`, `tools/commands.ts`, and `hooks/writes.ts`: how chat becomes
-   command calls, and where it asks first. [packages/agent/ARCHITECTURE.md](packages/agent/ARCHITECTURE.md)
-   maps the agent.
-6. `packages/core/src/commands/draft.ts` and `drafts/`: the draft and publish path.
-7. `fixtures/client`: what a client repo holds, as a complete made-up example.
+1. For the CLI, start at `packages/cli/src/cli.ts`. For the browser, start at
+   `packages/ui/src/server/commands.ts`. For external MCP, start at
+   `packages/mcp-server/src/handler.ts`. [packages/ui/ARCHITECTURE.md](packages/ui/ARCHITECTURE.md)
+   also maps the web app.
+2. For chat, start at `packages/ui/src/server/chat.ts` and follow it into the agent's
+   `extension.ts`, `tools/commands.ts`, and `hooks/writes.ts`. [packages/agent/ARCHITECTURE.md](packages/agent/ARCHITECTURE.md)
+   shows how chat chooses a command and asks before a write.
+3. The surfaces converge at `packages/core/src/registry.ts`. Read it with `command.ts` for
+   the shared dispatch and authorization rules. [packages/core/ARCHITECTURE.md](packages/core/ARCHITECTURE.md)
+   maps the rest of core.
+4. Follow one command into a group such as `packages/core/src/commands/loads.ts` and its test.
+   For the draft and publish path, follow `packages/core/src/commands/draft.ts` into `drafts/`.
+   The `fixtures/client` directory holds a complete example of the client repo those commands use.
 
 ### Start from a shared boundary
 
