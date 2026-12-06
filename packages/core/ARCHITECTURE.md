@@ -213,7 +213,6 @@ the file up, or move a small shared piece down.
 | The database opens every area's store    | `db/stores.ts`                                                 | Let each area hand its store to `db`, or open them in `context.ts`        |
 | Cube's client reads metric and model bits | `cube/wording.ts`, `cube/definitions.ts`, `cube/view-coverage.ts` | Move `isIconName` and the view reach types down, and view coverage up      |
 | A rename reaches into app and alert drafts | `model/uses.ts`                                              | Have callers pass the drafts to rewrite, instead of `model` importing them |
-| Access borrows a line helper from model  | `access/group-names.ts` imports `lineEnd` from `model/write.ts` | Move `lineEnd` to a leaf such as `repo/yaml-print.ts`                     |
 | Loads and Dagster import each other      | `loads/history-trim.ts`, `loads/waiting.ts`, `loads/runner.ts` | Keep run types in `loads`, the port, so only `dagster` imports `loads`     |
 | Drafts know about load runs              | `drafts/schemas.ts` imports `LoadRun`                          | Move the run schema to `loads` beside the draft kind that needs it        |
 
