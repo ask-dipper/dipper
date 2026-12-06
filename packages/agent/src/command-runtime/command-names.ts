@@ -13,3 +13,6 @@ export const ASK_TOGETHER = "ask_together";
 export function toolName(command: string): string {
   return command.replaceAll(".", "_");
 }
+
+/** The deferred tool that publishes several cube drafts under one question. */
+export const PUBLISH_CUBE_DRAFTS = "publish_cube_drafts";

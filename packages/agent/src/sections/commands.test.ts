@@ -3,7 +3,7 @@
 import { commands, commandSummary } from "@dipper/core";
 import { describe, expect, it } from "vitest";
 import { sharedRepoAndCube, systemText } from "../test/fixture-hooks.ts";
-import { TYPED_COMMANDS } from "../tools/commands.ts";
+import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
 
 const shared = sharedRepoAndCube();
 

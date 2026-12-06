@@ -2,7 +2,7 @@
 // chat's first prompt: the tool is deferred until a call about a draft brings it.
 import { DRAFT_KINDS } from "@dipper/core";
 import type { ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
-import { PUBLISH_CUBE_DRAFTS } from "../tools/publish-cube-drafts.ts";
+import { PUBLISH_CUBE_DRAFTS } from "../command-runtime/command-names.ts";
 import { sourceOf } from "./results.ts";
 
 /** The commands whose results bring the batch tool. */
