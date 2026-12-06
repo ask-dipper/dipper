@@ -1,6 +1,6 @@
 // Directed join reachability across cubes and views (both managed and hand-written).
 import Type, { type Static } from "typebox";
-import type { ViewReach } from "../cube/view-reach.ts";
+import type { JoinReach, ViewReach } from "../cube/view-reach.ts";
 import { CommandError } from "../errors.ts";
 import { checkYaml } from "../parse.ts";
 import { modelFiles, readModel, type ModelCube } from "./model.ts";
@@ -36,11 +36,8 @@ interface ViewDimension {
   readonly path: readonly string[];
 }
 
-export interface ModelReach {
+export interface ModelReach extends JoinReach {
   readonly cubes: ReadonlyMap<string, ModelCube>;
-  readonly views: ReadonlyMap<string, ViewReach>;
-  canReach(fact: string, target: string): boolean;
-  sharedDimensionCubes(facts: Iterable<string>): string[];
 }
 
 export const EMPTY_REACH: ModelReach = buildModelReach([], []);

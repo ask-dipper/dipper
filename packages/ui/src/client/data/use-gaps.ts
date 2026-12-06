@@ -4,6 +4,7 @@
 import { placedComponents, placeholder, type App } from "@dipper/core/browser";
 import { useEffect, useMemo, useState } from "react";
 import type { AppApi } from "../api.ts";
+import { useWrites } from "./change-signal.ts";
 
 /** Each placeholder's gap, by component id. A placeholder with none is ready. */
 export type Gaps = Readonly<Record<string, readonly string[]>>;
@@ -19,13 +20,14 @@ export function wantingIds(app: App): string[] {
 
 /**
  * The app's gaps, or undefined while they load, when no placeholder wants a member, or where the
- * page can't check them. A failure shows no gaps rather than an error on a sketch.
+ * page can't check them. A failed check leaves the placeholder's status unknown.
  */
 export function useGaps(app: App, api: AppApi): Gaps | undefined {
   const ids = useMemo(() => wantingIds(app), [app]);
   const key = ids.join(",");
   const { listGaps } = api;
-  const [gaps, setGaps] = useState<{ key: string; gaps: Gaps } | undefined>(undefined);
+  const writes = useWrites();
+  const [gaps, setGaps] = useState<{ app: string; key: string; gaps: Gaps }>();
   useEffect(() => {
     if (listGaps === undefined || key === "") {
       return undefined;
@@ -34,12 +36,12 @@ export function useGaps(app: App, api: AppApi): Gaps | undefined {
     listGaps(app.id, key.split(",")).then(
       (found) => {
         if (current) {
-          setGaps({ key, gaps: found });
+          setGaps({ app: app.id, key, gaps: found });
         }
       },
       () => {
         if (current) {
-          setGaps({ key, gaps: {} });
+          setGaps(undefined);
         }
       },
     );
@@ -47,6 +49,6 @@ export function useGaps(app: App, api: AppApi): Gaps | undefined {
       current = false;
     };
     // The app's layout is read through key, so an edit elsewhere in the app doesn't ask again.
-  }, [listGaps, app.id, key]);
-  return gaps?.key === key ? gaps.gaps : undefined;
+  }, [listGaps, app.id, key, writes]);
+  return listGaps !== undefined && gaps?.app === app.id && gaps.key === key ? gaps.gaps : undefined;
 }

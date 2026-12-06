@@ -1,7 +1,7 @@
 // Bounded paging through the person's Cube model, ordered by the hashed customer key.
 import type { Context } from "../command.ts";
 import { checkMembers, load } from "../cube/client.ts";
-import { requestFor } from "../cube/request.ts";
+import { requestFor } from "../query/request.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 

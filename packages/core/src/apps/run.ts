@@ -3,7 +3,7 @@
 import type { Context } from "../command.ts";
 import { loadEveryRow } from "../cube/all-rows.ts";
 import { loadQuery, type LoadRequest } from "../cube/client.ts";
-import { requestFor } from "../cube/request.ts";
+import { requestFor } from "../query/request.ts";
 import { ROW_LIMIT, SQL_ROW_LIMIT, type Filter, type QueryResult } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { inputDates, resolveComparison } from "../dates/compare.ts";

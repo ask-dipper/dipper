@@ -6,7 +6,7 @@ import { CommandError } from "../errors.ts";
 import { loadForSql } from "../cube/all-rows.ts";
 import { loadQuery, membersOf, type CubeConnection, type LoadRequest } from "../cube/client.ts";
 import { coverageOf } from "./coverage.ts";
-import { requestFor } from "../cube/request.ts";
+import { requestFor } from "./request.ts";
 import {
   ROW_LIMIT,
   SQL_ROW_LIMIT,
