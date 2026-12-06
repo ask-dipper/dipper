@@ -8,6 +8,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- Routine scheduling continues while earlier turns are still running. Shutdown stops dispatch
+  and bounds the wait for the current scheduling pass (#103). Upgrade step: none.
+
 - Chat reconnects when its stream closes during a restart or a temporary server failure (#102).
   Upgrade step: none.
 
