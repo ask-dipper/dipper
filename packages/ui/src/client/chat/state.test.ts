@@ -143,7 +143,7 @@ describe("the chat's view", () => {
   it("starts the answer in flight again when the stream reconnects", () => {
     const view = play([
       event({ type: "text", delta: "Half an ans" }),
-      { type: "connected" },
+      { type: "connection", connected: true },
       event({ type: "text", delta: "Half an answer" }),
     ]);
     expect(view.live).toEqual([{ kind: "text", text: "Half an answer" }]);
@@ -286,7 +286,7 @@ describe("a message sent while the agent works", () => {
     const view = play([
       ...working,
       { type: "waiting", submission: { message: fix, requestId: "r2" } },
-      { type: "connected" },
+      { type: "connection", connected: true },
       loaded([
         { type: "person", text: `Earlier question: ${fix.text}` },
         { type: "person", text: fix.text, requestId: "older" },

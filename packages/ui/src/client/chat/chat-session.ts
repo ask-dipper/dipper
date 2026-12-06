@@ -276,11 +276,12 @@ function startWatch(conversation: string, api: ChatApi, callbacks: WatchCallback
         return;
       }
       opens += 1;
-      callbacks.dispatch({ type: "connected" });
+      callbacks.dispatch({ type: "connection", connected: true });
       load();
       callbacks.openings.get(conversation)?.resolve(undefined);
     },
     onDrop: () => {
+      callbacks.dispatch({ type: "connection", connected: false });
       load(() => {
         stream.stop();
       });

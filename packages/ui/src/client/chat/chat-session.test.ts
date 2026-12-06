@@ -124,7 +124,7 @@ describe("ChatSession (plain Node)", () => {
     expect(session.getSnapshot().view.settled).toEqual([]);
   });
 
-  it("keeps the newest history and shows a problem when the stream permanently drops", async () => {
+  it("keeps recent history and shows a notice while reconnecting", async () => {
     const first = Promise.withResolvers<typeof DETAIL>();
     const older = { ...DETAIL, history: [{ type: "person" as const, text: "Old" }] };
     const newer = { ...DETAIL, history: [{ type: "person" as const, text: "New" }] };
@@ -144,7 +144,12 @@ describe("ChatSession (plain Node)", () => {
     first.resolve(older);
     await flush();
     expect(session.getSnapshot().view.history).toEqual(newer.history);
-    expect(session.getSnapshot().view.problem).toMatch(/connection.*closed/i);
+    expect(session.getSnapshot().view.problem).toMatch(/reconnecting/i);
+    await vi.waitFor(() => {
+      expect(watch).toHaveBeenCalledTimes(2);
+    });
+    watch.mock.lastCall?.[1].onOpen();
+    expect(session.getSnapshot().view.problem).toBeUndefined();
   });
 
   it("keeps action references stable while streaming deltas and stops the active conversation", () => {
