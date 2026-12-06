@@ -1,9 +1,16 @@
 // The command API and dataset downloads, with a Cube on this machine that answers each query as
 // the test says, or never.
-import { writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
 import { request as httpRequest, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
-import { downloadDataset, fixtureRepo, startFakeCube } from "@dipper/core";
+import {
+  contextFor,
+  downloadDataset,
+  fixtureRepo,
+  startFakeCube,
+  type Context,
+} from "@dipper/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, callJson, portOf } from "../../test/server/http-harness.ts";
 import { startServer } from "./server.ts";
@@ -24,7 +31,11 @@ const MEMBERS = [
 // after the first line comes from this stand-in, so no test here sends a 50,000-row page.
 vi.mock(import("@dipper/core"), async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, downloadDataset: vi.fn(actual.downloadDataset) };
+  return {
+    ...actual,
+    contextFor: vi.fn(actual.contextFor),
+    downloadDataset: vi.fn(actual.downloadDataset),
+  };
 });
 
 /** Calls for each /load the fake Cube receives. Unless a test answers it, it never answers. */
@@ -200,6 +211,111 @@ describe("the command API", () => {
       },
     });
   });
+});
+
+const CLIENT_YAML =
+  "version: 1\nclient: acme\nreporting_time_zone: America/Los_Angeles\nsources:\n  shopify_sessions:\n    schedule: { refresh: daily }\n";
+type Loads = NonNullable<Context["loads"]>;
+
+function scheduleRunner() {
+  const entered = Promise.withResolvers<undefined>();
+  const reply = Promise.withResolvers<Awaited<ReturnType<Loads["reload"]>>>();
+  const load = {
+    name: "shopify_sessions_dlt_load",
+    location: "ingestion",
+    title: "Shopify sessions",
+    settings: [],
+    schedules: [
+      {
+        name: "sessions_refresh",
+        title: "Refresh sessions",
+        when: "Daily at 6:11 AM",
+        cron: "11 6 * * *",
+        on: true,
+        cadence: {
+          setting: "sources.shopify_sessions.schedule.refresh",
+          timeSetting: "sources.shopify_sessions.schedule.at",
+          allowed: ["daily"],
+        },
+      },
+    ],
+  } satisfies Awaited<ReturnType<Loads["list"]>>[number];
+  const reload = vi
+    .fn<Loads["reload"]>()
+    .mockImplementationOnce(async () => {
+      entered.resolve(undefined);
+      return reply.promise;
+    })
+    .mockResolvedValue({ ok: true });
+  const loads: Loads = {
+    list: vi.fn<Loads["list"]>().mockResolvedValue([load]),
+    locations: vi.fn<Loads["locations"]>().mockResolvedValue(["ingestion"]),
+    reload,
+    start: vi.fn<Loads["start"]>(),
+    switchSchedule: vi.fn<Loads["switchSchedule"]>(),
+  };
+  return { entered: entered.promise, reply, loads, reload };
+}
+
+it("restores a refused schedule change even after the browser disconnects", async () => {
+  const repoDir = await fixtureRepo();
+  const config = testConfig({ repoDir });
+  const file = join(repoDir, "client.yaml");
+  await writeFile(file, CLIENT_YAML);
+  execFileSync("git", ["init", "--quiet"], { cwd: repoDir });
+  execFileSync("git", ["add", "."], { cwd: repoDir });
+  execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=Setup",
+      "-c",
+      "user.email=setup@acme.com",
+      "commit",
+      "--quiet",
+      "-m",
+      "Start",
+    ],
+    { cwd: repoDir },
+  );
+  const { port, server } = await startTestServer({}, config);
+  const context = await contextFor(config, "dev@acme.com", { name: "web", via: "picker" });
+  const { entered, reply, loads, reload } = scheduleRunner();
+  vi.mocked(contextFor).mockResolvedValueOnce({ ...context, loads });
+  const closed = new Promise<void>((resolve) => {
+    server.once("request", (_request, response) => {
+      response.once("close", resolve);
+    });
+  });
+  const browser = httpRequest({
+    host: "127.0.0.1",
+    port,
+    path: "/api/commands/load.time.set?as=dev@acme.com",
+    method: "POST",
+    headers: { "content-type": "application/json" },
+  });
+  browser.on("error", () => undefined);
+  browser.end(
+    JSON.stringify({
+      load: "shopify_sessions_dlt_load",
+      schedule: "sessions_refresh",
+      at: "00:00",
+    }),
+  );
+  try {
+    await entered;
+    expect(await readFile(file, "utf8")).toContain("00:00");
+    browser.destroy();
+    await closed;
+    reply.resolve({ ok: false, reason: "Dagster refused the new time" });
+    await vi.waitFor(() => {
+      expect(reload).toHaveBeenCalledTimes(2);
+    });
+    await expect(readFile(file, "utf8")).resolves.toBe(CLIENT_YAML);
+  } finally {
+    browser.destroy();
+    reply.resolve({ ok: true });
+  }
 });
 
 describe("a person's context", () => {

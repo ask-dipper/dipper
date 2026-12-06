@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
   CommandError,
+  commands,
   contextFor,
   downloadDataset,
   failure,
@@ -82,12 +83,7 @@ export function commandRoutes(
       }
       throw error;
     }
-    // A reply that closes before it is sent means the browser gave up, so the command stops.
-    const stop = new AbortController();
-    response.on("close", () => {
-      stop.abort();
-    });
-    return { ...context, signal: stop.signal };
+    return context;
   };
   router.post("/api/commands/:name", async (request, response) => {
     const { name } = request.params;
@@ -97,18 +93,37 @@ export function commandRoutes(
       return;
     }
     const context = await personContext(request, response);
-    if (context !== undefined) {
-      const input: unknown = request.body ?? {};
-      response.json(await runCommand(name, input, context));
+    if (context === undefined || response.destroyed) {
+      return;
+    }
+    const input: unknown = request.body ?? {};
+    const running = READ_COMMANDS.has(name) ? stopOnClose(context, response) : context;
+    // A write can have a committed change to finish or restore after its caller leaves.
+    const answer = await runCommand(name, input, running);
+    if (!response.closed) {
+      response.json(answer);
     }
   });
   router.post("/api/downloads/dataset", async (request, response) => {
     const context = await personContext(request, response);
-    if (context !== undefined) {
-      await sendDataset(request, response, context);
+    if (context !== undefined && !response.destroyed) {
+      await sendDataset(request, response, stopOnClose(context, response));
     }
   });
   return router;
+}
+
+const READ_COMMANDS = new Set(
+  commands.filter(({ effects }) => effects === "read").map(({ name }) => name),
+);
+
+/** A disconnected browser no longer needs its read. */
+function stopOnClose(context: Context, response: Response): Context {
+  const stop = new AbortController();
+  response.once("close", () => {
+    stop.abort();
+  });
+  return { ...context, signal: stop.signal };
 }
 
 const DOWNLOAD_ONLY =

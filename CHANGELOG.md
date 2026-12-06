@@ -8,6 +8,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- Web writes finish or recover after the browser disconnects. Downloads and other reads still
+  stop when their caller leaves (#99). Upgrade step: none.
+
 - Settings commits bulk role changes together. If one change is refused, every role stays as it was
   (#100). Upgrade step: none.
 
