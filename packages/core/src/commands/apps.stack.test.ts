@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
-import { validateRepo } from "../repo/validate.ts";
+import { validateRepo } from "../validate-repo.ts";
 
 const config = readTestStack();
 

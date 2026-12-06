@@ -167,8 +167,8 @@ What this says:
 - **`conversations/` both serves and gathers.** Features read and write a conversation through
   it, which is right. But `conversations/events.ts` and `history.ts` also import from each
   feature, to turn each kind of entry (an attachment, a followed run, a routine's turn, a phrase)
-  into what the chat draws. That is the same pattern as `repo/validate.ts` in core: a file that
-  gathers every feature, sitting below them.
+  into what the chat draws. Core moved its repo validator to `validate-repo.ts` at the package
+  root to keep that kind of coordination above the features it uses.
 - **Hooks and tools import each other.** The write hook knows about the batch and publish tools,
   and those tools reuse the hook's asking. They are two halves of one job, asking before a write,
   split across two folders.
