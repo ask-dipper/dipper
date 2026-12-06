@@ -147,8 +147,8 @@ test("isn't offered to someone who isn't an admin", async () => {
 
 test("changes everyone ticked at once: one command each for a group and a role", async () => {
   const setHolding = vi.fn(async () => Promise.resolve({}));
-  const changePeopleRole = vi.fn( async () => Promise.resolve());
-  const changePerson = vi.fn( async () => Promise.resolve(SAM));
+  const changePeopleRole = vi.fn(async () => Promise.resolve());
+  const changePerson = vi.fn(async () => Promise.resolve(SAM));
   show({ setHolding, changePeopleRole, changePerson });
   await rowOf("sam@acme.com");
   expect(screen.queryByRole("group", { name: "Change the selected people" })).toBeNull();

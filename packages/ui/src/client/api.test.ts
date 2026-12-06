@@ -74,7 +74,7 @@ describe("api", () => {
     await expect(pageApi.addPerson("maya@acme.com", "viewer")).rejects.toThrow(ApiError);
   });
   it("sends all five role changes in one access.edit command", async () => {
-    const fetch = vi.fn( async () =>
+    const fetch = vi.fn(async () =>
       Promise.resolve(Response.json({ ok: true, result: { results: [] } })),
     );
     vi.stubGlobal("fetch", fetch);
