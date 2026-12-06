@@ -264,6 +264,21 @@ describe("stack/web.sh", () => {
     );
   });
 
+  it("takes a lock whose process number another web server reused, as after a reboot", async () => {
+    const other = await keepServing([beta]);
+    try {
+      await mkdir(join(home, ".dipper/clients/sample-shop"), { recursive: true });
+      await writeFile(
+        join(home, ".dipper/clients/sample-shop/web.lock"),
+        `pid=${String(other.pid)}\nstarted=Thu Jan  1 00:00:00 2026\nurl=\n`,
+      );
+      runWeb(["sample-shop"]);
+    } finally {
+      await stop(other);
+    }
+    expect(await ranLog()).toContainEqual(expect.stringContaining(`client=${sampleShop}|`));
+  });
+
   it("waits as long as DIPPER_STACK_WAIT_SECONDS says for the client's Postgres", async () => {
     // Offset 97: Postgres on 5529, where nothing listens yet.
     const gamma = join(clients, "gamma");

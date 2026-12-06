@@ -3,8 +3,8 @@
 # `pnpm web:chat`, `pnpm tunnel`, and the service `pnpm client:restart` runs all start it here.
 # Two servers for one client write the same chats and break each other's, so a client's second
 # server refuses to start and names the first. The lock is web.lock in the client's data folder:
-# the server's process, which keeps this script's, and its address. A lock whose process is no web
-# server is left from one that stopped. Acme, whose worktrees each run a server, takes no lock.
+# the server's process, which keeps this script's, when it started, and its address. A lock whose
+# process is no longer that web server is left from one that stopped. Acme, whose worktrees each run a server, takes no lock.
 # With DIPPER_STACK_WAIT_SECONDS, as a client's service sets it, the server waits that long for
 # the client's Postgres, such as while Docker starts the stack again after the machine restarts.
 set -euo pipefail
@@ -18,9 +18,12 @@ name=$(basename "$DIPPER_CLIENT_DIR")
 
 lock=$DIPPER_DATA_DIR/web.lock
 mkdir -p "$DIPPER_DATA_DIR"
-# Whether the process is still a Dipper web server, not one that reused its number.
+# When the process started, which tells it from one that reused its number, as after a reboot.
+started() { ps -p "$1" -o lstart= 2>/dev/null || true; }
+# Whether the lock's process is still the Dipper web server that took it.
 serving() {
-  [[ $1 =~ ^[0-9]+$ ]] && [[ $(ps -p "$1" -o command= 2>/dev/null || true) == *packages/ui/src/server/main.ts* ]]
+  [[ $1 =~ ^[0-9]+$ ]] && [[ $(started "$1") == "$(sed -n 's/^started=//p' "$lock")" ]] &&
+    [[ $(ps -p "$1" -o command= 2>/dev/null || true) == *packages/ui/src/server/main.ts* ]]
 }
 # One launcher at a time reads the lock and takes it, inside the folder web.lock.taking, which
 # mkdir makes for one of them only. One left by a launcher that died there is gone after a minute.
@@ -35,7 +38,7 @@ for _ in {1..50}; do
       echo "$name's web server already runs, as process $pid${url:+ at $url}. Two would break each other's chats. Stop that one first, or restart it with pnpm client:restart." >&2
       exit 2
     fi
-    printf 'pid=%s\nurl=%s\n' "$$" "${DIPPER_WEB_URL:-}" >"$lock"
+    printf 'pid=%s\nstarted=%s\nurl=%s\n' "$$" "$(started "$$")" "${DIPPER_WEB_URL:-}" >"$lock"
     rmdir "$taking"
     break
   fi
