@@ -6,7 +6,7 @@ import { runDataset } from "../apps/run.ts";
 import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
-import { coverageOf } from "../cube/coverage.ts";
+import { coverageOf } from "../query/coverage.ts";
 import { modelGroups } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import type { DateRangeValue } from "../dates/expression.ts";

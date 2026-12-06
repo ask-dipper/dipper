@@ -2,7 +2,7 @@
 // Pipelines staging tables, client dbt models, Cube models/views/coverage, drafts, and consumers.
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
-import { freshnessOf, type SourceCoverage } from "../cube/coverage.ts";
+import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
 import { cubesOn } from "../cubes/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
 import { CommandError } from "../errors.ts";

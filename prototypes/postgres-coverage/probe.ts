@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Value } from "typebox/value";
 import type { Context } from "../../packages/core/src/command.ts";
 import { homeMetricRun } from "../../packages/core/src/commands/home.ts";
-import { coverageOf } from "../../packages/core/src/cube/coverage.ts";
+import { coverageOf } from "../../packages/core/src/query/coverage.ts";
 import { refreshHomeMirror } from "../../packages/core/src/home/mirror/refresh.ts";
 import { memoryMirror } from "../../packages/core/src/home/mirror/store.ts";
 import { HomeMetricResult } from "../../packages/core/src/metrics/result.ts";

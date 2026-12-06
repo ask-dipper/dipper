@@ -7,7 +7,7 @@ import { findDataset, runDataset, runSparkline, runSplit } from "../apps/run.ts"
 import { AppId, Name, type App } from "@dipper/contracts";
 import { listSplitDimensions } from "../apps/split.ts";
 import { checkedCall, defineCommand, type Context, type Failure } from "../command.ts";
-import { coverageOf } from "../cube/coverage.ts";
+import { coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
 import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";

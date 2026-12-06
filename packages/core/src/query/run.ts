@@ -3,10 +3,10 @@
 import type { Context } from "../command.ts";
 import { runSql } from "../derived/run-sql.ts";
 import { CommandError } from "../errors.ts";
-import { loadForSql } from "./all-rows.ts";
-import { loadQuery, membersOf, type CubeConnection, type LoadRequest } from "./client.ts";
+import { loadForSql } from "../cube/all-rows.ts";
+import { loadQuery, membersOf, type CubeConnection, type LoadRequest } from "../cube/client.ts";
 import { coverageOf } from "./coverage.ts";
-import { requestFor } from "./request.ts";
+import { requestFor } from "../cube/request.ts";
 import {
   ROW_LIMIT,
   SQL_ROW_LIMIT,
@@ -14,7 +14,7 @@ import {
   type LoadQuery,
   type QueryInput,
   type QueryResult,
-} from "./schema.ts";
+} from "../cube/schema.ts";
 
 /**
  * Runs a query as query.run does, for the person in the context: the coverage of what it reads,
