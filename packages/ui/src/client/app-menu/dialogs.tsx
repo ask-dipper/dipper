@@ -107,6 +107,39 @@ function RenameDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode 
   );
 }
 
+function DescriptionDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+  const id = useId();
+  const before = app.description ?? "";
+  const [description, setDescription] = useState(before);
+  const next = description.trim();
+  return (
+    <ActionDialog
+      title={`Edit description of ${app.title}`}
+      description="Leave it blank to remove the description."
+      submit={{ label: "Save", busy: "Saving…" }}
+      disabled={next === before}
+      onSubmit={async () => {
+        callbacks.onChanged(await api.setAppDescription(app.id, next === "" ? null : next));
+      }}
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={id}>Description</Label>
+        <textarea
+          id={id}
+          rows={3}
+          className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          value={description}
+          autoFocus
+          onChange={(event) => {
+            setDescription(event.target.value);
+          }}
+        />
+      </div>
+    </ActionDialog>
+  );
+}
+
 function OwnerDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
   const ownerId = useId();
   const [owner, setOwner] = useState(app.owner ?? NOBODY);
@@ -330,6 +363,7 @@ function GroupList({ load, current, chosen, onChange }: GroupListProps): ReactNo
 
 const DIALOGS = {
   rename: RenameDialog,
+  description: DescriptionDialog,
   icon: IconDialog,
   visibility: VisibilityDialog,
   owner: OwnerDialog,

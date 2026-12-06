@@ -46,6 +46,8 @@ export interface AppViewProps {
    * place of the plain title. A PNG of the app shows it too.
    */
   readonly heading?: ReactNode;
+  /** The live description, where settings changed after the app or draft was opened. */
+  readonly headingDescription?: string | null | undefined;
   /** Whether the person can edit the app, and so ask Dipper to fill an empty one. */
   readonly canEdit?: boolean | undefined;
 }
@@ -131,7 +133,9 @@ function Body({ app, edit, canEdit }: Pick<AppViewProps, "app" | "edit" | "canEd
   );
 }
 
-type HeaderProps = Pick<AppViewProps, "app" | "heading"> & { readonly titleInTopBar: boolean };
+type HeaderProps = Pick<AppViewProps, "app" | "heading" | "headingDescription"> & {
+  readonly titleInTopBar: boolean;
+};
 
 /** The app's title, with a sketch's bar under it (sketch-bar.tsx). */
 function Header(props: HeaderProps): ReactNode {
@@ -147,9 +151,10 @@ function Header(props: HeaderProps): ReactNode {
  * The app's title and description. On its own web page the heading names it; on a hub's tab the
  * top bar does, and the title shows only in a PNG; a view in a chat shows the plain title.
  */
-function Title({ app, titleInTopBar, heading }: HeaderProps): ReactNode {
+function Title({ app, titleInTopBar, heading, headingDescription }: HeaderProps): ReactNode {
+  const text = headingDescription === undefined ? app.description : headingDescription;
   const description =
-    app.description === undefined ? null : <p className="text-sm text-fg-2">{app.description}</p>;
+    text === null || text === undefined ? null : <p className="text-sm text-fg-2">{text}</p>;
   if (heading !== undefined) {
     return (
       <header className="flex flex-col gap-1">
@@ -159,7 +164,7 @@ function Title({ app, titleInTopBar, heading }: HeaderProps): ReactNode {
     );
   }
   return (
-    <header data-export-title hidden={titleInTopBar && app.description === undefined}>
+    <header data-export-title hidden={titleInTopBar && description === null}>
       <h1 data-export-title hidden={titleInTopBar} className="text-xl font-semibold">
         {app.title}
       </h1>
@@ -212,7 +217,7 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
             className={`flex flex-col gap-4 bg-background ${fill ? "flex-1" : ""}`}
             style={colors}
           >
-            <Header app={app} titleInTopBar={titleInTopBar} heading={heading} />
+            <Header {...props} titleInTopBar={titleInTopBar} />
             <PinnedBar on={titleInTopBar || heading !== undefined /* a web page */}>
               <FilterBar
                 app={app}

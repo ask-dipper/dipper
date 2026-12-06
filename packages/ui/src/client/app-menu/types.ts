@@ -17,6 +17,7 @@ export interface MenuApi extends Pick<
   Api,
   "calendar" | "pinApp" | "unpinApp" | "getAccess" | "appHistory" | "restoreVersion"
 > {
+  readonly setAppDescription: Api["setAppDescription"];
   readonly renameApp: (app: string, title: string) => Promise<MenuApp>;
   readonly setAppIcon: (app: string, look: Look) => Promise<MenuApp>;
   readonly setAppVisibility: (app: string, sharing: Sharing) => Promise<MenuApp>;
@@ -32,6 +33,7 @@ export type MenuApp = Pick<
   AppSummary,
   | "id"
   | "title"
+  | "description"
   | "icon"
   | "color"
   | "visibility"
@@ -46,7 +48,10 @@ export type MenuApp = Pick<
  * An app as the menu reads it. A row of app.list says who sees it itself. One that app.get
  * returned says so under `access`, and leaves out what its file does.
  */
-interface MenuSource extends Pick<MenuApp, "id" | "title" | "icon" | "color" | "owner" | "can"> {
+interface MenuSource extends Pick<
+  MenuApp,
+  "id" | "title" | "description" | "icon" | "color" | "owner" | "can"
+> {
   readonly access?: Partial<Pick<MenuApp, "visibility" | "groups">> | undefined;
   readonly visibility?: MenuApp["visibility"];
   readonly groups?: MenuApp["groups"];
@@ -60,6 +65,7 @@ export function menuOf(item: MenuSource): MenuApp {
   return {
     id: item.id,
     title: item.title,
+    ...(item.description === undefined ? {} : { description: item.description }),
     visibility,
     groups,
     locked: item.locked ?? false,
