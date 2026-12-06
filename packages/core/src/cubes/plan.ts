@@ -16,7 +16,7 @@ import type { CubeDraft } from "./draft.ts";
 import { findMart, membersOf, type Key } from "./members.ts";
 import { planLookups, type LookupCount } from "./lookup-plan.ts";
 import { printCube } from "./print.ts";
-import { tableOf, type KnownTables } from "./table.ts";
+import { tableOf, type KnownTables } from "../marts/table.ts";
 import { peersOf, tablesOf, withLookups } from "../model/reads.ts";
 import { isModelName } from "../model/names.ts";
 import { planJoinIn, type JoinPlan } from "./join.ts";

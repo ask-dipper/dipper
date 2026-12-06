@@ -11,7 +11,7 @@ import { checkColumns } from "./join.ts";
 import { keySql, testsKey } from "./key-sql.ts";
 import { aliasOf, type LookupAsk, type StoredLookup } from "../model/lookups.ts";
 import { columnOf, findMart } from "./members.ts";
-import { tableOf, type KnownTables } from "./table.ts";
+import { tableOf, type KnownTables } from "../marts/table.ts";
 
 /** A draft cube on a lookup mart that counts its rows and its key's values, for Cube to compare. */
 export interface LookupCount extends DraftFile {
