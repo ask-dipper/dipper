@@ -24,7 +24,7 @@ import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
-import { declaredSources } from "../skills/reference-target.ts";
+import { declaredSources } from "../dbt/source-definitions.ts";
 import { DBT_CHECKS, dbtCheckOf, scratchName } from "../dbt/draft-checks.ts";
 import { developerKept } from "../drafts/checks.ts";
 import { previewed } from "../dbt/publish.ts";

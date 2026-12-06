@@ -9,15 +9,13 @@ import type { Context } from "../command.ts";
 import { CHECK_TAGS, checkBranch, CheckProblem, type DbtCheck } from "./checks.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { pause, withWaiting } from "../loads/waiting.ts";
+import { pause, runEnded, withWaiting } from "../loads/waiting.ts";
 import { projectFiles } from "../marts/dbt.ts";
-import { declaredSources } from "../skills/reference-target.ts";
+import { declaredSources } from "./source-definitions.ts";
 import { commitForCheck } from "../drafts/checks.ts";
 
 /** How long dbt.draft waits for the rules check, and how often it asks Dagster again. */
 const RULES_WAIT = { ms: 90_000, askEveryMs: 2000 };
-
-const ENDED = new Set<LoadRun["status"]>(["succeeded", "failed", "canceled"]);
 
 /** What the rules check reads: the draft's model, the files it writes, and its scratch name. */
 interface Ruled {
@@ -115,7 +113,7 @@ async function waitFor(
   while (checks !== undefined && context.signal?.aborted !== true) {
     const found = await checks.rules.latest(model, context.signal);
     latest = found?.run.id === id ? found : latest;
-    if ((latest !== undefined && ENDED.has(latest.run.status)) || Date.now() >= until) {
+    if ((latest !== undefined && runEnded(latest.run)) || Date.now() >= until) {
       return latest;
     }
     await pause(Math.min(RULES_WAIT.askEveryMs, until - Date.now()), context.signal);
