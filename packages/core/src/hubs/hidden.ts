@@ -5,9 +5,8 @@ import type { Checked } from "../apps/check.ts";
 import { readApp } from "../apps/files.ts";
 import { canSee } from "../apps/permissions.ts";
 import type { Context } from "../command.ts";
-import { appOf, inputsOf } from "./check.ts";
+import { appOf } from "./check.ts";
 import type { Hub, HubApp } from "./schema.ts";
-import { bindTab } from "./tabs.ts";
 
 /** Each entry's app as its file reads. Undefined for an app that is missing. */
 async function readEntries(
@@ -79,33 +78,31 @@ export function keepHidden(
   ];
 }
 
-/** Whether the hub's filters still fit the hidden app's entry: each it maps exists, and fits. */
-function fits(hub: Hub, entry: HubApp, checked: Checked | undefined): boolean {
-  const filters = hub.filters ?? {};
-  const mapped = Object.keys(inputsOf(entry)).every((filter) => Object.hasOwn(filters, filter));
-  return mapped && (checked?.ok !== true || bindTab(hub, entry, checked.app).problems.length === 0);
+/** Each filter's name and type: what decides how a filter meets an app's inputs. */
+function filterTypes(hub: Hub): string {
+  const types = Object.entries(hub.filters ?? {}).map(([name, filter]) => [name, filter.type]);
+  return JSON.stringify(types.toSorted(([a = ""], [b = ""]) => a.localeCompare(b)));
 }
 
 /**
- * What a save refuses about the apps hidden from the person, without naming them: a change to the
- * hub's filters that leaves one of them mapping a filter that is gone, or one of another type,
- * where the stored hub's filters fit it.
+ * What a save refuses where the hub holds apps the person can't see: a change to its filters'
+ * names or types, which could break how they fit those apps. The rule rests only on how many apps
+ * are hidden, so a refusal says nothing about the hidden apps' inputs.
  */
-export async function hiddenProblems(
-  context: Context,
-  { stored, saved, hidden }: { stored: Hub; saved: Hub; hidden: ReadonlySet<string> },
-): Promise<string[]> {
-  const entries = stored.apps.filter((entry) => hidden.has(appOf(entry)));
-  const read = await readEntries(context, entries);
-  const broken = entries.filter(
-    (entry, i) => fits(stored, entry, read[i]) && !fits(saved, entry, read[i]),
-  ).length;
-  if (broken === 0) {
+export function hiddenProblems({
+  stored,
+  saved,
+  hidden,
+}: {
+  stored: Hub;
+  saved: Hub;
+  hidden: ReadonlySet<string>;
+}): string[] {
+  if (hidden.size === 0 || filterTypes(stored) === filterTypes(saved)) {
     return [];
   }
-  const apps = broken === 1 ? "1 app" : `${String(broken)} apps`;
-  const use = broken === 1 ? "it uses" : "they use";
+  const apps = hidden.size === 1 ? "1 app" : `${String(hidden.size)} apps`;
   return [
-    `The change breaks how the hub's filters fit ${apps} in it that you can't see. Keep the filters ${use} as they are.`,
+    `The hub holds ${apps} you can't see, so its filters keep their names and types. You can change their defaults and options.`,
   ];
 }

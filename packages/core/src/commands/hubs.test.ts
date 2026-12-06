@@ -167,17 +167,35 @@ describe("hub.save and hub.remove", () => {
     expect(parse(await hubFile())).toEqual({ ...REVENUE, title: "Revenue in" });
   });
 
-  it("refuses a change that breaks a filter of an app the person can't see, without naming it", async () => {
+  it("keeps the filters' names and types while the hub holds an app the person can't see", async () => {
     const { run, hubFile } = await hubsRepo(fake.cube);
-    await expect(
-      run("li@acme.com", "hub.save", { id: "revenue", title: "Revenue", apps: ["sales"] }),
-    ).resolves.toEqual(
-      failed(
-        "invalid_input",
-        "The change breaks how the hub's filters fit 1 app in it that you can't see. Keep the filters it uses as they are.",
-      ),
+    const refused = failed(
+      "invalid_input",
+      "The hub holds 1 app you can't see, so its filters keep their names and types. You can change their defaults and options.",
     );
+    const sales = { ...REVENUE, apps: ["sales"] };
+    const { filters: _gone, ...unfiltered } = sales;
+    const channel = { type: "select", options: ["web", "pos"] };
+    for (const filters of [
+      undefined,
+      { ...REVENUE.filters, channel },
+      { when: REVENUE.filters.range },
+    ]) {
+      const hub = filters === undefined ? unfiltered : { ...sales, filters };
+      await expect(run("li@acme.com", "hub.save", hub)).resolves.toEqual(refused);
+    }
     await expect(hubFile()).resolves.toBe(HUB);
+    const range = { type: "date_range", default: { operator: "in_current", unit: "year" } };
+    await expect(
+      run("li@acme.com", "hub.save", { ...sales, filters: { range } }),
+    ).resolves.toMatchObject({ ok: true });
+    expect(parse(await hubFile())).toEqual({ ...REVENUE, filters: { range } });
+    await expect(
+      run("omar@acme.com", "hub.save", {
+        ...REVENUE,
+        filters: { ...REVENUE.filters, region: channel },
+      }),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it("lets a change through when an app the person can't see already didn't fit", async () => {
