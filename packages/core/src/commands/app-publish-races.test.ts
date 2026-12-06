@@ -2,7 +2,7 @@
 // who may restore a version that was shared differently.
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { git } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
@@ -30,13 +30,12 @@ function pauseCubeCheck() {
     }
     return fetch(...args);
   });
-  return {
-    checking: checking.promise,
-    resume: () => {
-      proceed.resolve(undefined);
-      paused.mockRestore();
-    },
+  const resume = () => {
+    proceed.resolve(undefined);
+    paused.mockRestore();
   };
+  onTestFinished(resume);
+  return { checking: checking.promise, resume };
 }
 
 describe("publish beside other changes to the draft", () => {
@@ -84,14 +83,8 @@ describe("publish beside other changes to the draft", () => {
       await check.checking;
       const edit = async (app: string) =>
         repo.run("omar@acme.com", "app.edit", { app, ops: [addTrend] });
-      let results: Awaited<ReturnType<typeof edit>>[] | undefined;
-      const edited = Promise.all([edit("other"), edit("sales")]).then((saved) => {
-        results = saved;
-      });
-      await vi.waitFor(() => {
-        expect(results?.map(({ ok }) => ok)).toEqual([true, true]);
-      });
-      await edited;
+      const edited = await Promise.all([edit("other"), edit("sales")]);
+      expect(edited.map(({ ok }) => ok)).toEqual([true, true]);
     } finally {
       check.resume();
     }
@@ -155,16 +148,9 @@ it("refuses a checked settings edit if the published text changed during validat
   });
   try {
     await check.checking;
-    let renamed = false;
-    const rename = repo
-      .run("omar@acme.com", "app.set", { app: "sales", title: "New title" })
-      .then((result) => {
-        renamed = result.ok;
-      });
-    await vi.waitFor(() => {
-      expect(renamed).toBe(true);
-    });
-    await rename;
+    await expect(
+      repo.run("omar@acme.com", "app.set", { app: "sales", title: "New title" }),
+    ).resolves.toMatchObject({ ok: true });
   } finally {
     check.resume();
   }
