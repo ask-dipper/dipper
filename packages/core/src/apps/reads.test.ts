@@ -40,7 +40,9 @@ describe("a derived dataset", () => {
     },
     costs: {
       measures: ["orders.cogs"],
-      filters: [{ member: "orders.channel", operator: "equals", values: ["$channel"] }],
+      filters: [
+        { and: [{ or: [{ member: "orders.channel", operator: "equals", values: ["$channel"] }] }] },
+      ],
     },
     margin: {
       source: "derived",

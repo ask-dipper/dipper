@@ -10,6 +10,9 @@ import { cubeGranularity } from "./weeks.ts";
 export type ResolvedValue = Resolved | string | number | null;
 type Values = Readonly<Record<string, ResolvedValue>>;
 
+import { Filter as CubeFilter } from "@dipper/contracts";
+import { mapFilterLeaves } from "./filters.ts";
+
 type Filter = NonNullable<CubeQuery["filters"]>[number];
 type MemberFilter = Extract<Filter, { member: string }>;
 type TimeDimension = NonNullable<CubeQuery["timeDimensions"]>[number];
@@ -114,15 +117,15 @@ function openFilter(member: string, span: Span): Filter {
 
 /** The dataset's own filters, with inputs filled in. A filter that reads an empty input drops. */
 function inputFilters(dataset: CubeDataset, values: Values): Filter[] {
-  return (dataset.filters ?? []).flatMap((filter): Filter[] => {
+  return mapFilterLeaves(dataset.filters ?? [], CubeFilter, (filter): MemberFilter | undefined => {
     if (filter.values === undefined) {
-      return [{ member: filter.member, operator: filter.operator }];
+      return { member: filter.member, operator: filter.operator };
     }
     const filled = filter.values.map((value) => fill(value, values));
     const strings = filled.filter((value) => value !== null);
     return strings.length < filled.length
-      ? []
-      : [{ member: filter.member, operator: filter.operator, values: strings }];
+      ? undefined
+      : { member: filter.member, operator: filter.operator, values: strings };
   });
 }
 

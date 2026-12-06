@@ -1,4 +1,5 @@
 // References between an app's parts: datasets read inputs, and components read datasets.
+import { filterLeaves } from "./filters.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { dateRangeProblems } from "../dates/expression.ts";
 import { derivedProblems, readsDateRange } from "./derived.ts";
@@ -134,7 +135,7 @@ function filterProblems(
   dataset: CubeDataset,
   inputs: Readonly<Record<string, Input>>,
 ): string[] {
-  const values = (dataset.filters ?? []).flatMap((filter) => filter.values ?? []);
+  const values = filterLeaves(dataset.filters).flatMap((filter) => filter.values ?? []);
   const texts = values.filter((value) => typeof value === "string");
   return texts.flatMap((value) => {
     const problem = valueProblem(value, inputs);

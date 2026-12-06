@@ -132,6 +132,41 @@ describe("cubeQuery", () => {
     );
   });
 
+  it("fills nested groups, keeping active branches when a bound input is empty", () => {
+    const dataset: CubeDataset = {
+      measures: ["orders.count"],
+      filters: [
+        {
+          or: [
+            { member: "orders.channel", operator: "equals", values: ["$channel"] },
+            {
+              and: [
+                { member: "orders.discount", operator: "set" },
+                { member: "orders.net_revenue", operator: "gt", values: ["$floor"] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(cubeQuery(dataset, { channel: "online", floor: null }, "monday").filters).toEqual([
+      {
+        or: [
+          { member: "orders.channel", operator: "equals", values: ["online"] },
+          { and: [{ member: "orders.discount", operator: "set" }] },
+        ],
+      },
+    ]);
+  });
+
+  it("omits a filter group when every branch's input is empty", () => {
+    const dataset: CubeDataset = {
+      measures: ["orders.count"],
+      filters: [{ or: [{ member: "orders.channel", operator: "equals", values: ["$channel"] }] }],
+    };
+    expect(cubeQuery(dataset, { channel: null }, "monday").filters).toBeUndefined();
+  });
+
   it("writes fixed filter values as text, as Cube takes them", () => {
     const dataset: CubeDataset = {
       measures: ["orders.count"],

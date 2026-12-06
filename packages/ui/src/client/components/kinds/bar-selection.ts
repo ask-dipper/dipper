@@ -1,4 +1,10 @@
-import { matchesColumn, parseRef, type App, type DatasetResult } from "@dipper/core/browser";
+import {
+  filterLeaves,
+  matchesColumn,
+  parseRef,
+  type App,
+  type DatasetResult,
+} from "@dipper/core/browser";
 import type { Inputs } from "../../api.ts";
 import type { BarSelection } from "@dipper/agent/browser";
 import { columnLabel } from "../../data/format.ts";
@@ -13,10 +19,8 @@ type Rows = Readonly<DatasetResult["current"]["rows"]>;
 
 /** Dataset results do not report concrete dates for filter values from date input bounds. */
 export function chartCanSelect(cube: Cube): boolean {
-  return (
-    cube.filters?.some(
-      ({ values }) => values?.some((value) => parseRef(value)?.bound !== undefined) === true,
-    ) !== true
+  return !filterLeaves(cube.filters).some(
+    ({ values }) => values?.some((value) => parseRef(value)?.bound !== undefined) === true,
   );
 }
 

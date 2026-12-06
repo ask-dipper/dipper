@@ -74,9 +74,9 @@ const MemberFilter = Type.Object(
  * A filter, or and/or over the filters a level down. The nesting stops at a fixed depth rather
  * than recursing, since some AI model providers refuse recursive tool schemas.
  */
-function logical<T extends TSchema>(inner: T) {
+function logical<L extends TSchema, T extends TSchema>(leaf: L, inner: T) {
   return Type.Union([
-    MemberFilter,
+    leaf,
     Type.Object(
       { or: Type.Array(inner, { minItems: 1 }) },
       { additionalProperties: false, description: "Rows that match any of the filters." },
@@ -87,7 +87,14 @@ function logical<T extends TSchema>(inner: T) {
     ),
   ]);
 }
-export const Filter = logical(logical(logical(MemberFilter)));
+type Logical<L extends TSchema, T extends TSchema> = ReturnType<typeof logical<L, T>>;
+
+/** Builds a bounded filter schema around a particular kind of member filter. */
+export function filterTree<T extends TSchema>(leaf: T): Logical<T, Logical<T, Logical<T, T>>> {
+  return logical(leaf, logical(leaf, logical(leaf, leaf)));
+}
+
+export const Filter = filterTree(MemberFilter);
 export type Filter = Static<typeof Filter>;
 
 const NESTED = "Filters of this same shape: a member filter, or, or and. They nest three deep.";

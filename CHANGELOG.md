@@ -34,6 +34,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   including ones added after Dipper shipped (#15). Upgrade step: none.
 - Editors can ask Dipper to list the saved versions of a hub and restore a removed hub from
   a version whose apps they can see (#37). Upgrade step: none.
+- App datasets and saved chat answers can use nested `or` and `and` filters, including values
+  from app inputs (#42). Upgrade step: none.
 - Editors can ask Dipper to copy a published app into their own private draft for review
   and editing (#43). Upgrade step: none.
 - Hub history, hub restore, and app copy are available in Dipper’s chat, web session, and

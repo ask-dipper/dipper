@@ -127,6 +127,7 @@ export {
   type DbtColumn,
 } from "./dbt/draft.ts";
 export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
+export { filterLeaves } from "./apps/filters.ts";
 export { datasetGrouping, inputsRead, readsDataset } from "./apps/reads.ts";
 export {
   comparedValue,

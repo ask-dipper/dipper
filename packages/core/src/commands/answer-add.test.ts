@@ -92,7 +92,12 @@ describe("app.add_answer", () => {
         dataset: {
           ...answer.dataset,
           filters: [
-            { member: "orders.ordered_at", operator: "afterDate", values: ["$range.start"] },
+            {
+              or: [
+                { member: "orders.ordered_at", operator: "afterDate", values: ["$range.start"] },
+                { member: "orders.ordered_at", operator: "notSet" },
+              ],
+            },
           ],
         },
       },
@@ -107,7 +112,7 @@ describe("app.add_answer", () => {
             datasets: {
               count_2: {
                 timeDimension: { dateRange: "$range_2" },
-                filters: [{ values: ["$range_2.start"] }],
+                filters: [{ or: [{ values: ["$range_2.start"] }, { operator: "notSet" }] }],
               },
             },
           },

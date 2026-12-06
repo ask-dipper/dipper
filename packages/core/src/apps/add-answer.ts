@@ -14,6 +14,9 @@ import {
 import { datasetInputs } from "./reads.ts";
 import { placedComponents } from "./tree.ts";
 
+import { DatasetFilter } from "@dipper/contracts";
+import { mapFilterLeaves } from "./filters.ts";
+
 /** The longest name, less room for a number after it. */
 const BASE_LENGTH = 60;
 
@@ -57,7 +60,7 @@ function reading(dataset: CubeDataset, names: ReadonlyMap<string, string>): Cube
     ...(filters === undefined
       ? {}
       : {
-          filters: filters.map((filter) =>
+          filters: mapFilterLeaves(filters, DatasetFilter, (filter) =>
             filter.values === undefined
               ? filter
               : { ...filter, values: filter.values.map((value) => renamed(value, names)) },

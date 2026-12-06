@@ -124,6 +124,8 @@ export {
   At,
   Callout,
   CubeDataset,
+  DatasetFilter,
+  type DatasetMemberFilter,
   Dataset,
   DerivedDataset,
   DraftInfo,
