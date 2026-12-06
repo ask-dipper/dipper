@@ -20,26 +20,36 @@ import { sourcesOf } from "../sources/setup.ts";
 
 const SourceName = Type.String({ description: "The source's name, as source.list gives it." });
 
+/** What a key command acts on. */
+interface Keyed {
+  /** The source, or one of its connections. */
+  readonly placement: Placement;
+  /** Every source that reads the same file. */
+  readonly sharing: Placement[];
+  /** Whether the source is Pipelines' library's, not the client's own pipe. */
+  readonly library: boolean;
+}
+
 /** The source, or one of its connections, with every source that reads the same file. */
 async function keyed(
   context: Context,
   source: string,
   connection: string | undefined,
   action: "set" | "remove",
-): Promise<{ placement: Placement; sharing: Placement[] }> {
+): Promise<Keyed> {
   const all = await readLibrary(sourcesOf(context));
   const preset = await findPresetOrPipe(context, all, source);
   if (preset === undefined) {
     const left = action === "remove" ? await leftPipeKey(context, all, source) : undefined;
     const placement = placementOf(left ?? unknownSource(all, source), connection);
-    return { placement, sharing: [placement] };
+    return { placement, sharing: [placement], library: false };
   }
   const placement = placementOf(preset, connection);
   // A custom pipe has no load until Pipelines loads published pipes, so nothing reloads for one.
   const sharing = all
     .filter((each) => each.file === placement.preset.file)
     .map((each) => placementOf(each, connection));
-  return { placement, sharing };
+  return { placement, sharing, library: all.includes(preset) };
 }
 
 /**
@@ -72,13 +82,17 @@ async function mustBeUnread(
 
 /**
  * Refuses to set a library source's key over the key of a pipe client.yaml lists whose file is the
- * same, such as bigquery_vendor's for bigquery's connection vendor, so the pipe keeps its own.
+ * same, such as bigquery_vendor's for bigquery's connection vendor, or a klaviyo pipe published
+ * before the library had klaviyo, so the pipe keeps its own.
  */
-async function mustNotBeListedPipes(context: Context, placement: Placement): Promise<void> {
-  const pipe = pipeReading(placement.file);
-  if (pipe === placement.preset.source) {
+async function mustNotBeListedPipes(
+  context: Context,
+  { placement, library }: Keyed,
+): Promise<void> {
+  if (!library) {
     return;
   }
+  const pipe = pipeReading(placement.file);
   if (hasSource(await readClientYaml(context), ["pipes", pipe])) {
     throw new CommandError(
       "conflict",
@@ -128,8 +142,9 @@ export const sourceKeySet = defineCommand({
     if (context.surface.name === "chat") {
       throw new CommandError("forbidden", "A key is entered in its form, never in the chat.");
     }
-    const { placement, sharing } = await keyed(context, source, connection, "set");
-    await mustNotBeListedPipes(context, placement);
+    const target = await keyed(context, source, connection, "set");
+    await mustNotBeListedPipes(context, target);
+    const { placement, sharing } = target;
     const writer = { email: context.person.email, at: context.now() };
     const key = await writeKey(sourcesOf(context).settingsDir, placement, values, writer);
     const reloaded = await reloadFor(context, sharing);

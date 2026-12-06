@@ -192,6 +192,19 @@ describe("source.key.set", () => {
     const file = await readFile(join(settingsDir, "bigquery_vendor.json"), "utf8");
     expect(JSON.parse(file)).toEqual({ token: "t" });
   });
+
+  it("never sets a library key over a listed pipe's of the same name", async () => {
+    const { context, settingsDir, repoDir, clientYaml } = await setUp();
+    await mkdir(settingsDir, { recursive: true });
+    await writeFile(join(settingsDir, "klaviyo.json"), '{"token": "t"}');
+    await writeFile(join(repoDir, "client.yaml"), `${await clientYaml()}pipes:\n  klaviyo:\n`);
+    const set = await runCommand("source.key.set", KEY, context);
+    expect(messageOf(set)).toBe(
+      "klaviyo.json is the key of the pipe klaviyo, which client.yaml lists. source.pipe.remove unpublishes it first.",
+    );
+    const file = await readFile(join(settingsDir, "klaviyo.json"), "utf8");
+    expect(JSON.parse(file)).toEqual({ token: "t" });
+  });
 });
 
 describe("source.key.remove", () => {
