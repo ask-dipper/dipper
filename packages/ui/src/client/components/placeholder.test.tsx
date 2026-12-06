@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import type { App, Component } from "@dipper/core/browser";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PageChatProvider, type PageChat } from "../page-chat.ts";
+import { useGaps } from "../data/use-gaps.ts";
 import { ReadyProvider } from "../data/ready.tsx";
 import { PageProvider } from "../page.ts";
 import { ComponentView } from "./kinds/component.tsx";
@@ -98,6 +99,32 @@ describe("a sketch's placeholder", () => {
     );
     return chat.ask;
   }
+
+  it("keeps the sketch open without Ready or Promote when the gap check fails", async () => {
+    const app = sketch(kpi);
+    const check = Promise.withResolvers<Record<string, string[]>>();
+    const api = { ...pageOf(app).api, listGaps: vi.fn( async () => check.promise) };
+    const chat: PageChat = { conversations: [], ask: vi.fn(), open: vi.fn() };
+    function CheckedSketch() {
+      const gaps = useGaps(app, api);
+      return (
+        <PageChatProvider value={chat}>
+          <PageProvider value={{ ...pageOf(app), gaps, canEdit: true }}>
+            <ComponentView component={kpi} />
+          </PageProvider>
+        </PageChatProvider>
+      );
+    }
+    render(<CheckedSketch />);
+    expect(api.listGaps).toHaveBeenCalledOnce();
+    await act(async () => {
+      check.reject(new Error("Cube is down"));
+      await check.promise.catch(() => undefined);
+    });
+    expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+    expect(screen.queryByText("Ready")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Promote" })).toBeNull();
+  });
 
   it("asks Dipper to promote a ready placeholder, for an editor", () => {
     const ask = withChat({}, true);
