@@ -1,10 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion, type Transition } from "motion/react";
-import { useReducedMotion } from "../../motion.ts";
 import { type MouseEvent, type ReactNode, type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { cn } from "../../../vendor/shadcn/utils.ts";
+import { twMerge } from "tailwind-merge";
 import { chartCssVars, usePortalContainer } from "../chart-context.tsx";
 
 const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
@@ -36,6 +35,7 @@ export interface MarkerGroupProps {
   readonly marginLeft?: number | undefined;
   readonly marginTop?: number | undefined;
   readonly animate?: boolean | undefined;
+  readonly reducedMotion: boolean;
   readonly lineHeight?: number | undefined;
 }
 
@@ -158,7 +158,13 @@ function FanMarkerItem({
       style={{ width: size, height: size, left: -size / 2, top: -size / 2 }}
       transition={still ? STILL : { ...MOVE, delay: index * FAN_STAGGER }}
     >
-      <MarkerCircleHTML color={marker.color} href={marker.href} icon={marker.icon} size={size} />
+      <MarkerCircleHTML
+        color={marker.color}
+        href={marker.href}
+        icon={marker.icon}
+        size={size}
+        reducedMotion={still}
+      />
     </motion.div>
   );
 }
@@ -297,7 +303,7 @@ export function MarkerGroup(props: MarkerGroupProps): ReactNode {
   const [isHovered, setIsHovered] = useState(false);
   const emptyRef = useRef<HTMLDivElement | null>(null);
   const container = usePortalContainer(props.containerRef ?? emptyRef);
-  const still = useReducedMotion();
+  const still = props.reducedMotion;
   const move = still ? STILL : MOVE;
   const hasMultiple = markers.length > 1;
   const shouldFan = isHovered && hasMultiple;
@@ -409,10 +415,11 @@ function markerCircleHtmlStyle(props: MarkerCircleProps) {
   };
 }
 
-function MarkerCircleHTML(props: MarkerCircleProps): ReactNode {
-  const { icon, href } = props;
+function MarkerCircleHTML(
+  props: MarkerCircleProps & { readonly reducedMotion: boolean },
+): ReactNode {
+  const { icon, href, reducedMotion } = props;
   const hasAction = href !== undefined && href !== "";
-  const still = useReducedMotion();
   const handleClick = (e: MouseEvent): void => {
     e.stopPropagation();
     if (hasAction) {
@@ -420,11 +427,11 @@ function MarkerCircleHTML(props: MarkerCircleProps): ReactNode {
     }
   };
   const motionProps =
-    hasAction && !still ? { whileHover: { scale: 1.15 }, whileTap: { scale: 0.95 } } : {};
+    hasAction && !reducedMotion ? { whileHover: { scale: 1.15 }, whileTap: { scale: 0.95 } } : {};
 
   return (
     <motion.div
-      className={cn(
+      className={twMerge(
         "relative flex h-full w-full items-center justify-center rounded-full shadow-card",
         hasAction && "cursor-pointer transition-shadow hover:shadow-pop",
       )}

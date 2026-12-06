@@ -5,7 +5,7 @@ import type { RawTable } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { useLoad } from "../../data/load.ts";
-import { useSearch } from "../../shell/router.tsx";
+import { useSearch } from "../../navigation/router.tsx";
 import { NotHerePage } from "../../states/not-here.tsx";
 import { LoadingLine, TableSkeleton } from "../../states/skeleton.tsx";
 import { CardError, TileError } from "../../states/tile-states.tsx";

@@ -14,7 +14,7 @@ import { HomePage } from "../pages/home/home.tsx";
 import { SettingsPage } from "../pages/settings/settings.tsx";
 import { PICTURE, sampleApi, sampleSession, WEEKLY_SALES } from "../../../stories/sample.ts";
 import { WIDE_CHAT } from "../../../stories/sample-wide-chat.ts";
-import type { Route } from "./router.tsx";
+import type { Route } from "../navigation/router.tsx";
 import { Shell } from "./shell.tsx";
 
 /** Friday afternoon in New York, so the stories never read the real clock. */

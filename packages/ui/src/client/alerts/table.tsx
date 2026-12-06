@@ -11,7 +11,7 @@ import type { Clock } from "../data/clock.ts";
 import { formatAsOf } from "../data/as-of.ts";
 import { errorMessage } from "../data/load.ts";
 import { useOverlay } from "../data/overlay.ts";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 import { useAction } from "../data/action.ts";
 import { ConfirmRemove } from "../components/confirm-remove.tsx";
 import { ActionTable } from "../components/action-table.tsx";

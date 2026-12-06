@@ -1,13 +1,13 @@
 // Store interfaces shared across commands, context wiring, and database adapters, kept free of
 // database driver imports so command.ts and context.ts never depend on pg.
-import type { AlertStore } from "../alerts/store.ts";
-import type { FeedbackStore } from "../feedback/feedback.ts";
-import type { HomeMetricStore } from "../home/metrics.ts";
-import type { HomeMirror } from "../home/mirror/store.ts";
-import type { PinStore } from "../home/pins.ts";
-import type { RoutineStore } from "../routines/store.ts";
-import type { UsageLog } from "../usage/events.ts";
-import type { UsageLedger } from "../usage/ledger.ts";
+import type { AlertStore } from "./alerts/store.ts";
+import type { FeedbackStore } from "./feedback/feedback.ts";
+import type { HomeMetricStore } from "./home/metrics.ts";
+import type { HomeMirror } from "./home/mirror/store.ts";
+import type { PinStore } from "./home/pins.ts";
+import type { RoutineStore } from "./routines/store.ts";
+import type { UsageLog } from "./usage/events.ts";
+import type { UsageLedger } from "./usage/ledger.ts";
 
 /** The stores commands reach through Context. */
 export interface CommandStores {

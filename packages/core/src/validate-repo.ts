@@ -1,25 +1,25 @@
 // `dipper validate`: checks the client repo's files before they are committed or loaded. Each
 // kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
 // events.yaml, context.md, skills, and the Cube model's dates.
-import { accessNames, DIPPER_GROUP } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
-import { validateApps } from "../apps/validate.ts";
-import { validateHubs } from "../hubs/validate.ts";
-import { calendarWarnings } from "../cubes/calendar-check.ts";
-import { dayWarnings } from "../cubes/day-check.ts";
-import { viewReports } from "../model/view-check.ts";
-import { homeMetricProblems } from "../home/tile.ts";
-import { definitionsOf } from "../cube/definitions.ts";
-import type { Config } from "../config.ts";
-import { readClientConfig } from "../context.ts";
-import { loadMeta } from "../cube/client.ts";
-import type { FileReport } from "./files.ts";
-import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "./brand-context.ts";
-import { scopeProblems } from "../events/scope.ts";
-import { checkEventsFile, EVENTS_FILE, unknownGroups } from "../events/file.ts";
-import { validateSkills } from "../skills/repo.ts";
-import { checkTermsFile, clashesWithCubeModel, TERMS_FILE } from "../terms/file.ts";
-import { validateTheme } from "../theme/load.ts";
+import { accessNames, DIPPER_GROUP } from "./access/access.ts";
+import { readAccessFile } from "./access/file.ts";
+import { validateApps } from "./apps/validate.ts";
+import { validateHubs } from "./hubs/validate.ts";
+import { calendarWarnings } from "./cubes/calendar-check.ts";
+import { dayWarnings } from "./cubes/day-check.ts";
+import { viewReports } from "./model/view-check.ts";
+import { homeMetricProblems } from "./home/tile.ts";
+import { definitionsOf } from "./cube/definitions.ts";
+import type { Config } from "./config.ts";
+import { readClientConfig } from "./context.ts";
+import { loadMeta } from "./cube/client.ts";
+import type { FileReport } from "./repo/files.ts";
+import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "./repo/brand-context.ts";
+import { scopeProblems } from "./events/scope.ts";
+import { checkEventsFile, EVENTS_FILE, unknownGroups } from "./events/file.ts";
+import { validateSkills } from "./skills/repo.ts";
+import { checkTermsFile, clashesWithCubeModel, TERMS_FILE } from "./terms/file.ts";
+import { validateTheme } from "./theme/load.ts";
 
 /** One report per file checked. A file passes when its report lists no problems. */
 export async function validateRepo(config: Config): Promise<FileReport[]> {

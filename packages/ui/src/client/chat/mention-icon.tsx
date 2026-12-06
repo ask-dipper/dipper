@@ -14,7 +14,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { MetricIcon } from "../components/metric-icon.tsx";
 import { useMetrics } from "../components/metric-card.tsx";
 import { iconOf, inkOf } from "../components/look.tsx";
-import { PAGE_ICONS } from "../shell/pages.ts";
+import { PAGE_ICONS } from "../navigation/pages.ts";
 import type { Named } from "./at-menu.ts";
 
 const PLAIN = "text-fg-3";

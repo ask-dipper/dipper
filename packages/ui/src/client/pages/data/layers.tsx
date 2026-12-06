@@ -21,7 +21,7 @@ import {
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api } from "../../api.ts";
 import { LOADING, orNone, useLoad, type Load } from "../../data/load.ts";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { NotHerePage } from "../../states/not-here.tsx";
 import { listedModels, type Around, type Listed } from "./model-view.ts";
 
@@ -59,7 +59,7 @@ export type LayersApi = Pick<Api, "listModels" | "listCleanedTables"> &
  * Reads mart.list and source.tables once for the layers below it: the row learns which model
  * layers list nothing, and Models and Staging list what it read. Until they load, or where they
  * can't be read, the row shows every layer. One inside another reads nothing, so a page that
- * brings its own still shares the one the Data addresses all draw in (shell/routes.tsx), and
+ * brings its own still shares the one the Data addresses all draw in (routes.tsx), and
  * moving between layers reads nothing again.
  */
 export function LayersKnown(props: {

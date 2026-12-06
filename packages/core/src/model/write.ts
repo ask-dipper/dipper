@@ -3,6 +3,7 @@
 // touch stays as it was, comments and folded text included.
 import { Document, isMap, isScalar, isSeq, parseDocument, type YAMLMap, type YAMLSeq } from "yaml";
 import { CommandError } from "../errors.ts";
+import { lineEnd } from "../repo/yaml-print.ts";
 import type { PolicyEntry } from "./model.ts";
 
 /** A measure as Cube's YAML takes it, in the order its keys are written. */
@@ -271,21 +272,6 @@ function after(text: string, node: YAMLMap | YAMLSeq, lines: string): Splice {
   // A file whose last line has no newline gets one before the new lines.
   const gap = end === text.length && !text.endsWith("\n") ? "\n" : "";
   return { at: end, drop: 0, text: gap + lines };
-}
-
-/** A part of the file's YAML, with where its text starts and ends. */
-export interface Ranged {
-  readonly range?: readonly number[] | null;
-}
-
-/** Where the line that holds the node's last character ends, past its newline. */
-export function lineEnd(text: string, node: Ranged): number {
-  let last = node.range?.[1] ?? text.length;
-  while (last > 0 && /\s/.test(text.charAt(last - 1))) {
-    last -= 1;
-  }
-  const newline = text.indexOf("\n", last);
-  return newline === -1 ? text.length : newline + 1;
 }
 
 function startOf(node: YAMLMap | YAMLSeq): number {

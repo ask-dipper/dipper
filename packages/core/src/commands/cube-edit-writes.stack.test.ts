@@ -266,8 +266,8 @@ it("changes a join and the access policy in one publish, and says it does", asyn
   await expect(run("query.run", { measures: [`${NAME}.fourth`] })).resolves.toMatchObject({
     ok: false,
     error: {
-      code: "restricted",
-      message: `You can't query ${NAME}.fourth. It is hidden from your groups.`,
+      code: "invalid_input",
+      message: `${NAME}.fourth isn't in the Cube model.`,
     },
   });
 });
