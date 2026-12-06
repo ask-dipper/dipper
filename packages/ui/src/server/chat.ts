@@ -36,6 +36,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { attachmentRefusal, sendImage } from "./chat-images.ts";
 import { refuseNobody, type RequestPerson } from "./person.ts";
+import { sseWriter } from "./sse-writer.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
 const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
@@ -192,24 +193,12 @@ const idOf = (request: Request): string => String(request.params["id"]);
  */
 function sendEvents(shutdown: AbortSignal | undefined): Handler {
   return async (agent, email, request, response) => {
-    let left = false;
-    response.once("close", () => (left = true));
-    const closed = () => left || response.writableEnded || response.destroyed;
-    const write = (chunk: string) => {
-      if (!closed()) {
-        response.write(chunk);
-      }
-    };
-    const waiting: StreamEvent[] = [];
-    let send = (event: StreamEvent): void => {
-      if (!closed()) {
-        waiting.push(event);
-      }
+    const { closed, start, write } = sseWriter(response);
+    const send = (event: StreamEvent): void => {
+      write(`data: ${JSON.stringify(event)}\n\n`);
     };
     const id = idOf(request);
-    const stop = await agent.watch(email, id, (event) => {
-      send(event);
-    });
+    const stop = await agent.watch(email, id, send);
     if (shutdown?.aborted === true && !closed()) {
       response.status(503).json(failure("upstream", "Dipper is restarting. Try again shortly."));
     }
@@ -230,12 +219,15 @@ function sendEvents(shutdown: AbortSignal | undefined): Handler {
       "cache-control": "no-cache, no-transform",
       connection: "keep-alive",
     });
-    send = (event) => {
-      write(`data: ${JSON.stringify(event)}\n\n`);
-    };
-    waiting.forEach(send);
     response.flushHeaders();
-    watchUntilClosed(response, write, { stop, shutdown });
+    watchUntilClosed(
+      response,
+      (chunk) => {
+        write(chunk, false);
+      },
+      { stop, shutdown },
+    );
+    start();
   };
 }
 
