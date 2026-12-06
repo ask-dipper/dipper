@@ -288,7 +288,7 @@ describe("ChatSession (plain Node)", () => {
   it("shows a routine action failure in the conversation it was started from", async () => {
     const pending = Promise.withResolvers<RoutineView>();
     const session = createChatSession({
-      api: fakeChatApi({ pauseRoutine:  async () => pending.promise }),
+      api: fakeChatApi({ pauseRoutine: async () => pending.promise }),
     });
     onTestFinished(() => {
       session.dispose();
