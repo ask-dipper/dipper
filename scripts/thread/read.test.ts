@@ -2,8 +2,17 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, describe, expect, it } from "vitest";
-import { localStacks, readLocal, shellQuote, sshArgs, stackDataDir, threadSql } from "./read.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  localStacks,
+  pythonSshArgs,
+  readLocal,
+  readRemote,
+  shellQuote,
+  sshArgs,
+  stackDataDir,
+  threadSql,
+} from "./read.ts";
 import { threadOf } from "./thread.ts";
 
 const folders: string[] = [];
@@ -115,5 +124,37 @@ describe("reading over ssh", () => {
   it("never waits at a password prompt, and refuses a host that reads as an ssh option", () => {
     expect(sshArgs("box", "/srv", "7").slice(0, 2)).toEqual(["-o", "BatchMode=yes"]);
     expect(() => sshArgs("-oProxyCommand=x", "/srv", "7")).toThrow("is not an ssh host");
+    expect(() => pythonSshArgs("-oProxyCommand=x", "/srv", "7")).toThrow("is not an ssh host");
+  });
+
+  it("falls back to python3 over ssh when the remote host has no sqlite3 CLI", async () => {
+    const run = vi
+      .fn<(args: string[]) => Promise<string>>()
+      .mockRejectedValueOnce(
+        Object.assign(new Error("Command failed"), {
+          code: 127,
+          stderr: "zsh:1: command not found: sqlite3\n",
+        }),
+      )
+      .mockResolvedValueOnce(JSON.stringify([{ part: "schema", seq: 0, value: "2" }]));
+
+    const rows = await readRemote("box", "/srv/dipper", "7", run);
+
+    expect(run.mock.calls).toHaveLength(2);
+    expect(run.mock.calls[0]?.[0][3]).toMatch(/^sqlite3 /);
+    expect(run.mock.calls[1]?.[0][3]).toMatch(/^python3 '-c' /);
+    expect(rows).toEqual([{ part: "schema", seq: 0, value: "2" }]);
+  });
+
+  it("does not fall back on other ssh errors", async () => {
+    const run = vi.fn<(args: string[]) => Promise<string>>().mockRejectedValueOnce(
+      Object.assign(new Error("Permission denied"), {
+        code: 255,
+        stderr: "Permission denied",
+      }),
+    );
+
+    await expect(readRemote("box", "/srv/dipper", "7", run)).rejects.toThrow("Permission denied");
+    expect(run.mock.calls).toHaveLength(1);
   });
 });
