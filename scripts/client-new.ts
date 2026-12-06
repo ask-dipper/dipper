@@ -7,8 +7,9 @@ import { hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { readVersion } from "./checks/changelog.ts";
-import { git } from "./checks/files.ts";
+import { git, ROOT } from "./checks/files.ts";
 import { filesFor, type NewClient } from "./client-new/files.ts";
+import { generateAtRelease } from "./client-new/released.ts";
 
 /** The toolkit version a new client pins until it upgrades. */
 const TOOLKIT = "2.1.1";
@@ -121,7 +122,7 @@ function releaseTag(name: string): ReleaseTag | undefined {
   if (kind === undefined) {
     return undefined;
   }
-  const show = gitOrUndefined(["show", `${name}:VERSION`]);
+  const show = gitOrUndefined(["show", `refs/tags/${name}:VERSION`]);
   const version = show === undefined ? undefined : readVersion(show);
   return { kind, version };
 }
@@ -169,9 +170,10 @@ const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
   3. Have a developer ask Dipper's chat to set up a plugin, such as /shopify-sales.`;
 
 async function main(args: readonly string[]): Promise<void> {
-  const { values, positionals } = parseArgs({
+  const { values, positionals, tokens } = parseArgs({
     args: [...args],
     allowPositionals: true,
+    tokens: true,
     options: {
       timezone: { type: "string" },
       admin: { type: "string" },
@@ -180,12 +182,13 @@ async function main(args: readonly string[]): Promise<void> {
       "admin-role": { type: "string" },
     },
   });
-  const [folder, ...rest] = positionals;
-  if (folder === undefined || rest.length > 0) {
+  const folderToken = tokens.find((token) => token.kind === "positional");
+  if (folderToken === undefined || positionals.length !== 1) {
     console.error(USAGE);
     process.exitCode = 2;
     return;
   }
+  const folder = folderToken.value;
   const { "admin-role": adminRole, ...choices } = values;
   const client = clientFrom({
     folder,
@@ -206,6 +209,15 @@ async function main(args: readonly string[]): Promise<void> {
   if (!(await isEmptyOrMissing(resolve(folder)))) {
     console.error(`${resolve(folder)} holds files already. Name a new or empty folder.`);
     process.exitCode = 2;
+    return;
+  }
+  const revision = git(["rev-parse", `refs/tags/v${client.dipper}^{commit}`]).trim();
+  if (git(["rev-parse", "HEAD"]).trim() !== revision || git(["status", "--porcelain"]) !== "") {
+    // The release chooses the defaults for options the caller left out.
+    const forwarded = args.map((arg, index) =>
+      index === folderToken.index ? resolve(folder) : arg,
+    );
+    process.exitCode = await generateAtRelease(ROOT, revision, forwarded);
     return;
   }
   await makeClientRepo(folder, client);
