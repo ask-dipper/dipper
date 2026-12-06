@@ -187,6 +187,16 @@ What this says:
 5. `sections/index.ts`, then `sections/rules.ts`: the prompt, and why its order matters.
 6. `agent.ts` and `conversations/` for storage. `chat/history.ts` and `chat/events.ts` for what the chat draws.
 
+## Start from a shared boundary
+
+- `browser.ts` defines the reply and event schemas the server and browser share. The history
+  and event readers in `chat/` translate stored conversations and runs into those shapes.
+- `conversations/conversations.ts` owns the membership check every operation uses to open a
+  conversation. `messages.ts` records a new message and its context. `answer-questions.ts`
+  settles questions and submits the answers when the pending sets and approved writes finish.
+- `command-runtime/` connects the model's tool calls to the core command registry. The tools and
+  hooks use it for command names and execution.
+
 ## Keeping this current
 
 Change this page in the same pull request as a change that moves a box: a new folder in `src/`, a
