@@ -36,7 +36,7 @@ async function trimOf(context: Context, load: string) {
   const history = await historiesOf(context).read(load, context.signal);
   const setting = await historySetting(context, history);
   const support = await trimSupport(context, history, setting?.source.label);
-  if (support.resource === undefined || setting === undefined) {
+  if (support.rule === undefined || setting === undefined) {
     throw new CommandError("invalid_input", support.reason ?? "This load has no source settings.");
   }
   if (history.historyLoads.some(historyGoing)) {
@@ -49,7 +49,14 @@ async function trimOf(context: Context, load: string) {
   if (active?.runs.some((each) => each.job === load) === true) {
     throw new CommandError("conflict", "Wait for this source's queued or running loads to finish.");
   }
-  return { ...setting, resource: support.resource };
+  return { ...setting, ...support.rule };
+}
+
+function trimTags(
+  tags: Readonly<Record<string, string>>,
+  resource: string | undefined,
+): Readonly<Record<string, string>> {
+  return resource === undefined ? tags : { ...tags, [Exclusive]: resource };
 }
 
 async function revisionOf(context: Context) {
@@ -91,7 +98,7 @@ export const loadHistoryTrimPreview = defineCommand({
       {
         job: TRIM_JOB,
         settings: { source: source.label, cutoff, mode: "preview" },
-        tags: { ...tags, [Exclusive]: resource },
+        tags: trimTags(tags, resource),
       },
       context.signal,
     );
@@ -197,8 +204,7 @@ export const loadHistoryTrimApply = defineCommand({
           project_check_run_id: projectCheck,
         },
         tags: {
-          ...actor(context),
-          [Exclusive]: resource,
+          ...trimTags(actor(context), resource),
           [TRIM_APPLY]: trimApplyKey(source.label, cutoff),
         },
       },

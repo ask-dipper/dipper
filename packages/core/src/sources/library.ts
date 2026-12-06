@@ -44,7 +44,9 @@ const Contract = Type.Object({
       jobs: Type.Record(
         Type.String(),
         Type.Object({
-          sources: Type.Optional(Type.Record(Type.String(), Type.String())),
+          sources: Type.Optional(
+            Type.Union([Type.Array(Type.String()), Type.Record(Type.String(), Type.String())]),
+          ),
         }),
       ),
     }),
@@ -202,13 +204,25 @@ export interface PipeCodeRules {
   readonly imports: readonly string[];
 }
 
-/** The exclusive resource this toolkit requires for a source's history trim. */
-export async function trimResource(
+/** A supported trim, with a caller-supplied exclusive resource only on older Pipelines. */
+export interface TrimRule {
+  readonly resource?: string;
+}
+
+export async function trimRule(
   setup: SourceSetup,
   job: string,
   source: string,
-): Promise<string | undefined> {
-  return (await readContract(setup)).drop_jobs?.jobs[job]?.sources?.[source];
+): Promise<TrimRule | undefined> {
+  const sources = (await readContract(setup)).drop_jobs?.jobs[job]?.sources;
+  if (Array.isArray(sources)) {
+    return sources.includes(source) ? {} : undefined;
+  }
+  if (sources === undefined || !Object.hasOwn(sources, source)) {
+    return undefined;
+  }
+  const resource = sources[source];
+  return resource === undefined ? undefined : { resource };
 }
 
 /** The rules for a pipe's Python, or undefined where this Pipelines runs settings only. */

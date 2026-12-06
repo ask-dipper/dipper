@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Fix: Dipper reads the Pipelines 5 contract without breaking source and load controls. Pipelines 5
+  handles its own history-trim lock; Dipper still sends the required tag on Pipelines 4. Upgrade
+  step: none.
+
 ## 0.0.4
 
 - Driver trees now auto-compact node figures and root deltas to K/M/B from 10K up (unless

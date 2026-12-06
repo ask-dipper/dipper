@@ -11,14 +11,24 @@ import { TrimPreview } from "../loads/history-trim.ts";
 import { runCommand } from "../registry.ts";
 import { headCommit } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
-import { setUp } from "../test/sources.ts";
+import { setTrimSources, setUp } from "../test/sources.ts";
 import { reconcileTrimBuilds } from "../schedule/history-trim-builds.ts";
 
 const LOAD = "shopify_orders_dlt_load";
 const PREVIEW = { load: LOAD, cutoff: "2026-01-01" };
+const CONTRACTS = [
+  { version: 4, sources: undefined, resource: "shopify-orders" },
+  { version: 5, sources: ["shopify_orders"], resource: undefined },
+];
 
-async function setup(email?: string) {
+async function setup(email?: string, sources?: readonly string[]) {
   const made = await setUp(email);
+  if (sources !== undefined) {
+    if (made.context.sources === undefined) {
+      throw new Error("Expected a Pipelines contract.");
+    }
+    await setTrimSources(made.context.sources.contract, sources);
+  }
   await writeFile(
     join(made.repoDir, "client.yaml"),
     `${await made.clientYaml()}    history_start: "2025-01-01"\n`,
@@ -106,34 +116,40 @@ async function setup(email?: string) {
   };
 }
 
-it("starts a preview and project check and warns about customer metrics", async () => {
-  const { ctx, startTrim, clientYaml, loads } = await setup();
-  const before = await clientYaml();
-  startTrim.mockImplementation(async ({ job }) => {
-    await Promise.resolve();
-    return { id: job, status: "queued" };
-  });
-  const preview = await runCommand("load.history.trim.preview", PREVIEW, ctx);
-  if (!preview.ok || !Value.Check(TrimPreview, preview.result)) {
-    throw new Error("expected a trim preview");
-  }
-  expect(startedRuns(PREVIEW, preview.result)).toEqual([
-    { kind: "run", id: TRIM_JOB },
-    { kind: "run", id: TRIM_CHECK_JOB },
-  ]);
-  const warnings = preview.result.warnings.join(" ");
-  expect(warnings).toContain("refunded in the retained period");
-  expect(warnings).toContain("returning customers will count as new");
-  expect(warnings).toContain("comparisons against removed years are no longer supported");
-  expect(startTrim.mock.calls.map(([work]) => work.job)).toEqual([TRIM_CHECK_JOB, TRIM_JOB]);
-  expect(startTrim.mock.calls[1]?.[0].settings).toEqual({
-    source: "shopify_orders",
-    cutoff: PREVIEW.cutoff,
-    mode: "preview",
-  });
-  expect(await clientYaml()).toBe(before);
-  expect(loads.start).not.toHaveBeenCalled();
-});
+it.each(CONTRACTS)(
+  "starts a preview and project check on Pipelines $version",
+  async ({ sources, resource }) => {
+    const { ctx, startTrim, clientYaml, loads } = await setup(undefined, sources);
+    const before = await clientYaml();
+    startTrim.mockImplementation(async ({ job }) => {
+      await Promise.resolve();
+      return { id: job, status: "queued" };
+    });
+    const preview = await runCommand("load.history.trim.preview", PREVIEW, ctx);
+    if (!preview.ok || !Value.Check(TrimPreview, preview.result)) {
+      throw new Error("expected a trim preview");
+    }
+    expect(startedRuns(PREVIEW, preview.result)).toEqual([
+      { kind: "run", id: TRIM_JOB },
+      { kind: "run", id: TRIM_CHECK_JOB },
+    ]);
+    const warnings = preview.result.warnings.join(" ");
+    expect(warnings).toContain("refunded in the retained period");
+    expect(warnings).toContain("returning customers will count as new");
+    expect(warnings).toContain("comparisons against removed years are no longer supported");
+    expect(startTrim.mock.calls.map(([work]) => work.job)).toEqual([TRIM_CHECK_JOB, TRIM_JOB]);
+    expect(startTrim.mock.calls[1]?.[0].settings).toEqual({
+      source: "shopify_orders",
+      cutoff: PREVIEW.cutoff,
+      mode: "preview",
+    });
+    const tags = startTrim.mock.calls[1]?.[0].tags;
+    expect(tags?.["analytics/exclusive-resource"]).toBe(resource);
+    expect(Object.hasOwn(tags ?? {}, "analytics/exclusive-resource")).toBe(resource !== undefined);
+    expect(await clientYaml()).toBe(before);
+    expect(loads.start).not.toHaveBeenCalled();
+  },
+);
 
 it("previews another source that the Pipelines contract allows to trim", async () => {
   const { ctx, clientYaml, read, startTrim } = await setup();
@@ -162,6 +178,20 @@ it("previews another source that the Pipelines contract allows to trim", async (
     },
   });
   expect(startTrim.mock.calls[1]?.[0].settings["source"]).toBe(source);
+});
+
+it("refuses a trim when Pipelines 5 does not list the source", async () => {
+  const { ctx, startTrim } = await setup(undefined, ["shopify_sessions"]);
+  const error = "This Pipelines release has no date-cutoff rule for this source.";
+  await expect(runCommand("load.history", { load: LOAD }, ctx)).resolves.toMatchObject({
+    ok: true,
+    result: { trimBlocked: error },
+  });
+  await expect(runCommand("load.history.trim.preview", PREVIEW, ctx)).resolves.toMatchObject({
+    ok: false,
+    error: { code: "invalid_input", message: error },
+  });
+  expect(startTrim).not.toHaveBeenCalled();
 });
 
 it("refuses to launch preview jobs with a personal token", async () => {
@@ -305,35 +335,45 @@ it("rejects an expired review without changing the cutoff", async () => {
   expect(startTrim).not.toHaveBeenCalled();
 });
 
-it("updates only the source cutoff after both reviews are verified", async () => {
-  const { ctx, read, loads, startTrim, clientYaml, preview, get } = await setup();
-  const confirmed = { ...PREVIEW, preview: "preview", projectCheck: "check" };
-  await expect(
-    runCommand("load.history.trim.apply", { ...confirmed, cutoff: "2026-02-01" }, ctx),
-  ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-  expect(loads.reload).not.toHaveBeenCalled();
-  expect(startTrim).not.toHaveBeenCalled();
-  const history = await read(LOAD);
-  if (history.days === undefined) {
-    throw new Error("fixture has no history days");
-  }
-  read
-    .mockResolvedValueOnce(history)
-    .mockResolvedValue({ ...history, days: { ...history.days, first: PREVIEW.cutoff } });
-  startTrim.mockResolvedValue({ id: "apply", status: "queued" });
-  await expect(runCommand("load.history.trim.apply", confirmed, ctx)).resolves.toMatchObject({
-    ok: true,
-    result: { run: { id: "apply" } },
-  });
-  expect(await clientYaml()).toContain(`history_start: "${PREVIEW.cutoff}"`);
-  expect(await clientYaml()).toContain(`retain_from: ${PREVIEW.cutoff}`);
-  expect(await clientYaml()).toContain("refresh: hourly");
-  expect(startTrim.mock.calls[0]?.[0].settings).toMatchObject({
-    mode: "apply",
-    preview_run_id: preview.id,
-  });
-  expect(get).toHaveBeenCalledWith("check", ctx.signal);
-});
+it.each(CONTRACTS)(
+  "updates only the reviewed source cutoff on Pipelines $version",
+  async ({ sources, resource }) => {
+    const { ctx, read, loads, startTrim, clientYaml, preview, get } = await setup(
+      undefined,
+      sources,
+    );
+    const confirmed = { ...PREVIEW, preview: "preview", projectCheck: "check" };
+    await expect(
+      runCommand("load.history.trim.apply", { ...confirmed, cutoff: "2026-02-01" }, ctx),
+    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(loads.reload).not.toHaveBeenCalled();
+    expect(startTrim).not.toHaveBeenCalled();
+    const history = await read(LOAD);
+    if (history.days === undefined) {
+      throw new Error("fixture has no history days");
+    }
+    read
+      .mockResolvedValueOnce(history)
+      .mockResolvedValue({ ...history, days: { ...history.days, first: PREVIEW.cutoff } });
+    startTrim.mockResolvedValue({ id: "apply", status: "queued" });
+    await expect(runCommand("load.history.trim.apply", confirmed, ctx)).resolves.toMatchObject({
+      ok: true,
+      result: { run: { id: "apply" } },
+    });
+    expect(await clientYaml()).toContain(`history_start: "${PREVIEW.cutoff}"`);
+    expect(await clientYaml()).toContain(`retain_from: ${PREVIEW.cutoff}`);
+    expect(await clientYaml()).toContain("refresh: hourly");
+    expect(startTrim.mock.calls[0]?.[0].settings).toMatchObject({
+      mode: "apply",
+      preview_run_id: preview.id,
+    });
+    const tags = startTrim.mock.calls[0]?.[0].tags;
+    expect(tags).toHaveProperty("dipper/trim-apply", `shopify_orders/${PREVIEW.cutoff}`);
+    expect(tags?.["analytics/exclusive-resource"]).toBe(resource);
+    expect(Object.hasOwn(tags ?? {}, "analytics/exclusive-resource")).toBe(resource !== undefined);
+    expect(get).toHaveBeenCalledWith("check", ctx.signal);
+  },
+);
 
 it("shows an unconfirmed saved cutoff after launch failure and retries without saving again", async () => {
   const { ctx, read, loads, startTrim, get, preview, detail, latestTrim, trimRevisions } =

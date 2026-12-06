@@ -276,6 +276,16 @@ async function contractFile(contract: object): Promise<{ folder: string; file: s
   return { folder, file };
 }
 
+export async function setTrimSources(file: string, sources: readonly string[]): Promise<void> {
+  await writeFile(
+    file,
+    JSON.stringify({
+      ...CONTRACT,
+      drop_jobs: { jobs: { source_history_trim: { sources } } },
+    }),
+  );
+}
+
 /** A contract from a Pipelines that publishes no staging tables. */
 export async function contractWithoutStaging(): Promise<string> {
   const { staging: _staging, ...rest } = CONTRACT;
