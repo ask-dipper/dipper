@@ -16,10 +16,19 @@ const create = (app: string, title: string) =>
   calls("run_command", { command: "app.create", input: { app, title } });
 
 /** The events of a conversation in which the agent creates the app for the person. */
-async function created(person: string, app: string, title: string): Promise<AgentEvent[]> {
+async function created(
+  person: string,
+  app: string,
+  title: string,
+  from?: string,
+): Promise<AgentEvent[]> {
   const repoDir = await testRepo();
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-agent-data-"));
-  const responses = [create(app, title), fauxAssistantMessage("Done.")];
+  const requested =
+    from === undefined
+      ? create(app, title)
+      : calls("run_command", { command: "app.copy", input: { from, app, title } });
+  const responses = [requested, fauxAssistantMessage("Done.")];
   const { agent } = await testAgent({
     repoDir,
     apiUrl: cube.apiUrl,
@@ -29,7 +38,9 @@ async function created(person: string, app: string, title: string): Promise<Agen
   const { id } = await agent.create(person);
   const events: AgentEvent[] = [];
   const stop = await agent.watch(person, id, (event) => events.push(event));
-  await agent.send(person, id, { text: `Make an app called ${title}` });
+  await agent.send(person, id, {
+    text: from === undefined ? `Make an app called ${title}` : `Copy ${from} as ${title}`,
+  });
   await agent.idle(person, id);
   await vi.waitFor(() => {
     expect(events.some((event) => event.type === "run_end")).toBe(true);
@@ -46,6 +57,23 @@ const ended = (events: readonly AgentEvent[]): boolean[] =>
   events.flatMap((event) =>
     event.type === "tool_end" && event.tool === "app.create" ? [event.ok] : [],
   );
+
+it("opens a private copy in chat", async () => {
+  const events = await created(
+    "priya@acme.com",
+    "wholesale-sales",
+    "Wholesale sales",
+    "weekly-sales",
+  );
+  expect(opens(events)).toEqual([
+    {
+      type: "open",
+      title: "Wholesale sales",
+      path: "/apps/wholesale-sales",
+      app: "wholesale-sales",
+    },
+  ]);
+});
 
 describe("app.create", () => {
   it("opens the new app's draft for an editor", async () => {
