@@ -29,6 +29,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   the editor can't see, or to leave them no tab to open (#11). Upgrade step: none.
 - `load.list` and `load.start` exclude drop jobs declared by the client's Pipelines release,
   including ones added after Dipper shipped (#15). Upgrade step: none.
+- Editors can ask Dipper to list the saved versions of a hub and restore a removed hub from
+  a version whose apps they can see (#37). Upgrade step: none.
 - An app's dataset can name Cube segments, such as `orders.returning_customers`, beside its
   filters, so an app filters by a segment the model publishes instead of repeating it. The agent
   adds them with `app.edit`, an answer whose query used one can be added to an app, and renaming

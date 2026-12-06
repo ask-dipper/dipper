@@ -6,6 +6,7 @@ import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { LiveHub } from "../hubs/schema.ts";
+import { headCommit } from "../repo/git.ts";
 import { validateHubs } from "../hubs/validate.ts";
 import { failed, logOf, NOW } from "./client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -379,5 +380,46 @@ describe("dipper validate", () => {
     await expect(problemsOf(HUB.replace("id: revenue", "id: money"))).resolves.toEqual([
       "The hub's id is money, but its file is revenue.yaml.",
     ]);
+  });
+});
+
+describe("restoring a hub", () => {
+  it("offers a removed hub's versions and restores the chosen file", async () => {
+    const { run, hubFile, repoDir } = await hubsRepo(fake.cube);
+    const commit = await headCommit(repoDir);
+    await expect(run("omar@acme.com", "hub.remove", { hub: "revenue" })).resolves.toMatchObject({
+      ok: true,
+    });
+    await expect(run("omar@acme.com", "hub.history", { hub: "revenue" })).resolves.toMatchObject({
+      ok: true,
+      result: [{ commit, message: "Add the hub" }],
+    });
+    await expect(
+      run("omar@acme.com", "hub.restore", { hub: "revenue", commit }),
+    ).resolves.toMatchObject({ ok: true });
+    await expect(hubFile()).resolves.toBe(HUB);
+    await expect(
+      run("omar@acme.com", "hub.restore", { hub: "revenue", commit }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+  });
+
+  it("doesn't show or restore a historical hub with apps the editor can't see", async () => {
+    const { run, repoDir } = await hubsRepo(fake.cube);
+    const commit = await headCommit(repoDir);
+    await expect(run("omar@acme.com", "hub.remove", { hub: "revenue" })).resolves.toMatchObject({
+      ok: true,
+    });
+    await expect(run("li@acme.com", "hub.history", { hub: "revenue" })).resolves.toEqual(
+      failed("not_found", "There is no hub revenue."),
+    );
+    await expect(
+      run("li@acme.com", "hub.restore", { hub: "revenue", commit }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
   });
 });

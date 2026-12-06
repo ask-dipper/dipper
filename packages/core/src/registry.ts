@@ -58,7 +58,7 @@ import {
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
 import { exportApp } from "./commands/export.ts";
-import { hubGet, hubList, hubRemove, hubSave } from "./commands/hubs.ts";
+import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./commands/hubs.ts";
 import { inputOptions } from "./commands/inputs.ts";
 import { metricList } from "./commands/metrics.ts";
 import { metricDraft } from "./commands/metric-drafts.ts";
@@ -203,8 +203,10 @@ export const commands: readonly Command[] = [
   appRestoreVersion,
   hubList,
   hubGet,
+  hubHistory,
   hubSave,
   hubRemove,
+  hubRestore,
   accessGet,
   accessList,
   accessEdit,
