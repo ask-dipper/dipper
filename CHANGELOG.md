@@ -8,6 +8,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- A sketch leaves placeholder status unknown when its gap check fails and retries after a write
+  (#105). Upgrade step: none.
+
 - App and hub select inputs can opt in to multiple values with `multiple: true` (#36).
   Upgrade step: none.
 
