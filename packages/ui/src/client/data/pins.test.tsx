@@ -88,3 +88,31 @@ test("loads both again after the agent changes something", async () => {
     expect(pinIds(result.current).pinned).toEqual(["margin"]);
   });
 });
+
+test("replays a refresh requested during the initial read, once for all readers", async () => {
+  const initial = Promise.withResolvers<PinnedApp[]>();
+  const listPins = vi
+    .fn<() => Promise<PinnedApp[]>>()
+    .mockReturnValueOnce(initial.promise)
+    .mockResolvedValue([pin("new")]);
+  const recentApps = vi
+    .fn<() => Promise<RecentApp[]>>()
+    .mockResolvedValueOnce([opened("old")])
+    .mockResolvedValue([opened("new")]);
+  const api = fakeApi({ listPins, recentApps });
+  const home = renderHook(() => usePins(api));
+  const search = renderHook(() => usePins(api));
+  act(reportWrote);
+  act(() => {
+    home.result.current.refresh();
+    search.result.current.refresh();
+  });
+  expect(listPins).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    initial.resolve([pin("old")]);
+    await initial.promise;
+  });
+  expect(pinIds(search.result.current)).toEqual({ pinned: ["new"], recent: ["new"] });
+  expect(listPins).toHaveBeenCalledTimes(2);
+  expect(recentApps).toHaveBeenCalledTimes(2);
+});

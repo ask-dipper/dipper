@@ -36,8 +36,8 @@ export interface Pins extends PinsState {
 interface PinsStore {
   /** The lists now, as a hook that follows them. */
   readonly use: () => PinsState;
-  /** Loads both lists the first time anything asks. */
-  readonly start: () => void;
+  /** Loads both lists initially and on a new write observed by any reader. */
+  readonly observeWrites: (writes: number) => void;
   readonly refresh: Pins["refresh"];
   readonly setPinned: Pins["setPinned"];
   readonly unpin: Pins["unpin"];
@@ -47,8 +47,9 @@ function pinsStore(api: PinsApi): PinsStore {
   const state = store<PinsState>({ pinned: LOADING, recent: LOADING });
   /** Counts changes to each list, so a slower earlier answer never replaces a newer one. */
   const version = { pinned: 0, recent: 0 };
-  let started = false;
-  let loading = 0;
+  let observed: number | undefined;
+  let loading = false;
+  let pending = false;
 
   const set = (change: Partial<PinsState>): void => {
     state.set({ ...state.get(), ...change });
@@ -68,13 +69,17 @@ function pinsStore(api: PinsApi): PinsStore {
     }
   };
   const refresh = (): void => {
-    if (loading > 0) {
+    if (loading) {
+      pending = true;
       return;
     }
-    started = true;
-    loading += 1;
+    loading = true;
     void Promise.all([loadPinned(), loadRecent()]).finally(() => {
-      loading -= 1;
+      loading = false;
+      if (pending) {
+        pending = false;
+        refresh();
+      }
     });
   };
   const setPinned = (pinned: readonly PinnedApp[]): void => {
@@ -83,8 +88,9 @@ function pinsStore(api: PinsApi): PinsStore {
   };
   return {
     use: state.use,
-    start: () => {
-      if (!started) {
+    observeWrites: (writes) => {
+      if (observed !== writes) {
+        observed = writes;
         refresh();
       }
     },
@@ -112,15 +118,10 @@ function storeFor(api: PinsApi): PinsStore {
 export function usePins(api: PinsApi): Pins {
   const pins = storeFor(api);
   const state = pins.use();
-  useEffect(() => {
-    pins.start();
-  }, [pins]);
-  // The agent may have pinned an app or changed one the lists show, such as its icon.
+  // Several readers can observe the same change. The shared store refreshes once.
   const writes = useWrites();
   useEffect(() => {
-    if (writes > 0) {
-      pins.refresh();
-    }
+    pins.observeWrites(writes);
   }, [pins, writes]);
   return useMemo(
     () => ({
