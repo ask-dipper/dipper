@@ -61,6 +61,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   `pnpm client:restart` manages waits up to two minutes for the client's Postgres instead of
   failing at once. Acme's stack stays stopped. Upgrade step: run `pnpm client:restart <client>`
   once on this release.
+- Cube edits warn when a member that explicitly says it is public disappears because a sibling
+  cube is removed or the member changes kind (#24). Upgrade step: none.
 - Editors can set, replace, or clear a published app's description through chat or
   `app.set`. Publishing an open draft keeps description changes made since it opened (#35).
   Upgrade step: none.

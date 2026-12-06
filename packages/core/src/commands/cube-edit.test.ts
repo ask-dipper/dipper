@@ -662,6 +662,39 @@ describe("cube.get and cube.edit", () => {
     });
   });
 
+  it("warns when a public dimension is replaced by a public segment of the same name", async () => {
+    const dimension = metric(
+      "spare",
+      "        sql: order_id\n        type: number\n        public: true\n",
+    );
+    const segment = metric("spare", "        sql: order_id IS NOT NULL\n        public: true\n");
+    const published = ORDERS.replace("    access_policy:\n", `${dimension}    access_policy:\n`);
+    const { who } = await omar({ published });
+
+    await expect(edit(who, [[dimension, `    segments:\n${segment}`]])).resolves.toMatchObject({
+      ok: true,
+      result: {
+        warnings: [
+          "Changes who can see orders: spare, which said it is public, is removed, spare is added as public.",
+        ],
+      },
+    });
+  });
+
+  it("warns about explicit public members when a sibling cube is removed", async () => {
+    const open = metric("visits", "        type: count\n        public: true\n");
+    const extra = `  - name: extra\n    sql_table: lake.marts.fct_visits\n${MEASURES}${open}`;
+    const { who } = await omar({ published: `${ORDERS}${extra}` });
+
+    await expect(edit(who, [[extra, ""]])).resolves.toMatchObject({
+      ok: true,
+      result: {
+        changes: ["Removes the cube extra."],
+        warnings: ["Changes who can see extra: visits, which said it is public, is removed.", OUT],
+      },
+    });
+  });
+
   it("warn about a title a view's listed metric has, which no cube file holds", async () => {
     const { who } = await omar();
     fake.members

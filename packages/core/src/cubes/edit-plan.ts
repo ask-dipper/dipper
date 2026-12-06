@@ -16,13 +16,7 @@ import { CommandError } from "../errors.ts";
 import { phraseOf } from "../metrics/match-names.ts";
 import { dateOf } from "../metrics/preview.ts";
 import { joinsNaming, usesOf } from "../model-uses.ts";
-import {
-  membersOf,
-  readModel,
-  type Located,
-  type ModelCube,
-  type ModelMember,
-} from "../model/model.ts";
+import { readModel, type Located, type ModelCube, type ModelMember } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
 import { repoText } from "../repo/files.ts";
@@ -147,29 +141,44 @@ function undated(before: Side, after: Side): string[] {
 /** Whether a query may name the member: Cube hides a key unless the key says it is public. */
 const shown = (member: ModelMember): boolean => member.public ?? member.primary_key !== true;
 
-/**
- * Each member whose `public` flag the draft changes, each it adds that says it is public, and each
- * it removes that said so.
- */
-function shownChanges(before: ModelCube, after: ModelCube): string[] {
-  const gone = membersOf(before)
-    .filter((member) => member.public === true && memberIn(after, member.name) === undefined)
-    .map(({ name }) => `${name}, which said it is public, is removed`);
-  return [...gone, ...shownIn(before, after)];
+/** Explicitly public members that disappear, including those whose member kind changes. */
+function removedPublicMembers(before: ModelCube, after?: ModelCube): string[] {
+  return LISTS.flatMap(([list]) =>
+    (before[list] ?? [])
+      .filter(
+        (member) =>
+          member.public === true &&
+          after?.[list]?.some(({ name }) => name === member.name) !== true,
+      )
+      .map(({ name }) => `${name}, which said it is public, is removed`),
+  );
 }
 
-function shownIn(before: ModelCube, after: ModelCube): string[] {
-  return membersOf(after).flatMap((member) => {
-    const old = memberIn(before, member.name);
-    if (old === undefined) {
-      return member.public === true ? [`${member.name} is added as public`] : [];
-    }
-    if (shown(old) !== shown(member)) {
-      return [`${member.name} becomes ${shown(member) ? "visible" : "hidden"}`];
-    }
-    // The flag changed and a query may name the member as before, which the person still hears.
-    return old.public === member.public ? [] : [`whether ${member.name} says it is public`];
-  });
+function shownChanges(before: ModelCube, after: ModelCube): string[] {
+  const changed = LISTS.flatMap(([list]) =>
+    (after[list] ?? []).flatMap((member) =>
+      shownChange(
+        before[list]?.find(({ name }) => name === member.name),
+        member,
+      ),
+    ),
+  );
+  return [...removedPublicMembers(before, after), ...changed];
+}
+
+function shownChange(old: ModelMember | undefined, member: ModelMember): string[] {
+  if (old === undefined) {
+    return member.public === true ? [`${member.name} is added as public`] : [];
+  }
+  if (shown(old) !== shown(member)) {
+    return [`${member.name} becomes ${shown(member) ? "visible" : "hidden"}`];
+  }
+  // The flag changed and a query may name the member as before, which the person still hears.
+  return old.public === member.public ? [] : [`whether ${member.name} says it is public`];
+}
+
+function visibilityWarning(cube: string, changes: readonly string[]): string[] {
+  return changes.length === 0 ? [] : [`Changes who can see ${cube}: ${changes.join(", ")}.`];
 }
 
 /** What the draft changes in one cube that the person should weigh: who sees it, and what it reads. */
@@ -187,7 +196,7 @@ function shapeWarnings(before: Side, after: Side): string[] {
   ];
   return [
     ...undated(before, after),
-    ...(seen.length === 0 ? [] : [`Changes who can see ${name}: ${seen.join(", ")}.`]),
+    ...visibilityWarning(name, seen),
     ...(reads.length === 0 ? [] : [`Changes what ${name} reads or joins: ${reads.join(", ")}.`]),
   ];
 }
@@ -475,18 +484,20 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
     partOf(context, models, { before, after }, false),
     ...beside.map(async (pair) => partOf(context, models, pair, true)),
   ]);
-  const removed = published.cubes
-    .filter((cube) => drafted.pick(cube.name) === undefined)
-    .map((cube) => `Removes the cube ${cube.name}.`);
+  const removed = published.cubes.filter((cube) => drafted.pick(cube.name) === undefined);
   return {
     name,
     file,
     text,
     checkedInputs: draft.base,
-    changes: [...parts.flatMap((part) => part.changes), ...removed],
+    changes: [
+      ...parts.flatMap((part) => part.changes),
+      ...removed.map((cube) => `Removes the cube ${cube.name}.`),
+    ],
     uses: parts.flatMap((part) => part.uses),
     warnings: [
       ...parts.flatMap((part) => part.warnings),
+      ...removed.flatMap((cube) => visibilityWarning(cube.name, removedPublicMembers(cube))),
       ...(isDeepStrictEqual(published.rest, drafted.rest)
         ? []
         : [`Changes ${file} outside the cube ${name}.`]),

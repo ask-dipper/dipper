@@ -19,4 +19,5 @@ jobs:
         with:
           enable-cache: true
       - run: pnpm setup:duckdb
+      - run: pnpm --filter @dipper/core exec playwright install --with-deps chromium-headless-shell
       - run: pnpm test:stack
