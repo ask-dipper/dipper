@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { git, report, ROOT } from "./files.ts";
-import { baseCommit, changedSinceBase } from "./py-test.ts";
+import { baseCommit, changedSinceBase, pushedFrom } from "./py-test.ts";
 
 /** The fingerprint of each command's shape, by name. */
 export const SHAPES_FILE = "packages/core/command-shapes.json";
@@ -219,6 +219,34 @@ export function releaseCommit(run: Git, base: string): string | undefined {
   return commit === "" ? undefined : commit;
 }
 
+/** Checks each first-parent change included in a push to main against that change's parent. */
+export function mergedChangelogProblems(run: Git, base: string): string[] {
+  const commits = run(["rev-list", "--first-parent", "--reverse", `${base}..HEAD`])
+    .trim()
+    .split("\n")
+    .filter(Boolean);
+  return commits.flatMap((commit) => {
+    const changed = run([
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      `${commit}^1`,
+      commit,
+      "--",
+      ...WATCHED,
+      "VERSION",
+      "CHANGELOG.md",
+    ]).split("\0");
+    const release = changed.includes("VERSION");
+    const version = release ? readVersion(run(["show", `${commit}:VERSION`])) : "";
+    const changelog = release ? run(["show", `${commit}:CHANGELOG.md`]) : "";
+    return changelogRuleProblems({ changed, version, changelog }).map(
+      (problem) => `${commit.slice(0, 12)}: ${problem}`,
+    );
+  });
+}
+
 /** VERSION and CHANGELOG.md as the release commit had them, or as the files have them. */
 function releaseState(): { version: string; changelog: string } {
   const read = (file: string) => readFileSync(resolve(ROOT, file), "utf8");
@@ -242,11 +270,12 @@ async function main(write: boolean): Promise<void> {
     writeFileSync(path, fileText(shapes));
   }
   const text = existsSync(path) ? readFileSync(path, "utf8") : undefined;
-  const changed = changedSinceBase();
-  report("check:changelog", [
-    ...shapesProblems(text, shapes),
-    ...changelogRuleProblems({ changed, ...releaseState() }),
-  ]);
+  const pushed = pushedFrom();
+  const problems =
+    pushed === undefined
+      ? changelogRuleProblems({ changed: changedSinceBase(), ...releaseState() })
+      : mergedChangelogProblems((args) => git(args, { quiet: true }), pushed);
+  report("check:changelog", [...shapesProblems(text, shapes), ...problems]);
 }
 
 if (import.meta.main) {
