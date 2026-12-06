@@ -195,8 +195,8 @@ describe("DriverTree component", () => {
       />,
     );
 
-    expect(await screen.findByText("$142,000")).toBeTruthy();
-    expect(screen.getByText(/\+\$14,200/)).toBeTruthy();
+    expect(await screen.findByText("$142K")).toBeTruthy();
+    expect(screen.getByText(/\+\$14\.2K/)).toBeTruthy();
     expect(screen.queryByText("Organic SEO")).toBeNull();
     const calledDatasets = runDataset.mock.calls.map(([, dataset, , opts]) => ({
       dataset,
@@ -233,7 +233,7 @@ describe("DriverTree component", () => {
       />,
     );
 
-    expect(await screen.findByText("$60,000")).toBeTruthy();
+    expect(await screen.findByText("$60K")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     const zoomLabelBefore = screen.getByTitle("Reset to 100%").textContent;
     expect(zoomLabelBefore).not.toBe("100%");
@@ -266,7 +266,7 @@ describe("DriverTree component", () => {
       />,
     );
 
-    expect(await screen.findByText("$100,000")).toBeTruthy();
+    expect(await screen.findByText("$100K")).toBeTruthy();
     expect(screen.getByText(/65%/)).toBeTruthy();
     expect(screen.getByText(/35%/)).toBeTruthy();
   });
@@ -297,12 +297,12 @@ describe("DriverTree component", () => {
       />,
     );
 
-    expect(await screen.findByText("$142,000")).toBeTruthy();
+    expect(await screen.findByText("$142K")).toBeTruthy();
     expect(await screen.findByText("Restricted")).toBeTruthy();
     expect(await screen.findByText("Temporary upstream failure.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Retry/i }));
-    expect(await screen.findByText("$82,000")).toBeTruthy();
+    expect(await screen.findByText("$82K")).toBeTruthy();
     expect(paidAttempts).toBe(2);
   });
 
@@ -330,7 +330,7 @@ describe("DriverTree component", () => {
       />,
     );
 
-    expect(await screen.findByText("$142,000")).toBeTruthy();
+    expect(await screen.findByText("$142K")).toBeTruthy();
     expect(runDataset.mock.calls.some(([, , , opts]) => opts?.sparkline === true)).toBe(false);
 
     const rootTrigger = screen.getByRole("button", { name: /^Net revenue$/i });
@@ -381,7 +381,7 @@ describe("DriverTree component", () => {
       </PageChatProvider>,
     );
 
-    expect(await screen.findByText("$142,000")).toBeTruthy();
+    expect(await screen.findByText("$142K")).toBeTruthy();
     expect(await screen.findByText("Restricted")).toBeTruthy();
 
     const rootAsk = screen.getByRole("button", { name: "Ask about Net revenue" });
@@ -437,8 +437,8 @@ describe("DriverTree component", () => {
       </PageChatProvider>,
     );
 
-    expect(await screen.findByText("$100,000")).toBeTruthy();
-    expect(await screen.findByText("$65,000")).toBeTruthy();
+    expect(await screen.findByText("$100K")).toBeTruthy();
+    expect(await screen.findByText("$65K")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Ask about / })).toBeNull();
 
     rerender(
@@ -451,5 +451,150 @@ describe("DriverTree component", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: /^Ask about / })).toBeNull();
+  });
+
+  it("auto-compacts 10K+ nodes with exact hover values, drops pp, and shows parent-unit directional pills", async () => {
+    const numResult = (
+      field: string,
+      title: string,
+      current: number,
+      previous: number,
+      format: "currency" | "number" = "currency",
+    ): DatasetResult => ({
+      columns: [{ name: field, title, type: "number", format }],
+      current: {
+        dates: { match: "in", periods: [{ first: "2026-11-01", last: "2026-11-28" }] },
+        rows: [{ [field]: current }],
+        truncated: false,
+      },
+      comparison: {
+        compare: "previous_period",
+        dates: { match: "in", periods: [{ first: "2026-10-04", last: "2026-10-31" }] },
+        rows: [{ [field]: previous }],
+        truncated: false,
+      },
+      note: null,
+    });
+
+    const app: App = {
+      id: "large-directional",
+      title: "Large Directional Tree",
+      inputs: {
+        range: {
+          type: "date_range",
+          default: { operator: "in_last", count: 4, unit: "week", compare: "previous_period" },
+        },
+      },
+      datasets: {
+        rev: { measures: [REV], compare: true },
+        orders: { measures: ["orders.count"], compare: true },
+        aov: { measures: ["orders.aov"], compare: true },
+        rev_ex: { measures: ["orders.rev_ex"], compare: true },
+        units_per_order: { measures: ["orders.units_per_order"], compare: true },
+        price_per_unit: { measures: ["orders.price_per_unit"], compare: true },
+      },
+      layout: {
+        fill: {
+          id: "rev_tree",
+          type: "driver_tree",
+          root: {
+            id: "net_rev",
+            label: "Net revenue",
+            dataset: "rev",
+            field: REV,
+            relation: "product",
+            children: [
+              { id: "orders", label: "Orders", dataset: "orders", field: "orders.count" },
+              {
+                id: "aov",
+                label: "Average order value",
+                dataset: "aov",
+                field: "orders.aov",
+                relation: "sum",
+                children: [
+                  {
+                    id: "rev_ex",
+                    label: "Revenue excluding shipping",
+                    dataset: "rev_ex",
+                    field: "orders.rev_ex",
+                    relation: "directional",
+                    children: [
+                      {
+                        id: "units",
+                        label: "Net units per order",
+                        dataset: "units_per_order",
+                        field: "orders.units_per_order",
+                      },
+                      {
+                        id: "price",
+                        label: "Net product sales per unit",
+                        dataset: "price_per_unit",
+                        field: "orders.price_per_unit",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    };
+
+    const runDataset = vi.fn<Api["runDataset"]>(async (_app, dataset) => {
+      if (dataset === "rev") {
+        return Promise.resolve(numResult(REV, "Net revenue", 66_316_568, 10_985_916, "currency"));
+      }
+      if (dataset === "orders") {
+        return Promise.resolve(numResult("orders.count", "Orders", 281_201, 42_349, "number"));
+      }
+      if (dataset === "aov") {
+        return Promise.resolve(numResult("orders.aov", "Average order value", 235.83, 259.41));
+      }
+      if (dataset === "rev_ex") {
+        return Promise.resolve(
+          numResult("orders.rev_ex", "Revenue excluding shipping", 229.06, 253.78),
+        );
+      }
+      if (dataset === "units_per_order") {
+        return Promise.resolve(
+          numResult("orders.units_per_order", "Net units per order", 1.5, 1.505, "number"),
+        );
+      }
+      return Promise.resolve(
+        numResult("orders.price_per_unit", "Net product sales per unit", 154, 170.5, "currency"),
+      );
+    });
+
+    render(
+      <AppView
+        app={app}
+        theme={THEME}
+        weekStart="monday"
+        timezone="America/New_York"
+        api={fakeApi({ runDataset })}
+      />,
+    );
+
+    const revHeadline = await screen.findByText("$66.3M");
+    expect(revHeadline.closest("p")?.getAttribute("title")).toBe("$66,316,568");
+    expect(screen.getByText(/\+\$55\.3M vs prior period/)).toBeTruthy();
+    expect(screen.getByText("281.2K")).toBeTruthy();
+    expect(screen.getByText("-$0.80")).toBeTruthy();
+    expect(screen.getByText("-$24.55")).toBeTruthy();
+    expect(screen.queryByText(/pp\b/)).toBeNull();
+
+    fireEvent.focus(screen.getByRole("button", { name: /^Net revenue$/i }));
+    fireEvent.pointerEnter(screen.getByRole("button", { name: /^Net revenue$/i }));
+    expect(await screen.findByText("Current period")).toBeTruthy();
+    expect(await screen.findByText("$66,316,568")).toBeTruthy();
+
+    fireEvent.focus(screen.getByRole("button", { name: /^Net product sales per unit$/i }));
+    fireEvent.pointerEnter(screen.getByRole("button", { name: /^Net product sales per unit$/i }));
+    expect(
+      await screen.findByText(
+        /Estimated impact: -\$24\.55 toward Revenue excluding shipping \(own change: -\$16\.50\)\./,
+      ),
+    ).toBeTruthy();
   });
 });

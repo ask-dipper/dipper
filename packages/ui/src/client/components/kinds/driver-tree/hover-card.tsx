@@ -10,11 +10,11 @@ import {
 import { datesLabel } from "../../../data/periods.ts";
 import { useMetrics } from "../../metric-card.tsx";
 import { Sparkline } from "../../sparkline.tsx";
-import { formatPriorValue, formatSignedDelta, nodeTitle } from "./format.ts";
+import { formatNodeExactValue, formatPriorValue, formatSignedDelta, nodeTitle } from "./format.ts";
 
 export interface NodeHoverCardProps {
   readonly node: ResolvedDriverNode;
-  readonly root: ResolvedDriverNode;
+  readonly parent?: ResolvedDriverNode | undefined;
   readonly trigger: ReactNode;
   readonly sparkline?: DriverDatasetState | undefined;
   readonly onRequestSparkline: (dataset: string) => void;
@@ -98,32 +98,50 @@ function SparklineBody({
   );
 }
 
-function attributionSummary(node: ResolvedDriverNode, root: ResolvedDriverNode): string {
+function directionalSummary(
+  node: ResolvedDriverNode,
+  parent: ResolvedDriverNode,
+  delta: number,
+): string {
   const attr = node.attribution;
+  const parentImpact = formatSignedDelta(delta, parent.column, parent.format);
+  if (attr?.isEstimated === true) {
+    const own =
+      node.delta === null
+        ? ""
+        : ` (own change: ${formatSignedDelta(node.delta, node.column, node.format)})`;
+    return `Estimated impact: ${parentImpact} toward ${nodeTitle(parent)}${own}.`;
+  }
+  return `Directional change: ${parentImpact} (parent: ${nodeTitle(parent)}).`;
+}
+
+function attributionSummary(node: ResolvedDriverNode, parent?: ResolvedDriverNode): string {
   if (node.depth === 0) {
     if (node.delta === null) {
       return "Comparison is off; edge pills show current share of parent.";
     }
     return `Net period change: ${formatSignedDelta(node.delta, node.column, node.format)} vs prior period.`;
   }
-  if (attr === undefined) {
+  const attr = node.attribution;
+  if (attr === undefined || parent === undefined) {
     return "Selected node in this decomposition.";
   }
-  if (attr.mode === "directional" && node.delta !== null) {
-    return `Directional breakdown: ${formatSignedDelta(node.delta, node.column, node.format)} own period change.`;
+  if (attr.delta === null) {
+    return "Turn period comparison on to see variance attribution.";
   }
-  if (attr.delta !== null) {
-    return `Contributed ${formatSignedDelta(attr.delta, root.column, root.format)} toward ${nodeTitle(root)}.`;
+  if (attr.mode === "directional") {
+    return directionalSummary(node, parent, attr.delta);
   }
-  return "Turn period comparison on to see variance attribution.";
+  return `Contributed ${formatSignedDelta(attr.delta, parent.column, parent.format)} toward ${nodeTitle(parent)}.`;
 }
 
 export function NodeHoverCard(props: NodeHoverCardProps): ReactNode {
-  const { node, root, trigger, sparkline, onRequestSparkline } = props;
+  const { node, parent, trigger, sparkline, onRequestSparkline } = props;
   const metric = useMetrics().get(node.node.field);
   const title = nodeTitle(node);
   const description = metric?.description ?? node.node.subtitle;
   const hasSparkline = node.isSynthetic !== true && node.node.sparkline === true;
+  const exactCurrent = formatNodeExactValue(node);
 
   const handleOpenChange = (open: boolean): void => {
     if (open && hasSparkline) {
@@ -152,13 +170,19 @@ export function NodeHoverCard(props: NodeHoverCardProps): ReactNode {
           ) : null}
           {hasSparkline ? <SparklineSection field={node.node.field} sparkline={sparkline} /> : null}
           <div className="flex flex-col gap-1 border-t border-border pt-2 text-[12px]">
+            {exactCurrent !== undefined ? (
+              <div className="flex items-center justify-between text-fg-2 tabular-nums">
+                <span>Current period</span>
+                <span className="font-medium text-foreground">{exactCurrent}</span>
+              </div>
+            ) : null}
             {node.prior !== null ? (
               <div className="flex items-center justify-between text-fg-2 tabular-nums">
                 <span>Prior period</span>
                 <span className="font-medium text-foreground">{formatPriorValue(node)}</span>
               </div>
             ) : null}
-            <p className="text-[12px] text-fg-2 tabular-nums">{attributionSummary(node, root)}</p>
+            <p className="text-[12px] text-fg-2 tabular-nums">{attributionSummary(node, parent)}</p>
           </div>
         </div>
       </HoverCardContent>

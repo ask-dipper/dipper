@@ -8,6 +8,12 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Driver trees now auto-compact node figures and root deltas to K/M/B from 10K up (unless
+  `compact: false`, keeping exact figures in the hover card), auto-compact connector deltas from 1K
+  up with consistent 1-decimal compact plain numbers and full cents on small currency values, remove
+  `pp` suffixes from connectors, and express `directional` (`~`) connector contributions in the
+  parent node's units. Upgrade step: none.
+
 ## 0.0.3
 
 - A client can pin Pipelines' nightly build with `TOOLKIT_VERSION=nightly` in its `toolkit.env`.

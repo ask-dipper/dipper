@@ -15,6 +15,7 @@ export type DriverDatasetState =
 
 export interface EdgeAttribution {
   readonly delta: number | null;
+  readonly isEstimated?: boolean | undefined;
   readonly shareOfParent: number | null;
   readonly impactShare: number | null;
   readonly pp: number | null;
@@ -59,6 +60,9 @@ const MAX_AUTO_OTHER_SHARE = 0.05;
 
 export interface ParentSummary {
   readonly relation: DriverRelation;
+  readonly field: string;
+  readonly column?: Column | undefined;
+  readonly format?: NumberFormat | undefined;
   readonly current: number | null;
   readonly prior: number | null;
   readonly delta: number | null;

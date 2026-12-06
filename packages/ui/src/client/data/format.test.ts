@@ -43,6 +43,8 @@ describe("formatNumber", () => {
 
   it("shortens thousands, millions, and billions when compact", () => {
     expect(formatNumber(41_200, "currency", { compact: true })).toBe("$41.2K");
+    expect(formatNumber(237_720, "number", { compact: true })).toBe("237.7K");
+    expect(formatNumber(1_140, "number", { compact: true })).toBe("1.1K");
     expect(formatNumber(1_234_000, undefined, { compact: true, decimals: 2 })).toBe("1.23M");
     expect(formatNumber(2_500_000_000, "currency", { compact: true, decimals: 0 })).toBe("$3B");
     expect(formatNumber(0.25, "percent", { compact: true })).toBe("25%");

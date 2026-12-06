@@ -1,0 +1,216 @@
+import type { Column, NumberFormat, ResolvedDriverNode } from "@dipper/core/browser";
+import { describe, expect, it } from "vitest";
+import {
+  edgePillContent,
+  formatNodeExactValue,
+  formatNodeValue,
+  formatRootDelta,
+  formatRootExactDelta,
+} from "./format.ts";
+
+function makeNode(
+  overrides: Partial<ResolvedDriverNode> & {
+    readonly formatKind?: "currency" | "number" | "percent";
+    readonly nodeFormat?: NumberFormat;
+  } = {},
+): ResolvedDriverNode {
+  const { formatKind = "currency", nodeFormat, ...rest } = overrides;
+  const column: Column = {
+    name: "m.val",
+    title: "Metric",
+    type: "number",
+    format: formatKind,
+  };
+  return {
+    id: "n",
+    node: { id: "n", dataset: "ds", field: "m.val" },
+    depth: 0,
+    status: "ready",
+    current: 0,
+    prior: 0,
+    delta: 0,
+    pctChange: 0,
+    column,
+    format: nodeFormat,
+    direction: "up_is_good",
+    sentiment: "neutral",
+    isPrimaryDriver: false,
+    children: [],
+    ...rest,
+  };
+}
+
+describe("driver-tree formatting", () => {
+  it("auto-compacts node values at 10K and up while keeping exact values for hover", () => {
+    const rev = makeNode({ current: 66_316_568, formatKind: "currency" });
+    expect(formatNodeValue(rev)).toBe("$66.3M");
+    expect(formatNodeExactValue(rev)).toBe("$66,316,568");
+
+    const orders = makeNode({ current: 281_201, formatKind: "number" });
+    expect(formatNodeValue(orders)).toBe("281.2K");
+    expect(formatNodeExactValue(orders)).toBe("281,201");
+
+    const smallOrders = makeNode({ current: 1_481, formatKind: "number" });
+    expect(formatNodeValue(smallOrders)).toBe("1,481");
+    expect(formatNodeExactValue(smallOrders)).toBeUndefined();
+
+    const aov = makeNode({
+      current: 235.83,
+      formatKind: "currency",
+      nodeFormat: { decimals: 2 },
+    });
+    expect(formatNodeValue(aov)).toBe("$235.83");
+    expect(formatNodeExactValue(aov)).toBeUndefined();
+
+    const smallCurrency = makeNode({ current: 75.5, formatKind: "currency" });
+    expect(formatNodeValue(smallCurrency)).toBe("$75.50");
+    expect(formatNodeExactValue(smallCurrency)).toBeUndefined();
+
+    const optedOut = makeNode({
+      current: 66_316_568,
+      formatKind: "currency",
+      nodeFormat: { compact: false },
+    });
+    expect(formatNodeValue(optedOut)).toBe("$66,316,568");
+    expect(formatNodeExactValue(optedOut)).toBeUndefined();
+
+    const pct = makeNode({ current: 125.4, formatKind: "percent" });
+    expect(formatNodeValue(pct)).toBe("12,540%");
+    expect(formatNodeExactValue(pct)).toBeUndefined();
+  });
+
+  it("auto-compacts root delta at 10K and up", () => {
+    const big = makeNode({ delta: 55_330_652, formatKind: "currency" });
+    expect(formatRootDelta(big)).toBe("+$55.3M");
+    expect(formatRootExactDelta(big)).toBe("+$55,330,652");
+
+    const medium = makeNode({ delta: 14_200, formatKind: "currency" });
+    expect(formatRootDelta(medium)).toBe("+$14.2K");
+    expect(formatRootExactDelta(medium)).toBe("+$14,200");
+
+    const small = makeNode({ delta: 450, formatKind: "currency" });
+    expect(formatRootDelta(small)).toBe("+$450");
+    expect(formatRootExactDelta(small)).toBeUndefined();
+  });
+
+  it("formats edge pills without pp, compacts from 1K with max 1 decimal, and preserves small currency decimals", () => {
+    const ordersParent = makeNode({ formatKind: "number", current: 281_201, prior: 42_349 });
+    const ecomChild = makeNode({
+      depth: 1,
+      formatKind: "number",
+      isPrimaryDriver: true,
+      attribution: {
+        delta: 237_720,
+        shareOfParent: 0.99,
+        impactShare: 0.99,
+        pp: 5.61,
+        childPctChange: 5.66,
+        sentiment: "good",
+        operator: "+",
+        mode: "variance",
+      },
+    });
+    expect(edgePillContent(ordersParent, ecomChild)).toEqual({
+      label: "+237.7K",
+      sentiment: "good",
+      emphasized: true,
+    });
+
+    const posChild = makeNode({
+      depth: 1,
+      formatKind: "number",
+      attribution: {
+        delta: 1_140,
+        shareOfParent: 0.01,
+        impactShare: 0.01,
+        pp: 0.027,
+        childPctChange: 3.31,
+        sentiment: "good",
+        operator: "+",
+        mode: "variance",
+      },
+    });
+    expect(edgePillContent(ordersParent, posChild)?.label).toBe("+1.1K");
+
+    const revParent = makeNode({ formatKind: "currency", current: 66_316_568, prior: 10_985_916 });
+    const revChild = makeNode({
+      depth: 1,
+      formatKind: "currency",
+      attribution: {
+        delta: 59_100_000,
+        shareOfParent: null,
+        impactShare: 0.94,
+        pp: 5.38,
+        childPctChange: 5.64,
+        sentiment: "good",
+        operator: "×",
+        mode: "variance",
+      },
+    });
+    expect(edgePillContent(revParent, revChild)?.label).toBe("+$59.1M");
+
+    const aovParent = makeNode({ formatKind: "currency", current: 229.06, prior: 253.78 });
+    const priceChild = makeNode({
+      depth: 1,
+      formatKind: "currency",
+      isPrimaryDriver: true,
+      attribution: {
+        delta: -16.52,
+        isEstimated: true,
+        shareOfParent: null,
+        impactShare: 0.96,
+        pp: -0.065,
+        childPctChange: -0.097,
+        sentiment: "bad",
+        operator: "~",
+        mode: "directional",
+      },
+    });
+    expect(edgePillContent(aovParent, priceChild)).toEqual({
+      label: "-$16.52",
+      sentiment: "bad",
+      emphasized: true,
+    });
+
+    const unitsChild = makeNode({
+      depth: 1,
+      formatKind: "number",
+      attribution: {
+        delta: -0.802,
+        isEstimated: true,
+        shareOfParent: null,
+        impactShare: 0.04,
+        pp: -0.003,
+        childPctChange: -0.003,
+        sentiment: "bad",
+        operator: "~",
+        mode: "directional",
+      },
+    });
+    expect(edgePillContent(aovParent, unitsChild)).toEqual({
+      label: "-$0.80",
+      sentiment: "bad",
+      emphasized: false,
+    });
+
+    const shareChild = makeNode({
+      depth: 1,
+      formatKind: "currency",
+      attribution: {
+        delta: null,
+        shareOfParent: 0.65,
+        impactShare: null,
+        pp: null,
+        childPctChange: null,
+        sentiment: "neutral",
+        operator: "+",
+        mode: "share",
+      },
+    });
+    expect(edgePillContent(revParent, shareChild)).toEqual({
+      label: "65%",
+      sentiment: "neutral",
+      emphasized: false,
+    });
+  });
+});

@@ -80,10 +80,10 @@ export const styleOf = (format: string | undefined): Style =>
 
 /** The most digits after the point when a component sets none. */
 function defaultDigits(style: Style, compact: boolean): number {
-  if (style === "number") {
-    return 2;
+  if (compact) {
+    return 1;
   }
-  return style === "currency" && !compact ? 2 : 1;
+  return style === "percent" ? 1 : 2;
 }
 
 /** Amounts of money from this size up are written in whole dollars unless a component sets decimals. */

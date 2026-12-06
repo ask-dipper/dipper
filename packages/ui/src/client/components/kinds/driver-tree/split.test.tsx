@@ -201,7 +201,7 @@ describe("DriverTree live split by dimension", () => {
       </PageChatProvider>,
     );
 
-    expect(await screen.findByText("$142,000")).toBeTruthy();
+    expect(await screen.findByText("$142K")).toBeTruthy();
     expect(listSplitDimensions).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));

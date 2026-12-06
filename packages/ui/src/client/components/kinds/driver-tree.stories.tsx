@@ -15,6 +15,10 @@ const GROSS = "orders.gross_revenue";
 const REFUNDS = "orders.refunds";
 const ORDERS = "orders.count";
 const AOV = "orders.aov";
+const REV_EX = "orders.rev_ex_shipping";
+const UNITS_PER_ORDER = "orders.units_per_order";
+const PRICE_PER_UNIT = "orders.price_per_unit";
+const SHIPPING_PER_ORDER = "orders.shipping_per_order";
 const DAY = "orders.ordered_at.day";
 
 interface SampleMetric {
@@ -482,4 +486,178 @@ function AskAboutNodeDemo(): ReactNode {
 
 export const AskAboutNode: Story = {
   render: () => <AskAboutNodeDemo />,
+};
+
+const LARGE_DIRECTIONAL_VALUES: Readonly<Record<string, SampleMetric>> = {
+  large_rev: {
+    field: REV,
+    title: "Net revenue",
+    cur: 66_316_568,
+    prev: 10_985_916,
+    format: "currency",
+  },
+  large_orders: {
+    field: ORDERS,
+    title: "Orders",
+    cur: 281_201,
+    prev: 42_349,
+    format: "number",
+  },
+  large_ecom: {
+    field: ORDERS,
+    title: "Ecommerce orders",
+    cur: 279_720,
+    prev: 42_000,
+    format: "number",
+  },
+  large_pos: {
+    field: ORDERS,
+    title: "Point-of-sale orders",
+    cur: 1_481,
+    prev: 344,
+    format: "number",
+  },
+  large_aov: {
+    field: AOV,
+    title: "Average order value",
+    cur: 235.83,
+    prev: 259.41,
+    format: "currency",
+  },
+  large_rev_ex: {
+    field: REV_EX,
+    title: "Revenue excluding shipping per order",
+    cur: 229.06,
+    prev: 253.78,
+    format: "currency",
+  },
+  large_shipping: {
+    field: SHIPPING_PER_ORDER,
+    title: "Net shipping per order",
+    cur: 6.77,
+    prev: 5.65,
+    format: "currency",
+  },
+  large_units: {
+    field: UNITS_PER_ORDER,
+    title: "Net units per order",
+    cur: 1.5,
+    prev: 1.505,
+    format: "number",
+  },
+  large_price: {
+    field: PRICE_PER_UNIT,
+    title: "Net product sales per unit",
+    cur: 154,
+    prev: 170.5,
+    format: "currency",
+  },
+};
+
+const LARGE_DIRECTIONAL_ROOT = {
+  id: "net_rev",
+  label: "Net revenue",
+  dataset: "large_rev",
+  field: REV,
+  relation: "product" as const,
+  children: [
+    {
+      id: "orders",
+      label: "Orders",
+      dataset: "large_orders",
+      field: ORDERS,
+      relation: "sum" as const,
+      children: [
+        { id: "ecom", label: "Ecommerce orders", dataset: "large_ecom", field: ORDERS },
+        { id: "pos", label: "Point-of-sale orders", dataset: "large_pos", field: ORDERS },
+      ],
+    },
+    {
+      id: "aov",
+      label: "Average order value",
+      dataset: "large_aov",
+      field: AOV,
+      relation: "sum" as const,
+      children: [
+        {
+          id: "rev_ex",
+          label: "Revenue excluding shipping per order",
+          dataset: "large_rev_ex",
+          field: REV_EX,
+          relation: "directional" as const,
+          children: [
+            {
+              id: "units",
+              label: "Net units per order",
+              dataset: "large_units",
+              field: UNITS_PER_ORDER,
+            },
+            {
+              id: "price",
+              label: "Net product sales per unit",
+              dataset: "large_price",
+              field: PRICE_PER_UNIT,
+            },
+          ],
+        },
+        {
+          id: "shipping",
+          label: "Net shipping per order",
+          dataset: "large_shipping",
+          field: SHIPPING_PER_ORDER,
+        },
+      ],
+    },
+  ],
+};
+
+function largeDirectionalApp(): App {
+  const datasets: Record<string, AppDatasets[string]> = {};
+  for (const [name, spec] of Object.entries(LARGE_DIRECTIONAL_VALUES)) {
+    datasets[name] = {
+      measures: [spec.field],
+      timeDimension: { dimension: "orders.ordered_at", dateRange: "$range" },
+      compare: true,
+    };
+  }
+  return {
+    id: "large-directional-drivers",
+    title: "Large-scale & directional drivers",
+    inputs: {
+      range: {
+        type: "date_range",
+        default: { operator: "in_last", count: 4, unit: "week", compare: "previous_period" },
+      },
+    },
+    datasets,
+    layout: {
+      fill: {
+        id: "rev_tree",
+        type: "driver_tree",
+        root: LARGE_DIRECTIONAL_ROOT,
+      },
+    },
+  };
+}
+
+export const LargeScaleAndDirectional: Story = {
+  render: () => (
+    <div className="flex h-screen flex-col">
+      <AppView
+        app={largeDirectionalApp()}
+        theme={THEME}
+        weekStart={CALENDAR.weekStart}
+        timezone={CALENDAR.timezone}
+        api={sampleApi({
+          runDataset: async (_app, dataset) => {
+            const spec = LARGE_DIRECTIONAL_VALUES[dataset];
+            if (spec === undefined) {
+              return Promise.reject(new Error(`Unknown story dataset: ${dataset}`));
+            }
+            return Promise.resolve(makeScalar(spec, true));
+          },
+        })}
+      />
+    </div>
+  ),
 };

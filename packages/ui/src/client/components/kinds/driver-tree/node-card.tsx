@@ -14,7 +14,15 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
-import { formatNodeValue, formatPctBadge, formatSignedDelta, nodeTitle } from "./format.ts";
+import { FitValue } from "../../fit-value.tsx";
+import {
+  formatNodeExactValue,
+  formatNodeValue,
+  formatPctBadge,
+  formatRootDelta,
+  formatRootExactDelta,
+  nodeTitle,
+} from "./format.ts";
 import { NodeHoverCard } from "./hover-card.tsx";
 import { SplitNodeMenu, type SplitControl } from "./split-menu.tsx";
 
@@ -22,7 +30,7 @@ export type TreeSurface = "page" | "well";
 
 export interface NodeCardProps {
   readonly node: ResolvedDriverNode;
-  readonly root: ResolvedDriverNode;
+  readonly parent?: ResolvedDriverNode | undefined;
   readonly surface: TreeSurface;
   readonly width: number;
   readonly height: number;
@@ -164,13 +172,13 @@ function NonReadyBody({
 
 function NodeTitleButton({
   node,
-  root,
+  parent,
   sparkline,
   onSelectNode,
   onRequestSparkline,
 }: {
   readonly node: ResolvedDriverNode;
-  readonly root: ResolvedDriverNode;
+  readonly parent?: ResolvedDriverNode | undefined;
   readonly sparkline?: DriverDatasetState | undefined;
   readonly onSelectNode: (nodeId: string) => void;
   readonly onRequestSparkline: (dataset: string) => void;
@@ -179,7 +187,7 @@ function NodeTitleButton({
   return (
     <NodeHoverCard
       node={node}
-      root={root}
+      parent={parent}
       sparkline={sparkline}
       onRequestSparkline={onRequestSparkline}
       trigger={
@@ -240,32 +248,46 @@ function AskNodeButton({
   );
 }
 
-function ReadyCardBody({
-  node,
-  root,
-  isSelected,
-  sparkline,
-  onSelectNode,
-  onRequestSparkline,
-  onAskAbout,
-  splitControl,
-}: {
+function RootDeltaLine({ node }: { readonly node: ResolvedDriverNode }): ReactNode {
+  const rootDelta = node.depth === 0 ? formatRootDelta(node) : undefined;
+  if (rootDelta === undefined) {
+    return null;
+  }
+  return (
+    <div className="pt-0.5">
+      <span
+        title={formatRootExactDelta(node)}
+        className="block truncate text-xs text-fg-3 tabular-nums"
+      >
+        {`${rootDelta} vs prior period`}
+      </span>
+    </div>
+  );
+}
+
+interface ReadyCardBodyProps {
   readonly node: ResolvedDriverNode;
-  readonly root: ResolvedDriverNode;
+  readonly parent?: ResolvedDriverNode | undefined;
   readonly isSelected: boolean;
   readonly sparkline?: DriverDatasetState | undefined;
   readonly onSelectNode: (nodeId: string) => void;
   readonly onRequestSparkline: (dataset: string) => void;
   readonly onAskAbout?: (() => void) | undefined;
   readonly splitControl?: SplitControl | undefined;
-}): ReactNode {
+}
+
+function ReadyCardBody(props: ReadyCardBodyProps): ReactNode {
+  const { node, parent, isSelected, sparkline, onSelectNode, onRequestSparkline } = props;
+  const { onAskAbout, splitControl } = props;
   const title = nodeTitle(node);
+  const displayValue = formatNodeValue(node);
+  const exactValue = formatNodeExactValue(node);
   return (
     <>
       <div className="flex items-start justify-between gap-1.5">
         <NodeTitleButton
           node={node}
-          root={root}
+          parent={parent}
           sparkline={sparkline}
           onSelectNode={onSelectNode}
           onRequestSparkline={onRequestSparkline}
@@ -282,20 +304,19 @@ function ReadyCardBody({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[20px] leading-none font-bold tracking-tight text-foreground tabular-nums">
-          {formatNodeValue(node)}
-        </span>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <FitValue
+          text={displayValue}
+          baseSize={20}
+          title={exactValue}
+          className="flex-1 text-[20px] leading-none font-bold tracking-tight text-foreground tabular-nums"
+        >
+          {displayValue}
+        </FitValue>
         <ChangeBadge node={node} />
       </div>
 
-      {node.depth === 0 && node.delta !== null ? (
-        <div className="pt-0.5">
-          <span className="block truncate text-xs text-fg-3 tabular-nums">
-            {`${formatSignedDelta(node.delta, node.column, node.format)} vs prior period`}
-          </span>
-        </div>
-      ) : null}
+      <RootDeltaLine node={node} />
     </>
   );
 }
@@ -332,7 +353,7 @@ function ActiveSplitBadge({
 export function NodeCard(props: NodeCardProps): ReactNode {
   const {
     node,
-    root,
+    parent,
     surface,
     width,
     height,
@@ -358,7 +379,7 @@ export function NodeCard(props: NodeCardProps): ReactNode {
         {node.status === "ready" ? (
           <ReadyCardBody
             node={node}
-            root={root}
+            parent={parent}
             isSelected={isSelected}
             sparkline={sparkline}
             onSelectNode={onSelectNode}
