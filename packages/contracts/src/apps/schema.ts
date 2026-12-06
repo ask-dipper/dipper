@@ -2,7 +2,7 @@
 // spans per row and references between parts, are in check.ts.
 import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
-import { FilterOperator, Member } from "../cube/schema.ts";
+import { filterTree, FilterOperator, Member } from "../cube/schema.ts";
 import { Grain } from "../dates/grain.ts";
 import { DateRangeValue } from "../dates/expression.ts";
 import { Component } from "./kinds/index.ts";
@@ -33,6 +33,23 @@ export function parseRef(value: unknown): { name: string; bound?: "start" | "end
 
 // Datasets (concept/datasets.md): Cube datasets, and derived datasets over them.
 
+const DatasetMemberFilter = Type.Object(
+  {
+    member: Member,
+    operator: FilterOperator,
+    values: Type.Optional(
+      Type.Array(Type.Union([Type.String(), Type.Number(), Type.Boolean()]), {
+        description: "Values, or inputs such as $channel and $range.start.",
+      }),
+    ),
+  },
+  strict,
+);
+export type DatasetMemberFilter = Static<typeof DatasetMemberFilter>;
+
+export const DatasetFilter = filterTree(DatasetMemberFilter);
+export type DatasetFilter = Static<typeof DatasetFilter>;
+
 export const CubeDataset = Type.Object(
   {
     source: Type.Optional(Type.Literal("cube")),
@@ -57,22 +74,7 @@ export const CubeDataset = Type.Object(
         strict,
       ),
     ),
-    filters: Type.Optional(
-      Type.Array(
-        Type.Object(
-          {
-            member: Member,
-            operator: FilterOperator,
-            values: Type.Optional(
-              Type.Array(Type.Union([Type.String(), Type.Number(), Type.Boolean()]), {
-                description: "Values, or inputs such as $channel and $range.start.",
-              }),
-            ),
-          },
-          strict,
-        ),
-      ),
-    ),
+    filters: Type.Optional(Type.Array(DatasetFilter)),
     order: Type.Optional(
       Type.Array(Type.Tuple([Member, Type.Union([Type.Literal("asc"), Type.Literal("desc")])])),
     ),

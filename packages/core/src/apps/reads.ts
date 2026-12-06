@@ -1,5 +1,6 @@
 // What a dataset reads: its inputs, so a page reruns a dataset only when one of them changes, and
 // its Cube members. And what a component reads: its dataset, grouped by that dataset's dimensions.
+import { filterLeaves } from "./filters.ts";
 import { sqlInputs, upstreamsOf } from "./derived.ts";
 import {
   type Grouped,
@@ -39,7 +40,7 @@ export function groupedOf(dataset: CubeDataset): Grouped {
   return {
     grouping: datasetGrouping(dataset),
     measures: dataset.measures ?? [],
-    filtered: (dataset.filters ?? []).map((filter) => filter.member),
+    filtered: filterLeaves(dataset.filters).map((filter) => filter.member),
     ...(timeDimension?.granularity === undefined ? {} : { time: timeDimension.dimension }),
   };
 }
@@ -54,7 +55,7 @@ export function datasetMembers(dataset: Dataset): string[] {
     ...(dataset.dimensions ?? []),
     ...(dataset.segments ?? []),
     ...(dataset.timeDimension === undefined ? [] : [dataset.timeDimension.dimension]),
-    ...(dataset.filters ?? []).map((filter) => filter.member),
+    ...filterLeaves(dataset.filters).map((filter) => filter.member),
     ...(dataset.order ?? []).map(([member]) => member),
   ];
 }
@@ -69,7 +70,7 @@ export function datasetInputs(dataset: Dataset): string[] {
   }
   const refs = [
     dataset.timeDimension?.dateRange,
-    ...(dataset.filters ?? []).flatMap((filter) => filter.values ?? []),
+    ...filterLeaves(dataset.filters).flatMap((filter) => filter.values ?? []),
   ];
   return [...new Set(refs.flatMap((ref) => parseRef(ref)?.name ?? []))];
 }

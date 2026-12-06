@@ -8,7 +8,14 @@ import { titleOf, wordingOf } from "../cube/wording.ts";
 import { EMPTY_REACH, readModelReach, shortName, type ModelReach } from "../model/view-reach.ts";
 import type { DatasetSlice, SplitDimension, SplitDimensionsResult } from "./result.ts";
 import { findDataset } from "./run-find.ts";
-import { isDerived, parseRef, type App, type CubeDataset, type Dataset } from "@dipper/contracts";
+import {
+  isDerived,
+  parseRef,
+  type App,
+  type CubeDataset,
+  type Dataset,
+  type DatasetFilter,
+} from "@dipper/contracts";
 
 function cubeOf(member: string): string {
   return member.split(".")[0] ?? "";
@@ -53,18 +60,25 @@ export function splitDataset(dataset: CubeDataset, dimension: string): CubeDatas
   };
 }
 
-function pinnedDimensions(dataset: CubeDataset): ReadonlySet<string> {
-  const pinned = new Set<string>();
-  for (const filter of dataset.filters ?? []) {
+function requiredDimensions(filters: readonly DatasetFilter[]): string[] {
+  return filters.flatMap((filter) => {
+    if ("and" in filter) {
+      return requiredDimensions(filter.and);
+    }
     if (
+      "member" in filter &&
       filter.operator === "equals" &&
       filter.values?.length === 1 &&
       parseRef(filter.values[0]) === undefined
     ) {
-      pinned.add(filter.member);
+      return [filter.member];
     }
-  }
-  return pinned;
+    return [];
+  });
+}
+
+function pinnedDimensions(dataset: CubeDataset): ReadonlySet<string> {
+  return new Set(requiredDimensions(dataset.filters ?? []));
 }
 
 function isReachableCube(
