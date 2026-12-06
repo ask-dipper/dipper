@@ -86,20 +86,29 @@ interface Source {
 interface Cache {
   readonly source: Source;
   readonly results: Map<string, Load<DatasetAnswer>>;
-  readonly reads: AbortController;
+  readonly reads: Map<string, AbortController>;
   active: Reads;
   api: AppApi;
 }
 
-/** Keep every displayed dataset plus the last 64 inactive reads. */
+/** Cancels obsolete requests and keeps up to 64 inactive results for reuse. */
 function prune(cache: Cache): boolean {
   const active = new Set(cache.active.values());
+  let removed = false;
+  for (const [key, reading] of cache.reads) {
+    if (!active.has(key)) {
+      cache.reads.delete(key);
+      cache.results.delete(key);
+      reading.abort();
+      removed = true;
+    }
+  }
   const older = [...cache.results.keys()].filter((key) => !active.has(key));
   const evicted = older.slice(0, Math.max(0, older.length - 64));
   for (const key of evicted) {
     cache.results.delete(key);
   }
-  return evicted.length > 0;
+  return removed || evicted.length > 0;
 }
 
 function runReads(cache: Cache, keys: Reads, inputs: Inputs, publish: () => void): void {
@@ -108,10 +117,10 @@ function runReads(cache: Cache, keys: Reads, inputs: Inputs, publish: () => void
     if (previous?.state === "loaded" || previous?.state === "loading") {
       return;
     }
-    // A unique loading entry makes a late response harmless if its read has been evicted.
-    const loading: Load<DatasetAnswer> = { state: "loading" };
+    const reading = new AbortController();
+    cache.reads.set(key, reading);
     cache.results.delete(key);
-    cache.results.set(key, loading);
+    cache.results.set(key, LOADING);
     publish();
     const {
       api,
@@ -120,12 +129,13 @@ function runReads(cache: Cache, keys: Reads, inputs: Inputs, publish: () => void
     const { dataset, split } = readOf(name);
     const answer = api.runDataset(appId, dataset, inputs, {
       ...(split ? { sparkline: true } : {}),
-      signal: cache.reads.signal,
+      signal: reading.signal,
     });
     void settle(answer).then((result) => {
-      if (cache.results.get(key) !== loading) {
+      if (cache.reads.get(key) !== reading) {
         return;
       }
+      cache.reads.delete(key);
       const retry = () => {
         if (cache.active.get(name) === key) {
           run(name, key);
@@ -165,7 +175,10 @@ export function useDatasets(
         cache.current = undefined;
         previous.active = new Map();
         previous.results.clear();
-        previous.reads.abort();
+        for (const reading of previous.reads.values()) {
+          reading.abort();
+        }
+        previous.reads.clear();
       }
     };
   }, [source]);
@@ -176,7 +189,7 @@ export function useDatasets(
         api,
         active: new Map(),
         results: new Map(),
-        reads: new AbortController(),
+        reads: new Map(),
       };
     }
     const working = cache.current;

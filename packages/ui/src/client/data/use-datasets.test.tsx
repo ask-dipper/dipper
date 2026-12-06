@@ -206,29 +206,39 @@ describe("useDatasets", () => {
     expect(runDataset).toHaveBeenCalledTimes(3);
   });
 
-  it("keeps late responses separate and deduplicates revisited pending requests", async () => {
-    const pending = Promise.withResolvers<DatasetResult>();
+  it("cancels obsolete input reads and ignores a late response", async () => {
+    const online = Promise.withResolvers<DatasetResult>();
+    const weekly = Promise.withResolvers<DatasetResult>();
+    const wholesale = Promise.withResolvers<DatasetResult>();
     const runDataset = vi
       .fn<Api["runDataset"]>()
-      .mockReturnValueOnce(pending.promise)
+      .mockReturnValueOnce(online.promise)
+      .mockReturnValueOnce(weekly.promise)
+      .mockReturnValueOnce(wholesale.promise)
       .mockResolvedValue(result);
     const api = fakeApi({ runDataset });
     const page = renderHook(({ inputs }: { inputs: Inputs }) => useDatasets(app, inputs, api), {
       initialProps: { inputs: { channel: "online" } },
     });
     page.rerender({ inputs: { channel: "wholesale" } });
-    await waitFor(() => {
-      expect(page.result.current.get("totals")?.state).toBe("loaded");
-    });
+    expect(runDataset.mock.calls[0]?.[3]?.signal?.aborted).toBe(true);
+    expect(runDataset.mock.calls[1]?.[3]?.signal?.aborted).toBe(false);
     page.rerender({ inputs: { channel: "online" } });
-    expect(page.result.current.get("totals")?.state).toBe("loading");
-    page.rerender({ inputs: { channel: "wholesale" } });
+    expect(runDataset.mock.calls[2]?.[3]?.signal?.aborted).toBe(true);
     await act(async () => {
-      pending.reject(new Error("old failure"));
-      await expect(pending.promise).rejects.toThrow("old failure");
+      online.resolve({ ...result, note: "Obsolete online result" });
+      wholesale.resolve({ ...result, note: "Obsolete wholesale result" });
+      weekly.resolve(result);
+      await Promise.all([online.promise, wholesale.promise, weekly.promise]);
     });
-    expect(page.result.current.get("totals")?.state).toBe("loaded");
-    expect(runDataset).toHaveBeenCalledTimes(3);
+    expect(page.result.current.get("totals")).toEqual({ state: "loaded", value: result });
+    expect(page.result.current.get("weekly")).toEqual({ state: "loaded", value: result });
+    expect(runDataset.mock.calls.map(([, name]) => name)).toEqual([
+      "totals",
+      "weekly",
+      "totals",
+      "totals",
+    ]);
   });
 
   it("runs each dataset once, even when two components read it", async () => {
