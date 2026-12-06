@@ -20,6 +20,7 @@ import {
   knownIds,
   listConversations,
   markUnread,
+  ownConversation,
   personKey,
   summaryOf,
   type Store,
@@ -46,13 +47,8 @@ import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { checkFiles, keepFiles, type CheckedFile } from "./attachments/csv-files.ts";
 import { checkImages, imageOf, type StoredImage } from "./attachments/images.ts";
-import {
-  answerQuestions,
-  ownConversation,
-  sendMessage,
-  withdrawMessage,
-  type Message,
-} from "./conversations/messages.ts";
+import { answerQuestions } from "./conversations/answer-questions.ts";
+import { sendMessage, withdrawMessage, type Message } from "./conversations/messages.ts";
 import { settlePhrase } from "./phrases/phrase-run.ts";
 import { checkPhrases } from "./phrases/phrases.ts";
 import { withSkill } from "./conversations/skill-run.ts";

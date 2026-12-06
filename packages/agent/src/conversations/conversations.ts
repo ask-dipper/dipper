@@ -160,6 +160,19 @@ export async function findConversation(
   return store.harness.conversation(conversationId, context);
 }
 
+/** The person's conversation, or ConversationNotFound. */
+export async function ownConversation(
+  store: Store,
+  email: string,
+  id: string,
+): Promise<Conversation> {
+  const conversation = await findConversation(store, email, id);
+  if (conversation === undefined) {
+    throw new ConversationNotFound(id);
+  }
+  return conversation;
+}
+
 /** The conversation's summary, from its own document. */
 export async function summaryOf(
   store: Store,

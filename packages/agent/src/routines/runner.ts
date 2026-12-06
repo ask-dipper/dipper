@@ -27,13 +27,13 @@ import {
   createConversation,
   findConversation,
   markUnread,
+  ownConversation,
   personKey,
   touchScheduled,
   type Store,
 } from "../conversations/conversations.ts";
 import { FOLLOWED, FollowedDoc, QuestionsDoc, SetRulesDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
-import { ownConversation } from "../conversations/messages.ts";
 import { messageText } from "../conversations/shown.ts";
 import type { Runtime } from "../runtime.ts";
 import { overCeiling, type Spending } from "../usage/spending.ts";
