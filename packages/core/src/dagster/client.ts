@@ -24,7 +24,7 @@ import {
   trimApplyKey,
   type Drops,
 } from "../loads/drop-runner.ts";
-import { NON_LOAD_JOB_NAMES } from "../loads/pipelines-jobs.ts";
+import { DBT_BUILD_JOB, NON_LOAD_JOB_NAMES } from "../loads/pipelines-jobs.ts";
 import { checkFilter, readCheck, latestCheck } from "./checks.ts";
 import { PIPE_CHECK_JOB, type PipeChecks } from "../pipes/checks.ts";
 import { latestPipeCheck, pipeCheckFilter } from "./pipe-checks.ts";
@@ -506,7 +506,7 @@ export function dagsterDrops(url: string): Drops {
     trimBuild: async (receipt, signal) =>
       latestTaggedRun(
         async (question, schema) => ask(url, question, schema),
-        "dbt_build",
+        DBT_BUILD_JOB,
         { key: AFTER_TRIM, value: receipt },
         signal,
       ),

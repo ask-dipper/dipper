@@ -1,4 +1,5 @@
 // The destructive cutoff is confirmed in Dipper and applied only by the named Pipelines job.
+import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
@@ -8,7 +9,9 @@ import {
   AFTER_TRIM,
   TRIM_APPLY,
   TRIM_CHECK_JOB,
+  TRIM_CHECK_REPORT_STEP,
   TRIM_JOB,
+  TRIM_REPORT_STEP,
   trimApplyKey,
 } from "../loads/drop-runner.ts";
 import { historiesOf, loadsOf } from "../loads/guard.ts";
@@ -89,7 +92,7 @@ const ORDERS = [
 export const loadHistoryTrimPreview = defineCommand({
   name: "load.history.trim.preview",
   description:
-    "Reviews what a Shopify history trim would remove, without changing data or reports.",
+    "Reviews what a supported source’s history trim would remove, without changing data or reports.",
   guidance:
     "Use for a Developer who wants to remove date-based source data and preserve models. Explain any refusal. Wait for both runs, then read counts and calendar with load.history.trim.status. Show the exact source, cutoff, reporting time zone, counts, and warnings. Ask for confirmation before apply.",
   input: Type.Object(Inputs, { additionalProperties: false }),
@@ -130,7 +133,7 @@ export const loadHistoryTrimPreview = defineCommand({
 });
 
 function ready(run: OneRun): Static<typeof TrimReady> {
-  const fields = report(run, "trim_history");
+  const fields = report(run, TRIM_REPORT_STEP);
   if (run.status !== "succeeded" || !Value.Check(TrimReady, fields)) {
     const reason = run.reason ?? "Wait for the trim to finish and report its result.";
     const code = reason.includes("The report's shop time zone does not match")
@@ -178,7 +181,7 @@ async function verified(context: Context, confirm: Confirm) {
   const preview = await checkedRun(context, confirm.preview, TRIM_JOB);
   const check = await checkedRun(context, confirm.projectCheck, TRIM_CHECK_JOB);
   const fields = checkPreview(context, confirm, preview);
-  const checkDetails = report(check, "check_history_trim_project");
+  const checkDetails = report(check, TRIM_CHECK_REPORT_STEP);
   if (
     check.startedBy !== context.person.email ||
     check.status !== "succeeded" ||
@@ -286,7 +289,7 @@ export const loadHistoryTrimStatus = defineCommand({
   mcp: false,
   run: async ({ run: id }, context) => {
     const run = await checkedRun(context, id, TRIM_JOB);
-    const fields = report(run, "trim_history");
+    const fields = report(run, TRIM_REPORT_STEP);
     const audit = await trimAudit(context, run, fields["receipt_run"]);
     return {
       result: {
@@ -341,7 +344,7 @@ export const loadHistoryTrimRebuild = defineCommand({
         const reviewed = await reviewedRevisions(context, id);
         const run = await loadsOf(context).start(
           {
-            load: "dbt_build",
+            load: DBT_BUILD_JOB,
             settings: { ref: reviewed.buildRevision ?? reviewed.revision },
             tags: { ...actor(context), [AFTER_TRIM]: receipt },
           },

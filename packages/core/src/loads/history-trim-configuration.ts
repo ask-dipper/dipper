@@ -5,7 +5,7 @@ import { trimResource } from "../sources/library.ts";
 import type { Placement } from "../sources/placement.ts";
 import { withHistoryFloor } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
-import { TRIM_JOB } from "./drop-runner.ts";
+import { TRIM_JOB, TRIM_REPORT_STEP } from "./drop-runner.ts";
 import { historiesOf, loadsOf } from "./guard.ts";
 import type { LoadHistory } from "./history.ts";
 import type { OneRun } from "./run-reader.ts";
@@ -49,7 +49,7 @@ export async function trimActivity(
     return { trimPending: true };
   }
   if (trimRun.status === "succeeded") {
-    const fields = report(await checkedRun(context, trimRun.id, TRIM_JOB), "trim_history");
+    const fields = report(await checkedRun(context, trimRun.id, TRIM_JOB), TRIM_REPORT_STEP);
     if (
       fields["receipt_run"] !== undefined &&
       fields["source"] === source &&
