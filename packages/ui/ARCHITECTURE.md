@@ -242,9 +242,18 @@ What this says:
   information, and keyboard shortcuts from `navigation/`.
 - **The layout assembles tiles.** Both the layout and tiles use the shared app edit contract in
   `data/app-edit.ts`. Error feedback belongs to `states/`, which the components can render.
-- **Some components call the server.** Ten files in `components/`, such as `frame.tsx`,
-  `alert/form.tsx`, and the driver tree, import `api.ts` or `page-chat.ts` directly. A primitive
-  that fetches is harder to put in a story or a test without the fake API.
+- **Some tiles compose page services.** The card frame uses page data and chat actions, and
+  the driver tree can load splits. Their chart and layout primitives can be used without those
+  services.
+
+## Reuse the layers under a page
+
+- Start with `@dipper/charts` for marks, axes, and tooltips. Data and tile components prepare the
+  rows and wire the chart into an app.
+- Start with `client/data/load.ts` for read state, cancellation, and polling. Pages choose when
+  to refresh and group the reads they display.
+- Start with `client/navigation/` for links, route information, and shared shortcuts. The route
+  table opens pages, and the shell hosts features such as the chat dock.
 
 ## Where to start reading the web app
 
@@ -254,7 +263,8 @@ What this says:
 4. One small page end to end, such as `client/pages/alerts/`, then a large one, `pages/home/`.
 5. `client/data/use-datasets.ts` and one tile kind in `client/components/kinds/`: how a chart gets
    its rows.
-6. `server/chat.ts`, then `client/chat/chat-api.ts` and `chat-session.ts`: the chat's stream.
+6. `server/chat.ts`, then `client/chat/chat-api.ts`, `stream-watch.ts`, and `chat-session.ts`:
+   the chat stream, reconnects, and the conversation state they update.
 
 ## Keeping this current
 

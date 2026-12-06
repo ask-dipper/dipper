@@ -71,8 +71,8 @@ flowchart TB
 ```
 
 `commands/` is the widest layer and the thinnest per file. A command file names the command, its
-role, and its input schema, then calls into the folder named for the thing it works on. Its 108
-files import from 37 of the 42 folders.
+role, and its input schema, then calls into the folder named for the thing it works on. The sizes and counts in these
+diagrams come from the original architecture audit.
 
 ## What is in each box
 
@@ -195,8 +195,8 @@ flowchart TB
 What this says:
 
 - **No file-level cycles, but a folder-level knot.** dependency-cruiser keeps files acyclic. At
-  the level of folders, though, 31 of the 42 folders reach each other in a loop. So "this folder
-  sits below that one" isn't true today for most pairs, and a reader can't learn core bottom-up.
+  the folder level, the original audit found one loop reaching 31 of 42 folders. The shared
+  contracts and workflow entry points below identify boundaries that can be read independently.
 - **Core assembles validation and stores at its root.** `validate-repo.ts` coordinates
   the checks owned by apps, hubs, cubes, events, skills, terms, and theme. `stores.ts` opens
   the feature stores. The database layer owns pooling, transactions, and schema checks.
@@ -267,7 +267,7 @@ flowchart LR
   class fields,run work
 ```
 
-## Where to start reading core
+## Trace a command from the entry point
 
 1. `command.ts`, then `registry.ts` from `runCommand` down.
 2. `context.ts`, to see what a command can reach.
@@ -277,8 +277,18 @@ flowchart LR
 6. `apps/` last. It is the largest folder, and its own subfolders (`drafts/`, `ops/`) each read
    as a small package.
 
+## Start from a shared boundary
+
+- `@dipper/contracts` defines the browser-safe app files, edit operations, and query vocabulary.
+  `apps/` adds repo access, permissions, and dataset execution.
+- `cube/` supplies Cube metadata and query operations. `query/` composes them with model
+  reachability, freshness, and SQL execution.
+- `loads/run.ts` and `loads/run-reader.ts` define run status and the read port. `dagster/`
+  supplies the adapter, and command workflows use the port.
+- `repo/` owns file and git operations. Root workflows such as `validate-repo.ts` and
+  `model-rename.ts` coordinate the features that use them.
+
 ## Keeping this current
 
 Change this page in the same pull request as a change that moves a box: a new top-level folder in
-`src/`, a folder moving between areas, or a leak tied or untied. When a leak in the table is
-fixed, remove its row, so the table stays the list of what is left to do.
+`src/`, a folder moving between areas, or an import that changes the direction between layers.
