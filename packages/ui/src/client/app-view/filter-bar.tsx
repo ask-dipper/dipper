@@ -7,7 +7,7 @@ import { pathOf, type App } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { AsOfTime } from "../components/as-of-time.tsx";
 import { InputBar } from "../inputs/input-bar.tsx";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 
 interface FilterBarProps {
   readonly app: App;

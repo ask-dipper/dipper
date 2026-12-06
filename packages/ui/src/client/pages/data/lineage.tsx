@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import type { Step } from "./model-view.ts";
 
 /** How many are named in a row before the rest fold into "+2 more". */

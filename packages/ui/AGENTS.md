@@ -14,7 +14,7 @@ that serves it, runs commands, hosts chat, and serves external MCP. The repo's
 
 ## Where things are
 
-- `src/client/shell/routes.tsx` lists every page by address; pages live in `src/client/pages/`.
+- `src/client/routes.tsx` lists every page by address; pages live in `src/client/pages/`.
 - `src/client/api.ts` is the only module that calls the server. Every reply is parsed with a
   schema from `@dipper/core/browser`. The other `*-api.ts` files group calls by page.
 - `src/server/main.ts` starts the server (`pnpm web` at the repo root). `src/server/commands.ts`

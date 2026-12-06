@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Api } from "../../api.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
-import { navigate } from "../../shell/router.tsx";
+import { navigate } from "../../navigation/router.tsx";
 import { ACME_METRICS, ACME_TERMS } from "../../../../stories/sample-metrics.ts";
 import { MetricsPage } from "./metrics.tsx";
 

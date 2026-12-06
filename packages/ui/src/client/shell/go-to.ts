@@ -12,8 +12,8 @@ import {
   type GoRoute,
   type GoTo,
   type Reach as HintReach,
-} from "./go-keys.ts";
-import { navigate } from "./router.tsx";
+} from "../navigation/go-keys.ts";
+import { navigate } from "../navigation/router.tsx";
 
 /** Whether the address shows an app: on its own, or on a hub's tab. */
 const showsApp = (path: string): boolean =>

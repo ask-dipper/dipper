@@ -11,13 +11,19 @@ import { pinIds, usePins, type PinsApi } from "../data/pins.ts";
 import { NotFoundPage } from "../states/not-found.tsx";
 import { useDark, useMode } from "../theme/mode.ts";
 import { canBrowseData, isDeveloper } from "../data/person.ts";
-import { ChatChordProvider, useGoHint } from "./go-hint.tsx";
-import type { Reach } from "./go-keys.ts";
-import { useGlobalKeys } from "./keys.ts";
+import { ChatChordProvider, useGoHint } from "../navigation/go-hint.tsx";
+import type { Reach } from "../navigation/go-keys.ts";
+import { useGlobalKeys } from "../navigation/keys.ts";
 import { useGo } from "./go-to.ts";
-import { PAGE_ICONS } from "./pages.ts";
+import { PAGE_ICONS } from "../navigation/pages.ts";
 import { useReturnFocus } from "./return-focus.ts";
-import { matchRoute, navigate, usePathname, type Match, type Route } from "./router.tsx";
+import {
+  matchRoute,
+  navigate,
+  usePathname,
+  type Match,
+  type Route,
+} from "../navigation/router.tsx";
 import type { SearchApi } from "./search/data.ts";
 import { SearchPalette } from "./search/palette.tsx";
 import { PinsProvider } from "./search/pins.ts";
