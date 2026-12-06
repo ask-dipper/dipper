@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { testContext } from "../test/context.ts";
 import { runDataset } from "./run.ts";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 
 const repoDir = fileURLToPath(new URL("../../../../fixtures/client", import.meta.url));
 

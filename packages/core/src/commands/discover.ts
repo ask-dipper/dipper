@@ -1,6 +1,6 @@
 import Type, { type Static } from "typebox";
 import { listApps } from "../apps/files.ts";
-import { FoundApp } from "../apps/schema.ts";
+import { FoundApp } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";
 import { Definition, definitionsOf } from "../cube/definitions.ts";

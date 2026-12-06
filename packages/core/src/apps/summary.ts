@@ -8,9 +8,8 @@ import { CommandError } from "../errors.ts";
 import { appFile, visibleApps } from "./files.ts";
 import { isGitRoot, type CommitSpan } from "../repo/git.ts";
 import { keptSpans } from "../repo/spans.ts";
-import { lookOf } from "./look.ts";
+import { lookOf, type App, type AppSummary } from "@dipper/contracts";
 import { appCan, type Shared } from "./permissions.ts";
-import type { App, AppSummary } from "./schema.ts";
 import { placedComponents } from "./tree.ts";
 
 /**

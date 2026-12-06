@@ -5,7 +5,7 @@ import { strict } from "../strict.ts";
 import Type from "typebox";
 import { answerOps } from "../apps/add-answer.ts";
 import { AnswerParts } from "../apps/answer.ts";
-import { AppId } from "../apps/schema.ts";
+import { AppId } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { changeAppDraft, entriesOf, readDraftView, withEntries } from "../apps/drafts/draft.ts";
 import { draftState } from "../apps/drafts/replay.ts";

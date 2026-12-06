@@ -5,9 +5,10 @@ import {
   walkDriverNodes,
   type DriverTreeComponent,
   type WalkedDriverNode,
-} from "./kinds/driver-tree.ts";
+  isDerived,
+  type Dataset,
+} from "@dipper/contracts";
 import { groupedOf } from "./reads.ts";
-import { isDerived, type Dataset } from "./schema.ts";
 
 function relationProblem(componentId: string, item: WalkedDriverNode): string[] {
   const { id, node } = item;

@@ -6,7 +6,7 @@ import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { testContext } from "../test/context.ts";
 import { openDatasetCsv } from "./export.ts";
 import { runDataset } from "./run.ts";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 
 /** The made-up client, whose access.yaml says which groups see what. */
 const repoDir = fileURLToPath(new URL("../../../../fixtures/client", import.meta.url));

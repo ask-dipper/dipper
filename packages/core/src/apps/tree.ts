@@ -1,6 +1,5 @@
 // Finding components in the layout: a list on the grid, or one that fills the page.
-import type { App, Component } from "./schema.ts";
-import type { Block } from "./placement.ts";
+import type { App, Component, Block } from "@dipper/contracts";
 
 /** Where a component is in the file: its place in the layout's list, or filling the page. */
 export type Location = { readonly fill: true } | { readonly fill?: never; readonly index: number };

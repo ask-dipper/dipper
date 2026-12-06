@@ -10,7 +10,7 @@ import {
   snapHeight,
   stepHeight,
   type Block,
-} from "./placement.ts";
+} from "@dipper/contracts";
 
 const block = (id: string, ...[x, y, w, h]: [number, number, number, number]): Block => ({
   id,

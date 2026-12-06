@@ -17,7 +17,7 @@ import {
   runDataset,
   type DatasetRequest,
 } from "./run.ts";
-import { isDerived, type CubeDataset } from "./schema.ts";
+import { isDerived, type CubeDataset } from "@dipper/contracts";
 
 interface Opened {
   readonly period: Period;

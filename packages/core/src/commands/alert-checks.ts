@@ -5,7 +5,7 @@ import { runCheck } from "../alerts/check.ts";
 import { alertQueryOf } from "../alerts/from-dataset.ts";
 import { AlertQuery, AlertRun, AlertSettings, AlertStart, CheckResult } from "../alerts/schema.ts";
 import { InputValues } from "../apps/inputs.ts";
-import { AppId, Name } from "../apps/schema.ts";
+import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";
 import { titleOf } from "../cube/wording.ts";

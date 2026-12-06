@@ -4,7 +4,7 @@
 // there. Only what is shown changes: the command still checks its input against its whole schema.
 import Value from "typebox/value";
 import type { TSchema } from "typebox";
-import { Component, KINDS } from "../apps/kinds/index.ts";
+import { Component, KINDS } from "@dipper/contracts";
 import { draft2020 } from "./json-schema.ts";
 import { CommandError } from "../errors.ts";
 import { SAME_AS } from "../strict.ts";

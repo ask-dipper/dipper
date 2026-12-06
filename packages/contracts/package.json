@@ -1,0 +1,13 @@
+{
+  "name": "@dipper/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Elastic-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "typebox": "1.4.3"
+  }
+}

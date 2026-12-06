@@ -18,7 +18,7 @@ import { DraftView, Published, type DraftEntry } from "../apps/drafts/schema.ts"
 import { appFile, findApp } from "../apps/files.ts";
 import { canLock } from "../apps/permissions.ts";
 import { fileAt, isGitRoot } from "../repo/git.ts";
-import { AppId, type App } from "../apps/schema.ts";
+import { AppId, type App } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";

@@ -38,6 +38,7 @@ them, in `packages/core`, and every way in runs the same list:
 | --------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | `packages/core`       | Every command and the shared TypeScript: access, drafts, Cube, dbt, Dagster, git      | [AGENTS.md](packages/core/AGENTS.md)                     |
 | `packages/ui`         | The web app: a React and Vite client and the small Node server behind it              | [AGENTS.md](packages/ui/AGENTS.md)                       |
+| `packages/contracts`  | Browser-safe app files, edit operations, and their shared query and calendar schemas | [AGENTS.md](packages/contracts/AGENTS.md)                |
 | `packages/charts`     | Browser-only chart primitives: line, bar, scatter, axes, and tooltips                 | [AGENTS.md](packages/charts/AGENTS.md)                   |
 | `packages/agent`      | The in-app chat agent on Pi Durable: its prompt, tools, and phrases                    | [AGENTS.md](packages/agent/AGENTS.md)                    |
 | `packages/cli`        | The `dipper` command                                                                  | [AGENTS.md](packages/cli/AGENTS.md)                      |

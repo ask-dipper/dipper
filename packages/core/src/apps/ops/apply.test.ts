@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { isMap, isSeq, parseDocument, type Document } from "yaml";
 import { applyOp } from "./apply.ts";
-import type { AppOp } from "./schema.ts";
+import type { AppOp } from "@dipper/contracts";
 
 const APP = `# Sales, for tests.
 id: sales

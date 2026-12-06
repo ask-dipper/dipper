@@ -2,8 +2,7 @@
 // commands return. Browser code reads these, so nothing here reaches a Node built-in module.
 import Type, { type Static } from "typebox";
 import type { Store } from "../../drafts/store.ts";
-import { AppOp } from "../ops/schema.ts";
-import { App, AppCan, AppId, AppSummary, Name } from "../schema.ts";
+import { AppOp, App, AppCan, AppId, AppSummary, Name } from "@dipper/contracts";
 
 const strict = { additionalProperties: false } as const;
 

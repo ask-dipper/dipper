@@ -13,7 +13,7 @@ import {
   walkDriverNodes,
   type DriverNode,
   type DriverTreeComponent,
-} from "./driver-tree.ts";
+} from "@dipper/contracts";
 import { resolveDriverTree, type DriverDatasetState } from "./driver-tree-math.ts";
 
 const REVENUE_TREE: DriverTreeComponent = {

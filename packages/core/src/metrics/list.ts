@@ -1,7 +1,7 @@
 // The metrics in Cube's description of a model, as metric.list and Home read them
 // (concept/metrics.md).
 import { datasetMembers } from "../apps/reads.ts";
-import type { App } from "../apps/schema.ts";
+import type { App } from "@dipper/contracts";
 import type { Meta } from "../cube/client.ts";
 import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { shortName, type ModelReach, type ViewReach } from "../model/view-reach.ts";

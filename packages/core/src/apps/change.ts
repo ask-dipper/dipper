@@ -7,7 +7,7 @@ import { changeRepoFile } from "../repo/change.ts";
 import { checkApp } from "./check.ts";
 import { editYaml, type KeyChange } from "./edit.ts";
 import { appFile } from "./files.ts";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 
 /** A change to the settings of an app. */
 export interface Change {

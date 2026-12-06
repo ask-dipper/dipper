@@ -2,7 +2,7 @@
 // runs every call on every surface through here, so no surface keeps a list of events.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { AppId } from "../apps/schema.ts";
+import { AppId } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 
 /**

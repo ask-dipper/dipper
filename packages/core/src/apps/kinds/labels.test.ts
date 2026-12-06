@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withLabels } from "./labels.ts";
+import { withLabels } from "@dipper/contracts";
 
 const share = { name: "share", title: "share", type: "number" as const };
 const revenue = {

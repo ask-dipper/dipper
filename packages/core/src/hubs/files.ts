@@ -8,7 +8,7 @@ import { ifMissing, repoText } from "../repo/files.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkHub, type CheckedHub } from "./check.ts";
-import { AppId } from "../apps/schema.ts";
+import { AppId } from "@dipper/contracts";
 import type { Hub } from "./schema.ts";
 import { tabsFor } from "./tabs.ts";
 

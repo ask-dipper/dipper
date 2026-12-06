@@ -4,13 +4,19 @@
 import { Value } from "typebox/value";
 import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import { CommandError } from "../../errors.ts";
-import { floatUp, freeSpot, place, type Block } from "../placement.ts";
-import { At, type Component } from "../schema.ts";
-import { driverTree } from "../kinds/driver-tree.ts";
-import { usualSizeOf } from "../sizes.ts";
+import {
+  floatUp,
+  freeSpot,
+  place,
+  type Block,
+  At,
+  type Component,
+  driverTree,
+  usualSizeOf,
+  type Request,
+} from "@dipper/contracts";
 import type { Location } from "../tree.ts";
 import { placedBy, type Placing } from "./placing.ts";
-import type { Request } from "./schema.ts";
 
 function idOf(node: unknown): unknown {
   return isMap(node) ? node.get("id") : undefined;

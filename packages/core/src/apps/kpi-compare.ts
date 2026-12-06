@@ -1,8 +1,15 @@
 // A KPI's `compare` (concept/apps.md#components): the value its number is compared with, in place
 // of the date filter's comparison period. It reads a cell of a dataset the app declares, the KPI's
 // own unless it names another, or holds a fixed number. This checks that it names one real thing.
-import { compareSource, kpi, type KpiCompare } from "./kinds/kpi.ts";
-import { isDerived, type App, type Component, type Dataset } from "./schema.ts";
+import {
+  compareSource,
+  kpi,
+  type KpiCompare,
+  isDerived,
+  type App,
+  type Component,
+  type Dataset,
+} from "@dipper/contracts";
 import { placedComponents } from "./tree.ts";
 
 type KpiComponent = Extract<Component, { type: "kpi" }>;

@@ -5,10 +5,18 @@ import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
 import { QueryResult, ROW_LIMIT } from "../cube/schema.ts";
 import { DatasetResult, type Dates } from "./result.ts";
-import { Field, Title } from "./kinds/parts.ts";
+import {
+  Field,
+  Title,
+  AnswerComponent,
+  DATA_KINDS,
+  App,
+  AppId,
+  CubeDataset,
+  Input,
+  Name,
+} from "@dipper/contracts";
 import { InputValues } from "./inputs.ts";
-import { AnswerComponent, DATA_KINDS } from "./kinds/index.ts";
-import { App, AppId, CubeDataset, Input, Name } from "./schema.ts";
 
 /** The name of an answer's dataset and of its component, in the app that holds them. */
 export const ANSWER = "answer";

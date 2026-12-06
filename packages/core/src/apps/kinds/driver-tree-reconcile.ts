@@ -1,8 +1,7 @@
 // Additive reconciliation and bounded synthetic residual attribution for driver trees.
 import type { Column } from "../../cube/schema.ts";
-import type { NumberFormat } from "../format.ts";
+import type { NumberFormat, DriverDirection, DriverNode, DriverRelation } from "@dipper/contracts";
 import type { DatasetResult } from "../result.ts";
-import type { DriverDirection, DriverNode, DriverRelation } from "./driver-tree.ts";
 
 export type DriverDatasetState =
   | { readonly status: "loading" }
