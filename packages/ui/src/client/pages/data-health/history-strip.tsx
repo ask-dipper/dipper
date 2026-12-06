@@ -1,24 +1,32 @@
 // A load's days in its History dialog: as a strip from its first day to today, loaded days filled
 // and the rest marked, then in words (concept/data-stack.md#history).
-import { addDays, daysBetween, historyGoing, type HistoryLoad } from "@dipper/core/browser";
+import {
+  addDays,
+  daysBetween,
+  historyDaysIn,
+  historyGoing,
+  intersectHistorySpans,
+  type HistoryDays,
+  type HistoryLoad,
+  type HistorySpan,
+} from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { counted, formatCount, formatDay, monthWords, spanWords } from "../../data/format.ts";
-import { clip, daysIn, nextDay, sum, type Days, type Span } from "./history-days.ts";
 
 /** Where a day starts along the strip, in percent. */
-function placeOf(day: string, days: Days): number {
-  return (daysBetween(days.first, day) / daysIn({ from: days.first, to: days.last })) * 100;
+function placeOf(day: string, days: HistoryDays): number {
+  return (daysBetween(days.first, day) / historyDaysIn({ from: days.first, to: days.last })) * 100;
 }
 
 type Kind = "missing" | "waiting" | "failed";
-type Piece = Span & { readonly kind: Kind };
+type Piece = HistorySpan & { readonly kind: Kind };
 
 /**
  * The strip's marked spans: days the history load under way is still to load, days the last one
  * failed, and the rest of the days not loaded.
  */
-function piecesOf(days: Days, run: HistoryLoad | undefined): readonly Piece[] {
+function piecesOf(days: HistoryDays, run: HistoryLoad | undefined): readonly Piece[] {
   const kind: Kind | undefined = historyGoing(run)
     ? "waiting"
     : run?.status === "failed"
@@ -29,11 +37,17 @@ function piecesOf(days: Days, run: HistoryLoad | undefined): readonly Piece[] {
   }
   // Each gap in three: before the history load's days, among them, and after them.
   const before = { from: days.first, to: addDays(run.from, -1) };
-  const after = { from: nextDay(run.to), to: days.last };
+  const after = { from: addDays(run.to, 1), to: days.last };
   return [
-    ...clip(days.missing, before).map((span) => ({ ...span, kind: "missing" as const })),
-    ...clip(days.missing, run).map((span) => ({ ...span, kind })),
-    ...clip(days.missing, after).map((span) => ({ ...span, kind: "missing" as const })),
+    ...intersectHistorySpans(days.missing, before).map((span) => ({
+      ...span,
+      kind: "missing" as const,
+    })),
+    ...intersectHistorySpans(days.missing, run).map((span) => ({ ...span, kind })),
+    ...intersectHistorySpans(days.missing, after).map((span) => ({
+      ...span,
+      kind: "missing" as const,
+    })),
   ];
 }
 
@@ -60,7 +74,7 @@ const WORD: Readonly<Record<Kind, string>> = {
 };
 
 /** The years along a strip: each January 1 after the first day. */
-function yearsOf(days: Days): readonly string[] {
+function yearsOf(days: HistoryDays): readonly string[] {
   const start = Number(days.first.slice(0, 4)) + 1;
   const end = Number(days.last.slice(0, 4));
   return Array.from(
@@ -70,7 +84,7 @@ function yearsOf(days: Days): readonly string[] {
 }
 
 interface StripProps {
-  readonly days: Days;
+  readonly days: HistoryDays;
   /** The newest history load, whose days show as loading or failed. */
   readonly run: HistoryLoad | undefined;
   readonly label: string;
@@ -117,13 +131,19 @@ export function DaysStrip({ days, run, label }: StripProps): ReactNode {
   );
 }
 
-function StripPiece({ piece, days }: { readonly piece: Piece; readonly days: Days }): ReactNode {
+function StripPiece({
+  piece,
+  days,
+}: {
+  readonly piece: Piece;
+  readonly days: HistoryDays;
+}): ReactNode {
   const left = placeOf(piece.from, days);
-  const right = placeOf(nextDay(piece.to), days);
+  const right = placeOf(addDays(piece.to, 1), days);
   return (
     <span
       aria-hidden
-      title={`${spanWords(piece)}: ${counted(daysIn(piece), "day")} ${WORD[piece.kind]}`}
+      title={`${spanWords(piece)}: ${counted(historyDaysIn(piece), "day")} ${WORD[piece.kind]}`}
       className={cn(
         "absolute inset-y-0 min-w-[3px]",
         left <= 0 ? "rounded-l-[4px]" : "",
@@ -140,10 +160,10 @@ function StripPiece({ piece, days }: { readonly piece: Piece; readonly days: Day
 const NAMED = 4;
 
 /** What days the load holds, how many are loaded, and each span that isn't. */
-export function DaysFacts({ days }: { readonly days: Days }): ReactNode {
-  const all = daysIn({ from: days.first, to: days.last });
+export function DaysFacts({ days }: { readonly days: HistoryDays }): ReactNode {
+  const all = historyDaysIn({ from: days.first, to: days.last });
   const named = days.missing.slice(0, NAMED);
-  const unnamed = days.missingDays - sum(named.map(daysIn));
+  const unnamed = days.missingDays - named.reduce((total, span) => total + historyDaysIn(span), 0);
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px] tabular-nums">
       <dt className="text-fg-3">All days</dt>
@@ -164,7 +184,7 @@ export function DaysFacts({ days }: { readonly days: Days }): ReactNode {
             {named.map((span) => (
               <li key={span.from}>
                 {spanWords(span)}
-                <span className="text-fg-3"> · {counted(daysIn(span), "day")}</span>
+                <span className="text-fg-3"> · {counted(historyDaysIn(span), "day")}</span>
               </li>
             ))}
             {unnamed > 0 ? (

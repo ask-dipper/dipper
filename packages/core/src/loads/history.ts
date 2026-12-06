@@ -124,6 +124,8 @@ type GoingHistoryLoad = HistoryLoad & { readonly status: "running" | "canceling"
 export const historyGoing = (load: HistoryLoad | undefined): load is GoingHistoryLoad =>
   load?.status === "running" || load?.status === "canceling";
 export type LoadHistory = Static<typeof LoadHistory>;
+export type HistoryDays = NonNullable<LoadHistory["days"]>;
+export type HistorySpan = Static<typeof Span>;
 export type HistoryStarted = Static<typeof HistoryStarted>;
 
 /** What starts one history load. */

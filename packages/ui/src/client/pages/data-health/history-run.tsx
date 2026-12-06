@@ -1,13 +1,18 @@
 // A load's newest history load in its History dialog: how far it has come while it runs, with
 // Cancel for developers, or how it went once it ended (concept/data-stack.md#history).
-import type { HistoryLoad, LoadList } from "@dipper/core/browser";
+import {
+  intersectHistorySpans,
+  type HistoryDays,
+  type HistoryLoad,
+  type LoadList,
+} from "@dipper/core/browser";
 import { LoaderCircleIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { skipsWords } from "./history-form.tsx";
 import { counted, formatCount, spanWords } from "../../data/format.ts";
-import { clip, spansWords, type Days } from "./history-days.ts";
+import { spansWords } from "./history-days.ts";
 import type { Clock } from "../../data/clock.ts";
 import { When } from "./parts.tsx";
 import { durationInWords } from "./timeline-model.ts";
@@ -147,12 +152,12 @@ function CancelHistory({ run, cancel }: CancelProps): ReactNode {
 }
 
 /** How a history load that ended went, in a sentence. */
-function outcomeWords(run: HistoryLoad, days: Days): ReactNode {
+function outcomeWords(run: HistoryLoad, days: HistoryDays): ReactNode {
   if (run.status === "succeeded") {
     return `Loaded all ${counted(run.days, "day")}.`;
   }
   if (run.status === "failed") {
-    const failed = clip(days.missing, run);
+    const failed = intersectHistorySpans(days.missing, run);
     const where = failed.length === 0 ? "" : `: ${spansWords(failed)}`;
     return (
       <>
@@ -168,7 +173,7 @@ function outcomeWords(run: HistoryLoad, days: Days): ReactNode {
 
 interface EndedProps {
   readonly run: HistoryLoad;
-  readonly days: Days;
+  readonly days: HistoryDays;
   readonly clock: Clock;
 }
 

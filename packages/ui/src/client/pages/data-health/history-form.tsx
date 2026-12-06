@@ -1,21 +1,27 @@
 // The Load history form in a load's History dialog, for developers: the days to load, whether to
 // load loaded days again, and what loading them does, before it starts
 // (concept/data-stack.md#history).
-import type { LoadList } from "@dipper/core/browser";
+import {
+  firstHistorySpan,
+  historyPlan,
+  type HistoryDays,
+  type HistoryPlan,
+  type HistorySpan,
+  type LoadList,
+} from "@dipper/core/browser";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
 import { localDateOf } from "../../inputs/date-range.ts";
 import { DayPopover } from "./day-picker.tsx";
 import { counted, formatCount, formatDay } from "../../data/format.ts";
-import { firstSpan, planOf, type Days, type Plan, type Span } from "./history-days.ts";
 
 type OneLoad = LoadList["loads"][number];
 
 interface DayPillProps {
   readonly name: string;
   readonly day: string;
-  readonly days: Days;
+  readonly days: HistoryDays;
   readonly onChange: (day: string) => void;
 }
 
@@ -54,7 +60,13 @@ export function skipsWords(load: OneLoad, ends: string): string {
 }
 
 /** What else the history load does with days already loaded, before it starts. */
-function alreadyWords(plan: Plan): string {
+function alreadyWords(plan: HistoryPlan): string {
+  if (plan.skipped === undefined) {
+    return "Skips days already loaded. ";
+  }
+  if (plan.again === undefined) {
+    return "Loads days again even if already loaded. ";
+  }
   if (plan.skipped > 0) {
     return `Skips the ${counted(plan.skipped, "day")} already loaded. `;
   }
@@ -66,7 +78,7 @@ function alreadyWords(plan: Plan): string {
 }
 
 /** The days and runs a plan loads, as "1,298 days in about 186 runs". */
-function sizeWords(plan: Plan): string {
+function sizeWords(plan: HistoryPlan): string {
   if (plan.approximate) {
     return `at least ${counted(plan.days, "day")} in at least ${counted(plan.runs, "run")}`;
   }
@@ -76,9 +88,9 @@ function sizeWords(plan: Plan): string {
 
 interface PlanWordsProps {
   readonly load: OneLoad;
-  readonly days: Days;
-  readonly span: Span;
-  readonly plan: Plan;
+  readonly days: HistoryDays;
+  readonly span: HistorySpan;
+  readonly plan: HistoryPlan;
 }
 
 /** What loading the span will do, before anything starts. */
@@ -104,15 +116,15 @@ function PlanWords({ load, days, span, plan }: PlanWordsProps): ReactNode {
 }
 
 /** The button's words, which name what it loads. */
-const startWords = (plan: Plan): string =>
+const startWords = (plan: HistoryPlan): string =>
   plan.approximate
     ? `Load at least ${counted(plan.days, "day")}`
     : `Load ${counted(plan.days, "day")}`;
 
 interface HistoryFormProps {
   readonly load: OneLoad;
-  readonly days: Days;
-  readonly start: (span: Span, reload: boolean) => void;
+  readonly days: HistoryDays;
+  readonly start: (span: HistorySpan, reload: boolean) => void;
   /** Whether a start is under way, which the button waits for. */
   readonly starting: boolean;
   readonly close: () => void;
@@ -120,9 +132,9 @@ interface HistoryFormProps {
 
 /** Asks for the days to load, says what loading them does, and starts it. */
 export function HistoryForm({ load, days, start, starting, close }: HistoryFormProps): ReactNode {
-  const [span, setSpan] = useState(() => firstSpan(days));
+  const [span, setSpan] = useState(() => firstHistorySpan(days));
   const [reload, setReload] = useState(false);
-  const plan = planOf(days, span, reload);
+  const plan = historyPlan(days, span, reload);
   const id = useId();
   return (
     <div className="flex flex-col gap-3">
