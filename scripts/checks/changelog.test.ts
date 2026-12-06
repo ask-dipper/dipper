@@ -1,0 +1,108 @@
+import { type TArrayOptions, Type } from "typebox";
+import { describe, expect, it } from "vitest";
+import {
+  changelogRuleProblems,
+  commandShapes,
+  SHAPES_FILE,
+  shapesProblems,
+  versionProblems,
+} from "./changelog.ts";
+
+const CHANGELOG = `# Changelog
+
+## Unreleased
+
+## 1.1.0
+
+- Breaking: \`query.run\` takes \`measures\` only. Upgrade step: scripts rename \`metrics\`.
+
+## 1.0.0
+
+- The first release. Upgrade step: none.
+`;
+
+const WITH_ENTRY = CHANGELOG.replace(
+  "## Unreleased\n",
+  "## Unreleased\n\n- New. Upgrade step: none.\n",
+);
+
+describe("versionProblems", () => {
+  it("passes a version that is the newest section, under an empty Unreleased", () => {
+    expect(versionProblems("1.1.0", CHANGELOG)).toEqual([]);
+  });
+
+  it.each([
+    ["1.2.0", CHANGELOG, /no "## 1\.2\.0" section/u],
+    ["1.0.0", CHANGELOG, /not the newest section/u],
+    ["1.1.0", WITH_ENTRY, /"## Unreleased" has entries/u],
+    ["1.1.0", CHANGELOG.replace("## Unreleased\n", ""), /starts with "## Unreleased"/u],
+    ["1.1.0", CHANGELOG.replace(/- Breaking:[^\n]+\n/u, ""), /lists no changes/u],
+  ])("refuses %s", (version, changelog, problem) => {
+    expect(versionProblems(version, changelog).join("\n")).toMatch(problem);
+  });
+});
+
+describe("changelogRuleProblems", () => {
+  const rules = (changed: readonly string[] | undefined, changelog = CHANGELOG) =>
+    changelogRuleProblems({ changed, version: "1.1.0", changelog });
+
+  it("passes a change to VERSION with its section, under an empty Unreleased", () => {
+    expect(rules(["VERSION", "CHANGELOG.md"])).toEqual([]);
+  });
+
+  it("refuses a change to VERSION while Unreleased still has entries", () => {
+    expect(rules(["VERSION", "CHANGELOG.md"], WITH_ENTRY).join("\n")).toMatch(
+      /VERSION changed.*"## Unreleased" has entries/su,
+    );
+  });
+
+  it.each([SHAPES_FILE, "scripts/client-new/files.ts"])(
+    "refuses a change to %s without a CHANGELOG.md entry",
+    (path) => {
+      expect(rules([path]).join("\n")).toMatch(new RegExp(`${path}.*CHANGELOG\\.md`, "su"));
+      expect(rules([path, "CHANGELOG.md"], WITH_ENTRY)).toEqual([]);
+    },
+  );
+
+  it("passes changes nothing here watches, and a checkout with nothing to compare with", () => {
+    expect(rules(["packages/core/src/commands/query.ts", "README.md"])).toEqual([]);
+    expect(rules(undefined)).toEqual([]);
+  });
+});
+
+describe("commandShapes", () => {
+  const command = (input: TArrayOptions, description = "Runs a query.") => ({
+    name: "query.run",
+    description,
+    role: "viewer",
+    effects: "read",
+    input: Type.Object({ measures: Type.Array(Type.String(), input) }),
+    output: Type.Object({ rows: Type.Array(Type.Unknown()) }),
+  });
+
+  it("keeps one short fingerprint per command, by name", () => {
+    const shapes = commandShapes([command({}), { ...command({}), name: "cube.list" }]);
+    expect(Object.keys(shapes)).toEqual(["cube.list", "query.run"]);
+    expect(shapes["query.run"]).toMatch(/^[0-9a-f]{16}$/u);
+  });
+
+  it("changes with the input, but not with descriptions or key order", () => {
+    const [base] = Object.values(commandShapes([command({})]));
+    const described = command({ description: "What to count." }, "Counts.");
+    expect(Object.values(commandShapes([described]))).toEqual([base]);
+    const reordered = { ...command({}), output: command({}).output, input: command({}).input };
+    expect(Object.values(commandShapes([reordered]))).toEqual([base]);
+    expect(Object.values(commandShapes([command({ minItems: 1 })]))).not.toEqual([base]);
+    expect(Object.values(commandShapes([{ ...command({}), role: "editor" }]))).not.toEqual([base]);
+  });
+});
+
+describe("shapesProblems", () => {
+  it("passes the file it would write, and refuses a stale or missing one", () => {
+    const shapes = { "query.run": "0123456789abcdef" };
+    const file = `${JSON.stringify(shapes, null, 2)}\n`;
+    expect(shapesProblems(file, shapes)).toEqual([]);
+    expect(shapesProblems(undefined, shapes).join("\n")).toMatch(/pnpm check:changelog --write/u);
+    expect(shapesProblems("{}\n", shapes).join("\n")).toMatch(/query\.run/u);
+  });
+});

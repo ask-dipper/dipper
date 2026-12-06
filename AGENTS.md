@@ -31,7 +31,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - Ask the user before you edit check configs, these instructions, or the spec. *(advice)*
 - If you changed files, run `pnpm check-fast`, or `pnpm check`, which adds lint, types, and the tests your change can affect. Only CI runs every test. *(advice)*
 - `pnpm fix` formats code and applies safe lint fixes. *(advice)*
-- A change people would notice adds a `CHANGELOG.md` entry; releases follow [docs/release-policy.md](docs/release-policy.md). *(advice)*
+- A change people would notice adds a `CHANGELOG.md` entry; releases follow [docs/release-policy.md](docs/release-policy.md). *(check: `scripts/checks/changelog.ts`)*
 
 ## Code
 

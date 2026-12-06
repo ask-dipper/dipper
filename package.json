@@ -46,6 +46,7 @@
     "check:py-lint": "uv run --locked ruff check && uv run --locked ruff format --check",
     "check:py-types": "uv run --locked pyright",
     "check:py-test": "scripts/queue.sh node scripts/checks/py-test.ts",
+    "check:changelog": "node scripts/checks/changelog.ts",
     "check:docs": "remark . --frail --quiet && node scripts/checks/agents-md.ts",
     "check:shell": "git ls-files -z -co --exclude-standard -- '*.sh' '.githooks/*' ':!:prototypes/**' | xargs -0 shellcheck",
     "check:secrets": "gitleaks git --redact --no-banner",

@@ -4,6 +4,7 @@
 // only: pushing the tag is the person's step.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { sections, versionProblems } from "./checks/changelog.ts";
 import { git as gitAtRoot, ROOT } from "./checks/files.ts";
 
 /** What a release needs to know about the checkout. */
@@ -20,39 +21,6 @@ export interface Checkout {
 }
 
 const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
-
-/** Each "## " heading of the changelog and the text under it, in order. */
-function sections(changelog: string): { heading: string; body: string }[] {
-  return changelog
-    .split(/^## /mu)
-    .slice(1)
-    .map((part) => {
-      const end = part.indexOf("\n");
-      const heading = (end === -1 ? part : part.slice(0, end)).trim();
-      return { heading, body: end === -1 ? "" : part.slice(end + 1).trim() };
-    });
-}
-
-function changelogProblems(version: string, changelog: string): string[] {
-  const [unreleased, newest] = sections(changelog);
-  if (unreleased?.heading !== "Unreleased") {
-    return ['CHANGELOG.md starts with "## Unreleased", above every version.'];
-  }
-  const problems: string[] = [];
-  if (unreleased.body !== "") {
-    problems.push(
-      '"## Unreleased" has entries. A release commit leaves it empty: move them under the version.',
-    );
-  }
-  if (!sections(changelog).some((section) => section.heading === version)) {
-    problems.push(`CHANGELOG.md has no "## ${version}" section.`);
-  } else if (newest?.heading !== version) {
-    problems.push(`"## ${version}" is not the newest section, right under "## Unreleased".`);
-  } else if (newest.body === "") {
-    problems.push(`"## ${version}" lists no changes.`);
-  }
-  return problems;
-}
 
 function checkoutProblems({ version, clean, merge, tagged }: Checkout): string[] {
   const problems: string[] = [];
@@ -75,10 +43,7 @@ export function releaseProblems(checkout: Checkout): string[] {
   if (!SEMVER.test(checkout.version)) {
     return [`VERSION is ${checkout.version}, not MAJOR.MINOR.PATCH.`];
   }
-  return [
-    ...changelogProblems(checkout.version, checkout.changelog),
-    ...checkoutProblems(checkout),
-  ];
+  return [...versionProblems(checkout.version, checkout.changelog), ...checkoutProblems(checkout)];
 }
 
 /** Tags the release in the repo at `dir`, and says how to push it. Throws when it can't. */

@@ -29,6 +29,13 @@ pull request. The entry says what changed and ends with its upgrade step, or "Up
 An entry for a breaking change starts with "Breaking:". Make breaking changes directly and write
 the upgrade step; don't keep the old shape working beside the new one.
 
+`pnpm check:changelog` checks part of this against `main`, and in CI against the last push that
+passed. A change to `VERSION` needs its section, the newest, under an empty `## Unreleased`. A
+change to a command's role, effects, or input or output schema, or to the files `pnpm client:new`
+writes (`scripts/client-new/files.ts`), needs a change to `CHANGELOG.md`. Commands are tracked
+through `packages/core/command-shapes.json`, one fingerprint of each command's shape, without its
+wording: `pnpm check:changelog --write` updates it. Whether a change is breaking stays your call.
+
 ## When to release
 
 - Before any client moves to Dipper code newer than its pin. Try unreleased code on Acme instead.
