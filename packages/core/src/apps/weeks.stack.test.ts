@@ -11,7 +11,7 @@ import { readTestStack, type Config } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { loadMembers } from "../cube/client.ts";
 import { runCommand } from "../registry.ts";
-import { validateRepo } from "../repo/validate.ts";
+import { validateRepo } from "../validate-repo.ts";
 
 const { cube, repoDir: fixtureRepo } = readTestStack();
 

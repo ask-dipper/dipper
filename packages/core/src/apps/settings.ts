@@ -81,6 +81,7 @@ async function toEdit(context: Context, id: string): Promise<App> {
 /** The settings app.set changes, each left out to keep it as it is. */
 export interface Settings {
   readonly title?: string;
+  readonly description?: string | null;
   /** A new icon or color, or null for the plain one. */
   readonly icon?: Look["icon"] | null;
   readonly color?: Look["color"] | null;
@@ -102,6 +103,14 @@ function rename(title: string): Change {
     open: toEdit,
     keys: [{ key: "title", value: title }],
     message: (app) => `Rename app "${app.title}" to "${title}"`,
+  };
+}
+
+function describeApp(description: string | null): Change {
+  return {
+    open: toEdit,
+    keys: [keyOf("description", description)],
+    message: plain(description === null ? "Clear the description of" : "Change the description of"),
   };
 }
 
@@ -178,10 +187,13 @@ function archive(context: Context, archived: boolean): Change {
 
 /** The changes the settings name, in the order the menu lists them. */
 async function changesOf(context: Context, id: string, settings: Settings): Promise<Change[]> {
-  const { title, icon, color, visibility, groups, owner, locked } = settings;
+  const { title, description, icon, color, visibility, groups, owner, locked } = settings;
   const changes: Change[] = [];
   if (title !== undefined) {
     changes.push(rename(title));
+  }
+  if (description !== undefined) {
+    changes.push(describeApp(description));
   }
   if (icon !== undefined || color !== undefined) {
     changes.push(setLook({ icon, color }));
@@ -242,6 +254,11 @@ export const SettingsInput = {
     Type.String({
       ...Title,
       description: "A new title, on one line, with no space at either end.",
+    }),
+  ),
+  description: Type.Optional(
+    Type.Union([Type.String({ minLength: 1 }), Type.Null()], {
+      description: "A short description of what the app shows, or null to remove it.",
     }),
   ),
   icon: Type.Optional(
