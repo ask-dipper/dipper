@@ -103,7 +103,7 @@ describe("a sketch's placeholder", () => {
   it("keeps the sketch open without Ready or Promote when the gap check fails", async () => {
     const app = sketch(kpi);
     const check = Promise.withResolvers<Record<string, string[]>>();
-    const api = { ...pageOf(app).api, listGaps: vi.fn( async () => check.promise) };
+    const api = { ...pageOf(app).api, listGaps: vi.fn(async () => check.promise) };
     const chat: PageChat = { conversations: [], ask: vi.fn(), open: vi.fn() };
     function CheckedSketch() {
       const gaps = useGaps(app, api);
