@@ -41,7 +41,7 @@ const COVERAGE_THRESHOLDS = {
   branches: 80,
   functions: 80,
   statements: 80,
-  "packages/ui/src/client/charts/**/*.{ts,tsx}": {
+  "packages/charts/src/**/*.{ts,tsx}": {
     lines: 75,
     branches: 60,
     functions: 80,
