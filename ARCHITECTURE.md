@@ -392,6 +392,21 @@ In this order, each step is short and builds on the one before:
 
 ### Start from a shared boundary
 
+The arrows point from each TypeScript package to the workspace packages it imports in
+production. Follow them backward from `contracts` or `charts` to see which packages use it.
+
+```mermaid
+flowchart TB
+  ui["@dipper/ui"] --> agent["@dipper/agent"]
+  ui --> mcp["@dipper/mcp-server"]
+  ui --> core["@dipper/core"]
+  ui --> charts["@dipper/charts"]
+  cli["@dipper/cli"] --> core
+  mcp --> core
+  agent --> core
+  core --> contracts["@dipper/contracts"]
+```
+
 - `packages/contracts/src/index.ts` leads to the app file, edit, and dataset contracts. Follow
   them into `packages/core/src/apps/` for permissions, persistence, and execution.
 - `packages/charts/src/index.ts` leads to the chart primitives. The web client's page components
