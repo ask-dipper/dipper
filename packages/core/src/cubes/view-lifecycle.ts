@@ -5,7 +5,7 @@ import { modelGroups, requestFor } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { readModel } from "../model/model.ts";
-import { usesOfCube } from "../model/uses.ts";
+import { usesOfCube } from "../model-uses.ts";
 import { EVERYONE } from "../model/policy.ts";
 import { changeRepoFile } from "../repo/change.ts";
 import { editableView, type ViewPlan } from "./view-plan.ts";
