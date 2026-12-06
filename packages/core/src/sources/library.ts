@@ -187,6 +187,11 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
   return value;
 }
 
+/** The dedicated drop jobs listed by the client's Pipelines release. */
+export async function pipelineDropJobs(setup: SourceSetup): Promise<ReadonlySet<string>> {
+  return new Set(Object.keys((await readContract(setup)).drop_jobs?.jobs ?? {}));
+}
+
 /** The library's presets, from the contract file. */
 export async function readLibrary(setup: SourceSetup): Promise<Preset[]> {
   return presetsOf(await readContract(setup));
