@@ -35,6 +35,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
   `--wait` now follow both (#14). Upgrade step: use a signed-in session or the local CLI to
   start a preview.
 
+- The History dialog shows when a trim is unverified and keeps start and cancel controls available
+  to Developers (#98). Upgrade step: none.
+
 - Downloads and paged SQL explain when grouping by personal data prevents them from reading
   every row without the `pii` scope. Explicit filters and sorts on personal data are still
   refused (#8). Upgrade step: none.
