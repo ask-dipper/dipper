@@ -24,6 +24,61 @@ test("treats a polling tick and a manual refresh as independent causes", async (
   });
 });
 
+test("lets a slow poll finish across ticks and resumes on the next tick", async () => {
+  const read = Promise.withResolvers<string>();
+  const load = vi
+    .fn<(signal: AbortSignal) => Promise<string>>()
+    .mockResolvedValueOnce("first")
+    .mockReturnValueOnce(read.promise)
+    .mockResolvedValue("third");
+  const { rerender, result } = renderHook(
+    ({ ticks }) => useLoad(load, { poll: { ticks, alsoBusy: true } }),
+    { initialProps: { ticks: 0 } },
+  );
+  await waitFor(() => {
+    expect(result.current).toEqual({ state: "loaded", value: "first" });
+  });
+  rerender({ ticks: 1 });
+  rerender({ ticks: 2 });
+  rerender({ ticks: 3 });
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(load.mock.calls[1]?.[0].aborted).toBe(false);
+  await act(async () => {
+    read.resolve("slow");
+    await read.promise;
+  });
+  expect(result.current).toEqual({ state: "loaded", value: "slow" });
+  rerender({ ticks: 4 });
+  await waitFor(() => {
+    expect(result.current).toEqual({ state: "loaded", value: "third" });
+  });
+});
+
+test("manual refresh replaces a pending poll and its stale answer is ignored", async () => {
+  const old = Promise.withResolvers<string>();
+  const load = vi
+    .fn<(signal: AbortSignal) => Promise<string>>()
+    .mockResolvedValueOnce("first")
+    .mockReturnValueOnce(old.promise)
+    .mockResolvedValue("fresh");
+  const { rerender, result } = renderHook(
+    ({ ticks, again }) => useLoad(load, { again, poll: { ticks, idleEvery: 1 } }),
+    { initialProps: { ticks: 0, again: 0 } },
+  );
+  await waitFor(() => {
+    expect(result.current).toEqual({ state: "loaded", value: "first" });
+  });
+  rerender({ ticks: 1, again: 0 });
+  rerender({ ticks: 2, again: 1 });
+  expect(load).toHaveBeenCalledTimes(3);
+  expect(load.mock.calls[1]?.[0].aborted).toBe(true);
+  await act(async () => {
+    old.resolve("stale");
+    await old.promise;
+  });
+  expect(result.current).toEqual({ state: "loaded", value: "fresh" });
+});
+
 const icons = (...answers: string[]) => {
   const load = vi.fn<() => Promise<{ icon: string }>>();
   for (const icon of answers) {

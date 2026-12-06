@@ -10,6 +10,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 - Chat shows plain words for chart color reads and app draft undo (#106). Upgrade step: none.
 
+- Data health keeps slow reads running across poll ticks so their results can reach the page (#101).
+  Upgrade step: none.
+
 - Background draft checks on app pages no longer count as command usage (#104).
   Upgrade step: none.
 

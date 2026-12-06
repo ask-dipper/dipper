@@ -293,7 +293,8 @@ function healthCommands(run: Run) {
     /** How far each source's data is known to be complete, for the Data health page. */
     listFreshness: async (): Promise<Freshness> => run("freshness.list", {}, Freshness),
     /** The loads Dagster offers, each with its last and next run, for the Data health page. */
-    listLoads: async (): Promise<LoadList> => run("load.list", {}, LoadList),
+    listLoads: async (signal?: AbortSignal): Promise<LoadList> =>
+      run("load.list", {}, LoadList, signal),
     /** Switches one of a load's schedules on or off, and answers with the load as it now is. */
     switchSchedule: async (
       load: string,
@@ -317,8 +318,8 @@ function healthCommands(run: Run) {
       );
     },
     /** A load's days, which of them are loaded, and its newest history loads. */
-    loadHistory: async (load: string): Promise<LoadHistory> =>
-      run("load.history", { load }, LoadHistory),
+    loadHistory: async (load: string, signal?: AbortSignal): Promise<LoadHistory> =>
+      run("load.history", { load }, LoadHistory, signal),
     /** Extends which past days a load covers. */
     extendHistory: async (load: string, from: string): Promise<void> => {
       await run("load.history.extend", { load, from }, LoadHistory);
@@ -330,8 +331,8 @@ function healthCommands(run: Run) {
       (await run("load.history.cancel", { id }, HistoryCanceled)).historyLoad,
     trimHistory: trimHistoryCommands(run),
     /** Every run asked for since an instant, of any job, newest first, for the run timeline. */
-    runHistory: async (since: string): Promise<RunHistory> =>
-      run("run.history", { since }, RunHistory),
+    runHistory: async (since: string, signal?: AbortSignal): Promise<RunHistory> =>
+      run("run.history", { since }, RunHistory, signal),
     /** One run, with Dagster's reason when it failed and how long its job usually takes. */
     getRun: async (id: string): Promise<OneRun> => run("run.get", { run: id }, OneRun),
     /** Cancels a queued or running run, and answers with the run as it then stands. */
