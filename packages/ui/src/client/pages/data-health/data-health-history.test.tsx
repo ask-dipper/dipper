@@ -117,7 +117,9 @@ test("distinguishes a pending cutoff from removed history and offers a fresh pre
     },
   });
   const dialog = await open();
-  expect(dialog.getByText(/Loads are paused until the trim finishes/u)).toBeTruthy();
+  expect(dialog.getByText(/The trim before Jan 1, 2023 is not verified/u)).toBeTruthy();
+  expect(dialog.queryByText(/Loads are paused/u)).toBeNull();
+  expect(dialog.getByRole("button", { name: /^Load [0-9]/u })).toBeTruthy();
   expect(dialog.queryByText(/are outside this load’s retention cutoff/u)).toBeNull();
   expect(dialog.getByRole("button", { name: "Preview trim again" })).toBeTruthy();
 });
@@ -290,6 +292,24 @@ test("cancels the history load under way by its id, once asked twice", async () 
   fireEvent.click(dialog.getByRole("button", { name: "Cancel history load" }));
   expect(cancelHistory).toHaveBeenCalledWith("kvjtclec");
   expect(await dialog.findByText("Canceling. Days loaded so far stay loaded.")).toBeDefined();
+});
+
+test("lets a Developer cancel a history load while a trim is pending", async () => {
+  const sample = sampleHistory("running");
+  const { cancelHistory } = draw({
+    state: "running",
+    commands: {
+      loadHistory: async (load) => ({
+        ...(await sample.loadHistory(load)),
+        retainFrom: "2023-01-01",
+        trimPending: true,
+      }),
+    },
+  });
+  const dialog = await open();
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel this history load…" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel history load" }));
+  expect(cancelHistory).toHaveBeenCalledWith("kvjtclec");
 });
 
 test("shows someone who isn't a developer the days and progress, with no form or Cancel", async () => {

@@ -63,8 +63,8 @@ function RetentionNote({ history }: { history: LoadHistory | undefined }): React
   if (history?.trimPending === true) {
     return (
       <p role="status" className="text-[12.5px] text-fg-2">
-        The trim before {formatDay(from)} is not verified. Loads are paused until the trim finishes.
-        A Developer can preview the same cutoff again once the trim run ends.
+        The trim before {formatDay(from)} is not verified. A Developer can preview the same cutoff
+        again once the trim run ends.
       </p>
     );
   }
@@ -137,11 +137,7 @@ function historyExtension(
 export function HistoryDialog({ load, reading, changes, clock, close }: DialogProps): ReactNode {
   const { history, refresh } = reading;
   const shown = history.state === "loaded" ? history.value : undefined;
-  const { problem, acts, after } = useActs(
-    load.name,
-    refresh,
-    shown?.trimPending === true ? undefined : changes,
-  );
+  const { problem, acts, after } = useActs(load.name, refresh, changes);
   const days = shown?.days;
   return (
     <Dialog
