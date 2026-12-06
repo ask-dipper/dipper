@@ -5,6 +5,9 @@ import { NOTHING } from "../strict.ts";
 import Type from "typebox";
 import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "../repo/brand-context.ts";
 import { defineCommand } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { hasContactMask, maskContacts } from "../privacy/mask.ts";
+import { contactsMaskedFor } from "../surface.ts";
 import { changeRepoFile } from "../change-repo.ts";
 
 const Warnings = Type.Array(Type.String(), {
@@ -52,11 +55,24 @@ export const contextPublish = defineCommand({
   run: async ({ text }, context) => {
     const saved = text.endsWith("\n") ? text : `${text}\n`;
     return {
-      result: await changeRepoFile(context, CONTEXT_FILE, () => ({
-        text: saved,
-        message: "Change the brand context",
-        result: { text: saved, warnings: brandContextWarnings(saved) },
-      })),
+      result: await changeRepoFile(context, CONTEXT_FILE, (before) => {
+        if (
+          contactsMaskedFor(context) &&
+          before !== undefined &&
+          hasContactMask(saved) &&
+          maskContacts(before) !== before
+        ) {
+          throw new CommandError(
+            "conflict",
+            "The brand context contains contact details hidden from this chat. Edit the full text from the CLI so the saved details are preserved.",
+          );
+        }
+        return {
+          text: saved,
+          message: "Change the brand context",
+          result: { text: saved, warnings: brandContextWarnings(saved) },
+        };
+      }),
     };
   },
 });

@@ -9,7 +9,7 @@ import {
   type Surface,
 } from "./command.ts";
 import { asksFirst } from "./asks.ts";
-import { maskContacts } from "./privacy/mask.ts";
+import { maskContacts, seesContacts } from "./privacy/mask.ts";
 
 const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {
   cli: (name) => `There is no command named ${name}. Run dipper --help.`,
@@ -97,13 +97,17 @@ export function refusal(command: Command, surface: Surface, input: unknown): Fai
   return undefined;
 }
 
+/** Whether command results on this surface have contact details masked before reaching a model. */
+export const contactsMaskedFor = (context: Context): boolean =>
+  feedsModel(context.surface) && !seesContacts(context.person.groups);
+
 /**
  * The envelope as the person may see it. A result that goes to a model has its contact details
  * masked unless the person has the pii scope (concept/privacy-and-retention.md#what-reaches-a-model).
  * The external MCP and the in-app agent hand results to a model.
  */
 export function forPerson(envelope: Envelope, context: Context): Envelope {
-  if (!feedsModel(context.surface) || context.person.groups.includes("pii")) {
+  if (!contactsMaskedFor(context)) {
     return envelope;
   }
   return envelope.ok
