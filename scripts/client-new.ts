@@ -3,6 +3,7 @@
 // git repo with one first commit, and says what is left: the .env, the warehouse, and the stacks.
 // It never overwrites a folder that holds anything.
 import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { readVersion } from "./checks/changelog.ts";
@@ -16,6 +17,9 @@ const TOOLKIT = "2.1.1";
  * latest release (docs/release-policy.md).
  */
 const DIPPER = readVersion(await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8"));
+
+/** This machine's short host name, as `hostname -s` gives it: the one a new client runs on. */
+const HOST = hostname().split(".")[0] ?? "";
 
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
@@ -75,7 +79,7 @@ export function clientFrom(asked: Asked): NewClient | string {
   if (adminRole !== "viewer" && adminRole !== "editor" && adminRole !== "developer") {
     return "Give --admin-role viewer, editor, or developer.";
   }
-  return { ...basics, name, toolkit: TOOLKIT, dipper: DIPPER, warehouse, adminRole };
+  return { ...basics, name, toolkit: TOOLKIT, dipper: DIPPER, host: HOST, warehouse, adminRole };
 }
 
 /** A release tag in this checkout: what kind of object it is, and the VERSION at it, if any. */
