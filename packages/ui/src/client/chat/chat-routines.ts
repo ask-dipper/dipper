@@ -59,6 +59,7 @@ function deriveRoutineViews(
 }
 
 export class ChatRoutines {
+  private readonly options: RoutineOptions;
   private active = false;
   private routinesList: readonly RoutineView[] = NO_ROUTINES;
   private routineRequest = 0;
@@ -68,7 +69,9 @@ export class ChatRoutines {
   private unsubscribe: (() => void) | undefined;
   private readonly routineActions = this.buildRoutineActions();
 
-  constructor(private readonly options: RoutineOptions) {}
+  constructor(options: RoutineOptions) {
+    this.options = options;
+  }
 
   connect(): void {
     this.active = true;
