@@ -255,20 +255,23 @@ export interface WatchedChat {
 }
 
 /**
- * A chat the person has open: the agent on a fresh copy of Acme with somewhere to keep its data,
- * playing the script, with every event the chat sends collected. The script reads each command
- * set's rules before it first uses the set.
+ * A chat the person has open, playing the script and collecting its events. A test may provide
+ * a shared client repo when it expects no writes. The script reads each command set's rules
+ * before it first uses the set.
  */
 export async function watchedChat(
   cube: Pick<TestCube, "apiUrl">,
   email: string,
   responses: FauxResponseStep[],
-  options: Pick<
+  {
+    repoDir: sharedRepo,
+    ...options
+  }: Pick<
     TestAgentOptions,
     "follow" | "issues" | "judge" | "loads" | "onCommand" | "routines" | "sandbox"
-  > = {},
+  > & { readonly repoDir?: string } = {},
 ): Promise<WatchedChat> {
-  const repoDir = await testRepo();
+  const repoDir = sharedRepo ?? (await testRepo());
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-agent-data-"));
   const { agent } = await testAgent({
     repoDir,
