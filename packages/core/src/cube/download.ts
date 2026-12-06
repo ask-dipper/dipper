@@ -10,6 +10,7 @@ import {
   type Loaded,
   type Facts,
 } from "./client.ts";
+import { memberOf } from "./personal.ts";
 import { DOWNLOAD_TIME_LIMIT_MS, type CubeQuery } from "./schema.ts";
 
 /** A download fetches this many rows a request, Cube's highest limit. */
@@ -61,10 +62,9 @@ export function startDownload(
   };
   return async (cube, request) => {
     const signal = AbortSignal.any([timeUp, ...(request.signal ? [request.signal] : [])]);
-    const fixed = { ...request, query: withFixedOrder(request.query), signal };
     const end = request.query.limit ?? Number.POSITIVE_INFINITY;
     return timed(async () => {
-      const facts = await checkMembers(cube, fixed);
+      const { fixed, facts } = await checkedPaging(cube, { ...request, signal });
       const limit = Math.min(pageSize, end);
       const first = await load(cube, fixed, facts, { limit, offset: 0, total: true });
       const complete = first.rows.length < limit || first.rows.length >= end;
@@ -117,7 +117,7 @@ function duration(ms: number): string {
  * The query's own order, then every dimension and time bucket ascending, so each row has one
  * place and no row repeats or goes missing between pages.
  */
-export function withFixedOrder(query: CubeQuery): CubeQuery {
+function withFixedOrder(query: CubeQuery): CubeQuery {
   const order = query.order ?? [];
   const named = new Set(order.map(([member]) => member));
   const grouped = [
@@ -128,4 +128,20 @@ export function withFixedOrder(query: CubeQuery): CubeQuery {
   ].filter((member) => !named.has(member));
   const fixed = [...order, ...grouped.map((member): [string, "asc"] => [member, "asc"])];
   return fixed.length === 0 ? query : { ...query, order: fixed };
+}
+
+/** Checks the caller's query before adding the internal ordering that paging needs. */
+export async function checkedPaging(
+  cube: CubeConnection,
+  request: LoadRequest,
+): Promise<{ readonly fixed: LoadRequest; readonly facts: Facts }> {
+  const facts = await checkMembers(cube, request);
+  const query = withFixedOrder(request.query);
+  if (query.order?.some(([member]) => facts.personal.has(memberOf(member))) === true) {
+    throw new CommandError(
+      "restricted",
+      "Rows grouped by personal data can't be downloaded or paged for SQL without the pii scope.",
+    );
+  }
+  return { fixed: { ...request, query }, facts };
 }
