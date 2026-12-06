@@ -8,7 +8,8 @@ import Type from "typebox";
 import { DimensionDraft, DimensionDraftBody, KeptDimensionDraft } from "../dimensions/draft.ts";
 import { planDimension } from "../dimensions/plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
-import { draftCommands, draftShapes } from "./model-drafts.ts";
+import { draftShapes } from "../drafts/kind.ts";
+import { draftCommands } from "./model-drafts.ts";
 import { MEMBER_NAME } from "../model/names.ts";
 
 const DimensionName = Type.String({

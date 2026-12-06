@@ -8,7 +8,7 @@ import { planView, type ViewPlan } from "../cubes/view-plan.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { publishChecked } from "../model/publish.ts";
-import { modelKept, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { modelKept, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ view: ViewName }, { additionalProperties: false });

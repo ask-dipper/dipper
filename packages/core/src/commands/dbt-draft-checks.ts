@@ -12,7 +12,7 @@ import { withWaiting } from "../loads/waiting.ts";
 import { runRules, type RulesResult } from "./dbt-rules.ts";
 import { CheckedNow, type Started } from "../drafts/schemas.ts";
 import { checkedWaiting, commitForCheck, type Checking } from "./developer-drafts.ts";
-import type { DraftCheck } from "./model-drafts.ts";
+import type { DraftCheck } from "../drafts/kind.ts";
 
 /** Where a model draft's checks commit, and the scratch build dbt_check leaves, by its name. */
 export const DBT_CHECKING = {

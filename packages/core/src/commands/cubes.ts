@@ -21,7 +21,7 @@ import { CommandError } from "../errors.ts";
 import { ADDED_CALENDAR, CALENDAR } from "../cubes/calendar-file.ts";
 import { ADDED_COVERAGE, withCoverageCube } from "../cubes/coverage-file.ts";
 import { publishChecked } from "../model/publish.ts";
-import { modelKept, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { modelKept, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { MODEL_NAME } from "../model/names.ts";
 

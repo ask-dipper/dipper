@@ -15,7 +15,7 @@ import { withWaiting } from "../loads/waiting.ts";
 import { exitedWith, git, GIT_FATAL, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { deleteScratch, scratchCommit } from "../repo/scratch.ts";
-import { keptKind, type KeptKind } from "./model-drafts.ts";
+import { keptKind, type KeptKind } from "../drafts/kind.ts";
 
 /**
  * How a kind's drafts are checked: the branch a check commits to, the drop job that deletes the

@@ -10,7 +10,8 @@ import { SegmentDraft, SegmentDraftBody } from "../metrics/segment-draft.ts";
 import { previewSegment } from "../metrics/segment-preview.ts";
 import { SegmentPreviewResult } from "../metrics/segment-preview-result.ts";
 import { SEGMENT_DRAFTS } from "../metrics/stored.ts";
-import { draftCommands, draftShapes, SegmentName, type DraftStep } from "./model-drafts.ts";
+import { draftShapes, type DraftStep } from "../drafts/kind.ts";
+import { draftCommands, SegmentName } from "./model-drafts.ts";
 
 const SHAPES = draftShapes(
   { segment: SegmentName },
