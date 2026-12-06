@@ -1,12 +1,10 @@
 // The destructive cutoff is confirmed in Dipper and applied only by the named Pipelines job.
-import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
-import Type, { type Static } from "typebox";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
 import type { OneRun } from "../loads/run-reader.ts";
 import { CommandError } from "../errors.ts";
 import {
-  AFTER_TRIM,
   TRIM_APPLY,
   TRIM_CHECK_JOB,
   TRIM_CHECK_REPORT_STEP,
@@ -14,8 +12,10 @@ import {
   TRIM_REPORT_STEP,
   trimApplyKey,
 } from "../loads/drop-runner.ts";
-import { historiesOf, loadsOf } from "../loads/guard.ts";
+import { historiesOf } from "../loads/guard.ts";
 import { Day, historyGoing } from "../loads/history.ts";
+import { rebuildAfterTrim } from "../loads/history-trim-build.ts";
+import { actor, jobs, ready, reviewedRevisions, TrimReady } from "../loads/history-trim-report.ts";
 import { TrimPreview, TrimStatus } from "../loads/history-trim.ts";
 import {
   checkedRun,
@@ -25,7 +25,6 @@ import {
 } from "../loads/history-trim-configuration.ts";
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
-import { withRepoOperationLock } from "../repo/lock.ts";
 import type { Placement } from "../sources/placement.ts";
 import { historySetting } from "../loads/history-extend.ts";
 
@@ -33,29 +32,6 @@ const Inputs = { load: Type.String(), cutoff: Day };
 const RunInput = { run: Type.String({ description: "The history trim run's ID." }) };
 const Exclusive = "analytics/exclusive-resource";
 const REVIEW_MS = 15 * 60_000;
-const TrimReady = Type.Object({
-  source: Type.String(),
-  cutoff: Day,
-  mode: Type.String(),
-  reporting_time_zone: Type.String(),
-  receipt_run: Type.Optional(Type.String()),
-});
-
-function actor(context: Context) {
-  return { "dipper/started-by": context.person.email, "dipper/surface": context.surface.name };
-}
-
-function jobs(context: Context) {
-  const { startTrim, trimBuild, trimRevisions } = context.drops ?? {};
-  if (startTrim === undefined || trimBuild === undefined || trimRevisions === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Connect to a Pipelines stack that supports history trimming.",
-    );
-  }
-  return { startTrim, trimBuild, trimRevisions };
-}
-
 async function trimOf(context: Context, load: string) {
   const history = await historiesOf(context).read(load, context.signal);
   const setting = await historySetting(context, history);
@@ -132,18 +108,6 @@ export const loadHistoryTrimPreview = defineCommand({
   },
 });
 
-function ready(run: OneRun): Static<typeof TrimReady> {
-  const fields = report(run, TRIM_REPORT_STEP);
-  if (run.status !== "succeeded" || !Value.Check(TrimReady, fields)) {
-    const reason = run.reason ?? "Wait for the trim to finish and report its result.";
-    const code = reason.includes("The report's shop time zone does not match")
-      ? "invalid_input"
-      : "conflict";
-    throw new CommandError(code, reason);
-  }
-  return fields;
-}
-
 interface Confirm {
   readonly cutoff: string;
   readonly source: Placement;
@@ -167,14 +131,6 @@ function checkPreview(context: Context, confirm: Confirm, preview: OneRun) {
     );
   }
   return fields;
-}
-
-async function reviewedRevisions(context: Context, id: string) {
-  const reviewed = await jobs(context).trimRevisions(id, context.signal);
-  if (reviewed === undefined) {
-    throw new CommandError("conflict", "The review did not identify the checked client revision.");
-  }
-  return reviewed;
 }
 
 async function verified(context: Context, confirm: Confirm) {
@@ -319,40 +275,7 @@ export const loadHistoryTrimRebuild = defineCommand({
   starts: "run",
   role: "developer",
   mcp: false,
-  run: async ({ run: id, retry }, context) => {
-    const fields = ready(await checkedRun(context, id, TRIM_JOB));
-    const receipt = fields.receipt_run;
-    if (receipt === undefined) {
-      throw new CommandError("conflict", "This preview has no committed deletion to rebuild from.");
-    }
-    return withRepoOperationLock(
-      context.repoDir,
-      "history-rebuild",
-      async () => {
-        const existing = await jobs(context).trimBuild(receipt, context.signal);
-        if (existing !== undefined) {
-          if (existing.status !== "failed" && existing.status !== "canceled") {
-            return { result: { run: existing } };
-          }
-          if (retry !== true) {
-            throw new CommandError(
-              "conflict",
-              "The reporting build did not finish. Retry just the build.",
-            );
-          }
-        }
-        const reviewed = await reviewedRevisions(context, id);
-        const run = await loadsOf(context).start(
-          {
-            load: DBT_BUILD_JOB,
-            settings: { ref: reviewed.buildRevision ?? reviewed.revision },
-            tags: { ...actor(context), [AFTER_TRIM]: receipt },
-          },
-          context.signal,
-        );
-        return { result: { run } };
-      },
-      { signal: context.signal },
-    );
-  },
+  run: async ({ run, retry }, context) => ({
+    result: { run: await rebuildAfterTrim(context, run, retry === true) },
+  }),
 });

@@ -245,6 +245,7 @@ flowchart LR
 ```
 
 The run-reading port and queued-run schemas live alongside the load port under `loads/`.
+History trim commands share the report validation and receipt-linked rebuild workflow there.
 The Dagster adapter maps upstream responses into those shapes. Load commands and draft checks
 can read run status using either the real adapter or a fake.
 
