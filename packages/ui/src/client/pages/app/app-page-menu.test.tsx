@@ -150,6 +150,36 @@ describe("the heading", () => {
     expect(getApp).toHaveBeenCalledTimes(1);
   });
 
+  it("saves and removes the live description without reloading the app", async () => {
+    const getApp = vi.fn(async () => Promise.resolve(SALES));
+    const description = "Orders and net revenue by week.";
+    const setAppDescription = vi.fn(async (_id: string, text: string | null) =>
+      Promise.resolve(
+        appSummary("sales", SALES.title, {
+          can: SALES.can,
+          ...(text === null ? {} : { description: text }),
+        }),
+      ),
+    );
+    show(pageApi({ getApp, setAppDescription }));
+    for (const text of [description, ""]) {
+      await openMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Edit description…" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText("Description"), { target: { value: text } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      expect(screen.queryByText(description)?.textContent).toBe(text || undefined);
+    }
+    expect(setAppDescription.mock.calls).toEqual([
+      ["sales", description],
+      ["sales", null],
+    ]);
+    expect(getApp).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the agent's rename of the open app, without opening it again", async () => {
     const getApp = vi.fn(async () => Promise.resolve(SALES));
     const renamed = appSummary("sales", "Sales by week", { can: SALES.can });
