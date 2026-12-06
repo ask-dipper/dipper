@@ -14,7 +14,7 @@ import {
   trimApplyKey,
 } from "../loads/drop-runner.ts";
 import { historiesOf, loadsOf } from "../loads/guard.ts";
-import { Day, type LoadHistory } from "../loads/history.ts";
+import { Day, historyGoing, type LoadHistory } from "../loads/history.ts";
 import { TrimPreview, TrimStatus } from "../loads/history-trim.ts";
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
@@ -77,7 +77,7 @@ async function trimOf(context: Context, load: string) {
   if (support.resource === undefined || setting === undefined) {
     throw new CommandError("invalid_input", support.reason ?? "This load has no source settings.");
   }
-  if (history.historyLoads.some(({ status }) => status === "running" || status === "canceling")) {
+  if (history.historyLoads.some(historyGoing)) {
     throw new CommandError(
       "conflict",
       "Wait for this source's history load to finish or stop it first.",

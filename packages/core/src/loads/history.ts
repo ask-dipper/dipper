@@ -116,6 +116,13 @@ export const HistoryStarted = Type.Object({
 export const HistoryCanceled = Type.Object({ historyLoad: HistoryLoad });
 
 export type HistoryLoad = Static<typeof HistoryLoad>;
+
+/** A history load that hasn't ended. */
+type GoingHistoryLoad = HistoryLoad & { readonly status: "running" | "canceling" };
+
+/** Whether a history load hasn't ended: it is running or canceling. */
+export const historyGoing = (load: HistoryLoad | undefined): load is GoingHistoryLoad =>
+  load?.status === "running" || load?.status === "canceling";
 export type LoadHistory = Static<typeof LoadHistory>;
 export type HistoryStarted = Static<typeof HistoryStarted>;
 

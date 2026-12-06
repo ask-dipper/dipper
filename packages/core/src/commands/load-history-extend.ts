@@ -4,7 +4,7 @@ import { Value } from "typebox/value";
 import { isScalar, parseDocument } from "yaml";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { Day, LoadHistory } from "../loads/history.ts";
+import { Day, historyGoing, LoadHistory } from "../loads/history.ts";
 import type { LoadRunner } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
@@ -34,9 +34,6 @@ function mustRetain(from: string, floor: string | undefined): void {
     throw new CommandError("invalid_input", `Choose a day on or after the cutoff, ${floor}.`);
   }
 }
-
-const busy = (history: LoadHistory): boolean =>
-  history.historyLoads.some(({ status }) => status === "running" || status === "canceling");
 
 /** Use only the day-based settings that agree with the current range in Dagster. */
 export async function historySetting(
@@ -177,7 +174,7 @@ export const loadHistoryExtend = defineCommand({
     }
     mustBeEarlier(from, setting.first);
     mustRetain(from, setting.retainFrom);
-    if (busy(history)) {
+    if (history.historyLoads.some(historyGoing)) {
       throw new CommandError(
         "conflict",
         "Wait for this load’s backfill to finish before extending history.",
