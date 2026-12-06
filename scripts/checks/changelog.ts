@@ -36,7 +36,17 @@ export function sections(changelog: string): { heading: string; body: string }[]
 }
 
 /** Why the changelog isn't ready to release this version: its newest section, under an empty Unreleased. */
+const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
+
+/** The version a VERSION file names: its text without line ends, as `pnpm client:restart` reads it. */
+export function readVersion(text: string): string {
+  return text.replace(/\n+$/u, "");
+}
+
 export function versionProblems(version: string, changelog: string): string[] {
+  if (!SEMVER.test(version)) {
+    return [`VERSION is ${version}, not MAJOR.MINOR.PATCH.`];
+  }
   const all = sections(changelog);
   const [unreleased, newest] = all;
   if (unreleased?.heading !== "Unreleased") {
@@ -125,16 +135,49 @@ interface Shaped {
   readonly input: unknown;
   readonly output: unknown;
   readonly toolInput?: unknown;
+  readonly mcp?: unknown;
+  readonly agent?: unknown;
+  readonly chatOnly?: unknown;
+  readonly webSession?: unknown;
+  readonly support?: unknown;
+  readonly admin?: unknown;
+  readonly orSupport?: unknown;
+  readonly orAdmin?: unknown;
+  readonly starts?: unknown;
 }
 
-/** A 16-character fingerprint of each command's shape, by name in order. */
+/** What makes up a command's shape: its schemas, and where and by whom it runs. */
+function shapeOf(command: Shaped): unknown {
+  const kept = Object.entries(command).filter(([key]) => SHAPED_KEYS.has(key));
+  return shape(Object.fromEntries(kept));
+}
+
+const SHAPED_KEYS = new Set([
+  "role",
+  "effects",
+  "input",
+  "output",
+  "toolInput",
+  "mcp",
+  "agent",
+  "chatOnly",
+  "webSession",
+  "support",
+  "admin",
+  "orSupport",
+  "orAdmin",
+  "starts",
+]);
+
+/**
+ * An 8-character fingerprint of each command's shape, by name in order. Longer ones beside a name
+ * such as token.create look like a key to the secret scan.
+ */
 export function commandShapes(commands: readonly Shaped[]): Record<string, string> {
-  const fingerprints = commands.map(
-    ({ name, role, effects, input, output, toolInput }): [string, string] => {
-      const text = JSON.stringify(shape({ role, effects, input, output, toolInput }));
-      return [name, createHash("sha256").update(text).digest("hex").slice(0, 16)];
-    },
-  );
+  const fingerprints = commands.map((command): [string, string] => {
+    const text = JSON.stringify(shapeOf(command));
+    return [command.name, createHash("sha256").update(text).digest("hex").slice(0, 8)];
+  });
   return Object.fromEntries(fingerprints.toSorted(([a], [b]) => (a < b ? -1 : 1)));
 }
 
@@ -183,10 +226,10 @@ function releaseState(): { version: string; changelog: string } {
   const base = baseCommit();
   const commit = base === undefined ? undefined : releaseCommit(run, base);
   if (commit === undefined) {
-    return { version: read("VERSION").trim(), changelog: read("CHANGELOG.md") };
+    return { version: readVersion(read("VERSION")), changelog: read("CHANGELOG.md") };
   }
   return {
-    version: run(["show", `${commit}:VERSION`]).trim(),
+    version: readVersion(run(["show", `${commit}:VERSION`])),
     changelog: run(["show", `${commit}:CHANGELOG.md`]),
   };
 }

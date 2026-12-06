@@ -4,7 +4,7 @@
 // only: pushing the tag is the person's step.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sections, versionProblems } from "./checks/changelog.ts";
+import { readVersion, sections, versionProblems } from "./checks/changelog.ts";
 import { git as gitAtRoot, ROOT } from "./checks/files.ts";
 
 /** What a release needs to know about the checkout. */
@@ -21,8 +21,6 @@ export interface Checkout {
   /** The tag v<VERSION> exists already. */
   readonly tagged: boolean;
 }
-
-const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
 
 function checkoutProblems({ version, clean, merge, bumped, tagged }: Checkout): string[] {
   const problems: string[] = [];
@@ -47,17 +45,13 @@ function checkoutProblems({ version, clean, merge, bumped, tagged }: Checkout): 
 
 /** Why the checkout can't be tagged as a release, or nothing when it can. */
 export function releaseProblems(checkout: Checkout): string[] {
-  if (!SEMVER.test(checkout.version)) {
-    return [`VERSION is ${checkout.version}, not MAJOR.MINOR.PATCH.`];
-  }
   return [...versionProblems(checkout.version, checkout.changelog), ...checkoutProblems(checkout)];
 }
 
 /** Tags the release in the repo at `dir`, and says how to push it. Throws when it can't. */
 export function tagRelease(dir: string): string {
   const git = (...args: string[]) => gitAtRoot(["-C", dir, ...args], { quiet: true }).trim();
-  // Only line ends are dropped, as pnpm client:restart reads the tag's VERSION.
-  const version = readFileSync(join(dir, "VERSION"), "utf8").replace(/\n+$/u, "");
+  const version = readVersion(readFileSync(join(dir, "VERSION"), "utf8"));
   const changelog = readFileSync(join(dir, "CHANGELOG.md"), "utf8");
   const tag = `v${version}`;
   const before = (() => {

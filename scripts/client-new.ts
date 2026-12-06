@@ -5,6 +5,7 @@
 import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { readVersion } from "./checks/changelog.ts";
 import { git } from "./checks/files.ts";
 import { filesFor, type NewClient } from "./client-new/files.ts";
 
@@ -14,7 +15,7 @@ const TOOLKIT = "2.1.1";
  * The Dipper release a new client pins until it upgrades: this checkout's VERSION, which names the
  * latest release (docs/release-policy.md).
  */
-const DIPPER = (await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8")).trim();
+const DIPPER = readVersion(await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8"));
 
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
@@ -116,8 +117,8 @@ function releaseTag(name: string): ReleaseTag | undefined {
   if (kind === undefined) {
     return undefined;
   }
-  // Only line ends are dropped, as pnpm client:restart reads it.
-  const version = gitOrUndefined(["show", `${name}:VERSION`])?.replace(/\n+$/u, "");
+  const show = gitOrUndefined(["show", `${name}:VERSION`]);
+  const version = show === undefined ? undefined : readVersion(show);
   return { kind, version };
 }
 

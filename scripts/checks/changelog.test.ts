@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   changelogRuleProblems,
   commandShapes,
+  readVersion,
   releaseCommit,
   SHAPES_FILE,
   shapesProblems,
@@ -34,6 +35,14 @@ const WITH_ENTRY = CHANGELOG.replace(
 describe("versionProblems", () => {
   it("passes a version that is the newest section, under an empty Unreleased", () => {
     expect(versionProblems("1.1.0", CHANGELOG)).toEqual([]);
+  });
+
+  it("refuses a VERSION with spaces, as pnpm release does, though its section matches", () => {
+    const spaced = CHANGELOG.replace("## 1.1.0", "## 1.1.0 ");
+    expect(versionProblems(readVersion("1.1.0 \n"), spaced)).toEqual([
+      "VERSION is 1.1.0 , not MAJOR.MINOR.PATCH.",
+    ]);
+    expect(readVersion("1.1.0\n\n")).toBe("1.1.0");
   });
 
   it.each([
@@ -115,7 +124,7 @@ describe("commandShapes", () => {
   it("keeps one short fingerprint per command, by name", () => {
     const shapes = commandShapes([command({}), { ...command({}), name: "cube.list" }]);
     expect(Object.keys(shapes)).toEqual(["cube.list", "query.run"]);
-    expect(shapes["query.run"]).toMatch(/^[0-9a-f]{16}$/u);
+    expect(shapes["query.run"]).toMatch(/^[0-9a-f]{8}$/u);
   });
 
   it("changes with the input, but not with descriptions or key order", () => {
@@ -126,6 +135,21 @@ describe("commandShapes", () => {
     expect(Object.values(commandShapes([reordered]))).toEqual([base]);
     expect(Object.values(commandShapes([command({ minItems: 1 })]))).not.toEqual([base]);
     expect(Object.values(commandShapes([{ ...command({}), role: "editor" }]))).not.toEqual([base]);
+  });
+
+  it.each([
+    { mcp: false },
+    { agent: false },
+    { chatOnly: true },
+    { webSession: true },
+    { support: true },
+    { admin: true },
+    { orSupport: true },
+    { orAdmin: true },
+    { starts: "run" },
+  ])("changes when where or by whom the command runs changes: %o", (flag) => {
+    const [base] = Object.values(commandShapes([command({})]));
+    expect(Object.values(commandShapes([{ ...command({}), ...flag }]))).not.toEqual([base]);
   });
 
   it("keeps the names of properties called title or description", () => {
