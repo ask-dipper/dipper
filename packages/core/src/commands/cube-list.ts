@@ -10,7 +10,7 @@ import { personalMembers } from "../cube/personal.ts";
 import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { calculationsOf } from "../cubes/calculation.ts";
 import { joinsOf } from "../cubes/joins.ts";
-import { lookupsIn } from "../cubes/lookups.ts";
+import { lookupsIn } from "../model/lookups.ts";
 import {
   CubeList,
   DEFAULT_CUBE_ICON,

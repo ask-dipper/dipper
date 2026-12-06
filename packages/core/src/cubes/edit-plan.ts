@@ -34,7 +34,7 @@ import {
   type Side,
 } from "./edit-diff.ts";
 import { hashOf, type CubeEditDraft } from "./edit-draft.ts";
-import { columnsOf } from "./reads.ts";
+import { columnsOf } from "../model/reads.ts";
 
 /** The cube's keys that say what it reads and joins. */
 const READS = ["sql", "sql_table", "extends", "data_source", "joins"];

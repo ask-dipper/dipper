@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { tablesOf } from "../cubes/reads.ts";
+import { tablesOf } from "../model/reads.ts";
 import { readRelations } from "../marts/dbt.ts";
 import { readModel } from "../model/model.ts";
 import { MODEL_NAME } from "../model/names.ts";

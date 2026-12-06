@@ -3,7 +3,7 @@
 // preview names the models and cubes, and a remove is refused while anything does.
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { cubesOn } from "../cubes/reads.ts";
+import { cubesOn } from "../model/reads.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { withoutComments } from "../marts/feeds.ts";
 import { readModel } from "../model/model.ts";

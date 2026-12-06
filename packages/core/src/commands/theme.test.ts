@@ -61,7 +61,7 @@ describe("theme.get", () => {
 describe("theme.series.set", () => {
   const dimension = "sales.sales_channel";
   const email = { dimension, value: "Email", slot: 3 };
-  const paint =  async (
+  const paint = async (
     where: typeof context,
     input: { dimension: string; value: string; slot: number | null },
   ) => runCommand("theme.series.set", input, where);

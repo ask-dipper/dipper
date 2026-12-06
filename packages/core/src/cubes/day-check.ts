@@ -7,7 +7,7 @@ import type { FileReport } from "../repo/files.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
 import { readModel, type Located } from "../model/model.ts";
 import { isDateOnly, timeSqlOf, type DayZone } from "./day-sql.ts";
-import { columnsOf } from "./reads.ts";
+import { columnsOf } from "../model/reads.ts";
 
 /** True when the zone's clocks are behind UTC for part of the year, where midnight UTC is the day before. */
 export function behindUtc(timezone: string): boolean {

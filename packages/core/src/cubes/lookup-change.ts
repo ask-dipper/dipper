@@ -7,9 +7,15 @@ import { readRelations, readSchemas } from "../marts/dbt.ts";
 import type { Located } from "../model/model.ts";
 import { readersOf } from "../model/visibility.ts";
 import { planLookups, type LookupCount } from "./lookup-plan.ts";
-import { lookupsIn, nameOfPicked, readsFor, type LookupAsk, type StoredLookup } from "./lookups.ts";
+import {
+  lookupsIn,
+  nameOfPicked,
+  readsFor,
+  type LookupAsk,
+  type StoredLookup,
+} from "../model/lookups.ts";
 import { findMart } from "./members.ts";
-import { columnsOf, martNameOf, tablesOf } from "./reads.ts";
+import { columnsOf, martNameOf, tablesOf } from "../model/reads.ts";
 
 /** The cube's own keys and meta keys once its lookups change, and what Cube must count first. */
 export interface LookupChange {

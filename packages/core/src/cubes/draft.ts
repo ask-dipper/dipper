@@ -5,7 +5,7 @@ import { MetricDraft } from "../metrics/draft.ts";
 import { ICON_NAME } from "@dipper/contracts";
 import { MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 import { SEGMENT_FIELDS } from "../metrics/draft-fields.ts";
-import { lookupsInput } from "./lookups.ts";
+import { lookupsInput } from "../model/lookups.ts";
 
 /** A cube's, member's, or mart's name. */
 /** A column's name as SQL takes it with no quotes, so it is safe inside Cube's SQL. */

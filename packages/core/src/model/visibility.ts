@@ -65,13 +65,20 @@ export function personalIn(cube: ModelCube, columns: readonly string[]): string[
   return columns.filter((column) => readersOf(cube, column).some((name) => flagged.has(name)));
 }
 
-/** Throws when a column holds customer details, which a metric built in Dipper may not read. */
-function refusePersonal(cube: ModelCube, columns: readonly string[]): void {
-  const personal = personalIn(cube, columns);
+/** Throws when a column holds customer details, which Dipper metrics and segments may not read. */
+function refusePersonal({ home, sources, peers = [], personalMartColumns }: Asked): void {
+  const { columns } = sources;
+  const here = new Set(personalIn(home, columns));
+  const personal = columns.filter(
+    (column) =>
+      here.has(column) ||
+      personalMartColumns?.has(column.toLowerCase()) === true ||
+      peersFlag(peers, column),
+  );
   if (personal.length > 0) {
     throw new CommandError(
       "forbidden",
-      `${personal.join(", ")} holds customer details (pii: true in the model), which a metric made in Dipper can't read. Use a hashed key or a count instead.`,
+      `${personal.join(", ")} holds customer details (pii: true), which Dipper metrics and segments can't read. Use a hashed key or a count instead.`,
     );
   }
 }
@@ -108,7 +115,7 @@ function refuseUnread(
   if (personal.length > 0 && !flags) {
     throw new CommandError(
       "forbidden",
-      `${personal.join(", ")} holds customer details (pii: true in the model), which a metric made in Dipper can't read. Use a hashed key or a count instead.`,
+      `${personal.join(", ")} holds customer details (pii: true), which Dipper metrics and segments can't read. Use a hashed key or a count instead.`,
     );
   }
 }
@@ -138,11 +145,12 @@ export interface Asked {
   readonly everyGroup: readonly string[];
   /** The groups the person narrowed it to, when they did. */
   readonly narrowed?: readonly string[] | undefined;
-  /**
-   * Set for a dimension, with the other cubes on its mart: a column one of them hides from a
-   * group stays hidden here, and customer details are flagged on the dimension, not refused.
-   */
-  readonly dimension?: { readonly others: readonly Peer[] };
+  /** A peer cube's restricted columns keep their audience in this cube. */
+  readonly peers?: readonly Peer[];
+  /** Columns dbt flags as personal data, by lowercase name. */
+  readonly personalMartColumns?: ReadonlySet<string>;
+  /** A dimension can be flagged as personal data by its planner. */
+  readonly dimension?: true;
 }
 
 /**
@@ -201,16 +209,16 @@ export function keptAudience(cube: ModelCube, name: string, asked: Asked): strin
 }
 
 /** The cube's groups that see everything the member is built from. */
-function ableGroups({ home, model, sources, everyGroup, dimension }: Asked): string[] {
-  if (dimension === undefined) {
-    refusePersonal(home, sources.columns);
+function ableGroups(asked: Asked): string[] {
+  const { home, model, sources, everyGroup, peers = [], dimension } = asked;
+  if (dimension !== true) {
+    refusePersonal(asked);
   }
   const cubes = new Map(model.map(({ cube }) => [cube.name, cube]));
   refuseUnread(home, sources.members, cubes, dimension !== undefined);
-  const others = dimension?.others ?? [];
   const canSee = (group: string): boolean =>
     sources.columns.every(
-      (column) => seesColumn(home, group, column) && peersShow(others, group, column),
+      (column) => seesColumn(home, group, column) && peersShow(peers, group, column),
     ) &&
     sources.members.every((member) => {
       const [cubeName = "", name = ""] = member.split(".");

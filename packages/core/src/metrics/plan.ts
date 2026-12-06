@@ -9,12 +9,13 @@ import { CommandError } from "../errors.ts";
 import { measureOf, nameOf, type MetricDraft } from "./draft.ts";
 import { readExpression, type Expression } from "./expression.ts";
 import { changeable, madeInDipper, usesNote, type Existing, type Named } from "./change.ts";
-import { mustKnowGroups, planMember } from "./member-plan.ts";
+import { mustKnowGroups, planMember } from "../model/member-plan.ts";
 import { findCube, readModel, type Located, type ModelCube } from "../model/model.ts";
 import { retireNotes, termsReplacedBy } from "./retire.ts";
 import { wordingWarnings } from "./wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
 import { printMeasure, type Measure, type MemberList } from "../model/write.ts";
+import { peersAround, personalMartColumns } from "../model/reads.ts";
 import { isModelName } from "../model/names.ts";
 import type { Warehouse } from "../cube/client.ts";
 
@@ -115,6 +116,10 @@ async function place(context: Context, placing: Placing): Promise<Plan> {
   const everyGroup = listGroups(await readAccessFile(context.repoDir));
   mustKnowGroups(everyGroup, draft.groups);
   const members = membersRead(model, home, reads.refs);
+  const martPersonal =
+    reads.columns.length > 0
+      ? await personalMartColumns(context.repoDir, home.cube)
+      : new Set<string>();
   const planned = planMember({
     home,
     target: named,
@@ -124,6 +129,8 @@ async function place(context: Context, placing: Placing): Promise<Plan> {
     sources: { columns: reads.columns, members },
     everyGroup,
     narrowed: draft.groups,
+    peers: peersAround(model, home.cube),
+    personalMartColumns: martPersonal,
   });
   const name = `${draft.cube}.${short}`;
   const retires = await termsReplacedBy(context, draft);

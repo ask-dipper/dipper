@@ -1,5 +1,5 @@
 import Type, { type Static } from "typebox";
-import { StoredLookups } from "./lookups.ts";
+import { StoredLookups } from "../model/lookups.ts";
 
 /** What a cube says of itself once changed. */
 export const CubeDetails = Type.Object({

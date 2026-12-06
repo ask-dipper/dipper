@@ -9,7 +9,7 @@ import type { Mart } from "../marts/dbt.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
 import { checkColumns } from "./join.ts";
 import { keySql, testsKey } from "./key-sql.ts";
-import { aliasOf, type LookupAsk, type StoredLookup } from "./lookups.ts";
+import { aliasOf, type LookupAsk, type StoredLookup } from "../model/lookups.ts";
 import { columnOf, findMart } from "./members.ts";
 import { tableOf, type KnownTables } from "./table.ts";
 
