@@ -8,6 +8,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- History trim previews require write access because they start two Pipelines runs. Chat and
+  `--wait` now follow both (#14). Upgrade step: use a signed-in session or the local CLI to
+  start a preview.
+
 - People without the `pii` scope can no longer give a `dateRange` or `compareDateRange` on a
   time dimension flagged as personal data; the query is refused, as a filter on it is. Grouping by
   it still shows `[hidden]` (#7). Upgrade step: none.

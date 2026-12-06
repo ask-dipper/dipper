@@ -46,9 +46,14 @@ describe("the registry's command lines", () => {
 });
 
 /** Where a command's result names a run in Dagster it started (followed.ts). */
-const RUN_KEYS = ["run", "drop", "historyLoad"];
-/** Commands whose result is a run they stopped, not one they started. */
-const STOPS = new Set(["run.cancel", "load.history.cancel"]);
+const RUN_KEYS = ["run", "drop", "historyLoad", "projectCheck"];
+/** Commands that return details about a preexisting run. */
+const EXISTING_RUN = new Set([
+  "run.cancel",
+  "run.logs",
+  "load.history.cancel",
+  "load.history.trim.status",
+]);
 
 const propertiesOf = (schema: unknown): string[] => {
   if (typeof schema !== "object" || schema === null || !("properties" in schema)) {
@@ -62,8 +67,7 @@ describe("the registry's commands that start a run", () => {
   it("are marked starts run, so the chat follows the run and --wait waits on it", () => {
     const unmarked = commands.filter(
       (command) =>
-        command.effects === "write" &&
-        !STOPS.has(command.name) &&
+        !EXISTING_RUN.has(command.name) &&
         propertiesOf(command.output).some((key) => RUN_KEYS.includes(key)) &&
         command.starts !== "run",
     );

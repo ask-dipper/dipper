@@ -1,6 +1,6 @@
 // Runs a command started, read until they end (concept/data-stack.md#runs, "Followed runs"). A
 // command marked `starts: "run"` answers with the run it started: a run in Dagster under `run` or
-// `drop`, or a history load under `historyLoad`, which counts as one run that ends when all its days
+// `drop` or `projectCheck`, or a history load under `historyLoad`, which ends when all its days
 // end. The chat follows them for its conversation, and the CLI waits on them with --wait.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -35,10 +35,12 @@ export function startedRuns(input: unknown, result: unknown): Followed[] {
   if (!isFields(result)) {
     return [];
   }
-  const runs = [result["run"], result["drop"]].flatMap((value): Followed[] => {
-    const id = idOf(value);
-    return id === undefined ? [] : [{ kind: "run", id }];
-  });
+  const runs = [result["run"], result["drop"], result["projectCheck"]].flatMap(
+    (value): Followed[] => {
+      const id = idOf(value);
+      return id === undefined ? [] : [{ kind: "run", id }];
+    },
+  );
   const history = idOf(result["historyLoad"]);
   const load = isFields(input) && typeof input["load"] === "string" ? input["load"] : undefined;
   return history === undefined || load === undefined
