@@ -71,6 +71,23 @@ async function mustBeUnread(
 }
 
 /**
+ * Refuses to set a library source's key over the key of a pipe client.yaml lists whose file is the
+ * same, such as bigquery_vendor's for bigquery's connection vendor, so the pipe keeps its own.
+ */
+async function mustNotBeListedPipes(context: Context, placement: Placement): Promise<void> {
+  const pipe = pipeReading(placement.file);
+  if (pipe === placement.preset.source) {
+    return;
+  }
+  if (hasSource(await readClientYaml(context), ["pipes", pipe])) {
+    throw new CommandError(
+      "conflict",
+      `${placement.file} is the key of the pipe ${pipe}, which client.yaml lists. source.pipe.remove unpublishes it first.`,
+    );
+  }
+}
+
+/**
  * Has Dagster load the code location again when client.yaml turns on a source that reads the
  * file, until its load shows. Says whether it did; the key stays set either way.
  */
@@ -112,6 +129,7 @@ export const sourceKeySet = defineCommand({
       throw new CommandError("forbidden", "A key is entered in its form, never in the chat.");
     }
     const { placement, sharing } = await keyed(context, source, connection, "set");
+    await mustNotBeListedPipes(context, placement);
     const writer = { email: context.person.email, at: context.now() };
     const key = await writeKey(sourcesOf(context).settingsDir, placement, values, writer);
     const reloaded = await reloadFor(context, sharing);
