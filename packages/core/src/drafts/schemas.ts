@@ -11,7 +11,7 @@ import Type, {
   type TSchema,
   type TString,
 } from "typebox";
-import { LoadRun } from "../loads/runner.ts";
+import { LoadRun } from "../loads/run.ts";
 
 /** A stored draft: its definition and who last changed it. */
 export function draftBody<D extends TSchema>(

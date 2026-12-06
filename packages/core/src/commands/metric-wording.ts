@@ -11,7 +11,7 @@ import { MetricWording } from "../metrics/result.ts";
 import { rewordingWarnings } from "../metrics/wording-check.ts";
 import { setWording, type MeasureRef, type Wording } from "../model/wording-edit.ts";
 import { changeRepoFile } from "../change-repo.ts";
-import { ICON_NAME } from "../model/names.ts";
+import { ICON_NAME } from "@dipper/contracts";
 
 const Description = Type.String({
   minLength: 1,

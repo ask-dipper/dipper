@@ -188,3 +188,5 @@ export { CommandError, invalidInput } from "./errors.ts";
 export type { ErrorCode } from "./errors.ts";
 export { listed } from "./listed.ts";
 export { NOTHING, SAME_AS, strict } from "./strict.ts";
+
+export { ICON_NAME, isIconName } from "./icon-name.ts";

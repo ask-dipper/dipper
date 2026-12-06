@@ -4,7 +4,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Meta } from "./client.ts";
 import { Better } from "./schema.ts";
-import { isIconName } from "../model/names.ts";
+import { isIconName } from "@dipper/contracts";
 
 /** A measure or dimension in Cube's /meta. */
 export type MetaMember = Meta["cubes"][number]["dimensions"][number];

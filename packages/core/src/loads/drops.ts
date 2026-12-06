@@ -3,7 +3,7 @@
 import type { Context } from "../command.ts";
 import type { Drop } from "./drop-runner.ts";
 import { CommandError } from "../errors.ts";
-import type { LoadRun } from "./runner.ts";
+import type { LoadRun } from "./run.ts";
 
 /** Starts the drop, tagged with who asked and from where. Throws when it can't. */
 export async function startDrop(context: Context, drop: Drop, name: string): Promise<LoadRun> {

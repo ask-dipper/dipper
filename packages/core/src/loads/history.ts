@@ -3,7 +3,7 @@
 // loads that load the rest. Whoever builds a command's context hands one to commands, as with
 // loads. A history load is a backfill of the load's job in Dagster (docs/dagster-conventions.md#history).
 import Type, { type Static } from "typebox";
-import { LoadRun } from "./runner.ts";
+import { LoadRun } from "./run.ts";
 
 /** A day of a load, as Dagster names it. */
 export const Day = Type.String({

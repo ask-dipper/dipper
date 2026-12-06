@@ -2,28 +2,14 @@
 // Whoever builds a command's context hands one to commands, as with the issue filer. The loads are
 // the Dagster jobs the stack marks as safe to start by hand (docs/dagster-conventions.md).
 import Type, { type Static } from "typebox";
-import { Waiting } from "./run-waiting.ts";
+import { LoadRun } from "./run.ts";
 
-/** How a run stands, in Dipper's words. */
-const LoadStatus = Type.Enum(["queued", "running", "succeeded", "failed", "canceled"], {
-  description: "How the run stands: queued, running, succeeded, failed, or canceled.",
-});
+export { LoadRun } from "./run.ts";
 
-/** One run of a load. */
-export const LoadRun = Type.Object({
-  id: Type.String({ description: "The run's id in Dagster." }),
-  status: LoadStatus,
-  startedAt: Type.Optional(
-    Type.String({ description: "When the run started, as an ISO instant." }),
-  ),
-  endedAt: Type.Optional(Type.String({ description: "When the run ended, as an ISO instant." })),
-  waiting: Type.Optional(Waiting),
-});
-
-/** A value a load's setting takes. */
 /** What load.start returns about the run it started. */
 export const LoadStarted = Type.Object({ run: LoadRun });
 
+/** A value a load's setting takes. */
 export const SettingValue = Type.Union([Type.String(), Type.Number(), Type.Boolean()]);
 
 /** One setting a run of a load may be given. */
@@ -200,7 +186,6 @@ export const SwitchedLoad = Type.Object({ load: Load });
 
 export type Load = Static<typeof Load>;
 export type LoadList = Static<typeof LoadList>;
-export type LoadRun = Static<typeof LoadRun>;
 export type LoadSchedule = Static<typeof LoadSchedule>;
 export type SettingValue = Static<typeof SettingValue>;
 
