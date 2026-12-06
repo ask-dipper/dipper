@@ -193,6 +193,48 @@ describe("the client repo's write lock", () => {
     );
   });
 
+  it.each([undefined, performance.timeOrigin - 1])(
+    "takes over a lock from an earlier process with this PID and start %s",
+    async (processStart) => {
+      const repoDir = await gitRepo();
+      const { path } = await lockFileFor(repoDir);
+      const { clock, options } = fakeClock();
+      await writeFile(
+        path,
+        JSON.stringify({
+          pid: process.pid,
+          host: hostname(),
+          at: clock.at,
+          processStart,
+          token: "old",
+        }),
+      );
+      await expect(
+        withWriteLock(repoDir, async () => Promise.resolve("mine"), options),
+      ).resolves.toBe("mine");
+      expect(clock.sleeps).toBe(0);
+    },
+  );
+
+  it("keeps a lock with the current process start, as a different worker may hold it", async () => {
+    const repoDir = await gitRepo();
+    const { path } = await lockFileFor(repoDir);
+    const { clock, options } = fakeClock();
+    await writeFile(
+      path,
+      JSON.stringify({
+        pid: process.pid,
+        host: hostname(),
+        at: clock.at,
+        processStart: performance.timeOrigin,
+        token: "worker",
+      }),
+    );
+    await expect(
+      withWriteLock(repoDir, async () => Promise.resolve("mine"), options),
+    ).rejects.toEqual(BUSY);
+  });
+
   it("keeps a live lock on this machine past five minutes, as a slow change still holds it", async () => {
     const repoDir = await gitRepo();
     const { path } = await lockFileFor(repoDir);

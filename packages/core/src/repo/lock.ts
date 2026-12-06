@@ -47,11 +47,15 @@ export interface LockOptions {
 
 type Timing = Required<Omit<LockOptions, "signal">>;
 
+/** This OS process's time origin, shared across its Node workers. */
+const PROCESS_START = performance.timeOrigin;
+
 /** Who holds a lock file. The token tells this holder's lock from a later one. */
 const Holder = Type.Object({
   pid: Type.Integer(),
   host: Type.String(),
   at: Type.Number(),
+  processStart: Type.Optional(Type.Number()),
   token: Type.String(),
 });
 
@@ -232,6 +236,7 @@ function holderNow(timing: Timing): string {
     pid: process.pid,
     host: hostname(),
     at: timing.now(),
+    processStart: PROCESS_START,
     token: randomUUID(),
   });
 }
@@ -297,12 +302,22 @@ async function isStale(
   if (holder?.host !== hostname()) {
     return age > limits.other;
   }
+  // A restarted Dipper can get the same hostname and PID. New locks from this process,
+  // including its other Node workers, carry this time origin. Old lock files lack it.
+  if (holder.pid === process.pid && holder.processStart !== PROCESS_START) {
+    return true;
+  }
   return !timing.alive(holder.pid) || age > limits.live;
 }
 
-function parseHolder(
-  text: string,
-): { readonly pid: number; readonly host: string; readonly at: number } | undefined {
+function parseHolder(text: string):
+  | {
+      readonly pid: number;
+      readonly host: string;
+      readonly at: number;
+      readonly processStart?: number;
+    }
+  | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
     return Value.Check(Holder, parsed) ? parsed : undefined;
