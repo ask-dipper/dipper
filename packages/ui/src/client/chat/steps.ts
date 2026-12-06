@@ -47,6 +47,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "home.set": ["Changed your Home", "Changing your Home"],
   "app.draft.get": ["Read an app's draft", "Reading an app's draft"],
   "app.history": ["Read an app's history", "Reading an app's history"],
+  "app.copy": ["Copied an app into a draft", "Copying an app"],
   "app.create": ["Started a new app", "Starting a new app"],
   "app.edit": DRAFT,
   "app.publish": ["Published an app", "Publishing an app"],
