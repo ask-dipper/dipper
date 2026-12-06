@@ -95,7 +95,7 @@ export {
   Title,
   matchesColumn,
 } from "./apps/kinds/parts.ts";
-export type { Bound, Grouped, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
+export type { Bound, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
 export { STANDS_IN_FOR, placeholder } from "./apps/kinds/placeholder.ts";
 export {
   MOST_REFERENCE_LINES,
@@ -156,7 +156,6 @@ export {
   Callout,
   CubeDataset,
   DatasetFilter,
-  type DatasetMemberFilter,
   Dataset,
   DerivedDataset,
   DraftInfo,
