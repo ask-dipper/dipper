@@ -19,6 +19,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
   `draft.publish` refuse the name, and `source.key.remove` and `source.key.set` leave that
   connection's key alone. A library key is never set or removed over the key of a pipe
   `client.yaml` lists with the same file (#13). Upgrade step: none.
+- `hub.get` gives an editor only the hub's apps they can see, with a `hidden` count of the
+  others, and `hub.save` keeps those others where they were. While a hub holds apps the editor
+  can't see, its filters keep their names, types, and order. `hub.save` refuses to replace a hub
+  the editor can't see, or to leave them no tab to open (#11). Upgrade step: none.
 
 ## 0.0.1
 
