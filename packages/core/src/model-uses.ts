@@ -7,13 +7,13 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
-import { Alert } from "../alerts/schema.ts";
-import { rewriteAppDrafts } from "../apps/drafts/draft.ts";
-import { hashOf } from "../apps/drafts/replay.ts";
-import type { DraftBody } from "../apps/drafts/schema.ts";
-import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
-import { membersOf, type Located } from "./model.ts";
+import { Alert } from "./alerts/schema.ts";
+import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
+import { hashOf } from "./apps/drafts/replay.ts";
+import type { DraftBody } from "./apps/drafts/schema.ts";
+import type { Context } from "./command.ts";
+import { CommandError } from "./errors.ts";
+import { membersOf, type Located } from "./model/model.ts";
 import {
   allMembersOf,
   datasetNamesInYaml,
@@ -27,7 +27,7 @@ import {
   type CubeTarget,
   type MemberTarget,
   type SqlContext,
-} from "./refs.ts";
+} from "./model/refs.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [

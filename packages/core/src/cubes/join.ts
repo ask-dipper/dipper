@@ -16,7 +16,7 @@ import {
   type ModelCube,
 } from "../model/model.ts";
 import { runInCube, writeChecked } from "../model/publish.ts";
-import { refuseUsedJoin } from "../model/uses.ts";
+import { refuseUsedJoin } from "../model-uses.ts";
 import { addJoin, addMember, dropJoin } from "../model/write.ts";
 import { readTablesNamed } from "../sources/raw-read.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";

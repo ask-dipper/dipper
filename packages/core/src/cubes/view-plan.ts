@@ -5,7 +5,7 @@ import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { readModel, viewFile, type Located } from "../model/model.ts";
-import { usesOf, usesOfCube } from "../model/uses.ts";
+import { usesOf, usesOfCube } from "../model-uses.ts";
 import {
   managedViewIn,
   otherViewFile,

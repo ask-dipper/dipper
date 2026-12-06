@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import { viewDraftSummary } from "../cubes/summary.ts";
 import { contextFor } from "../context.ts";
-import { renameViewSources } from "../model/rename.ts";
+import { renameViewSources } from "../model-rename.ts";
 import { viewReports } from "../model/view-check.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
