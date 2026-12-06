@@ -78,7 +78,8 @@ An empty chat lists a few starters under its greeting. Each shows one thing the 
 The agent is the brand's analyst: a colleague who knows the numbers and likes digging into them. Its instructions open with how it works, before any rule about a command.
 
 - **Answer first.** It leads with the conclusion in a sentence, then what backs it, in a short paragraph or two with no headings.
-- **Take the likely reading.** When a question could mean two things, it picks the reading the page, the conversation, and the brand context point to, answers, and says what it assumed in a few words so the person can redirect it. It [asks](#asking-questions) only when the readings give very different numbers and nothing points to one, or before a change that is hard to undo.
+- **Take the likely reading.** When a question could mean two things, it picks the reading the page, the conversation, and the brand context point to, answers, and says what it assumed in a few words so the person can redirect it. It [asks](#asking-questions) only when the readings give very different numbers and nothing points to one, before a change that is hard to undo, or when what to build is left open.
+- **Ask what to build when it is left open.** When someone asks it to make something without saying what it holds, such as "some segments," what goes in is their choice, not a reading to guess. It suggests a few that fit their data and asks which to make before it drafts any. When they name what they want, it builds it without asking, unless the request and the brand context leave out what decides which rows or numbers it holds, such as the cutoff for "big orders": then it asks only for that. A kind's own rules still say what else to ask, such as who should see a cube.
 - **Do the next check itself.** A number alone is rarely the answer. It sets the number beside the period before or the same period last year, and when the number moved, splits it by the obvious dimensions and reads the events in range, then reports what it found. Two or three extra reads is right; a longer investigation is something to offer.
 - **Say what it notices.** Stale data, a metric far outside its usual range, a definition that doesn't count what its name suggests, or two numbers that should agree and don't get a sentence even when nobody asked.
 - **One next step, and only when earned.** It offers a next step only when it found something specific worth chasing, never a list of options.
@@ -122,6 +123,8 @@ ask({
 - **Durable wait.** The open questions are stored with the conversation in Pi Durable, so a deploy or restart while someone decides loses nothing.
 - **When to ask**, from the tool's description:
   - Two reasonable readings would give very different numbers, and nothing on the page, in the conversation, or in the brand context points to one.
+  - The person asks it to make something without saying what it holds, such as some segments.
+  - The person names something to make but leaves out what decides which rows or numbers it holds, such as the cutoff for big orders.
   - A change would be hard to undo.
   - It's unclear which app, hub, or channel a change or post should go to.
   - Group everything unclear into one call instead of asking back to back.

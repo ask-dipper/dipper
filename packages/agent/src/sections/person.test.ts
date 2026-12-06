@@ -66,4 +66,14 @@ describe("how the agent works", () => {
       "Otherwise take the likely reading and say what you assumed.",
     );
   });
+
+  it("asks what to build when the person leaves it open, and builds what they name", () => {
+    const rules = sharedRules();
+    expect(rules).toContain("Ask what to build when it is left open.");
+    expect(rules).toContain("When they name what they want, build it without asking, unless");
+    expect(rules).toContain("ask only for that.");
+    expect(rules).toContain("A kind's own rules still say what else to ask");
+    expect(ASK_DESCRIPTION).toContain("when the person asks you to make something");
+    expect(ASK_DESCRIPTION).toContain("such as the cutoff for big orders");
+  });
 });
