@@ -35,7 +35,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
 - A client's `dipper.env` can name its live web app's systemd `--user` service, as
   `DIPPER_WEB_SERVICE=<name>.service`. `pnpm client:restart` then runs that service from the pinned
   release, through a drop-in it writes, instead of a web app of its own on port 5173. Linux only.
-  Upgrade step: none, or add `DIPPER_WEB_SERVICE` to a client whose live web app is a service.
+  It refuses to replace an `override.conf` it didn't write. Upgrade step: none, or add
+  `DIPPER_WEB_SERVICE` to a client whose live web app is a service; once, move the settings of a
+  hand-written `override.conf` in that service's drop-in folder to another drop-in, or delete it
+  if it only ran Dipper.
 - A client's second web server refuses to start and names the one that runs, since two write the
   same chats and break each other's. Acme's worktrees still each run one. Upgrade step: none.
 - A client's Dipper stack starts again after its machine restarts, and the live web service that

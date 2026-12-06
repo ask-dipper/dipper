@@ -15,6 +15,9 @@ plain_unit_path() {
   [[ $1 == /* && $1 != *[%\$\"\\]* && $1 != *$'\n'* ]]
 }
 
+# The first line of the drop-in Dipper writes, by which it knows the file is its own.
+web_service_header="# Written by Dipper's pnpm client:restart: it runs the Dipper release the client's"
+
 # Refuses, before anything stops, a service this machine can't restart from the release.
 # check_web_service <service> <path the drop-in names>...
 check_web_service() {
@@ -44,6 +47,12 @@ check_web_service() {
     echo "Can't write $web_service_drop_in, which runs $service from the release." >&2
     exit 2
   fi
+  # An operator's own settings there would be lost, and a drop-in of Dipper's beside it would lose
+  # to it, since systemd applies drop-ins in name order.
+  if [[ -e $web_service_drop_in ]] && [[ $(head -n 1 "$web_service_drop_in") != "$web_service_header" ]]; then
+    echo "$web_service_drop_in isn't Dipper's, and client:restart replaces it on each restart. Move its settings to another drop-in in that folder, or delete it if Dipper wrote it, then run this again (docs/new-client.md)." >&2
+    exit 2
+  fi
 }
 
 # The address the process serves on: DIPPER_WEB_URL in its environment, from the unit's
@@ -69,7 +78,7 @@ answers() {
 #   <Pipelines contract> <Pipelines changelog> <data folder>
 restart_web_service() {
   local service=$1 client=$2 release=$3 text state pid
-  text="# Written by Dipper's pnpm client:restart: it runs the Dipper release the client's
+  text="$web_service_header
 # dipper.env pins. Each restart replaces this file.
 [Service]
 WorkingDirectory=$release

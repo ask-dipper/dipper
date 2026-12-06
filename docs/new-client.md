@@ -135,7 +135,11 @@ checkout's `.env`, the client's data folder, the release's sandbox image, the pi
 and `DIPPER_STACK_WAIT_SECONDS=120`. It reloads systemd when the file changed or an earlier reload didn't take, restarts the
 service, and waits until the service's own process listens on its `DIPPER_WEB_URL` and answers. Each restart replaces that file, so
 put other settings in the unit itself or another drop-in. It refuses before stopping anything on a
-machine without systemd, or when the service isn't a `systemctl --user` unit there. When the
+machine without systemd, when the service isn't a `systemctl --user` unit there, or when an
+`override.conf` is there that doesn't start with Dipper's `# Written by Dipper's pnpm
+client:restart` line. Move that file's settings to another drop-in in the same folder, or delete
+it if it only ran Dipper, then run `pnpm client:restart` again. A drop-in of Dipper's under another
+name wouldn't do: systemd applies drop-ins in name order, so `override.conf` would win. When the
 service doesn't come up, read `journalctl --user -u <service>`.
 
 After the machine restarts, Docker starts the client's Pipelines and Dipper stacks again: a

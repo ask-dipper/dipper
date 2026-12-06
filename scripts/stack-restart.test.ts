@@ -15,7 +15,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -318,6 +318,16 @@ describe("pnpm client:restart", () => {
       restart([client]);
       expect(await ranLog()).toContainEqual(`systemctl --user restart ${service}`);
       expect(await ranLog()).not.toContainEqual("systemctl --user daemon-reload");
+    });
+
+    it("refuses, before anything stops, to replace an override.conf Dipper didn't write", async () => {
+      await mkdir(dirname(dropIn()), { recursive: true });
+      await writeFile(dropIn(), "[Service]\nEnvironment=PATH=/opt/node/bin\n");
+      expect(failure([client])).toContain(
+        `${dropIn()} isn't Dipper's, and client:restart replaces it on each restart.`,
+      );
+      expect(await ranLog()).toEqual([]);
+      expect(await readFile(dropIn(), "utf8")).toBe("[Service]\nEnvironment=PATH=/opt/node/bin\n");
     });
 
     it("reloads systemd again when an earlier reload didn't take", async () => {
