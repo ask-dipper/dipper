@@ -711,6 +711,34 @@ describe("cube.get and cube.edit", () => {
     });
   });
 
+  it("warns when a view added on its own lists a metric with an existing title", async () => {
+    const { who } = await omar();
+    fake.members.get("everyone")?.push(
+      { name: "all_orders.count", kind: "measure", shortTitle: "Orders" },
+      {
+        name: "all_orders.cogs",
+        kind: "measure",
+        shortTitle: "Cost of goods",
+        meta: { unlisted: true },
+      },
+    );
+    const view = `views:
+  - name: all_orders
+    cubes:
+      - join_path: orders
+        includes: [count, cogs]
+`;
+    const warnings = ['all_orders.count has the title "Orders", which orders.count has too.', OUT];
+    await expect(edit(who, [[FINANCE, `${FINANCE}${view}`]])).resolves.toMatchObject({
+      ok: true,
+      result: { warnings },
+    });
+    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+      ok: true,
+      result: { warnings },
+    });
+  });
+
   const CHILD = "  - name: recent\n    extends: orders\n";
   const RECENT_HUB = { "hubs/new.yaml": "id: new\ntitle: New\nmetrics: [recent.cogs]\n" };
   it.each([
