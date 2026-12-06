@@ -70,26 +70,70 @@ export function shellQuote(word: string): string {
   return word.startsWith("~/") ? `"$HOME"/${quoted(word.slice(2))}` : quoted(word);
 }
 
+const PYTHON_QUERY = [
+  "import json, sqlite3, sys, urllib.parse",
+  'conn = sqlite3.connect("file:" + urllib.parse.quote(sys.argv[1]) + "?mode=ro", uri=True)',
+  "conn.row_factory = sqlite3.Row",
+  "print(json.dumps([dict(r) for r in conn.execute(sys.argv[2]).fetchall()]))",
+].join("\n");
+
+function sshCommand(host: string, argv: readonly string[]): string[] {
+  if (host === "" || host.startsWith("-")) {
+    throw new Error(`"${host}" is not an ssh host.`);
+  }
+  const command = argv.map((word, index) => (index === 0 ? word : shellQuote(word))).join(" ");
+  return ["-o", "BatchMode=yes", host, command];
+}
+
 /**
  * The ssh arguments that run the reader's query with sqlite3 on another machine. BatchMode keeps
  * ssh from waiting at a password prompt nobody can answer.
  */
 export function sshArgs(host: string, dataDir: string, id: string): string[] {
-  if (host === "" || host.startsWith("-")) {
-    throw new Error(`"${host}" is not an ssh host.`);
-  }
-  const command = ["sqlite3", "-readonly", "-json", databaseOf(dataDir), threadSql(id)]
-    .map((word, index) => (index === 0 ? word : shellQuote(word)))
-    .join(" ");
-  return ["-o", "BatchMode=yes", host, command];
+  return sshCommand(host, ["sqlite3", "-readonly", "-json", databaseOf(dataDir), threadSql(id)]);
 }
 
-/** The thread's rows from a data folder on another machine, read with its sqlite3 over ssh. */
-export async function readRemote(host: string, dataDir: string, id: string): Promise<Row[]> {
-  const { stdout } = await promisify(execFile)("ssh", sshArgs(host, dataDir, id), {
+/** The ssh arguments that run the same read-only query with python3's sqlite3 module. */
+export function pythonSshArgs(host: string, dataDir: string, id: string): string[] {
+  return sshCommand(host, ["python3", "-c", PYTHON_QUERY, databaseOf(dataDir), threadSql(id)]);
+}
+
+function isMissingSqlite3(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  const code = "code" in error ? error.code : undefined;
+  const stderr = "stderr" in error && typeof error.stderr === "string" ? error.stderr : "";
+  return code === 127 || /sqlite3.*not found|not found.*sqlite3/i.test(stderr);
+}
+
+async function runSsh(args: string[]): Promise<string> {
+  const { stdout } = await promisify(execFile)("ssh", args, {
     timeout: 60_000,
     maxBuffer: 512 * 1024 * 1024,
   });
+  return stdout;
+}
+
+/**
+ * The thread's rows from a data folder on another machine, read with its sqlite3 over ssh, falling
+ * back to python3's sqlite3 module when the sqlite3 CLI is not installed there.
+ */
+export async function readRemote(
+  host: string,
+  dataDir: string,
+  id: string,
+  run: (args: string[]) => Promise<string> = runSsh,
+): Promise<Row[]> {
+  let stdout: string;
+  try {
+    stdout = await run(sshArgs(host, dataDir, id));
+  } catch (error) {
+    if (!isMissingSqlite3(error)) {
+      throw error;
+    }
+    stdout = await run(pythonSshArgs(host, dataDir, id));
+  }
   // sqlite3 prints nothing at all for a query with no rows.
   return checkedRows(stdout.trim() === "" ? [] : JSON.parse(stdout));
 }
