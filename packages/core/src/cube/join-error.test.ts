@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CommandError } from "../errors.ts";
 import { cubesIn, type ModelCube } from "../model/model.ts";
 import { buildModelReach } from "../model/view-reach.ts";
@@ -183,9 +183,33 @@ describe("incompatibleSplitProblems", () => {
 describe("translatedJoinError", () => {
   it("passes non-join errors through unchanged", async () => {
     const original = new CommandError("upstream", "Cube failed (500): syntax error");
+    const readJoinReach = vi.fn( async () => Promise.resolve(REACH));
     await expect(
-      translatedJoinError(original, { query: { measures: ["scorecard.mer"] } }, META),
+      translatedJoinError(
+        original,
+        { query: { measures: ["scorecard.mer"] }, readJoinReach },
+        META,
+      ),
     ).resolves.toBe(original);
+    expect(readJoinReach).not.toHaveBeenCalled();
+  });
+
+  it("reads the join graph to explain which fact cannot reach a dimension", async () => {
+    const readJoinReach = vi.fn( async () => Promise.resolve(REACH));
+    const raw = new CommandError("upstream", "Can't find join path to join 'paid_ads', 'sales'");
+    const result = await translatedJoinError(
+      raw,
+      {
+        query: { measures: ["scorecard.net_revenue"], dimensions: ["scorecard.platform"] },
+        readJoinReach,
+      },
+      META,
+    );
+    expect(readJoinReach).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ code: "invalid_input", cause: raw });
+    expect(result instanceof Error ? result.message : "").toContain(
+      "scorecard.platform comes from paid_ads, which sales doesn't join",
+    );
   });
 
   it("provides a plain-words fallback when no client repo YAML is available", async () => {

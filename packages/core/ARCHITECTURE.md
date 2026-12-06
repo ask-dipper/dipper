@@ -209,6 +209,8 @@ What this says:
 
 Cube metadata readers use the view reach contract in `cube/view-reach.ts`.
 The model layer builds the join graph and implements that contract from published files.
+The query request supplies a loader for that graph. The Cube adapter calls it only
+when it needs to explain a join-path error.
 Cube metadata and model edits share the Lucide name check in `@dipper/contracts`.
 Draft check responses read the small `loads/run.ts` schema directly, and the load runner uses
 the same schema in its results. The `query/` workflow reads coverage before running

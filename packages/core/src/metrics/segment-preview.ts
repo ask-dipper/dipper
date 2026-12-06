@@ -4,7 +4,7 @@
 // person's own groups.
 import type { Context } from "../command.ts";
 import { loadMembers, loadQuery, type CubeConnection } from "../cube/client.ts";
-import { requestFor } from "../cube/request.ts";
+import { requestFor } from "../query/request.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";

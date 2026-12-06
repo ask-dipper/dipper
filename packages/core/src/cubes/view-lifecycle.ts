@@ -1,7 +1,8 @@
 import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMeta, loadQuery, membersOf, type CubeConnection } from "../cube/client.ts";
-import { modelGroups, requestFor } from "../cube/request.ts";
+import { modelGroups } from "../cube/request.ts";
+import { requestFor } from "../query/request.ts";
 import { CommandError } from "../errors.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { readModel } from "../model/model.ts";
