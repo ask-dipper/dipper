@@ -285,6 +285,26 @@ describe("ChatSession (plain Node)", () => {
     expect(session.getSnapshot().current).toBe(OTHER.id);
   });
 
+  it("shows a routine action failure in the conversation it was started from", async () => {
+    const pending = Promise.withResolvers<RoutineView>();
+    const session = createChatSession({
+      api: fakeChatApi({ pauseRoutine:  async () => pending.promise }),
+    });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    session.select(DETAIL.id);
+    session.getSnapshot().routines.pause("r-1");
+    session.select(OTHER.id);
+    pending.reject(new ApiError("Could not pause the briefing."));
+    await flush();
+    expect(session.getSnapshot().routines.error).toBeUndefined();
+
+    session.select(DETAIL.id);
+    expect(session.getSnapshot().routines.error).toBe("Could not pause the briefing.");
+  });
+
   it("loads routines, runs mutations, refreshes conversation on runNow, and follows change signals", async () => {
     const active = routine();
     const paused = routine({ state: "paused", nextRunAt: null });

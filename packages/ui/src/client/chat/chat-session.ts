@@ -1,5 +1,5 @@
 // Plain-TypeScript chat session: owns the open conversation's view state, stream watching,
-// first-send handshake, failed-send idempotency, Fast/Thinking settings, and Routine controls.
+// first-send handshake, failed-send idempotency, Fast/Thinking settings, and the chat's Routine controls.
 // React and browser side effects sit behind thin adapters (`use-chat.ts` and `ChatHost`).
 import type {
   Answer,
@@ -8,15 +8,9 @@ import type {
   ThinkingLevel,
   ThinkingOptions,
 } from "@dipper/agent/browser";
-import type { RoutineView } from "@dipper/core/browser";
 import { errorMessage, hasCode, settle } from "../data/load.ts";
 import type { ChatApi, Message } from "./chat-api.ts";
-import type {
-  FastControl,
-  RoutineBusy,
-  RoutineController,
-  ThinkingControl,
-} from "./chat-controller.ts";
+import type { FastControl, RoutineController, ThinkingControl } from "./chat-controller.ts";
 import {
   chatReducer,
   EMPTY_VIEW,
@@ -25,10 +19,10 @@ import {
   type Submitted,
 } from "./state.ts";
 
+import { ChatRoutines } from "./chat-routines.ts";
 import { watchWithRetry } from "./stream-watch.ts";
 
 const OPEN_WAIT_MS = 5_000;
-const NO_ROUTINES: readonly RoutineView[] = [];
 
 /** Browser side effects injected at the session seam; omitted in plain-Node tests. */
 export interface ChatHost {
@@ -80,11 +74,6 @@ type Unsent = (Submitted & { readonly conversation: string }) | undefined;
 
 interface FirstSend {
   opened?: PromiseWithResolvers<undefined>;
-}
-
-interface FailureNote {
-  readonly conversation: string | undefined;
-  readonly message: string;
 }
 
 interface Watched {
@@ -188,36 +177,6 @@ function activeThinking(
   return view.conversation === undefined
     ? newChatThinking(view, defaults)
     : openChatThinking(view, defaults);
-}
-
-function deriveRoutineViews(
-  routines: readonly RoutineView[],
-  currentId: string | undefined,
-): {
-  readonly byConversation: ReadonlyMap<string, RoutineView>;
-  readonly current: RoutineView | undefined;
-  readonly pendingFollowUps: readonly RoutineView[];
-} {
-  const byConversation = new Map<string, RoutineView>();
-  for (const routine of routines) {
-    if (
-      routine.kind === "recurring" &&
-      typeof routine.conversation === "string" &&
-      routine.state !== "completed"
-    ) {
-      byConversation.set(routine.conversation, routine);
-    }
-  }
-  const current = currentId === undefined ? undefined : byConversation.get(currentId);
-  const pendingFollowUps =
-    currentId === undefined
-      ? NO_ROUTINES
-      : routines
-          .filter(
-            (r) => r.kind === "one_off" && r.state === "active" && r.conversation === currentId,
-          )
-          .toSorted((a, b) => (a.runAt ?? "").localeCompare(b.runAt ?? ""));
-  return { byConversation, current, pendingFollowUps };
 }
 
 interface SettingSpec<T> {
@@ -336,11 +295,7 @@ class SessionState {
   thinkingDefaults: ThinkingOptions | undefined = undefined;
   thinkingSaving = false;
 
-  routinesList: readonly RoutineView[] = NO_ROUTINES;
-  routineRequest = 0;
-  routineBusy: RoutineBusy | undefined = undefined;
-  routineFailure: FailureNote | undefined = undefined;
-  unsubscribeRoutines: (() => void) | undefined = undefined;
+  readonly routines: ChatRoutines;
 
   snapshot: ChatSessionSnapshot;
 
@@ -355,11 +310,6 @@ class SessionState {
   readonly retryAction: () => void;
   readonly toggleFast: () => void;
   readonly selectThinking: (next: ThinkingLevel) => void;
-  readonly routineActions: Pick<
-    RoutineController,
-    "refresh" | "pause" | "resume" | "runNow" | "remove" | "revokeGrant"
-  >;
-
   constructor({ api, refreshConversations = () => undefined, host = {} }: ChatSessionOptions) {
     this.api = api;
     this.refreshConversations = refreshConversations;
@@ -401,60 +351,23 @@ class SessionState {
         this.applyThinking(next);
       }
     };
-    this.routineActions = this.buildRoutineActions();
+    this.routines = new ChatRoutines({
+      api,
+      current: () => this.view.conversation,
+      changed: () => {
+        this.emit();
+      },
+      afterRun: this.readAgain,
+      subscribe: host.subscribeRoutinesChanged?.bind(host),
+    });
     this.snapshot = this.buildSnapshot();
     this.bootstrap();
   }
 
-  private buildRoutineActions(): SessionState["routineActions"] {
-    return {
-      refresh: () => {
-        this.loadRoutines();
-      },
-      pause: (id) => {
-        this.runRoutineAction({ id, action: "pause" }, async () => {
-          this.replaceRoutine(await this.api.pauseRoutine(id));
-        });
-      },
-      resume: (id) => {
-        this.runRoutineAction({ id, action: "resume" }, async () => {
-          this.replaceRoutine(await this.api.resumeRoutine(id));
-        });
-      },
-      runNow: (id) => {
-        this.runRoutineAction({ id, action: "run" }, async () => {
-          await this.api.runRoutine(id);
-          if (!this.disposed) {
-            this.readAgain();
-          }
-        });
-      },
-      remove: (id) => {
-        this.runRoutineAction({ id, action: "remove" }, async () => {
-          await this.api.removeRoutine(id);
-          if (!this.disposed) {
-            this.routineRequest += 1;
-            this.routinesList = this.routinesList.filter((each) => each.id !== id);
-            this.emit();
-          }
-        });
-      },
-      revokeGrant: (id, grantId) => {
-        this.runRoutineAction({ id, action: "revoke", grantId }, async () => {
-          this.replaceRoutine(await this.api.revokeRoutineGrant(id, grantId));
-        });
-      },
-    };
-  }
-
   private bootstrap(): void {
     this.disposed = false;
-    this.unsubscribeRoutines?.();
-    this.unsubscribeRoutines = this.host.subscribeRoutinesChanged?.(() => {
-      this.loadRoutines();
-    });
+    this.routines.connect();
     this.loadCapabilities();
-    this.loadRoutines();
     this.syncWatch();
   }
 
@@ -478,8 +391,7 @@ class SessionState {
     }
     this.watched?.stop();
     this.watched = undefined;
-    this.unsubscribeRoutines?.();
-    this.unsubscribeRoutines = undefined;
+    this.routines.dispose();
   }
 
   subscribe(listener: () => void): () => void {
@@ -526,17 +438,7 @@ class SessionState {
             disabled: this.thinkingSaving || this.view.starting === true,
             select: this.selectThinking,
           };
-    const derived = deriveRoutineViews(this.routinesList, current);
-    const routineError =
-      this.routineFailure !== undefined && this.routineFailure.conversation === current
-        ? this.routineFailure.message
-        : undefined;
-    const routines: RoutineController = {
-      ...derived,
-      busy: this.routineBusy,
-      error: routineError,
-      ...this.routineActions,
-    };
+    const routines = this.routines.snapshot(current);
     const retry =
       this.view.canResend === true && lastMessage(this.view) !== undefined
         ? this.retryAction
@@ -557,49 +459,6 @@ class SessionState {
         this.emit();
       }
     });
-  }
-
-  private loadRoutines(): void {
-    const req = ++this.routineRequest;
-    void settle(this.api.listRoutines()).then((read) => {
-      if (!this.disposed && req === this.routineRequest && read.state === "loaded") {
-        this.routinesList = read.value;
-        this.emit();
-      }
-    });
-  }
-
-  private replaceRoutine(updated: RoutineView): void {
-    if (this.disposed) {
-      return;
-    }
-    this.routineRequest += 1;
-    this.routinesList = this.routinesList.map((each) => (each.id === updated.id ? updated : each));
-    this.emit();
-  }
-
-  private runRoutineAction(nextBusy: RoutineBusy, work: () => Promise<void>): void {
-    if (this.routineBusy !== undefined) {
-      return;
-    }
-    this.routineBusy = nextBusy;
-    this.routineFailure = undefined;
-    this.emit();
-    void work()
-      .catch((caught: unknown) => {
-        if (!this.disposed) {
-          this.routineFailure = {
-            conversation: this.view.conversation,
-            message: errorMessage(caught),
-          };
-        }
-      })
-      .finally(() => {
-        this.routineBusy = undefined;
-        if (!this.disposed) {
-          this.emit();
-        }
-      });
   }
 
   private syncWatch(): void {
@@ -639,7 +498,7 @@ class SessionState {
 
   private refreshAll(): void {
     this.refreshConversations();
-    this.loadRoutines();
+    this.routines.refresh();
   }
 
   private cancelFirstSend(): boolean {

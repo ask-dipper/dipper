@@ -254,6 +254,9 @@ What this says:
   to refresh and group the reads they display.
 - Start with `client/navigation/` for links, route information, and shared shortcuts. The route
   table opens pages, and the shell hosts features such as the chat dock.
+- Start with `client/chat/chat-routines.ts` for the routine list and actions shown alongside chat.
+  It gets the selected conversation from `chat-session.ts` and asks the session to refresh when
+  a routine starts a run.
 
 ## Where to start reading the web app
 
