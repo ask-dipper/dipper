@@ -25,7 +25,7 @@ import {
   type Store,
 } from "./conversations/conversations.ts";
 import { QuestionsDoc } from "./conversations/docs.ts";
-import { watchConversation } from "./conversations/events.ts";
+import { watchConversation } from "./chat/events.ts";
 import {
   fastConversations,
   fastRequests,
@@ -40,7 +40,8 @@ import {
 import { followedFor } from "./follow/follow.ts";
 import { startFollowing, type Following } from "./follow/follower.ts";
 import { dipperExtension } from "./extension.ts";
-import { historyFor, usageOf } from "./conversations/history.ts";
+import { historyFor } from "./chat/history.ts";
+import { usageOf } from "./usage/conversation.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { checkFiles, keepFiles, type CheckedFile } from "./attachments/csv-files.ts";
@@ -470,7 +471,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     idle: async (email, id) => (await own(email, id)).waitForIdle(context),
     watch: async (email, id, listener) =>
       watchConversation(runtime, await own(email, id), listener),
-    usage: async (email, id) => usageOf(store.harness, await own(email, id)),
+    usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
     routineRunner: runner,
     close: async () => {
       closed = true;

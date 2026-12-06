@@ -32,7 +32,7 @@ import {
   type Store,
 } from "../conversations/conversations.ts";
 import { FOLLOWED, FollowedDoc, QuestionsDoc, SetRulesDoc } from "../conversations/docs.ts";
-import { usageOf } from "../conversations/history.ts";
+import { usageOf } from "../usage/conversation.ts";
 import { ownConversation } from "../conversations/messages.ts";
 import { messageText } from "../conversations/shown.ts";
 import type { Runtime } from "../runtime.ts";
@@ -301,7 +301,7 @@ async function awaitSettled(
   await conversation.waitForIdle(bgContext);
   const { outcome, summary, error } = await classifySettled(parts, input);
   await applySettledOutcome(parts, input, outcome);
-  const afterCost = (await usageOf(parts.store.harness, conversation)).costUsd;
+  const afterCost = (await usageOf(parts.store.harness, conversation.id)).costUsd;
   const result: RoutineRunResult = {
     outcome,
     conversation: String(conversation.id),
@@ -548,7 +548,7 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
       const id = String(conversation.id);
       const beforeCost = duplicate
         ? undefined
-        : (await usageOf(store.harness, conversation)).costUsd;
+        : (await usageOf(store.harness, conversation.id)).costUsd;
       if (!duplicate) {
         await prepareConversationTurn(parts, { conversation, routine, options });
         if (!(await submitRoutineInput(prepared, routine, options))) {
