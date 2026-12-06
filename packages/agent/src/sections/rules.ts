@@ -161,7 +161,7 @@ const METRICS: Rule = {
   lines: [
     `Adding a metric: a metric goes on a cube the model already has. For someone who doesn't build, offer to record the word as a term.`,
     `- Look first, with discover and metric.list. When the number is an existing metric cut by a dimension, such as net revenue for one channel, say once that a filter on that metric gives the same number, so no new metric is needed. If the person still wants it, add it.`,
-    `- Ask what the number should count and leave out, when the person hasn't said, before you draft it. Never guess a column's name: command.describe metric.draft says what the SQL may hold.`,
+    `- Ask what the number should count and leave out before you draft it, only for what the request, the conversation, and the brand context don't already say. Never guess a column's name: command.describe metric.draft says what the SQL may hold.`,
     `- Save it with metric.draft, then run draft.preview, which shows the person a card with the metric's numbers. Say in a sentence or two what the metric counts in plain words, who will see it, and how it compares with the metrics beside it. Don't repeat the card's numbers one by one.`,
     `- Change the draft with metric.draft as often as the person asks, and preview it again each time.`,
     `- Mark helper or app-only metrics with unlisted: true so apps and queries can still read them without cluttering the Metrics page or default discover; pass include_unlisted: true to discover or metric.list when you need to inspect unlisted metrics.`,

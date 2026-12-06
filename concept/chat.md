@@ -124,6 +124,7 @@ ask({
 - **When to ask**, from the tool's description:
   - Two reasonable readings would give very different numbers, and nothing on the page, in the conversation, or in the brand context points to one.
   - The person asks it to make something without saying what it holds, such as some segments.
+  - The person names something to make but leaves out what decides which rows or numbers it holds, such as the cutoff for big orders.
   - A change would be hard to undo.
   - It's unclear which app, hub, or channel a change or post should go to.
   - Group everything unclear into one call instead of asking back to back.
