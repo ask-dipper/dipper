@@ -2,7 +2,13 @@
 // how many days a span holds, what loading one would do, and each in words. Days are YYYY-MM-DD in
 // the client's reporting time zone. They are counted on the calendar alone, never moved between
 // time zones, so a day here is the day Dagster named.
-import { addDays, daysBetween, type HistoryLoad, type LoadHistory } from "@dipper/core/browser";
+import {
+  addDays,
+  daysBetween,
+  listed,
+  type HistoryLoad,
+  type LoadHistory,
+} from "@dipper/core/browser";
 import { counted, spanWords } from "../../data/format.ts";
 
 export type Days = NonNullable<LoadHistory["days"]>;
@@ -57,8 +63,8 @@ export function planOf(days: Days, span: Span, reload: boolean): Plan {
   const total = daysIn(span);
   const missing = clip(days.missing, span);
   const missingDays = sum(missing.map(daysIn));
-  const listed = sum(days.missing.map(daysIn));
-  const unlisted = listed < days.missingDays && span.to > (days.missing.at(-1)?.to ?? span.to);
+  const listedDays = sum(days.missing.map(daysIn));
+  const unlisted = listedDays < days.missingDays && span.to > (days.missing.at(-1)?.to ?? span.to);
   if (reload) {
     const again = total - missingDays;
     return {
@@ -101,10 +107,5 @@ export const percentOf = (run: HistoryLoad): string =>
 export function spansWords(spans: readonly Span[]): string {
   const named = spans.slice(0, 3).map(spanWords);
   const more = spans.length - named.length;
-  if (more > 0) {
-    return `${named.join(", ")}, and ${counted(more, "more gap")}`;
-  }
-  return named.length <= 2
-    ? named.join(" and ")
-    : `${named.slice(0, -1).join(", ")}, and ${named.at(-1) ?? ""}`;
+  return listed(more > 0 ? [...named, counted(more, "more gap")] : named);
 }

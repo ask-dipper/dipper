@@ -3,7 +3,7 @@
 // Python, the check's result, and the columns marked personal data
 // (concept/connectors.md#preview-and-publish).
 import { inFlight } from "../../data/run-status.ts";
-import { FIRST_CADENCE, type KeptPipeDraft, type PipeCheckNow } from "@dipper/core/browser";
+import { FIRST_CADENCE, listed, type KeptPipeDraft, type PipeCheckNow } from "@dipper/core/browser";
 import { sinceText } from "../../data/when.ts";
 import { counted } from "../../data/format.ts";
 import type { Clock } from "../../data/clock.ts";
@@ -59,14 +59,6 @@ export function checkWords(now: PipeCheckNow, clock: Clock | undefined): string 
   const how = status === "canceled" ? "was canceled" : "failed";
   const why = check.reason === undefined ? "" : `: ${check.reason}`;
   return `The check ${how}${why}. Ask Dipper to fix it and check it again.`;
-}
-
-/** Words joined as a person lists them: "a", "a and b", "a, b, and c". */
-function listed(words: readonly string[]): string {
-  if (words.length < 3) {
-    return words.join(" and ");
-  }
-  return `${words.slice(0, -1).join(", ")}, and ${words.at(-1) ?? ""}`;
 }
 
 /** Which columns publishing records as personal data, which every other column is not. */

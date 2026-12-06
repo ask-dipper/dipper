@@ -2,6 +2,7 @@
 // schema errors they would otherwise cause.
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { listed } from "../listed.ts";
 import { COMPONENT_TYPES } from "./sizes.ts";
 
 const Entries = Type.Record(Type.String(), Type.Unknown());
@@ -10,7 +11,7 @@ const TableInput = Type.Object({ type: Type.Literal("table") });
 const CustomComponent = Type.Object({ type: Type.Literal("custom") });
 /** The sources Dipper runs. Provisional and MCP datasets come later. */
 const SOURCES = new Set(["cube", "derived"]);
-const KINDS = new Intl.ListFormat("en", { type: "disjunction" }).format(COMPONENT_TYPES);
+const KINDS = listed(COMPONENT_TYPES, "or");
 const Parts = Type.Object({
   inputs: Type.Optional(Entries),
   datasets: Type.Optional(Entries),

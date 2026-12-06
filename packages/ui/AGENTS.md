@@ -30,7 +30,8 @@ that serves it, runs commands, hosts chat, and serves external MCP. The repo's
   11:30 PM"), `when.ts` ("12 minutes ago"), `run-status.ts` (`inFlight`: a run that is queued or
   running), `refresh.ts` (`useEvery`: run on an interval while the tab shows), and `load.ts`.
   Write a date, a time, a count, a run's status, or a polling loop with these before adding
-  another, and never write a time with `toLocaleString()` or a formatter without a `timeZone`.
+  another, and never write a time with `toLocaleString()` or a formatter without a `timeZone`. Write names in a sentence with `listed` from
+  `@dipper/core/browser`, not a join by hand or a new `Intl.ListFormat`.
 - `src/client/charts/` holds the first-party chart primitives (line, area, bar, scatter, axes,
   tooltips, markers).
 - `src/vendor/` holds code copied from shadcn, with a README saying what changed and a ratcheted

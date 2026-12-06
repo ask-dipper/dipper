@@ -2,6 +2,7 @@
 // read-only, their role and groups with the admins who can change them. Only someone who signed
 // in renames themselves. The email comes from sign-in, and the picture from Google.
 import { useCallback, useState, type ReactNode } from "react";
+import { listed } from "@dipper/core/browser";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import type { Api, Session } from "../../api.ts";
@@ -236,12 +237,9 @@ function whoCanChange(admins: readonly string[]): string {
   if (second === undefined) {
     return `${first}, an admin, can change them.`;
   }
-  if (admins.length === 2) {
-    return `${first} or ${second}, admins, can change them.`;
-  }
   const shown = admins.slice(0, ADMINS_SHOWN);
   const more = admins.length - shown.length;
   return more === 0
-    ? `${shown.slice(0, -1).join(", ")}, or ${shown.at(-1) ?? ""}, admins, can change them.`
-    : `${shown.join(", ")}, or ${String(more)} more admins can change them.`;
+    ? `${listed(shown, "or")}, admins, can change them.`
+    : `${listed([...shown, `${String(more)} more admins`], "or")} can change them.`;
 }

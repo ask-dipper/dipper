@@ -192,6 +192,7 @@ export {
   DEFAULT_CUBE_ICON,
   ListedCube,
 } from "./cubes/listed.ts";
+export { listed } from "./listed.ts";
 export { DraftPreview, SegmentPreviewResult } from "./metrics/segment-preview-result.ts";
 export { Event, EventType, lastDay } from "./events/event.ts";
 export { Term } from "./terms/term.ts";

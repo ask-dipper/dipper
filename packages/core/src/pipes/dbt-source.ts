@@ -44,7 +44,7 @@ const TYPES: Readonly<Record<string, string>> = {
 /** The schema the pipe's load writes, as Pipelines names it. */
 const datasetOf = (pipe: string): string => `raw_${pipe}`;
 
-const listed = (names: readonly string[]): string => names.join(", ");
+const commaJoined = (names: readonly string[]): string => names.join(", ");
 
 /** A table to declare, each column with the type the source declares for it. */
 export interface DeclaredTable {
@@ -76,7 +76,7 @@ function mustHaveColumns(tables: readonly DeclaredTable[], pii: PipePii): void {
     if (unknown.length > 0) {
       throw new CommandError(
         "invalid_input",
-        `${name} has no column named ${listed(unknown)}. Its columns are ${listed(Object.keys(columns))}.`,
+        `${name} has no column named ${commaJoined(unknown)}. Its columns are ${commaJoined(Object.keys(columns))}.`,
       );
     }
   }
@@ -93,14 +93,14 @@ function mustDecideAll(
   if (missing.length > 0) {
     throw new CommandError(
       "invalid_input",
-      `Say which columns hold personal data in ${listed(missing)} too: pii names every table the ${subject} ${verb}, with an empty list where none does.`,
+      `Say which columns hold personal data in ${commaJoined(missing)} too: pii names every table the ${subject} ${verb}, with an empty list where none does.`,
     );
   }
   const strangers = Object.keys(pii).filter((name) => !found.includes(name));
   if (strangers.length > 0) {
     throw new CommandError(
       "invalid_input",
-      `The ${subject} ${verb} no table named ${listed(strangers)}. It ${verb} ${listed(found)}.`,
+      `The ${subject} ${verb} no table named ${commaJoined(strangers)}. It ${verb} ${commaJoined(found)}.`,
     );
   }
   mustHaveColumns(tables, pii);
@@ -117,14 +117,14 @@ export function selectDeclaredTables(
   if (names.length === 0) {
     throw new CommandError(
       "invalid_input",
-      `Name at least one table in pii, with an empty list where no column holds personal data. The ${subject} ${verb} ${listed(found)}.`,
+      `Name at least one table in pii, with an empty list where no column holds personal data. The ${subject} ${verb} ${commaJoined(found)}.`,
     );
   }
   const strangers = names.filter((name) => !found.includes(name));
   if (strangers.length > 0) {
     throw new CommandError(
       "invalid_input",
-      `The ${subject} ${verb} no table named ${listed(strangers)}. It ${verb} ${listed(found)}.`,
+      `The ${subject} ${verb} no table named ${commaJoined(strangers)}. It ${verb} ${commaJoined(found)}.`,
     );
   }
   const selected = available.filter(({ name }) => pii[name] !== undefined);

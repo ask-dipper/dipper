@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { STATUS_CHIP } from "../../components/status-chip.tsx";
-import type { ModelColumn } from "@dipper/core/browser";
+import { listed, type ModelColumn } from "@dipper/core/browser";
 import type { ColumnMark } from "./draft-columns.ts";
 import { kindOfWarehouseType, TypeIcon } from "./type-icon.tsx";
 
@@ -19,9 +19,6 @@ function Mark({ mark }: { mark: ColumnMark }): ReactNode {
 }
 
 const PERSONAL = "Personal data";
-
-/** Such as "unique and never empty". */
-const SHARED = new Intl.ListFormat("en-US", { type: "conjunction" });
 
 const lowerFirst = (check: string): string => check.charAt(0).toLowerCase() + check.slice(1);
 
@@ -142,7 +139,7 @@ export function ColumnsTable({ columns, marks = {} }: ColumnsTableProps): ReactN
     <>
       {shared.length === 0 ? null : (
         <p className="pt-3 text-[12.5px] text-fg-3">
-          dbt checks that every column is {SHARED.format(shared.map(lowerFirst))}.
+          dbt checks that every column is {listed(shared.map(lowerFirst))}.
         </p>
       )}
       <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-[13px]">
