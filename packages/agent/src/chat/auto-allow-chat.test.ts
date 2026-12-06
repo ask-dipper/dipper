@@ -3,7 +3,16 @@
 // a test says otherwise.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { callLine, doneLine, fakeSandbox, memoryRoutines, type IssueFiler } from "@dipper/core";
+import {
+  callLine,
+  doneLine,
+  fakeSandbox,
+  memoryRoutines,
+  type Context,
+  type FollowedNow,
+  type IssueFiler,
+  type Routine,
+} from "@dipper/core";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { describe, expect, it, vi } from "vitest";
@@ -55,6 +64,65 @@ const CHANGES = [
 ];
 
 const rename = (title: string, id: string) => runs("app.set", { app: "weekly-sales", title }, id);
+
+/** A one-off routine of Maya's, due now, in the conversation given. */
+const oneOff = (conversation: string, prompt: string): Routine => ({
+  id: "r-once",
+  owner: MAYA,
+  name: "Morning follow-up",
+  kind: "one_off",
+  schedule: null,
+  runAt: "2026-11-19T14:00:00.000Z",
+  prompt,
+  skill: null,
+  skillInputs: {},
+  delivery: "always",
+  conversation,
+  grants: [],
+  state: "active",
+  pausedReason: null,
+  createdAt: "2026-11-18T14:00:00.000Z",
+  updatedAt: "2026-11-18T14:00:00.000Z",
+  lastRun: null,
+  spendUsd: 0,
+});
+
+const GOING: FollowedNow = { ended: false, status: "started", line: "", report: {} };
+const LOADED: FollowedNow = {
+  ended: true,
+  status: "succeeded",
+  line: "Run of shop orders succeeded.",
+  report: { id: "run-1", status: "succeeded" },
+};
+
+/** Loads in place of Dagster's, whose start answers with run-1, queued. */
+function madeUpLoads(): NonNullable<Context["loads"]> {
+  return {
+    list: vi.fn(),
+    locations: vi.fn(),
+    start: vi.fn().mockResolvedValue({ id: "run-1", status: "queued" }),
+    switchSchedule: vi.fn(),
+    reload: vi.fn(),
+  };
+}
+
+const startLoad = (id: string) => runs("load.start", { load: "shop_orders_load" }, id);
+
+/** Follows run-1 as going until `end` is called. */
+function madeUpRun() {
+  const state = { now: GOING };
+  const read = vi.fn(async () => Promise.resolve(state.now));
+  const end = () => {
+    state.now = LOADED;
+  };
+  return { follow: { every: 5, read }, loads: madeUpLoads(), read, end };
+}
+
+/** A judge that says yes only when what the person said holds these words. */
+const yesWhenSaid =
+  (words: string): Judge =>
+  async ({ person }) =>
+    Promise.resolve(person.includes(words) ? YES : { allow: false });
 
 type Options = NonNullable<Parameters<typeof watchedChat>[3]>;
 
@@ -288,5 +356,112 @@ describe("what never runs without asking", () => {
       expect(questionsIn(t.events)).toHaveLength(1);
     });
     expect(t.judge).not.toHaveBeenCalled();
+  });
+});
+
+describe("a turn Dipper started", () => {
+  it("judges a one-off routine's write on the routine's prompt, never an older message", async () => {
+    const t = await started(MAYA, [
+      rename("Weekly revenue", "call-1"),
+      fauxAssistantMessage("Renamed."),
+      rename("Revenue, weekly", "call-2"),
+    ]);
+    t.judge.mockImplementation(yesWhenSaid("Rename weekly sales"));
+    await t.say("Rename weekly sales to Weekly revenue.");
+    await expect(t.title()).resolves.toBe("Weekly revenue");
+    const routine = oneOff(t.id, "Check how conversion held up.");
+    const at = new Date("2026-11-19T14:00:00.000Z");
+    await t.agent.routineRunner.start(routine, { requestId: "once-1", at });
+    // The person's older message asked for a rename, but the routine's prompt didn't.
+    await t.asked(["write-call-2"]);
+    expect(t.judge).toHaveBeenLastCalledWith(
+      expect.objectContaining({ person: "Check how conversion held up.", agentBefore: "" }),
+      expect.anything(),
+    );
+    await expect(t.title()).resolves.toBe("Weekly revenue");
+  });
+
+  it("runs a one-off routine's write its prompt asked for", async () => {
+    const t = await started(MAYA, [
+      fauxAssistantMessage("Sure, I'll do that tomorrow."),
+      rename("Weekly revenue", "call-1"),
+      fauxAssistantMessage("Renamed."),
+    ]);
+    t.judge.mockImplementation(yesWhenSaid("Rename weekly sales"));
+    await t.say("Tomorrow, remind me about the rename.");
+    const routine = oneOff(t.id, "Rename weekly sales to Weekly revenue.");
+    const at = new Date("2026-11-19T14:00:00.000Z");
+    const run = await t.agent.routineRunner.start(routine, { requestId: "once-1", at });
+    await run.settled;
+    expect(questionsIn(t.events)).toEqual([]);
+    expect(t.judge).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        person: "Rename weekly sales to Weekly revenue.",
+        agentBefore: "",
+      }),
+      expect.anything(),
+    );
+    await expect(t.title()).resolves.toBe("Weekly revenue");
+  });
+
+  it("judges a followed run's write on the message that started the run, not a later one", async () => {
+    const run = madeUpRun();
+    const t = await started(
+      DEV,
+      [
+        startLoad("call-1"),
+        fauxAssistantMessage("Started the load."),
+        fauxAssistantMessage("About forty."),
+        rename("Weekly revenue", "call-2"),
+        fauxAssistantMessage("Loaded, and renamed."),
+      ],
+      run,
+    );
+    const asked = "Load the shop's orders, then rename weekly sales to Weekly revenue.";
+    t.judge.mockImplementation(yesWhenSaid("rename weekly sales"));
+    await t.say(asked);
+    await vi.waitFor(() => {
+      expect(run.read).toHaveBeenCalled();
+    });
+    await t.say("How many orders came in yesterday?");
+    run.end();
+    await vi.waitFor(async () => {
+      await expect(t.title()).resolves.toBe("Weekly revenue");
+    });
+    expect(questionsIn(t.events)).toEqual([]);
+    expect(t.judge).toHaveBeenLastCalledWith(
+      expect.objectContaining({ person: asked, command: "app.set" }),
+      expect.anything(),
+    );
+  });
+
+  it("asks, without the judge, after a followed run its person's typed message didn't start", async () => {
+    const run = madeUpRun();
+    const t = await started(
+      DEV,
+      [
+        rename("Weekly revenue", "call-1"),
+        startLoad("call-2"),
+        fauxAssistantMessage("Started the load."),
+        rename("Weekly revenue", "call-3"),
+      ],
+      { ...run, verdict: { allow: false } },
+    );
+    await t.say("Rename weekly sales to Weekly revenue, and load the shop's orders.");
+    await t.asked(["write-call-1"]);
+    t.judge.mockResolvedValue(YES);
+    await t.agent.answer(DEV, t.id, "write-call-1", [{ question: 0, picked: ["Don't allow"] }]);
+    await t.agent.idle(DEV, t.id);
+    // After "Don't allow", the load starts only once the person allows it on its own card.
+    await t.asked(["write-call-1", "write-call-2"]);
+    await t.agent.answer(DEV, t.id, "write-call-2", [{ question: 0, picked: ["Allow"] }]);
+    await t.agent.idle(DEV, t.id);
+    await vi.waitFor(() => {
+      expect(run.read).toHaveBeenCalled();
+    });
+    run.end();
+    await t.asked(["write-call-1", "write-call-2", "write-call-3"]);
+    expect(t.judge).toHaveBeenCalledOnce();
+    await expect(t.title()).resolves.toBe("Weekly sales");
   });
 });

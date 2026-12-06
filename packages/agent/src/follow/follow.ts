@@ -1,7 +1,8 @@
 // The runs the in-app agent starts, kept with their conversation so Dipper follows them
 // (concept/data-stack.md#runs, "Followed runs"): a command marked `starts: "run"` that worked adds
-// the runs its result names, and a message from the person sets the count of turns Dipper started
-// back to nothing (concept/chat.md#a-followed-run).
+// the runs its result names, each with where the person's instruction for the turn that started it
+// is, and a message from the person sets the count of turns Dipper started back to nothing
+// (concept/chat.md#a-followed-run).
 import {
   commands,
   personKey,
@@ -11,8 +12,9 @@ import {
   type Followed,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { Harness, Tx } from "@earendil-works/pi-durable";
+import type { ConversationId, Harness, Tx } from "@earendil-works/pi-durable";
 import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
+import { instructionIn } from "../hooks/judged-context.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -32,9 +34,43 @@ export interface Ran {
   readonly envelope: Envelope;
 }
 
+/** How a run is named among those a conversation follows, such as "run:abc". */
+const runKey = (run: Followed): string => `${run.kind}:${run.id}`;
+
+const isConversationId = (value: number): value is ConversationId =>
+  Number.isSafeInteger(value) && value > 0;
+
 /**
- * Keeps the runs a call started for the conversation it came from, so Dipper follows them. A call
- * from anywhere but a conversation, or one that started nothing, keeps nothing.
+ * The ID of the entry holding the person's instruction for the conversation's turn now, which a
+ * write after a run it starts ends is judged on, or undefined when it has none.
+ */
+async function saidNow(harness: Harness, id: string): Promise<number | undefined> {
+  const number = Number(id);
+  const conversation = isConversationId(number)
+    ? await harness.conversation(number, context)
+    : undefined;
+  return conversation === undefined ? undefined : (await instructionIn(conversation))?.id;
+}
+
+/** The runs' instructions as kept, with these runs' added, left out when there are none. */
+function withSaid(
+  kept: Readonly<Record<string, number>> | undefined,
+  runs: readonly Followed[],
+  said: number | undefined,
+): { said?: Record<string, number> } {
+  const saids = { ...kept };
+  if (said !== undefined) {
+    for (const run of runs) {
+      saids[runKey(run)] = said;
+    }
+  }
+  return Object.keys(saids).length === 0 ? {} : { said: saids };
+}
+
+/**
+ * Keeps the runs a call started for the conversation it came from, so Dipper follows them, with
+ * where the person's instruction for the turn is. A call from anywhere but a conversation, or one
+ * that started nothing, keeps nothing.
  */
 export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
   const conversation = ran.as.origin?.conversation;
@@ -45,6 +81,7 @@ export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
   if (runs.length === 0) {
     return;
   }
+  const said = await saidNow(harness, conversation);
   await harness.commit(async (tx) => {
     const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
     const kept = doc.conversations[conversation];
@@ -52,6 +89,7 @@ export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
       owner: kept?.owner ?? personKey(ran.as.person.email),
       runs: [...(kept?.runs ?? []), ...runs],
       quiet: kept?.quiet ?? 0,
+      ...withSaid(kept?.said, runs, said),
     };
   }, context);
 }
@@ -81,7 +119,13 @@ export interface FollowedIn {
   readonly owner: string;
   readonly runs: readonly Followed[];
   readonly quiet: number;
+  /** By run, where the person's instruction for the turn that started it is. */
+  readonly said?: Readonly<Record<string, number>>;
 }
+
+/** Where the person's instruction for the turn that started the run is, if it had one. */
+export const saidFor = (kept: FollowedIn, run: Followed): number | undefined =>
+  kept.said?.[runKey(run)];
 
 /** Every conversation with runs Dipper follows. */
 export async function followedIn(harness: Harness): Promise<FollowedIn[]> {
@@ -119,6 +163,11 @@ export async function ended(
     return false;
   }
   kept.runs = kept.runs.filter((each) => !sameRun(each, run));
+  if (kept.said?.[runKey(run)] !== undefined) {
+    kept.said = Object.fromEntries(
+      Object.entries(kept.said).filter(([key]) => key !== runKey(run)),
+    );
+  }
   kept.quiet = carries ? kept.quiet + 1 : kept.quiet;
   return true;
 }

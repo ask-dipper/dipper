@@ -20,10 +20,12 @@ import {
   ended,
   followedIn,
   forgetFollowed,
+  saidFor,
   stillFollowed,
   type FollowedIn,
 } from "./follow.ts";
-import { followedNote, FOLLOWED_ENTRY, type FollowedData, type Told } from "./followed-entry.ts";
+import { FOLLOWED_ENTRY, type FollowedData } from "./followed-entry-data.ts";
+import { followedNote, type Told } from "./followed-entry.ts";
 import type { Runtime } from "../runtime.ts";
 import { markUnrecorded } from "../usage/unrecorded.ts";
 
@@ -96,7 +98,13 @@ async function tell(
   const carries = carriesOn(kept.quiet, capped);
   const requestId = `followed:${told.run.kind}:${told.run.id}`;
   const note = followedNote(told, carries);
-  const data: FollowedData = { line: told.line, carried: carries, ...(capped ? { capped } : {}) };
+  const instruction = saidFor(kept, told.run);
+  const data: FollowedData = {
+    line: told.line,
+    carried: carries,
+    ...(capped ? { capped } : {}),
+    ...(instruction === undefined ? {} : { said: instruction }),
+  };
   if (carries) {
     await following.beforeRun(kept.id);
     const entry = { kind: FOLLOWED_ENTRY, data };

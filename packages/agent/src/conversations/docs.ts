@@ -254,6 +254,11 @@ const Followed = Type.Object({
       owner: Type.String(),
       runs: Type.Array(FollowedRun),
       quiet: Type.Integer(),
+      /**
+       * By run, as `kind:id`: the ID of the entry holding the person's instruction in the turn
+       * that started it, which a write after it ends is judged on. A run with none isn't listed.
+       */
+      said: Type.Optional(Type.Record(Type.String(), Type.Integer({ minimum: 1 }))),
     }),
   ),
 });
