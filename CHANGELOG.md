@@ -16,3 +16,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
   release from a checkout of its tag in `~/.dipper/releases/<version>` instead of the working
   tree. `pnpm client:new` writes the pin. Upgrade step: add `DIPPER_VERSION=0.0.1` to a new
   `dipper.env` in each existing client's repo and commit it, after this release is tagged.
+- The agent always asks before `event.publish` and `skill.publish`, which can change who sees
+  them, and a routine is never granted a call that changes who sees something (#2).
+- In a turn Dipper started, such as a routine, a write is judged on the person's own
+  instruction, not on an older typed message (#3).
+- Internal only, with no change a person would notice: lists in a sentence come from one helper,
+  also in the web app (#5), and one test says whether a history load hasn't ended (#6).
