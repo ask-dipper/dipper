@@ -15,7 +15,7 @@ import { readPipeCodeRules } from "../sources/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { strict } from "../strict.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
-import { Named } from "./source-pipes.ts";
+import { NamedPipe } from "../pipes/schema.ts";
 
 /** The most the saved pages may hold together, so a trial fits in a run. */
 const MAX_PAGES_BYTES = 1024 * 1024;
@@ -103,7 +103,7 @@ export const sourcePipeTest = defineCommand({
     "Use after source.pipe.draft whenever the draft holds code, before draft.check: one call for each resource that names a function, with pages for its sign-in, each page of rows, and the last page.",
   input: Type.Object(
     {
-      pipe: Named.properties.pipe,
+      pipe: NamedPipe.properties.pipe,
       version: ReadVersion,
       resource: Type.String({ description: "The resource to try, which names a function." }),
       pages: Type.Array(Page, { maxItems: 50 }),
