@@ -232,16 +232,29 @@ export function presetNamed(presets: readonly Preset[], source: string): Preset 
 /** Escapes a literal segment for RegExp. */
 const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
-/** Whether a load matches the job template, with any valid name for <connection> and <table>. */
-export function isJob(job: string, load: string): boolean {
-  if (!job.includes(CONNECTION) && !job.includes(TABLE)) {
-    return job === load;
+/** Whether a text fills the template, with any valid name for <connection> and <table>. */
+function fillsTemplate(template: string, text: string): boolean {
+  if (!template.includes(CONNECTION) && !template.includes(TABLE)) {
+    return template === text;
   }
-  const parts = job.split(/(<connection>|<table>)/u);
+  const parts = template.split(/(<connection>|<table>)/u);
   const pattern = parts
     .map((part) => (part === CONNECTION || part === TABLE ? "[a-z][a-z0-9_]*" : literal(part)))
     .join("");
-  return new RegExp(`^${pattern}$`, "u").test(load);
+  return new RegExp(`^${pattern}$`, "u").test(text);
+}
+
+/** Whether a load matches the job template, with any valid name for <connection> and <table>. */
+export function isJob(job: string, load: string): boolean {
+  return fillsTemplate(job, load);
+}
+
+/**
+ * The preset that reads the settings file, for any of its connections, such as bigquery for
+ * bigquery_vendor.json.
+ */
+export function presetOfFile(presets: readonly Preset[], file: string): Preset | undefined {
+  return presets.find((each) => fillsTemplate(each.file, file));
 }
 
 /** The preset whose loads include the load, such as veracore for veracore_east_load. */

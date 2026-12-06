@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,6 +14,7 @@ import { checkHelpdesk, HELPDESK, passedPipeCheck } from "../test/pipes.ts";
 import type { PipeDraftBody } from "../pipes/draft.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
+import { setUp } from "../test/sources.ts";
 import { clientRepoWith, contextIn } from "./client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -92,6 +93,42 @@ describe("source.pipe.draft", () => {
     expect(
       await refusal("source.pipe.draft", { ...HELPDESK, pipe: "klaviyo" }, as(OMAR)),
     ).toContain("taken");
+  });
+
+  it("refuses a name whose key file is a library source's connection's", async () => {
+    const { context } = await setUp();
+    const library = { ...context, draftStores: { "source.pipe": drafts } };
+    const named = { ...HELPDESK, pipe: "bigquery_vendor" };
+    expect(await refusal("source.pipe.draft", named, library)).toBe(
+      "bigquery_vendor is taken by Pipelines' library (bigquery, bigquery_<connection>.json). Name the pipe something else.",
+    );
+    expect(await drafts.list()).toEqual([]);
+  });
+
+  it("never sets a key through a draft whose file the library came to read", async () => {
+    const named = { ...HELPDESK, pipe: "bigquery_vendor" };
+    await expect(runCommand("source.pipe.draft", named, as(OMAR))).resolves.toMatchObject({
+      ok: true,
+    });
+    const withBigquery = await setUp();
+    const library = { ...withBigquery.context, draftStores: { "source.pipe": drafts } };
+    const input = { source: "bigquery_vendor", values: { api_token: "secret-token" } };
+    const set = await runCommand("source.key.set", input, library);
+    expect(set).toMatchObject({ ok: false, error: { code: "not_found" } });
+    const file = join(withBigquery.settingsDir, "bigquery_vendor.json");
+    await expect(stat(file)).rejects.toThrow(/ENOENT/u);
+  });
+
+  it("never checks or publishes a draft whose file the library came to read", async () => {
+    const named = { ...HELPDESK, pipe: "bigquery_vendor" };
+    await runCommand("source.pipe.draft", named, as(OMAR));
+    const withBigquery = await setUp();
+    const library = { ...as(OMAR), sources: withBigquery.context.sources };
+    const input = { kind: "source.pipe", name: "bigquery_vendor" };
+    const taken =
+      "bigquery_vendor is taken by Pipelines' library (bigquery, bigquery_<connection>.json). Name the pipe something else.";
+    expect(await refusal("draft.check", input, library)).toBe(taken);
+    expect(await refusal("draft.publish", { ...input, version: 1, pii: PII }, library)).toBe(taken);
   });
 
   it("is for developers, not editors", async () => {

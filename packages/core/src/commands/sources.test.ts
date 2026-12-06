@@ -170,6 +170,41 @@ describe("source.key.set", () => {
     const form = await runCommand("source.key.form", { source: "klaviyo" }, context);
     expect(form).toMatchObject({ ok: true, result: { key: { set: false } } });
   });
+
+  it("never sets a connection's key over a listed pipe's of the same file", async () => {
+    const { context, settingsDir, repoDir, clientYaml } = await setUp();
+    await mkdir(settingsDir, { recursive: true });
+    await writeFile(join(settingsDir, "bigquery_vendor.json"), '{"token": "t"}');
+    await writeFile(
+      join(repoDir, "client.yaml"),
+      `${await clientYaml()}pipes:\n  bigquery_vendor:\n`,
+    );
+    const account = '{"type":"service_account","private_key":"k"}';
+    const input = {
+      source: "bigquery",
+      connection: "vendor",
+      values: { service_account: account },
+    };
+    const set = await runCommand("source.key.set", input, context);
+    expect(messageOf(set)).toBe(
+      "bigquery_vendor.json is the key of the pipe bigquery_vendor, which client.yaml lists. source.pipe.remove unpublishes it first.",
+    );
+    const file = await readFile(join(settingsDir, "bigquery_vendor.json"), "utf8");
+    expect(JSON.parse(file)).toEqual({ token: "t" });
+  });
+
+  it("never sets a library key over a listed pipe's of the same name", async () => {
+    const { context, settingsDir, repoDir, clientYaml } = await setUp();
+    await mkdir(settingsDir, { recursive: true });
+    await writeFile(join(settingsDir, "klaviyo.json"), '{"token": "t"}');
+    await writeFile(join(repoDir, "client.yaml"), `${await clientYaml()}pipes:\n  klaviyo:\n`);
+    const set = await runCommand("source.key.set", KEY, context);
+    expect(messageOf(set)).toBe(
+      "klaviyo.json is the key of the pipe klaviyo, which client.yaml lists. source.pipe.remove unpublishes it first.",
+    );
+    const file = await readFile(join(settingsDir, "klaviyo.json"), "utf8");
+    expect(JSON.parse(file)).toEqual({ token: "t" });
+  });
 });
 
 describe("source.key.remove", () => {
@@ -217,6 +252,35 @@ describe("source.key.remove", () => {
     await expect(stat(join(settingsDir, "helpdesk.json"))).rejects.toThrow(/ENOENT/u);
     const again = await runCommand("source.key.remove", { source: "helpdesk" }, context);
     expect(again).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("leaves a turned-on connection's key that a pipe-shaped name would read", async () => {
+    const { context, settingsDir, repoDir, clientYaml } = await setUp();
+    await mkdir(settingsDir, { recursive: true });
+    await writeFile(join(settingsDir, "bigquery_vendor.json"), '{"service_account": "s"}');
+    await writeFile(
+      join(repoDir, "client.yaml"),
+      `${await clientYaml()}  bigquery:\n    vendor:\n`,
+    );
+    const removed = await runCommand("source.key.remove", { source: "bigquery_vendor" }, context);
+    expect(removed).toMatchObject({ ok: false, error: { code: "not_found" } });
+    await expect(stat(join(settingsDir, "bigquery_vendor.json"))).resolves.toBeDefined();
+  });
+
+  it("refuses while client.yaml lists a pipe whose file is the connection's key", async () => {
+    const { context, settingsDir, repoDir, clientYaml } = await setUp();
+    await mkdir(settingsDir, { recursive: true });
+    await writeFile(join(settingsDir, "bigquery_vendor.json"), '{"service_account": "s"}');
+    await writeFile(
+      join(repoDir, "client.yaml"),
+      `${await clientYaml()}pipes:\n  bigquery_vendor:\n`,
+    );
+    const input = { source: "bigquery", connection: "vendor" };
+    const removed = await runCommand("source.key.remove", input, context);
+    expect(messageOf(removed)).toBe(
+      "bigquery_vendor.json stays: client.yaml lists the pipe bigquery_vendor, which reads it. source.pipe.remove unpublishes it first.",
+    );
+    await expect(stat(join(settingsDir, "bigquery_vendor.json"))).resolves.toBeDefined();
   });
 
   it("refuses while client.yaml lists the pipe that reads the key", async () => {
