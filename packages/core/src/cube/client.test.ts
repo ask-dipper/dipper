@@ -6,7 +6,7 @@ import { resolve as resolvePath } from "node:path";
 import { testContext } from "../test/context.ts";
 import type { CubeQuery, QueryInput } from "./schema.ts";
 import { loadMembers, loadQuery, type CubeConnection } from "./client.ts";
-import { queryRows } from "./query.ts";
+import { queryRows } from "../query/run.ts";
 
 const SECRET = "test-secret";
 

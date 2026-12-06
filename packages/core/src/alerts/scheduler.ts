@@ -3,7 +3,7 @@
 // last ran, so times that pass while nothing can run, as in the quiet period or while the server
 // is down, run once afterwards. Each check runs as the alert's owner.
 import type { Context } from "../command.ts";
-import { coverageOf } from "../cube/coverage.ts";
+import { coverageOf } from "../query/coverage.ts";
 import { loadMeta, membersOf } from "../cube/client.ts";
 import { personalMembers } from "../cube/personal.ts";
 import { CommandError } from "../errors.ts";

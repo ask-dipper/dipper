@@ -3,7 +3,7 @@
 // the context, so their groups decide what it may read.
 import { dateParts } from "../apps/query.ts";
 import type { Context } from "../command.ts";
-import { queryRows, runQuery } from "../cube/query.ts";
+import { queryRows, runQuery } from "../query/run.ts";
 import type { QueryInput } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { resolveDates } from "../dates/resolve.ts";

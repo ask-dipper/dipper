@@ -5,7 +5,7 @@ import { datasetMembers, datasetsRead, membersRead, readsDataset } from "../apps
 import { findDataset, runDataset } from "../apps/run.ts";
 import { placedComponents } from "../apps/tree.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { coverageOf } from "../cube/coverage.ts";
+import { coverageOf } from "../query/coverage.ts";
 import { openApp } from "../apps/files.ts";
 import { CommandError } from "../errors.ts";
 

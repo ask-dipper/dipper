@@ -2,7 +2,7 @@
 import type { Static } from "typebox";
 import type { Context } from "../command.ts";
 import { loadQuery, membersOf } from "../cube/client.ts";
-import { coverageOf } from "../cube/coverage.ts";
+import { coverageOf } from "../query/coverage.ts";
 import { requestFor } from "../cube/request.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { addDays, addUnits } from "../dates/calendar.ts";

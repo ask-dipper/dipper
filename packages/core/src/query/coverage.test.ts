@@ -9,8 +9,8 @@ import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
-import * as client from "./client.ts";
-import { coverageReply, startFakeCube, type FakeCube } from "./fake.ts";
+import * as client from "../cube/client.ts";
+import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
 
 const fixtureDir = fileURLToPath(new URL("../../../../fixtures/client", import.meta.url));
 let fake: FakeCube;

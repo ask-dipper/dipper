@@ -2,7 +2,7 @@
 // result's asOf (concept/data-stack.md#freshness). The Data health page lists it.
 import { NOTHING } from "../strict.ts";
 import { defineCommand } from "../command.ts";
-import { freshnessOf } from "../cube/coverage.ts";
+import { freshnessOf } from "../query/coverage.ts";
 import { Freshness } from "../sources/freshness.ts";
 
 export const freshnessList = defineCommand({

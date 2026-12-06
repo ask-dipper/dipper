@@ -6,8 +6,8 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { cubeCouldNotRun, loadMeta, loadQuery } from "./client.ts";
-import { modelGroups } from "./request.ts";
+import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
+import { modelGroups } from "../cube/request.ts";
 import { ManagedView, viewCoverageMeta } from "./view-coverage.ts";
 
 const COVERAGE = "coverage";

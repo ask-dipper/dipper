@@ -1,5 +1,5 @@
 import { defineCommand } from "../command.ts";
-import { runQuery } from "../cube/query.ts";
+import { runQuery } from "../query/run.ts";
 import { QueryInput, QueryResult, QueryToolInput } from "../cube/schema.ts";
 
 export const queryRun = defineCommand({
