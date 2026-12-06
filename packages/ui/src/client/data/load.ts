@@ -1,6 +1,6 @@
 // The state of something the page fetches: loading, loaded, or failed with a message to show.
 import type { ErrorCode } from "@dipper/core/browser";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Value } from "typebox/value";
 import { ApiError } from "../api.ts";
 import { useWrites } from "./change-signal.ts";
@@ -93,7 +93,7 @@ function kept<T>(
 interface Poll<T> {
   readonly ticks: number;
   /** Poll on every new tick while the last accepted response is busy. */
-  readonly busy: (value: T) => boolean;
+  readonly busy?: (value: T) => boolean;
   /** Poll this often in ticks while idle. Omit to skip idle polls. */
   readonly idleEvery?: number;
   /** Another view's activity also calls for fast polling. */
@@ -116,21 +116,31 @@ export interface LoadOptions<T> {
   readonly keepEqual?: boolean;
 }
 
-/** A change of pace never starts a read by itself. Only a new tick can do that. */
-function usePollTick<T>(poll: Poll<T> | undefined, load: Load<T>): number {
-  const ticks = poll?.ticks ?? 0;
-  const [seen, setSeen] = useState({ ticks, requested: 0 });
-  if (poll === undefined || ticks === seen.ticks) {
-    return seen.requested;
-  }
+function pollDue<T>(poll: Poll<T>, load: Load<T>, before: number): boolean {
   const every = poll.idleEvery;
-  const due =
+  return (
     poll.alsoBusy === true ||
-    (load.state === "loaded" && poll.busy(load.value)) ||
-    (every !== undefined && Math.floor(ticks / every) > Math.floor(seen.ticks / every));
-  const requested = due ? ticks : seen.requested;
-  setSeen({ ticks, requested });
-  return requested;
+    (load.state === "loaded" && poll.busy?.(load.value) === true) ||
+    (every !== undefined && Math.floor(poll.ticks / every) > Math.floor(before / every))
+  );
+}
+
+/** A new tick may start a read when the previous one has finished. */
+function usePoll<T>(poll: Poll<T> | undefined, load: Load<T>, read: () => void): void {
+  const ticks = poll?.ticks ?? 0;
+  const last = useRef(ticks);
+  const onTick = useEffectEvent((before: number) => {
+    if (poll !== undefined && pollDue(poll, load, before)) {
+      read();
+    }
+  });
+  useEffect(() => {
+    const before = last.current;
+    last.current = ticks;
+    if (before !== ticks) {
+      onTick(before);
+    }
+  }, [ticks]);
 }
 
 /**
@@ -142,27 +152,34 @@ function usePollTick<T>(poll: Poll<T> | undefined, load: Load<T>): number {
  */
 export function useLoad<T>(load: Read<T> | undefined, options: LoadOptions<T> = {}): Load<T> {
   const [attempt, setAttempt] = useState(0);
+  const pending = useRef<AbortController | undefined>(undefined);
   const [done, setDone] = useState<Answer<T>>();
   const writes = useWrites();
   const followed = options.followWrites === false ? 0 : writes;
   const keepEqual = options.keepEqual !== false;
   const current =
     load !== undefined && done?.source === load && done.attempt === attempt ? done.load : LOADING;
-  const tick = usePollTick(options.poll, current);
-  useEffect(() => {
-    if (load === undefined) {
-      return undefined;
+  const read = useCallback(() => {
+    if (load === undefined || pending.current !== undefined) {
+      return;
     }
-    const read = new AbortController();
-    void settle(load(read.signal)).then((result) => {
-      if (!read.signal.aborted) {
+    const controller = new AbortController();
+    pending.current = controller;
+    void settle(load(controller.signal)).then((result) => {
+      if (!controller.signal.aborted) {
+        pending.current = undefined;
         setDone((before) => kept(before, { source: load, attempt, load: result }, keepEqual));
       }
     });
+  }, [load, attempt, keepEqual]);
+  useEffect(() => {
+    read();
     return () => {
-      read.abort();
+      pending.current?.abort();
+      pending.current = undefined;
     };
-  }, [load, attempt, followed, options.again, tick, keepEqual]);
+  }, [read, followed, options.again]);
+  usePoll(options.poll, current, read);
   const retry = useCallback(() => {
     setAttempt((count) => count + 1);
   }, []);

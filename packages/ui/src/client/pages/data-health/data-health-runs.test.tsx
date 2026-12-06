@@ -204,15 +204,21 @@ test("reads the runs of the range the person picks", async () => {
   const runHistory = vi.fn(async () => Promise.resolve(ACME_RUNS));
   withRuns({ runHistory });
   await runs().findByRole("table");
-  expect(runHistory).toHaveBeenLastCalledWith("2026-11-17T14:20:00.000Z");
+  expect(runHistory).toHaveBeenLastCalledWith("2026-11-17T14:20:00.000Z", expect.any(AbortSignal));
   fireEvent.click(runs().getByRole("radio", { name: "6 hours" }));
   await vi.waitFor(() => {
-    expect(runHistory).toHaveBeenLastCalledWith("2026-11-18T08:20:00.000Z");
+    expect(runHistory).toHaveBeenLastCalledWith(
+      "2026-11-18T08:20:00.000Z",
+      expect.any(AbortSignal),
+    );
   });
   expect(await runs().findByText(/Every run of the last 6 hours/u)).toBeDefined();
   fireEvent.click(runs().getByRole("radio", { name: "3 hours" }));
   await vi.waitFor(() => {
-    expect(runHistory).toHaveBeenLastCalledWith("2026-11-18T11:20:00.000Z");
+    expect(runHistory).toHaveBeenLastCalledWith(
+      "2026-11-18T11:20:00.000Z",
+      expect.any(AbortSignal),
+    );
   });
   expect(await runs().findByText(/Every run of the last 3 hours/u)).toBeDefined();
 });
@@ -241,7 +247,10 @@ test("zooms to the last hour and keeps that choice for the next visit", async ()
   const first = withRuns({ runHistory });
   fireEvent.click(await runs().findByRole("radio", { name: "1 hour" }));
   await vi.waitFor(() => {
-    expect(runHistory).toHaveBeenLastCalledWith("2026-11-18T13:20:00.000Z");
+    expect(runHistory).toHaveBeenLastCalledWith(
+      "2026-11-18T13:20:00.000Z",
+      expect.any(AbortSignal),
+    );
   });
   const timeline = within(await runs().findByRole("table", { name: "Runs by job" }));
   expect(timeline.getByText("8:40")).toBeDefined();

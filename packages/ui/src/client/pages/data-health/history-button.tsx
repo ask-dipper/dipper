@@ -51,8 +51,8 @@ function ReadChip({
 }): ReactNode {
   const { read, ticks } = reads;
   const history = useLoad(
-    useCallback(async () => read(load), [read, load]),
-    { again: ticks },
+    useCallback(async (signal: AbortSignal) => read(load, signal), [read, load]),
+    { poll: { ticks, idleEvery: 1 } },
   );
   return <LoadedChip history={history} />;
 }

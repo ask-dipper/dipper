@@ -105,10 +105,13 @@ function useRuns(api: HealthReads, now: Date | undefined, ticks: number, isSampl
     [isSample],
   );
   const [changes, setChanges] = useState(0);
-  const read = useCallback(async (): Promise<RunHistory> => {
-    const from = (now?.getTime() ?? Date.now()) - range.hours * HOUR_MS;
-    return api.runHistory(new Date(from).toISOString());
-  }, [api, now, range]);
+  const read = useCallback(
+    async (signal: AbortSignal): Promise<RunHistory> => {
+      const from = (now?.getTime() ?? Date.now()) - range.hours * HOUR_MS;
+      return api.runHistory(new Date(from).toISOString(), signal);
+    },
+    [api, now, range],
+  );
   const runsInFlight = (history: RunHistory) => history.runs.some(({ status }) => inFlight(status));
   const history = useLoad(read, {
     again: changes,
@@ -131,11 +134,14 @@ function useLoads(
   runs: { readonly busy: boolean; readonly changed: () => void },
 ) {
   const [starts, setStarts] = useState(0);
-  const listLoads = useCallback(async () => {
-    const beganAt = loadStamp();
-    const list = await api.listLoads();
-    return { ...list, beganAt, updatedAt: Date.now() };
-  }, [api]);
+  const listLoads = useCallback(
+    async (signal: AbortSignal) => {
+      const beganAt = loadStamp();
+      const list = await api.listLoads(signal);
+      return { ...list, beganAt, updatedAt: Date.now() };
+    },
+    [api],
+  );
   const loads = useLoad(listLoads, {
     again: starts,
     poll: { ticks, idleEvery: IDLE_EVERY, busy: loadsInFlight, alsoBusy: runs.busy },
