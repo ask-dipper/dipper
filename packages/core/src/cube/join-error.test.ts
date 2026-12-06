@@ -183,7 +183,7 @@ describe("incompatibleSplitProblems", () => {
 describe("translatedJoinError", () => {
   it("passes non-join errors through unchanged", async () => {
     const original = new CommandError("upstream", "Cube failed (500): syntax error");
-    const readJoinReach = vi.fn( async () => Promise.resolve(REACH));
+    const readJoinReach = vi.fn(async () => Promise.resolve(REACH));
     await expect(
       translatedJoinError(
         original,
@@ -195,7 +195,7 @@ describe("translatedJoinError", () => {
   });
 
   it("reads the join graph to explain which fact cannot reach a dimension", async () => {
-    const readJoinReach = vi.fn( async () => Promise.resolve(REACH));
+    const readJoinReach = vi.fn(async () => Promise.resolve(REACH));
     const raw = new CommandError("upstream", "Can't find join path to join 'paid_ads', 'sales'");
     const result = await translatedJoinError(
       raw,
