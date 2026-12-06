@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parseDocument, type YAMLMap } from "yaml";
-import type { PolicyEntry } from "../model/model.ts";
+import type { PolicyEntry } from "./model.ts";
 import {
   byHand,
   insertAfter,
@@ -33,7 +33,7 @@ import {
   type MemberNode,
   type MemberRef,
   type Splice,
-} from "../model/write.ts";
+} from "./write.ts";
 
 /** The keys a draft of each kind can set. One the draft leaves out is taken off the member. */
 const DRAFTED: Record<MemberList, { readonly own: string[]; readonly meta: string[] }> = {

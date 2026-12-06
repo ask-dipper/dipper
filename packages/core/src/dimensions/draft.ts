@@ -2,7 +2,7 @@
 // becomes. A dimension is what metrics are split and filtered by. One added from Dipper reads one
 // column of the dbt mart its cube is on.
 import Type, { type Static } from "typebox";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 
 /** A cube's or a dimension's name in the model. */
 /** A column's name as SQL takes it with no quotes, so it is safe inside Cube's SQL. */

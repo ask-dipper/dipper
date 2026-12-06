@@ -5,7 +5,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readRelations, readSchemas, type Mart } from "../marts/dbt.ts";
 import type { Located, ModelCube } from "../model/model.ts";
-import { editCube } from "../metrics/member-edit.ts";
+import { editCube } from "../model/member-edit.ts";
 import { addMember } from "../model/write.ts";
 import { changeKey, type KeyCount } from "./key-change.ts";
 import { testsKey } from "./key-sql.ts";

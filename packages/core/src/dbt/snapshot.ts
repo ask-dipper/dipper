@@ -4,7 +4,7 @@
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { draftBody } from "../drafts/schemas.ts";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 import { ColumnName, ModelName } from "./draft.ts";
 
 /** A snapshot's name, which is its table's name and its draft's. */

@@ -3,7 +3,7 @@
 // hides from it, so a second cube can't show what the first one's access policy keeps back.
 import { CommandError } from "../errors.ts";
 import type { ModelCube, PolicyEntry } from "../model/model.ts";
-import { peersShow, type Peer } from "../metrics/visibility.ts";
+import { peersShow, type Peer } from "../model/visibility.ts";
 
 /** A member of the new cube, with the columns of the cube it reads. */
 export interface Readable {

@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { refuseUsedJoin } from "../model-uses.ts";
-import { editCube } from "../metrics/member-edit.ts";
+import { editCube } from "../model/member-edit.ts";
 import {
   cubesIn,
   findCube,
@@ -18,7 +18,7 @@ import {
   type Located,
   type ModelCube,
 } from "../model/model.ts";
-import { ICON_NAME, isIconName, MODEL_NAME, SOURCE_NAME } from "../metrics/names.ts";
+import { ICON_NAME, isIconName, MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 import { writeChecked } from "../model/publish.ts";
 import { ADDED_CALENDAR, CALENDAR } from "./calendar-file.ts";
 import { datedCube, type Dated } from "./calendar-join.ts";
