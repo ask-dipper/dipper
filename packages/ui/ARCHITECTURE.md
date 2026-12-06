@@ -257,6 +257,8 @@ What this says:
 - Start with `client/chat/chat-routines.ts` for the routine list and actions shown alongside chat.
   It gets the selected conversation from `chat-session.ts` and asks the session to refresh when
   a routine starts a run.
+- Start with `client/chat/conversation-watch.ts` for one conversation's event stream and history
+  reads. `chat-session.ts` chooses the conversation and handles the first-send handshake.
 
 ## Where to start reading the web app
 
@@ -266,8 +268,8 @@ What this says:
 4. One small page end to end, such as `client/pages/alerts/`, then a large one, `pages/home/`.
 5. `client/data/use-datasets.ts` and one tile kind in `client/components/kinds/`: how a chart gets
    its rows.
-6. `server/chat.ts`, then `client/chat/chat-api.ts`, `stream-watch.ts`, and `chat-session.ts`:
-   the chat stream, reconnects, and the conversation state they update.
+6. `server/chat.ts`, then `client/chat/chat-api.ts`, `conversation-watch.ts`, and `chat-session.ts`:
+   the chat stream, history refreshes, and the conversation state they update.
 
 ## Keeping this current
 
