@@ -17,10 +17,14 @@ import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { withAuthor } from "../ops/callouts.ts";
-import type { AppOp } from "../ops/schema.ts";
+import {
+  type AppOp,
+  type App,
+  type AppSummary,
+  type DraftInfo,
+  shrunkTooFar,
+} from "@dipper/contracts";
 import { appCan, canEdit, canSee, mustEdit } from "../permissions.ts";
-import type { App, AppSummary, DraftInfo } from "../schema.ts";
-import { shrunkTooFar } from "../sizes.ts";
 import { finishSketch } from "../sketch.ts";
 import { placedComponents } from "../tree.ts";
 import { appCubeProblems } from "../validate.ts";

@@ -1,6 +1,6 @@
 import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
-import { Cells, cellsFields, cellsProblems } from "./cells.ts";
+import { Cells, cellsFields, cellsProblems } from "@dipper/contracts";
 
 describe("a column's width and wrapping", () => {
   it("takes a width in whole pixels from 48 to 960, and wrap", () => {

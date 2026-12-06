@@ -2,7 +2,7 @@ import Type from "typebox";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import { ExportedFile } from "../apps/result.ts";
-import { AppId, Name, type App } from "../apps/schema.ts";
+import { AppId, Name, type App } from "@dipper/contracts";
 import { placedComponents } from "../apps/tree.ts";
 import { inputsToSearch } from "../apps/url.ts";
 import { defineCommand, type Context } from "../command.ts";

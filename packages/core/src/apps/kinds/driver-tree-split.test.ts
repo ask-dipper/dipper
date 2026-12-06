@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DatasetResult } from "../result.ts";
-import type { DriverNode } from "./driver-tree.ts";
+import type { DriverNode } from "@dipper/contracts";
 import { resolveDriverTree, type DriverDatasetState } from "./driver-tree-math.ts";
 import { applyDriverSplits, type DriverNodeSplitState } from "./driver-tree-split.ts";
 

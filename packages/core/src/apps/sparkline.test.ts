@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Resolved } from "../dates/resolve.ts";
-import type { App, Component, Dataset } from "./schema.ts";
+import type { App, Component, Dataset } from "@dipper/contracts";
 import { bucketed, sparklineBucket, sparklineProblems } from "./sparkline.ts";
 
 const span = (start: string, end: string): Resolved => ({ match: "in", spans: [{ start, end }] });

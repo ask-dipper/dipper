@@ -2,13 +2,16 @@ import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { checkApp } from "../check.ts";
-import { combo } from "./combo.ts";
-import { Component } from "./index.ts";
-import { kpi } from "./kpi.ts";
-import { placeholder, STANDS_IN_FOR } from "./placeholder.ts";
-import { scatter } from "./scatter.ts";
-import { series } from "./series.ts";
-import { table } from "./table.ts";
+import {
+  combo,
+  Component,
+  kpi,
+  placeholder,
+  STANDS_IN_FOR,
+  scatter,
+  series,
+  table,
+} from "@dipper/contracts";
 
 const SKETCH = `
 id: weekly-sales

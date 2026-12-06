@@ -1,7 +1,6 @@
 // What a move or a resize does to an app's blocks, free of YAML so the page can use it too.
 
-import { place, type Block } from "../placement.ts";
-import type { AppOp } from "./schema.ts";
+import { place, type Block, type AppOp } from "@dipper/contracts";
 
 /** A move or a resize: the ops that change only a component's place. */
 export type Placing = Extract<AppOp, { op: "layout.move" | "layout.resize" }>;

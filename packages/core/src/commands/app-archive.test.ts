@@ -2,7 +2,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AppSummary } from "../apps/schema.ts";
+import { AppSummary } from "@dipper/contracts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, failed, fileIn, logOf, NOW, SALES } from "./client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";

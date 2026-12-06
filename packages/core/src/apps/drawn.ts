@@ -6,29 +6,36 @@ import type { Context } from "../command.ts";
 import { loadMembers, type Members } from "../cube/client.ts";
 import type { Column } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { formatCell, formatSingle, numberFormatOf } from "./format.ts";
-import { boundOf } from "./kinds/index.ts";
 import {
+  formatCell,
+  formatSingle,
+  numberFormatOf,
+  boundOf,
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
   type DriverTreeComponent,
-} from "./kinds/driver-tree.ts";
+  compareSource,
+  kpi,
+  sparklineSource,
+  withLabels,
+  placeholder,
+  section,
+  table,
+  totalCells,
+  totalText,
+  type App,
+  type Component,
+  type DataComponent,
+} from "@dipper/contracts";
 import {
   resolveDriverTree,
   type DriverDatasetState,
   type ResolvedDriverNode,
 } from "./kinds/driver-tree-math.ts";
-import { compareSource, kpi, sparklineSource } from "./kinds/kpi.ts";
-import { withLabels } from "./kinds/labels.ts";
-import { placeholder } from "./kinds/placeholder.ts";
-import { section } from "./kinds/section.ts";
-import { table } from "./kinds/table.ts";
-import { totalCells, totalText } from "./kinds/totals.ts";
 import { readsDataset } from "./reads.ts";
 import type { DatasetResult } from "./result.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
-import type { App, Component, DataComponent } from "./schema.ts";
 import type { Drawn } from "./check-result.ts";
 import { placedComponents } from "./tree.ts";
 

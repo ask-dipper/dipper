@@ -30,6 +30,8 @@ rules apply here too.
   for service clients.
 - `src/index.ts` is what Node packages import. `src/browser.ts` is what browser code imports: only
   schemas, types, and pure functions that reach no Node module.
+- App file and edit schemas come from `@dipper/contracts`. `apps/` owns their execution,
+  permissions, drafts, and reads.
 - `src/config.ts` is the one place that reads environment variables.
 - `src/skills/built-in/` holds the skills every client gets. A plugin is one of them: a skill folder
   that sets one thing up. It may hold a `reference/` folder of standard dbt models and cubes,

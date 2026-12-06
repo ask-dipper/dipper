@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { App } from "../apps/schema.ts";
+import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { datedQuery } from "./check.ts";
 import { alertQueryOf } from "./from-dataset.ts";

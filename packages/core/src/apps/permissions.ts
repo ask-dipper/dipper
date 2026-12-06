@@ -3,7 +3,7 @@
 // (AppCan). A hub has an app's owner, lock, archive, and sharing, so the same rules judge both.
 import { hasRole, teamsOf, type Person } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
-import type { App, AppCan } from "./schema.ts";
+import type { App, AppCan } from "@dipper/contracts";
 
 /** The settings of an app or a hub that decide who sees and changes it. */
 export type Shared = Pick<App, "owner" | "locked" | "archived" | "access">;

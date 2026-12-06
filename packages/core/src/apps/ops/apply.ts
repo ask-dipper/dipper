@@ -5,13 +5,10 @@ import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
-import { TRENDED_KPI } from "../kinds/kpi.ts";
-import type { App } from "../schema.ts";
-import { shrunkTooFar } from "../sizes.ts";
+import { TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
 import { docPath } from "../tree.ts";
 import { dropCalloutsOn, editCallout, isCalloutOp } from "./callouts.ts";
 import { add, addFill, findComponent, move, resize, take } from "./layout.ts";
-import type { AppOp } from "./schema.ts";
 
 /** The document with the op applied, and the app it then holds. Throws when it has problems. */
 function applied(document: Document, op: AppOp, weekStart: Weekday): { doc: Document; app: App } {

@@ -4,7 +4,7 @@
 import { pieceAt } from "../derived/scan.ts";
 import type { SqlParameter, SqlParameters } from "../derived/sql-parameter.ts";
 import type { Resolved } from "../dates/resolve.ts";
-import { inputRefProblem, isDerived, writeRef, type Dataset, type Input } from "./schema.ts";
+import { inputRefProblem, isDerived, writeRef, type Dataset, type Input } from "@dipper/contracts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 type Inputs = Readonly<Record<string, Input>>;

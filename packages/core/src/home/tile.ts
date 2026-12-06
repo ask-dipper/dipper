@@ -3,7 +3,7 @@
 import { checkApp } from "../apps/check.ts";
 import type { DatasetResult } from "../apps/result.ts";
 import { runDataset } from "../apps/run.ts";
-import type { App } from "../apps/schema.ts";
+import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
 import { coverageOf } from "../cube/coverage.ts";

@@ -4,8 +4,7 @@
 // read the hub's apps in tabs.ts. Browser code reads these, so nothing here reaches a Node module.
 import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
-import { AppId, Input, Name } from "../apps/schema.ts";
-import { Color, Icon } from "../apps/look.ts";
+import { AppId, Input, Name, Color, Icon } from "@dipper/contracts";
 
 export const HubId = Type.String({
   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSingle, formatStamp } from "./format.ts";
+import { formatSingle, formatStamp } from "@dipper/contracts";
 
 describe("formatStamp", () => {
   it("writes a date and time with its clock, on the clock it is written in", () => {

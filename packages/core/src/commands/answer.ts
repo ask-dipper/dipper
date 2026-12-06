@@ -1,9 +1,8 @@
 import { ANSWER, ANSWER_ROWS, Answer, AnswerRequest, VerifiedRequest } from "../apps/answer.ts";
 import { checkApp } from "../apps/check.ts";
-import { DATA_KINDS } from "../apps/kinds/index.ts";
+import { DATA_KINDS, type App, type DataComponent, type Dataset } from "@dipper/contracts";
 import { datasetMembers, datasetsRead, membersRead, readsDataset } from "../apps/reads.ts";
 import { findDataset, runDataset } from "../apps/run.ts";
-import type { App, DataComponent, Dataset } from "../apps/schema.ts";
 import { placedComponents } from "../apps/tree.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { coverageOf } from "../cube/coverage.ts";

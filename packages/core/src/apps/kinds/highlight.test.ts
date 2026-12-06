@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highlightCells, highlightFields, highlightOf, type Highlight } from "./highlight.ts";
+import { highlightCells, highlightFields, highlightOf, type Highlight } from "@dipper/contracts";
 
 const row = { product: "Quilt", days_left: 9, is_new: true, restock_on: "2026-11-20T00:00:00.000" };
 

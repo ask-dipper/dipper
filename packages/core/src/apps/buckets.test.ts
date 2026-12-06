@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Column, QueryResult } from "../cube/schema.ts";
 import type { Resolved } from "../dates/resolve.ts";
 import { fillBuckets, zeroEmptySums } from "./buckets.ts";
-import type { CubeDataset } from "./schema.ts";
+import type { CubeDataset } from "@dipper/contracts";
 
 const WEEKLY: CubeDataset = {
   measures: ["orders.count"],

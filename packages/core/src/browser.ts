@@ -1,5 +1,6 @@
 // What browser code may import from core: schemas, types, and pure functions that never reach
-// Node's built-in modules. dependency-cruiser.config.js enforces this.
+// Node's built-in modules. The app contracts live in @dipper/contracts, and this entry point
+// keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export type { ErrorCode } from "./errors.ts";
 export {
   AccessEdited,
@@ -21,8 +22,8 @@ export {
   CHART_SERIES_LIMIT,
   type AnswerParts,
 } from "./apps/answer.ts";
-export { boundOf } from "./apps/kinds/index.ts";
-export { kpi } from "./apps/kinds/kpi.ts";
+export { boundOf } from "@dipper/contracts";
+export { kpi } from "@dipper/contracts";
 export {
   allDriverExpandableIds,
   defaultDriverExpandedIds,
@@ -30,7 +31,7 @@ export {
   driverTree,
   driverTreeDatasets,
   type DriverTreeComponent,
-} from "./apps/kinds/driver-tree.ts";
+} from "@dipper/contracts";
 export {
   resolveDriverTree,
   type DriverDatasetState,
@@ -42,14 +43,14 @@ export {
   type DriverNodeSplitSpec,
   type DriverNodeSplitState,
 } from "./apps/kinds/driver-tree-split.ts";
-export { placeholder } from "./apps/kinds/placeholder.ts";
-export { markdown } from "./apps/kinds/markdown.ts";
-export { combo, type ComboComponent } from "./apps/kinds/combo.ts";
-export { scatter, type ScatterComponent, type AxisScale } from "./apps/kinds/scatter.ts";
-export { series, type SeriesComponent, type SeriesType } from "./apps/kinds/series.ts";
-export type { YAxis } from "./apps/kinds/y-axis.ts";
-export { highlightOf, type Highlight, type HighlightColor } from "./apps/kinds/highlight.ts";
-export { COLUMN_WIDTH } from "./apps/kinds/cells.ts";
+export { placeholder } from "@dipper/contracts";
+export { markdown } from "@dipper/contracts";
+export { combo, type ComboComponent } from "@dipper/contracts";
+export { scatter, type ScatterComponent, type AxisScale } from "@dipper/contracts";
+export { series, type SeriesComponent, type SeriesType } from "@dipper/contracts";
+export type { YAxis } from "@dipper/contracts";
+export { highlightOf, type Highlight, type HighlightColor } from "@dipper/contracts";
+export { COLUMN_WIDTH } from "@dipper/contracts";
 export {
   levelOf,
   MOST_REFERENCE_LINES,
@@ -57,8 +58,8 @@ export {
   type ReferenceLine,
   type ReferenceLines,
   type ScatterReferenceLines,
-} from "./apps/kinds/reference-lines.ts";
-export { DEFAULT_WINDOW, type Trendline, type TrendlineKind } from "./apps/kinds/trendline.ts";
+} from "@dipper/contracts";
+export { DEFAULT_WINDOW, type Trendline, type TrendlineKind } from "@dipper/contracts";
 export {
   LONGEST_TITLE,
   matchesColumn,
@@ -66,16 +67,10 @@ export {
   THEME_COLORS,
   type Stroke,
   type ThemeColor,
-} from "./apps/kinds/parts.ts";
-export { withLabels } from "./apps/kinds/labels.ts";
-export { table } from "./apps/kinds/table.ts";
-export {
-  totalCells,
-  totalHint,
-  totalParts,
-  totalsLabel,
-  type Totals,
-} from "./apps/kinds/totals.ts";
+} from "@dipper/contracts";
+export { withLabels } from "@dipper/contracts";
+export { table } from "@dipper/contracts";
+export { totalCells, totalHint, totalParts, totalsLabel, type Totals } from "@dipper/contracts";
 export { csvHeader, csvRows } from "./apps/csv.ts";
 export {
   DatasetResult,
@@ -97,9 +92,9 @@ export {
   type DataComponent,
   type Input,
   parseRef,
-} from "./apps/schema.ts";
-export { COLORS, ICONS, lookOf, type Color, type Icon, type Look } from "./apps/look.ts";
-export { AppOp } from "./apps/ops/schema.ts";
+} from "@dipper/contracts";
+export { COLORS, ICONS, lookOf, type Color, type Icon, type Look } from "@dipper/contracts";
+export { AppOp } from "@dipper/contracts";
 export { placedBy, type Placing } from "./apps/ops/placing.ts";
 export {
   COLUMNS,
@@ -112,8 +107,8 @@ export {
   snapHeight,
   stepHeight,
   type Block,
-} from "./apps/placement.ts";
-export { smallestSize, type Size } from "./apps/sizes.ts";
+} from "@dipper/contracts";
+export { smallestSize, type Size } from "@dipper/contracts";
 export {
   AddedAnswer,
   DiscardedApp,
@@ -139,7 +134,7 @@ export {
   compareSource,
   sparklineSource,
   type SparklineSource,
-} from "./apps/kinds/kpi.ts";
+} from "@dipper/contracts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export {
@@ -281,7 +276,7 @@ export {
   numberFormatter,
   styleOf,
   type Formats,
-} from "./apps/format.ts";
+} from "@dipper/contracts";
 export { says, saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./chat/thinking.ts";
 export { SEED_FILE_CAP } from "./dbt/seed-csv.ts";

@@ -1,8 +1,7 @@
 // Pure, browser-safe transform expanding live ad-hoc dimension splits inside a driver tree.
 import type { Column } from "../../cube/schema.ts";
-import { formatCell, type FormatCell } from "../format.ts";
+import { formatCell, type FormatCell, driverNodeId, type DriverNode } from "@dipper/contracts";
 import type { DatasetResult, DatasetSlice } from "../result.ts";
-import { driverNodeId, type DriverNode } from "./driver-tree.ts";
 import type { DriverDatasetState } from "./driver-tree-reconcile.ts";
 
 export interface DriverNodeSplitSpec {

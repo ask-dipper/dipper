@@ -45,6 +45,8 @@ flowchart TB
     drafts[["Drafts<br/>every change waits here until published"]]
   end
 
+  contracts["App files and edit contracts<br/><i>packages/contracts</i>"]
+
   subgraph outside["What commands read and write"]
     direction LR
     repo[("Client repo in git<br/>access.yaml, apps, hubs,<br/>model, transform, pipes")]
@@ -71,6 +73,7 @@ flowchart TB
   agent <-.-> ai
 
   door --> gate --> work
+  work --> contracts
   work --> drafts
   drafts -- publish commits --> repo
   work -- reads --> repo
@@ -92,7 +95,7 @@ flowchart TB
   class staff,dev,host,ai,sources person
   class client,charts,server,agent,mcp,cli way
   class door,gate door
-  class wquery,wapps,wmodel,wdata,wpeople,drafts work
+  class wquery,wapps,wmodel,wdata,wpeople,drafts,contracts work
   class repo,cube,dagster,box,pg,wh out
 ```
 

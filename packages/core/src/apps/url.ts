@@ -1,7 +1,7 @@
 // Input values in a page's URL, one search parameter per input, so a link reproduces the view.
 // A missing parameter takes the input's default, and an empty one clears the input. A hub's
 // filters are written the same way, so they take the place of its apps' inputs in a link.
-import type { App, Input } from "./schema.ts";
+import type { App, Input } from "@dipper/contracts";
 
 /** Writes the values of the app's inputs. Values for names the app doesn't have are left out. */
 export function inputsToSearch(

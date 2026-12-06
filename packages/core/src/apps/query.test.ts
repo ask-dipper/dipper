@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cubeQuery, type ResolvedValue } from "./query.ts";
-import type { CubeDataset } from "./schema.ts";
+import type { CubeDataset } from "@dipper/contracts";
 
 const TOTALS: CubeDataset = {
   measures: ["orders.net_revenue"],

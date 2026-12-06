@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { comparedValue, compareDataset, compareSource } from "./kinds/kpi.ts";
+import {
+  comparedValue,
+  compareDataset,
+  compareSource,
+  type App,
+  type Component,
+} from "@dipper/contracts";
 import { compareProblems } from "./kpi-compare.ts";
-import type { App, Component } from "./schema.ts";
 
 type Kpi = Extract<Component, { type: "kpi" }>;
 

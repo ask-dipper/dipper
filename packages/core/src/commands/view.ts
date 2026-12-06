@@ -4,7 +4,7 @@
 import Type, { type Static } from "typebox";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
-import { AppId } from "../apps/schema.ts";
+import { AppId } from "@dipper/contracts";
 import { inputsToSearch } from "../apps/url.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";

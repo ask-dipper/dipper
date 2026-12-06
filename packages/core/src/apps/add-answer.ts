@@ -3,10 +3,15 @@
 // get the next free name, and its dataset reads its inputs by the names they land under.
 import { isDeepStrictEqual } from "node:util";
 import { ANSWER, type AnswerParts } from "./answer.ts";
-import type { AppOp } from "./ops/schema.ts";
-import { NAME } from "./kinds/parts.ts";
+import {
+  type AppOp,
+  NAME,
+  parseRef,
+  writeRef,
+  type App,
+  type CubeDataset,
+} from "@dipper/contracts";
 import { datasetInputs } from "./reads.ts";
-import { parseRef, writeRef, type App, type CubeDataset } from "./schema.ts";
 import { placedComponents } from "./tree.ts";
 
 /** The longest name, less room for a number after it. */
