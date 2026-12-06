@@ -3,6 +3,7 @@
 // web server starts.
 import { execFileSync, spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -257,6 +258,27 @@ describe("stack/web.sh", () => {
     expect((await ranLog()).filter((line) => line.includes(`client=${sampleShop}|`))).toHaveLength(
       2,
     );
+  });
+
+  it("waits as long as DIPPER_STACK_WAIT_SECONDS says for the client's Postgres", async () => {
+    // Offset 97: Postgres on 5529, where nothing listens yet.
+    const gamma = join(clients, "gamma");
+    await createClientRepo(gamma, 97);
+    const start = Date.now();
+    expect(failure(["gamma"], { DIPPER_STACK_WAIT_SECONDS: "2" })).toMatch(
+      /gamma's stack isn't answering: Postgres on 127\.0\.0\.1:5529.*pnpm client:restart/su,
+    );
+    expect(Date.now() - start).toBeGreaterThanOrEqual(1500);
+    expect(await ranLog()).not.toContainEqual(expect.stringMatching(/^node /u));
+    // Once Postgres answers, the server starts.
+    const postgres = createServer((socket) => socket.end());
+    await new Promise<void>((done) => postgres.listen(5529, "127.0.0.1", done));
+    try {
+      runWeb(["gamma"], { DIPPER_STACK_WAIT_SECONDS: "2" });
+    } finally {
+      postgres.close();
+    }
+    expect(await ranLog()).toContainEqual(expect.stringContaining(`client=${gamma}|`));
   });
 
   it("lets Acme run a web server from each worktree", async () => {

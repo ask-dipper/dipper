@@ -131,11 +131,17 @@ With `DIPPER_WEB_SERVICE` set, `pnpm client:restart` starts no web app on 5173, 
 an earlier restart started there. After the stack, it writes the service's drop-in,
 `~/.config/systemd/user/<service>.d/override.conf`, so the service runs `stack/web.sh` from the
 release's checkout in `~/.dipper/releases/<version>`, with the client's absolute folder, this
-checkout's `.env`, and the release's sandbox image. It reloads systemd when the file changed,
+checkout's `.env`, the release's sandbox image, and `DIPPER_STACK_WAIT_SECONDS=120`. It reloads
+systemd when the file changed,
 restarts the service, and waits until `DIPPER_WEB_URL` answers. Each restart replaces that file, so
 put other settings in the unit itself or another drop-in. It refuses before stopping anything on a
 machine without systemd, or when the service isn't a `systemctl --user` unit there. When the
 service doesn't come up, read `journalctl --user -u <service>`.
+
+After the machine restarts, Docker starts the client's Pipelines and Dipper stacks again: a
+client's Dipper stack runs with `restart: unless-stopped`, and Acme's doesn't. A `--user` service
+can't wait on Docker with `After=`, so the web server waits up to `DIPPER_STACK_WAIT_SECONDS` for
+the client's Postgres before it starts, then exits, and `Restart=on-failure` tries again.
 
 ## 2. Empty state
 

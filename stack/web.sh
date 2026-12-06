@@ -113,4 +113,4 @@ fi
 cd "$root"
 pnpm --filter @dipper/ui build:mcp
 export DIPPER_WEB_URL=${DIPPER_WEB_URL:-http://127.0.0.1:5173}
-exec "$root/stack/client.sh" "$root/stack/web-lock.sh" node packages/ui/src/server/main.ts "${server_args[@]}"
+exec "$root/stack/client.sh" "$root/stack/web-server.sh" node packages/ui/src/server/main.ts "${server_args[@]}"

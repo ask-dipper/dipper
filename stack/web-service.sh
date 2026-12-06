@@ -60,6 +60,7 @@ restart_web_service() {
 WorkingDirectory=$release
 Environment=\"DIPPER_ENV_FILE=$env_file\"
 Environment=\"DIPPER_SANDBOX_IMAGE=$image\"
+Environment=\"DIPPER_STACK_WAIT_SECONDS=120\"
 ExecStart=
 ExecStart=\"$release/stack/web.sh\" --chat \"$client\" --fixed-port"
   if [[ ! -f $web_service_drop_in || $(<"$web_service_drop_in") != "$text" ]]; then

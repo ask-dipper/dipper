@@ -38,6 +38,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
   Upgrade step: none, or add `DIPPER_WEB_SERVICE` to a client whose live web app is a service.
 - A client's second web server refuses to start and names the one that runs, since two write the
   same chats and break each other's. Acme's worktrees still each run one. Upgrade step: none.
+- A client's Dipper stack starts again after its machine restarts, and the live web service that
+  `pnpm client:restart` manages waits up to two minutes for the client's Postgres instead of
+  failing at once. Acme's stack stays stopped. Upgrade step: run `pnpm client:restart <client>`
+  once on this release.
 
 ## 0.0.1
 

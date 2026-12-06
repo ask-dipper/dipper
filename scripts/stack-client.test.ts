@@ -177,6 +177,16 @@ describe("stack/client.sh", () => {
     );
   });
 
+  it("keeps a client's stack running after the machine restarts, and Acme's stopped", async () => {
+    expect(settings({ DIPPER_CLIENT_DIR: client }).get("DIPPER_RESTART")).toBe("unless-stopped");
+    expect(settings().has("DIPPER_RESTART")).toBe(false);
+    const compose = await readFile(join(ROOT, "compose.yaml"), "utf8");
+    for (const service of ["smokescreen", "postgres", "cube"]) {
+      const block = compose.split(new RegExp(`^  ${service}:$`, "mu"))[1]?.split(/^ {2}\S/mu)[0];
+      expect(block).toContain("restart: ${DIPPER_RESTART:-no}\n");
+    }
+  });
+
   it("uses a named folder in place, with its own data folder and its .env's secret", () => {
     const set = settings({ DIPPER_CLIENT_DIR: client });
     expect(set.get("DIPPER_CLIENT_DIR")).toBe(client);

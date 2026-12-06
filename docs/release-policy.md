@@ -86,6 +86,10 @@ start and names the one that runs, from the lock `web.lock` in the client's data
 `~/.dipper/clients/<client>/`. A lock left by a server that stopped doesn't count. Acme takes no
 lock, so each worktree can run its own.
 
+A client's Dipper stack starts again after its machine restarts, like its Pipelines stack, and its
+live web service waits for it ([new-client.md](new-client.md#run-the-live-web-app-as-a-service)).
+A client gets this from the first release that has it, at its next `pnpm client:restart`.
+
 To go back, set the earlier version and restart. Once no client pins a version, remove its
 checkout with `git worktree remove ~/.dipper/releases/<version>`.
 

@@ -280,6 +280,8 @@ describe("pnpm client:restart", () => {
           `WorkingDirectory=${release}`,
           `Environment="DIPPER_ENV_FILE=${join(dipper, ".env")}"`,
           `Environment="DIPPER_SANDBOX_IMAGE=dipper-sandbox:1.2.0"`,
+          // After the machine restarts, the server waits for the client's stack to come back.
+          `Environment="DIPPER_STACK_WAIT_SECONDS=120"`,
           "ExecStart=",
           `ExecStart="${release}/stack/web.sh" --chat "${client}" --fixed-port`,
           "",
