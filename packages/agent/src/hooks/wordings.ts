@@ -123,12 +123,35 @@ const SETTING: Readonly<Record<string, string>> = { color: "icon", groups: "visi
 
 const SETTING_VERBS: Readonly<Record<string, string>> = {
   title: "Rename",
+  description: "Change the description of",
   icon: "Change the icon of",
   visibility: "Change who can see",
   owner: "Change the owner of",
 };
 
-/** The verb app.set's input asks with, and whether it already says the flag it sets. */
+/** A setting whose question says its value: the value that turns it off, and the verb either way. */
+interface SaidSetting {
+  readonly off: false | null;
+  readonly offVerb: string;
+  readonly onVerb?: string;
+}
+
+const SAID_SETTINGS: Readonly<Record<string, SaidSetting>> = {
+  archived: { off: false, offVerb: "Restore", onVerb: "Archive" },
+  locked: { off: false, offVerb: "Unlock", onVerb: "Lock" },
+  description: { off: null, offVerb: "Remove the description of" },
+};
+
+/** The verb that says the setting's value, where one does. */
+function saidVerb(setting: string, value: unknown): string | undefined {
+  const said = SAID_SETTINGS[setting];
+  if (said === undefined) {
+    return undefined;
+  }
+  return value === said.off ? said.offVerb : said.onVerb;
+}
+
+/** The verb app.set's input asks with, and whether it already says the value it sets. */
 function settingVerb(input: unknown): { readonly verb: string; readonly says: boolean } {
   const fields = fieldsOf(input);
   const settings = new Set(
@@ -138,11 +161,9 @@ function settingVerb(input: unknown): { readonly verb: string; readonly says: bo
   if (settings.size !== 1 || setting === undefined) {
     return { verb: SEVERAL_SETTINGS, says: false };
   }
-  if (setting === "archived") {
-    return { verb: fields.get(setting) === false ? "Restore" : "Archive", says: true };
-  }
-  if (setting === "locked") {
-    return { verb: fields.get(setting) === false ? "Unlock" : "Lock", says: true };
+  const said = saidVerb(setting, fields.get(setting));
+  if (said !== undefined) {
+    return { verb: said, says: true };
   }
   return { verb: SETTING_VERBS[setting] ?? SEVERAL_SETTINGS, says: false };
 }
@@ -253,7 +274,7 @@ function asking(name: string, input: unknown, title: string | undefined): string
 }
 
 /**
- * Other fields the question leaves out: discard counters, and the kind and the flag the question's
+ * Other fields the question leaves out: discard counters, and the kind and the value the question's
  * own words already state.
  */
 const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
@@ -270,7 +291,7 @@ function details(name: string, input: unknown): string {
     unshown.push("version");
   }
   if (name === "app.set" && settingVerb(input).says) {
-    unshown.push("archived", "locked");
+    unshown.push(...Object.keys(SAID_SETTINGS));
   }
   const rest = [...fieldsOf(input)].filter(([key]) => !unshown.includes(key));
   const parts = rest.map(([key, value]) => `${key.replaceAll("_", " ")} ${JSON.stringify(value)}`);
