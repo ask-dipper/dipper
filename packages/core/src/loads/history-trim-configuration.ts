@@ -1,7 +1,7 @@
 // Source configuration and run reports shared by history reads and trim commands.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { trimResource } from "../sources/library.ts";
+import { trimRule, type TrimRule } from "../sources/library.ts";
 import type { Placement } from "../sources/placement.ts";
 import { withHistoryFloor } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
@@ -14,17 +14,17 @@ export async function trimSupport(
   context: Context,
   history: LoadHistory,
   source?: string,
-): Promise<{ reason: string; resource?: never } | { resource: string; reason?: never }> {
+): Promise<{ reason: string; rule?: never } | { rule: TrimRule; reason?: never }> {
   if (history.days === undefined) {
     return { reason: "A load that reads the whole source has no day-by-day history to trim." };
   }
   if (source === undefined || context.sources === undefined) {
     return { reason: "This load has no matching source settings for its history days." };
   }
-  const resource = await trimResource(context.sources, TRIM_JOB, source);
-  return resource === undefined
+  const rule = await trimRule(context.sources, TRIM_JOB, source);
+  return rule === undefined
     ? { reason: "This Pipelines release has no date-cutoff rule for this source." }
-    : { resource };
+    : { rule };
 }
 
 export async function checkedRun(context: Context, id: string, job: string): Promise<OneRun> {
