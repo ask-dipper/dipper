@@ -8,6 +8,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- Background draft checks on app pages no longer count as command usage (#104).
+  Upgrade step: none.
+
 - A sketch leaves placeholder status unknown when its gap check fails and retries after a write
   (#105). Upgrade step: none.
 

@@ -2,6 +2,7 @@
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { findPerson } from "../access/access.ts";
+import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context, Surface } from "../command.ts";
 import { downloadDataset, runCommand } from "../registry.ts";
@@ -142,6 +143,24 @@ describe("drawing an app", () => {
       expect(events.map(({ command, app }) => [command, app])).toEqual([
         ["app.get", "weekly-sales"],
       ]);
+    }
+  });
+
+  it("leaves browser draft checks out of usage and records explicit calls", async () => {
+    for (const surface of [SESSION, CLI, TOKEN]) {
+      const { context, events } = recording(surface, "maya@acme.com");
+      const result = await runCommand(
+        "app.draft.get",
+        { app: "weekly-sales" },
+        {
+          ...context,
+          drafts: memoryAppDrafts(),
+        },
+      );
+      expect(result).toMatchObject({ ok: false, error: { code: "not_found" } });
+      expect(events.map(({ command }) => command)).toEqual(
+        surface === SESSION ? [] : ["app.draft.get"],
+      );
     }
   });
 
