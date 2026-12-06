@@ -91,8 +91,15 @@ export const LiveHub = Type.Object(
     apps: Type.Optional({
       ...apps,
       description:
-        "The hub's apps as its file lists them, in tab order, for an editor to change and save. Editors only.",
+        "The hub's apps the person can see, as its file lists them, in tab order, for an editor to change and save. Editors only.",
     }),
+    hidden: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        description:
+          "How many apps the hub holds that the person can't see. hub.save keeps them where they are. Editors only.",
+      }),
+    ),
     tabs: Type.Array(HubTab, {
       description:
         "The hub's apps in tab order, without the ones the person can't see and the archived ones.",

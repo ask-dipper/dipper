@@ -29,7 +29,7 @@ export async function listHubIds(repoDir: string): Promise<string[]> {
 }
 
 /** Checks a hub file's text. Its id must match the file's name. */
-function checkHubText(text: string, id: string, weekStart: Weekday): CheckedHub {
+export function checkHubText(text: string, id: string, weekStart: Weekday): CheckedHub {
   const document = parseDocument(text);
   if (document.errors.length > 0) {
     return { ok: false, problems: document.errors.map((error) => error.message) };
@@ -65,7 +65,7 @@ async function readChecked(context: Context, id: string): Promise<Hub | undefine
 }
 
 /** A hub shows to anyone who can open at least one of its apps (concept/apps.md#hubs). */
-async function seen(context: Context, hub: Hub): Promise<boolean> {
+export async function seen(context: Context, hub: Hub): Promise<boolean> {
   return (await tabsFor(context, hub)).length > 0;
 }
 

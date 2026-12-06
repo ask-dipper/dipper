@@ -2,7 +2,10 @@
 // what dipper validate says about a hub file.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { LiveHub } from "../hubs/schema.ts";
 import { validateHubs } from "../hubs/validate.ts";
 import { failed, logOf, NOW } from "./client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -74,11 +77,19 @@ describe("hub.get and hub.list", () => {
 
   it("gives an editor the hub's apps as its file lists them, and a viewer only the tabs", async () => {
     const { run } = await hubsRepo(fake.cube);
-    await expect(run("li@acme.com", "hub.get", { hub: "revenue" })).resolves.toMatchObject({
-      result: { apps: ["sales", { app: "ads", inputs: { range: "period" } }], tabs: [SALES_TAB] },
+    await expect(run("omar@acme.com", "hub.get", { hub: "revenue" })).resolves.toMatchObject({
+      result: { apps: ["sales", { app: "ads", inputs: { range: "period" } }], hidden: 0 },
     });
     const viewer = await run("sam@acme.com", "hub.get", { hub: "revenue" });
     expect(viewer).not.toHaveProperty("result.apps");
+    expect(viewer).not.toHaveProperty("result.hidden");
+  });
+
+  it("gives an editor only the apps they can see, with a count of the others", async () => {
+    const { run } = await hubsRepo(fake.cube);
+    const li = await run("li@acme.com", "hub.get", { hub: "revenue" });
+    expect(li).toMatchObject({ result: { apps: ["sales"], hidden: 1, tabs: [SALES_TAB] } });
+    expect(JSON.stringify(li)).not.toContain("ads");
   });
 
   it("drops an archived app out of the hub's tabs", async () => {
@@ -133,11 +144,46 @@ describe("hub.save and hub.remove", () => {
     await expect(run("ana@acme.com", "hub.save", REVENUE)).resolves.toEqual(
       failed("invalid_input", "There is no app sales."),
     );
+    await expect(run("li@acme.com", "hub.save", REVENUE)).resolves.toEqual(
+      failed("invalid_input", "There is no app ads."),
+    );
     await expect(run("sam@acme.com", "hub.save", REVENUE)).resolves.toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
     await expect(hubFile()).resolves.toBe(HUB);
+  });
+
+  it("keeps the apps the person can't see, in place, when they change the hub", async () => {
+    const { run, hubFile } = await hubsRepo(fake.cube);
+    const got = await run("li@acme.com", "hub.get", { hub: "revenue" });
+    const { id, title, apps, filters } = Value.Parse(LiveHub, got.ok ? got.result : null);
+    await expect(
+      run("li@acme.com", "hub.save", { id, title: `${title} in`, apps, filters }),
+    ).resolves.toMatchObject({ ok: true, result: { title: "Revenue in", apps: ["sales"] } });
+    expect(parse(await hubFile())).toEqual({ ...REVENUE, title: "Revenue in" });
+  });
+
+  it("refuses a change that breaks a filter of an app the person can't see, without naming it", async () => {
+    const { run, hubFile } = await hubsRepo(fake.cube);
+    await expect(
+      run("li@acme.com", "hub.save", { id: "revenue", title: "Revenue", apps: ["sales"] }),
+    ).resolves.toEqual(
+      failed(
+        "invalid_input",
+        "The change breaks how the hub's filters fit 1 app in it that you can't see. Keep the filters it uses as they are.",
+      ),
+    );
+    await expect(hubFile()).resolves.toBe(HUB);
+  });
+
+  it("refuses to save over a hub the person can't see, and leaves its file as it was", async () => {
+    const hub = HUB.replace("  - sales\n", "");
+    const { run, hubFile } = await hubsRepo(fake.cube, hub);
+    await expect(
+      run("li@acme.com", "hub.save", { id: "revenue", title: "Mine", apps: ["sales"] }),
+    ).resolves.toEqual(failed("invalid_input", "The id revenue is taken. Choose another."));
+    await expect(hubFile()).resolves.toBe(hub);
   });
 
   it("removes a hub without touching its apps", async () => {
