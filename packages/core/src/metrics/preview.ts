@@ -6,7 +6,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { loadMembers, loadQuery, type CubeConnection } from "../cube/client.ts";
-import { requestFor } from "../cube/request.ts";
+import { requestFor } from "../query/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { addDays, addUnits, startOf, todayIn } from "../dates/calendar.ts";
 import type { Noun } from "../drafts/versioned.ts";

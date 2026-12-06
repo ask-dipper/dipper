@@ -2,8 +2,7 @@
 // alternatives, and validates query/dataset dimension compatibility against model reachability.
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
-import { EMPTY_REACH, readModelReach, type ModelReach } from "../model/view-reach.ts";
-import type { ViewReach } from "./view-reach.ts";
+import type { JoinReach, ViewReach } from "./view-reach.ts";
 import { memberOf } from "./personal.ts";
 import type { CubeQuery } from "./schema.ts";
 
@@ -144,7 +143,7 @@ function classifyQuery(
   return { measures: [...state.measures], roles: state.roles };
 }
 
-function requiredFactsFor(measure: string, reach: ModelReach): ReadonlySet<string> | undefined {
+function requiredFactsFor(measure: string, reach: JoinReach): ReadonlySet<string> | undefined {
   const [owner, short] = splitMember(measure);
   const view = reach.views.get(owner);
   if (view !== undefined) {
@@ -158,7 +157,7 @@ function checkFactReach(
   field: string,
   measureOwner: string,
   fact: string,
-  reach: ModelReach,
+  reach: JoinReach,
 ): { readonly sourceCube?: string | undefined; readonly reachable: boolean } {
   const [fieldOwner, fieldShort] = splitMember(field);
   const view = reach.views.get(fieldOwner);
@@ -214,7 +213,7 @@ function alternativesText(
     readonly pronoun: string;
   },
   visible: VisibleSets,
-  reach: ModelReach,
+  reach: JoinReach,
 ): string {
   const { view, sameView, facts, pronoun } = context;
   if (view !== undefined && sameView) {
@@ -236,7 +235,7 @@ interface CompatibilityCheck {
   readonly role: FieldRole;
   readonly measures: readonly string[];
   readonly visible: VisibleSets;
-  readonly reach: ModelReach;
+  readonly reach: JoinReach;
 }
 
 interface FieldCheckSummary {
@@ -309,7 +308,7 @@ function problemForField(check: CompatibilityCheck): string | undefined {
 export function incompatibleSplitProblems(
   query: QueryParts,
   visible: VisibleSets,
-  reach: ModelReach,
+  reach: JoinReach,
 ): string[] {
   const { measures, roles } = classifyQuery(query, visible.measures);
   if (measures.length === 0) {
@@ -343,15 +342,16 @@ function fallbackJoinMessage(query: CubeQuery, visible: VisibleSets): string | u
  */
 export async function translatedJoinError(
   error: unknown,
-  request: { readonly query: CubeQuery; readonly repoDir?: string | undefined },
+  request: { readonly query: CubeQuery; readonly readJoinReach?: () => Promise<JoinReach> },
   meta: JoinErrorMeta,
 ): Promise<unknown> {
   if (!isJoinPathError(error)) {
     return error;
   }
   const visible = visibleFromMeta(meta);
-  const reach = request.repoDir === undefined ? EMPTY_REACH : await readModelReach(request.repoDir);
-  const problems = incompatibleSplitProblems(request.query, visible, reach);
+  const reach = await request.readJoinReach?.();
+  const problems =
+    reach === undefined ? [] : incompatibleSplitProblems(request.query, visible, reach);
   if (problems.length > 0) {
     return new CommandError("invalid_input", problems.join(" "), { cause: error });
   }
