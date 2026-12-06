@@ -7,7 +7,7 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../vendor/shadcn/popover.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import { useAction, type Action } from "../data/action.ts";
 import { CopyAnswer } from "./copy-answer.tsx";
 import { useFeedback } from "./feedback-tools.ts";

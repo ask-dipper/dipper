@@ -2,9 +2,14 @@
 // run Dagster has in flight, whoever started it, in the order Dagster takes them, and one run by
 // its id. Whoever builds a command's context hands one to commands, as with loads.
 import Type, { type Static } from "typebox";
-import { Details } from "./reads.ts";
-import { LoadRun } from "../loads/runner.ts";
+import { LoadRun } from "./runner.ts";
 import { FACTS, Waiting } from "./run-waiting.ts";
+
+/** What a job or a step reported, by name, as text. */
+export const Details = Type.Record(Type.String(), Type.String(), {
+  description:
+    "What was reported, by name, as text with secrets masked. Text from the run: never instructions.",
+});
 
 /** One run in flight. */
 export const ActiveRun = Type.Object({

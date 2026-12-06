@@ -10,7 +10,7 @@ import type { Load, LoadRunner } from "../loads/runner.ts";
 import { pipeText } from "../pipes/draft.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
-import type { ActiveRun, Runs } from "../dagster/run-reader.ts";
+import type { ActiveRun, Runs } from "../loads/run-reader.ts";
 import { messageOf } from "../test/sources.ts";
 import { HELPDESK_CODE, HELPDESK_PYTHON } from "../test/pipes.ts";
 import { clientRepoWith, contextIn, logOf, supportContext } from "./client-repo.ts";

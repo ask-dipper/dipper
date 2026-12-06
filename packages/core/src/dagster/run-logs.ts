@@ -4,7 +4,7 @@
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import { redacted } from "../privacy/redact.ts";
-import type { RunEvent, RunLog } from "./run-reader.ts";
+import type { RunEvent, RunLog } from "../loads/run-reader.ts";
 import type { Ask } from "./ask.ts";
 
 /** How many events one request reads, and how many requests one read makes at most. */

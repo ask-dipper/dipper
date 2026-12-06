@@ -3,7 +3,7 @@
 import { placeholder, scatter, type Component } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { loadedValue, useDataset } from "../dataset.ts";
-import type { SendOp } from "../../layout/edit/context.ts";
+import type { SendOp } from "../../data/app-edit.ts";
 import { useAhead } from "./ahead.ts";
 import { AxisScales } from "./axis-scales.tsx";
 import { shownFields } from "./fields.ts";

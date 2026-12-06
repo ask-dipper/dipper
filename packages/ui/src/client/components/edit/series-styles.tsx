@@ -18,7 +18,7 @@ import type { ReactNode } from "react";
 import { comboData } from "../../data/combo.ts";
 import { scatterData } from "../../data/scatter.ts";
 import { chartData, colorOf, seriesName, type ChartSeries } from "../../data/series.ts";
-import { update, type SendOp } from "../../layout/edit/context.ts";
+import { update, type SendOp } from "../../data/app-edit.ts";
 import { usePage } from "../../page.ts";
 import { withField } from "../../data/field-map.ts";
 import { Segmented, type Choice } from "../segmented.tsx";

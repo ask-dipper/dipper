@@ -14,7 +14,7 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { NAMES } from "../../data/reference-lines.ts";
-import { update, type SendOp } from "../../layout/edit/context.ts";
+import { update, type SendOp } from "../../data/app-edit.ts";
 import type { ShownField } from "./fields.ts";
 import { LineParts } from "./line-parts.tsx";
 import { Segmented, type Choice } from "../segmented.tsx";

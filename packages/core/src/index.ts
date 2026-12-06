@@ -103,7 +103,7 @@ export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
 export type { Skill } from "./skills/file.ts";
 export { skillsFor } from "./skills/repo.ts";
 export { skillAnswers } from "./skills/summary.ts";
-export { validateRepo } from "./repo/validate.ts";
+export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";
 export type { IssueFiler } from "./feedback/issue-filer.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";

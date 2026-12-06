@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import type { SendOp } from "../../layout/edit/context.ts";
+import type { SendOp } from "../../data/app-edit.ts";
 import { FieldDetail } from "./field-detail.tsx";
 import { kindOf, shownName, summaryOf, type Kind } from "./field-summary.ts";
 import type { ShownField } from "./fields.ts";

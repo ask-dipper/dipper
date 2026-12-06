@@ -2,8 +2,8 @@
 // Dagster has no "place in line": it lists the runs in flight and its queue's limits, and its
 // queue takes waiting runs by priority, then oldest first, each as soon as no limit holds it back.
 // This file follows the same rules, so the runs it names ahead are the ones Dagster will run first.
-import type { ActiveRun, RunFacts, RunList } from "./run-reader.ts";
-import type { RunAhead, Waiting } from "./run-waiting.ts";
+import type { ActiveRun, RunFacts, RunList } from "../loads/run-reader.ts";
+import type { RunAhead, Waiting } from "../loads/run-waiting.ts";
 import { instant } from "./job-runs.ts";
 
 /** A run in flight as Dagster lists it. */

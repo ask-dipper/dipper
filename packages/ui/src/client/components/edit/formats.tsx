@@ -2,7 +2,7 @@
 // are set per field, where its row in the Edit menu opens (field-detail.tsx).
 import type { Component, DatasetResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import { update, type SendOp } from "../../layout/edit/context.ts";
+import { update, type SendOp } from "../../data/app-edit.ts";
 import { fieldLabel, sampleOf } from "./fields.ts";
 import { FormatField } from "./format-field.tsx";
 

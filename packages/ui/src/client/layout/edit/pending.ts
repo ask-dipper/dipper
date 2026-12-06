@@ -12,7 +12,7 @@ import {
 } from "@dipper/core/browser";
 import { useMemo } from "react";
 import { useOptimisticEdits, type Preview } from "../../data/optimistic-edits.ts";
-import type { SendOp } from "./context.ts";
+import type { SendOp } from "../../data/app-edit.ts";
 
 type Components = readonly Component[];
 

@@ -1,8 +1,8 @@
 // A new client's repo, made in a temporary folder.
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { clientFrom, makeClientRepo, pinProblem } from "./client-new.ts";
 
@@ -185,3 +185,63 @@ describe("makeClientRepo", () => {
 function never(): never {
   throw new Error("The choices are valid.");
 }
+
+it("generates the client from the release even when the checkout's template changed", async () => {
+  const folder = dirname(target);
+  const repo = join(folder, "repo");
+  const bin = join(folder, "bin");
+  await Promise.all([mkdir(repo), mkdir(bin)]);
+  const runGit = (...args: string[]) =>
+    execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+  runGit("init", "--quiet");
+  runGit("config", "user.name", "Setup");
+  runGit("config", "user.email", "setup@example.org");
+  await writeFile(join(repo, "template.txt"), "released template");
+  runGit("add", ".");
+  runGit("commit", "--quiet", "-m", "Released generator");
+  runGit("tag", "-a", "v1.2.3", "-m", "Release");
+  await writeFile(join(repo, "template.txt"), "unreleased template");
+  runGit("commit", "--quiet", "-am", "Change template");
+
+  await writeFile(
+    join(bin, "pnpm"),
+    `#!/bin/sh
+set -eu
+case "$*" in
+  "install --frozen-lockfile") ;;
+  "run client:new "*)
+    test "$(git rev-parse HEAD)" = "$(git rev-parse 'v1.2.3^{commit}')"
+    mkdir "$3"
+    cp template.txt "$3/result.txt"
+    echo DIPPER_VERSION=1.2.3 > "$3/dipper.env"
+    ;;
+  *) exit 18 ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  const before = runGit("worktree", "list", "--porcelain");
+  try {
+    const helper = join(import.meta.dirname, "client-new/released.ts");
+    execFileSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "--eval",
+        "const { generateAtRelease } = await import(process.argv[1]); process.exitCode = await generateAtRelease(process.argv[2], process.argv[3], [process.argv[4]]);",
+        helper,
+        repo,
+        "v1.2.3^{commit}",
+        target,
+      ],
+      { env: { PATH: `${bin}:/usr/bin:/bin`, TMPDIR: folder } },
+    );
+    await expect(readFile(join(target, "result.txt"), "utf8")).resolves.toBe("released template");
+    await expect(readFile(join(target, "dipper.env"), "utf8")).resolves.toBe(
+      "DIPPER_VERSION=1.2.3\n",
+    );
+    expect(runGit("worktree", "list", "--porcelain")).toBe(before);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});

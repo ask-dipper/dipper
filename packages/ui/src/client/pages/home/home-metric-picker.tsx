@@ -3,7 +3,7 @@
 // as on the Metrics page. A person checks metrics in the order they want them, picks the days
 // the tiles cover (home-range-picker.tsx), and saves, or goes back to the workspace's metrics over
 // the last 7 completed days. Nothing changes until they do one or the other.
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import { canBeOnHome, HOME_METRICS, type HomeMetrics, type Metric } from "@dipper/core/browser";
 import { Settings2Icon } from "lucide-react";
 import { useCallback, useId, useState, type ReactNode } from "react";

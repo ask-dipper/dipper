@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { contextIn } from "../commands/client-repo.ts";
 import { followedNow, notFoundNow, startedRuns } from "./followed.ts";
 import type { LoadHistories } from "./history.ts";
-import type { OneRun, Runs } from "../dagster/run-reader.ts";
+import type { OneRun, Runs } from "./run-reader.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const RUN: OneRun = {
