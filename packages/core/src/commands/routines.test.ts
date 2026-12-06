@@ -326,6 +326,43 @@ Run finance check.`,
 });
 
 describe("routine.update, pause, resume, list, get, remove", () => {
+  it("refuses an edit prepared before the scheduler paused the routine", async () => {
+    const created = Value.Parse(
+      RoutineView,
+      await done(
+        "routine.create",
+        { name: "Routine", schedule: "0 9 * * *", prompt: "Check orders." },
+        as(SAM),
+      ),
+    );
+    const concurrent: RoutineStore = {
+      ...routines,
+      setSettings: async (id, settings, prev) => {
+        await routines.setState(
+          id,
+          { state: "paused", pausedReason: "Run failed", updatedAt: settings.updatedAt },
+          prev,
+        );
+        return routines.setSettings(id, settings, prev);
+      },
+    };
+    await expect(
+      runCommand(
+        "routine.update",
+        { id: created.id, name: "New name" },
+        {
+          ...as(SAM),
+          routines: concurrent,
+        },
+      ),
+    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    await expect(routines.get(created.id)).resolves.toMatchObject({
+      name: "Routine",
+      state: "paused",
+      pausedReason: "Run failed",
+    });
+  });
+
   it("updates fields within kind, pauses, resumes, and isolates access with admin redaction", async () => {
     const created = Value.Parse(
       RoutineView,

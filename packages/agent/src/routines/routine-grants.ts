@@ -86,10 +86,6 @@ export async function saveRoutineGrant(
   if (routines === undefined) {
     return;
   }
-  const routine = await routines.get(pending.routineId);
-  if (routine === undefined || routine.owner !== personKey(owner) || routine.kind !== "recurring") {
-    return;
-  }
   const grant: RoutineGrant = {
     id: randomUUID(),
     command: pending.command,
@@ -97,12 +93,24 @@ export async function saveRoutineGrant(
     label: pending.label,
     grantedAt: now.toISOString(),
   };
-  const grants = addRoutineGrant(routine.grants, grant);
-  if (grants.length === routine.grants.length) {
-    return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const routine = await routines.get(pending.routineId);
+    if (
+      routine === undefined ||
+      routine.owner !== personKey(owner) ||
+      routine.kind !== "recurring"
+    ) {
+      return;
+    }
+    const grants = addRoutineGrant(routine.grants, grant);
+    if (grants.length === routine.grants.length) {
+      return;
+    }
+    if (await routines.setGrants(routine.id, grants, routine.grants, grant.grantedAt)) {
+      return;
+    }
   }
-  const { lastRun: _lastRun, spendUsd: _spend, ...stored } = routine;
-  await routines.update({ ...stored, grants, updatedAt: grant.grantedAt });
+  throw new Error("The routine's permissions changed repeatedly before the grant could be saved.");
 }
 
 /** Opens the newly created recurring routine's conversation and starts an immediate test run. */

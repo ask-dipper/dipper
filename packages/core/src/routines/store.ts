@@ -1,13 +1,24 @@
 // Where routines and their runs live (concept/routines.md): in the stack's Postgres (sql.ts),
 // or in memory where there is no database.
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
-import type { Routine, RoutineRun } from "./schema.ts";
+import type { Routine, RoutineGrant, RoutineRun } from "./schema.ts";
 
 /** A routine as stored. Its newest run and total spend come from its runs. */
 export type StoredRoutine = Omit<Routine, "lastRun" | "spendUsd">;
 
 /** A routine's new state, and when it changed. */
 type RoutineStateChange = Pick<StoredRoutine, "state" | "pausedReason" | "updatedAt">;
+
+/** The owner's editable content and timing, independent of the run's conversation and state. */
+export type RoutineSettings = Pick<
+  StoredRoutine,
+  "name" | "schedule" | "runAt" | "prompt" | "skill" | "skillInputs" | "delivery" | "updatedAt"
+>;
+
+/** Give an edit a new revision even if two changes happened within one clock tick. */
+export function nextRoutineRevision(previous: string, at: Date): string {
+  return new Date(Math.max(new Date(previous).getTime() + 1, at.getTime())).toISOString();
+}
 
 interface RoutineFilter {
   readonly owner?: string | undefined;
@@ -29,6 +40,15 @@ export interface RoutineStore {
   readonly list: (filter?: RoutineFilter) => Promise<Routine[]>;
   /** Overwrites an existing routine with matching ID. */
   readonly update: (routine: StoredRoutine) => Promise<void>;
+  /** Writes editable settings only if the caller's snapshot of the routine is still current. */
+  readonly setSettings: (id: string, settings: RoutineSettings, prev: string) => Promise<boolean>;
+  /** Replaces the grant list only if the previous list still matches. */
+  readonly setGrants: (
+    id: string,
+    grants: StoredRoutine["grants"],
+    previous: readonly RoutineGrant[],
+    at: string,
+  ) => Promise<boolean>;
   /**
    * Sets only the routine's state when `updatedAt` still matches `prev`, preserving concurrent
    * edits made by its owner. Resolves with whether it updated.
@@ -128,27 +148,46 @@ function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined
 export function memoryRoutines(): RoutineStore {
   const routines = new Map<string, StoredRoutine>();
   const runLog = new Map<string, RoutineRun[]>();
-  const crud = memoryItemStore<StoredRoutine, Routine, RoutineStateChange>(routines, {
-    normalize: copyRoutine,
-    hydrate: (routine) => {
-      const entries = runLog.get(routine.id) ?? [];
-      const newest = sortedRuns(entries)[0];
-      const spendUsd = entries.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
-      return {
-        ...copyRoutine(routine),
-        lastRun: newest === undefined ? null : { at: newest.at, outcome: newest.outcome },
-        spendUsd,
-      };
+  const crud = memoryItemStore<StoredRoutine, Routine, RoutineStateChange | RoutineSettings>(
+    routines,
+    {
+      normalize: copyRoutine,
+      hydrate: (routine) => {
+        const entries = runLog.get(routine.id) ?? [];
+        const newest = sortedRuns(entries)[0];
+        const spendUsd = entries.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
+        return {
+          ...copyRoutine(routine),
+          lastRun: newest === undefined ? null : { at: newest.at, outcome: newest.outcome },
+          spendUsd,
+        };
+      },
+      onRemove: (id) => {
+        runLog.delete(id);
+      },
     },
-    onRemove: (id) => {
-      runLog.delete(id);
-    },
-  });
+  );
   return {
     create: crud.create,
     get: crud.get,
     list: async (filter) => crud.listMatching((each) => matchesFilter(each, filter)),
     update: crud.update,
+    setSettings: crud.setState,
+    setGrants: async (id, grants, previous, at) => {
+      const existing = routines.get(id);
+      if (existing === undefined || JSON.stringify(existing.grants) !== JSON.stringify(previous)) {
+        return Promise.resolve(false);
+      }
+      routines.set(
+        id,
+        copyRoutine({
+          ...existing,
+          grants,
+          updatedAt: nextRoutineRevision(existing.updatedAt, new Date(at)),
+        }),
+      );
+      return Promise.resolve(true);
+    },
     setState: crud.setState,
     setConversation: async (id, conversation) => {
       const existing = routines.get(id);
