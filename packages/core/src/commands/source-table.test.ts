@@ -261,6 +261,39 @@ describe("source.table.add", () => {
     );
   });
 
+  it("uses dataset metadata from a later owned load when the first has none", async () => {
+    const { context, loads, clientYaml } = await client({ perTab: true });
+    const { dataset: _dataset, ...unnamed } = load(
+      "google_sheets_catalog_item_master_load",
+      "raw_catalog",
+    );
+    loads.list.mockResolvedValue([
+      unnamed,
+      load("google_sheets_catalog_targets_load", "raw_catalog_owner"),
+    ]);
+    cube.replies.push(holding("prices"));
+    expect(messageOf(await runCommand("source.table.add", PRICES, context))).toContain(
+      "raw_catalog_owner holds a table named prices already",
+    );
+    expect(await clientYaml()).toBe(CLIENT_YAML);
+  });
+
+  it("leaves the connection unchanged when its loads disagree about the dataset", async () => {
+    const { context, loads, clientYaml } = await client({ perTab: true });
+    loads.list.mockResolvedValue([
+      load("google_sheets_catalog_item_master_load", "raw_catalog"),
+      load("google_sheets_catalog_targets_load", "raw_catalog_other"),
+    ]);
+    const added = await runCommand("source.table.add", PRICES, context);
+    const removed = await runCommand("source.table.remove", TARGETS_TAB, context);
+    for (const reply of [added, removed]) {
+      expect(reply).toMatchObject({ ok: false, error: { code: "conflict" } });
+      expect(messageOf(reply)).toContain("raw_catalog, raw_catalog_other");
+    }
+    expect(loads.reload).not.toHaveBeenCalled();
+    expect(await clientYaml()).toBe(CLIENT_YAML);
+  });
+
   it.each(["add", "remove"] as const)(
     "reloads the sibling location before the tab owner on %s and recovery",
     async (action) => {

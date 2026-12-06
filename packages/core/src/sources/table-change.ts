@@ -104,13 +104,24 @@ async function reloaded(
 }
 
 /**
- * The dataset the load writes, as Dagster names it, or as Pipelines names a connection's where
- * Dagster doesn't say. Refused where neither says, since every guard on a table reads it.
+ * The dataset the connection's loads write. Prefer metadata from any owned load, and refuse
+ * conflicting metadata before a table guard can read the wrong dataset.
  */
 async function datasetOf(context: Context, { load, placement, text }: OnSource): Promise<string> {
   const loads = context.loads === undefined ? [] : await context.loads.list(context.signal);
   const owns = ownsLoad(placement, text);
-  const dataset = loads.find((each) => owns(each.name))?.dataset;
+  const datasets = [
+    ...new Set(
+      loads.flatMap(({ name, dataset }) => (owns(name) && dataset !== undefined ? [dataset] : [])),
+    ),
+  ];
+  if (datasets.length > 1) {
+    throw new CommandError(
+      "conflict",
+      `Dagster lists more than one dataset for ${placement.label}: ${datasets.toSorted().join(", ")}. Resolve which dataset its loads own before changing its tables.`,
+    );
+  }
+  const [dataset] = datasets;
   if (dataset !== undefined) {
     return dataset;
   }
