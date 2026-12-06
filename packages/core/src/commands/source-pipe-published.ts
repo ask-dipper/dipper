@@ -16,7 +16,7 @@ import { pipeLoad } from "../pipes/turn-on.ts";
 import { git, isGitRoot } from "../repo/git.ts";
 import { NOTHING } from "../strict.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
-import { checkedWaiting } from "./developer-drafts.ts";
+import { checkedWaiting } from "../drafts/checks.ts";
 import { forPerson, Named, pipeChecksOf } from "./source-pipes.ts";
 
 /** The published pipe. Throws not_found when the client repo holds none by that name. */

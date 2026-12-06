@@ -52,7 +52,7 @@ import {
   developerKept,
   verifyCheckedFiles,
   type Checking,
-} from "./developer-drafts.ts";
+} from "../drafts/checks.ts";
 import {
   namedVersion,
   type DraftCall,

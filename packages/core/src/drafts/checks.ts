@@ -1,12 +1,12 @@
-// What the drafts developers check share, whichever they hold: a dbt model (dbt.ts) or one of the
-// client's own pipes (source-pipes.ts). What draft.list shows of them, how a check commits the
+// What the drafts developers check share, whichever they hold: a dbt model or one of the
+// client's own pipes. What draft.list shows of them, how a check commits the
 // draft beside the client repo's history and says whether it is still the draft's, and how the
 // draft's checks, their branch, and their scratch build go with it once it is discarded or
 // published.
 import Type, { type Static, type TProperties, type TSchema } from "typebox";
 import type { Context } from "../command.ts";
 import type { Drop } from "../loads/drop-runner.ts";
-import { dropDraft, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
+import { dropDraft, mustBeVersion, readDraft, type Drafts } from "./versioned.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import type { LoadRun } from "../loads/runner.ts";
@@ -15,7 +15,7 @@ import { withWaiting } from "../loads/waiting.ts";
 import { exitedWith, git, GIT_FATAL, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { deleteScratch, scratchCommit } from "../repo/scratch.ts";
-import { keptKind, type KeptKind } from "../drafts/kind.ts";
+import { keptKind, type KeptKind } from "./kind.ts";
 
 /**
  * How a kind's drafts are checked: the branch a check commits to, the drop job that deletes the

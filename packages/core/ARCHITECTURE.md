@@ -292,7 +292,8 @@ flowchart LR
 - `model/reads.ts` resolves marts and lookups for Cube, dbt, and lineage. `model/member-plan.ts`
   lays out the YAML and access policy shared by drafts of metrics, segments, and dimensions.
 - `drafts/kind.ts` defines how versioned drafts plug into the shared commands. Each feature
-  owns the checks and writes for the draft it defines.
+  owns the rules for the draft it defines. `drafts/checks.ts` handles scratch commits,
+  verification, and cleanup for drafts checked by Dagster.
 - `repo/` owns file and git operations. Root workflows such as `validate-repo.ts` and
   `model-rename.ts` coordinate the features that use them.
 
