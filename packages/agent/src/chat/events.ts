@@ -79,9 +79,9 @@ function choicesOf(blocks: readonly string[]): AgentEvent[] {
 }
 
 /** The command that starts a new app's draft, which the client then opens. */
-const APP_CREATE = "app.create";
+const NEW_APP = new Set(["app.create", "app.copy"]);
 
-/** What app.create's result says of the new app: its id, and its title in the draft. */
+/** What a new draft result says of the new app: its id, and its title in the draft. */
 const Created = Type.Object({
   id: Type.String(),
   app: Type.Union([Type.Object({ title: Type.String() }), Type.Null()]),
@@ -90,7 +90,7 @@ const Created = Type.Object({
 const isCreated = (value: unknown): value is Static<typeof Created> => Value.Check(Created, value);
 
 /**
- * The page of the app a successful app.create call made, so the person sees its draft without
+ * The page of the app a successful app creation or copy call made, so the person sees its draft without
  * looking for it (concept/chat.md#three-kinds-of-agent-action). Opening it publishes nothing.
  */
 function createdOf(blocks: readonly string[]): AgentEvent[] {
@@ -129,7 +129,7 @@ function viewEvents(tool: string, blocks: readonly string[]): AgentEvent[] {
   if (tool === SKILL_GET) {
     return fullPageOf(blocks);
   }
-  if (tool === APP_CREATE) {
+  if (NEW_APP.has(tool)) {
     return createdOf(blocks);
   }
   return tool === VIEW_SET ? choicesOf(blocks) : [];

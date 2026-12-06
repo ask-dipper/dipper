@@ -30,6 +30,7 @@ import { answerFromApp, answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
+  appCopy,
   appCreate,
   appDiscard,
   appDraftGet,
@@ -192,6 +193,7 @@ export const commands: readonly Command[] = [
   appList,
   appGet,
   appSet,
+  appCopy,
   appCreate,
   appEdit,
   appDraftGet,

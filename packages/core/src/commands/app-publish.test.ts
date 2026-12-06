@@ -26,6 +26,51 @@ beforeEach(async () => {
   repo = await draftsRepo(fake.cube);
 });
 
+it("copies the published definition to a private draft owned by the editor", async () => {
+  const copyRepo = await draftsRepo(fake.cube);
+  const input = { from: "sales", app: "sales-wholesale", title: "Wholesale sales" };
+  const copy = await copyRepo.run("omar@acme.com", "app.copy", input);
+  expect(copy).toMatchObject({
+    ok: true,
+    result: {
+      published: false,
+      path: "/apps/sales-wholesale",
+      app: {
+        id: input.app,
+        title: input.title,
+        owner: "omar@acme.com",
+        datasets: { totals: { measures: ["orders.count", "orders.cogs"] } },
+        layout: [{ id: "orders" }, { id: "margin" }],
+      },
+    },
+  });
+  if (!copy.ok) {
+    throw new Error("Expected the copy to succeed.");
+  }
+  expect(copy.result).not.toHaveProperty("app.access");
+  await expect(fileIn(copyRepo.repoDir)).resolves.toBe(SALES);
+  await expect(
+    copyRepo.run("li@acme.com", "app.draft.get", { app: input.app }),
+  ).resolves.toMatchObject({
+    ok: false,
+    error: { code: "not_found" },
+  });
+  await expect(copyRepo.run("omar@acme.com", "app.copy", input)).resolves.toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+});
+
+it("keeps a hidden source private when another editor asks for a copy", async () => {
+  const copyRepo = await draftsRepo(fake.cube);
+  const input = { from: "sales", app: "sales-wholesale", title: "Wholesale sales" };
+  await expect(copyRepo.run("ana@acme.com", "app.copy", input)).resolves.toMatchObject({
+    ok: false,
+    error: { code: "not_found" },
+  });
+  await expect(copyRepo.drafts.get(input.app)).resolves.toHaveProperty("draft", undefined);
+});
+
 describe("app.publish", () => {
   it("commits the draft as the publisher, with a message from its changes, and keeps comments", async () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
