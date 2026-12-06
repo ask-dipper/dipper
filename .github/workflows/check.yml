@@ -174,35 +174,40 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The tested commit, so nothing untested runs with write access.
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: ./.github/actions/setup-node-pnpm
         with:
           install: "false"
+      # Every attempt, a re-run too, publishes main's version when its tag has no GitHub release.
       # The tag's message is "Dipper <version>", a blank line, and the release's notes.
-      - name: Publish the release VERSION names, from its tag
-        if: needs.last-pass.outputs.publish == 'true'
+      - name: Publish the release main's VERSION names, from its tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(cat VERSION)
-          if gh release view "v$version" --json tagName > /dev/null 2>&1; then
+          git fetch --quiet --tags origin main
+          version=$(git show FETCH_HEAD:VERSION)
+          if [ -z "$(git tag --list "v$version")" ]; then
+            echo "v$version has no tag yet."
+          elif gh release view "v$version" --json tagName > /dev/null 2>&1; then
             echo "v$version has its GitHub release already."
-            exit 0
+          else
+            notes="$RUNNER_TEMP/published.md"
+            git for-each-ref "refs/tags/v$version" --format='%(contents)' | tail -n +3 > "$notes"
+            gh release create "v$version" --title "Dipper $version" --notes-file "$notes" --verify-tag
           fi
-          notes="$RUNNER_TEMP/published.md"
-          git for-each-ref "refs/tags/v$version" --format='%(contents)' | tail -n +3 > "$notes"
-          gh release create "v$version" --title "Dipper $version" --notes-file "$notes" --verify-tag
       - name: Release
         if: needs.last-pass.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED: ${{ github.sha }}
         run: |
-          if [ "$(git rev-parse HEAD)" != "$TESTED" ]; then
-            echo "main has moved past $TESTED, so the run for the newer commit releases."
+          git fetch --quiet origin main
+          if [ "$(git rev-parse FETCH_HEAD)" != "$TESTED" ]; then
+            echo "main is no longer $TESTED: a newer push releases, or this release has landed."
             exit 0
           fi
           notes="$RUNNER_TEMP/notes.md"

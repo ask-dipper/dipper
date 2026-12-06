@@ -2,7 +2,7 @@
 // (docs/release-policy.md). Since main, or in CI since the last push that passed:
 // - a change to a command's shape, or to the files `pnpm client:new` writes, changes CHANGELOG.md;
 // - only the release job in check.yml changes VERSION. In CI, a commit that changed it must be a
-//   release: its version the newest section, under an empty "## Unreleased".
+//   release: its version the newest section, under an empty "## Unreleased", and tagged.
 // A command's shape is its role, effects, and input and output schemas without their wording. The
 // full shapes run to megabytes, so packages/core/command-shapes.json keeps a fingerprint of each,
 // and this check refuses a stale one. `--write` writes it again.
@@ -200,6 +200,16 @@ export function shapesProblems(
 /** Runs git and returns what it prints. */
 type Git = (args: readonly string[]) => string;
 
+/** Why a commit that changed VERSION isn't a release: the release job's commit, with its tag. */
+function releaseProblems(run: Git, commit: string): string[] {
+  const version = readVersion(run(["show", `${commit}:VERSION`]));
+  const problems = versionProblems(version, run(["show", `${commit}:CHANGELOG.md`]));
+  if (run(["tag", "--points-at", commit, "--list", `v${version}`]).trim() === "") {
+    problems.push(`No tag v${version} points at it.`);
+  }
+  return problems.map((problem) => `VERSION changed, but not in a release. ${problem}`);
+}
+
 /**
  * Checks each first-parent change included in a push to main against that change's parent. A
  * commit that changed VERSION passes when it is a release, as the release job's commit is.
@@ -222,12 +232,7 @@ export function mergedChangelogProblems(run: Git, base: string): string[] {
       "VERSION",
       "CHANGELOG.md",
     ]).split("\0");
-    const released = changed.includes("VERSION")
-      ? versionProblems(
-          readVersion(run(["show", `${commit}:VERSION`])),
-          run(["show", `${commit}:CHANGELOG.md`]),
-        ).map((problem) => `VERSION changed, but not in a release. ${problem}`)
-      : [];
+    const released = changed.includes("VERSION") ? releaseProblems(run, commit) : [];
     const rules = changelogRuleProblems(changed.filter((path) => path !== "VERSION"));
     return [...released, ...rules].map((problem) => `${commit.slice(0, 12)}: ${problem}`);
   });

@@ -98,6 +98,7 @@ it("passes a release commit followed by new entries, and names a later unlogged 
   await writeFile(join(repo, "VERSION"), "1.1.0\n");
   await writeFile(join(repo, "CHANGELOG.md"), CHANGELOG);
   run(["commit", "--quiet", "--all", "--message=Release v1.1.0"]);
+  run(["tag", "--annotate", "v1.1.0", "--message=Dipper 1.1.0"]);
   await writeFile(join(repo, "CHANGELOG.md"), WITH_ENTRY);
   run(["commit", "--quiet", "--all", "--message=Log a change"]);
   expect(mergedChangelogProblems(run, base)).toEqual([]);
