@@ -220,14 +220,12 @@ flowchart LR
     draftsF --> navF
   end
 
-  subgraph prim["A loop among primitives"]
+  subgraph prim["Dependencies among primitives"]
     direction LR
-    compP["components"] -- 15 --> layoutP["layout"]
-    layoutP -- 3 --> compP
-    compP -- 19 --> statesP["states"]
-    statesP -- 2 --> compP
-    dataP["data"] -- 1 --> layoutP
-    layoutP -- 1 --> dataP
+    layoutP["layout"] --> compP["components"]
+    layoutP --> dataP["data"]
+    compP --> dataP
+    compP --> statesP["states"]
   end
 
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
@@ -242,9 +240,8 @@ What this says:
   renders the route it is given, and pages still use the shell's slots and headings.
 - **Chat and the shell share navigation.** The shell hosts the chat dock. Both read links, route
   information, and keyboard shortcuts from `navigation/`.
-- **The primitives aren't layered among themselves.** `components` and `layout` import each other,
-  as do `components` and `states`. The rule keeps them all below features, but says nothing about
-  which primitive sits below which.
+- **The layout assembles tiles.** Both the layout and tiles use the shared app edit contract in
+  `data/app-edit.ts`. Error feedback belongs to `states/`, which the components can render.
 - **Some components call the server.** Ten files in `components/`, such as `frame.tsx`,
   `alert/form.tsx`, and the driver tree, import `api.ts` or `page-chat.ts` directly. A primitive
   that fetches is harder to put in a story or a test without the fake API.

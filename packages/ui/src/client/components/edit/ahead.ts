@@ -5,7 +5,7 @@
 import { Component } from "@dipper/core/browser";
 import { useOptimisticEdits, type Preview } from "../../data/optimistic-edits.ts";
 import { Value } from "typebox/value";
-import type { SendOp } from "../../layout/edit/context.ts";
+import type { SendOp } from "../../data/app-edit.ts";
 
 /** The component with each field set, and each set to null removed, as core's op leaves it. */
 export function updated(component: Component, set: Readonly<Record<string, unknown>>): Component {

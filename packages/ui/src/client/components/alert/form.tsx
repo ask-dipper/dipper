@@ -15,7 +15,7 @@ import {
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
-import { Problem } from "../problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import type { AlertCommands } from "../../stack-api.ts";
 import { errorMessage } from "../../data/load.ts";
 import { Choice } from "../../inputs/fields.tsx";

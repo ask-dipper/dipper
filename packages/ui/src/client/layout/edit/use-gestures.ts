@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import type { SendOp } from "./context.ts";
+import type { SendOp } from "../../data/app-edit.ts";
 import type { Gesture } from "./gestures.ts";
 import { Pointer } from "./pointer.ts";
 import { useEdgeScroll } from "./scroll.ts";

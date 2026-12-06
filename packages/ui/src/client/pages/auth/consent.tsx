@@ -2,7 +2,7 @@
 // (packages/ui/src/server/oauth.ts). /connect carries on once they have signed in, and
 // /connect/allow asks them, the first time, to allow the app. Each page reads the app's request
 // from its own address.
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { Api, McpClient } from "../../api.ts";

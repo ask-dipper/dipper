@@ -1,7 +1,7 @@
 import type { LoadRun, OneRun, TrimPreview, TrimStatus } from "@dipper/core/browser";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import { formatAsOf } from "../../data/as-of.ts";
 import type { Clock } from "../../data/clock.ts";
 import { formatCount, formatDay } from "../../data/format.ts";

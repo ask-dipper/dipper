@@ -23,7 +23,7 @@ import {
   type MenuControl,
   type OpenMenu,
 } from "../components/edit/menu.tsx";
-import { EditProvider, type SendOp } from "./edit/context.ts";
+import { EditProvider, type SendOp } from "../data/app-edit.ts";
 import { previewed, type Gesture } from "./edit/gestures.ts";
 import { useGlide } from "./edit/glide.ts";
 import { Handles } from "./edit/handles.tsx";

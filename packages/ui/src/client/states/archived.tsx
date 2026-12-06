@@ -1,6 +1,6 @@
 // The page for a link to an archived app (concept/apps.md#archive): who archived it and when,
 // and Restore for editors.
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "./problem.tsx";
 import type { ArchivedApp } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";

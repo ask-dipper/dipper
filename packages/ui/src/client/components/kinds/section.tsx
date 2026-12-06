@@ -5,7 +5,7 @@ import type { Component } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { useReportDrawn } from "../../data/ready.tsx";
 import { TitleBox } from "../edit/title-box.tsx";
-import { update, useEdit } from "../../layout/edit/context.ts";
+import { update, useEdit } from "../../data/app-edit.ts";
 import type { Drawing } from "./drawing.ts";
 
 /** The heading's type (DESIGN.md, Title), which the text box keeps so nothing shifts. */

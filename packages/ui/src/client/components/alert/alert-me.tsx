@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../vendor/shadcn/dialog.tsx";
-import { Problem } from "../problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import type { AlertStartCommands } from "../../stack-api.ts";
 import { useLoad } from "../../data/load.ts";
 import { usePage } from "../../page.ts";
