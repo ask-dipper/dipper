@@ -6,7 +6,12 @@ import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { personKey } from "../usage/ledger.ts";
 import type { Routine, RoutineCreateInput, RoutineUpdateInput } from "./schema.ts";
-import type { RoutineStore, StoredRoutine } from "./store.ts";
+import {
+  nextRoutineRevision,
+  type RoutineSettings,
+  type RoutineStore,
+  type StoredRoutine,
+} from "./store.ts";
 import {
   checkActiveLimit,
   resolveCreateConversation,
@@ -95,17 +100,18 @@ export async function updateRoutine(
     skill: changes.skill === undefined ? existing.skill : changes.skill,
     skillInputs: updatedInputs(existing, changes),
   });
-  const { lastRun: _lastRun, spendUsd: _spend, ...stored } = existing;
-  const next: StoredRoutine = {
-    ...stored,
+  const settings: RoutineSettings = {
     name: (changes.name ?? existing.name).trim(),
     ...timing,
     ...content,
     delivery,
-    updatedAt: now.toISOString(),
+    updatedAt: nextRoutineRevision(existing.updatedAt, now),
   };
-  await routinesOf(context).update(next);
-  return (await routinesOf(context).get(next.id)) ?? { ...next, lastRun: null, spendUsd: 0 };
+  const store = routinesOf(context);
+  if (!(await store.setSettings(id, settings, existing.updatedAt))) {
+    throw changedRoutine();
+  }
+  return (await store.get(id)) ?? { ...existing, ...settings };
 }
 
 async function setRoutineState(
@@ -113,15 +119,16 @@ async function setRoutineState(
   existing: Routine,
   state: "active" | "paused",
 ): Promise<Routine> {
-  const { lastRun: _lastRun, spendUsd: _spend, ...stored } = existing;
-  const updated: StoredRoutine = {
-    ...stored,
+  const change = {
     state,
     pausedReason: null,
-    updatedAt: context.now().toISOString(),
+    updatedAt: nextRoutineRevision(existing.updatedAt, context.now()),
   };
-  await routinesOf(context).update(updated);
-  return (await routinesOf(context).get(updated.id)) ?? { ...updated, lastRun: null, spendUsd: 0 };
+  const store = routinesOf(context);
+  if (!(await store.setState(existing.id, change, existing.updatedAt))) {
+    throw changedRoutine();
+  }
+  return (await store.get(existing.id)) ?? { ...existing, ...change };
 }
 
 export async function createRoutine(context: Context, input: RoutineCreateInput): Promise<Routine> {
@@ -191,6 +198,13 @@ export async function removeRoutine(context: Context, id: string): Promise<{ id:
   return { id };
 }
 
+function changedRoutine(): CommandError {
+  return new CommandError(
+    "conflict",
+    "This routine changed while you were editing it. Read it again and retry.",
+  );
+}
+
 export async function revokeRoutineGrant(
   context: Context,
   id: string,
@@ -203,19 +217,17 @@ export async function revokeRoutineGrant(
       `There is no permission grant ${grantId} on routine ${id}.`,
     );
   }
-  const { lastRun: _lastRun, spendUsd: _spend, ...stored } = existing;
-  const next: StoredRoutine = {
-    ...stored,
-    grants: existing.grants.filter((grant) => grant.id !== grantId),
-    updatedAt: context.now().toISOString(),
-  };
+  const grants = existing.grants.filter((grant) => grant.id !== grantId);
   const store = routinesOf(context);
-  await store.update(next);
+  const at = context.now();
+  if (!(await store.setGrants(id, grants, existing.grants, at.toISOString()))) {
+    throw changedRoutine();
+  }
   return (
     (await store.get(id)) ?? {
-      ...next,
-      lastRun: existing.lastRun,
-      spendUsd: existing.spendUsd,
+      ...existing,
+      grants,
+      updatedAt: nextRoutineRevision(existing.updatedAt, at),
     }
   );
 }

@@ -15,6 +15,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { describe, expect, it, vi } from "vitest";
 import { messageText } from "../conversations/shown.ts";
+import { saveRoutineGrant } from "./routine-grants.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, questionsIn, runs, testAgent, testRepo } from "../test/fixtures.ts";
 import { rulesFirst } from "../test/rules-first.ts";
@@ -93,6 +94,33 @@ async function widenFirstWebGrant(
   const latest = (await routines.get(routineId)) ?? saved;
   return { latest, initialGrant: firstGrant };
 }
+
+it("keeps both grants when two approval cards are answered together", async () => {
+  const store = memoryRoutines();
+  const saved = recurring();
+  await store.create(saved);
+  const now = new Date("2026-11-19T14:00:00.000Z");
+  const targets = ["docs.example.test", "notes.example.test"].map(
+    (host) => `https://${host}/releases/`,
+  );
+  await Promise.all(
+    targets.map( async (target) =>
+      saveRoutineGrant(
+        store,
+        SAM,
+        {
+          routineId: saved.id,
+          command: "web.read",
+          target,
+          label: "Read releases",
+        },
+        now,
+      ),
+    ),
+  );
+  const routine = await store.get(saved.id);
+  expect(routine?.grants.map(({ target }) => target).toSorted()).toEqual(targets);
+});
 
 describe("web.read routine grants", () => {
   it("pauses with 3 options, saves path-prefix grant on Allow always without widening host, and respects revoke", async () => {

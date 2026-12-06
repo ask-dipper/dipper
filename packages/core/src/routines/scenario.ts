@@ -118,6 +118,41 @@ async function readAnswers(store: RoutineStore) {
   };
 }
 
+const EDIT_GRANT = {
+  id: "grant-1",
+  command: "web.read",
+  target: "https://docs.example.test/notes/",
+  label: "Read release notes",
+  grantedAt: DONE_AT,
+};
+
+async function concurrentEdits(store: RoutineStore) {
+  const saved = routine("edited", SAM, B_MADE);
+  await store.create(saved);
+  await store.setConversation(saved.id, "conv-linked");
+  const settings = {
+    name: "Updated routine",
+    schedule: saved.schedule,
+    runAt: saved.runAt,
+    prompt: saved.prompt,
+    skill: saved.skill,
+    skillInputs: saved.skillInputs,
+    delivery: saved.delivery,
+    updatedAt: DONE_AT,
+  };
+  const configuration = [
+    await store.setSettings(saved.id, settings, B_MADE),
+    await store.setSettings(saved.id, { ...settings, name: "Stale routine" }, B_MADE),
+  ];
+  const permissions = [
+    await store.setGrants(saved.id, [EDIT_GRANT], [], DONE_AT),
+    await store.setGrants(saved.id, [], [], DONE_AT),
+  ];
+  const latest = await store.get(saved.id);
+  await store.remove(saved.id);
+  return { configuration, permissions, latest };
+}
+
 /** Creates, updates, runs, searches, and removes routines, returning the observed results. */
 export async function playRoutines(store: RoutineStore): Promise<unknown> {
   await seedRoutines(store);
@@ -132,6 +167,7 @@ export async function playRoutines(store: RoutineStore): Promise<unknown> {
     keptAfterForget: kept.map(({ at }) => at),
     afterRemove: (await store.list()).map(({ id }) => id),
     runsAfterRemove: await store.runs("a", { limit: 10 }),
+    concurrentEdits: await concurrentEdits(store),
   };
 }
 
@@ -197,4 +233,18 @@ export const ROUTINE_ANSWERS = {
   keptAfterForget: ["2026-11-19T14:00:00.000Z"],
   afterRemove: ["b", "c"],
   runsAfterRemove: [],
+  concurrentEdits: {
+    configuration: [true, false],
+    permissions: [true, false],
+    latest: {
+      ...routine("edited", SAM, B_MADE, {
+        name: "Updated routine",
+        conversation: "conv-linked",
+        grants: [EDIT_GRANT],
+        updatedAt: "2026-11-19T16:00:00.001Z",
+      }),
+      lastRun: null,
+      spendUsd: 0,
+    },
+  },
 };
