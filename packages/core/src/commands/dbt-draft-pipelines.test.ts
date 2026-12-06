@@ -1,5 +1,5 @@
 // dbt.draft on a client Pipelines builds: the draft writes what Pipelines' model checks ask for
-// into the YAML, and Pipelines' rules check (dbt-rules.ts) names every one a draft breaks, on the draft it saves all the same.
+// into the YAML, and Pipelines' rules check (dbt/rules-check.ts) names every one a draft breaks, on the draft it saves all the same.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
@@ -18,7 +18,7 @@ import { memoryDrafts } from "../drafts/store.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import { contextIn } from "./client-repo.ts";
-import { runRules, RulesResult } from "./dbt-rules.ts";
+import { runRules, RulesResult } from "../dbt/rules-check.ts";
 import { git } from "../repo/git.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };

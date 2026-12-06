@@ -294,7 +294,8 @@ flowchart LR
 - `drafts/kind.ts` defines how versioned drafts plug into the shared commands. Each feature
   owns the rules for the draft it defines. `drafts/checks.ts` handles scratch commits,
   verification, and cleanup for drafts checked by Dagster. `pipes/check-draft.ts` and
-  `pipes/publish-draft.ts` apply those steps to connector drafts.
+  `pipes/publish-draft.ts` apply those steps to connector drafts. `dbt/draft-checks.ts`,
+  `dbt/rules-check.ts`, and `dbt/publish.ts` apply them to models, snapshots, and seeds.
 - `repo/` owns file and git operations. Root workflows such as `validate-repo.ts` and
   `model-rename.ts` coordinate the features that use them.
 
