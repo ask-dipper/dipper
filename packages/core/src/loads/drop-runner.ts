@@ -48,7 +48,14 @@ export interface TrimRevisions {
   readonly buildRevision?: string;
 }
 
+export interface FinishedTrimApply {
+  readonly id: string;
+  readonly startedBy: string;
+  readonly applyKey: string;
+}
+
 export interface Drops {
+  readonly finishedTrimApplies?: (signal?: AbortSignal) => AsyncIterable<FinishedTrimApply>;
   /** The optional maintenance jobs in a toolkit that supports history trimming. */
   readonly startTrim?: (work: TrimWork, signal?: AbortSignal) => Promise<LoadRun>;
   readonly trimBuild?: (receipt: string, signal?: AbortSignal) => Promise<LoadRun | undefined>;

@@ -19,6 +19,7 @@ import {
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { alertPass, startAlerts } from "./alerts.ts";
+import { startHistoryTrimBuilds } from "./history-trim-builds.ts";
 import { mirrorPass, openHomeMirror, startHomeMirror } from "./home-mirror.ts";
 import { routinePass, startRoutines } from "./routines.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
@@ -100,6 +101,10 @@ await runUntilShutdown(async (resources, shutdown) => {
     }
   });
   stops.push(startNightly(stores.rollUp), startAlerts(alertPass(config, stores), config));
+  const stopTrimBuilds = startHistoryTrimBuilds(config, stores);
+  if (stopTrimBuilds !== undefined) {
+    stops.push(stopTrimBuilds);
+  }
   if (agent !== undefined) {
     stops.push(startRoutines(routinePass(config, stores, agent.routineRunner), config));
   }

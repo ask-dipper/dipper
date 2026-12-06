@@ -2,7 +2,7 @@
 // (Dagster 1.13.28, a queue that runs one run at a time, as Pipelines sets it): a history week
 // running, with a pipe's check and a low-priority load queued behind it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dagsterChecks, dagsterRuns } from "./client.ts";
+import { dagsterChecks, dagsterDrops, dagsterRuns } from "./client.ts";
 import { startFakeDagster, type FakeDagster } from "./fake.ts";
 import cancelEnded from "./fixtures/runs-cancel-ended.json" with { type: "json" };
 import cancelMissing from "./fixtures/runs-cancel-missing.json" with { type: "json" };
@@ -373,4 +373,39 @@ describe("cancel", () => {
       "Dagster has no run nope.",
     );
   });
+});
+
+it("pages through successful trims and yields only applies with a recorded Dipper actor", async () => {
+  const run = (runId: string, tags: { key: string; value: string }[]) => ({
+    runId,
+    status: "SUCCESS",
+    jobName: "source_history_trim",
+    creationTime: 0,
+    tags,
+  });
+  const apply = { key: "dipper/trim-apply", value: "shopify_orders/2026-01-01" };
+  const owner = { key: "dipper/started-by", value: "developer@example.test" };
+  const olderPreviews = Array.from({ length: 199 }, (_, index) =>
+    run(`preview-${String(index)}`, [owner]),
+  );
+  const page = (results: ReturnType<typeof run>[]) => ({
+    body: { data: { runsOrError: { __typename: "Runs", results } } },
+  });
+  dagster.replies.push(
+    page([run("unowned", [apply]), ...olderPreviews]),
+    page([run("applied", [owner, apply])]),
+  );
+  const applies = dagsterDrops(dagster.url).finishedTrimApplies;
+  if (applies === undefined) {
+    throw new Error("Dagster must be able to list completed applies");
+  }
+  const candidates = [];
+  for await (const candidate of applies()) {
+    candidates.push(candidate);
+  }
+  expect(candidates).toEqual([{ id: "applied", startedBy: owner.value, applyKey: apply.value }]);
+  expect(dagster.received[0]?.variables).toMatchObject({
+    filter: { pipelineName: "source_history_trim", statuses: ["SUCCESS"] },
+  });
+  expect(dagster.received[1]?.variables).toMatchObject({ cursor: "preview-198" });
 });

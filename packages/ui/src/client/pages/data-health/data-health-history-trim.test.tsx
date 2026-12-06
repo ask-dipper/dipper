@@ -201,3 +201,31 @@ it("reopens an existing audit and retries only the failed reporting build", asyn
   expect(preview).not.toHaveBeenCalled();
   expect(apply).not.toHaveBeenCalled();
 });
+
+it("reads the linked reporting build status when reopening a completed apply", async () => {
+  const rebuild = vi.fn<TrimHistoryCommands["rebuild"]>();
+  const status = vi.fn<TrimHistoryCommands["status"]>().mockResolvedValue({
+    run: {
+      id: "trim",
+      status: "succeeded",
+      job: "source_history_trim",
+      queuedAt: "2026-11-30T12:00:00Z",
+    },
+    rows: { orders: 1 },
+    receipt: "trim",
+  });
+  render(
+    <HistoryTrim
+      load="shopify_orders_load"
+      latest="2026-11-30"
+      retainFrom="2026-01-01"
+      trimRun="trim"
+      api={{ preview: vi.fn(), apply: vi.fn(), status, check: vi.fn(), rebuild }}
+      clock={clock()}
+      changed={vi.fn()}
+    />,
+  );
+  await screen.findByRole("button", { name: "Start reporting build" });
+  expect(status).toHaveBeenCalledWith("trim");
+  expect(rebuild).not.toHaveBeenCalled();
+});

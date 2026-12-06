@@ -12,6 +12,7 @@ import { runCommand } from "../registry.ts";
 import { headCommit } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { setUp } from "../test/sources.ts";
+import { reconcileTrimBuilds } from "../schedule/history-trim-builds.ts";
 
 const LOAD = "shopify_orders_dlt_load";
 const PREVIEW = { load: LOAD, cutoff: "2026-01-01" };
@@ -435,4 +436,51 @@ it("starts one build from a receipt and retries only the build", async () => {
   expect(job?.load).toBe("dbt_build");
   expect(job?.tags[AFTER_TRIM]).toBe("trim");
   expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("reconciles a completed apply from Dagster after a restart without retrying a failed build", async () => {
+  const { ctx, loads, startTrim, trimBuild, get, preview, detail } = await setup();
+  const job = (id: string, mode: string, receipt_run: string): OneRun => ({
+    ...preview,
+    id,
+    reported: [{ step: "trim_history", details: { ...detail, mode, receipt_run } }],
+  });
+  const runs = new Map([
+    ["trim", job("trim", "apply", "trim")],
+    ["alias", job("alias", "apply", "trim")],
+    ["preview", job("preview", "preview", "preview")],
+    ["mismatch", job("mismatch", "apply", "mismatch")],
+  ]);
+  get.mockImplementation(async (id) => Promise.resolve(runs.get(id)));
+  const builds = new Map<string, { id: string; status: "failed" }>([
+    ["previous", { id: "previous-build", status: "failed" }],
+  ]);
+  trimBuild.mockImplementation(async (id) => Promise.resolve(builds.get(id)));
+  loads.start.mockImplementation(async () => {
+    builds.set("trim", { id: "build", status: "failed" });
+    return Promise.resolve({ id: "build", status: "queued" });
+  });
+  const reportError = vi.fn();
+  const reconcile = () =>
+    reconcileTrimBuilds({
+      async *applies() {
+        for (const id of await Promise.resolve([...runs.keys(), "previous"])) {
+          yield {
+            id,
+            startedBy: ctx.person.email,
+            applyKey: id === "mismatch" ? "another_source/2026-01-01" : "shopify_orders/2026-01-01",
+          };
+        }
+      },
+      read: get,
+      buildFor: trimBuild,
+      contextOf: async () => Promise.resolve(ctx),
+      reportError,
+    });
+  await expect(reconcile()()).resolves.toBe(1);
+  await expect(reconcile()()).resolves.toBe(0);
+  expect(loads.start).toHaveBeenCalledTimes(1);
+  expect(loads.start.mock.calls[0]?.[0].tags[AFTER_TRIM]).toBe("trim");
+  expect(startTrim).not.toHaveBeenCalled();
+  expect(reportError).not.toHaveBeenCalled();
 });

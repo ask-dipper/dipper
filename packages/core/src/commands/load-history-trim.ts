@@ -165,7 +165,7 @@ export const loadHistoryTrimApply = defineCommand({
   name: "load.history.trim.apply",
   description: "Applies a confirmed preview and removes older rows from the current warehouse.",
   guidance:
-    "Ask explicitly first. Name the source, cutoff, time zone, rows and reporting consequences. Once the trim succeeds, start its linked build with load.history.trim.rebuild. Do not say reports have changed until that build succeeds.",
+    "Ask explicitly first. Name the source, cutoff, time zone, rows and reporting consequences. Dipper starts the linked reporting build after the trim succeeds. Do not say reports have changed until that build succeeds.",
   input: Type.Object(
     { ...Inputs, preview: Type.String(), projectCheck: Type.String() },
     { additionalProperties: false },
@@ -265,7 +265,7 @@ export const loadHistoryTrimRebuild = defineCommand({
   description:
     "Starts or retries the reporting build linked to a completed trim; it does not remove more data.",
   guidance:
-    "After a confirmed apply succeeds, start this build. If the linked build failed, discuss the failure and use retry true when asked. This never repeats the deletion.",
+    "Dipper starts the linked build after a confirmed apply succeeds. If it failed, discuss the failure and use retry true when asked. This never repeats the deletion.",
   input: Type.Object(
     { ...RunInput, retry: Type.Optional(Type.Boolean()) },
     { additionalProperties: false },
