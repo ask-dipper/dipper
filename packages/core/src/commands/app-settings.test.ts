@@ -142,6 +142,45 @@ describe("app.set with a title", () => {
   });
 });
 
+describe("app.set with a description", () => {
+  it("saves, replaces, and clears it in the app file", async () => {
+    const repoDir = await clientRepo(true);
+    const editor = contextAs("li@acme.com", repoDir);
+    const app = "sales";
+    const description = "Weekly net sales and returns.";
+    await expect(runCommand("app.set", { app, description }, editor)).resolves.toMatchObject({
+      ok: true,
+      result: { title: "Weekly sales", description },
+    });
+    await expect(fileIn(repoDir)).resolves.toContain(`description: ${description}\n`);
+    expect((await logOf(repoDir))[0]).toBe(
+      'li@acme.com: Change the description of app "Weekly sales"',
+    );
+
+    const updated = "Net sales and returns by channel.";
+    await expect(
+      runCommand("app.set", { app, title: "Sales by channel", description: updated }, editor),
+    ).resolves.toMatchObject({
+      ok: true,
+      result: { title: "Sales by channel", description: updated },
+    });
+
+    const cleared = await runCommand("app.set", { app, description: null }, editor);
+    expect(cleared).toMatchObject({ ok: true, result: { title: "Sales by channel" } });
+    expect(cleared).not.toHaveProperty("result.description");
+    expect(await fileIn(repoDir)).not.toContain("description:");
+  });
+
+  it("uses the same permissions as renaming", async () => {
+    const repoDir = await clientRepo(false);
+    const input = { app: "sales", description: "Weekly net sales and returns." };
+    await expect(
+      runCommand("app.set", input, contextAs("sam@acme.com", repoDir)),
+    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    await expect(fileIn(repoDir)).resolves.toBe(SALES);
+  });
+});
+
 describe("app.set with visibility", () => {
   it("shares the app with groups that see its data", async () => {
     const repoDir = await clientRepo(true);

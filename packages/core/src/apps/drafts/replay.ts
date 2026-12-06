@@ -42,7 +42,7 @@ const SETTINGS = ["id", "owner", "locked", "access", "archived"];
  * The settings a draft never changes, which a publish takes from the published file as it is now,
  * so it can't undo a rename or a lock made while the draft was open.
  */
-const FILE_SETTINGS: readonly string[] = [...SETTINGS, "title", "icon", "color"];
+const FILE_SETTINGS: readonly string[] = [...SETTINGS, "title", "description", "icon", "color"];
 
 /** The document with these keys as `from` has them. */
 function withSettings(
