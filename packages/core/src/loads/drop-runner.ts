@@ -4,7 +4,7 @@
 // table, and refuses itself while anything still uses what it would delete. Dipper starts one only
 // from the command that owns it (loads/drops.ts), and never lists one as a load.
 import type { NonLoadJob } from "./pipelines-jobs.ts";
-import type { LoadRun } from "./runner.ts";
+import type { LoadRun } from "./run.ts";
 
 /** Each drop job by what it deletes, with the one setting it takes. */
 export const DROPS = {

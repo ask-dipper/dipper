@@ -212,8 +212,11 @@ the file up, or move a small shared piece down.
 
 | Leak                                     | Where                                                          | What would untie it                                                       |
 | ---------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Cube's client reads metric and model bits | `cube/wording.ts`, `cube/definitions.ts`, `cube/view-coverage.ts` | Move `isIconName` and the view reach types down, and view coverage up      |
-| Drafts know about load runs              | `drafts/schemas.ts` imports `LoadRun`                          | Move the run schema to `loads` beside the draft kind that needs it        |
+| Cube's client reads metric and model bits | `cube/wording.ts`, `cube/definitions.ts`, `cube/view-coverage.ts` | Move the view reach types down and the view coverage workflow up      |
+
+Cube metadata and model edits share the Lucide name check in `@dipper/contracts`.
+Draft check responses read the small `loads/run.ts` schema directly, and the load runner uses
+the same schema in its results.
 
 `model-uses.ts` and `model-rename.ts` sit at the core package root. They coordinate the
 model files with the app drafts, alerts, and Home choices that reference them. The model folder

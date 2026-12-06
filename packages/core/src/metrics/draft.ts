@@ -4,7 +4,8 @@ import Type, { type Static } from "typebox";
 import { Better } from "../cube/schema.ts";
 import { METRIC_FIELDS } from "./draft-fields.ts";
 import type { Measure } from "../model/write.ts";
-import { ICON_NAME, MEMBER_NAME } from "../model/names.ts";
+import { ICON_NAME } from "@dipper/contracts";
+import { MEMBER_NAME } from "../model/names.ts";
 
 /** Cube's aggregations, and `number` for a calculation over other metrics. */
 const AGGREGATIONS = ["sum", "count", "count_distinct", "avg", "min", "max", "number"] as const;

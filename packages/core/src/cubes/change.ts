@@ -18,7 +18,8 @@ import {
   type Located,
   type ModelCube,
 } from "../model/model.ts";
-import { ICON_NAME, isIconName, MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
+import { ICON_NAME, isIconName } from "@dipper/contracts";
+import { MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 import { writeChecked } from "../model/publish.ts";
 import { ADDED_CALENDAR, CALENDAR } from "./calendar-file.ts";
 import { datedCube, type Dated } from "./calendar-join.ts";
