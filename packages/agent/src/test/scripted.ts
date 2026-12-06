@@ -2,6 +2,8 @@
 // against it without importing Pi. Its replies are plain data, so nothing here names a Pi type.
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import type { WebReader } from "@dipper/core";
+import { dipperExtension } from "../extension.ts";
+import { sourceOf } from "../hooks/results.ts";
 import type { Agent } from "../agent.ts";
 import { testAgent } from "./fixtures.ts";
 import type { CommandRun } from "../types.ts";
@@ -50,4 +52,20 @@ export async function scriptedAgent(options: ScriptedAgentOptions): Promise<Agen
   const { replies, ...rest } = options;
   const { agent } = await testAgent({ ...rest, responses: replies.map(stepOf) });
   return agent;
+}
+
+/** The step labels emitted by the installed agent tools, without running the tools. */
+export function registeredChatSteps(): string[] {
+  const unavailable = (): never => {
+    throw new Error("This fixture only reads the registered tool names.");
+  };
+  const extension = dipperExtension({
+    contextOf: unavailable,
+    harness: unavailable,
+    seesImages: true,
+    maxTurns: 1,
+    stopRun: unavailable,
+    gaps: { feedback: { reportGap: unavailable }, now: unavailable },
+  });
+  return (extension.tools ?? []).map(({ name }) => sourceOf({ name, arguments: {} }));
 }

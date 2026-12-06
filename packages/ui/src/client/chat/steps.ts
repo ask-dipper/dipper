@@ -35,6 +35,8 @@ const WORDS: Readonly<Record<string, Words>> = {
     "Checked what sets a group of customers apart",
     "Checking what sets a group of customers apart",
   ],
+  "theme.get": ["Read the chart colors", "Reading the chart colors"],
+  "app.draft.undo": ["Undid an app draft change", "Undoing an app draft change"],
   "app.list": ["Listed the apps", "Listing the apps"],
   "app.get": READ_APP,
   "app.check": ["Checked what an app shows", "Checking what an app shows"],
@@ -202,6 +204,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "routine.grant.revoke": ["Revoked a routine permission", "Revoking a routine permission"],
   "command.list": COMMANDS,
   "command.describe": COMMANDS,
+  run_command: ["Tried to run a command", "Starting a command"],
   ask: ["Asked you a question", "Asking you a question"],
   plan: ["Updated the plan", "Planning the work"],
   publish_cube_drafts: ["Asked to make several changes", "Asking to make several changes"],
@@ -223,6 +226,11 @@ const DRAFT_PARTS = /^app\.(component|layout|dataset|input|callout|draft)\./;
 
 function wordsFor(tool: string): Words {
   return WORDS[tool] ?? (DRAFT_PARTS.test(tool) ? DRAFT : [`Ran ${tool}`, `Running ${tool}`]);
+}
+
+/** Whether a current command or tool has its own plain-words label. */
+export function hasStepWords(tool: string): boolean {
+  return Object.hasOwn(WORDS, tool);
 }
 
 /** The progress line while a command runs, such as "Querying the data…". */

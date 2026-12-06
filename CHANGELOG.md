@@ -8,6 +8,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- Chat shows plain words for chart color reads and app draft undo (#106). Upgrade step: none.
+
 - Background draft checks on app pages no longer count as command usage (#104).
   Upgrade step: none.
 
