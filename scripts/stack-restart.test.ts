@@ -90,6 +90,7 @@ beforeEach(async () => {
   await writeFile(join(pipelines, "contract.json"), "release contract");
   await writeFile(join(pipelines, "scripts/run_context.py"), "");
   await writeFile(join(pipelines, "VERSION"), "1.0.0\n");
+  await writeFile(join(pipelines, "CHANGELOG.md"), "## Unreleased\n\n## 1.0.0\n");
   await mkdir(join(pipelines, "deploy/compose"), { recursive: true });
   await writeFile(join(pipelines, "deploy/compose/release.yaml"), "services: {}\n");
   execFileSync("git", ["init", "--quiet", pipelines]);
@@ -429,6 +430,33 @@ describe("pnpm client:restart", () => {
       await writeFile(join(home, "active"), "failed\n");
       expect(failure([client])).toMatch(/journalctl --user -u beta-web\.service/);
     }, 15_000);
+  });
+
+  it("runs a client pinned to nightly on the images the nightly tag names", async () => {
+    gitIn(pipelines, ["tag", "nightly"]);
+    await writeFile(join(client, "toolkit.env"), "TOOLKIT_VERSION=nightly\n");
+    const out = restart([client]);
+    await vi.waitFor(async () => {
+      expect(await ranLog()).toHaveLength(5);
+    });
+    expect((await ranLog())[2]).toMatch(/up --no-build .*analytics-ingestion:nightly /);
+    expect(out).toContain("toolkit nightly");
+    // toolkit.get reads the nightly commit's notes, not the checkout's.
+    const nightly = gitIn(pipelines, ["rev-parse", "nightly"]);
+    expect(
+      existsSync(join(home, ".dipper/clients/Beta Dipper/toolkit", nightly, "CHANGELOG.md")),
+    ).toBe(true);
+  });
+
+  it("refuses nightly images built from another commit than the nightly tag", async () => {
+    await writeFile(join(client, "toolkit.env"), "TOOLKIT_VERSION=nightly\n");
+    expect(failure([client])).toMatch(/no nightly tag/);
+    gitIn(pipelines, ["commit", "-qam", "Newer nightly"]);
+    gitIn(pipelines, ["tag", "nightly"]);
+    expect(failure([client])).toMatch(
+      /nightly images are from [0-9a-f]{40}, but the nightly tag is [0-9a-f]{40}\. .*release nightly/s,
+    );
+    expect(await ranLog()).toEqual([]);
   });
 
   it("refuses a tag that isn't a release of its version", async () => {

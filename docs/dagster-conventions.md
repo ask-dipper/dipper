@@ -130,11 +130,11 @@ Dipper turns sources from Pipelines' standard library on and off (`source.list`,
 
 ## Toolkit versions
 
-`toolkit.get` tells a developer the toolkit version the client pins, from `TOOLKIT_VERSION` in the client repo's `toolkit.env`, and the release notes of each newer version. The notes come from Pipelines' `CHANGELOG.md`, at the path `DIPPER_PIPELINES_CHANGELOG` names. Unset, `toolkit.get` gives the pinned version alone.
+`toolkit.get` tells a developer the toolkit version the client pins, from `TOOLKIT_VERSION` in the client repo's `toolkit.env`, and the release notes of each newer version. The notes come from Pipelines' `CHANGELOG.md`, at the path `DIPPER_PIPELINES_CHANGELOG` names. Unset, `toolkit.get` gives the pinned version alone. A client may pin `nightly`, which Pipelines moves to each push that passes its checks; then `toolkit.get` gives the newest release and the `## Unreleased` notes nightly carries beyond it.
 
-- **What Dipper reads.** Each `## MAJOR.MINOR.PATCH` heading is a release, and the text under it is that release's notes, passed on as written. Pipelines' release command refuses a version without that heading. Any other section, such as `## Unreleased`, is left out.
+- **What Dipper reads.** Each `## MAJOR.MINOR.PATCH` heading is a release, and the text under it is that release's notes, passed on as written. Pipelines' release command refuses a version without that heading. Any other section is left out, and `## Unreleased` is read only for a nightly pin.
 - **Breaking.** A release is breaking when one of its notes starts with `- Breaking:` (Pipelines' `engineering-standards.md`).
-- **Which file.** The file must hold versions newer than the pin, so it is the changelog of Pipelines' latest release or its main branch, never the one from the pinned version's commit.
+- **Which file.** The file must hold versions newer than the pin, so it is the changelog of Pipelines' latest release or its main branch, never the one from the pinned version's commit. For a nightly pin, `pnpm client:restart` names the changelog at the nightly commit instead, so its `## Unreleased` notes are what the stack runs.
 
 ## Recovery after a refused reload
 

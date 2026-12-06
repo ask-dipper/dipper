@@ -28,12 +28,16 @@ source, mart, or cube of its own, only the coverage cube and the calendar cube
 version's images on this machine. A new repo pins Pipelines' current `VERSION`, which may be
 older than Pipelines' main branch.
 
-Pin only a released version, `MAJOR.MINOR.PATCH`, from Pipelines'
+Pin a released version, `MAJOR.MINOR.PATCH`, from Pipelines'
 [GitHub releases](https://github.com/ask-dipper/pipelines/releases). Build its images in Pipelines
-from its tag with `./scripts/platform local release v<version>`. Pipelines releases each passing
-push to its `main` that has changelog entries, so newer Pipelines code becomes a release once it
-merges and passes. Don't hand-build a test version for a client, because no changelog describes
-it. Try unreleased Pipelines code on Acme instead.
+from its tag with `./scripts/platform local release v<version>`. Pipelines makes a stable release
+each night when its changelog has entries and every check passes. To run newer code before that,
+pin `TOOLKIT_VERSION=nightly`: each push to Pipelines' `main` that passes its checks moves the
+`nightly` tag. Build its images with `git fetch --tags --force origin` and
+`./scripts/platform local release nightly`, and again to move to a newer nightly;
+`pnpm client:restart` refuses nightly images that don't match the tag. Nightly passes only the
+checks its changes need, so prefer a release for a client and try nightly on Acme first. Don't
+hand-build a test version for a client, because no changelog describes it.
 
 Set `TOOLKIT_VERSION` in `toolkit.env`, run `./check` in the client's repo, and commit the pin
 there. `./check` passes when it ends with "Client checks passed against toolkit <version>".

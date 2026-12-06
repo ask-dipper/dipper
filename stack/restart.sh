@@ -112,9 +112,10 @@ check_runs
 
 # Run the same release in Dagster services, queued run containers and Dipper. The
 # release images carry the source commit; VERSION alone can also match unreleased main.
+# A client may pin nightly, which Pipelines moves to each push that passes.
 version=$(sed -n 's/^TOOLKIT_VERSION=//p' "$dir/toolkit.env")
-if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Expected TOOLKIT_VERSION=MAJOR.MINOR.PATCH in $dir/toolkit.env" >&2
+if [[ ! $version =~ ^([0-9]+\.[0-9]+\.[0-9]+|nightly)$ ]]; then
+  echo "Expected TOOLKIT_VERSION=MAJOR.MINOR.PATCH or nightly in $dir/toolkit.env" >&2
   exit 2
 fi
 revision=
@@ -127,7 +128,16 @@ for service in ingestion control-plane transformations; do
   fi
   revision=$rev
 done
-if [[ $(git -C "$pipelines" show "$revision:VERSION") != "$version" ]]; then
+if [[ $version == nightly ]]; then
+  if ! nightly=$(git -C "$pipelines" rev-parse --verify --quiet 'refs/tags/nightly^{commit}'); then
+    echo "The Pipelines checkout has no nightly tag; run: git -C $pipelines fetch --tags --force origin" >&2
+    exit 2
+  fi
+  if [[ $revision != "$nightly" ]]; then
+    echo "The nightly images are from $revision, but the nightly tag is $nightly. Build them again in $pipelines: ./scripts/platform local release nightly" >&2
+    exit 2
+  fi
+elif [[ $(git -C "$pipelines" show "$revision:VERSION") != "$version" ]]; then
   echo "The release commit does not match toolkit $version." >&2
   exit 2
 fi
@@ -144,8 +154,14 @@ if [[ ! -d $release ]]; then
   trap - EXIT
 fi
 export DIPPER_PIPELINES_CONTRACT=$release/contract.json
-# toolkit.get reads the notes of releases newer than the pin from the checkout as it is now.
+# toolkit.get reads the notes of releases newer than the pin from the checkout as it is now. A
+# nightly pin reads the notes at its commit, whose Unreleased entries are what nightly carries.
 DIPPER_PIPELINES_CHANGELOG=$(cd "$pipelines" && pwd)/CHANGELOG.md
+if [[ $version == nightly ]]; then
+  DIPPER_PIPELINES_CHANGELOG=$release/CHANGELOG.md
+  [[ -f $DIPPER_PIPELINES_CHANGELOG ]] ||
+    git -C "$pipelines" show "$revision:CHANGELOG.md" >"$DIPPER_PIPELINES_CHANGELOG"
+fi
 export DIPPER_PIPELINES_CHANGELOG
 # A live web service runs from the release with these settings too, checked before anything stops.
 if [[ -n $web_service ]]; then

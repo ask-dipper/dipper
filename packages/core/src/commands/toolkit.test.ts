@@ -103,6 +103,27 @@ describe("toolkit.get", () => {
     expect(result).toMatchObject({ ok: true, result: { pinned: "2.1.1", latest: "2.10.0" } });
   });
 
+  it("gives a nightly pin the newest release and the changes it has beyond it", async () => {
+    const nightly = await clientRepoWith("toolkit.env", "TOOLKIT_VERSION=nightly\n", false);
+    const result = await runCommand(
+      "toolkit.get",
+      {},
+      {
+        ...cube.as("omar@acme.com", nightly),
+        toolkitNotes: notes,
+      },
+    );
+    expect(result).toEqual({
+      ok: true,
+      result: {
+        pinned: "nightly",
+        latest: "2.10.0",
+        newer: [],
+        unreleased: "- A change no release has yet. Upgrade step: none.",
+      },
+    });
+  });
+
   it("says so when the client repo pins no version", async () => {
     const bare = await clientRepo(false);
     const result = await runCommand("toolkit.get", {}, { ...cube.as("omar@acme.com", bare) });
