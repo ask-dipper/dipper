@@ -169,8 +169,9 @@ jobs:
           CI: "1"
           PASSED: ${{ needs.last-pass.outputs.sha }}
         run: |
-          git fetch --quiet --depth=1 origin "$PASSED"
-          git update-ref refs/dipper/pushed-from "$PASSED"
+          if git fetch --quiet --depth=1 origin "$PASSED"; then
+            git update-ref refs/dipper/pushed-from "$PASSED"
+          fi
           pnpm exec node scripts/checks/unit-test.ts --ci
       - name: Run unit test shard ${{ matrix.shard }}/3
         if: needs.last-pass.outputs.scope == 'full'
@@ -188,7 +189,8 @@ jobs:
           path: reports/blob-${{ matrix.shard }}.json
           if-no-files-found: error
           overwrite: true
-          retention-days: 1
+          # Keep the inputs if GitHub retries only the coverage job.
+          retention-days: 30
 
   coverage:
     needs: [last-pass, test]
