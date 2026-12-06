@@ -31,6 +31,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "skill.remove": JUDGE,
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
+  "theme.series.set": NEVER,
   "app.discard": JUDGE,
   "app.publish": JUDGE,
   "app.restore_version": JUDGE,

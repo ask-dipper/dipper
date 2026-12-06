@@ -177,6 +177,7 @@
   "term.publish": "68b26ab6",
   "term.remove": "148b025c",
   "theme.get": "5f809d33",
+  "theme.series.set": "b4e19a66",
   "token.create": "08568a2f",
   "token.list": "2614bfe6",
   "token.revoke": "9832a22e",

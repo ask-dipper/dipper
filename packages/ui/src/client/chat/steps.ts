@@ -36,6 +36,7 @@ const WORDS: Readonly<Record<string, Words>> = {
     "Checking what sets a group of customers apart",
   ],
   "theme.get": ["Read the chart colors", "Reading the chart colors"],
+  "theme.series.set": ["Saved a shared chart color", "Saving a shared chart color"],
   "app.draft.undo": ["Undid an app draft change", "Undoing an app draft change"],
   "app.list": ["Listed the apps", "Listing the apps"],
   "app.get": READ_APP,

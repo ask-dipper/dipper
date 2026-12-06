@@ -3,6 +3,8 @@
 import { checkYaml, type Checked } from "../parse.ts";
 import { SlotMap } from "./result.ts";
 
+export const COLORS_FILE = "colors.yaml";
+
 /** One slot holds one value per dimension, so a chart showing both values can tell them apart. */
 function duplicateSlots(slotMap: SlotMap): string[] {
   return Object.entries(slotMap).flatMap(([dimension, values]) => {
