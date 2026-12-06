@@ -6,6 +6,7 @@ import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { skillsFor } from "../skills/repo.ts";
 import { personKey } from "../usage/ledger.ts";
 import { decideRoutinePause } from "./decide.ts";
+import { isGrantable } from "./grants.ts";
 import type { PreviousRoutineRun, RoutineRunner, RoutineRunResult } from "./runner.ts";
 import {
   MAX_ACTIVE_ROUTINES,
@@ -246,7 +247,7 @@ export function viewOfRoutine(context: Context, routine: Routine): RoutineView {
         skill: routine.skill,
         skillInputs: routine.skillInputs,
         conversation: routine.conversation,
-        grants: routine.grants,
+        grants: routine.grants.filter(isGrantable),
       }
     : {};
   return {

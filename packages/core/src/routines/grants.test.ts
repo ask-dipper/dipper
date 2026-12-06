@@ -80,8 +80,19 @@ describe("ROUTINE_GRANT_POLICY completeness and red lines", () => {
 describe("publishes whose text carries who sees them", () => {
   it("never offers or honors a grant for event.publish or skill.publish", () => {
     const calls = [
-      { command: "event.publish", input: { id: "spring-sale", title: "Spring sale" } },
-      { command: "skill.publish", input: { skill: "pricing", text: "# Pricing" } },
+      {
+        command: "event.publish",
+        input: {
+          id: "spring-sale",
+          type: "launch",
+          title: "Spring sale",
+          dates: { start: "2026-03-05" },
+        },
+      },
+      {
+        command: "skill.publish",
+        input: { skill: "pricing", text: "---\nname: pricing\ndescription: Price a quote.\n---\n" },
+      },
     ];
     for (const { command, input } of calls) {
       expect(grantTargetOf(command, input)).toBeUndefined();
@@ -297,5 +308,16 @@ describe("resource keys for eligible write commands and deduplication", () => {
     };
     const merged = addRoutineGrant(addRoutineGrant([first], duplicate), distinct);
     expect(merged).toEqual([first, distinct]);
+  });
+
+  it("saves no grant for a command that is never granted, such as from a card opened before", () => {
+    const stale: RoutineGrant = {
+      id: "g-stale",
+      command: "skill.publish",
+      target: "skill:pricing",
+      label: "Save skill pricing",
+      grantedAt: "2026-11-19T14:00:00.000Z",
+    };
+    expect(addRoutineGrant([], stale)).toEqual([]);
   });
 });

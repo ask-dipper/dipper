@@ -349,12 +349,26 @@ export function grantMatches(
   return derived !== undefined && derived.target === grant.target;
 }
 
-/** Adds a grant if `(command, target)` is not already present on the routine. */
+/**
+ * Whether a grant's command may still hold one. A grant saved before its command became never
+ * granted, such as event.publish, lets nothing run and is left out of what the routine shows.
+ */
+export function isGrantable({ command }: Pick<RoutineGrant, "command">): boolean {
+  return ROUTINE_GRANT_POLICY[command]?.allow === "target";
+}
+
+/**
+ * Adds a grant if `(command, target)` is not already present on the routine and its command may
+ * hold one, so a card opened before a command became never granted saves nothing.
+ */
 export function addRoutineGrant(
   grants: readonly RoutineGrant[],
   grant: RoutineGrant,
 ): RoutineGrant[] {
-  if (grants.some((each) => each.command === grant.command && each.target === grant.target)) {
+  if (
+    !isGrantable(grant) ||
+    grants.some((each) => each.command === grant.command && each.target === grant.target)
+  ) {
     return [...grants];
   }
   return [...grants, grant];

@@ -44,6 +44,7 @@ export {
   addRoutineGrant,
   grantMatches,
   grantTargetOf,
+  isGrantable,
   type RoutineGrantTarget,
 } from "./routines/grants.ts";
 export type {

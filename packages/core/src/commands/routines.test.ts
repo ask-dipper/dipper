@@ -639,4 +639,31 @@ describe("routine.grant.revoke", () => {
     expect(after.grants).toEqual([]);
     expect((await routines.get(created.id))?.grants).toEqual([]);
   });
+
+  it("leaves out a grant saved for a command that is no longer granted", async () => {
+    const created = Value.Parse(
+      RoutineView,
+      await done(
+        "routine.create",
+        { name: "Event check", schedule: "0 9 * * 1", prompt: "Save the sale" },
+        as(SAM),
+      ),
+    );
+    const stored = await routines.get(created.id);
+    if (stored === undefined) {
+      throw new Error("Expected created routine in store.");
+    }
+    const { lastRun: _l, spendUsd: _s, ...raw } = stored;
+    const grant = (command: string, target: string) => ({
+      id: `grant-${command}`,
+      command,
+      target,
+      label: target,
+      grantedAt: now.toISOString(),
+    });
+    const kept = grant("app.publish", "app:weekly-sales");
+    await routines.update({ ...raw, grants: [grant("event.publish", "event:sale"), kept] });
+    const view = Value.Parse(RoutineView, await done("routine.get", { id: created.id }, as(SAM)));
+    expect(view.grants).toEqual([kept]);
+  });
 });
