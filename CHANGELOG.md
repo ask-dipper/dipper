@@ -7,6 +7,9 @@ Each Dipper version is one commit, tagged `v<version>` and published as a GitHub
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
+
+## 0.0.2
+
 - Each push to `main` with entries here becomes a release once every check and test passes: CI
   raises `VERSION`, moves the entries under it, tags `v<version>`, and publishes a GitHub release
   that says whether the upgrade is a restart only or needs steps. `pnpm release` is gone. The web
