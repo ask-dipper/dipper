@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TooltipRow } from "../charts/tooltip/tooltip-content.tsx";
+import type { TooltipRow } from "@dipper/charts";
 import type { ChartSeries } from "../data/series.ts";
 import { stackRows, tooltipRows } from "./series-tooltip.ts";
 

@@ -10,10 +10,10 @@ import type { Api, Session } from "../api.ts";
 import { UnreadDot } from "../chat/unread.tsx";
 import { Bird } from "../brand/bird.tsx";
 import { AvatarMenu } from "./avatar-menu.tsx";
-import { Kbd } from "./kbd.tsx";
-import { chatKeys, searchKeys } from "./keys.ts";
-import { PAGE_ICONS } from "./pages.ts";
-import { Link, type Route } from "./router.tsx";
+import { Kbd } from "../navigation/kbd.tsx";
+import { chatKeys, searchKeys } from "../navigation/keys.ts";
+import { PAGE_ICONS } from "../navigation/pages.ts";
+import { Link, type Route } from "../navigation/router.tsx";
 import { ASK_PROMPT, SEARCH_PROMPT } from "./search/palette.tsx";
 
 const TOP_BAR_PAGES: readonly ("home" | "apps")[] = ["home", "apps"];

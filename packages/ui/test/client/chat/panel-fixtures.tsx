@@ -6,7 +6,7 @@ import { expect, vi } from "vitest";
 import type { Session } from "../../../src/client/api.ts";
 import { useReportOpenApp, type OpenApp } from "../../../src/client/data/open-app.ts";
 import { fakeApi } from "../fake-api.ts";
-import type { Route } from "../../../src/client/shell/router.tsx";
+import type { Route } from "../../../src/client/navigation/router.tsx";
 import { Shell } from "../../../src/client/shell/shell.tsx";
 import { typeIn } from "./ask-box-fixtures.ts";
 import type { ChatApi, OutgoingMessage, Watcher } from "../../../src/client/chat/chat-api.ts";

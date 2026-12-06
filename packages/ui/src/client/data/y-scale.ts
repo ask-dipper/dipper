@@ -1,7 +1,7 @@
 // A chart's fixed value axis (concept/apps.md#components): the values it draws span, and the
 // range its y_axis fixes, alone or shared with the charts in its scale. A chart with no y_axis
 // fits its own axis instead, in Bklit.
-import { niceYDomain } from "../charts/y-domain-utils.ts";
+import { niceYDomain } from "@dipper/charts";
 import { extentOf, type Extent } from "./combo-axes.ts";
 import type { ChartSeries } from "./series.ts";
 

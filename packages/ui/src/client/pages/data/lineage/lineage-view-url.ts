@@ -1,6 +1,6 @@
 // URL query helpers for the Data page's ?view=lineage state and cross-layer focus navigation.
 import { useCallback, useState } from "react";
-import { navigate, usePathname, useSearch } from "../../../shell/router.tsx";
+import { navigate, usePathname, useSearch } from "../../../navigation/router.tsx";
 
 const VIEW_PARAM = "view";
 const LINEAGE_VALUE = "lineage";

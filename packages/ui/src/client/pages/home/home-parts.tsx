@@ -8,7 +8,7 @@ import { LOADING_BLOCK } from "../../states/skeleton.tsx";
 import { UnreadDot } from "../../chat/unread.tsx";
 import { WaitingMark } from "../../chat/waiting.tsx";
 import { Tile } from "../../components/look.tsx";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 
 interface SectionProps {
   readonly title: string;

@@ -8,7 +8,8 @@ import type { Context, Surface } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { testContext } from "../test/context.ts";
 import { fixtureRepo } from "./client-repo.ts";
-import { memoryStores, type OpenStores } from "../db/stores.ts";
+import type { OpenStores } from "../store-types.ts";
+import { memoryStores } from "../stores.ts";
 
 const SESSION: Surface = { name: "web", via: "session" };
 let repoDir: string;

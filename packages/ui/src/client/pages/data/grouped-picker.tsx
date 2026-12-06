@@ -5,7 +5,7 @@ import { ChevronsUpDownIcon, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { SearchBox } from "../../components/search-box.tsx";
 
 /** One thing to pick. */

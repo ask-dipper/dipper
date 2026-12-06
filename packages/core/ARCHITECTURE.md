@@ -192,11 +192,10 @@ What this says:
 - **No file-level cycles, but a folder-level knot.** dependency-cruiser keeps files acyclic. At
   the level of folders, though, 31 of the 42 folders reach each other in a loop. So "this folder
   sits below that one" isn't true today for most pairs, and a reader can't learn core bottom-up.
-- **Foundations import upward 39 times, and two files do almost all of it.** `repo/validate.ts`
+- **Foundations import upward.** `repo/validate.ts`
   checks a whole client repo, so it imports apps, hubs, home, cubes, events, skills, terms, and
-  theme, among others. `db/stores.ts` opens every Postgres store, so it imports alerts, routines, usage, home,
-  and feedback. Both are composition: they gather the areas together, which is a job for the top
-  of core, not its floor.
+  theme, among others. `stores.ts` now opens the feature stores at the package root. The
+  database layer provides the pool, transaction handling, and schema checks.
 - **Define and Show, and Define and Load, lean on each other.** Metrics read apps' dataset
   results, and apps read the model. Sources read dbt and marts, and dbt reads loads. Some of this
   is real coupling in the product: a metric is shown in apps, and a source is turned off only once
@@ -210,9 +209,7 @@ the file up, or move a small shared piece down.
 | Leak                                     | Where                                                          | What would untie it                                                       |
 | ---------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | The repo check imports eight folders above it | `repo/validate.ts`                                             | Move it above the areas, beside the commands that call it                 |
-| The database opens every area's store    | `db/stores.ts`                                                 | Let each area hand its store to `db`, or open them in `context.ts`        |
 | Cube's client reads metric and model bits | `cube/wording.ts`, `cube/definitions.ts`, `cube/view-coverage.ts` | Move `isIconName` and the view reach types down, and view coverage up      |
-| Access borrows a line helper from model  | `access/group-names.ts` imports `lineEnd` from `model/write.ts` | Move `lineEnd` to a leaf such as `repo/yaml-print.ts`                     |
 | Loads and Dagster import each other      | `loads/history-trim.ts`, `loads/waiting.ts`, `loads/runner.ts` | Keep run types in `loads`, the port, so only `dagster` imports `loads`     |
 | Drafts know about load runs              | `drafts/schemas.ts` imports `LoadRun`                          | Move the run schema to `loads` beside the draft kind that needs it        |
 
