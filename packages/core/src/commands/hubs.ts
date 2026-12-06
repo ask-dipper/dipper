@@ -8,7 +8,7 @@ import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { keepFormat } from "../repo/yaml-print.ts";
 import { checkHub } from "../hubs/check.ts";
 import { appsNamedIn, checkHubText, findHub, hubFile, seen } from "../hubs/files.ts";

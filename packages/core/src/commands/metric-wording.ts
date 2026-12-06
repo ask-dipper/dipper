@@ -10,7 +10,7 @@ import { readModel } from "../model/model.ts";
 import { MetricWording } from "../metrics/result.ts";
 import { rewordingWarnings } from "../metrics/wording-check.ts";
 import { setWording, type MeasureRef, type Wording } from "../model/wording-edit.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { ICON_NAME } from "../model/names.ts";
 
 const Description = Type.String({
