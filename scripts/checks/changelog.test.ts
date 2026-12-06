@@ -128,6 +128,22 @@ describe("commandShapes", () => {
     expect(Object.values(commandShapes([{ ...command({}), role: "editor" }]))).not.toEqual([base]);
   });
 
+  it("keeps the names of properties called title or description", () => {
+    const limited = (maxLength: number) =>
+      Object.values(
+        commandShapes([
+          {
+            ...command({}),
+            input: Type.Object({
+              title: Type.String({ maxLength }),
+              description: Type.String({ maxLength }),
+            }),
+          },
+        ]),
+      );
+    expect(limited(60)).not.toEqual(limited(120));
+  });
+
   it("keeps the words in values a schema accepts or defaults to", () => {
     const accepting = (title: string) => ({
       ...command({}),

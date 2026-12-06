@@ -77,26 +77,48 @@ export function clientFrom(asked: Asked): NewClient | string {
   return { ...basics, name, toolkit: TOOLKIT, dipper: DIPPER, warehouse, adminRole };
 }
 
-/**
- * Why a new client can't pin this Dipper version, given what kind of object its tag v<version> is
- * in this checkout: none, or not an annotated tag. `pnpm client:restart` would refuse the pin.
- */
-export function pinProblem(version: string, kind: string | undefined): string | undefined {
-  const tag = `v${version}`;
-  if (kind === undefined) {
-    return `This checkout has no release tag ${tag} for VERSION. Run git fetch --tags, or release it first (docs/release-policy.md).`;
-  }
-  return kind === "tag" ? undefined : `${tag} is not an annotated release tag.`;
+/** A release tag in this checkout: what kind of object it is, and the VERSION at it, if any. */
+export interface ReleaseTag {
+  readonly kind: string;
+  readonly version: string | undefined;
 }
 
-/** What kind of object the tag is in this checkout, or undefined when there is none. */
-function tagKind(tag: string): string | undefined {
+/**
+ * Why a new client can't pin this Dipper version, given its tag v<version> in this checkout, for
+ * the same reasons `pnpm client:restart` would refuse the pin.
+ */
+export function pinProblem(version: string, tag: ReleaseTag | undefined): string | undefined {
+  const name = `v${version}`;
+  if (tag === undefined) {
+    return `This checkout has no release tag ${name} for VERSION. Run git fetch --tags, or release it first (docs/release-policy.md).`;
+  }
+  if (tag.kind !== "tag") {
+    return `${name} is not an annotated release tag.`;
+  }
+  return tag.version === version
+    ? undefined
+    : `VERSION at ${name} is not ${version}, so it is not that release.`;
+}
+
+/** Runs git here, or returns undefined when it fails. */
+function gitOrUndefined(args: readonly string[]): string | undefined {
   try {
-    return git(["cat-file", "-t", `refs/tags/${tag}`], { quiet: true }).trim();
+    return git(args, { quiet: true });
   } catch {
-    // git cat-file fails when the tag isn't there.
+    // git fails when the tag, or VERSION at it, isn't there.
     return undefined;
   }
+}
+
+/** The tag in this checkout, or undefined when there is none. */
+function releaseTag(name: string): ReleaseTag | undefined {
+  const kind = gitOrUndefined(["cat-file", "-t", `refs/tags/${name}`])?.trim();
+  if (kind === undefined) {
+    return undefined;
+  }
+  // Only line ends are dropped, as pnpm client:restart reads it.
+  const version = gitOrUndefined(["show", `${name}:VERSION`])?.replace(/\n+$/u, "");
+  return { kind, version };
 }
 
 async function isEmptyOrMissing(folder: string): Promise<boolean> {
@@ -170,7 +192,7 @@ async function main(args: readonly string[]): Promise<void> {
     process.exitCode = 2;
     return;
   }
-  const pin = pinProblem(client.dipper, tagKind(`v${client.dipper}`));
+  const pin = pinProblem(client.dipper, releaseTag(`v${client.dipper}`));
   if (pin !== undefined) {
     console.error(pin);
     process.exitCode = 2;

@@ -111,8 +111,8 @@ function shape(value: unknown, reading: Reading = "schema"): unknown {
     .filter(([key]) => reading !== "schema" || !WORDING.has(key))
     .toSorted(([a], [b]) => (a < b ? -1 : 1))
     .map(([key, item]) => {
-      const next = reading === "schema" ? readingOf(key) : reading;
-      return [key, shape(item, next === "named" ? "schema" : next)];
+      const next = reading === "named" ? "schema" : reading;
+      return [key, shape(item, next === "schema" ? readingOf(key) : next)];
     });
   return Object.fromEntries(kept);
 }

@@ -60,9 +60,17 @@ describe("clientFrom", () => {
 
 describe("pinProblem", () => {
   it("passes a version with its annotated release tag, and refuses one without", () => {
-    expect(pinProblem("0.0.1", "tag")).toBeUndefined();
+    expect(pinProblem("0.0.1", { kind: "tag", version: "0.0.1" })).toBeUndefined();
     expect(pinProblem("0.0.1", undefined)).toMatch(/no release tag v0\.0\.1.*fetch --tags/su);
-    expect(pinProblem("0.0.1", "commit")).toMatch(/v0\.0\.1 is not an annotated release tag/u);
+    expect(pinProblem("0.0.1", { kind: "commit", version: "0.0.1" })).toMatch(
+      /v0\.0\.1 is not an annotated release tag/u,
+    );
+  });
+
+  it("refuses a tag whose VERSION is another version, as pnpm client:restart does", () => {
+    for (const version of ["0.0.2", "0.0.1 ", undefined]) {
+      expect(pinProblem("0.0.1", { kind: "tag", version })).toMatch(/VERSION at v0\.0\.1 is not/u);
+    }
   });
 });
 

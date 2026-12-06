@@ -46,6 +46,7 @@ describe("releaseProblems", () => {
     [{ clean: false }, /uncommitted changes/u],
     [{ merge: false }, /merge commit/u],
     [{ bumped: false }, /did not change VERSION/u],
+    [{ version: "1.1.0 " }, /not MAJOR\.MINOR\.PATCH/u],
     [{ tagged: true }, /v1\.1\.0 exists already/u],
   ])("refuses %o", (change, problem) => {
     expect(releaseProblems({ ...RELEASED, ...change }).join("\n")).toMatch(problem);
@@ -95,6 +96,16 @@ describe("tagRelease", () => {
     git("switch", "--quiet", "main");
     git("merge", "--quiet", "--no-ff", "--message=Merge notes", "docs");
     expect(() => tagRelease(repo)).toThrow(/did not change VERSION/u);
+    expect(git("tag", "--list")).toBe("");
+  });
+
+  it("refuses a VERSION with spaces, which pnpm client:restart would not match", async () => {
+    git("switch", "--quiet", "--create", "spaced");
+    await writeFile(join(repo, "VERSION"), "1.1.1 \n");
+    git("commit", "--quiet", "--all", "--message=Spaced");
+    git("switch", "--quiet", "main");
+    git("merge", "--quiet", "--no-ff", "--message=Merge spaced", "spaced");
+    expect(() => tagRelease(repo)).toThrow(/VERSION is 1\.1\.1 , not MAJOR\.MINOR\.PATCH/u);
     expect(git("tag", "--list")).toBe("");
   });
 

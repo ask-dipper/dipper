@@ -9,7 +9,7 @@ import { git as gitAtRoot, ROOT } from "./checks/files.ts";
 
 /** What a release needs to know about the checkout. */
 export interface Checkout {
-  /** VERSION, trimmed. */
+  /** VERSION without its line ends. */
   readonly version: string;
   readonly changelog: string;
   /** No tracked or untracked change waits to be committed. */
@@ -56,7 +56,8 @@ export function releaseProblems(checkout: Checkout): string[] {
 /** Tags the release in the repo at `dir`, and says how to push it. Throws when it can't. */
 export function tagRelease(dir: string): string {
   const git = (...args: string[]) => gitAtRoot(["-C", dir, ...args], { quiet: true }).trim();
-  const version = readFileSync(join(dir, "VERSION"), "utf8").trim();
+  // Only line ends are dropped, as pnpm client:restart reads the tag's VERSION.
+  const version = readFileSync(join(dir, "VERSION"), "utf8").replace(/\n+$/u, "");
   const changelog = readFileSync(join(dir, "CHANGELOG.md"), "utf8");
   const tag = `v${version}`;
   const before = (() => {
