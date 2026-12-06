@@ -54,7 +54,10 @@ Lightdash and other tools that ship from `main` do. Nobody cuts one by hand. The
 A push with an empty `## Unreleased`, such as one that changes only tests or docs, makes no
 release. When `main` moved on while a release's checks ran, that run releases nothing, and the run
 for the newer push releases both. To release without a new push, such as after a failed run, start
-the `check` workflow by hand on `main`.
+the `check` workflow by hand on `main`. When the version `VERSION` names has a tag but no GitHub
+release, as when publishing failed after the push, the next push or manual run on `main`
+publishes it from the tag. Only the release job changes `VERSION`: `pnpm check:changelog` refuses
+any other change to it.
 
 Each GitHub release starts with what the upgrade takes: **restart only**, when every entry says
 "Upgrade step: none." and none is breaking, or **needs steps**, with the entries whose steps to do

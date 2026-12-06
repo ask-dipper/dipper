@@ -67,6 +67,12 @@ describe("changelogRuleProblems", () => {
     },
   );
 
+  it("refuses a change to VERSION, which only the release job makes", () => {
+    expect(changelogRuleProblems(["VERSION", "CHANGELOG.md"]).join("\n")).toMatch(
+      /VERSION changed\. Only the release job/u,
+    );
+  });
+
   it("passes changes nothing here watches, and a checkout with nothing to compare with", () => {
     expect(changelogRuleProblems(["packages/core/src/commands/query.ts", "README.md"])).toEqual([]);
     expect(changelogRuleProblems(undefined)).toEqual([]);
@@ -99,9 +105,16 @@ it("passes a release commit followed by new entries, and names a later unlogged 
   await writeFile(join(repo, SHAPES_FILE), '{"query.run":"changed"}\n');
   run(["commit", "--quiet", "--all", "--message=Change query shape"]);
   const unlogged = run(["rev-parse", "--short=12", "HEAD"]).trim();
+  await writeFile(join(repo, "VERSION"), "1.2.0\n");
+  run(["commit", "--quiet", "--all", "--message=Bump VERSION by hand"]);
+  const bumped = run(["rev-parse", "--short=12", "HEAD"]).trim();
   const problems = mergedChangelogProblems(run, base);
-  expect(problems).toHaveLength(1);
   expect(problems[0]).toContain(`${unlogged}: ${SHAPES_FILE} changed`);
+  const later = problems.slice(1);
+  expect(later.length).toBeGreaterThan(0);
+  for (const problem of later) {
+    expect(problem).toContain(`${bumped}: VERSION changed, but not in a release.`);
+  }
 });
 
 describe("commandShapes", () => {

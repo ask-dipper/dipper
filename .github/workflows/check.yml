@@ -17,7 +17,9 @@ name: check
 # A push or manual run on main whose CHANGELOG.md has entries under "## Unreleased" is a release
 # (docs/release-policy.md): it runs every unit and Python test, and once everything passes, the
 # `release` job commits the new VERSION and changelog to main, tags it `v<version>`, and publishes
-# a GitHub release. Its commit, made with the workflow's token, starts no run of its own.
+# a GitHub release. Its commit, made with the workflow's token, starts no run of its own. When the
+# release VERSION names has a tag but no GitHub release, as when publishing failed after the push,
+# the next push or manual run on main publishes it from the tag.
 on:
   push:
     branches: [main]
@@ -45,6 +47,7 @@ jobs:
     outputs:
       sha: ${{ steps.passed.outputs.sha }}
       release: ${{ steps.pending.outputs.release }}
+      publish: ${{ steps.pending.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,7 +57,18 @@ jobs:
           install: "false"
       - id: pending
         if: github.event_name != 'schedule'
-        run: echo "release=$(node scripts/release.ts --pending)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release=$(node scripts/release.ts --pending)
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          version=$(cat VERSION)
+          if gh release view "v$version" --json tagName > /dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "v$version has no GitHub release yet, so this run publishes it."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - id: passed
         if: github.event_name == 'push'
         uses: actions/github-script@v8
@@ -152,7 +166,7 @@ jobs:
 
   release:
     needs: [last-pass, checks, test]
-    if: needs.last-pass.outputs.release == 'true'
+    if: needs.last-pass.outputs.release == 'true' || needs.last-pass.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -165,7 +179,17 @@ jobs:
       - uses: ./.github/actions/setup-node-pnpm
         with:
           install: "false"
+      - name: Publish the release VERSION names, from its tag
+        if: needs.last-pass.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          notes="$RUNNER_TEMP/published.md"
+          node scripts/release.ts --notes "$notes"
+          gh release create "v$version" --title "Dipper $version" --notes-file "$notes" --verify-tag
       - name: Release
+        if: needs.last-pass.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED: ${{ github.sha }}

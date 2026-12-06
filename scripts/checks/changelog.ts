@@ -1,7 +1,8 @@
 // `pnpm check:changelog`: CHANGELOG.md keeps up with what a client or a script would notice
-// (docs/release-policy.md). Since main, or in CI since the last push that passed, a change to a
-// command's shape, or to the files `pnpm client:new` writes, changes CHANGELOG.md. Only the release
-// job in check.yml changes VERSION (scripts/release.ts), and it checks its own changelog.
+// (docs/release-policy.md). Since main, or in CI since the last push that passed:
+// - a change to a command's shape, or to the files `pnpm client:new` writes, changes CHANGELOG.md;
+// - only the release job in check.yml changes VERSION. In CI, a commit that changed it must be a
+//   release: its version the newest section, under an empty "## Unreleased".
 // A command's shape is its role, effects, and input and output schemas without their wording. The
 // full shapes run to megabytes, so packages/core/command-shapes.json keeps a fingerprint of each,
 // and this check refuses a stale one. `--write` writes it again.
@@ -72,14 +73,21 @@ export function versionProblems(version: string, changelog: string): string[] {
  * to compare with.
  */
 export function changelogRuleProblems(changed: readonly string[] | undefined): string[] {
-  if (changed === undefined || changed.includes("CHANGELOG.md")) {
+  if (changed === undefined) {
     return [];
   }
-  return WATCHED.filter((watched) => changed.includes(watched)).map(
+  const problems = changed.includes("VERSION")
+    ? ["VERSION changed. Only the release job in check.yml changes it (docs/release-policy.md)."]
+    : [];
+  if (changed.includes("CHANGELOG.md")) {
+    return problems;
+  }
+  const unlogged = WATCHED.filter((watched) => changed.includes(watched)).map(
     (path) =>
       `${path} changed, so a command's shape or a new client's repo did. Add an entry under ` +
       '"## Unreleased" in CHANGELOG.md, naming its upgrade step or saying there is none.',
   );
+  return [...problems, ...unlogged];
 }
 
 /** How `shape` reads a value: as a schema, a map of names to schemas, or data. */
@@ -192,7 +200,10 @@ export function shapesProblems(
 /** Runs git and returns what it prints. */
 type Git = (args: readonly string[]) => string;
 
-/** Checks each first-parent change included in a push to main against that change's parent. */
+/**
+ * Checks each first-parent change included in a push to main against that change's parent. A
+ * commit that changed VERSION passes when it is a release, as the release job's commit is.
+ */
 export function mergedChangelogProblems(run: Git, base: string): string[] {
   const commits = run(["rev-list", "--first-parent", "--reverse", `${base}..HEAD`])
     .trim()
@@ -208,9 +219,17 @@ export function mergedChangelogProblems(run: Git, base: string): string[] {
       commit,
       "--",
       ...WATCHED,
+      "VERSION",
       "CHANGELOG.md",
     ]).split("\0");
-    return changelogRuleProblems(changed).map((problem) => `${commit.slice(0, 12)}: ${problem}`);
+    const released = changed.includes("VERSION")
+      ? versionProblems(
+          readVersion(run(["show", `${commit}:VERSION`])),
+          run(["show", `${commit}:CHANGELOG.md`]),
+        ).map((problem) => `VERSION changed, but not in a release. ${problem}`)
+      : [];
+    const rules = changelogRuleProblems(changed.filter((path) => path !== "VERSION"));
+    return [...released, ...rules].map((problem) => `${commit.slice(0, 12)}: ${problem}`);
   });
 }
 
