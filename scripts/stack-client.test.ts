@@ -91,14 +91,21 @@ function attempt(env: Record<string, string>): { status: number | null; stderr: 
 /** Runs `pnpm tunnel` for the client, with stand-ins for Tailscale and the web server. */
 async function tunnel(): Promise<{ status: number | null; stderr: string }> {
   const stubs = {
-    tailscale: 'echo "tailscale $*" >>"$HOME/ran.log"; [[ $2 == status ]] && echo "{}"; true',
+    tailscale: [
+      'echo "tailscale $*" >>"$HOME/ran.log"',
+      '[[ $2 == status ]] && echo "{}"',
+      "[[ $2 == --https=443 && -f $HOME/funnel-fails ]] && exit 3",
+      "true",
+    ].join("\n"),
     // The web server answers while it runs, as `serving` says, unless `node-fails` is there.
     node: [
       'echo "node $*" >>"$HOME/ran.log"',
       "[[ -f $HOME/node-fails ]] && exit 1",
-      'touch "$HOME/serving"; sleep 3; rm -f "$HOME/serving"',
+      'echo $$ >"$HOME/serving"; sleep 3; rm -f "$HOME/serving"',
     ].join("\n"),
     curl: "[[ -f $HOME/serving ]]",
+    // The process listening on the port: the web server, or another that took it first.
+    lsof: 'cat "$HOME/other" "$HOME/serving" 2>/dev/null | head -n 1',
   };
   for (const [name, body] of Object.entries(stubs)) {
     await writeFile(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
@@ -178,6 +185,19 @@ describe("stack/client.sh on the client's own machine", () => {
     expect(taken.status).toBe(1);
     expect(taken.stderr).toMatch(/already serves port 5174/u);
     expect(await ranLog()).not.toContainEqual(expect.stringContaining("--https"));
+  });
+
+  it("keeps Funnel off when another process took the port before the tunnel's server", async () => {
+    await writeFile(join(home, "other"), "1\n");
+    const { status, stderr } = await tunnel();
+    expect(status).toBe(1);
+    expect(stderr).toMatch(/Process 1, not the tunnel's web server, serves port 5174/u);
+    expect(await ranLog()).not.toContainEqual(expect.stringContaining("--https"));
+  });
+
+  it("fails as Funnel does", async () => {
+    await writeFile(join(home, "funnel-fails"), "");
+    expect((await tunnel()).status).toBe(3);
   });
 
   it("runs Acme, or a copy of it, on any machine without a word", async () => {

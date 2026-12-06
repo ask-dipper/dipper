@@ -131,8 +131,8 @@ With `DIPPER_WEB_SERVICE` set, `pnpm client:restart` starts no web app on 5173, 
 an earlier restart started there. After the stack, it writes the service's drop-in,
 `~/.config/systemd/user/<service>.d/override.conf`, so the service runs `stack/web.sh` from the
 release's checkout in `~/.dipper/releases/<version>`, with the client's absolute folder, this
-checkout's `.env`, the release's sandbox image, the pinned toolkit's contract and release notes,
-and `DIPPER_STACK_WAIT_SECONDS=120`. It reloads systemd when the file changed, restarts the
+checkout's `.env`, the client's data folder, the release's sandbox image, the pinned toolkit's contract and release notes,
+and `DIPPER_STACK_WAIT_SECONDS=120`. It reloads systemd when the file changed or an earlier reload didn't take, restarts the
 service, and waits until the service's own process listens on its `DIPPER_WEB_URL` and answers. Each restart replaces that file, so
 put other settings in the unit itself or another drop-in. It refuses before stopping anything on a
 machine without systemd, or when the service isn't a `systemctl --user` unit there. When the

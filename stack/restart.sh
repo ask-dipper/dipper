@@ -150,7 +150,7 @@ export DIPPER_PIPELINES_CHANGELOG
 # A live web service runs from the release with these settings too, checked before anything stops.
 if [[ -n $web_service ]]; then
   check_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" \
-    "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG"
+    "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG" "$data_dir"
 fi
 export TOOLKIT_VERSION=$version TOOLKIT_REVISION=$revision CLIENT_DIR=$dir CLIENT_REPO_HOST_DIR=$dir
 export ANALYTICS_ENVIRONMENT=development INGESTION_IMAGE=analytics-ingestion:$version
@@ -212,7 +212,7 @@ echo "Restarting Dipper $dipper_version's stack from $dipper_release."
 
 if [[ -n $web_service ]]; then
   restart_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" \
-    "$DIPPER_SANDBOX_IMAGE" "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG"
+    "$DIPPER_SANDBOX_IMAGE" "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG" "$data_dir"
   echo "Dipper $dipper_version for $name is at $web_service_url ($web_service)."
   exit 0
 fi

@@ -256,6 +256,7 @@ describe("pnpm client:restart", () => {
         [
           'if [[ "$*" == *LoadState* ]]; then cat "$HOME/load-state" 2>/dev/null || echo loaded',
           'elif [[ "$*" == *MainPID* ]]; then echo 4242',
+          'elif [[ "$*" == *NeedDaemonReload* ]]; then cat "$HOME/need-reload" 2>/dev/null || echo no',
           'elif [[ $2 == is-active ]]; then cat "$HOME/active" 2>/dev/null || echo active',
           'else echo "systemctl $*" >>"$HOME/ran.log"; fi',
         ].join("\n"),
@@ -293,6 +294,8 @@ describe("pnpm client:restart", () => {
           "[Service]",
           `WorkingDirectory=${release}`,
           `Environment="DIPPER_ENV_FILE=${join(dipper, ".env")}"`,
+          // The data folder the stack mounts, even when the caller's shell named another.
+          `Environment="DIPPER_DATA_DIR=${join(home, ".dipper/clients/Beta Dipper")}"`,
           `Environment="DIPPER_SANDBOX_IMAGE=dipper-sandbox:1.2.0"`,
           // After the machine restarts, the server waits for the client's stack to come back.
           `Environment="DIPPER_STACK_WAIT_SECONDS=120"`,
@@ -315,6 +318,14 @@ describe("pnpm client:restart", () => {
       restart([client]);
       expect(await ranLog()).toContainEqual(`systemctl --user restart ${service}`);
       expect(await ranLog()).not.toContainEqual("systemctl --user daemon-reload");
+    });
+
+    it("reloads systemd again when an earlier reload didn't take", async () => {
+      restart([client]);
+      await rm(join(home, "ran.log"));
+      await writeFile(join(home, "need-reload"), "yes\n");
+      restart([client]);
+      expect(await ranLog()).toContainEqual("systemctl --user daemon-reload");
     });
 
     it.each([

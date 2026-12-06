@@ -66,7 +66,7 @@ answers() {
 
 # Points the service at the release, restarts it, and waits until its own process answers.
 # restart_web_service <service> <client folder> <release folder> <.env file> <sandbox image>
-#   <Pipelines contract> <Pipelines changelog>
+#   <Pipelines contract> <Pipelines changelog> <data folder>
 restart_web_service() {
   local service=$1 client=$2 release=$3 text state pid
   text="# Written by Dipper's pnpm client:restart: it runs the Dipper release the client's
@@ -74,6 +74,7 @@ restart_web_service() {
 [Service]
 WorkingDirectory=$release
 Environment=\"DIPPER_ENV_FILE=$4\"
+Environment=\"DIPPER_DATA_DIR=$8\"
 Environment=\"DIPPER_SANDBOX_IMAGE=$5\"
 Environment=\"DIPPER_STACK_WAIT_SECONDS=120\"
 Environment=\"DIPPER_PIPELINES_CONTRACT=$6\"
@@ -83,6 +84,9 @@ ExecStart=\"$release/stack/web.sh\" --chat \"$client\" --fixed-port"
   if [[ ! -f $web_service_drop_in || $(<"$web_service_drop_in") != "$text" ]]; then
     printf '%s\n' "$text" >"$web_service_drop_in.new"
     mv "$web_service_drop_in.new" "$web_service_drop_in"
+    systemctl --user daemon-reload
+  # A reload that failed last time left systemd on the old file.
+  elif [[ $(systemctl --user show --property NeedDaemonReload --value "$service") == yes ]]; then
     systemctl --user daemon-reload
   fi
   echo "Restarting $service from $release."
