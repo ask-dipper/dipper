@@ -19,12 +19,8 @@ import {
   type ListedCube,
 } from "../cubes/listed.ts";
 import { readModel, type Located } from "../model/model.ts";
-import {
-  readModelReach,
-  splitsOnly,
-  type ModelReach,
-  type ViewReach,
-} from "../model/view-reach.ts";
+import { readModelReach, type ModelReach } from "../model/view-reach.ts";
+import { splitsOnly, type ViewReach } from "../cube/view-reach.ts";
 import { NOTHING } from "../strict.ts";
 
 export const cubeList = defineCommand({

@@ -5,7 +5,8 @@ import { loadMeta, type Meta } from "../cube/client.ts";
 import { personalMembers } from "../cube/personal.ts";
 import type { Filter } from "../cube/schema.ts";
 import { titleOf, wordingOf } from "../cube/wording.ts";
-import { EMPTY_REACH, readModelReach, shortName, type ModelReach } from "../model/view-reach.ts";
+import { shortName } from "../cube/view-reach.ts";
+import { EMPTY_REACH, readModelReach, type ModelReach } from "../model/view-reach.ts";
 import type { DatasetSlice, SplitDimension, SplitDimensionsResult } from "./result.ts";
 import { findDataset } from "./run-find.ts";
 import {
