@@ -7,7 +7,8 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { checkBlock } from "../sources/client-yaml.ts";
-import { addSchedule, sourceBlock } from "../sources/schedule.ts";
+import { sourceBlock } from "../sources/client-yaml.ts";
+import { addSchedule } from "../sources/schedule.ts";
 import { AddedSchedule, Connection } from "../sources/schemas.ts";
 import { placementFor } from "./sources.ts";
 

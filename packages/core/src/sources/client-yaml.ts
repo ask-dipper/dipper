@@ -184,3 +184,25 @@ export function withoutSource(
   }
   return doc.toString();
 }
+
+export function parseClientYaml(text: string | undefined): ReturnType<typeof parseDocument> {
+  if (text === undefined) {
+    throw new CommandError("not_found", "The client repo has no client.yaml.");
+  }
+  const doc = parseDocument(text);
+  if (doc.errors.length > 0) {
+    throw new CommandError("invalid_input", "client.yaml in the client repo doesn't parse.");
+  }
+  return doc;
+}
+
+/** The source's block as plain data: undefined when it is off, null when it is on with no settings. */
+export function sourceBlock(text: string | undefined, path: readonly string[]): unknown {
+  const doc = parseClientYaml(text);
+  const parent: unknown = doc.getIn(path.slice(0, -1), true);
+  if (!isMap(parent) || !parent.has(path.at(-1))) {
+    return undefined;
+  }
+  const node: unknown = doc.getIn(path, true);
+  return isMap(node) ? node.toJSON() : null;
+}
