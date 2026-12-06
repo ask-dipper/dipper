@@ -141,6 +141,7 @@ describe("ChatSession (plain Node)", () => {
     events?.onDrop(true);
     await flush();
 
+    expect(get.mock.calls[0]?.[1]?.aborted).toBe(true);
     first.resolve(older);
     await flush();
     expect(session.getSnapshot().view.history).toEqual(newer.history);
@@ -148,8 +149,14 @@ describe("ChatSession (plain Node)", () => {
     await vi.waitFor(() => {
       expect(watch).toHaveBeenCalledTimes(2);
     });
+    const reopening = Promise.withResolvers<typeof DETAIL>();
+    get.mockReturnValueOnce(reopening.promise);
     watch.mock.lastCall?.[1].onOpen();
     expect(session.getSnapshot().view.problem).toBeUndefined();
+    const pending = get.mock.lastCall?.[1];
+    session.select(OTHER.id);
+    expect(pending?.aborted).toBe(true);
+    reopening.resolve(newer);
   });
 
   it("keeps action references stable while streaming deltas and stops the active conversation", () => {
@@ -356,7 +363,7 @@ describe("ChatSession (plain Node)", () => {
     session.getSnapshot().routines.runNow(active.id);
     await flush();
     expect(runRoutine).toHaveBeenCalledExactlyOnceWith(active.id);
-    expect(get).toHaveBeenCalledWith(DETAIL.id);
+    expect(get).toHaveBeenCalledWith(DETAIL.id, expect.any(AbortSignal));
     expect(refreshConversations).toHaveBeenCalledOnce();
 
     session.getSnapshot().routines.pause(active.id);

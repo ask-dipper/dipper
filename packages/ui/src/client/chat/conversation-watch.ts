@@ -31,20 +31,36 @@ function createHistoryLoader(
   api: ChatApi,
   dispatch: (action: ChatAction) => void,
   isLive: () => boolean,
-): (onRefused?: () => void) => void {
-  let request = 0;
-  return (onRefused) => {
-    const version = ++request;
-    const latest = (): boolean => isLive() && version === request;
-    void api.get(conversation).then(
+): { load: (onRefused?: () => void) => void; cancel: () => void } {
+  let reading: AbortController | undefined;
+  const cancel = (): void => {
+    const prior = reading;
+    reading = undefined;
+    prior?.abort();
+  };
+  const load = (onRefused?: () => void): void => {
+    if (!isLive()) {
+      return;
+    }
+    cancel();
+    const current = new AbortController();
+    reading = current;
+    const finished = (): boolean => {
+      // A transport that completes after cancellation must also leave the newer history alone.
+      if (reading !== current) {
+        return false;
+      }
+      reading = undefined;
+      return true;
+    };
+    void api.get(conversation, current.signal).then(
       (detail) => {
-        if (!latest()) {
-          return;
+        if (finished()) {
+          dispatch({ type: "loaded", conversation, detail });
         }
-        dispatch({ type: "loaded", conversation, detail });
       },
       (error: unknown) => {
-        if (latest()) {
+        if (finished()) {
           if (hasCode(error, "forbidden")) {
             onRefused?.();
           }
@@ -53,6 +69,7 @@ function createHistoryLoader(
       },
     );
   };
+  return { load, cancel };
 }
 
 export function watchConversation(
@@ -63,7 +80,7 @@ export function watchConversation(
   let live = true;
   let opens = 0;
   const { effects } = callbacks;
-  const load = createHistoryLoader(conversation, api, callbacks.dispatch, () => live);
+  const { load, cancel } = createHistoryLoader(conversation, api, callbacks.dispatch, () => live);
   const stream = watchWithRetry((watcher) => api.watch(conversation, watcher), {
     onOpen: () => {
       if (!live) {
@@ -104,6 +121,7 @@ export function watchConversation(
     reconnect: stream.reconnect,
     stop: () => {
       live = false;
+      cancel();
       stream.stop();
       effects?.stop();
     },
