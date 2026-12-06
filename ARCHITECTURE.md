@@ -344,35 +344,26 @@ flowchart TB
     h3["A real seam<br/>loads/ ports, dagster/ adapters, a fake"]
   end
 
-  subgraph leaks["What leaks, in every package"]
+  subgraph boundaries["Where coordination lives"]
     direction LR
-    core["core<br/>repo/change.ts checks model views"]
-    ui["ui<br/>shell and chat, components<br/>and layout import each other"]
-    agent["agent<br/>conversations/events.ts<br/>and history.ts"]
+    core["core<br/>change-repo.ts checks model views"]
+    ui["ui<br/>routes.tsx composes pages and shell"]
+    agent["agent<br/>chat/ assembles history and events"]
   end
 
-  pattern{{"The same pattern:<br/>a file that gathers every feature<br/>sits at the bottom, not the top"}}
-  core --> pattern
-  ui --> pattern
-  agent --> pattern
-
-  classDef good fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
-  classDef bad fill:#fdecec,stroke:#c0392b,color:#5c1a13
-  classDef door fill:#1f2a44,stroke:#1f2a44,color:#ffffff
-  class h1,h2,h3 good
-  class core,ui,agent bad
-  class pattern door
+  core --> repo["repo/ writes files and commits"]
+  ui --> primitives["navigation/ and data/ hold shared contracts"]
+  agent --> storage["conversations/ stores entries"]
 ```
 
-- **The spine is sound.** Every way in reaches commands through `runCommand`, and the package
-  imports back it up: only `packages/ui` imports the other packages, and `agent`, `mcp-server`,
-  and `cli` each import only `core`.
-- **Inside each package, folders loop.** No file imports another in a cycle, since
-  dependency-cruiser blocks that, but at the level of folders most of each package is one loop:
-  31 of 42 folders in core, 9 of 10 in the agent. Most of it traces back to a few files that
-  gather every feature and sit below them. Moving those up is the first refactor worth doing.
+- Every surface reaches commands through `runCommand`. Core reads reusable app definitions
+  from `@dipper/contracts`, and the browser uses chart primitives from `@dipper/charts`.
+- The original audit found folder cycles in 31 of 42 core folders and 9 of 10 agent folders.
+  The paths in the diagram show where cross-feature coordination now lives. Dependency-cruiser
+  catches file-level cycles.
 - **The weight is lopsided.** Core and the web client were about 70,000 and 65,000 lines in the
-  original audit. Chart rendering now accounts for about 6,900 lines in its own package. The CLI
+  original audit. Chart primitives account for about 6,900 lines in their own package, and portable app contracts
+  account for about 4,000. The CLI
   and the MCP server are under 1,000 each. In core, `apps/` alone is about 10,000 lines. In the
   web client, the Data and Data health pages are 12,000 lines between them, and the chat panel is
   about as large as the whole agent behind it.

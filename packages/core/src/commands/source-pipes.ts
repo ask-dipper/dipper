@@ -41,7 +41,7 @@ import { mustHaveKeyFor, mustNotShadow } from "../pipes/keys.ts";
 import { KeptPipeDraft } from "../pipes/schema.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
 import { turnOnPipe } from "../pipes/turn-on.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { readLibrary, readPipeCodeRules } from "../sources/library.ts";
 import { maskSamples } from "../warehouse/sample-rows.ts";
 import {

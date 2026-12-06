@@ -6,7 +6,7 @@ import { isMap, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from
 import type { Context } from "./command.ts";
 import type { CubeQuery } from "./cube/schema.ts";
 import { CommandError } from "./errors.ts";
-import { changeRepoFile } from "./repo/change.ts";
+import { changeRepoFile } from "./change-repo.ts";
 import { withCubeDrafts } from "./model/cube-draft.ts";
 import { modelFiles, VIEWS_DIR } from "./model/model.ts";
 import { runInCube } from "./model/publish.ts";
