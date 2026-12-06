@@ -7,6 +7,9 @@ import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
+import { loadMeta } from "../cube/client.ts";
+import { definitionsOf } from "../cube/definitions.ts";
+import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { phraseOf } from "../metrics/match-names.ts";
@@ -20,7 +23,6 @@ import {
   type ModelMember,
 } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
-import { allMembersOf } from "../model/refs.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
 import { repoText } from "../repo/files.ts";
 import { martsOrNone } from "./calendar-join.ts";
@@ -59,9 +61,27 @@ export interface CubeEditPlan {
   readonly checks: { readonly what: string; readonly query: CubeQuery }[];
 }
 
-/** A cube's members by short name, with those it takes from the cubes it extends. */
-const namesOf = (model: readonly Located[], cube: ModelCube): string[] =>
-  (allMembersOf(model, cube) ?? membersOf(cube)).map(({ name }) => name);
+/**
+ * A cube's members, with those it takes from the cubes it extends, each as its list and its short
+ * name: a metric and a dimension by one name are two members, since a query names each its own way.
+ */
+function keysOf(model: readonly Located[], cube: ModelCube): string[] {
+  const found = new Map<string, string>();
+  const seen = new Set<string>();
+  let each: ModelCube | undefined = cube;
+  while (each !== undefined && !seen.has(each.name)) {
+    seen.add(each.name);
+    for (const [list] of LISTS) {
+      for (const { name } of each[list] ?? []) {
+        // A cube's own member stands in front of one by the same name in the cube it extends.
+        found.set(name, found.get(name) ?? `${list} ${name}`);
+      }
+    }
+    const parent: string | undefined = each.extends;
+    each = model.find(({ cube: other }) => other.name === parent)?.cube;
+  }
+  return [...found.values()];
+}
 
 /**
  * Throws when a member some cube has now, its own or one it extends, is gone from the model as
@@ -74,10 +94,10 @@ async function refuseUsed(
 ): Promise<void> {
   const gone = model.flatMap(({ cube }) => {
     const kept = next.find((each) => each.cube.name === cube.name);
-    const left = new Set(kept === undefined ? [] : namesOf(next, kept.cube));
-    return namesOf(model, cube)
-      .filter((name) => !left.has(name))
-      .map((name) => `${cube.name}.${name}`);
+    const left = new Set(kept === undefined ? [] : keysOf(next, kept.cube));
+    return keysOf(model, cube)
+      .filter((key) => !left.has(key))
+      .map((key) => `${cube.name}.${key.slice(key.indexOf(" ") + 1)}`);
   });
   const used = await Promise.all(
     // Cube reads a join's SQL only when a query crosses it, so the model as drafted is searched too.
@@ -163,9 +183,46 @@ function shapeWarnings(before: Side, after: Side): string[] {
 
 const Unlisted = Type.Object({ unlisted: Type.Literal(true) });
 
+/** A listed metric by its full name, with the title people see and the one its file gives it. */
+interface Titled {
+  readonly name: string;
+  readonly title: string;
+  readonly given: string | undefined;
+}
+
+/**
+ * The listed metrics Cube has that no cube file of the model as drafted holds, such as a view's.
+ * Cube is asked, since a view's metric takes its title from the cube it shows.
+ */
+async function listedElsewhere(
+  context: Context,
+  next: readonly ModelCube[],
+): Promise<Titled[] | string> {
+  const groups = await modelGroups(context.repoDir);
+  const inFiles = new Set(next.map(({ name }) => name));
+  try {
+    return definitionsOf(await loadMeta(context.cube, groups, context.signal))
+      .filter(({ kind, name }) => kind === "measure" && !inFiles.has(name.split(".")[0] ?? ""))
+      .map(({ name, title }) => ({ name, title, given: title }));
+  } catch (error) {
+    if (error instanceof CommandError) {
+      // The draft is still checked against the cube files, and the person hears what wasn't read.
+      return `Cube couldn't list the model's metrics, so Dipper didn't look for the draft's titles among the metrics of views. ${error.message}`;
+    }
+    throw error;
+  }
+}
+
 /** Each metric's title the draft adds or changes that another listed metric has. */
-function titleWarnings(next: readonly ModelCube[], before: ModelCube, after: ModelCube): string[] {
-  const listed = next.flatMap((cube) =>
+function titleWarnings(
+  {
+    next,
+    elsewhere,
+  }: { readonly next: readonly ModelCube[]; readonly elsewhere: readonly Titled[] },
+  before: ModelCube,
+  after: ModelCube,
+): string[] {
+  const inFiles = next.flatMap((cube) =>
     (cube.public === false ? [] : (cube.measures ?? []))
       .filter(({ public: open, meta }) => open !== false && !Value.Check(Unlisted, meta))
       // Cube titles a metric with none by its name.
@@ -175,6 +232,7 @@ function titleWarnings(next: readonly ModelCube[], before: ModelCube, after: Mod
         given: title,
       })),
   );
+  const listed = [...inFiles, ...elsewhere];
   return listed
     .filter(({ name }) => name.startsWith(`${after.name}.`))
     .flatMap(({ name, title, given }) => {
@@ -311,12 +369,38 @@ export async function liveOf(
   return { model, live };
 }
 
+/** The title warnings of one cube. Cube is asked for the metrics of views only when the draft gives a metric a title. */
+async function titlesOf(
+  models: Models,
+  diffs: readonly Diff[],
+  before: ModelCube,
+  after: ModelCube,
+): Promise<string[]> {
+  if (
+    !diffs.some(
+      ({ list, added, retitled }) => list === "measures" && added.length + retitled.length > 0,
+    )
+  ) {
+    return [];
+  }
+  const elsewhere = await models.elsewhere();
+  return typeof elsewhere === "string"
+    ? [...titleWarnings({ next: models.next, elsewhere: [] }, before, after), elsewhere]
+    : titleWarnings({ next: models.next, elsewhere }, before, after);
+}
+
+interface Models {
+  readonly now: readonly Located[];
+  readonly next: readonly ModelCube[];
+  readonly elsewhere: () => Promise<Titled[] | string>;
+}
+
 type Part = Pick<CubeEditPlan, "changes" | "uses" | "warnings" | "checks">;
 
 /** What the draft does to one cube of the file. A cube beside the drafted one is named in each change. */
 async function partOf(
   context: Context,
-  models: { readonly now: readonly Located[]; readonly next: readonly ModelCube[] },
+  models: Models,
   { before, after }: { readonly before: Side | undefined; readonly after: Side },
   beside: boolean,
 ): Promise<Part> {
@@ -330,7 +414,7 @@ async function partOf(
     uses: await usesOfChanged(context, models.now, name, diffs),
     warnings: [
       ...shapeWarnings(was, after),
-      ...titleWarnings(models.next, was.cube, after.cube),
+      ...(await titlesOf(models, diffs, was.cube, after.cube)),
       ...(await personalWarnings(context, after, diffs)),
     ],
     checks: checksOf(after.cube, diffs),
@@ -364,7 +448,13 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
         ? []
         : [{ before: pair.before, after: pair.after }];
     });
-  const models = { now: model, next: next.map(({ cube }) => cube) };
+  const cubes = next.map(({ cube }) => cube);
+  let asked: Promise<Titled[] | string> | undefined;
+  const models = {
+    now: model,
+    next: cubes,
+    elsewhere: async () => (asked ??= listedElsewhere(context, cubes)),
+  };
   const parts = await Promise.all([
     partOf(context, models, { before, after }, false),
     ...beside.map(async (pair) => partOf(context, models, pair, true)),

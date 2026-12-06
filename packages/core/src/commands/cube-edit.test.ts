@@ -587,6 +587,42 @@ describe("cube.get and cube.edit", () => {
     });
   });
 
+  it("refuse a metric swapped for a dimension by its name while an app asks for the metric", async () => {
+    const { repoDir, who } = await omar({ published: FULL, files: HUB });
+    await edit(who, RETITLE);
+    const swapped = "      - name: cogs\n        sql: cost\n        type: number\n";
+    const refused = await edit(
+      who,
+      [
+        [COGS, ""],
+        [DIMENSIONS, `${DIMENSIONS}${swapped}`],
+      ],
+      1,
+    );
+    expect(text(refused)).toContain(
+      "conflict: orders.cogs can't be removed: it is used by the app sales, the hub ops, orders.cogs_x2.",
+    );
+    expect(text(refused)).toContain("model.rename");
+    await draftStays(who, FULL);
+    expect(await ordersIn(repoDir)).toBe(FULL);
+  });
+
+  it("warn about a title a view's listed metric has, which no cube file holds", async () => {
+    const { who } = await omar();
+    fake.members
+      .get("everyone")
+      ?.push({ name: "all_sales.net", kind: "measure", shortTitle: "Net sales" });
+    const warnings = ['orders.net has the title "net sales", which all_sales.net has too.'];
+    cubeRuns("orders.net");
+    await expect(
+      edit(who, [[DIMENSIONS, `${titled("net", "net sales")}${DIMENSIONS}`]]),
+    ).resolves.toMatchObject({ ok: true, result: { warnings } });
+    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+      ok: true,
+      result: { warnings },
+    });
+  });
+
   const CHILD = "  - name: recent\n    extends: orders\n";
   const RECENT_HUB = { "hubs/new.yaml": "id: new\ntitle: New\nmetrics: [recent.cogs]\n" };
   it.each([
