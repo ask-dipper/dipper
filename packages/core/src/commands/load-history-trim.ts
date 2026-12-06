@@ -94,7 +94,9 @@ export const loadHistoryTrimPreview = defineCommand({
     "Use for a Developer who wants to remove date-based source data and preserve models. Explain any refusal. Wait for both runs, then read counts and calendar with load.history.trim.status. Show the exact source, cutoff, reporting time zone, counts, and warnings. Ask for confirmation before apply.",
   input: Type.Object(Inputs, { additionalProperties: false }),
   output: TrimPreview,
-  effects: "read",
+  effects: "write",
+  starts: "run",
+  unasked: true,
   role: "developer",
   mcp: false,
   run: async ({ load, cutoff }, context) => {
