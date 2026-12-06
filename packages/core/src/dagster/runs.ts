@@ -52,6 +52,13 @@ const USUAL = `query Usual($job: String!) {
   }
 }`;
 
+const PEEK = `query RunStatus($id: ID!) {
+  runOrError(runId: $id) {
+    __typename
+    ... on Run { ${RUN} }
+  }
+}`;
+
 const ONE = `query Run($id: ID!) {
   runOrError(runId: $id) {
     __typename
@@ -129,6 +136,15 @@ const Window = Type.Object({
       __typename: Type.String(),
       results: Type.Optional(Type.Array(Listed)),
     }),
+  }),
+});
+
+const Peek = Type.Object({
+  data: Type.Object({
+    runOrError: Type.Union([
+      Type.Object({ ...Listed.properties, __typename: Type.Literal("Run") }),
+      Type.Object({ __typename: Type.String() }),
+    ]),
   }),
 });
 
@@ -298,14 +314,38 @@ function reportedOf(events: readonly ReportEvent[]): NonNullable<OneRun["reporte
     .slice(0, MAX_REPORTED);
 }
 
+function foundRun<T extends { __typename: string; runId: string }>(
+  run: T | { __typename: string },
+): T | undefined {
+  if ("runId" in run) {
+    return run;
+  }
+  if (run.__typename === "RunNotFoundError") {
+    return undefined;
+  }
+  throw new CommandError("upstream", `Dagster couldn't read the run (${run.__typename}).`);
+}
+
+function runDetails(run: Static<typeof Listed>): OneRun {
+  return {
+    ...runOf(run),
+    job: run.jobName,
+    ...factsOf(run),
+    queuedAt: instant(run.creationTime),
+  };
+}
+
+async function peek(ask: Ask, id: string, signal: AbortSignal | undefined) {
+  const { data } = await ask({ query: PEEK, variables: { id }, signal }, Peek);
+  const run = foundRun(data.runOrError);
+  return run === undefined ? undefined : runDetails(run);
+}
+
 async function get(ask: Ask, id: string, signal: AbortSignal | undefined) {
   const { data } = await ask({ query: ONE, variables: { id }, signal }, One);
-  const run = data.runOrError;
-  if (!("runId" in run)) {
-    if (run.__typename === "RunNotFoundError") {
-      return undefined;
-    }
-    throw new CommandError("upstream", `Dagster couldn't read the run (${run.__typename}).`);
+  const run = foundRun(data.runOrError);
+  if (run === undefined) {
+    return undefined;
   }
   const events: ReportEvent[] = [];
   let truncated = false;
@@ -319,10 +359,7 @@ async function get(ask: Ask, id: string, signal: AbortSignal | undefined) {
   const failed = run.status === "FAILURE" ? failureOf(events) : {};
   const reported = reportedOf(events);
   const one: OneRun = {
-    ...runOf(run),
-    job: run.jobName,
-    ...factsOf(run),
-    queuedAt: instant(run.creationTime),
+    ...runDetails(run),
     ...(takes === undefined ? {} : { usualSeconds: Math.round(takes) }),
     ...failed,
     ...(truncated ? { eventsTruncated: true } : {}),
@@ -480,6 +517,7 @@ export function runsThrough(ask: Ask): Runs {
   return {
     active: async (signal) => active(ask, signal),
     get: async (id, signal) => get(ask, id, signal),
+    peek: async (id, signal) => peek(ask, id, signal),
     history: async (window, signal) => history(ask, window, signal),
     logs: async (id, limit, signal) => runLog(ask, { id, limit }, signal),
     cancel: async (id, signal) => cancel(ask, id, signal),

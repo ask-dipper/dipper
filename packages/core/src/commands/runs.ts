@@ -3,25 +3,16 @@
 // A load's own commands (loads.ts) list only jobs Dipper may start; these list them all, since a
 // run waits behind backfills, checks, and builds too.
 import Type from "typebox";
-import { defineCommand, type Command, type Context } from "../command.ts";
+import { defineCommand, type Command } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { pause, runsOf, withWaiting } from "../loads/waiting.ts";
+import { readRun, runEnded, runsOf, waitForRun } from "../loads/waiting.ts";
 import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
-import {
-  OneRun,
-  RunCanceled,
-  RunHistory,
-  RunList,
-  RunLog,
-  type OneRun as Run,
-} from "../loads/run-reader.ts";
+import { OneRun, RunCanceled, RunHistory, RunList, RunLog } from "../loads/run-reader.ts";
 import { NOTHING } from "../strict.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long run.wait waits when not told, and at most, in seconds. */
 const WAIT = { usual: 60, most: 120 };
-/** How often run.wait asks Dagster again. */
-const ASK_EVERY_MS = 2000;
 
 const RunId = Type.String({
   minLength: 1,
@@ -103,15 +94,6 @@ const runHistory = defineCommand({
   },
 });
 
-/** The run by its id, with why it waits while it is queued. */
-async function read(context: Context, id: string): Promise<Run> {
-  const run = await runsOf(context).get(id, context.signal);
-  if (run === undefined) {
-    throw new CommandError("not_found", `Dagster has no run ${id}. run.list gives the runs' ids.`);
-  }
-  return withWaiting(context, run);
-}
-
 const runGet = defineCommand({
   name: "run.get",
   summary: "Returns one run's status and why it is waiting or failed.",
@@ -124,10 +106,8 @@ const runGet = defineCommand({
   output: OneRun,
   effects: "read",
   role: "viewer",
-  run: async ({ run }, context) => ({ result: await read(context, run) }),
+  run: async ({ run }, context) => ({ result: await readRun(context, run) }),
 });
-
-const ENDED = new Set<Run["status"]>(["succeeded", "failed", "canceled"]);
 
 const runWait = defineCommand({
   name: "run.wait",
@@ -153,17 +133,9 @@ const runWait = defineCommand({
   }),
   effects: "read",
   role: "viewer",
-  run: async ({ run: id, seconds = WAIT.usual }, context) => {
-    const until = Date.now() + seconds * 1000;
-    for (;;) {
-      const run = await read(context, id);
-      const ended = ENDED.has(run.status);
-      if (ended || Date.now() >= until || context.signal?.aborted === true) {
-        return { result: { ...run, ended } };
-      }
-      await pause(Math.min(ASK_EVERY_MS, until - Date.now()), context.signal);
-    }
-  },
+  run: async ({ run: id, seconds = WAIT.usual }, context) => ({
+    result: await waitForRun(context, id, seconds),
+  }),
 });
 
 const runCancel = defineCommand({
@@ -178,8 +150,8 @@ const runCancel = defineCommand({
   role: "developer",
   mcp: false,
   run: async ({ run: id }, context) => {
-    const before = await read(context, id);
-    if (ENDED.has(before.status)) {
+    const before = await readRun(context, id);
+    if (runEnded(before)) {
       throw new CommandError(
         "invalid_input",
         `That run of ${before.job} has already ended (${before.status}), so there is nothing to cancel.`,
@@ -189,7 +161,7 @@ const runCancel = defineCommand({
     if (!outcome.canceled) {
       throw new CommandError("upstream", `Dagster didn't cancel ${before.job}: ${outcome.reason}`);
     }
-    return { result: { run: await read(context, id) } };
+    return { result: { run: await readRun(context, id) } };
   },
 });
 
@@ -219,7 +191,7 @@ const runLogs = defineCommand({
   role: "developer",
   mcp: false,
   run: async ({ run: id, lines = LINES.usual }, context) => {
-    const run = await read(context, id);
+    const run = await readRun(context, id);
     const log = await runsOf(context).logs(id, lines, context.signal);
     return { result: { run, ...(log ?? { events: [], earlier: false }) } };
   },
