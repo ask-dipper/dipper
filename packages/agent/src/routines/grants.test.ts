@@ -104,7 +104,7 @@ it("keeps both grants when two approval cards are answered together", async () =
     (host) => `https://${host}/releases/`,
   );
   await Promise.all(
-    targets.map( async (target) =>
+    targets.map(async (target) =>
       saveRoutineGrant(
         store,
         SAM,
