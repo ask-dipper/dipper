@@ -98,7 +98,7 @@ async function tell(
   const carries = carriesOn(kept.quiet, capped);
   const requestId = `followed:${told.run.kind}:${told.run.id}`;
   const note = followedNote(told, carries);
-  const instruction = saidFor(kept, told.run);
+  const instruction = carries ? saidFor(kept, told.run) : undefined;
   const data: FollowedData = {
     line: told.line,
     carried: carries,

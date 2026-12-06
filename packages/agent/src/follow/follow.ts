@@ -32,6 +32,11 @@ export interface Ran {
   readonly input: unknown;
   readonly as: Context;
   readonly envelope: Envelope;
+  /**
+   * Whether the person allowed it on a card. Their last word is then that answer, not a message
+   * they typed, so a run it starts carries no instruction of theirs.
+   */
+  readonly answered?: boolean | undefined;
 }
 
 /** How a run is named among those a conversation follows, such as "run:abc". */
@@ -81,7 +86,7 @@ export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
   if (runs.length === 0) {
     return;
   }
-  const said = await saidNow(harness, conversation);
+  const said = ran.answered === true ? undefined : await saidNow(harness, conversation);
   await harness.commit(async (tx) => {
     const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
     const kept = doc.conversations[conversation];

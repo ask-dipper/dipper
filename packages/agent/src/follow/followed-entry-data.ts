@@ -15,8 +15,9 @@ export const FollowedEntryData = Type.Object({
   /** Whether the owner was over the month's ceiling, so writing "go on" wouldn't help. */
   capped: Type.Optional(Type.Boolean()),
   /**
-   * The ID of the entry holding the person's instruction in the turn that started the run: their
-   * typed message, or a one-off routine's run. Left out when there was none, so a write asks.
+   * When the agent carried on, the ID of the entry holding the person's instruction in the turn
+   * that started the run: their typed message, or a one-off routine's run. Left out when there was
+   * none, so a write asks.
    */
   said: Type.Optional(Type.Integer({ minimum: 1 })),
 });
@@ -25,13 +26,17 @@ export const FollowedEntryData = Type.Object({
 export type FollowedData = Static<typeof FollowedEntryData>;
 
 /**
- * For an entry Dipper added for a run that ended, the ID of the entry holding the person's
- * instruction for the run, null when it has none; undefined for any other entry.
+ * What an entry Dipper added for a run that ended says of the turn it started: the ID of the entry
+ * holding the person's instruction for the run, or null when it has none; undefined for any other
+ * entry, or one that started no turn, since the agent didn't carry on.
  */
 export function followedSaidOf(entry: EntryRecord): number | null | undefined {
   const data: unknown = entry.data;
   if (entry.kind !== FOLLOWED_ENTRY) {
     return undefined;
   }
-  return Value.Check(FollowedEntryData, data) ? (data.said ?? null) : null;
+  if (!Value.Check(FollowedEntryData, data)) {
+    return null;
+  }
+  return data.carried ? (data.said ?? null) : undefined;
 }

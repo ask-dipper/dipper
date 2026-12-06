@@ -21,14 +21,21 @@ export const RoutineEntryData = Type.Object({
 });
 
 /**
- * The prompt the person wrote for the one-off routine whose run the entry started, or undefined
- * for any other entry, such as a recurring routine's run or a note that it didn't run.
+ * What a routine's entry says of the turn it started: the prompt the person wrote, for a one-off
+ * routine's run; null for a turn with no instruction of theirs, as a recurring routine's run; and
+ * undefined for any other entry, or a note that the routine didn't run, which starts no turn.
  */
-export function oneOffPromptOf(entry: EntryRecord): string | undefined {
+export function routineTurnOf(entry: EntryRecord): string | null | undefined {
   const data: unknown = entry.data;
-  if (entry.kind !== ROUTINE_ENTRY || !Value.Check(RoutineEntryData, data)) {
+  if (entry.kind !== ROUTINE_ENTRY) {
     return undefined;
   }
-  const prompt = data.kind === "one_off" && data.ran ? (data.prompt ?? "").trim() : "";
-  return prompt === "" ? undefined : prompt;
+  if (!Value.Check(RoutineEntryData, data)) {
+    return null;
+  }
+  if (!data.ran) {
+    return undefined;
+  }
+  const prompt = data.kind === "one_off" ? (data.prompt ?? "").trim() : "";
+  return prompt === "" ? null : prompt;
 }

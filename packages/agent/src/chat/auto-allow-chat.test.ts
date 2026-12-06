@@ -435,7 +435,33 @@ describe("a turn Dipper started", () => {
     );
   });
 
-  it("asks, without the judge, after a followed run its person's typed message didn't start", async () => {
+  it("asks, without the judge, after a followed run the person allowed on a card", async () => {
+    const run = madeUpRun();
+    const t = await started(
+      DEV,
+      [
+        startLoad("call-1"),
+        fauxAssistantMessage("Started the load."),
+        rename("Weekly revenue", "call-2"),
+      ],
+      { ...run, verdict: { allow: false } },
+    );
+    await t.say("Load the shop's orders, then rename weekly sales to Weekly revenue.");
+    await t.asked(["write-call-1"]);
+    t.judge.mockResolvedValue(YES);
+    await t.agent.answer(DEV, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
+    await t.agent.idle(DEV, t.id);
+    await vi.waitFor(() => {
+      expect(run.read).toHaveBeenCalled();
+    });
+    run.end();
+    // The person's last word before the run was "Allow" on a card, not the message they typed.
+    await t.asked(["write-call-1", "write-call-2"]);
+    expect(t.judge).toHaveBeenCalledOnce();
+    await expect(t.title()).resolves.toBe("Weekly sales");
+  });
+
+  it("asks, without the judge, after a followed run started past a refusal", async () => {
     const run = madeUpRun();
     const t = await started(
       DEV,
