@@ -63,8 +63,10 @@ A client's repo pins the Dipper version it runs in `dipper.env`, beside the Pipe
 DIPPER_VERSION=0.0.1
 ```
 
-`pnpm client:new` writes the current `VERSION`, and refuses until this checkout has its tag. `pnpm
-client:restart <client>` runs the pinned release, not this checkout. It checks out the tag
+`pnpm client:new` writes the current `VERSION` and requires its release tag. When run from a
+different revision or a checkout with local changes, it generates the files in a temporary
+checkout of that tag with the release's locked dependencies. `pnpm client:restart <client>`
+runs the pinned release. It checks out the tag
 `v<version>` once into `~/.dipper/releases/<version>`, installs its dependencies there, and starts
 the client's Dipper stack and web app from it, with this checkout's `.env`. It refuses before
 stopping anything when the pin is missing, the tag isn't in this checkout (run `git fetch

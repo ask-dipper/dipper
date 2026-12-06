@@ -6,8 +6,9 @@ import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { readVersion } from "./checks/changelog.ts";
-import { git } from "./checks/files.ts";
+import { git, ROOT } from "./checks/files.ts";
 import { filesFor, type NewClient } from "./client-new/files.ts";
+import { generateAtRelease } from "./client-new/released.ts";
 
 /** The toolkit version a new client pins until it upgrades. */
 const TOOLKIT = "2.1.1";
@@ -117,7 +118,7 @@ function releaseTag(name: string): ReleaseTag | undefined {
   if (kind === undefined) {
     return undefined;
   }
-  const show = gitOrUndefined(["show", `${name}:VERSION`]);
+  const show = gitOrUndefined(["show", `refs/tags/${name}:VERSION`]);
   const version = show === undefined ? undefined : readVersion(show);
   return { kind, version };
 }
@@ -202,6 +203,23 @@ async function main(args: readonly string[]): Promise<void> {
   if (!(await isEmptyOrMissing(resolve(folder)))) {
     console.error(`${resolve(folder)} holds files already. Name a new or empty folder.`);
     process.exitCode = 2;
+    return;
+  }
+  const revision = git(["rev-parse", `refs/tags/v${client.dipper}^{commit}`]).trim();
+  if (git(["rev-parse", "HEAD"]).trim() !== revision || git(["status", "--porcelain"]) !== "") {
+    process.exitCode = await generateAtRelease(ROOT, revision, [
+      resolve(folder),
+      "--timezone",
+      client.timezone,
+      "--admin",
+      client.admin,
+      "--offset",
+      String(client.offset),
+      "--warehouse",
+      client.warehouse,
+      "--admin-role",
+      client.adminRole,
+    ]);
     return;
   }
   await makeClientRepo(folder, client);

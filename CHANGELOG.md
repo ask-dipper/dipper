@@ -27,6 +27,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   filters, so an app filters by a segment the model publishes instead of repeating it. The agent
   adds them with `app.edit`, an answer whose query used one can be added to an app, and renaming
   or removing a segment finds the apps that use it. Upgrade step: none.
+- `pnpm client:new` generates client files with the same tagged Dipper release that it pins
+  in `dipper.env` (#27). Upgrade step: none.
 
 ## 0.0.1
 
