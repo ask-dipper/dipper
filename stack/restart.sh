@@ -200,6 +200,9 @@ if pid=$(listener) && { [[ -z $web_service ]] || ours "$pid"; }; then
   if listener >/dev/null; then echo "Port $web_port is still busy." >&2; exit 1; fi
 fi
 
+if [[ -n $web_service ]]; then
+  stop_web_service "$web_service"
+fi
 check_runs
 echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
 (cd "$release" && python3 scripts/run_context.py --env-file "$env_file" --project-name "$ANALYTICS_PROJECT" \

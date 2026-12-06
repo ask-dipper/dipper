@@ -257,8 +257,14 @@ describe("pnpm client:restart", () => {
           'if [[ "$*" == *LoadState* ]]; then cat "$HOME/load-state" 2>/dev/null || echo loaded',
           'elif [[ "$*" == *MainPID* ]]; then echo 4242',
           'elif [[ "$*" == *NeedDaemonReload* ]]; then cat "$HOME/need-reload" 2>/dev/null || echo no',
+          'elif [[ "$*" == *DropInPaths* ]]; then cat "$HOME/drop-ins" 2>/dev/null || true',
+          // What systemd runs: the drop-in's ExecStart, as systemctl show prints it.
+          'elif [[ "$*" == *ExecStart* ]]; then cat "$HOME/exec-start" 2>/dev/null ||',
+          `  sed -n 's|^ExecStart=\\(/.*\\)|{ argv[]=\\1 ; }|p' "$HOME/.config/systemd/user/${service}.d/override.conf" | tr -d '"'`,
           'elif [[ $2 == is-active ]]; then cat "$HOME/active" 2>/dev/null || echo active',
-          'else echo "systemctl $*" >>"$HOME/ran.log"; fi',
+          'else echo "systemctl $*" >>"$HOME/ran.log"',
+          // A load someone started just before the service stopped.
+          '  [[ $2 == stop && -f $HOME/after-stop.json ]] && cp "$HOME/after-stop.json" "$HOME/runs.json"; true; fi',
         ].join("\n"),
       );
       // The service's process listens on the port its environment names, set by an EnvironmentFile.
@@ -281,6 +287,8 @@ describe("pnpm client:restart", () => {
       expect(await ranLog()).toEqual([
         expect.stringContaining("pnpm install --frozen-lockfile"),
         expect.stringContaining("build transformations-check"),
+        // Stopped before the last look at Dagster, so no load starts that the restart would stop.
+        `systemctl --user stop ${service}`,
         expect.stringContaining("up --no-build"),
         expect.stringContaining(`pnpm stack in ${release}`),
         "systemctl --user daemon-reload",
@@ -359,6 +367,32 @@ describe("pnpm client:restart", () => {
         "is at http://127.0.0.1 (",
       );
     }, 15_000);
+
+    it("starts the service again when a load started just before it stopped", async () => {
+      await writeFile(join(home, "after-stop.json"), RUNNING);
+      expect(failure([client])).toMatch(/shopify_orders/);
+      expect(await ranLog()).toEqual([
+        expect.stringContaining("pnpm install"),
+        expect.stringContaining("build transformations-check"),
+        `systemctl --user stop ${service}`,
+        `systemctl --user start ${service}`,
+      ]);
+    });
+
+    it("refuses, before anything stops, another drop-in that sets what the service runs", async () => {
+      const local = join(home, ".config/systemd/user", `${service}.d`, "zz-local.conf");
+      await mkdir(dirname(local), { recursive: true });
+      await writeFile(local, "[Service]\nExecStart=\nExecStart=/srv/old/stack/web.sh\n");
+      await writeFile(join(home, "drop-ins"), `${dropIn()} ${local}\n`);
+      expect(failure([client])).toContain(`${local} sets ExecStart`);
+      expect(await ranLog()).toEqual([]);
+    });
+
+    it("refuses when systemd still runs something else after the reload", async () => {
+      await writeFile(join(home, "exec-start"), "{ argv[]=/srv/old/stack/web.sh ; }\n");
+      expect(failure([client])).toMatch(/still runs \{ argv\[\]=\/srv\/old\/stack\/web\.sh/u);
+      expect(await ranLog()).not.toContainEqual(`systemctl --user restart ${service}`);
+    });
 
     it("reloads systemd again when an earlier reload didn't take", async () => {
       restart([client]);

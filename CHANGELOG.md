@@ -35,7 +35,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
 - A client's `dipper.env` can name its live web app's systemd `--user` service, as
   `DIPPER_WEB_SERVICE=<name>.service`. `pnpm client:restart` then runs that service from the pinned
   release, through a drop-in it writes, instead of a web app of its own on port 5173. Linux only.
-  It refuses to replace an `override.conf` it didn't write. Upgrade step: none, or add
+  It refuses to replace an `override.conf` it didn't write, or one another client's restart wrote,
+  and refuses while another drop-in sets the service's `ExecStart`. Upgrade step: none, or add
   `DIPPER_WEB_SERVICE` to a client whose live web app is a service; once, move the settings of a
   hand-written `override.conf` in that service's drop-in folder to another drop-in, or delete it
   if it only ran Dipper.

@@ -80,11 +80,12 @@ function runWeb(args: readonly string[], env: Record<string, string> = {}, cwd =
 }
 
 /** The settings runWeb gives stack/web.sh. */
-const webEnv = (): Record<string, string> => ({
+const webEnv = (env: Readonly<Record<string, string>> = {}): Record<string, string> => ({
   PATH: `${bin}:/usr/bin:/bin`,
   HOME: home,
   DIPPER_ENV_FILE: join(home, "repo.env"),
   DIPPER_CLIENTS_DIR: clients,
+  ...env,
 });
 
 /** Starts a web server that keeps running, and waits until it serves. */
@@ -313,6 +314,26 @@ describe("stack/web.sh", () => {
       await rm(join(home, "hold"), { force: true });
     }
   }, 15_000);
+
+  it("refuses a second server while the first waits for the client's Postgres", async () => {
+    const gamma = join(clients, "gamma");
+    await createClientRepo(gamma, 96);
+    const first = spawn(WEB, ["gamma"], {
+      cwd: ROOT,
+      env: webEnv({ DIPPER_STACK_WAIT_SECONDS: "5" }),
+      stdio: "ignore",
+    });
+    try {
+      await vi.waitFor(async () => {
+        expect(await readFile(join(home, ".dipper/clients/gamma/web.lock"), "utf8")).toContain(
+          `pid=`,
+        );
+      });
+      expect(failure(["gamma"])).toMatch(/gamma's web server already runs, as process \d+/u);
+    } finally {
+      await stop(first);
+    }
+  });
 
   it("lets Acme run a web server from each worktree", async () => {
     const first = await keepServing([]);

@@ -128,19 +128,23 @@ machine, and `pnpm client:restart` keeps it on the pinned release too:
 4. Run `pnpm client:restart <client>`.
 
 With `DIPPER_WEB_SERVICE` set, `pnpm client:restart` starts no web app on 5173, and stops the one
-an earlier restart started there. After the stack, it writes the service's drop-in,
+an earlier restart started there. It stops the service before its last look at Dagster, so
+nobody starts a load the restart would stop, and starts it again if it goes no further. After the
+stack, it writes the service's drop-in,
 `~/.config/systemd/user/<service>.d/override.conf`, so the service runs `stack/web.sh` from the
 release's checkout in `~/.dipper/releases/<version>`, with the client's absolute folder. Its
 `ExecStart` sets this checkout's `.env`, the client's data folder, the release's sandbox image,
 the pinned toolkit's contract and release notes, and `DIPPER_STACK_WAIT_SECONDS=120` itself, so
 no `EnvironmentFile=` of the unit's replaces them. It reloads systemd when the file changed or an
-earlier reload didn't take, restarts the service, and waits until the service's own process
+earlier reload didn't take, checks that systemd now runs the release, restarts the service, and
+waits until the service's own process
 listens on its `DIPPER_WEB_URL` and answers. Each restart replaces that file, so put other
 settings, such as `DIPPER_WEB_URL`, in the unit itself or another drop-in.
 
 It refuses before stopping anything on a machine without systemd, when the service isn't a
 `systemctl --user` unit there, when the drop-in's `# Client:` line names another client's folder,
-since one service runs one client, or when an `override.conf` is there that doesn't start with
+since one service runs one client, when another drop-in of the service's sets `ExecStart`, which
+would win over Dipper's, or when an `override.conf` is there that doesn't start with
 Dipper's `# Written by Dipper's pnpm client:restart` line. Move that file's settings to another
 drop-in in the same folder, or delete it if it only ran Dipper, then run `pnpm client:restart`
 again. A drop-in of Dipper's under another name wouldn't do: systemd applies drop-ins in name

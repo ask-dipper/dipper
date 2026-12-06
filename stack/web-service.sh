@@ -49,6 +49,14 @@ check_web_service() {
   fi
   # An operator's own settings there would be lost, and a drop-in of Dipper's beside it would lose
   # to it, since systemd applies drop-ins in name order.
+  # Another drop-in that sets ExecStart could win over Dipper's, and run an old release.
+  local drop_in
+  for drop_in in $(systemctl --user show --property DropInPaths --value "$service"); do
+    if [[ $drop_in != "$web_service_drop_in" ]] && grep -q '^[[:space:]]*ExecStart[[:space:]]*=' "$drop_in" 2>/dev/null; then
+      echo "$drop_in sets ExecStart, which client:restart sets in $web_service_drop_in to run the pinned release. Remove it from there, then run this again (docs/new-client.md)." >&2
+      exit 2
+    fi
+  done
   [[ -e $web_service_drop_in ]] || return 0
   if [[ $(head -n 1 "$web_service_drop_in") != "$web_service_header" ]]; then
     echo "$web_service_drop_in isn't Dipper's, and client:restart replaces it on each restart. Move its settings to another drop-in in that folder, or delete it if Dipper wrote it, then run this again (docs/new-client.md)." >&2
@@ -88,6 +96,14 @@ answers() {
     curl --fail --silent --output /dev/null --max-time 2 "$url"
 }
 
+# Stops the service before the last look at Dagster, so it starts no load the restart would stop,
+# and starts it again if the restart goes no further.
+stop_web_service() {
+  web_service_stopped=$1
+  systemctl --user stop "$web_service_stopped"
+  trap 'systemctl --user start "$web_service_stopped" || true' EXIT
+}
+
 # Points the service at the release, restarts it, and waits until its own process answers.
 # restart_web_service <service> <client folder> <release folder> <.env file> <sandbox image>
 #   <Pipelines contract> <Pipelines changelog> <data folder>
@@ -108,6 +124,14 @@ ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SA
   elif [[ $(systemctl --user show --property NeedDaemonReload --value "$service") == yes ]]; then
     systemctl --user daemon-reload
   fi
+  # What systemd runs now, which no other unit file may have changed.
+  local runs
+  runs=$(systemctl --user show --property ExecStart --value "$service")
+  if [[ $runs != *"$release/stack/web.sh --chat $client --fixed-port"* ]]; then
+    echo "$service still runs $runs, not $release/stack/web.sh. See systemctl --user cat $service." >&2
+    exit 1
+  fi
+  trap - EXIT
   echo "Restarting $service from $release."
   systemctl --user restart "$service"
   web_service_url=
