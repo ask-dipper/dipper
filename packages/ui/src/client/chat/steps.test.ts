@@ -65,7 +65,7 @@ describe("activityLines", () => {
   });
 
   it("names a command it has no words for, so nothing is hidden", () => {
-    expect(activityLines([step("theme.get")])).toEqual(["Ran theme.get"]);
+    expect(activityLines([step("retired.tool")])).toEqual(["Ran retired.tool"]);
   });
 
   it("says each routine step in plain words", () => {
@@ -91,6 +91,6 @@ describe("activityLines", () => {
 describe("workingText", () => {
   it("says what the agent is doing now", () => {
     expect(workingText("query.run")).toBe("Querying the data…");
-    expect(workingText("theme.get")).toBe("Running theme.get…");
+    expect(workingText("retired.tool")).toBe("Running retired.tool…");
   });
 });
