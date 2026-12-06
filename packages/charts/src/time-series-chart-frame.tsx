@@ -3,7 +3,7 @@
 import { ParentSize } from "@visx/responsive";
 import type { Transition } from "motion/react";
 import { type ComponentType, type CSSProperties, type ReactNode, useRef } from "react";
-import { cn } from "../../vendor/shadcn/utils.ts";
+import { twMerge } from "tailwind-merge";
 import { useMargin, type LineConfig, type Margin } from "./chart-context.tsx";
 import type { ChartPhase } from "./chart-phase.ts";
 import type { XKind } from "./x-model.ts";
@@ -83,7 +83,7 @@ export function TimeSeriesChartFrame({
   const margin = useMargin(marginProp);
   return (
     <div
-      className={cn("relative w-full", className)}
+      className={twMerge("relative w-full", className)}
       ref={containerRef}
       style={{
         ...(aspectRatio !== "" ? { aspectRatio } : undefined),

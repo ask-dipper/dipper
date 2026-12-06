@@ -4,11 +4,10 @@ The repo's [ARCHITECTURE.md](../../ARCHITECTURE.md) draws the web app as two box
 and the web server. This page opens both. [AGENTS.md](AGENTS.md) says where things are and how to
 build a screen; this page shows how the parts lean on each other.
 
-`packages/ui` is two programs in one package. The client is about 65,000 lines of React, not
+`packages/ui` is two programs in one package. The client is about 59,000 lines of React, not
 counting tests, stories, or the copied shadcn code in `src/vendor/`. The server is about 2,900
-lines of Node. Together they are as big as `packages/core`. The numbers below were measured on
-2026-12-05 by counting the relative imports between folders of `src/client/`, leaving out tests
-and stories. They will drift, and the shape matters more than the exact counts.
+lines of Node. Chart primitives live in the browser-only `@dipper/charts` package. Import
+counts below are from the 2026-12-05 audit, which excluded tests and stories.
 
 ## Two programs, one door each way
 
@@ -27,7 +26,7 @@ flowchart LR
     shell --> nav["navigation/<br/>router and shortcuts"]
     pages --> nav
     pages --> feats["Features<br/>chat, drafts, library,<br/>app view, app menu"]
-    feats --> prims["Primitives<br/>components, charts, layout,<br/>inputs, states, data"]
+    feats --> prims["Primitives<br/>components, layout,<br/>inputs, states, data"]
     prims --> api["api.ts<br/>parses every reply<br/>with a core schema"]
     feats --> chatapi["chat/chat-api.ts"]
     view["view/<br/>the view Claude and<br/>ChatGPT draw results in"] --> hostapi["host-api.ts"]
@@ -42,6 +41,7 @@ flowchart LR
     static["client.ts<br/>serves the built client"]
   end
 
+  prims --> charts["@dipper/charts<br/>scales, axes, marks, tooltips"]
   api -- "JSON" --> cmds
   chatapi -- "send a message" --> chat
   chat -. "server-sent events" .-> chatapi
@@ -60,7 +60,7 @@ flowchart LR
   classDef out fill:#f4ecfb,stroke:#7b4bb7,color:#2e1452
   class main,shell,routes top
   class pages,feats,view way
-  class prims,api,chatapi,hostapi,nav work
+  class prims,api,chatapi,hostapi,nav,charts work
   class cmds,chat,signin,mcp,static way
   class core,agent,mcpsrv out
 ```
@@ -99,10 +99,9 @@ flowchart TB
     smallf["alerts, hubs<br/>0.4k"]
   end
 
-  subgraph primL["Primitives: 26.8k"]
+  subgraph primL["Primitives: about 20k"]
     direction LR
     components["components 12.5k<br/>tables, KPIs, tile kinds"]
-    charts["charts 6.9k<br/>line, bar, scatter, axes"]
     data["data 3.0k<br/>formats, clocks, hooks"]
     layout["layout 1.6k<br/>the 12-column grid"]
     inputs["inputs 1.0k"]
@@ -112,11 +111,14 @@ flowchart TB
 
   vendor["vendor/shadcn 1.1k<br/>copied, lint skips it"]
 
+  chartsL["@dipper/charts: 6.9k<br/>line, bar, scatter, axes"]
   routes --> pagesL --> featL --> primL --> vendor
   shellL --> featL
   shellL --> navL
   pagesL --> navL
   featL --> navL
+  components --> chartsL
+  data --> chartsL
 
   r1["pages-are-routes<br/>pages-stay-in-their-folder"] -.- pagesL
   r2["ui-primitives-stay-below-features"] -.- primL
@@ -130,10 +132,13 @@ flowchart TB
   class routes,shellL top
   class pdata,phealth,psettings,pmetrics,phome,prest way
   class chat,drafts,library,appview,appmenu,smallf work
-  class components,charts,data,layout,inputs,states,smallp base
+  class components,chartsL,data,layout,inputs,states,smallp base
   class vendor base
   class r1,r2,r3 rule
 ```
+
+Pages and tiles decide which chart to draw and supply its rows, theme tokens, and formatting.
+The chart package owns how marks, scales, axes, and tooltips render and interact.
 
 Two pages, Data and Data health, are 12,000 lines between them, each the size of a small package.
 The chat panel is nearly as large as the whole `packages/agent` that runs behind it.
@@ -194,7 +199,7 @@ sequenceDiagram
   A->>A: parse it with a schema from core/browser
   A-->>H: typed rows, or a typed failure
   H-->>T: rows, or a state: loading, empty, an error
-  T->>T: draw it with charts/
+  T->>T: draw it with @dipper/charts
 ```
 
 ## How the folders actually lean

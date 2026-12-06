@@ -2,13 +2,9 @@
 import { render, waitFor } from "@testing-library/react";
 import { curveLinear } from "@visx/curve";
 import { beforeEach, describe, expect, it } from "vitest";
-import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
-import { sizeCharts } from "../../../test/client/components/sized-observer.ts";
-import { LineChart } from "./line-chart.tsx";
-import { Grid } from "./grid.tsx";
-import { Line } from "./line.tsx";
-import { XAxis } from "./x-axis.tsx";
-import type { XKind } from "./x-model.ts";
+import { reduceMotion } from "../components/reduced-motion.ts";
+import { sizeCharts } from "../components/sized-observer.ts";
+import { LineChart, Grid, Line, XAxis, type XKind } from "@dipper/charts";
 
 beforeEach(reduceMotion);
 beforeEach(sizeCharts);

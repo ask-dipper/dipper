@@ -1,11 +1,9 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
-import { sizeCharts } from "../../../test/client/components/sized-observer.ts";
-import { BarChart } from "./bar-chart.tsx";
-import { Bar } from "./bar.tsx";
-import { useChart } from "./chart-context.tsx";
+import { reduceMotion } from "../components/reduced-motion.ts";
+import { sizeCharts } from "../components/sized-observer.ts";
+import { BarChart, Bar, useChart } from "@dipper/charts";
 
 // happy-dom has no SVG coordinates. Hover inside the second band of a 400 px chart.
 vi.mock(import("@visx/event"), async (original) => ({

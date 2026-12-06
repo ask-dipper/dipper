@@ -3,7 +3,7 @@
 // value, in the line chart's tooltip style. Home's tiles don't scrub.
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { TooltipContent } from "../charts/tooltip/tooltip-content.tsx";
+import { TooltipContent } from "@dipper/charts";
 
 /** A day on the line, as fractions of the drawing's width and height, or null with no value. */
 export type Spot = { readonly x: number; readonly y: number } | null;

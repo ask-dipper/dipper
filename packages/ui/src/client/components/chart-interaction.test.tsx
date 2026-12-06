@@ -2,8 +2,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { scaleLinear, scaleTime } from "@visx/scale";
 import { expect, it } from "vitest";
-import { useChartInteraction } from "../charts/use-chart-interaction.ts";
-import { timeX } from "../charts/x-model.ts";
+import { useChartInteraction, timeX } from "@dipper/charts";
 
 const domain = [new Date(0), new Date(1000)];
 const data: Record<string, unknown>[] = [
