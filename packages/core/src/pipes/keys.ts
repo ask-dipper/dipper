@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { keyStatus } from "../sources/keys.ts";
-import type { Preset } from "../sources/library.ts";
+import { presetOfFile, type Preset } from "../sources/library.ts";
 import type { KeyField } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { PipeName, type PipeDraft } from "./draft.ts";
@@ -38,10 +38,16 @@ function draftPreset(draft: PipeDraft): Preset {
   return pipePreset(draft.pipe, { hosts: [...draft.hosts], fields });
 }
 
+/**
+ * The library source named like the pipe, or that reads its settings file, such as bigquery for
+ * bigquery_vendor, whose file is the key of bigquery's connection vendor.
+ */
+const libraryTaking = (presets: readonly Preset[], pipe: string): Preset | undefined =>
+  presets.find((each) => each.source === pipe) ?? presetOfFile(presets, pipeSettingsFile(pipe));
+
 /** Refuses a pipe named like a library source, or whose settings file one already reads. */
 export function mustNotShadow(presets: readonly Preset[], pipe: string): void {
-  const file = pipeSettingsFile(pipe);
-  const taken = presets.find((each) => each.source === pipe || each.file === file);
+  const taken = libraryTaking(presets, pipe);
   if (taken !== undefined) {
     throw new CommandError(
       "invalid_input",
@@ -52,7 +58,8 @@ export function mustNotShadow(presets: readonly Preset[], pipe: string): void {
 
 /**
  * The library's source by name, or else the draft of the client's own pipe by that name, as a
- * preset whose form draws its key form.
+ * preset whose form draws its key form. A draft whose settings file a library source came to read
+ * has none, so its key never overwrites that source's.
  */
 export async function findPresetOrPipe(
   context: Context,
@@ -63,16 +70,25 @@ export async function findPresetOrPipe(
   if (preset !== undefined) {
     return preset;
   }
+  if (libraryTaking(presets, source) !== undefined) {
+    return undefined;
+  }
   const stored = await context.draftStores?.["source.pipe"]?.get(source);
   return stored?.draft === undefined ? undefined : draftPreset(stored.draft.definition);
 }
 
 /**
  * The key a client's own pipe left once its draft is gone, such as after source.pipe.remove, as a
- * preset with no form: enough to delete the key, never to enter one. Undefined when none is set.
+ * preset with no form: enough to delete the key, never to enter one. Undefined when none is set,
+ * or when the file is a library source's, such as bigquery_vendor.json for bigquery's connection
+ * vendor, which no pipe can have.
  */
-export async function leftPipeKey(context: Context, source: string): Promise<Preset | undefined> {
-  if (!Value.Check(PipeName, source)) {
+export async function leftPipeKey(
+  context: Context,
+  presets: readonly Preset[],
+  source: string,
+): Promise<Preset | undefined> {
+  if (!Value.Check(PipeName, source) || libraryTaking(presets, source) !== undefined) {
     return undefined;
   }
   const { set } = await keyStatus(sourcesOf(context).settingsDir, pipeSettingsFile(source));

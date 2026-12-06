@@ -219,6 +219,19 @@ describe("source.key.remove", () => {
     expect(again).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
+  it("leaves a turned-on connection's key that a pipe-shaped name would read", async () => {
+    const { context, settingsDir, repoDir, clientYaml } = await setUp();
+    await mkdir(settingsDir, { recursive: true });
+    await writeFile(join(settingsDir, "bigquery_vendor.json"), '{"service_account": "s"}');
+    await writeFile(
+      join(repoDir, "client.yaml"),
+      `${await clientYaml()}  bigquery:\n    vendor:\n`,
+    );
+    const removed = await runCommand("source.key.remove", { source: "bigquery_vendor" }, context);
+    expect(removed).toMatchObject({ ok: false, error: { code: "not_found" } });
+    await expect(stat(join(settingsDir, "bigquery_vendor.json"))).resolves.toBeDefined();
+  });
+
   it("refuses while client.yaml lists the pipe that reads the key", async () => {
     const { context, settingsDir, repoDir, clientYaml } = await setUp();
     await mkdir(settingsDir, { recursive: true });

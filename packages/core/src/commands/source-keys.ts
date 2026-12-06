@@ -30,7 +30,7 @@ async function keyed(
   const all = await readLibrary(sourcesOf(context));
   const preset = await findPresetOrPipe(context, all, source);
   if (preset === undefined) {
-    const left = action === "remove" ? await leftPipeKey(context, source) : undefined;
+    const left = action === "remove" ? await leftPipeKey(context, all, source) : undefined;
     const placement = placementOf(left ?? unknownSource(all, source), connection);
     return { placement, sharing: [placement] };
   }
