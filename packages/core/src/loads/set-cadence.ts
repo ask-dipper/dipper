@@ -6,7 +6,7 @@ import type { Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
-import type { CadenceChange, CadenceSet} from "./cadence.ts";
+import type { CadenceChange, CadenceSet } from "./cadence.ts";
 import { cadenceInWords } from "./cadence.ts";
 import {
   cadenceIn,
