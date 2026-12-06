@@ -1,5 +1,4 @@
-// The values SQL reads as $name, as types alone. No DuckDB here, so browser code can import it
-// (apps/derived.ts, through @dipper/core/browser).
+// The typed values SQL reads as parameters, shared by dataset definitions and SQL execution.
 
 /**
  * A value with its type. A date is 2026-11-02; a timestamp is 2026-11-02T09:30:00.000, as Cube

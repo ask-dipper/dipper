@@ -4,8 +4,8 @@
 // declares. The number never comes from the line's points, so a rate or an average stays as the
 // model defines it.
 import { daysBetween, type Unit } from "../dates/calendar.ts";
-import type { Resolved } from "../dates/resolve.ts";
 import {
+  type Resolved,
   kpi,
   sparklineSource,
   isDerived,

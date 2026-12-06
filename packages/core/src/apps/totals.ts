@@ -1,7 +1,6 @@
 // The query behind a table's totals (concept/apps.md#totals): the table's Cube dataset without its
 // grouping, so Cube works out each metric over all rows.
-import { table, needsCubeTotals, type App, type CubeDataset } from "@dipper/contracts";
-import { groupedOf } from "./reads.ts";
+import { table, needsCubeTotals, type App, type CubeDataset, groupedOf } from "@dipper/contracts";
 import { placedComponents } from "./tree.ts";
 
 /**

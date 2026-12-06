@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { datasetGrouping, datasetInputs, datasetsRead, inputsRead, membersRead } from "./reads.ts";
-import type { Dataset } from "@dipper/contracts";
+import type { Dataset } from "./schema.ts";
 
 describe("datasetInputs", () => {
   it("names the date input and every input a filter reads, once each", () => {

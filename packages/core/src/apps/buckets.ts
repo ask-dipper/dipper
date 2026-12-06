@@ -4,8 +4,12 @@
 import type { Column, QueryResult } from "../cube/schema.ts";
 import { addUnits, startOf, type Unit, type Weekday } from "../dates/calendar.ts";
 import { addMinutes, isSubDay, minutesOf, type SubDay } from "../dates/grain.ts";
-import { periodOf, type Period, type Resolved } from "../dates/resolve.ts";
-import type { CubeDataset } from "@dipper/contracts";
+import {
+  periodOf,
+  type DatePeriod as Period,
+  type Resolved,
+  type CubeDataset,
+} from "@dipper/contracts";
 
 type Row = QueryResult["rows"][number];
 

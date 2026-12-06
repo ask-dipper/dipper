@@ -10,12 +10,11 @@ import {
   writeRef,
   type App,
   type CubeDataset,
+  datasetInputs,
+  DatasetFilter,
+  mapFilterLeaves,
 } from "@dipper/contracts";
-import { datasetInputs } from "./reads.ts";
 import { placedComponents } from "./tree.ts";
-
-import { DatasetFilter } from "@dipper/contracts";
-import { mapFilterLeaves } from "./filters.ts";
 
 /** The longest name, less room for a number after it. */
 const BASE_LENGTH = 60;

@@ -14,6 +14,37 @@ export {
   styleOf,
 } from "./apps/format.ts";
 export type { FormatCell, Formats } from "./apps/format.ts";
+export {
+  boundsOf,
+  compares,
+  derivedProblems,
+  prepareSql,
+  readsDateRange,
+  sqlParameters,
+  upstreamsOf,
+} from "./apps/derived.ts";
+export { filterLeaves, mapFilterLeaves } from "./apps/filters.ts";
+export {
+  datasetGrouping,
+  datasetInputs,
+  datasetMembers,
+  datasetsRead,
+  groupedOf,
+  inputsRead,
+  membersRead,
+  readsDataset,
+} from "./apps/reads.ts";
+export {
+  DatasetResult,
+  DatasetSlice,
+  ExportedFile,
+  OptionsResult,
+  Period,
+  Screenshot,
+  SplitDimension,
+  SplitDimensionsResult,
+} from "./apps/result.ts";
+export type { Dates } from "./apps/result.ts";
 export { COLUMN_WIDTH, Cells, cellsFields, cellsProblems } from "./apps/kinds/cells.ts";
 export { combo } from "./apps/kinds/combo.ts";
 export type { ComboComponent } from "./apps/kinds/combo.ts";
@@ -64,7 +95,7 @@ export {
   Title,
   matchesColumn,
 } from "./apps/kinds/parts.ts";
-export type { Bound, Grouped, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
+export type { Bound, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
 export { STANDS_IN_FOR, placeholder } from "./apps/kinds/placeholder.ts";
 export {
   MOST_REFERENCE_LINES,
@@ -125,7 +156,6 @@ export {
   Callout,
   CubeDataset,
   DatasetFilter,
-  type DatasetMemberFilter,
   Dataset,
   DerivedDataset,
   DraftInfo,
@@ -190,3 +220,7 @@ export { listed } from "./listed.ts";
 export { NOTHING, SAME_AS, strict } from "./strict.ts";
 
 export { ICON_NAME, isIconName } from "./icon-name.ts";
+export { periodOf, resolveDates } from "./dates/resolve.ts";
+export type { Bounded, Period as DatePeriod, Resolved, Span } from "./dates/resolve.ts";
+export { pieceAt } from "./sql/scan.ts";
+export type { SqlParameter, SqlParameters } from "./sql/parameter.ts";

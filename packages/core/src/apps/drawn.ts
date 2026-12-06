@@ -27,14 +27,14 @@ import {
   type App,
   type Component,
   type DataComponent,
+  readsDataset,
+  type DatasetResult,
 } from "@dipper/contracts";
 import {
   resolveDriverTree,
   type DriverDatasetState,
   type ResolvedDriverNode,
 } from "./kinds/driver-tree-math.ts";
-import { readsDataset } from "./reads.ts";
-import type { DatasetResult } from "./result.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
 import type { Drawn } from "./check-result.ts";
 import { placedComponents } from "./tree.ts";

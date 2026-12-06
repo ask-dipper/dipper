@@ -6,10 +6,16 @@ import { ROW_LIMIT, SQL_ROW_LIMIT } from "../cube/schema.ts";
 import type { SqlTable } from "../derived/run-sql.ts";
 import type { RunSql } from "../derived/sql-turns.ts";
 import { CommandError } from "../errors.ts";
-import { prepareSql, sqlParameters, upstreamsOf } from "./derived.ts";
+import {
+  prepareSql,
+  sqlParameters,
+  upstreamsOf,
+  type DatasetResult,
+  isDerived,
+  type App,
+  type DerivedDataset,
+} from "@dipper/contracts";
 import type { ResolvedValue } from "./query.ts";
-import type { DatasetResult } from "./result.ts";
-import { isDerived, type App, type DerivedDataset } from "@dipper/contracts";
 
 type Values = Readonly<Record<string, ResolvedValue>>;
 

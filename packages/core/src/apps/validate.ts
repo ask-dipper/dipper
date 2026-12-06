@@ -14,8 +14,7 @@ import { customMinutes, missingGranularity } from "../dates/grain.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import type { FileReport } from "../repo/files.ts";
 import { appFile, listAppIds, readApp } from "./files.ts";
-import { datasetMembers } from "./reads.ts";
-import { isDerived, type App, type CubeDataset } from "@dipper/contracts";
+import { datasetMembers, isDerived, type App, type CubeDataset } from "@dipper/contracts";
 import { customWeek, customWeekHint } from "./weeks.ts";
 
 export interface Repo {

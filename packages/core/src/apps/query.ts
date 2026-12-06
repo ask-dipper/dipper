@@ -1,17 +1,22 @@
 // Turns a Cube dataset and resolved input values into a Cube query with concrete dates.
 import type { CubeQuery } from "../cube/schema.ts";
 import type { Weekday } from "../dates/calendar.ts";
-import { periodOf, type Bounded, type Resolved, type Span } from "../dates/resolve.ts";
-import { boundsOf } from "./derived.ts";
-import { parseRef, type CubeDataset } from "@dipper/contracts";
+import {
+  periodOf,
+  type Bounded,
+  type Resolved,
+  type Span,
+  boundsOf,
+  parseRef,
+  type CubeDataset,
+  Filter as CubeFilter,
+  mapFilterLeaves,
+} from "@dipper/contracts";
 import { cubeGranularity } from "./weeks.ts";
 
 /** An input's value with its dates worked out. Null means no value. */
 export type ResolvedValue = Resolved | string | string[] | number | null;
 type Values = Readonly<Record<string, ResolvedValue>>;
-
-import { Filter as CubeFilter } from "@dipper/contracts";
-import { mapFilterLeaves } from "./filters.ts";
 
 type Filter = NonNullable<CubeQuery["filters"]>[number];
 type MemberFilter = Extract<Filter, { member: string }>;

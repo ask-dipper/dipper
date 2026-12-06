@@ -1,5 +1,5 @@
 // Traverse the bounded filter trees saved by dataset definitions.
-import type { DatasetFilter, DatasetMemberFilter } from "@dipper/contracts";
+import type { DatasetFilter, DatasetMemberFilter } from "./schema.ts";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";

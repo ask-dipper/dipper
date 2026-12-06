@@ -1,7 +1,15 @@
 import { ANSWER, ANSWER_ROWS, Answer, AnswerRequest, VerifiedRequest } from "../apps/answer.ts";
 import { checkApp } from "../apps/check.ts";
-import { DATA_KINDS, type App, type DataComponent, type Dataset } from "@dipper/contracts";
-import { datasetMembers, datasetsRead, membersRead, readsDataset } from "../apps/reads.ts";
+import {
+  DATA_KINDS,
+  type App,
+  type DataComponent,
+  type Dataset,
+  datasetMembers,
+  datasetsRead,
+  membersRead,
+  readsDataset,
+} from "@dipper/contracts";
 import { findDataset, runDataset } from "../apps/run.ts";
 import { placedComponents } from "../apps/tree.ts";
 import { defineCommand, type Context } from "../command.ts";
