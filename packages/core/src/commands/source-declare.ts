@@ -14,7 +14,7 @@ import {
   type DeclaredSource,
   type DeclaredTable,
 } from "../pipes/dbt-source.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { connectionOfLoad, unchanged } from "../sources/load-owner.ts";
 import { presetOfLoad, readLibrary, readStaging } from "../sources/library.ts";
 import { readRawTables } from "../sources/raw-read.ts";

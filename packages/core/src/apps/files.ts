@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 import { checkApp, type Checked } from "./check.ts";
 import { canSee, type Shared } from "./permissions.ts";
-import type { App, FoundApp } from "./schema.ts";
+import type { App, FoundApp } from "@dipper/contracts";
 
 /** The app file's path in the client repo, such as apps/weekly-sales/app.yaml. */
 export function appFile(id: string): string {

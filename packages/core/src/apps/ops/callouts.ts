@@ -2,7 +2,7 @@
 // They leave with the placeholder they explain, and all of them leave when the sketch is done.
 import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import { CommandError } from "../../errors.ts";
-import type { AppOp } from "./schema.ts";
+import type { AppOp } from "@dipper/contracts";
 
 export type CalloutOp = Extract<AppOp, { op: `callout.${string}` }>;
 

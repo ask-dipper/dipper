@@ -5,12 +5,9 @@ import type { Weekday } from "../dates/calendar.ts";
 import { describeErrors } from "../schema/describe.ts";
 import { bindingProblems } from "./bindings.ts";
 import type { Shared } from "./permissions.ts";
-import { App } from "./schema.ts";
-import { placementProblems } from "./placement.ts";
+import { App, placementProblems, series, scaleProblems } from "@dipper/contracts";
 import { blocksOf, placedComponents } from "./tree.ts";
 import { unsupportedParts } from "./unsupported.ts";
-import { series } from "./kinds/series.ts";
-import { scaleProblems } from "./kinds/y-axis.ts";
 
 export type Checked =
   | { readonly ok: true; readonly app: App }

@@ -8,7 +8,7 @@ import { titleOf, wordingOf } from "../cube/wording.ts";
 import { EMPTY_REACH, readModelReach, shortName, type ModelReach } from "../model/view-reach.ts";
 import type { DatasetSlice, SplitDimension, SplitDimensionsResult } from "./result.ts";
 import { findDataset } from "./run-find.ts";
-import { isDerived, parseRef, type App, type CubeDataset, type Dataset } from "./schema.ts";
+import { isDerived, parseRef, type App, type CubeDataset, type Dataset } from "@dipper/contracts";
 
 function cubeOf(member: string): string {
   return member.split(".")[0] ?? "";

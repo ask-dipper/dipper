@@ -3,11 +3,12 @@
 import { parse } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
+import { repoText } from "../repo/files.ts";
 import { checkApp } from "./check.ts";
 import { editYaml, type KeyChange } from "./edit.ts";
 import { appFile } from "./files.ts";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 
 /** A change to the settings of an app. */
 export interface Change {
@@ -25,25 +26,48 @@ export interface Change {
   readonly check?: (app: App) => Promise<readonly string[]>;
 }
 
+/** Plan the settings edit against a particular version of the file. */
+function planned(context: Context, id: string, before: string | undefined, change: Change) {
+  if (before === undefined) {
+    throw new CommandError("not_found", `There is no app ${id}.`);
+  }
+  const text = editYaml(before, change.keys);
+  const checked = checkApp(parse(text), context.weekStart);
+  if (!checked.ok) {
+    throw new CommandError("invalid_input", checked.problems.join(" "));
+  }
+  return { text, result: checked.app };
+}
+
 /**
- * Changes the app's file and returns the app as it now reads. `check` throws to refuse the change,
- * which isn't written then. Where the client repo is its own git repo, the change is committed as
- * the person; elsewhere it is only written. A change that alters nothing writes and commits
- * nothing. Changes to one client repo run one at a time, so each reads the file the one before it
- * left.
+ * Changes the app's file and returns the app as it now reads. Network checks run before the lock.
+ * A checked edit commits only if its source text still matches and the person can still edit it.
  */
 export async function changeApp(context: Context, id: string, change: Change): Promise<App> {
-  return changeRepoFile(context, appFile(id), async (before) => {
+  const file = appFile(id);
+  const check = change.check;
+  if (check === undefined) {
+    return changeRepoFile(context, file, async (before) => {
+      const current = await change.open(context, id);
+      return { ...planned(context, id, before, change), message: change.message(current) };
+    });
+  }
+
+  const checkedText = await repoText(context.repoDir, file);
+  await change.open(context, id);
+  const ready = planned(context, id, checkedText, change);
+  const problems = await check(ready.result);
+  if (problems.length > 0) {
+    throw new CommandError("invalid_input", problems.join(" "));
+  }
+  return changeRepoFile(context, file, async (before) => {
     const current = await change.open(context, id);
-    if (before === undefined) {
-      throw new CommandError("not_found", `There is no app ${id}.`);
+    if (before !== checkedText) {
+      throw new CommandError(
+        "conflict",
+        `App ${id} changed while its settings were being checked. Try again.`,
+      );
     }
-    const text = editYaml(before, change.keys);
-    const checked = checkApp(parse(text), context.weekStart);
-    const problems = checked.ok ? ((await change.check?.(checked.app)) ?? []) : checked.problems;
-    if (!checked.ok || problems.length > 0) {
-      throw new CommandError("invalid_input", problems.join(" "));
-    }
-    return { text, message: change.message(current), result: checked.app };
+    return { ...ready, message: change.message(current) };
   });
 }

@@ -6,7 +6,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import type { ConversationId, ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { escapeClosingTag } from "@dipper/core";
 import { canChartResult, resultName } from "../conversations/shown.ts";
-import { RUN_COMMAND, TYPED_COMMANDS, toolName } from "../tools/command-names.ts";
+import { RUN_COMMAND, TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
 import type { Runtime } from "../runtime.ts";
 
 const COMMAND_OF = new Map(TYPED_COMMANDS.map((name) => [toolName(name), name]));

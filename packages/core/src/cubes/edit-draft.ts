@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { draftBody } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 
 const Replacement = Type.Object(
   {

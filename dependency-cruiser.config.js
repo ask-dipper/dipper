@@ -67,10 +67,17 @@ export default {
         "types, so server code can't slip into the bundle.",
       severity: "error",
       from: {
-        path: "^packages/(ui/src/client/|(core|agent)/src/browser[.]ts$)",
+        path: "^packages/(ui/src/client/|contracts/src/|(core|agent)/src/browser[.]ts$)",
         pathNot: "[.]test[.]tsx?$",
       },
       to: { path: NODE_BUILTINS, reachable: true },
+    },
+    {
+      name: "contracts-have-no-workspace-dependencies",
+      comment: "App contracts and their shared schemas are the inputs to core's runtime.",
+      severity: "error",
+      from: { path: "^packages/contracts/src/" },
+      to: { path: "^packages/(?!contracts/)" },
     },
     {
       name: "pages-are-routes",

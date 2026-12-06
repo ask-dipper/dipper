@@ -4,8 +4,9 @@ The repo's [ARCHITECTURE.md](../../ARCHITECTURE.md) draws core as one box. This 
 [AGENTS.md](AGENTS.md) says where things are and how to add a command; this page shows how the
 folders lean on each other, and where they lean the wrong way.
 
-Core is about 71,000 lines of TypeScript, not counting tests, in 42 folders under `src/` plus a
-handful of files at its top. The numbers below were measured on 2026-12-05 by counting the
+The original audit counted about 71,000 lines of TypeScript in core, excluding tests.
+About 4,000 lines now live in `@dipper/contracts`, which holds the app file and operation schemas
+and the portable query and calendar helpers they use. The numbers below were measured on 2026-12-05 by counting the
 relative imports between top-level folders of `src/`, leaving out tests and fakes. They will
 drift, and the shape matters more than the exact counts.
 
@@ -54,6 +55,8 @@ flowchart TB
   end
 
   entry --> gate --> commands --> areas --> found --> outside
+  areas --> contracts["@dipper/contracts<br/>app files, edit operations, shared schemas"]
+  browser --> contracts
 
   classDef top fill:#1f2a44,stroke:#1f2a44,color:#ffffff
   classDef cmd fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
@@ -63,7 +66,7 @@ flowchart TB
   class index,browser,registry,command,surface,context top
   class commands cmd
   class define,show,load,govern,code work
-  class found base
+  class found,contracts base
   class git,cube,dagster,pg,docker out
 ```
 
@@ -146,7 +149,8 @@ flowchart TB
   class repo,drafts,cubeq,access,db,leaf base
 ```
 
-The biggest single folder is `apps`, at about a seventh of core. `cubes`, `metrics`, `dimensions`, and
+The app runtime owns permissions, query execution, and draft persistence. It reads and writes
+the app contract through `@dipper/contracts`. `cubes`, `metrics`, `dimensions`, and
 `model` are four folders for one job, editing the Cube model: `model` holds what every edit
 shares, and the other three each plan one kind of edit on top of it.
 

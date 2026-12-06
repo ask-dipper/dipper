@@ -1,7 +1,7 @@
 // An alert (concept/alerts.md): a person's scheduled check on data. This is what the commands
 // take and return, and what the store keeps.
 import Type, { type Static } from "typebox";
-import { AppId } from "../apps/schema.ts";
+import { AppId } from "@dipper/contracts";
 import { Cell, QueryInput, QueryResult } from "../cube/schema.ts";
 import { DateRangeValue } from "../dates/expression.ts";
 import { SAME_AS } from "../strict.ts";

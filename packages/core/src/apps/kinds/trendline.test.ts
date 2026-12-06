@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Value } from "typebox/value";
-import { Trendline, trendlineProblems } from "./trendline.ts";
+import { Trendline, trendlineProblems } from "@dipper/contracts";
 
 describe("Trendline", () => {
   it("takes each kind of line, and a window", () => {

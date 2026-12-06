@@ -8,6 +8,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- History trim previews require write access because they start two Pipelines runs. Chat and
+  `--wait` now follow both (#14). Upgrade step: use a signed-in session or the local CLI to
+  start a preview.
+
 - People without the `pii` scope can no longer give a `dateRange` or `compareDateRange` on a
   time dimension flagged as personal data; the query is refused, as a filter on it is. Grouping by
   it still shows `[hidden]` (#7). Upgrade step: none.
@@ -23,6 +27,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   others, and `hub.save` keeps those others where they were. While a hub holds apps the editor
   can't see, its filters keep their names, types, and order. `hub.save` refuses to replace a hub
   the editor can't see, or to leave them no tab to open (#11). Upgrade step: none.
+- `load.list` and `load.start` exclude drop jobs declared by the client's Pipelines release,
+  including ones added after Dipper shipped (#15). Upgrade step: none.
 - An app's dataset can name Cube segments, such as `orders.returning_customers`, beside its
   filters, so an app filters by a segment the model publishes instead of repeating it. The agent
   adds them with `app.edit`, an answer whose query used one can be added to an app, and renaming
@@ -40,6 +46,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   `DIPPER_WEB_SERVICE` to a client whose live web app is a service; once, move the settings of a
   hand-written `override.conf` in that service's drop-in folder to another drop-in, or delete it
   if it only ran Dipper.
+- A restart that reuses the Dipper process ID can recover a repo lock left by the previous
+  process immediately (#18). Upgrade step: none.
 - A client's second web server refuses to start and names the one that runs, since two write the
   same chats and break each other's. Acme's worktrees still each run one. Upgrade step: none.
 - A client's Dipper stack starts again after its machine restarts, and the live web service that
@@ -51,8 +59,14 @@ ones with "Breaking:", and the steps a client upgrade needs.
 - Editors can set, replace, or clear a published app's description through chat or
   `app.set`. Publishing an open draft keeps description changes made since it opened (#35).
   Upgrade step: none.
+- Before the chat changes an app's description, it asks "Change the description of Weekly
+  sales?" or "Remove the description of Weekly sales?" instead of "Change the settings of Weekly
+  sales?" (#35). Upgrade step: none.
 - `pnpm client:new` generates client files with the same tagged Dipper release that it pins
   in `dipper.env` (#27). Upgrade step: none.
+- Publishing an app or checking a sharing change leaves other workspace edits free to run
+  while Cube answers. If the draft or app file changes during that check, Dipper asks the
+  editor to retry (#17). Upgrade step: none.
 
 ## 0.0.1
 

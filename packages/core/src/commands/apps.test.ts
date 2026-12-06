@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { AppSummary } from "../apps/schema.ts";
+import { AppSummary } from "@dipper/contracts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { coverageReply } from "../cube/fake.ts";

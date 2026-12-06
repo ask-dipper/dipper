@@ -15,7 +15,8 @@ import { ClockDoc, PageDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { skillsSection } from "../conversations/skill-run.ts";
 import { personSection } from "./person.ts";
-import { TYPED_COMMANDS, toolGuidance } from "../tools/commands.ts";
+import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
+import { toolGuidance } from "../tools/commands.ts";
 import { setSections, sharedRules } from "./sets.ts";
 
 /** How much of context.md the agent reads (concept/business-context.md#brand-context). */

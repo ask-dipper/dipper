@@ -1,8 +1,6 @@
 import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
-import { boundOf } from "./index.ts";
-import { kpi } from "./kpi.ts";
-import { scatter as scatterKind } from "./scatter.ts";
+import { boundOf, kpi, scatter as scatterKind } from "@dipper/contracts";
 
 describe("a KPI's direction", () => {
   const card = { id: "k", type: "kpi", dataset: "basket_total", field: "basket_total" };

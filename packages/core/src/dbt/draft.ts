@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { draftBody, Version } from "../drafts/schemas.ts";
 import { LoadRun } from "../loads/runner.ts";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 
 /** A model's name, which is its table's name and its draft's. */
 export const ModelName = Type.String({

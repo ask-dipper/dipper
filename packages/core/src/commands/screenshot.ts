@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import { Screenshot } from "../apps/result.ts";
-import { AppId, Name } from "../apps/schema.ts";
+import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { capturePage } from "../apps/render.ts";

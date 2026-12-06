@@ -9,7 +9,7 @@ import { repoText } from "../repo/files.ts";
 import { readRelations, readSchemas, type Mart } from "../marts/dbt.ts";
 import { nameOf } from "../metrics/draft.ts";
 import { cubesIn, readModel, type Located, type ModelCube } from "../model/model.ts";
-import { peersFlag } from "../metrics/visibility.ts";
+import { peersFlag } from "../model/visibility.ts";
 import { wordingWarnings } from "../metrics/wording-check.ts";
 import { accessOf, type Readable } from "./access.ts";
 import type { CubeDraft } from "./draft.ts";
@@ -18,7 +18,7 @@ import { planLookups, type LookupCount } from "./lookup-plan.ts";
 import { printCube } from "./print.ts";
 import { tableOf, type KnownTables } from "./table.ts";
 import { peersOf, tablesOf, withLookups } from "./reads.ts";
-import { isModelName } from "../metrics/names.ts";
+import { isModelName } from "../model/names.ts";
 import { planJoinIn, type JoinPlan } from "./join.ts";
 import { datedCube, type Dated } from "./calendar-join.ts";
 

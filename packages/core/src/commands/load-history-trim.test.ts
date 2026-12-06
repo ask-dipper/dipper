@@ -6,9 +6,11 @@ import type { OneRun, Runs } from "../loads/run-reader.ts";
 import { CommandError } from "../errors.ts";
 import { AFTER_TRIM, TRIM_CHECK_JOB, TRIM_JOB, type Drops } from "../loads/drop-runner.ts";
 import type { LoadHistories } from "../loads/history.ts";
+import { startedRuns } from "../loads/followed.ts";
 import { TrimPreview } from "../loads/history-trim.ts";
 import { runCommand } from "../registry.ts";
 import { headCommit } from "../repo/git.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import { setUp } from "../test/sources.ts";
 
 const LOAD = "shopify_orders_dlt_load";
@@ -103,7 +105,7 @@ async function setup(email?: string) {
   };
 }
 
-it("starts a read-only preview and project check and warns about customer metrics", async () => {
+it("starts a preview and project check and warns about customer metrics", async () => {
   const { ctx, startTrim, clientYaml, loads } = await setup();
   const before = await clientYaml();
   startTrim.mockImplementation(async ({ job }) => {
@@ -114,6 +116,10 @@ it("starts a read-only preview and project check and warns about customer metric
   if (!preview.ok || !Value.Check(TrimPreview, preview.result)) {
     throw new Error("expected a trim preview");
   }
+  expect(startedRuns(PREVIEW, preview.result)).toEqual([
+    { kind: "run", id: TRIM_JOB },
+    { kind: "run", id: TRIM_CHECK_JOB },
+  ]);
   const warnings = preview.result.warnings.join(" ");
   expect(warnings).toContain("refunded in the retained period");
   expect(warnings).toContain("returning customers will count as new");
@@ -126,6 +132,17 @@ it("starts a read-only preview and project check and warns about customer metric
   });
   expect(await clientYaml()).toBe(before);
   expect(loads.start).not.toHaveBeenCalled();
+});
+
+it("refuses to launch preview jobs with a personal token", async () => {
+  const { ctx, startTrim } = await setup();
+  await expect(
+    runCommand("load.history.trim.preview", PREVIEW, {
+      ...ctx,
+      surface: { name: "web", via: "token" },
+    }),
+  ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+  expect(startTrim).not.toHaveBeenCalled();
 });
 
 const TRIM_ASKS = [
@@ -376,7 +393,9 @@ it("starts one build from a receipt and retries only the build", async () => {
     .mockResolvedValue({ id: "existing", status: "failed" });
   loads.start.mockResolvedValue({ id: "fresh", status: "queued" });
   const run = async () => runCommand("load.history.trim.rebuild", { run: "trim" }, ctx);
-  await expect(run()).resolves.toMatchObject({ ok: true, result: { run: { id: "fresh" } } });
+  await withWriteLock(ctx.repoDir, async () => {
+    await expect(run()).resolves.toMatchObject({ ok: true, result: { run: { id: "fresh" } } });
+  });
   await expect(run()).resolves.toMatchObject({ ok: true, result: { run: { id: "existing" } } });
   await expect(run()).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
   await expect(

@@ -1,6 +1,10 @@
 // The Dagster client against a fake Dagster that answers with replies recorded from a real one
 // (Dagster 1.13.28, over a small made-up repository shaped like the pipelines toolkit's jobs).
+import { writeFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { runCommand } from "../registry.ts";
+import { pipelineDropJobs } from "../sources/library.ts";
+import { contractWithoutConnectors, setUp } from "../test/sources.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { NON_LOAD_JOB_NAMES } from "../loads/pipelines-jobs.ts";
 import { dagsterDrops, dagsterLoads, dagsterPorts } from "./client.ts";
@@ -174,6 +178,32 @@ describe("list", () => {
     await expect(
       loads.start({ load: "google_sheets_tab_drop", settings: { tab: "catalog.targets" }, tags }),
     ).rejects.toThrow("There is no load named google_sheets_tab_drop.");
+  });
+
+  it("excludes a drop job listed only in the client's Pipelines contract", async () => {
+    const job = "future_source_drop";
+    const { context } = await setUp();
+    const { sources } = context;
+    if (sources === undefined) {
+      throw new Error("Expected a Pipelines contract.");
+    }
+    await writeFile(
+      sources.contract,
+      JSON.stringify({ ...contractWithoutConnectors(), drop_jobs: { jobs: { [job]: {} } } }),
+    );
+    const loads = dagsterLoads(dagster.url, async () => pipelineDropJobs(sources));
+    dagster.replies.push({ body: dropListing(job) });
+    await expect(runCommand("load.list", {}, { ...context, loads })).resolves.toMatchObject({
+      ok: true,
+      result: { loads: [] },
+    });
+    await expect(
+      runCommand("load.start", { load: job }, { ...context, loads }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    expect(dagster.received).toHaveLength(1);
   });
 
   it("gives each load its schedules, each with when it runs in words and whether it is on", async () => {

@@ -6,7 +6,7 @@ import type { EntryRecord } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
 import { labeled } from "../hooks/results.ts";
 import { textBlocks } from "../conversations/shown.ts";
-import { RUN_COMMAND } from "../tools/commands.ts";
+import { RUN_COMMAND } from "../command-runtime/command-names.ts";
 import { FollowedEntryData, FOLLOWED_ENTRY } from "./followed-entry-data.ts";
 
 /** A followed run that ended, and how it stands. */

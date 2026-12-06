@@ -14,7 +14,7 @@ import {
   type YAMLMap,
 } from "yaml";
 import type { CommandError } from "../errors.ts";
-import { applySplices, block, columnOf, unreadable, type Splice } from "../model/write.ts";
+import { applySplices, block, columnOf, unreadable, type Splice } from "./write.ts";
 import { lineEnd } from "../repo/yaml-print.ts";
 
 /** What people read about a metric that isn't its calculation. */

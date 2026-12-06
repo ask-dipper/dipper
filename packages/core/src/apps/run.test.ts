@@ -3,7 +3,7 @@ import type { Context } from "../command.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runDataset } from "./run.ts";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 
 const APP: App = {
   id: "sales",

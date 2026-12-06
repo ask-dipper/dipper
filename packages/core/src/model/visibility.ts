@@ -1,8 +1,8 @@
 // Which groups see a new metric (concept/metrics.md#adding-a-metric): only those that already see
 // everything it is built from, so a metric can't show a group data its cube's access policy hides.
 import { CommandError } from "../errors.ts";
-import { membersOf, type Located, type ModelCube, type PolicyEntry } from "../model/model.ts";
-import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
+import { membersOf, type Located, type ModelCube, type PolicyEntry } from "./model.ts";
+import { EVERYONE, isPersonal, sees } from "./policy.ts";
 
 /** What a new metric is built from. */
 interface Sources {

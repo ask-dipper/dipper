@@ -5,7 +5,7 @@ import type { Weekday } from "../dates/calendar.ts";
 import { dateRangeProblems, DateRangeValue } from "../dates/expression.ts";
 import { CommandError } from "../errors.ts";
 import { describeErrors } from "../schema/describe.ts";
-import type { App, Input } from "./schema.ts";
+import type { App, Input } from "@dipper/contracts";
 
 /** Null means no value: datasets drop the filters that read it, and dates aren't limited. */
 export type InputValue = DateRangeValue | string | number | null;

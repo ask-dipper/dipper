@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CommandError } from "../errors.ts";
 import { inputValues } from "./inputs.ts";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 
 const APP: App = {
   id: "sales",

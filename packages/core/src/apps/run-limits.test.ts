@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runDataset } from "./run.ts";
-import type { App } from "./schema.ts";
+import type { App } from "@dipper/contracts";
 
 const app: App = {
   id: "sales",

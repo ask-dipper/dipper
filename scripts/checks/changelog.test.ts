@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TArrayOptions, Type } from "typebox";
@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   changelogRuleProblems,
   commandShapes,
+  mergedChangelogProblems,
   readVersion,
   releaseCommit,
   SHAPES_FILE,
@@ -109,6 +110,37 @@ describe("releaseCommit", () => {
     await writeFile(join(repo, "VERSION"), "1.2.0\n");
     expect(releaseCommit(run, base)).toBeUndefined();
   });
+});
+
+it("checks a release merge and a later unlogged shape change independently", async () => {
+  const repo = await realpath(await mkdtemp(join(tmpdir(), "dipper-changelog-")));
+  const run = (args: readonly string[]) =>
+    execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@t.t", ...args], {
+      encoding: "utf8",
+    });
+  run(["init", "--quiet", "--initial-branch=main"]);
+  await mkdir(join(repo, "packages", "core"), { recursive: true });
+  await writeFile(join(repo, SHAPES_FILE), "{}\n");
+  await writeFile(join(repo, "VERSION"), "1.0.0\n");
+  await writeFile(join(repo, "CHANGELOG.md"), WITH_ENTRY);
+  run(["add", "."]);
+  run(["commit", "--quiet", "--message=Base"]);
+  const base = run(["rev-parse", "HEAD"]).trim();
+
+  run(["switch", "--quiet", "-c", "release"]);
+  await writeFile(join(repo, "VERSION"), "1.1.0\n");
+  await writeFile(join(repo, "CHANGELOG.md"), CHANGELOG);
+  run(["commit", "--quiet", "--all", "--message=Release 1.1.0"]);
+  run(["switch", "--quiet", "main"]);
+  run(["merge", "--quiet", "--no-ff", "--message=Merge release", "release"]);
+  expect(mergedChangelogProblems(run, base)).toEqual([]);
+
+  await writeFile(join(repo, SHAPES_FILE), '{"query.run":"changed"}\n');
+  run(["commit", "--quiet", "--all", "--message=Change query shape"]);
+  const unlogged = run(["rev-parse", "--short=12", "HEAD"]).trim();
+  const problems = mergedChangelogProblems(run, base);
+  expect(problems).toHaveLength(1);
+  expect(problems[0]).toContain(`${unlogged}: ${SHAPES_FILE} changed`);
 });
 
 describe("commandShapes", () => {

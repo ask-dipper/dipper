@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { listed } from "../listed.ts";
-import { COMPONENT_TYPES } from "./sizes.ts";
+import { COMPONENT_TYPES } from "@dipper/contracts";
 
 const Entries = Type.Record(Type.String(), Type.Unknown());
 const Sourced = Type.Object({ source: Type.String() });

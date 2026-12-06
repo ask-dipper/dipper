@@ -6,14 +6,11 @@ import type { CubeQuery } from "../cube/schema.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
 import type { Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
 import { findCube, readModel, type Located } from "../model/model.ts";
-import { runInCube } from "../model/publish.ts";
+import { writeChecked } from "../model/publish.ts";
 import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
 import { usesOfCube } from "../model-uses.ts";
-import { refuseBrokenViews } from "../model/view-check.ts";
 import { dropCube } from "../model/write.ts";
-import { changeRepoFile } from "../repo/change.ts";
 import { AUDIENCE_DRAFTS } from "./stored.ts";
 
 /** What a removal tells whoever made it. */
@@ -106,33 +103,16 @@ async function planRemoval(context: Context, name: string): Promise<Removal> {
  * written.
  */
 export async function removeCube(context: Context, name: string): Promise<RemovedCube> {
-  const planned = await planRemoval(context, name);
-  const { check, file } = planned;
-  await refuseBrokenViews(context.repoDir, new Map([[file, planned.text]]));
-  if (check !== undefined) {
-    // A draft can't take a file away, so one left with no cube holds an empty list of them.
-    const draft = { file, text: planned.text ?? "cubes: []\n" };
-    await withCubeDraft(context, draft, async (cube) =>
-      runInCube(context, cube, {
-        what: `the model without ${name}`,
-        query: check,
-        done: "removed",
-      }),
-    );
-  }
-  return changeRepoFile(context, file, async () => {
-    // Planned again from the file the lock holds, which must be the one Cube ran.
-    const again = await planRemoval(context, name);
-    if (again.text !== planned.text) {
-      throw new CommandError(
-        "conflict",
-        `${file} changed while Cube was checking it, so nothing was removed. Try again.`,
-      );
-    }
-    return {
-      text: again.text,
-      message: `Remove cube "${again.title}"`,
-      result: { name, title: again.title, file },
-    };
+  return writeChecked(context, {
+    done: "removed",
+    plan: async () => ({ ...(await planRemoval(context, name)), draftText: "cubes: []\n" }),
+    check: ({ check }) =>
+      check === undefined ? undefined : { what: `the model without ${name}`, query: check },
+    conflict: ({ file }) =>
+      `${file} changed while Cube was checking it, so nothing was removed. Try again.`,
+    commit: ({ file, title }) => ({
+      message: `Remove cube "${title}"`,
+      result: { name, title, file },
+    }),
   });
 }

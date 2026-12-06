@@ -1,7 +1,6 @@
 import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
-import { combo } from "./combo.ts";
-import { AnswerComponent, boundOf } from "./index.ts";
+import { combo, AnswerComponent, boundOf } from "@dipper/contracts";
 
 const chart = {
   id: "rev_rate",

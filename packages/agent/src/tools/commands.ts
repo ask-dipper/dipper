@@ -2,7 +2,7 @@
 // runner for everything else, which works like the CLI. The tool list never changes, so the AI
 // model provider's prompt cache stays warm. Every call runs as the conversation's owner, through the
 // registry, so role checks, groups, masking, and usage events apply as on any surface.
-import { commands, failure, runCommand, type Context, type Envelope } from "@dipper/core";
+import { commands } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { Type } from "@earendil-works/pi-ai";
 import {
@@ -11,13 +11,9 @@ import {
   type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { chartResultIn } from "../conversations/chart-result.ts";
-import { keepStarted } from "../follow/follow.ts";
 import { callContext, type Runtime } from "../runtime.ts";
-import { checkAfter } from "./checked.ts";
-import { NO_IMAGES, SCREENSHOT, screenshotOutput } from "./screenshot.ts";
-import { RUN_COMMAND, TYPED_COMMANDS, toolName } from "./command-names.ts";
-
-export { RUN_COMMAND, TYPED_COMMANDS, toolName } from "./command-names.ts";
+import { ranCommand, type Call } from "../command-runtime/run.ts";
+import { RUN_COMMAND, TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
 
 /** Every command by name, built once for the lookups below that run once per typed tool. */
 const COMMAND_BY_NAME = new Map(commands.map((command) => [command.name, command]));
@@ -31,50 +27,6 @@ export function toolGuidance(): string {
     const guidance = COMMAND_BY_NAME.get(name)?.guidance;
     return guidance === undefined ? [] : [`${toolName(name)}: ${guidance}`];
   }).join("\n");
-}
-
-/** What the AI model gets back: the result as JSON, or the error's code and message. */
-function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
-  if (!envelope.ok) {
-    const { code, message } = envelope.error;
-    return { output: [{ type: "text", text: `${code}: ${message}` }], isError: true };
-  }
-  const { result, asOf } = envelope;
-  const picture = screenshotOutput(result, asOf);
-  if (picture !== undefined) {
-    return picture;
-  }
-  // `check` is what the app's components show after a change to its draft (checked.ts).
-  const body = { result, asOf, check };
-  return { output: [{ type: "text", text: JSON.stringify(body) }] };
-}
-
-/** A command to run as a person, by its name, with its input. */
-interface Call {
-  readonly name: string;
-  readonly input: unknown;
-  readonly as: Context;
-  /** Whether the person allowed it on a card, so their last word is that answer. */
-  readonly answered?: boolean;
-}
-
-/**
- * Runs the command as the call and tells whoever watches the agent's commands. Returns what came
- * back, and what the AI model reads of it.
- */
-export async function ranCommand(
-  runtime: Runtime,
-  { name, input, as, answered }: Call,
-): Promise<{ readonly envelope: Envelope; readonly result: ToolExecutionResult }> {
-  if (name === SCREENSHOT && !runtime.seesImages) {
-    const envelope = failure("not_set_up", NO_IMAGES);
-    return { envelope, result: toolResult(envelope) };
-  }
-  const envelope = await runCommand(name, input, as);
-  // Before the AI model reads the result, so a run it started is followed from the start.
-  await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
-  runtime.onCommand?.({ command: name, input, envelope });
-  return { envelope, result: toolResult(envelope, await checkAfter(name, envelope, as, input)) };
 }
 
 /**

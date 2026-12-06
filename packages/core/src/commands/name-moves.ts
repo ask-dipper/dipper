@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { groupFiles, type GroupFile } from "../access/group-files.ts";
 import { namesGroup, removeGroupIn, renameGroupIn } from "../access/group-names.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { moveOp, type AccessOp, type Move } from "./access-change.ts";
 
 /** The name after the move, and each file it rewrote, access.yaml first. */

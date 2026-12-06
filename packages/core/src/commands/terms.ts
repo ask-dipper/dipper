@@ -9,7 +9,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing, itemsToChange } from "../repo/files.ts";
-import { changeRepoFile, removeById, type Removal } from "../repo/change.ts";
+import { changeRepoFile, removeById, type Removal } from "../change-repo.ts";
 import { Term } from "../terms/term.ts";
 import { dropTerm, putTerm } from "../terms/edit.ts";
 import { checkTerms, clashesWithCubeModel, readTerms, TERMS_FILE } from "../terms/file.ts";

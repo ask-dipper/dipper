@@ -19,8 +19,7 @@ import {
   EditedApp,
   type DraftEntry,
 } from "../apps/drafts/schema.ts";
-import { AppOp } from "../apps/ops/schema.ts";
-import { AppId, Title } from "../apps/schema.ts";
+import { AppOp, AppId, Title } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { pathOf } from "../web/view.ts";

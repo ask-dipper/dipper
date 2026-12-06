@@ -9,9 +9,8 @@ import { CommandError } from "../errors.ts";
 import type { Change } from "./change.ts";
 import type { KeyChange } from "./edit.ts";
 import { findApp, openApp } from "./files.ts";
-import { Color, Icon, type Look } from "./look.ts";
+import { Color, Icon, type Look, Title, Visibility, type App } from "@dipper/contracts";
 import { canLock, canSetOwner, mustEdit } from "./permissions.ts";
-import { Title, Visibility, type App } from "./schema.ts";
 
 export const COMMITS = "The change is committed to the client repo, like a publish.";
 

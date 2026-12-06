@@ -10,7 +10,7 @@ import { readAccessFile } from "../access/file.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "../repo/files.ts";
-import { changeRepoFile } from "../repo/change.ts";
+import { changeRepoFile } from "../change-repo.ts";
 import { checkSkill, skillFile } from "../skills/file.ts";
 import { BUILT_IN_NAMES, builtInSkills } from "../skills/built-in.ts";
 import { MAX_SKILLS, readSkills, unknownGroups } from "../skills/repo.ts";
