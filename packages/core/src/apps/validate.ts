@@ -32,10 +32,10 @@ export interface Repo {
 
 /** Checks every app in the repo. Apps with their own problems skip the Cube checks. */
 export async function validateApps(repo: Repo): Promise<FileReport[]> {
-  const members = membersFor(repo.cube);
+  const lookup = lookupFor(repo.cube);
   return reportEach(await listAppIds(repo.repoDir), appFile, async (id) => {
     const checked = await readApp(repo.repoDir, id, repo.weekStart);
-    return checked?.ok === true ? cubeProblems(checked.app, repo, members) : checked?.problems;
+    return checked?.ok === true ? cubeProblems(checked.app, repo, lookup) : checked?.problems;
   });
 }
 
@@ -52,7 +52,32 @@ export async function reportEach(
 
 /** One app's checks that need Cube, as `dipper validate` runs them, for an app about to publish. */
 export async function appCubeProblems(app: App, repo: Repo): Promise<string[]> {
-  return cubeProblems(app, repo, membersFor(repo.cube));
+  return cubeProblems(app, repo, lookupFor(repo.cube));
+}
+
+/** What the app checks read from Cube, each read once for all the apps they check. */
+interface Lookup {
+  readonly members: (groups: readonly string[]) => Promise<Members>;
+  /** The names of the segments the groups see. */
+  readonly segments: (groups: readonly string[]) => Promise<ReadonlySet<string>>;
+}
+
+function lookupFor(cube: CubeConnection): Lookup {
+  const loaded = new Map<string, Promise<ReadonlySet<string>>>();
+  return {
+    members: membersFor(cube),
+    segments: async (groups) => {
+      const key = groups.join(",");
+      const segments = loaded.get(key) ?? segmentsIn(cube, groups);
+      loaded.set(key, segments);
+      return segments;
+    },
+  };
+}
+
+async function segmentsIn(cube: CubeConnection, groups: readonly string[]): Promise<Set<string>> {
+  const meta = await loadMeta(cube, groups);
+  return new Set(meta.cubes.flatMap((c) => (c.segments ?? []).map(({ name }) => name)));
 }
 
 /** Loads each set of groups' members once. */
@@ -66,17 +91,14 @@ export function membersFor(cube: CubeConnection): (groups: readonly string[]) =>
   };
 }
 
-async function cubeProblems(
-  app: App,
-  repo: Repo,
-  members: (groups: readonly string[]) => Promise<Members>,
-): Promise<string[]> {
+async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<string[]> {
+  const { members } = lookup;
   const [model, reach] = await Promise.all([members(repo.groups), readModelReach(repo.repoDir)]);
   const used = membersOf(app);
   const missing = used.filter((member) => !model.has(member));
   const problems = missing.map((member) => `${member} isn't in the Cube model.`);
   const shared = await sharingProblems(app, { ...repo, model, members });
-  const segments = await notSegments(app, repo, model);
+  const segments = await notSegments(app, model, async () => lookup.segments(repo.groups));
   return [
     ...problems,
     ...shared,
@@ -88,7 +110,11 @@ async function cubeProblems(
 }
 
 /** Each member a dataset lists in its segments that the model has, but not as a segment. */
-async function notSegments(app: App, repo: Repo, model: Members): Promise<string[]> {
+async function notSegments(
+  app: App,
+  model: Members,
+  segmentsOf: () => Promise<ReadonlySet<string>>,
+): Promise<string[]> {
   const listed = Object.entries(app.datasets ?? {}).flatMap(([name, dataset]) =>
     isDerived(dataset)
       ? []
@@ -99,8 +125,7 @@ async function notSegments(app: App, repo: Repo, model: Members): Promise<string
   if (listed.length === 0) {
     return [];
   }
-  const meta = await loadMeta(repo.cube, repo.groups);
-  const segments = new Set(meta.cubes.flatMap((cube) => (cube.segments ?? []).map((s) => s.name)));
+  const segments = await segmentsOf();
   return listed
     .filter(({ member }) => !segments.has(member))
     .map(
