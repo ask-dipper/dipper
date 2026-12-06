@@ -1,25 +1,18 @@
 # Runs the full gate (`pnpm check`) as two parallel jobs: `checks` for everything but the unit tests,
-# and `test` for the unit tests. The picker prefers Blacksmith, then Avrea, then standard
-# GitHub-hosted Ubuntu. Each job pays for its own setup, so the tests run on one machine:
-# three shards and a job to merge their coverage finished sooner and billed about a third more.
+# and `test` for the unit tests. Both run on GitHub's standard Ubuntu runner, which is free for a
+# public repository. Each job pays for its own setup, so the tests run on one machine: three shards
+# and a job to merge their coverage finished sooner and used about a third more machine time.
 name: check
 
-# Runs on a push to main. A pushed branch starts nothing, to save runner minutes: work merges to
-# main locally (AGENTS.md), so nobody waits on a branch's run. Manual runs also use main.
+# Runs on a push to main. A pushed branch starts nothing: work merges to main locally (AGENTS.md),
+# so nobody waits on a branch's run. Manual runs also use main.
 #
-# A push is compared with the last commit whose push passed here, which `pick-runner` looks up, so
+# A push is compared with the last commit whose push passed here, which `last-pass` looks up, so
 # a failed or cancelled run's changes are checked again by the next one. When the push changed only
 # source and docs, `test` runs the unit tests those files can affect, without coverage. Any other
 # push, a run started by hand, and the nightly run on main run every unit test and enforce the
 # coverage thresholds (scripts/checks/unit-test.ts). The nightly run is what catches a test the
 # selection missed, a day late at most, and it skips a day with no commit.
-#
-# Only the GitHub-hosted picker receives the main-only runner-billing environment. It checks
-# org-wide usage and keeps a buffer because concurrent runs can spend credit after the lookup.
-# An unavailable balance is not free credit. A manual choice skips both lookups.
-#
-# "Re-run failed jobs" reuses the selected runner. If that runner cannot start, choose a different
-# one in a manual run on main, or "Re-run all jobs" to make a fresh choice.
 on:
   push:
     branches: [main]
@@ -27,12 +20,6 @@ on:
     # 09:47 UTC, in the night in the Americas.
     - cron: "47 9 * * *"
   workflow_dispatch:
-    inputs:
-      runner:
-        description: Where `check` runs
-        type: choice
-        options: [auto, blacksmith, avrea, github-hosted]
-        default: auto
 
 concurrency:
   # The nightly run and a push to main do not cancel each other.
@@ -45,18 +32,13 @@ permissions:
   actions: read
 
 jobs:
-  pick-runner:
+  last-pass:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    environment: runner-billing
     timeout-minutes: 2
     outputs:
-      runs-on: ${{ steps.pick.outputs.runs-on }}
-      passed: ${{ steps.passed.outputs.sha }}
+      sha: ${{ steps.passed.outputs.sha }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - id: passed
         if: github.event_name == 'push'
         uses: actions/github-script@v8
@@ -73,39 +55,12 @@ jobs:
             const sha = data.workflow_runs[0]?.head_sha ?? "";
             core.info(sha === "" ? "No push to main has passed yet." : `The last push that passed is ${sha}.`);
             core.setOutput("sha", sha);
-      - id: blacksmith
-        name: Read Blacksmith billing usage
-        if: ${{ !inputs.runner || inputs.runner == 'auto' }}
-        continue-on-error: true
-        env:
-          BLACKSMITH_USAGE_TOKEN: ${{ secrets.BLACKSMITH_USAGE_TOKEN }}
-        run: bash scripts/ci/blacksmith-usage.sh
-      - id: pick
-        uses: actions/github-script@v8
-        env:
-          CHOICE: ${{ inputs.runner || 'auto' }}
-          BLACKSMITH_USED: ${{ steps.blacksmith.outputs.used }}
-          AVREA_BILLING_TOKEN: ${{ secrets.AVREA_BILLING_TOKEN }}
-          AVREA_ORG_ID: ${{ vars.AVREA_ORG_ID }}
-        with:
-          script: |
-            const { pathToFileURL } = require("node:url");
-            const { resolve } = require("node:path");
-            const { pickRunner, avreaCredit } = await import(
-              pathToFileURL(resolve(process.env.GITHUB_WORKSPACE, "scripts/ci/runner.ts")).href
-            );
-            const { runner, reason } = await pickRunner(process.env.CHOICE, process.env.BLACKSMITH_USED, () =>
-              avreaCredit(process.env.AVREA_BILLING_TOKEN, process.env.AVREA_ORG_ID, context.repo.owner, fetch)
-            );
-            core.info(`check runs on ${runner}: ${reason}.`);
-            core.setOutput("runs-on", runner);
-            await core.summary.addRaw(`check runs on ${runner}: ${reason}.`, true).write();
 
   checks:
     # The nightly run is for the unit tests alone: these checks ran on the push.
     if: github.event_name != 'schedule'
-    needs: pick-runner
-    runs-on: ${{ needs.pick-runner.outputs.runs-on }}
+    needs: last-pass
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -131,7 +86,7 @@ jobs:
             prettier-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.prettierignore') }}-
       # Records the commit a push is compared with. Without one, check:py-test compares with main as it is.
       - env:
-          PASSED: ${{ needs.pick-runner.outputs.passed }}
+          PASSED: ${{ needs.last-pass.outputs.sha }}
         run: |
           git update-ref -d refs/dipper/pushed-from
           if [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
@@ -143,15 +98,15 @@ jobs:
           pnpm run --no-bail "$pattern"
 
   test:
-    needs: pick-runner
-    runs-on: ${{ needs.pick-runner.outputs.runs-on }}
+    needs: last-pass
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-node-pnpm
       # Records the commit a push is compared with. Without one, every unit test runs.
       - env:
-          PASSED: ${{ needs.pick-runner.outputs.passed }}
+          PASSED: ${{ needs.last-pass.outputs.sha }}
         run: |
           git update-ref -d refs/dipper/pushed-from
           if [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then

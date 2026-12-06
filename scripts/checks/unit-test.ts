@@ -71,8 +71,8 @@ export function packageRuleTests(
 const PROJECTS = ["unit", "unit-dom", "unit-own-worker"].flatMap((name) => ["--project", name]);
 
 /**
- * CI runs a worker for each core: 2 on GitHub's machine and 4 on Blacksmith's. Four workers on two
- * cores left tests waiting so long that some ran out of time.
+ * CI runs a worker for each core of GitHub's runner. Four workers on two cores left tests waiting
+ * so long that some ran out of time.
  */
 const CI_WORKERS = ["--maxWorkers=100%"];
 

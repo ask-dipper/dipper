@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Setup script for a Claude Code cloud environment. Paste its path into the environment's setup
 # script field (`bash scripts/cloud-setup.sh`) or run it by hand on a fresh Linux box. The check
-# workflow also runs it on GitHub's and Blacksmith's Ubuntu images, after installing Node 24 and uv.
+# workflow also runs it on GitHub's Ubuntu image, after installing Node 24 and uv.
 # It installs what `pnpm check` needs. The local stack (Docker Compose)
 # is out of scope: cloud sessions can't run `pnpm stack` or `pnpm test:stack`.
 set -euo pipefail
