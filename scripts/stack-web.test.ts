@@ -205,6 +205,13 @@ describe("stack/web.sh", () => {
     expect(await ranLog()).toEqual([]);
   });
 
+  it("refuses a client pinned to another machine before building", async () => {
+    await writeFile(join(sampleShop, "dipper.env"), "DIPPER_HOST=elsewhere\n");
+    expect(failure(["sample-shop"])).toMatch(/sample-shop runs on elsewhere/);
+    expect(failure([], { DIPPER_CLIENT_DIR: sampleShop })).toMatch(/runs on elsewhere/);
+    expect(await ranLog()).toEqual([]);
+  });
+
   it("prints Usage on --help and -h without running build or server", async () => {
     expect(runWeb(["--help"])).toMatch(/Usage:/);
     expect(runWeb(["-h"])).toMatch(/Usage:/);

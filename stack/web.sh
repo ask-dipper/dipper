@@ -96,6 +96,12 @@ if [[ -n $client ]]; then
   fi
   export DIPPER_CLIENT_DIR=$dir
 fi
+# Refuse a client pinned to another machine before building anything (stack/host.sh).
+if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
+  # shellcheck source=stack/host.sh
+  source "$root/stack/host.sh"
+  check_host "$DIPPER_CLIENT_DIR" || exit 2
+fi
 
 if [[ $chat -eq 1 ]]; then
   export DIPPER_PI_AUTH_FILE=${DIPPER_PI_AUTH_FILE:-$HOME/.pi/agent/auth.json}

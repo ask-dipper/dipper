@@ -25,6 +25,10 @@ if ! dir=$(cd "$dir" 2>/dev/null && pwd); then
   exit 2
 fi
 name=$(basename "$dir")
+# Only the machine the client's dipper.env names runs it, checked before anything else.
+# shellcheck source=stack/host.sh
+source "$root/stack/host.sh"
+check_host "$dir" || exit 2
 pipelines=${DIPPER_PIPELINES_DIR:-$root/../pipelines}
 env_file=$HOME/.dipper/clients/$name/pipelines/pipelines.env
 if [[ ! -x $pipelines/scripts/platform ]]; then

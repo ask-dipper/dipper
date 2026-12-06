@@ -81,5 +81,26 @@ To upgrade a client:
 To go back, set the earlier version and restart. Once no client pins a version, remove its
 checkout with `git worktree remove ~/.dipper/releases/<version>`.
 
+## Pin a client to its machine
+
+Each client's stack runs on one machine, and never on two at once. `dipper.env` names that
+machine by its short host name, what `hostname -s` prints there:
+
+```sh
+DIPPER_HOST=lyon-server
+```
+
+`pnpm client:new` writes the name of the machine it runs on. `pnpm client:restart`, `pnpm web`,
+and every command that runs through `stack/client.sh` with `DIPPER_CLIENT_DIR` naming the client,
+such as `pnpm stack` and `pnpm dipper`, refuse before doing anything on any other machine, and
+name the machine the client runs on. Case and a domain after the first dot don't count. Acme, the
+client whose `client.yaml` says `client: acme`, runs on any machine.
+
+When `dipper.env` names no `DIPPER_HOST`, or a client has no `dipper.env`, the commands warn and
+go on, so a client made before the host pin keeps running until it is pinned. To pin it, run
+`hostname -s` on the machine that runs it, add `DIPPER_HOST=<name>` to its `dipper.env`, and
+commit it there. To move a client, stop it on the old machine, change `DIPPER_HOST`, commit it,
+and start it on the new one.
+
 The pin is a file of its own, not a line in `toolkit.env`, because `toolkit.env` belongs to
 Pipelines: its `./check` and Compose read it, and Pipelines reads nothing of Dipper's.

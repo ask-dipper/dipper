@@ -20,6 +20,13 @@ if [[ ${1:-fixture} != fixture ]]; then
   exit 2
 fi
 
+# Refuse a client pinned to another machine before Funnel turns on (stack/host.sh).
+if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
+  # shellcheck source=stack/host.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../stack/host.sh"
+  check_host "$DIPPER_CLIENT_DIR" || exit 2
+fi
+
 # Not 5173, where `pnpm web` may run with the picker.
 port=5174
 

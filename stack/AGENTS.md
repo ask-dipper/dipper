@@ -6,6 +6,8 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
 - `client.sh` picks the client (`DIPPER_CLIENT_DIR`, or Acme) and its ports, then runs the
   command it is given. Acme uses Cube 4000, Postgres 5432, and Smokescreen 4750;
   another client adds its `DIPPER_PORT_OFFSET`, so stacks run side by side.
+- `host.sh` refuses a client whose `dipper.env` names another machine in `DIPPER_HOST`, and warns
+  when it names none. `client.sh`, `restart.sh`, and `web.sh` check it first; Acme is exempt.
 - `env.sh` loads the client's `.env`, then this repo's. Only the child process sees the values:
   never print them or read `.env` yourself.
 - `up.sh` is `pnpm stack`: for Acme it rebuilds the lake and the repo copy first, then starts

@@ -2,7 +2,7 @@
 // docker, curl, lsof, and Pipelines commands log what would run, so nothing starts. The script runs
 // from a temporary copy of this repo, tagged v1.2.0 with a later commit on top, so the release
 // checkout it makes under ~/.dipper/releases stays out of this repo.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import {
   chmod,
@@ -14,13 +14,15 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const RUNNING = '{"data":{"runsOrError":{"results":[{"runId":"r1","jobName":"shopify_orders"}]}}}';
 const IDLE = '{"data":{"runsOrError":{"results":[]}}}';
+/** This machine's short host name, as `hostname -s` gives it. */
+const HOST = hostname().split(".")[0] ?? "";
 
 let home: string;
 let client: string;
@@ -38,7 +40,7 @@ function gitIn(dir: string, args: readonly string[]): string {
 /** A copy of the scripts `pnpm client:restart` runs, as a repo with release v1.2.0 and a later commit. */
 async function dipperRepo(): Promise<void> {
   await mkdir(join(dipper, "stack"), { recursive: true });
-  for (const file of ["restart.sh", "client.sh", "env.sh"]) {
+  for (const file of ["restart.sh", "client.sh", "env.sh", "host.sh"]) {
     await copyFile(join(ROOT, "stack", file), join(dipper, "stack", file));
   }
   await writeFile(join(dipper, "VERSION"), "1.2.0\n");
@@ -80,7 +82,10 @@ beforeEach(async () => {
     'echo "platform $* CLIENT_DIR=$CLIENT_DIR ANALYTICS_PROJECT=$ANALYTICS_PROJECT ANALYTICS_ENV_FILE=$ANALYTICS_ENV_FILE" >>"$HOME/ran.log"',
   );
   await writeFile(join(client, "toolkit.env"), "TOOLKIT_VERSION=1.0.0\n");
-  await writeFile(join(client, "dipper.env"), "# The pin.\nDIPPER_VERSION=1.2.0\n");
+  await writeFile(
+    join(client, "dipper.env"),
+    `# The pin.\nDIPPER_VERSION=1.2.0\nDIPPER_HOST=${HOST}\n`,
+  );
   await writeFile(join(client, "client.yaml"), "warehouse: ducklake\n");
   await writeFile(join(pipelines, "contract.json"), "release contract");
   await writeFile(join(pipelines, "scripts/run_context.py"), "");
@@ -207,6 +212,27 @@ describe("pnpm client:restart", () => {
     }
     expect(failure([client])).toMatch(problem);
     expect(await ranLog()).toEqual([]);
+  });
+
+  it("refuses a client pinned to another machine, naming it, before anything stops", async () => {
+    await writeFile(join(client, "dipper.env"), "DIPPER_VERSION=1.2.0\nDIPPER_HOST=elsewhere\n");
+    const problem = failure([client]);
+    expect(problem).toContain("Beta Dipper runs on elsewhere");
+    expect(problem).toContain(`not on this machine, ${HOST}`);
+    expect(await ranLog()).toEqual([]);
+  });
+
+  it("warns once, and restarts, a client whose dipper.env names no machine", async () => {
+    await writeFile(join(client, "dipper.env"), "DIPPER_VERSION=1.2.0\n");
+    const { stderr } = spawnSync(join(dipper, "stack/restart.sh"), [client], {
+      cwd: home,
+      encoding: "utf8",
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, DIPPER_PIPELINES_DIR: pipelines },
+    });
+    expect(stderr.match(/names no DIPPER_HOST/gu)).toHaveLength(1);
+    await vi.waitFor(async () => {
+      expect(await ranLog()).toHaveLength(5);
+    });
   });
 
   it("refuses a tag that isn't a release of its version", async () => {

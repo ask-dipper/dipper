@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs a command with the settings of the local stack (compose.yaml) for one client folder:
 # `pnpm stack`, `pnpm dipper`, `pnpm web`, `pnpm agent:ask`, and `pnpm tunnel` all go through it.
+# It refuses a client whose dipper.env names another machine (stack/host.sh).
 # DIPPER_CLIENT_DIR names the folder, laid out as in concept/hosting.md#repos and its own git repo,
 # which is used in place. Unset, the client is Acme: its repo in ~/.dipper/acme/repo, made by
 # `pnpm stack` from fixtures/client, with today's local-only Cube secret.
@@ -21,6 +22,9 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
     echo "$dir must be a git repo, where Dipper commits changes." >&2
     exit 2
   fi
+  # shellcheck source=stack/host.sh
+  source "$root/stack/host.sh"
+  check_host "$dir" || exit 2
   export DIPPER_CLIENT_DIR=$dir
 fi
 

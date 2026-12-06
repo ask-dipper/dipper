@@ -1,13 +1,24 @@
 // How the stack scripts choose a client folder, on a made-up second client in a temporary folder.
 // Stand-in pnpm and docker commands log what `pnpm stack` would run, so nothing starts.
-import { execFileSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLIENT = join(ROOT, "stack/client.sh");
+/** This machine's short host name, as `hostname -s` gives it. */
+const HOST = hostname().split(".")[0] ?? "";
 
 let home: string;
 let client: string;
@@ -65,6 +76,75 @@ function failure(env: Record<string, string>): string {
   }
   throw new Error("stack/client.sh ran");
 }
+
+/** Runs `true` through stack/client.sh, and returns how it ended and what it said on stderr. */
+function attempt(env: Record<string, string>): { status: number | null; stderr: string } {
+  const repoEnv = join(home, "repo.env");
+  const { status, stderr } = spawnSync(CLIENT, ["true"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, DIPPER_ENV_FILE: repoEnv, ...env },
+  });
+  return { status, stderr };
+}
+
+describe("stack/client.sh on the client's own machine", () => {
+  it("runs a client on the machine its dipper.env names, in any case or with its domain", async () => {
+    for (const host of [HOST, HOST.toUpperCase(), `${HOST}.example.test`]) {
+      await writeFile(join(client, "dipper.env"), `DIPPER_VERSION=0.0.1\nDIPPER_HOST=${host}\n`);
+      expect(attempt({ DIPPER_CLIENT_DIR: client })).toEqual({ status: 0, stderr: "" });
+    }
+  });
+
+  it("refuses a client whose dipper.env names another machine, naming that machine", async () => {
+    await writeFile(join(client, "dipper.env"), "DIPPER_VERSION=0.0.1\nDIPPER_HOST=elsewhere\n");
+    const { status, stderr } = attempt({ DIPPER_CLIENT_DIR: client });
+    expect(status).toBe(2);
+    expect(stderr).toContain("beta-dipper runs on elsewhere");
+    expect(stderr).toContain(`not on this machine, ${HOST}`);
+    expect(stderr).toContain("DIPPER_HOST");
+  });
+
+  it("warns, and still runs, a client whose dipper.env names no machine", async () => {
+    await writeFile(join(client, "dipper.env"), "DIPPER_VERSION=0.0.1\n");
+    const pinned = attempt({ DIPPER_CLIENT_DIR: client });
+    expect(pinned.status).toBe(0);
+    expect(pinned.stderr).toMatch(/names no DIPPER_HOST.*DIPPER_HOST=/su);
+    // A client made before dipper.env has none at all.
+    await rm(join(client, "dipper.env"));
+    expect(attempt({ DIPPER_CLIENT_DIR: client }).stderr).toMatch(/names no DIPPER_HOST/u);
+  });
+
+  it("keeps pnpm tunnel from turning Funnel on for a client pinned to another machine", async () => {
+    await writeFile(
+      join(bin, "tailscale"),
+      '#!/usr/bin/env bash\necho "tailscale $*" >>"$HOME/ran.log"\n',
+    );
+    await chmod(join(bin, "tailscale"), 0o755);
+    await writeFile(join(client, "dipper.env"), "DIPPER_HOST=elsewhere\n");
+    const { status, stderr } = spawnSync(join(ROOT, "scripts/tunnel.sh"), [], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env: {
+        PATH: `${bin}:/usr/bin:/bin`,
+        HOME: home,
+        DIPPER_ENV_FILE: join(home, "repo.env"),
+        DIPPER_CLIENT_DIR: client,
+        DIPPER_TUNNEL_URL: "https://tunnel.example.test",
+      },
+    });
+    expect(status).toBe(2);
+    expect(stderr).toContain("beta-dipper runs on elsewhere");
+    expect(await readFile(join(home, "ran.log"), "utf8").catch(() => "")).toBe("");
+  });
+
+  it("runs Acme, or a copy of it, on any machine without a word", async () => {
+    expect(attempt({})).toEqual({ status: 0, stderr: "" });
+    await writeFile(join(client, "client.yaml"), "version: 1\nclient: acme\n");
+    await writeFile(join(client, "dipper.env"), "DIPPER_HOST=elsewhere\n");
+    expect(attempt({ DIPPER_CLIENT_DIR: client })).toEqual({ status: 0, stderr: "" });
+  });
+});
 
 describe("stack/client.sh", () => {
   it("chooses Acme with no folder named, as before", () => {

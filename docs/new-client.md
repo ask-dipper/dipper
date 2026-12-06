@@ -58,6 +58,16 @@ step, most of all the "Breaking:" ones. Then set `DIPPER_VERSION` in `dipper.env
 the client's repo, and run `pnpm client:restart <client>`. A client made before Dipper 0.0.1
 has no `dipper.env`: add one with `DIPPER_VERSION=0.0.1` and commit it.
 
+### Pin the client to its machine
+
+Make the client's repo on the machine that will run it. `dipper.env` also names that machine, as
+`DIPPER_HOST=<hostname -s>`, and `pnpm client:new` writes the name of the machine it runs on. On
+any other machine, `pnpm client:restart`, `pnpm web`, `pnpm stack`, `pnpm dipper`, and every other
+command run with `DIPPER_CLIENT_DIR` naming the client refuse, and say which machine runs it. A
+client without `DIPPER_HOST` only gets a warning: run `hostname -s` on its machine, add the line to
+`dipper.env`, and commit it. To move a client to another machine, change `DIPPER_HOST` and commit
+it ([release-policy.md](release-policy.md#pin-a-client-to-its-machine)).
+
 ### Start the client's Pipelines
 
 Keep the client's Pipelines settings outside both repos, in
