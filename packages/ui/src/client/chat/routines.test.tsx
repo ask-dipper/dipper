@@ -121,73 +121,71 @@ describe("Routines chat UI", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders slim title + compact control bar, supports Pause/Resume, Run now, and Revoke grant", async () => {
-    const active = routine();
-    const paused = routine({ state: "paused", nextRunAt: null });
-    const withoutGrant = routine({ state: "paused", nextRunAt: null, grants: [] });
-    const pauseRoutine = vi.fn<ChatApi["pauseRoutine"]>().mockResolvedValue(paused);
-    const resumeRoutine = vi.fn<ChatApi["resumeRoutine"]>().mockResolvedValue(active);
-    const runRoutine = vi
-      .fn<ChatApi["runRoutine"]>()
-      .mockResolvedValue({ id: active.id, conversation: "c-r1", status: "started" });
-    const revokeRoutineGrant = vi
-      .fn<ChatApi["revokeRoutineGrant"]>()
-      .mockResolvedValue(withoutGrant);
-    const api = fakeChatApi({
-      listRoutines: vi.fn<ChatApi["listRoutines"]>().mockResolvedValue([active]),
-      pauseRoutine,
-      resumeRoutine,
-      runRoutine,
-      revokeRoutineGrant,
-    });
-
+  function drawRoutine(overrides: Partial<ChatApi>, view: Partial<ChatView> = {}) {
     render(
       <PanelWithRoutines
-        api={api}
+        api={fakeChatApi({
+          listRoutines: vi.fn<ChatApi["listRoutines"]>().mockResolvedValue([routine()]),
+          ...overrides,
+        })}
         current="c-r1"
         conversations={[convSummary("c-r1", "Monday sales briefing")]}
-        view={{
-          history: [
-            { type: "dipper", text: "Monday, Dec 7 · 9:00 AM", at: "2026-12-07T14:00:00.000Z" },
-            { type: "agent", text: "Weekly revenue grew 9%." },
-          ],
-        }}
+        view={view}
       />,
+    );
+  }
+
+  it("shows the routine schedule and starts a manual run", async () => {
+    const runRoutine = vi
+      .fn<ChatApi["runRoutine"]>()
+      .mockResolvedValue({ id: "r-1", conversation: "c-r1", status: "started" });
+    drawRoutine(
+      { runRoutine },
+      {
+        history: [
+          { type: "dipper", text: "Monday, Dec 7 · 9:00 AM", at: "2026-12-07T14:00:00.000Z" },
+          { type: "agent", text: "Weekly revenue grew 9%." },
+        ],
+      },
     );
 
     const header = await screen.findByRole("region", { name: "Routine Monday sales briefing" });
     expect(header.textContent).toContain("Mondays at 9:00 AM");
     expect(header.textContent).toContain("Next Tomorrow, 9:00 AM");
     expect(screen.getByRole("textbox", { name: "Steer this routine…" })).toBeDefined();
-
-    // Run now starts a manual run.
     fireEvent.click(screen.getByRole("button", { name: "Run routine now" }));
     await waitFor(() => {
       expect(runRoutine).toHaveBeenCalledExactlyOnceWith("r-1");
     });
+  });
 
-    // Pause updates header to Paused chip + Resume button.
-    fireEvent.click(screen.getByRole("button", { name: "Pause routine" }));
-    await waitFor(() => {
-      expect(pauseRoutine).toHaveBeenCalledExactlyOnceWith("r-1");
-    });
+  it("updates the controls as a routine is paused and resumed", async () => {
+    const pauseRoutine = vi
+      .fn<ChatApi["pauseRoutine"]>()
+      .mockResolvedValue(routine({ state: "paused", nextRunAt: null }));
+    const resumeRoutine = vi.fn<ChatApi["resumeRoutine"]>().mockResolvedValue(routine());
+    drawRoutine({ pauseRoutine, resumeRoutine });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Pause routine" }));
+    const resume = await screen.findByRole("button", { name: "Resume routine" });
+    expect(pauseRoutine).toHaveBeenCalledExactlyOnceWith("r-1");
     expect(screen.getByText("Paused")).toBeDefined();
-    expect(screen.getByRole("button", { name: "Resume routine" })).toBeDefined();
+    fireEvent.click(resume);
+    expect(await screen.findByRole("button", { name: "Pause routine" })).toBeDefined();
+    expect(resumeRoutine).toHaveBeenCalledExactlyOnceWith("r-1");
+  });
 
-    // Permissions popover opens, lists grant, and revokes it down to empty state.
-    fireEvent.click(screen.getByRole("button", { name: "Routine permissions (1)" }));
+  it("lists the routine's grants and updates the popover after a revoke", async () => {
+    const revokeRoutineGrant = vi
+      .fn<ChatApi["revokeRoutineGrant"]>()
+      .mockResolvedValue(routine({ grants: [] }));
+    drawRoutine({ revokeRoutineGrant });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Routine permissions (1)" }));
     expect(await screen.findByText("Publish app weekly-sales")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Revoke Publish app weekly-sales" }));
-    await waitFor(() => {
-      expect(revokeRoutineGrant).toHaveBeenCalledExactlyOnceWith("r-1", "g-1");
-    });
     expect(await screen.findByText(/No standing permissions yet/)).toBeDefined();
-
-    // Resume returns routine to active state.
-    fireEvent.click(screen.getByRole("button", { name: "Resume routine" }));
-    await waitFor(() => {
-      expect(resumeRoutine).toHaveBeenCalledExactlyOnceWith("r-1");
-    });
+    expect(revokeRoutineGrant).toHaveBeenCalledExactlyOnceWith("r-1", "g-1");
   });
 
   it("shows inline error when a routine action fails", async () => {
