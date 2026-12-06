@@ -21,6 +21,7 @@ const LAYOUT_METRICS: LayoutMetrics = {
 
 interface PositionedNode {
   readonly node: ResolvedDriverNode;
+  readonly parent?: ResolvedDriverNode | undefined;
   readonly depth: number;
   readonly x: number;
   readonly y: number;
@@ -168,6 +169,7 @@ function addChildGeometry(geom: ParentGeometry, cursor: LayoutCursor): void {
 
 function placeNode(
   node: ResolvedDriverNode,
+  parent: ResolvedDriverNode | undefined,
   depth: number,
   top: number,
   cursor: LayoutCursor,
@@ -177,7 +179,15 @@ function placeNode(
   const span = spans.get(node.id) ?? metrics.cardHeight;
   if (node.children.length === 0) {
     const y = top + (span - metrics.cardHeight) / 2;
-    nodes.push({ node, depth, x, y, width: metrics.cardWidth, height: metrics.cardHeight });
+    nodes.push({
+      node,
+      ...(parent === undefined ? {} : { parent }),
+      depth,
+      x,
+      y,
+      width: metrics.cardWidth,
+      height: metrics.cardHeight,
+    });
     return y + metrics.cardHeight / 2;
   }
   let totalChildrenSpan = 0;
@@ -191,7 +201,7 @@ function placeNode(
   const childCenters: { readonly child: ResolvedDriverNode; readonly centerY: number }[] = [];
   node.children.forEach((child, index) => {
     const childSpan = spans.get(child.id) ?? metrics.cardHeight;
-    childCenters.push({ child, centerY: placeNode(child, depth + 1, cursorY, cursor) });
+    childCenters.push({ child, centerY: placeNode(child, node, depth + 1, cursorY, cursor) });
     cursorY += childSpan;
     if (index < node.children.length - 1) {
       cursorY += gapAfter(child, node.children[index + 1], metrics);
@@ -202,6 +212,7 @@ function placeNode(
   const centerY = (firstCenter + lastCenter) / 2;
   nodes.push({
     node,
+    ...(parent === undefined ? {} : { parent }),
     depth,
     x,
     y: centerY - metrics.cardHeight / 2,
@@ -226,7 +237,7 @@ export function layoutDriverTree(
     edges: [],
     junctions: [],
   };
-  placeNode(root, 0, metrics.padding, cursor);
+  placeNode(root, undefined, 0, metrics.padding, cursor);
   let maxX = metrics.padding * 2 + metrics.cardWidth;
   let maxY = metrics.padding * 2 + metrics.cardHeight;
   for (const item of cursor.nodes) {

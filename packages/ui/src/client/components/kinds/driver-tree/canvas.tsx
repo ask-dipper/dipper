@@ -447,7 +447,7 @@ function NodeTile({
     <div className="absolute" style={{ left: item.x, top: item.y }}>
       <NodeCard
         node={node}
-        root={world.root}
+        parent={item.parent}
         surface={world.surface}
         width={item.width}
         height={item.height}

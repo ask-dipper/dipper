@@ -1,6 +1,14 @@
 // Human-readable number, delta, share, and period formatting for driver tree nodes and edges.
-import type { Column, NumberFormat, ResolvedDriverNode } from "@dipper/core/browser";
+import {
+  styleOf,
+  type Column,
+  type NumberFormat,
+  type ResolvedDriverNode,
+} from "@dipper/core/browser";
 import { formatNumber, formatSingle } from "../../../data/format.ts";
+
+const NODE_AUTO_COMPACT_FROM = 10_000;
+const EDGE_AUTO_COMPACT_FROM = 1_000;
 
 export function nodeTitle(node: ResolvedDriverNode): string {
   return node.node.label ?? node.column?.shortTitle ?? node.column?.title ?? node.id;
@@ -13,8 +21,56 @@ function formatWithFormat(value: number, column?: Column, set?: NumberFormat): s
   return formatNumber(value, "number", set);
 }
 
+function compactOverride(set: NumberFormat | undefined, compact: boolean): NumberFormat {
+  return set?.style === undefined ? { compact } : { style: set.style, compact };
+}
+
+function isAutoCompacted(
+  value: number,
+  column?: Column,
+  set?: NumberFormat,
+  threshold = NODE_AUTO_COMPACT_FROM,
+): boolean {
+  if (set?.compact !== undefined) {
+    return false;
+  }
+  const style = set?.style ?? styleOf(column?.format);
+  return style !== "percent" && Math.abs(value) >= threshold;
+}
+
+function autoCompactSet(
+  value: number,
+  column: Column | undefined,
+  set: NumberFormat | undefined,
+  threshold: number,
+): NumberFormat | undefined {
+  if (set?.compact === false) {
+    return set;
+  }
+  if (set?.compact === true) {
+    return Math.abs(value) < EDGE_AUTO_COMPACT_FROM && set.decimals === undefined
+      ? compactOverride(set, false)
+      : set;
+  }
+  if (isAutoCompacted(value, column, set, threshold)) {
+    return compactOverride(set, true);
+  }
+  return set;
+}
+
 export function formatNodeValue(node: ResolvedDriverNode): string {
-  return node.current === null ? "–" : formatWithFormat(node.current, node.column, node.format);
+  if (node.current === null) {
+    return "–";
+  }
+  const set = autoCompactSet(node.current, node.column, node.format, NODE_AUTO_COMPACT_FROM);
+  return formatWithFormat(node.current, node.column, set);
+}
+
+export function formatNodeExactValue(node: ResolvedDriverNode): string | undefined {
+  if (node.current === null || !isAutoCompacted(node.current, node.column, node.format)) {
+    return undefined;
+  }
+  return formatWithFormat(node.current, node.column, node.format);
 }
 
 export function formatPriorValue(node: ResolvedDriverNode): string {
@@ -23,21 +79,33 @@ export function formatPriorValue(node: ResolvedDriverNode): string {
 
 export function formatSignedDelta(value: number, column?: Column, set?: NumberFormat): string {
   const abs = formatWithFormat(Math.abs(value), column, set);
-  if (value > 0) {
-    return `+${abs}`;
+  if (Math.abs(value) <= 1e-12) {
+    return abs;
   }
-  if (value < 0) {
-    return `-${abs}`;
-  }
-  return abs;
+  return value > 0 ? `+${abs}` : `-${abs}`;
 }
 
-function compactSet(set?: NumberFormat): NumberFormat {
-  return set?.compact === undefined ? { ...set, compact: true } : set;
+export function formatRootDelta(node: ResolvedDriverNode): string | undefined {
+  if (node.delta === null) {
+    return undefined;
+  }
+  const set = autoCompactSet(node.delta, node.column, node.format, NODE_AUTO_COMPACT_FROM);
+  return formatSignedDelta(node.delta, node.column, set);
+}
+
+export function formatRootExactDelta(node: ResolvedDriverNode): string | undefined {
+  if (node.delta === null || !isAutoCompacted(node.delta, node.column, node.format)) {
+    return undefined;
+  }
+  return formatSignedDelta(node.delta, node.column, node.format);
 }
 
 function formatEdgeDelta(value: number, column?: Column, set?: NumberFormat): string {
-  return formatSignedDelta(value, column, compactSet(set));
+  return formatSignedDelta(
+    value,
+    column,
+    autoCompactSet(value, column, set, EDGE_AUTO_COMPACT_FROM),
+  );
 }
 
 export function formatPctBadge(pct: number | null): string {
@@ -47,14 +115,6 @@ export function formatPctBadge(pct: number | null): string {
   const absPct = Math.abs(pct) * 100;
   const formatted = absPct >= 100 ? Math.round(absPct).toString() : absPct.toFixed(1);
   return `${formatted}%`;
-}
-
-function formatSignedPp(pp: number): string {
-  const points = pp * 100;
-  const abs =
-    Math.abs(points) >= 10 ? Math.round(Math.abs(points)).toString() : Math.abs(points).toFixed(1);
-  const sign = points > 0 ? "+" : points < 0 ? "-" : "";
-  return `${sign}${abs}pp`;
 }
 
 function formatSharePct(share: number): string {
@@ -84,15 +144,10 @@ function varianceEdgePill(
       ? { label: "~", sentiment: "neutral", emphasized: false }
       : undefined;
   }
-  const source = attr.mode === "directional" ? child : parent;
-  const parts = [formatEdgeDelta(attr.delta, source.column, source.format)];
-  if (attr.pp !== null && attr.mode !== "directional") {
-    parts.push(formatSignedPp(attr.pp));
-  }
   const significant =
     child.isPrimaryDriver || (attr.impactShare !== null && attr.impactShare >= 0.2);
   return {
-    label: parts.join(" · "),
+    label: formatEdgeDelta(attr.delta, parent.column, parent.format),
     sentiment: attr.sentiment,
     emphasized: significant && attr.sentiment !== "neutral",
   };

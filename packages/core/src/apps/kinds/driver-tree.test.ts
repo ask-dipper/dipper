@@ -488,4 +488,155 @@ describe("resolveDriverTree variance math and reconciliation", () => {
       errorCode: "restricted",
     });
   });
+
+  it("estimates parent-unit LMDI contributions for 2-factor directional approx products", () => {
+    const root: DriverNode = {
+      id: "rev_ex_ship",
+      dataset: "rev_ex_ship",
+      field: "m.rev_ex_ship",
+      relation: "directional",
+      children: [
+        { id: "units_per_order", dataset: "units", field: "m.units_per_order" },
+        { id: "price_per_unit", dataset: "price", field: "m.price_per_unit" },
+      ],
+    };
+    const resolved = resolveDriverTree(
+      root,
+      new Map([
+        ["rev_ex_ship", readyState("m.rev_ex_ship", 229.06, 253.78, "currency")],
+        ["units", readyState("m.units_per_order", 1.5, 1.505, "number")],
+        ["price", readyState("m.price_per_unit", 154, 170.5, "currency")],
+      ]),
+      new Set(["rev_ex_ship"]),
+    );
+    const [units, price] = resolved.children;
+    expect(units?.attribution).toMatchObject({
+      mode: "directional",
+      operator: "~",
+      isEstimated: true,
+      sentiment: "bad",
+    });
+    expect(price?.attribution).toMatchObject({
+      mode: "directional",
+      operator: "~",
+      isEstimated: true,
+      sentiment: "bad",
+    });
+    expect(units?.attribution?.delta).toBeCloseTo(-0.802, 2);
+    expect(price?.attribution?.delta).toBeCloseTo(-24.549, 2);
+    expect(price?.isPrimaryDriver).toBe(true);
+  });
+
+  it("estimates LMDI contributions for 3-factor directional approx products", () => {
+    const root: DriverNode = {
+      id: "net_rev",
+      dataset: "net_rev",
+      field: "m.net_rev",
+      relation: "directional",
+      children: [
+        { id: "sessions", dataset: "sessions", field: "m.sessions" },
+        { id: "cvr", dataset: "cvr", field: "m.cvr" },
+        { id: "aov", dataset: "aov", field: "m.aov" },
+      ],
+    };
+    // Prior: 1000 * 0.02 * 50 = 1000; Current: 1200 * 0.025 * 55 = 1650 (actual parent 1600 -> approx)
+    const resolved = resolveDriverTree(
+      root,
+      new Map([
+        ["net_rev", readyState("m.net_rev", 1600, 1000, "currency")],
+        ["sessions", readyState("m.sessions", 1200, 1000, "number")],
+        ["cvr", readyState("m.cvr", 0.025, 0.02, "percent")],
+        ["aov", readyState("m.aov", 55, 50, "currency")],
+      ]),
+      new Set(["net_rev"]),
+    );
+    const deltas = resolved.children.map((c) => c.attribution?.delta ?? 0);
+    expect(resolved.children.every((c) => c.attribution?.isEstimated === true)).toBe(true);
+    expect(deltas[0]).toBeGreaterThan(200);
+    expect(deltas[1]).toBeGreaterThan(250);
+    expect(deltas[2]).toBeGreaterThan(100);
+  });
+
+  it("estimates LMDI contributions for directional approx quotients with inverse denominator", () => {
+    const root: DriverNode = {
+      id: "aov",
+      dataset: "aov",
+      field: "m.aov",
+      relation: "directional",
+      children: [
+        { id: "gross", dataset: "gross", field: "m.gross" },
+        { id: "orders", dataset: "orders", field: "m.orders" },
+      ],
+    };
+    // Prior: 5000 / 100 = 50; Current: 6600 / 110 = 60 (actual parent 58 -> approx quotient)
+    const resolved = resolveDriverTree(
+      root,
+      new Map([
+        ["aov", readyState("m.aov", 58, 50, "currency")],
+        ["gross", readyState("m.gross", 6600, 5000, "currency")],
+        ["orders", readyState("m.orders", 110, 100, "number")],
+      ]),
+      new Set(["aov"]),
+    );
+    const [gross, orders] = resolved.children;
+    expect(gross?.attribution).toMatchObject({ isEstimated: true, sentiment: "good" });
+    expect(orders?.attribution).toMatchObject({ isEstimated: true, sentiment: "bad" });
+    expect(gross?.attribution?.delta).toBeGreaterThan(0);
+    expect(orders?.attribution?.delta).toBeLessThan(0);
+  });
+
+  it("does not misclassify same-field ratio splits near 1 as directional products", () => {
+    const root: DriverNode = {
+      id: "units",
+      dataset: "units",
+      field: "m.units_per_order",
+      relation: "directional",
+      children: [
+        { id: "web", dataset: "web", field: "m.units_per_order" },
+        { id: "pos", dataset: "pos", field: "m.units_per_order" },
+      ],
+    };
+    // 1.52 * 1.05 = 1.596 which is close to 1.50, but all nodes share m.units_per_order
+    const resolved = resolveDriverTree(
+      root,
+      new Map([
+        ["units", readyState("m.units_per_order", 1.5, 1.48, "number")],
+        ["web", readyState("m.units_per_order", 1.52, 1.45, "number")],
+        ["pos", readyState("m.units_per_order", 1.05, 1.1, "number")],
+      ]),
+      new Set(["units"]),
+    );
+    expect(resolved.children[0]?.attribution?.isEstimated).toBeUndefined();
+    expect(resolved.children[0]?.attribution?.delta).toBeCloseTo(0.07, 6);
+    expect(resolved.children[1]?.attribution?.isEstimated).toBeUndefined();
+    expect(resolved.children[1]?.attribution?.delta).toBeCloseTo(-0.05, 6);
+  });
+
+  it("estimates proportional parent-unit contributions for different-unit directional drivers", () => {
+    const root: DriverNode = {
+      id: "rev",
+      dataset: "rev",
+      field: "m.rev",
+      relation: "directional",
+      direction: "up_is_good",
+      children: [
+        { id: "return_rate", dataset: "ret", field: "m.return_rate", direction: "down_is_good" },
+      ],
+    };
+    const resolved = resolveDriverTree(
+      root,
+      new Map([
+        ["rev", readyState("m.rev", 1100, 1000, "currency")],
+        ["ret", readyState("m.return_rate", 0.12, 0.1, "percent")],
+      ]),
+      new Set(["rev"]),
+    );
+    const [ret] = resolved.children;
+    expect(ret?.attribution).toMatchObject({
+      mode: "directional",
+      isEstimated: true,
+      sentiment: "bad",
+    });
+    expect(ret?.attribution?.delta).toBeLessThan(0);
+  });
 });
