@@ -28,6 +28,7 @@ import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import { proxyWebReader } from "./web/proxy-reader.ts";
 import type { WebReader } from "./web/reader.ts";
+import { pipelineDropJobs } from "./sources/library.ts";
 
 /** An AI model as pi-ai names it, `provider/model` (concept/models-and-usage.md). */
 const ModelName = Type.String({
@@ -267,8 +268,14 @@ export function pagesUrlOf(config: Config): string | undefined {
 }
 
 /** What the load, run, and check commands reach Dagster through, where the stack has one. */
-function dagsterOf(url: string | undefined): Partial<DagsterPorts> {
-  return url === undefined ? {} : dagsterPorts(url);
+function dagsterOf({ dagsterUrl, sources }: Config): Partial<DagsterPorts> {
+  if (dagsterUrl === undefined) {
+    return {};
+  }
+  return dagsterPorts(
+    dagsterUrl,
+    sources === undefined ? undefined : async () => pipelineDropJobs(sources),
+  );
 }
 
 function draftsOf(dir: string | undefined, report: Report | undefined) {
@@ -329,7 +336,7 @@ export async function contextFor(
     ...draftsOf(config.dataDir, options.report),
     ...servicesOf(config, options),
     ...issuesOf(config),
-    ...dagsterOf(config.dagsterUrl),
+    ...dagsterOf(config),
     sources: config.sources,
     warehouse: config.warehouse,
     toolkitNotes: config.pipelinesChangelog,

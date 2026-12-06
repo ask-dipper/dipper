@@ -168,9 +168,9 @@ async function locations(url: string, signal: AbortSignal | undefined): Promise<
   return [...new Set(repositoriesOrError.nodes.map(({ location }) => location.name))];
 }
 
-/** The startable jobs that are loads: all but Pipelines' non-load jobs. */
-async function loadsOf(url: string, signal: AbortSignal | undefined): Promise<Startable[]> {
-  return (await listed(url, signal)).filter(({ load }) => !NON_LOAD_JOB_NAMES.has(load.name));
+/** Whether only a dedicated command may start this job. */
+function nonLoad(job: string, dropJobs: ReadonlySet<string> | undefined): boolean {
+  return NON_LOAD_JOB_NAMES.has(job) || dropJobs?.has(job) === true;
 }
 
 /** A run's tags as Dagster takes them. */
@@ -281,8 +281,13 @@ async function findJob(
 }
 
 /** The load by its name, as Dagster has it now. */
-async function startable(url: string, load: string, signal: AbortSignal | undefined) {
-  const job = NON_LOAD_JOB_NAMES.has(load) ? undefined : await findJob(url, load, signal);
+async function startable(
+  url: string,
+  load: string,
+  dropJobs: ReadonlySet<string> | undefined,
+  signal: AbortSignal | undefined,
+) {
+  const job = nonLoad(load, dropJobs) ? undefined : await findJob(url, load, signal);
   if (job === undefined) {
     throw noLoad(load);
   }
@@ -293,9 +298,10 @@ async function startable(url: string, load: string, signal: AbortSignal | undefi
 async function switchSchedule(
   url: string,
   { load, schedule, on }: ScheduleSwitch,
+  dropJobs: ReadonlySet<string> | undefined,
   signal: AbortSignal | undefined,
 ): Promise<Load> {
-  const job = await startable(url, load, signal);
+  const job = await startable(url, load, dropJobs, signal);
   const id = scheduleIdOf(job, schedule);
   if (job.load.schedules.some((current) => current.name === schedule && current.on === on)) {
     return job.load;
@@ -317,7 +323,7 @@ async function switchSchedule(
       `Dagster didn't switch ${schedule} (${switched.__typename}).`,
     );
   }
-  return (await startable(url, load, signal)).load;
+  return (await startable(url, load, dropJobs, signal)).load;
 }
 
 /**
@@ -381,17 +387,26 @@ async function reloadUntil(
  * The loads of the Dagster whose webserver is at `url`, such as http://127.0.0.1:3000. Failures
  * name the load and the setting, never a setting's value.
  */
-export function dagsterLoads(url: string): LoadRunner {
+export function dagsterLoads(
+  url: string,
+  readDropJobs?: () => Promise<ReadonlySet<string>>,
+): LoadRunner {
   return {
-    list: async (signal) => (await loadsOf(url, signal)).map(({ load }) => load),
+    list: async (signal) => {
+      const dropJobs = await readDropJobs?.();
+      return (await listed(url, signal))
+        .map(({ load }) => load)
+        .filter(({ name }) => !nonLoad(name, dropJobs));
+    },
     locations: async (signal) => locations(url, signal),
     start: async ({ load, settings, tags, schedule }: LoadStart, signal) => {
-      const job = await startable(url, load, signal);
+      const job = await startable(url, load, await readDropJobs?.(), signal);
       return schedule === undefined
         ? launch(url, job, { settings, tags }, signal)
         : launchAs(url, job, { schedule, tags }, signal);
     },
-    switchSchedule: async (change, signal) => switchSchedule(url, change, signal),
+    switchSchedule: async (change, signal) =>
+      switchSchedule(url, change, await readDropJobs?.(), signal),
     reload: async (until, signal) => reloadUntil(url, until, signal),
   };
 }
@@ -521,11 +536,14 @@ export function dagsterRuns(url: string): Runs {
 }
 
 /** The history loads of the loads of the Dagster at `url`: its backfills of their days. */
-export function dagsterHistory(url: string): LoadHistories {
+export function dagsterHistory(
+  url: string,
+  readDropJobs?: () => Promise<ReadonlySet<string>>,
+): LoadHistories {
   return historiesThrough(
     url,
     async (question, schema) => ask(url, question, schema),
-    async (load, signal) => startable(url, load, signal),
+    async (load, signal) => startable(url, load, await readDropJobs?.(), signal),
   );
 }
 
@@ -555,10 +573,13 @@ export interface DagsterPorts {
 }
 
 /** Every Dagster port for a stack whose Dagster webserver is at `url`. */
-export function dagsterPorts(url: string): DagsterPorts {
+export function dagsterPorts(
+  url: string,
+  readDropJobs?: () => Promise<ReadonlySet<string>>,
+): DagsterPorts {
   return {
-    loads: dagsterLoads(url),
-    histories: dagsterHistory(url),
+    loads: dagsterLoads(url, readDropJobs),
+    histories: dagsterHistory(url, readDropJobs),
     runs: dagsterRuns(url),
     dagster: dagsterReads(url),
     dbtChecks: dagsterChecks(url),
