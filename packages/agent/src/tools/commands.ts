@@ -54,6 +54,8 @@ interface Call {
   readonly name: string;
   readonly input: unknown;
   readonly as: Context;
+  /** Whether the person allowed it on a card, so their last word is that answer. */
+  readonly answered?: boolean;
 }
 
 /**
@@ -62,7 +64,7 @@ interface Call {
  */
 export async function ranCommand(
   runtime: Runtime,
-  { name, input, as }: Call,
+  { name, input, as, answered }: Call,
 ): Promise<{ readonly envelope: Envelope; readonly result: ToolExecutionResult }> {
   if (name === SCREENSHOT && !runtime.seesImages) {
     const envelope = failure("not_set_up", NO_IMAGES);
@@ -70,7 +72,7 @@ export async function ranCommand(
   }
   const envelope = await runCommand(name, input, as);
   // Before the AI model reads the result, so a run it started is followed from the start.
-  await keepStarted(runtime.harness(), { name, input, as, envelope });
+  await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
   runtime.onCommand?.({ command: name, input, envelope });
   return { envelope, result: toolResult(envelope, await checkAfter(name, envelope, as, input)) };
 }

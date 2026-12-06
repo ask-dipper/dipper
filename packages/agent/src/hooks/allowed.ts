@@ -42,7 +42,8 @@ async function ran(
   }
   const owner = await ownerContext(runtime, runtime.harness(), conversationId, BACKGROUND_CONTEXT);
   const as = { ...owner, origin: { conversation: String(conversationId) } };
-  const { envelope, result } = await ranCommand(runtime, { name: call.command, input, as });
+  const allowed = { name: call.command, input, as, answered: true };
+  const { envelope, result } = await ranCommand(runtime, allowed);
   const text = textBlocks(result.output ?? []).join("\n");
   const testRun =
     options?.testRun === true && call.command === "routine.create" && envelope.ok

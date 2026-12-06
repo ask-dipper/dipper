@@ -15,21 +15,10 @@ import type { EntryRecord } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { skillBlock } from "../conversations/skill-run.ts";
+import { ROUTINE_ENTRY, RoutineEntryData } from "./routine-entry-data.ts";
 
-/** The kind of entry Dipper writes into a conversation when a routine runs. */
-export const ROUTINE_ENTRY = "dipper.routine";
 /** Display-only outcome entry written after a quiet recurring run settles. */
 export const ROUTINE_OUTCOME_ENTRY = "dipper.routine.outcome";
-
-const RoutineEntryData = Type.Object({
-  routineId: Type.String(),
-  routineName: Type.String(),
-  kind: Type.Optional(Type.Union([Type.Literal("recurring"), Type.Literal("one_off")])),
-  requestId: Type.Optional(Type.String()),
-  at: Type.String(),
-  line: Type.String(),
-  ran: Type.Boolean(),
-});
 
 const RoutineOutcomeData = Type.Object({
   requestId: Type.String(),

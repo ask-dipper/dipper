@@ -264,7 +264,7 @@ export async function watchedChat(
   responses: FauxResponseStep[],
   options: Pick<
     TestAgentOptions,
-    "issues" | "judge" | "loads" | "onCommand" | "routines" | "sandbox"
+    "follow" | "issues" | "judge" | "loads" | "onCommand" | "routines" | "sandbox"
   > = {},
 ): Promise<WatchedChat> {
   const repoDir = await testRepo();

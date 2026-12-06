@@ -39,11 +39,11 @@ import type { Runtime } from "../runtime.ts";
 import { overCeiling, type Spending } from "../usage/spending.ts";
 import {
   quietRoutineLine,
-  ROUTINE_ENTRY,
   ROUTINE_OUTCOME_ENTRY,
   routineLine,
   routineTurnPrompt,
 } from "./routine-entry.ts";
+import { ROUTINE_ENTRY } from "./routine-entry-data.ts";
 import { parseRoutineReply } from "./routine-summary.ts";
 
 const bgContext = BACKGROUND_CONTEXT;
@@ -479,6 +479,9 @@ async function submitRoutineInput(
             at: options.at.toISOString(),
             line: routineLine(routine, as.timezone, options.at),
             ran: true,
+            ...(routine.kind === "one_off" && routine.prompt !== null
+              ? { prompt: routine.prompt }
+              : {}),
           },
         },
       },
