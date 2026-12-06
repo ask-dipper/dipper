@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cubesIn, type ModelCube } from "./model.ts";
-import { buildModelReach, readModelReach, shortName, splitsOnly } from "./view-reach.ts";
+import { shortName, splitsOnly } from "../cube/view-reach.ts";
+import { buildModelReach, readModelReach } from "./view-reach.ts";
 
 const CALENDAR = `cubes:
   - name: calendar

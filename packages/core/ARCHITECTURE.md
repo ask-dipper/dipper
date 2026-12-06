@@ -205,15 +205,10 @@ What this says:
   is real coupling in the product: a metric is shown in apps, and a source is turned off only once
   no dbt model reads it.
 
-## Where the knot is tied
+## Shared contracts and workflows
 
-The leaks worth untying first, each with the file that makes it. Untying one is a refactor: move
-the file up, or move a small shared piece down.
-
-| Leak                                     | Where                                                          | What would untie it                                                       |
-| ---------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Cube definitions read the model | `cube/definitions.ts` | Move the view reach types and pure rules below both readers      |
-
+Cube metadata readers use the view reach contract in `cube/view-reach.ts`.
+The model layer builds the join graph and implements that contract from published files.
 Cube metadata and model edits share the Lucide name check in `@dipper/contracts`.
 Draft check responses read the small `loads/run.ts` schema directly, and the load runner uses
 the same schema in its results. The `query/` workflow reads coverage before running

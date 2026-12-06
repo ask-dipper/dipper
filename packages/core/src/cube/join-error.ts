@@ -2,12 +2,8 @@
 // alternatives, and validates query/dataset dimension compatibility against model reachability.
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
-import {
-  EMPTY_REACH,
-  readModelReach,
-  type ModelReach,
-  type ViewReach,
-} from "../model/view-reach.ts";
+import { EMPTY_REACH, readModelReach, type ModelReach } from "../model/view-reach.ts";
+import type { ViewReach } from "./view-reach.ts";
 import { memberOf } from "./personal.ts";
 import type { CubeQuery } from "./schema.ts";
 

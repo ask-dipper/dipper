@@ -1,5 +1,5 @@
 import Type, { type Static } from "typebox";
-import { splitsOnly, type ModelReach, type ViewReach } from "../model/view-reach.ts";
+import { splitsOnly, type ViewReach } from "./view-reach.ts";
 import { STANDARD_GRANULARITIES } from "./schema.ts";
 import type { Meta } from "./client.ts";
 import { titleOf, wordingOf, type MetaMember } from "./wording.ts";
@@ -58,7 +58,7 @@ interface DefinitionsOptions {
   /** Include measures marked meta.unlisted: true. False by default. */
   readonly includeUnlisted?: boolean;
   /** View reachability, used to annotate one-fact dimensions on multi-fact views. */
-  readonly reach?: ModelReach;
+  readonly reach?: { readonly views: ReadonlyMap<string, ViewReach> };
 }
 
 function dimensionDefinition(

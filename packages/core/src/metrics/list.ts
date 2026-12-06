@@ -4,7 +4,8 @@ import { datasetMembers } from "../apps/reads.ts";
 import type { App } from "@dipper/contracts";
 import type { Meta } from "../cube/client.ts";
 import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
-import { shortName, type ModelReach, type ViewReach } from "../model/view-reach.ts";
+import { shortName, type ViewReach } from "../cube/view-reach.ts";
+import type { ModelReach } from "../model/view-reach.ts";
 import { phraseOf } from "./match-names.ts";
 import { DEFAULT_METRIC_ICON, type Metric } from "./result.ts";
 
