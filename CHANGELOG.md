@@ -11,6 +11,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 - People without the `pii` scope can no longer give a `dateRange` or `compareDateRange` on a
   time dimension flagged as personal data; the query is refused, as a filter on it is. Grouping by
   it still shows `[hidden]` (#7). Upgrade step: none.
+- `dbt.remove`, `dbt.seed.remove`, and `dbt.cleanup` are refused, naming the snapshot, while a
+  dbt snapshot watches the model or seed, and `dbt.cleanup.list` leaves such a model out (#12).
+  Upgrade step: none.
 
 ## 0.0.1
 
