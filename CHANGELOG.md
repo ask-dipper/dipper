@@ -11,6 +11,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 - Background draft checks on app pages no longer count as command usage (#104).
   Upgrade step: none.
 
+- A sketch leaves placeholder status unknown when its gap check fails and retries after a write
+  (#105). Upgrade step: none.
+
 - App and hub select inputs can opt in to multiple values with `multiple: true` (#36).
   Upgrade step: none.
 

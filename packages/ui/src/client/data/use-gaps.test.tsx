@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import type { App } from "@dipper/core/browser";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AppApi } from "../api.ts";
+import { reportWrote } from "./change-signal.ts";
 import { useGaps } from "./use-gaps.ts";
 
 const at = { x: 0, y: 0, w: 4, h: 8 };
@@ -44,16 +45,27 @@ describe("a sketch's gaps", () => {
     expect(listGaps).not.toHaveBeenCalled();
   });
 
-  it("show none when the check fails, so a sketch still opens", async () => {
+  it("leave the status unknown after an error and retry on the next write", async () => {
     const app: App = {
       id: "a",
       title: "A",
       layout: [{ id: "k", type: "kpi", at, placeholder: { wants: ["x.y"] } }],
     };
-    const listGaps = vi.fn(async () => Promise.reject(new Error("Cube is down")));
+    const check = Promise.withResolvers<Record<string, string[]>>();
+    const listGaps = vi
+      .fn<NonNullable<AppApi["listGaps"]>>()
+      .mockReturnValueOnce(check.promise)
+      .mockResolvedValue({ k: ["x.y"] });
     const { result } = renderHook(() => useGaps(app, apiWith(listGaps)));
-    await waitFor(() => {
-      expect(result.current).toEqual({});
+    await act(async () => {
+      check.reject(new Error("Cube is down"));
+      await check.promise.catch(() => undefined);
     });
+    expect(result.current).toBeUndefined();
+    act(reportWrote);
+    await waitFor(() => {
+      expect(result.current).toEqual({ k: ["x.y"] });
+    });
+    expect(listGaps).toHaveBeenCalledTimes(2);
   });
 });
