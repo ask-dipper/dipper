@@ -88,7 +88,9 @@ describe("publish beside other changes to the draft", () => {
       const edited = Promise.all([edit("other"), edit("sales")]).then((saved) => {
         results = saved;
       });
-      await vi.waitFor(() =>{  expect(results?.map(({ ok }) => ok)).toEqual([true, true]); });
+      await vi.waitFor(() => {
+        expect(results?.map(({ ok }) => ok)).toEqual([true, true]);
+      });
       await edited;
     } finally {
       check.resume();
