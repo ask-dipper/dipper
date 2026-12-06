@@ -340,7 +340,7 @@ flowchart TB
   subgraph holds["What holds"]
     direction LR
     h1["One door<br/>every surface runs runCommand"]
-    h2["Clean package edges<br/>only ui imports the others"]
+    h2["Acyclic package imports<br/>charts and contracts have no Dipper dependencies"]
     h3["A real seam<br/>loads/ ports, dagster/ adapters, a fake"]
   end
 
@@ -362,11 +362,8 @@ flowchart TB
   The paths in the diagram show where cross-feature coordination now lives. Dependency-cruiser
   catches file-level cycles.
 - **The weight is lopsided.** Core and the web client were about 70,000 and 65,000 lines in the
-  original audit. Chart primitives account for about 6,900 lines in their own package, and portable app contracts
-  account for about 4,000. The CLI
-  and the MCP server are under 1,000 each. In core, `apps/` alone is about 10,000 lines. In the
-  web client, the Data and Data health pages are 12,000 lines between them, and the chat panel is
-  about as large as the whole agent behind it.
+  original audit. The shared packages now hold about 6,900 lines of chart primitives and 5,000
+  lines of app and dataset contracts. The CLI and the MCP server are under 1,000 each.
 - **The web server does a lot in one process.** It serves the browser's commands, the chat agent,
   the `/mcp` endpoint, sign-in, and every timer. That fits one stack per client, and it is the
   piece whose failure takes the most down with it.
@@ -376,6 +373,8 @@ flowchart TB
   the code, which is why the maps took minutes, not days.
 
 ## Where to start reading
+
+### Trace a command from its entry point
 
 In this order, each step is short and builds on the one before:
 
@@ -390,6 +389,18 @@ In this order, each step is short and builds on the one before:
    maps the agent.
 6. `packages/core/src/commands/draft.ts` and `drafts/`: the draft and publish path.
 7. `fixtures/client`: what a client repo holds, as a complete made-up example.
+
+### Start from a shared boundary
+
+- `packages/contracts/src/index.ts` leads to the app file, edit, and dataset contracts. Follow
+  them into `packages/core/src/apps/` for permissions, persistence, and execution.
+- `packages/charts/src/index.ts` leads to the chart primitives. The web client's page components
+  choose the dataset, translate its fields, and pass rows into those primitives.
+- `packages/core/src/loads/run-reader.ts` defines what commands need to know about a run.
+  `packages/core/src/dagster/client.ts` connects it to GraphQL through the Dagster adapter.
+- `packages/agent/src/browser.ts` defines the chat history and event shapes. The readers in
+  `packages/agent/src/chat/` project stored entries and live events into those shapes, and
+  `packages/ui/src/client/chat/state.ts` reconciles them for the transcript.
 
 ## Keeping this current
 
