@@ -11,6 +11,7 @@ import { useSketchAsks } from "../sketch-asks.ts";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Frame } from "../frame.tsx";
 import { STATUS_CHIP, StatusChip } from "../status-chip.tsx";
+import { useEdit } from "../../data/app-edit.ts";
 import { StickyNotes } from "../sticky-notes.tsx";
 import type { Drawing } from "./drawing.ts";
 import { PlaceholderChart } from "./placeholder-shapes.tsx";
@@ -90,6 +91,7 @@ function missingOf(component: PlaceholderComponent, gaps: ReturnType<typeof useP
 function PlaceholderView({ component }: { component: PlaceholderComponent }): ReactNode {
   useReportDrawn(component.id, true);
   const { app, gaps } = usePage();
+  const edit = useEdit();
   const missing = missingOf(component, gaps);
   const notes = (app.callouts ?? []).filter(({ on }) => on === component.id);
   return (
@@ -102,7 +104,13 @@ function PlaceholderView({ component }: { component: PlaceholderComponent }): Re
       <div data-placeholder className="h-full min-h-0" aria-label="Placeholder with no data">
         <PlaceholderChart component={component} />
       </div>
-      <StickyNotes notes={notes} pinned />
+      <StickyNotes
+        notes={notes}
+        pinned
+        edit={app.sketch === true ? edit : undefined}
+        on={component.id}
+        pinTitle={component.title ?? component.id}
+      />
     </Frame>
   );
 }
