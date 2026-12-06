@@ -10,12 +10,22 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
  */
 const PHONE = /\+\d(?:[ ().-]{0,2}\d){7,14}|(?:\(\d{3}\) ?|\b\d{3}[ .-])\d{3}[ .-]\d{4}\b/g;
 
+const EMAIL_MASK = "[email]";
+const PHONE_MASK = "[phone]";
+
+/** Whether contacts may be shown to an AI model acting for these groups. */
+export const seesContacts = (groups: readonly string[]): boolean => groups.includes("pii");
+
+/** Whether the text contains a placeholder emitted by contact masking. */
+export const hasContactMask = (text: string): boolean =>
+  text.includes(EMAIL_MASK) || text.includes(PHONE_MASK);
+
 /** Returns the value with every email address and phone number in its strings masked. */
 export function maskContacts(value: string): string;
 export function maskContacts(value: unknown): unknown;
 export function maskContacts(value: unknown): unknown {
   if (typeof value === "string") {
-    return value.replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+    return value.replace(EMAIL, EMAIL_MASK).replace(PHONE, PHONE_MASK);
   }
   if (Array.isArray(value)) {
     return value.map(maskContacts);

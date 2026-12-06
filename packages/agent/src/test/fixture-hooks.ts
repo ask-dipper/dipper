@@ -83,7 +83,10 @@ export function sharedRepoAndCube(setup?: (repoDir: string) => Promise<void>): S
 }
 
 /** The system entries the AI model is sent for one message, as text. */
-export async function systemText(shared: SharedRepoAndCube): Promise<string> {
+export async function systemText(
+  shared: SharedRepoAndCube,
+  email = "sam@acme.com",
+): Promise<string> {
   const seen: Message[][] = [];
   const { agent } = await testAgent({
     repoDir: shared.repoDir,
@@ -95,9 +98,9 @@ export async function systemText(shared: SharedRepoAndCube): Promise<string> {
       },
     ],
   });
-  const { id } = await agent.create("sam@acme.com");
-  await agent.send("sam@acme.com", id, { text: "Hi" });
-  await agent.idle("sam@acme.com", id);
+  const { id } = await agent.create(email);
+  await agent.send(email, id, { text: "Hi" });
+  await agent.idle(email, id);
   await agent.close();
   const system = (seen.at(-1) ?? []).filter((message) => message.role === "system");
   return JSON.stringify(system);

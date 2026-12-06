@@ -4,7 +4,7 @@
 import {
   escapeClosingTag,
   listCommands,
-  readBrandContext,
+  readBrandContextForModel,
   skillsFor,
   type Context,
 } from "@dipper/core";
@@ -26,8 +26,8 @@ const BRAND_WORDS = 1000;
  * The brand's context.md, cut at BRAND_WORDS, or undefined when the repo has none. A closing tag
  * inside the file can't end its section early.
  */
-async function brandContext(repoDir: string): Promise<string | undefined> {
-  const file = await readBrandContext(repoDir);
+async function brandContext({ repoDir, person }: Context): Promise<string | undefined> {
+  const file = await readBrandContextForModel(repoDir, person.groups);
   if (file === undefined) {
     return undefined;
   }
@@ -58,8 +58,7 @@ export function sections(runtime: Runtime): PromptSection[] {
     listCommands(await asOwner(input, context)).filter(
       ({ name }) => !TYPED_COMMANDS.includes(name),
     );
-  const brand: Render = async (input, context) =>
-    brandContext((await asOwner(input, context)).repoDir);
+  const brand: Render = async (input, context) => brandContext(await asOwner(input, context));
   // One line per skill the person can run; skill.get loads one's steps when it fits.
   const skills: Render = async (input, context) => {
     return skillsSection(await skillsFor(await asOwner(input, context)));

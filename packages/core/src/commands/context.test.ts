@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn, failed, logOf, supportContext } from "./client-repo.ts";
+import {
+  clientRepo,
+  clientRepoWith,
+  contextIn,
+  failed,
+  logOf,
+  supportContext,
+} from "./client-repo.ts";
 
 const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const as = (email: string, repoDir: string) => contextIn(repoDir, email, cube);
@@ -64,6 +71,27 @@ describe("context.publish", () => {
         },
       ),
     ).resolves.toEqual({ ok: true, result: { text: `${TEXT}\n`, warnings: [] } });
+  });
+
+  it("keeps contact details when a model tries to publish a masked copy", async () => {
+    const original = "Contact support@brand.example.\n";
+    const repoDir = await clientRepoWith("context.md", original, true);
+    const admin = as("maya@acme.com", repoDir);
+    const chat = { ...admin, surface: { name: "chat" as const } };
+    await expect(runCommand("context.get", {}, chat)).resolves.toEqual({
+      ok: true,
+      result: { text: "Contact [email].\n", warnings: [] },
+    });
+    const input = { text: "For help, contact [email]." };
+    await expect(runCommand("context.publish", input, chat)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    await expect(readFile(join(repoDir, "context.md"), "utf8")).resolves.toBe(original);
+    await expect(logOf(repoDir)).resolves.toHaveLength(2);
+    await expect(
+      runCommand("context.publish", { text: "Help: support@brand.example." }, admin),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it("refuses developers and support accounts before checking input", async () => {
