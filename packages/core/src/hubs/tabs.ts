@@ -4,7 +4,7 @@
 import type { Checked } from "../apps/check.ts";
 import { readApp } from "../apps/files.ts";
 import { canSee } from "../apps/permissions.ts";
-import type { App } from "@dipper/contracts";
+import type { App, Input } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { appOf, inputsOf } from "./check.ts";
 import type { Hub, HubApp, HubTab } from "./schema.ts";
@@ -28,7 +28,8 @@ function bindFilter(hub: Hub, entry: HubApp, app: App, filter: string): Bound {
   const mapped = inputsOf(entry)[filter];
   const name = mapped ?? filter;
   const input = app.inputs?.[name];
-  const type = hub.filters?.[filter]?.type;
+  const shared = hub.filters?.[filter];
+  const type = shared?.type;
   if (input === undefined) {
     return mapped === undefined
       ? {}
@@ -41,7 +42,20 @@ function bindFilter(hub: Hub, entry: HubApp, app: App, filter: string): Bound {
       problem: `The filter ${filter} is a ${String(type)}, but the app ${app.id}'s input ${name} is a ${input.type}.`,
     };
   }
+  if (selectMismatch(input, shared)) {
+    return {
+      problem: `The filter ${filter} and the app ${app.id}'s input ${name} must both take one choice or both take several.`,
+    };
+  }
   return { input: name };
+}
+
+function selectMismatch(input: Input, shared: Input | undefined): boolean {
+  return (
+    input.type === "select" &&
+    shared?.type === "select" &&
+    (input.multiple === true) !== (shared.multiple === true)
+  );
 }
 
 /** Binds each of the hub's filters to the app's inputs. */

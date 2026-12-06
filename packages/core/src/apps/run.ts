@@ -327,7 +327,7 @@ function resolved(
   return Object.fromEntries(
     Object.entries(values).map(([name, value]) => [
       name,
-      typeof value !== "object" || value === null
+      typeof value !== "object" || value === null || Array.isArray(value)
         ? value
         : inputDates(value, today, context.weekStart),
     ]),
@@ -348,7 +348,7 @@ function planComparison(
 ): Plan {
   const ref = dataset.timeDimension?.dateRange;
   const value = ref === undefined ? null : (values[ref.slice(1)] ?? null);
-  if (typeof value !== "object" || value?.compare === undefined) {
+  if (typeof value !== "object" || Array.isArray(value) || value?.compare === undefined) {
     return { note: null };
   }
   const result = resolveComparison(value, value.compare, today, context.weekStart);

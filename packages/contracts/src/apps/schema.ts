@@ -122,6 +122,11 @@ export function isDerived(dataset: Dataset): dataset is DerivedDataset {
 
 const label = Type.Optional(Type.String({ minLength: 1 }));
 
+const selectOptions = Type.Union([
+  Type.Array(Type.String(), { minItems: 1 }),
+  Type.Object({ dimension: Member }, strict),
+]);
+
 export const Input = Type.Union([
   Type.Object(
     { type: Type.Literal("date_range"), label, default: Type.Optional(DateRangeValue) },
@@ -131,11 +136,19 @@ export const Input = Type.Union([
     {
       type: Type.Literal("select"),
       label,
-      options: Type.Union([
-        Type.Array(Type.String(), { minItems: 1 }),
-        Type.Object({ dimension: Member }, strict),
-      ]),
+      options: selectOptions,
+      multiple: Type.Optional(Type.Literal(false)),
       default: Type.Optional(Type.String()),
+    },
+    strict,
+  ),
+  Type.Object(
+    {
+      type: Type.Literal("select"),
+      label,
+      options: selectOptions,
+      multiple: Type.Literal(true, { description: "Choose several values for a Cube filter." }),
+      default: Type.Optional(Type.Array(Type.String(), { minItems: 1, uniqueItems: true })),
     },
     strict,
   ),

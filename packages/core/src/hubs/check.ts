@@ -67,10 +67,16 @@ function filterProblems(name: string, filter: HubFilter, weekStart: Weekday): st
       ...dateRangeProblems(filter.default, weekStart).map((p) => `Filter ${name}: ${p}`),
     );
   }
-  if (filter.type === "select" && Array.isArray(filter.options) && filter.default !== undefined) {
-    if (filter.default !== ALL && !filter.options.includes(filter.default)) {
-      problems.push(`Filter ${name}'s default, ${filter.default}, isn't one of its options.`);
-    }
+  return [...problems, ...selectDefaultProblems(name, filter)];
+}
+
+function selectDefaultProblems(name: string, filter: HubFilter): string[] {
+  if (filter.type !== "select" || !Array.isArray(filter.options) || filter.default === undefined) {
+    return [];
   }
-  return problems;
+  const { options } = filter;
+  const defaults = typeof filter.default === "string" ? [filter.default] : filter.default;
+  return defaults
+    .filter((choice) => (filter.multiple === true || choice !== ALL) && !options.includes(choice))
+    .map((choice) => `Filter ${name}'s default, ${choice}, isn't one of its options.`);
 }

@@ -8,6 +8,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- App and hub select inputs can opt in to multiple values with `multiple: true` (#36).
+  Upgrade step: none.
+
 - History trim previews require write access because they start two Pipelines runs. Chat and
   `--wait` now follow both (#14). Upgrade step: use a signed-in session or the local CLI to
   start a preview.

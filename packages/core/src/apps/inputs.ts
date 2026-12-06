@@ -8,11 +8,11 @@ import { describeErrors } from "../schema/describe.ts";
 import type { App, Input } from "@dipper/contracts";
 
 /** Null means no value: datasets drop the filters that read it, and dates aren't limited. */
-export type InputValue = DateRangeValue | string | number | null;
+export type InputValue = DateRangeValue | string | string[] | number | null;
 
 export const InputValues = Type.Record(Type.String(), Type.Unknown(), {
   description:
-    "Values by input name. A date_range takes an object such as { operator: in_current, unit: month, compare: previous_period }. Null clears an input, and a missing one takes its default.",
+    "Values by input name. A date_range takes an object such as { operator: in_current, unit: month, compare: previous_period }. A select with multiple: true takes an array of option strings. Null clears an input, and a missing one takes its default.",
 });
 
 export function inputValues(
@@ -48,6 +48,21 @@ function parseOption(options: readonly string[] | object, value: unknown): Parse
     : { ok: true, value };
 }
 
+const Selection = Type.Array(Type.String(), { uniqueItems: true });
+
+function parseSelection(options: readonly string[] | object, value: unknown): Parsed {
+  if (!Value.Check(Selection, value)) {
+    return { ok: false, problem: "choose a list of different options, each as text." };
+  }
+  if (!Array.isArray(options)) {
+    return { ok: true, value: value.length === 0 ? null : value };
+  }
+  const missing = value.find((entry) => !options.includes(entry));
+  return missing === undefined
+    ? { ok: true, value: value.length === 0 ? null : value }
+    : { ok: false, problem: `${missing} isn't one of ${options.join(", ")}.` };
+}
+
 type Parsed =
   | { readonly ok: true; readonly value: InputValue }
   | { readonly ok: false; readonly problem: string };
@@ -75,7 +90,9 @@ function parseValue(input: Input, value: unknown, weekStart: Weekday): Parsed {
         : { ok: false, problem: problems.join(" ") };
     }
     case "select":
-      return parseOption(input.options, value);
+      return input.multiple === true
+        ? parseSelection(input.options, value)
+        : parseOption(input.options, value);
     case "number":
       return typeof value === "number" && Number.isFinite(value)
         ? { ok: true, value }

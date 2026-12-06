@@ -1,7 +1,7 @@
 // The query an alert starts from when a person clicks "Alert me" on a component
 // (concept/alerts.md#from-a-component): the component's dataset with the page's input values
 // copied in, as one number for the period. Relative dates stay relative.
-import { inputValues } from "../apps/inputs.ts";
+import { inputValues, type InputValue } from "../apps/inputs.ts";
 import { cubeQuery, type ResolvedValue } from "../apps/query.ts";
 import { findDataset } from "../apps/run.ts";
 import { isDerived, type App, type CubeDataset } from "@dipper/contracts";
@@ -48,18 +48,22 @@ export function alertQueryOf(
 ): AlertQuery {
   const dataset = checkable(app, name);
   const values = inputValues(app, inputs, weekStart);
-  // Every input but a date's is copied in. The dates are worked out again at each run.
-  const copied: Record<string, ResolvedValue> = {};
-  for (const [input, value] of Object.entries(values)) {
-    copied[input] = typeof value === "object" ? null : value;
-  }
-  const query = cubeQuery(ungrouped(dataset), copied, weekStart);
+  const query = cubeQuery(ungrouped(dataset), withoutDates(values), weekStart);
   const time = dataset.timeDimension;
   const range = time?.dateRange === undefined ? null : (values[time.dateRange.slice(1)] ?? null);
-  if (time === undefined || range === null || typeof range !== "object") {
+  if (time === undefined || range === null || typeof range !== "object" || Array.isArray(range)) {
     return query;
   }
   // An alert checks one period, so the comparison the page shows is left behind.
   const { compare: _compare, ...moving } = range;
   return { ...query, dates: { dimension: time.dimension, range: moving } };
+}
+
+// Keep date expressions for the scheduler to resolve at each run.
+function withoutDates(values: Readonly<Record<string, InputValue>>): Record<string, ResolvedValue> {
+  const copied: Record<string, ResolvedValue> = {};
+  for (const [input, value] of Object.entries(values)) {
+    copied[input] = typeof value === "object" && !Array.isArray(value) ? null : value;
+  }
+  return copied;
 }
