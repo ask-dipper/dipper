@@ -5,6 +5,7 @@ import {
   formatNumber,
   formatSingle,
   formatTick,
+  listed,
   type Column,
   type DatasetResult,
 } from "@dipper/core/browser";
@@ -76,9 +77,7 @@ export function titleOf(columns: readonly Column[]): string | undefined {
   const labels = columns.map((column, index) =>
     index === 0 ? columnLabel(column) : lowerFirst(columnLabel(column)),
   );
-  return labels.length === 0
-    ? undefined
-    : new Intl.ListFormat(LOCALE, { type: "conjunction" }).format(labels);
+  return labels.length === 0 ? undefined : listed(labels);
 }
 
 /** Lowercases a first word such as "Net", unless the next word starts in capitals too. */

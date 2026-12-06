@@ -1,6 +1,7 @@
 // The checks a chart palette passes (concept/themes.md): each of a custom palette's 8 colors
 // against both chart backgrounds, and every pair under each kind of vision. A failing palette is
 // rejected, never adjusted.
+import { listed } from "../listed.ts";
 import type { Checked } from "../parse.ts";
 import { closePairs, contrastRatio, toOklch, type ClosePair } from "./color.ts";
 import {
@@ -16,8 +17,6 @@ import {
 
 /** WCAG's minimum for non-text marks such as lines, bars, and slices. */
 const MIN_CONTRAST = 3;
-
-const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
 const floor = (value: number, places: number): string =>
   String(Math.floor(value * 10 ** places) / 10 ** places);
@@ -53,7 +52,7 @@ function distanceProblems(
         `${vision} (distance ${floor(distance, 1)}; needs ${String(min)})`,
     );
     return [
-      `Palette colors ${label(first.a)}, and ${label(first.b)}, look alike under ${LIST.format(visions)}.`,
+      `Palette colors ${label(first.a)}, and ${label(first.b)}, look alike under ${listed(visions)}.`,
     ];
   });
 }

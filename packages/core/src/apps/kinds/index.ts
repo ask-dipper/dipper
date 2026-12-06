@@ -5,6 +5,7 @@ import Type, { type Static } from "typebox";
 import { combo } from "./combo.ts";
 import { driverTree } from "./driver-tree.ts";
 import { kpi } from "./kpi.ts";
+import { listed } from "../../listed.ts";
 import { markdown } from "./markdown.ts";
 import { placeholder } from "./placeholder.ts";
 import type { Bound, KindFacts } from "./parts.ts";
@@ -68,11 +69,10 @@ export function boundOf(component: DataComponent): Bound<AnswerComponent> {
   return table.bind(component);
 }
 
-const either = new Intl.ListFormat("en", { type: "disjunction" });
-
 /** The types that draw a dataset's rows, as a sentence names them: "kpi, line, bar, scatter, or table". */
-export const DATA_KINDS = either.format(
+export const DATA_KINDS = listed(
   [kpi, series, combo, scatter, table].flatMap((kind) => Object.keys(kind.types)),
+  "or",
 );
 
 /** When to pick each of them, as the agent's rules say it, with the ones most often right first. */

@@ -7,6 +7,7 @@ import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
+import { listed } from "../listed.ts";
 import { editPolicy, printPolicy } from "../metrics/member-edit.ts";
 import {
   findCube,
@@ -52,13 +53,6 @@ export interface AudiencePlan {
   readonly check: CubeQuery | undefined;
 }
 
-const AND = new Intl.ListFormat("en", { type: "conjunction" });
-const OR = new Intl.ListFormat("en", { type: "disjunction" });
-
-/** Names in a row, such as "a, b, and c", or with "or" before the last. */
-const and = (names: readonly string[], last: "and" | "or" = "and"): string =>
-  (last === "and" ? AND : OR).format(names);
-
 /** The groups the cube's policy names. Every person, where it has none. */
 function groupsNow(cube: ModelCube): string[] {
   const policy = cube.access_policy;
@@ -83,14 +77,14 @@ async function asked(context: Context, draft: AudienceDraft, now: string[]): Pro
   if (added.length === 0 && groups.length === now.length) {
     throw new CommandError(
       "invalid_input",
-      `${draft.cube} is already for ${and(now)}, so there is nothing to change.`,
+      `${draft.cube} is already for ${listed(now)}, so there is nothing to change.`,
     );
   }
   const covered = added.filter((group) => group !== EVERYONE);
   if (groups.includes(EVERYONE) && covered.length > 0) {
     throw new CommandError(
       "invalid_input",
-      `everyone holds every person, so ${and(covered)} ${covered.length === 1 ? "sees" : "see"} ${draft.cube} through it already. Name everyone without ${and(covered, "or")}, or leave everyone out to show the cube to fewer people.`,
+      `everyone holds every person, so ${listed(covered)} ${covered.length === 1 ? "sees" : "see"} ${draft.cube} through it already. Name everyone without ${listed(covered, "or")}, or leave everyone out to show the cube to fewer people.`,
     );
   }
   return groups;
@@ -178,12 +172,12 @@ function lossNotes({ cube, groups, members, loses, uses }: Moved): string[] {
   const used =
     uses.length === 0
       ? ""
-      : ` It is used by ${and(uses)}, which ${uses.length === 1 ? "shows" : "show"} them nothing from it after.`;
+      : ` It is used by ${listed(uses)}, which ${uses.length === 1 ? "shows" : "show"} them nothing from it after.`;
   const whole = loses.includes(EVERYONE)
-    ? [`Publishing hides ${cube.name} from everyone who isn't in ${and(groups, "or")}.${used}`]
+    ? [`Publishing hides ${cube.name} from everyone who isn't in ${listed(groups, "or")}.${used}`]
     : loses.length > 0
       ? [
-          `Publishing hides ${cube.name} from people who see it only through ${and(loses, "or")}.${used}`,
+          `Publishing hides ${cube.name} from people who see it only through ${listed(loses, "or")}.${used}`,
         ]
       : [];
   const part = groups.flatMap((group) => {
@@ -192,7 +186,7 @@ function lossNotes({ cube, groups, members, loses, uses }: Moved): string[] {
       .map(({ name }) => name);
     return lost.length === 0
       ? []
-      : [`${group} stops seeing ${and(lost)}, which it saw through a group that goes.`];
+      : [`${group} stops seeing ${listed(lost)}, which it saw through a group that goes.`];
   });
   return [...whole, ...part];
 }
