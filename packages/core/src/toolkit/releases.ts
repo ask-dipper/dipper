@@ -1,16 +1,17 @@
 // The Pipelines toolkit version a client pins, from toolkit.env in its repo, and the releases in
 // Pipelines' CHANGELOG.md (concept/connectors.md#the-standard-library). Pipelines' release command
-// refuses a version without a "## <version>" section there, so each release has one.
+// refuses a version without a "## <version>" section there, so each release has one. A client may
+// pin "nightly" instead, which carries the changes under "## Unreleased" beyond the newest release.
 import { readFile } from "node:fs/promises";
 import { CommandError } from "../errors.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 
-const PIN = /^TOOLKIT_VERSION=(\d+\.\d+\.\d+)[ \t]*$/mu;
+const PIN = /^TOOLKIT_VERSION=(\d+\.\d+\.\d+|nightly)[ \t]*$/mu;
 const RELEASE = /^## (\d+\.\d+\.\d+)[ \t]*$/u;
 const BREAKING = /^- Breaking:/mu;
 
 /** One toolkit release, with its notes as Pipelines wrote them. */
-export interface Release {
+interface Release {
   readonly version: string;
   /** Whether a note starts with "Breaking:", which marks a change the client must act on. */
   readonly breaking: boolean;
@@ -34,8 +35,12 @@ export function byVersion(a: string, b: string): number {
   return 0;
 }
 
-/** Every release a changelog has a section for, oldest first. Other sections are left out. */
-function releasesIn(changelog: string): Release[] {
+/** The pin that follows Pipelines' nightly tag instead of a release. */
+export const NIGHTLY = "nightly";
+
+/** Every release a changelog has a section for, oldest first, and its unreleased notes. */
+function releasesIn(changelog: string): Releases {
+  let unreleased: string[] = [];
   const sections = new Map<string, string[]>();
   let lines: string[] | undefined;
   for (const line of changelog.split(/\r?\n/u)) {
@@ -44,21 +49,30 @@ function releasesIn(changelog: string): Release[] {
       lines = version === undefined ? undefined : [];
       if (version !== undefined && lines !== undefined) {
         sections.set(version, lines);
+      } else if (line.trim() === "## Unreleased") {
+        lines = unreleased = [];
       }
     } else {
       lines?.push(line);
     }
   }
-  return [...sections.entries()]
+  const releases = [...sections.entries()]
     .map(([version, text]) => {
       const notes = text.join("\n").trim();
       return { version, breaking: BREAKING.test(notes), notes };
     })
     .toSorted((a, b) => byVersion(a.version, b.version));
+  return { releases, unreleased: unreleased.join("\n").trim() };
+}
+
+/** A changelog's releases, oldest first, and the notes under "## Unreleased". */
+interface Releases {
+  readonly releases: Release[];
+  readonly unreleased: string;
 }
 
 /** The releases in the changelog at a path. */
-export async function readReleases(path: string): Promise<Release[]> {
+export async function readReleases(path: string): Promise<Releases> {
   const text = await readFile(path, "utf8").catch(ifMissing(undefined));
   if (text === undefined) {
     throw new CommandError(
