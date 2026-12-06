@@ -5,7 +5,7 @@ import type {
   DriverNodeSplitState,
   SplitDimension,
 } from "@dipper/core/browser";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api.ts";
 import { usePage } from "../../../page.ts";
 
@@ -266,10 +266,9 @@ function useSplitFetcher({ appId, requestKey, activeSpecs, setBucket }: FetcherD
   return { runFetch, cancelNode, retrySplit };
 }
 
-export function useTreeSplits(): TreeSplitsResult {
-  const { app, inputs } = usePage();
+export function useTreeSplits(requestKey: string): TreeSplitsResult {
+  const { app } = usePage();
   const appId = app.id;
-  const requestKey = useMemo(() => `${appId}::${JSON.stringify(inputs)}`, [appId, inputs]);
 
   const [bucket, setBucket] = useState<TreeSplitsBucket>(() => ({
     appId,

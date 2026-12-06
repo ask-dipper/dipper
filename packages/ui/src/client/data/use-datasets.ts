@@ -7,7 +7,6 @@ import {
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
-  inputsRead,
   placedComponents,
   readsDataset,
   sparklineSource,
@@ -17,6 +16,7 @@ import {
 } from "@dipper/core/browser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppApi, DatasetAnswer, Inputs } from "../api.ts";
+import { datasetInputsKey } from "./dataset-key.ts";
 import { LOADING, settle, type Load } from "./load.ts";
 
 /** The end of the name a `sparkline: true` read is kept under. No dataset's name has a space. */
@@ -64,11 +64,7 @@ function datasetKeys(app: App, inputs: Inputs): Map<string, string> {
     for (const name of readsOf(component)) {
       const { dataset } = readOf(name);
       if (Object.hasOwn(datasets, dataset)) {
-        // A derived dataset's rows also depend on the inputs the datasets it reads depend on.
-        const read = inputsRead(datasets, dataset)
-          .filter((input) => Object.hasOwn(inputs, input))
-          .map((input) => [input, inputs[input]]);
-        keys.set(name, `${name}:${JSON.stringify(read)}`);
+        keys.set(name, `${name}:${datasetInputsKey(datasets, [dataset], inputs)}`);
       }
     }
   }

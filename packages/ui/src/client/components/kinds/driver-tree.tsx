@@ -6,12 +6,14 @@ import {
   applyDriverSplits,
   defaultDriverExpandedIds,
   driverNodeId,
+  driverTreeDatasets,
   resolveDriverTree,
   type DriverNodeOrigin,
   type DriverTreeComponent,
   type ResolvedDriverNode,
 } from "@dipper/core/browser";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { datasetInputsKey } from "../../data/dataset-key.ts";
 import { useReportDrawn } from "../../data/ready.tsx";
 import { usePage } from "../../page.ts";
 import { usePageChat } from "../../page-chat.ts";
@@ -223,8 +225,14 @@ function useDriverTreeModel(component: DriverTreeComponent) {
     defaultDriverExpandedIds(component.root),
   );
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
-  const splitControl = useTreeSplits();
-  const treeData = useTreeData(component, expandedIds);
+  const { id: appId, datasets } = page.app;
+  const { inputs } = page;
+  const requestKey = useMemo(
+    () => `${appId}::${datasetInputsKey(datasets, driverTreeDatasets(component), inputs)}`,
+    [appId, component, datasets, inputs],
+  );
+  const splitControl = useTreeSplits(requestKey);
+  const treeData = useTreeData(component, expandedIds, requestKey);
   useReportDrawn(component.id, treeData.settled);
 
   const effective = useMemo(
