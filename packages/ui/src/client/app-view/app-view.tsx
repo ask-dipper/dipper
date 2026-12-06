@@ -133,7 +133,7 @@ function Body({ app, edit, canEdit }: Pick<AppViewProps, "app" | "edit" | "canEd
   );
 }
 
-type HeaderProps = Pick<AppViewProps, "app" | "heading" | "headingDescription"> & {
+type HeaderProps = Pick<AppViewProps, "app" | "heading" | "headingDescription" | "edit"> & {
   readonly titleInTopBar: boolean;
 };
 
@@ -142,7 +142,7 @@ function Header(props: HeaderProps): ReactNode {
   return (
     <>
       <Title {...props} />
-      <PageSketchBar app={props.app} />
+      <PageSketchBar app={props.app} edit={props.edit} />
     </>
   );
 }

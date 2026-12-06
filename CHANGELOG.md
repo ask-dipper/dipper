@@ -67,6 +67,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   once on this release.
 - Cube edits warn when a member that explicitly says it is public disappears because a sibling
   cube is removed or the member changes kind (#24). Upgrade step: none.
+- In sketch edit mode, editors can add, change, and remove callouts pinned to the page or
+  a placeholder card (#38). Upgrade step: none.
 - Editors can set, replace, or clear a published app's description through chat or
   `app.set`. Publishing an open draft keeps description changes made since it opened (#35).
   Upgrade step: none.

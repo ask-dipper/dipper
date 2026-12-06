@@ -18,7 +18,7 @@ const HAND_EDITED = new Set([
 ]);
 
 export function drawKey(app: App): string {
-  const { layout: _layout, ...rest } = app;
+  const { layout: _layout, callouts: _callouts, ...rest } = app;
   const components = placedComponents(app)
     .map(({ component }) => component)
     .sort((a, b) => a.id.localeCompare(b.id))

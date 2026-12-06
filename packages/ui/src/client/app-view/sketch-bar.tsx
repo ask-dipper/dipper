@@ -7,6 +7,7 @@ import { placedComponents, placeholder, type App } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { StickyNotes } from "../components/sticky-notes.tsx";
 import { Button } from "../../vendor/shadcn/button.tsx";
+import type { SendOp } from "../data/app-edit.ts";
 import { wantingIds, type Gaps } from "../data/use-gaps.ts";
 import { usePage } from "../page.ts";
 import { useSketchAsks } from "../components/sketch-asks.ts";
@@ -95,26 +96,27 @@ interface SketchBarProps {
   readonly gaps: Gaps | undefined;
   /** Asks Dipper to promote every ready placeholder. Left out for a viewer. */
   readonly promoteAll?: (() => void) | undefined;
+  readonly edit?: SendOp | undefined;
 }
 
-export function SketchBar({ app, gaps, promoteAll }: SketchBarProps): ReactNode {
+export function SketchBar({ app, gaps, promoteAll, edit }: SketchBarProps): ReactNode {
   if (app.sketch !== true) {
     return null;
   }
   const notes = (app.callouts ?? []).filter(({ on }) => on === undefined);
-  if (sketchLabel(app) === undefined && notes.length === 0) {
+  if (sketchLabel(app) === undefined && notes.length === 0 && edit === undefined) {
     return null;
   }
   return (
     <div data-sketch className="flex flex-col gap-3">
       <Label app={app} gaps={gaps} promoteAll={promoteAll} />
-      <StickyNotes notes={notes} />
+      <StickyNotes notes={notes} edit={edit} />
     </div>
   );
 }
 
 /** The Sketch bar of the app on the page, with the gaps the page has loaded. */
-export function PageSketchBar({ app }: { app: App }): ReactNode {
+export function PageSketchBar({ app, edit }: { app: App; edit?: SendOp | undefined }): ReactNode {
   const promoteAll = useSketchAsks()?.promoteAll;
-  return <SketchBar app={app} gaps={usePage().gaps} promoteAll={promoteAll} />;
+  return <SketchBar app={app} gaps={usePage().gaps} promoteAll={promoteAll} edit={edit} />;
 }
