@@ -145,10 +145,11 @@ test("isn't offered to someone who isn't an admin", async () => {
   expect(screen.queryByRole("link", { name: "People" })).toBeNull();
 });
 
-test("changes everyone ticked at once: one command for a group, and each person's role in turn", async () => {
+test("changes everyone ticked at once: one command each for a group and a role", async () => {
   const setHolding = vi.fn(async () => Promise.resolve({}));
-  const changePerson = vi.fn(async () => Promise.resolve(SAM));
-  show({ setHolding, changePerson });
+  const changePeopleRole = vi.fn( async () => Promise.resolve());
+  const changePerson = vi.fn( async () => Promise.resolve(SAM));
+  show({ setHolding, changePeopleRole, changePerson });
   await rowOf("sam@acme.com");
   expect(screen.queryByRole("group", { name: "Change the selected people" })).toBeNull();
   expect(screen.queryByRole("checkbox", { name: "Select support@dipper.dev" })).toBeNull();
@@ -166,7 +167,8 @@ test("changes everyone ticked at once: one command for a group, and each person'
   fireEvent.click(await screen.findByRole("button", { name: "editor" }));
   // Maya is the one looking, and nobody changes their own role.
   await vi.waitFor(() => {
-    expect(changePerson.mock.calls).toEqual([["sam@acme.com", { role: "editor" }]]);
+    expect(changePeopleRole).toHaveBeenCalledExactlyOnceWith(["sam@acme.com"], "editor");
+    expect(changePerson).not.toHaveBeenCalled();
   });
   fireEvent.click(within(bar).getByRole("button", { name: "Clear" }));
   expect(screen.queryByRole("group", { name: "Change the selected people" })).toBeNull();

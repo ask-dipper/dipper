@@ -392,6 +392,11 @@ function peopleCommands(run: Run) {
       email: string,
       change: { readonly role?: Role; readonly admin?: boolean },
     ): Promise<PersonInfo> => edit("person.change", { email, ...change }, PersonInfo),
+    /** Changes the listed roles in one access.edit transaction. */
+    changePeopleRole: async (people: readonly string[], role: Role): Promise<void> => {
+      const ops = people.map((email) => ({ op: "person.change", email, role }));
+      await run("access.edit", { ops }, AccessEdited);
+    },
     removePerson: async (email: string): Promise<PersonInfo> =>
       edit("person.remove", { email }, PersonInfo),
     /** Emails a listed person that they can sign in. At most one an hour goes to each. */
