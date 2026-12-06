@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.0.6
+
 - Driver trees now show each link's impact in root units by default on currency-rooted trees (with
   `impactUnits: "parent"` available for per-parent views and `≈` on directional estimates), show
   each card's prior-period value when comparison is on (including in exports), and open the hover
