@@ -1,6 +1,32 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { datasetGrouping, datasetInputs, datasetsRead, inputsRead, membersRead } from "./reads.ts";
 import type { Dataset } from "./schema.ts";
+
+it("visits a derived dataset shared by two branches once and keeps declaration order", () => {
+  const readShared = vi.fn(() => "SELECT * FROM source");
+  const datasets: Record<string, Dataset> = {
+    source: { measures: ["orders.count"] },
+    shared: {
+      source: "derived",
+      get sql() {
+        return readShared();
+      },
+    },
+    left_branch: { source: "derived", sql: "SELECT * FROM shared" },
+    right_branch: { source: "derived", sql: "SELECT * FROM shared" },
+    combined: {
+      source: "derived",
+      sql: "SELECT * FROM left_branch UNION ALL SELECT * FROM right_branch",
+    },
+  };
+  expect(datasetsRead(datasets, "combined")).toEqual([
+    "source",
+    "shared",
+    "left_branch",
+    "right_branch",
+  ]);
+  expect(readShared).toHaveBeenCalledOnce();
+});
 
 describe("datasetInputs", () => {
   it("names the date input and every input a filter reads, once each", () => {
