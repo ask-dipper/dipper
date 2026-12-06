@@ -42,7 +42,7 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
     ...placedComponents(app).flatMap(({ component }) => {
       if (driverTree.is(component)) {
         return [
-          ...driverTreeProblems(component, datasets),
+          ...driverTreeProblems(component, datasets, inputs),
           ...walkDriverNodes(component.root).flatMap(({ id, node }) => {
             if (node.sparkline !== true || !Object.hasOwn(datasets, node.dataset)) {
               return [];

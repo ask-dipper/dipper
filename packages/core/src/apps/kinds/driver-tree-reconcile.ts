@@ -16,6 +16,10 @@ export type DriverDatasetState =
 export interface EdgeAttribution {
   readonly delta: number | null;
   readonly isEstimated?: boolean | undefined;
+  readonly rootDelta?: number | null | undefined;
+  readonly rootImpactShare?: number | null | undefined;
+  readonly rootSentiment?: "good" | "bad" | "neutral" | undefined;
+  readonly isRootEstimated?: boolean | undefined;
   readonly shareOfParent: number | null;
   readonly impactShare: number | null;
   readonly pp: number | null;

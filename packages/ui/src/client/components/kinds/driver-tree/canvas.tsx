@@ -3,6 +3,7 @@
 import type {
   App,
   DriverDatasetState,
+  DriverImpactUnits,
   DriverNodeOrigin,
   DriverNodeSplitSpec,
   DriverNodeSplitState,
@@ -49,6 +50,7 @@ export interface SplitCallbacks {
 
 export interface DriverTreeCanvasProps {
   readonly root: ResolvedDriverNode;
+  readonly impactUnits?: DriverImpactUnits | undefined;
   readonly surface: TreeSurface;
   readonly expandedIds: ReadonlySet<string>;
   readonly allExpanded: boolean;
@@ -95,9 +97,13 @@ function OperatorGlyph({ operator }: { readonly operator: JunctionOperator }): R
   );
 }
 
-function edgeStroke(edge: PositionedEdge): { readonly className: string; readonly width: number } {
+function edgeStroke(
+  edge: PositionedEdge,
+  root: ResolvedDriverNode,
+  impactUnits: DriverImpactUnits | undefined,
+): { readonly className: string; readonly width: number } {
   const { child } = edge;
-  const pill = edgePillContent(edge.parent, child);
+  const pill = edgePillContent(edge.parent, child, { root, impactUnits });
   if (pill?.emphasized === true) {
     return {
       className: pill.sentiment === "good" ? "stroke-good/55" : "stroke-bad/55",
@@ -120,7 +126,15 @@ function pillClass(sentiment: "good" | "bad" | "neutral", emphasized: boolean): 
   return "border-border bg-card text-fg-2 font-medium";
 }
 
-function TreeEdgesLayer({ layout }: { readonly layout: TreeLayout }): ReactNode {
+function TreeEdgesLayer({
+  layout,
+  root,
+  impactUnits,
+}: {
+  readonly layout: TreeLayout;
+  readonly root: ResolvedDriverNode;
+  readonly impactUnits?: DriverImpactUnits | undefined;
+}): ReactNode {
   return (
     <svg
       width={layout.bounds.width}
@@ -139,7 +153,7 @@ function TreeEdgesLayer({ layout }: { readonly layout: TreeLayout }): ReactNode 
         />
       ))}
       {layout.edges.map((edge) => {
-        const stroke = edgeStroke(edge);
+        const stroke = edgeStroke(edge, root, impactUnits);
         return (
           <path
             key={edge.id}
@@ -309,7 +323,15 @@ function ViewportControls({
   );
 }
 
-function TreeOverlayBadges({ layout }: { readonly layout: TreeLayout }): ReactNode {
+function TreeOverlayBadges({
+  layout,
+  root,
+  impactUnits,
+}: {
+  readonly layout: TreeLayout;
+  readonly root: ResolvedDriverNode;
+  readonly impactUnits?: DriverImpactUnits | undefined;
+}): ReactNode {
   return (
     <>
       {layout.junctions.map((junction) => (
@@ -325,7 +347,7 @@ function TreeOverlayBadges({ layout }: { readonly layout: TreeLayout }): ReactNo
       ))}
 
       {layout.edges.map((edge) => {
-        const pill = edgePillContent(edge.parent, edge.child);
+        const pill = edgePillContent(edge.parent, edge.child, { root, impactUnits });
         if (pill === undefined) {
           return null;
         }
@@ -407,6 +429,8 @@ function splitErrorParentId(nodeId: string): string | undefined {
 interface TreeWorldProps {
   readonly layout: TreeLayout;
   readonly root: ResolvedDriverNode;
+  readonly impactUnits?: DriverImpactUnits | undefined;
+  readonly suppressHover: boolean;
   readonly surface: TreeSurface;
   readonly expandedIds: ReadonlySet<string>;
   readonly selectedNodeId?: string | undefined;
@@ -448,6 +472,9 @@ function NodeTile({
       <NodeCard
         node={node}
         parent={item.parent}
+        root={world.root}
+        impactUnits={world.impactUnits}
+        suppressHover={world.suppressHover}
         surface={world.surface}
         width={item.width}
         height={item.height}
@@ -468,8 +495,8 @@ function NodeTile({
 function TreeWorld(world: TreeWorldProps): ReactNode {
   return (
     <>
-      <TreeEdgesLayer layout={world.layout} />
-      <TreeOverlayBadges layout={world.layout} />
+      <TreeEdgesLayer layout={world.layout} root={world.root} impactUnits={world.impactUnits} />
+      <TreeOverlayBadges layout={world.layout} root={world.root} impactUnits={world.impactUnits} />
       {world.layout.nodes.map((item) => (
         <NodeTile key={item.node.id} item={item} world={world} />
       ))}
@@ -564,6 +591,7 @@ export function DriverTreeCanvas(props: DriverTreeCanvasProps): ReactNode {
         <TreeWorld
           {...props}
           layout={layout}
+          suppressHover={viewport.panning}
           onToggleExpand={handleToggleExpand}
           splitCallbacks={splitCallbacks}
         />

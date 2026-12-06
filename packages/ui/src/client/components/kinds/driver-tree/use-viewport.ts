@@ -59,6 +59,7 @@ function useWheelPanZoom(
   surface: "page" | "well",
   setTransform: React.Dispatch<React.SetStateAction<ViewportTransform>>,
   setAnimateTransform: React.Dispatch<React.SetStateAction<boolean>>,
+  onWheelActivity: () => void,
 ): void {
   useEffect(() => {
     const container = containerRef.current;
@@ -73,6 +74,7 @@ function useWheelPanZoom(
           return;
         }
         const factor = Math.exp(-event.deltaY * 0.0025);
+        onWheelActivity();
         setAnimateTransform(false);
         setTransform((prev) =>
           zoomedAtPoint(
@@ -85,6 +87,7 @@ function useWheelPanZoom(
       }
       if (surface === "page" || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
         event.preventDefault();
+        onWheelActivity();
         setAnimateTransform(false);
         setTransform((prev) => ({ ...prev, x: prev.x - event.deltaX, y: prev.y - event.deltaY }));
       }
@@ -93,7 +96,7 @@ function useWheelPanZoom(
     return () => {
       container.removeEventListener("wheel", handleWheel);
     };
-  }, [containerRef, setAnimateTransform, setTransform, surface]);
+  }, [containerRef, onWheelActivity, setAnimateTransform, setTransform, surface]);
 }
 
 interface DragState {
@@ -216,6 +219,7 @@ function useBranchAnchor(
 export interface ViewportState {
   readonly transform: ViewportTransform;
   readonly dragging: boolean;
+  readonly panning: boolean;
   readonly animateTransform: boolean;
   readonly fitToView: (animate: boolean) => boolean;
   readonly zoomBy: (factor: number) => void;
@@ -277,6 +281,39 @@ function useZoomActions({
   return { fitToView, zoomBy, resetZoomToOne };
 }
 
+const WHEEL_PAN_SETTLE_MS = 200;
+
+function useWheelActivity(): {
+  readonly wheelPanning: boolean;
+  readonly onWheelActivity: () => void;
+} {
+  const [wheelPanning, setWheelPanning] = useState(false);
+  const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const onWheelActivity = useCallback(() => {
+    setWheelPanning(true);
+    if (wheelTimerRef.current !== undefined) {
+      clearTimeout(wheelTimerRef.current);
+    }
+    wheelTimerRef.current = setTimeout(() => {
+      setWheelPanning(false);
+      wheelTimerRef.current = undefined;
+    }, WHEEL_PAN_SETTLE_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (wheelTimerRef.current !== undefined) {
+        clearTimeout(wheelTimerRef.current);
+      }
+    };
+  }, []);
+
+  return { wheelPanning, onWheelActivity };
+}
+
+const IDLE_DRAG: DragState = { active: false, startX: 0, startY: 0, originX: 0, originY: 0 };
+
 export function useTreeViewport(
   containerRef: RefObject<HTMLDivElement | null>,
   layout: TreeLayout,
@@ -285,13 +322,8 @@ export function useTreeViewport(
   const [transform, setTransform] = useState<ViewportTransform>({ x: 24, y: 24, zoom: 1 });
   const [dragging, setDragging] = useState(false);
   const [animateTransform, setAnimateTransform] = useState(false);
-  const dragRef = useRef<DragState>({
-    active: false,
-    startX: 0,
-    startY: 0,
-    originX: 0,
-    originY: 0,
-  });
+  const { wheelPanning, onWheelActivity } = useWheelActivity();
+  const dragRef = useRef<DragState>({ ...IDLE_DRAG });
 
   const { fitToView, zoomBy, resetZoomToOne } = useZoomActions({
     containerRef,
@@ -303,7 +335,7 @@ export function useTreeViewport(
 
   useInitialFit(containerRef, surface, fitToView);
   const captureAnchor = useBranchAnchor(layout, setTransform, setAnimateTransform);
-  useWheelPanZoom(containerRef, surface, setTransform, setAnimateTransform);
+  useWheelPanZoom(containerRef, surface, setTransform, setAnimateTransform, onWheelActivity);
   usePointerDrag(dragRef, setTransform, setDragging);
 
   const handlePointerDown = useCallback(
@@ -332,6 +364,7 @@ export function useTreeViewport(
   return {
     transform,
     dragging,
+    panning: dragging || wheelPanning,
     animateTransform,
     fitToView,
     zoomBy,

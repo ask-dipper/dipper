@@ -544,6 +544,107 @@ function applyEdgeAttributions(
   });
 }
 
+function productMultipliers(children: readonly ResolvedDriverNode[]): readonly (number | null)[] {
+  const [a, b] = children;
+  if (a === undefined || b === undefined) {
+    return [];
+  }
+  if (a.current === null || a.prior === null || b.current === null || b.prior === null) {
+    return [null, null];
+  }
+  return [(b.prior + b.current) / 2, (a.prior + a.current) / 2];
+}
+
+function quotientMultipliers(
+  parent: ParentSummary,
+  children: readonly ResolvedDriverNode[],
+): readonly (number | null)[] {
+  const [num, den] = children;
+  if (num === undefined || den === undefined) {
+    return [];
+  }
+  const op = toQuotientOperands(parent, num, den);
+  if (op === undefined) {
+    return [null, null];
+  }
+  if (allPositive(op)) {
+    const mean = logMean(op.parentCur, op.parentPrior);
+    return [mean / logMean(op.numCur, op.numPrior), -mean / logMean(op.denCur, op.denPrior)];
+  }
+  const midDen = (op.denPrior + op.denCur) / 2;
+  if (Math.abs(midDen) <= 1e-9) {
+    return [null, null];
+  }
+  const midParent = (op.parentPrior + op.parentCur) / 2;
+  return [1 / midDen, -midParent / midDen];
+}
+
+function singleDirectionalMultiplier(
+  parent: ParentSummary,
+  child: ResolvedDriverNode,
+): number | null {
+  if (child.status !== "ready") {
+    return null;
+  }
+  const sign = directionSign(parent.direction, child.direction);
+  if (metricStyle(child.column, child.format) === metricStyle(parent.column, parent.format)) {
+    return sign;
+  }
+  const pPair = positivePair(parent.current, parent.prior);
+  const cPair = positivePair(child.current, child.prior);
+  if (pPair !== undefined && cPair !== undefined) {
+    return (sign * logMean(pPair.cur, pPair.prior)) / logMean(cPair.cur, cPair.prior);
+  }
+  if (
+    parent.prior !== null &&
+    child.prior !== null &&
+    Math.abs(parent.prior) > 1e-9 &&
+    Math.abs(child.prior) > 1e-9
+  ) {
+    return sign * (Math.abs(parent.prior) / Math.abs(child.prior));
+  }
+  return null;
+}
+
+function directionalMultipliers(
+  parent: ParentSummary,
+  children: readonly ResolvedDriverNode[],
+): readonly (number | null)[] {
+  if (parent.current === null || parent.prior === null) {
+    return children.map(() => null);
+  }
+  const prod = approxProductPairs(parent, children);
+  if (prod !== undefined) {
+    const mean = logMean(prod.parent.cur, prod.parent.prior);
+    return prod.children.map((pair) => mean / logMean(pair.cur, pair.prior));
+  }
+  const quot = approxQuotientPairs(parent, children);
+  if (quot !== undefined) {
+    const mean = logMean(quot.parent.cur, quot.parent.prior);
+    return [
+      mean / logMean(quot.num.cur, quot.num.prior),
+      -mean / logMean(quot.den.cur, quot.den.prior),
+    ];
+  }
+  return children.map((child) => singleDirectionalMultiplier(parent, child));
+}
+
+function computeMultipliers(
+  parent: ParentSummary,
+  children: readonly ResolvedDriverNode[],
+): readonly (number | null)[] {
+  if (parent.relation === "product") {
+    return productMultipliers(children);
+  }
+  if (parent.relation === "quotient") {
+    return quotientMultipliers(parent, children);
+  }
+  if (parent.relation === "directional") {
+    return directionalMultipliers(parent, children);
+  }
+  return children.map((child) => childSign(child.node, parent.relation));
+}
+
 function childPrimaryScore(child: ResolvedDriverNode): number {
   if (child.isSynthetic === true || child.status !== "ready") {
     return -1;
@@ -657,6 +758,148 @@ function resolveNode(
   return expandNode(base, path, ctx);
 }
 
+interface RootImpactContext {
+  readonly rootDirection: DriverDirection;
+  readonly rootScale: number;
+}
+
+function rootSentimentFor(
+  child: ResolvedDriverNode,
+  attr: EdgeAttribution,
+  rootDelta: number | null,
+  rootDirection: DriverDirection,
+): "good" | "bad" | "neutral" {
+  if (child.isSynthetic === true || attr.mode === "share") {
+    return "neutral";
+  }
+  return sentimentOf(rootDelta, rootDirection);
+}
+
+function rootAttributionFor(
+  child: ResolvedDriverNode,
+  multiplier: number | null,
+  inDirectional: boolean,
+  ctx: RootImpactContext,
+): EdgeAttribution | undefined {
+  const attr = child.attribution;
+  if (attr === undefined) {
+    return undefined;
+  }
+  const rootDelta = multiplier !== null && attr.delta !== null ? multiplier * attr.delta : null;
+  const rootImpactShare =
+    rootDelta !== null && ctx.rootScale > 1e-9 ? Math.abs(rootDelta) / ctx.rootScale : null;
+  const isRootEstimated = inDirectional || attr.isEstimated === true;
+  return {
+    ...attr,
+    rootDelta,
+    rootImpactShare,
+    rootSentiment: rootSentimentFor(child, attr, rootDelta, ctx.rootDirection),
+    ...(rootDelta !== null && isRootEstimated ? { isRootEstimated: true } : {}),
+  };
+}
+
+function propagateRootImpacts(
+  node: ResolvedDriverNode,
+  multiplier: number | null,
+  inDirectional: boolean,
+  ctx: RootImpactContext,
+): ResolvedDriverNode {
+  if (node.children.length === 0) {
+    return node;
+  }
+  const relation = node.node.relation ?? "sum";
+  const parent: ParentSummary = { ...node, field: node.node.field, relation };
+  const localMults = computeMultipliers(parent, node.children);
+  const childDirectional = inDirectional || relation === "directional";
+  return {
+    ...node,
+    children: node.children.map((child, index) => {
+      const localMult = localMults[index] ?? null;
+      const nextMult = multiplier !== null && localMult !== null ? multiplier * localMult : null;
+      const updated = {
+        ...child,
+        attribution: rootAttributionFor(child, multiplier, childDirectional, ctx),
+      };
+      return propagateRootImpacts(updated, nextMult, childDirectional, ctx);
+    }),
+  };
+}
+
+function rootImpactScale(root: ResolvedDriverNode): number {
+  const childAbsSum = root.children.reduce<number>((total, child) => {
+    const delta = child.attribution?.delta;
+    return delta === null || delta === undefined ? total : total + Math.abs(delta);
+  }, 0);
+  return Math.max(Math.abs(root.delta ?? 0), childAbsSum);
+}
+
+export interface DriverLeafImpact {
+  readonly id: string;
+  readonly field: string;
+  readonly rootDelta: number;
+  readonly isSynthetic: boolean;
+}
+
+export interface GroupedDriverImpact {
+  readonly field: string;
+  readonly rootDelta: number;
+  readonly nodeIds: readonly string[];
+}
+
+function toLeafImpact(node: ResolvedDriverNode): DriverLeafImpact | undefined {
+  const rootDelta = node.attribution?.rootDelta;
+  if (node.depth === 0 || rootDelta === null || rootDelta === undefined) {
+    return undefined;
+  }
+  return {
+    id: node.id,
+    field: node.node.field,
+    rootDelta,
+    isSynthetic: node.isSynthetic === true,
+  };
+}
+
+function collectReconcilingLeaves(node: ResolvedDriverNode, out: DriverLeafImpact[]): void {
+  if (node.attribution?.isRootEstimated === true) {
+    return;
+  }
+  if (node.children.length === 0 || node.node.relation === "directional") {
+    const leaf = toLeafImpact(node);
+    if (leaf !== undefined) {
+      out.push(leaf);
+    }
+    return;
+  }
+  for (const child of node.children) {
+    collectReconcilingLeaves(child, out);
+  }
+}
+
+export function reconcilingLeafImpacts(root: ResolvedDriverNode): DriverLeafImpact[] {
+  const out: DriverLeafImpact[] = [];
+  collectReconcilingLeaves(root, out);
+  return out;
+}
+
+export function rankDriverImpactsByField(root: ResolvedDriverNode): GroupedDriverImpact[] {
+  const grouped = new Map<string, { rootDelta: number; nodeIds: string[] }>();
+  for (const leaf of reconcilingLeafImpacts(root)) {
+    if (leaf.isSynthetic || leaf.field === "") {
+      continue;
+    }
+    const entry = grouped.get(leaf.field);
+    if (entry === undefined) {
+      grouped.set(leaf.field, { rootDelta: leaf.rootDelta, nodeIds: [leaf.id] });
+    } else {
+      entry.rootDelta += leaf.rootDelta;
+      entry.nodeIds.push(leaf.id);
+    }
+  }
+  return [...grouped.entries()]
+    .map(([field, { rootDelta, nodeIds }]) => ({ field, rootDelta, nodeIds }))
+    .toSorted((a, b) => Math.abs(b.rootDelta) - Math.abs(a.rootDelta));
+}
+
 export function resolveDriverTree(
   root: DriverNode,
   states: ReadonlyMap<string, DriverDatasetState>,
@@ -664,5 +907,9 @@ export function resolveDriverTree(
   treeFormat?: NumberFormat,
 ): ResolvedDriverNode {
   const resolved = resolveNode(root, [], 0, { states, expandedIds, treeFormat });
-  return markPrimaryPath(resolved, resolved.children.length > 0);
+  const withRootImpacts = propagateRootImpacts(resolved, 1, false, {
+    rootDirection: resolved.direction,
+    rootScale: rootImpactScale(resolved),
+  });
+  return markPrimaryPath(withRootImpacts, withRootImpacts.children.length > 0);
 }

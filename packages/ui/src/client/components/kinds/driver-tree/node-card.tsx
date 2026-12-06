@@ -1,6 +1,10 @@
 // Variant B connector-attribution node card: compact title, optional subtitle, figure,
 // sentiment badge paired with directional arrow, root delta at rest, and branch expand toggle.
-import type { DriverDatasetState, ResolvedDriverNode } from "@dipper/core/browser";
+import type {
+  DriverDatasetState,
+  DriverImpactUnits,
+  ResolvedDriverNode,
+} from "@dipper/core/browser";
 import {
   ArrowDownIcon,
   ArrowRightIcon,
@@ -16,6 +20,8 @@ import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { FitValue } from "../../fit-value.tsx";
 import {
+  formatCardExactPriorValue,
+  formatCardPriorValue,
   formatNodeExactValue,
   formatNodeValue,
   formatPctBadge,
@@ -31,6 +37,9 @@ export type TreeSurface = "page" | "well";
 export interface NodeCardProps {
   readonly node: ResolvedDriverNode;
   readonly parent?: ResolvedDriverNode | undefined;
+  readonly root?: ResolvedDriverNode | undefined;
+  readonly impactUnits?: DriverImpactUnits | undefined;
+  readonly suppressHover?: boolean | undefined;
   readonly surface: TreeSurface;
   readonly width: number;
   readonly height: number;
@@ -172,52 +181,38 @@ function NonReadyBody({
 
 function NodeTitleButton({
   node,
-  parent,
-  sparkline,
   onSelectNode,
-  onRequestSparkline,
 }: {
   readonly node: ResolvedDriverNode;
-  readonly parent?: ResolvedDriverNode | undefined;
-  readonly sparkline?: DriverDatasetState | undefined;
   readonly onSelectNode: (nodeId: string) => void;
-  readonly onRequestSparkline: (dataset: string) => void;
 }): ReactNode {
   const title = nodeTitle(node);
   return (
-    <NodeHoverCard
-      node={node}
-      parent={parent}
-      sparkline={sparkline}
-      onRequestSparkline={onRequestSparkline}
-      trigger={
-        <button
-          type="button"
-          data-node-interactive="true"
-          onClick={() => {
-            onSelectNode(node.id);
-          }}
-          className="min-w-0 flex-1 cursor-help rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-        >
-          <div className="flex items-center gap-1.5">
-            {node.node.sign === "subtract" ? (
-              <span
-                title="Subtracted from parent"
-                className="inline-flex size-4 shrink-0 items-center justify-center rounded bg-sunken text-fg-2"
-              >
-                <MinusIcon className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
-              </span>
-            ) : null}
-            <span className="truncate text-[13px] leading-snug font-medium text-fg-2 group-hover/node:text-foreground">
-              {title}
-            </span>
-          </div>
-          {node.node.subtitle !== undefined ? (
-            <p className="mt-0.5 truncate text-xs leading-tight text-fg-3">{node.node.subtitle}</p>
-          ) : null}
-        </button>
-      }
-    />
+    <button
+      type="button"
+      data-node-interactive="true"
+      onClick={() => {
+        onSelectNode(node.id);
+      }}
+      className="min-w-0 flex-1 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+    >
+      <div className="flex items-center gap-1.5">
+        {node.node.sign === "subtract" ? (
+          <span
+            title="Subtracted from parent"
+            className="inline-flex size-4 shrink-0 items-center justify-center rounded bg-sunken text-fg-2"
+          >
+            <MinusIcon className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
+          </span>
+        ) : null}
+        <span className="truncate text-[13px] leading-snug font-medium text-fg-2 group-hover/node:text-foreground">
+          {title}
+        </span>
+      </div>
+      {node.node.subtitle !== undefined ? (
+        <p className="mt-0.5 truncate text-xs leading-tight text-fg-3">{node.node.subtitle}</p>
+      ) : null}
+    </button>
   );
 }
 
@@ -248,18 +243,36 @@ function AskNodeButton({
   );
 }
 
-function RootDeltaLine({ node }: { readonly node: ResolvedDriverNode }): ReactNode {
-  const rootDelta = node.depth === 0 ? formatRootDelta(node) : undefined;
-  if (rootDelta === undefined) {
+function PriorLine({ node }: { readonly node: ResolvedDriverNode }): ReactNode {
+  const prior = formatCardPriorValue(node);
+  if (prior === undefined) {
     return null;
+  }
+  const exactPrior = formatCardExactPriorValue(node);
+  if (node.depth === 0) {
+    const rootDelta = formatRootDelta(node);
+    const exactDelta = formatRootExactDelta(node);
+    const label =
+      rootDelta === undefined ? `was ${prior}` : `was ${prior} · ${rootDelta} vs prior period`;
+    const tooltip =
+      exactPrior !== undefined || exactDelta !== undefined
+        ? `was ${exactPrior ?? prior}${exactDelta === undefined ? "" : ` · ${exactDelta} vs prior period`}`
+        : undefined;
+    return (
+      <div className="pt-0.5">
+        <span title={tooltip} className="block truncate text-xs text-fg-3 tabular-nums">
+          {label}
+        </span>
+      </div>
+    );
   }
   return (
     <div className="pt-0.5">
       <span
-        title={formatRootExactDelta(node)}
+        title={exactPrior === undefined ? undefined : `was ${exactPrior}`}
         className="block truncate text-xs text-fg-3 tabular-nums"
       >
-        {`${rootDelta} vs prior period`}
+        {`was ${prior}`}
       </span>
     </div>
   );
@@ -267,31 +280,21 @@ function RootDeltaLine({ node }: { readonly node: ResolvedDriverNode }): ReactNo
 
 interface ReadyCardBodyProps {
   readonly node: ResolvedDriverNode;
-  readonly parent?: ResolvedDriverNode | undefined;
   readonly isSelected: boolean;
-  readonly sparkline?: DriverDatasetState | undefined;
   readonly onSelectNode: (nodeId: string) => void;
-  readonly onRequestSparkline: (dataset: string) => void;
   readonly onAskAbout?: (() => void) | undefined;
   readonly splitControl?: SplitControl | undefined;
 }
 
 function ReadyCardBody(props: ReadyCardBodyProps): ReactNode {
-  const { node, parent, isSelected, sparkline, onSelectNode, onRequestSparkline } = props;
-  const { onAskAbout, splitControl } = props;
+  const { node, isSelected, onSelectNode, onAskAbout, splitControl } = props;
   const title = nodeTitle(node);
   const displayValue = formatNodeValue(node);
   const exactValue = formatNodeExactValue(node);
   return (
     <>
       <div className="flex items-start justify-between gap-1.5">
-        <NodeTitleButton
-          node={node}
-          parent={parent}
-          sparkline={sparkline}
-          onSelectNode={onSelectNode}
-          onRequestSparkline={onRequestSparkline}
-        />
+        <NodeTitleButton node={node} onSelectNode={onSelectNode} />
         {splitControl === undefined && onAskAbout === undefined ? null : (
           <div className="flex shrink-0 items-center gap-0.5">
             {splitControl === undefined ? null : (
@@ -316,7 +319,7 @@ function ReadyCardBody(props: ReadyCardBodyProps): ReactNode {
         <ChangeBadge node={node} />
       </div>
 
-      <RootDeltaLine node={node} />
+      <PriorLine node={node} />
     </>
   );
 }
@@ -350,52 +353,61 @@ function ActiveSplitBadge({
   );
 }
 
+function CardContent(props: NodeCardProps): ReactNode {
+  const { node, isSelected, onSelectNode, onRetryDataset, onAskAbout, splitControl } = props;
+  if (node.status === "ready") {
+    return (
+      <ReadyCardBody
+        node={node}
+        isSelected={isSelected}
+        onSelectNode={onSelectNode}
+        onAskAbout={onAskAbout}
+        splitControl={splitControl}
+      />
+    );
+  }
+  return (
+    <NonReadyBody
+      node={node}
+      onRetry={() => {
+        onRetryDataset(node.node.dataset);
+      }}
+    />
+  );
+}
+
 export function NodeCard(props: NodeCardProps): ReactNode {
-  const {
-    node,
-    parent,
-    surface,
-    width,
-    height,
-    isSelected,
-    isExpanded,
-    sparkline,
-    onSelectNode,
-    onToggleExpand,
-    onRetryDataset,
-    onRequestSparkline,
-    onAskAbout,
-    splitControl,
-  } = props;
+  const { node, parent, root, impactUnits, suppressHover, surface, width, height } = props;
+  const { isSelected, isExpanded, sparkline, onToggleExpand, onRequestSparkline, splitControl } =
+    props;
+  const cardSurface = (
+    <div
+      data-slot="driver-node-card"
+      className={cn(
+        "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-card px-3.5 py-2.5 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none",
+        surfaceClass(surface, isSelected),
+      )}
+    >
+      <CardContent {...props} />
+    </div>
+  );
 
   return (
     <div className="group/node relative select-none rounded-card" style={{ width, height }}>
-      <div
-        className={cn(
-          "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-card px-3.5 py-2.5 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none",
-          surfaceClass(surface, isSelected),
-        )}
-      >
-        {node.status === "ready" ? (
-          <ReadyCardBody
-            node={node}
-            parent={parent}
-            isSelected={isSelected}
-            sparkline={sparkline}
-            onSelectNode={onSelectNode}
-            onRequestSparkline={onRequestSparkline}
-            onAskAbout={onAskAbout}
-            splitControl={splitControl}
-          />
-        ) : (
-          <NonReadyBody
-            node={node}
-            onRetry={() => {
-              onRetryDataset(node.node.dataset);
-            }}
-          />
-        )}
-      </div>
+      {node.status === "ready" ? (
+        <NodeHoverCard
+          node={node}
+          parent={parent}
+          root={root}
+          impactUnits={impactUnits}
+          suppressed={suppressHover}
+          sparkline={sparkline}
+          onRequestSparkline={onRequestSparkline}
+          trigger={cardSurface}
+        />
+      ) : (
+        cardSurface
+      )}
 
       {splitControl?.active !== undefined ? (
         <ActiveSplitBadge

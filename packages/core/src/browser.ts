@@ -30,6 +30,7 @@ export {
   driverNodeId,
   driverTree,
   driverTreeDatasets,
+  type DriverImpactUnits,
   type DriverTreeComponent,
 } from "@dipper/contracts";
 export {

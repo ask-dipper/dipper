@@ -27,6 +27,12 @@ const Sign = Type.Enum(["add", "subtract"], {
 });
 type DriverSign = Static<typeof Sign>;
 
+const ImpactUnits = Type.Enum(["root", "parent"], {
+  description:
+    "Unit for edge impact pills: root (estimated impact in root units, default when the root is currency) or parent (impact in each parent's own units).",
+});
+export type DriverImpactUnits = Static<typeof ImpactUnits>;
+
 export interface DriverNode {
   readonly id?: string | undefined;
   readonly label?: string | undefined;
@@ -101,6 +107,7 @@ const schema = Type.Object(
     type: Type.Literal(TYPE),
     root: RootNode,
     format,
+    impactUnits: Type.Optional(ImpactUnits),
   },
   {
     ...strict,

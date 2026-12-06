@@ -2,11 +2,15 @@
 // to keep apps/kinds/ free of imports back into apps/reads.ts and apps/schema.ts.
 import {
   MAX_TREE_NODES,
+  compares,
+  datasetsRead,
+  driverTreeDatasets,
   walkDriverNodes,
   type DriverTreeComponent,
   type WalkedDriverNode,
   isDerived,
   type Dataset,
+  type Input,
   groupedOf,
 } from "@dipper/contracts";
 
@@ -69,9 +73,60 @@ function bindingProblem(
   ];
 }
 
+function isComparingDateInput(input: Input | undefined): boolean {
+  return input?.type === "date_range" && input.default?.compare !== undefined;
+}
+
+function dateInputOf(dataset: Dataset | undefined): string | undefined {
+  if (dataset === undefined || isDerived(dataset)) {
+    return undefined;
+  }
+  return dataset.timeDimension?.dateRange?.slice(1);
+}
+
+function comparingDateInput(
+  name: string,
+  datasets: Readonly<Record<string, Dataset>>,
+  inputs: Readonly<Record<string, Input>>,
+): string | undefined {
+  for (const dsName of [name, ...datasetsRead(datasets, name)]) {
+    const dataset = Object.hasOwn(datasets, dsName) ? datasets[dsName] : undefined;
+    const inputName = dateInputOf(dataset);
+    if (
+      inputName !== undefined &&
+      Object.hasOwn(inputs, inputName) &&
+      isComparingDateInput(inputs[inputName])
+    ) {
+      return inputName;
+    }
+  }
+  return undefined;
+}
+
+function driverTreeCompareProblems(
+  component: DriverTreeComponent,
+  datasets: Readonly<Record<string, Dataset>>,
+  inputs: Readonly<Record<string, Input>>,
+): string[] {
+  const problems: string[] = [];
+  for (const name of driverTreeDatasets(component)) {
+    if (!Object.hasOwn(datasets, name) || compares(datasets, name)) {
+      continue;
+    }
+    const inputName = comparingDateInput(name, datasets, inputs);
+    if (inputName !== undefined) {
+      problems.push(
+        `${component.id} reads dataset ${name} under date input ${inputName}, which compares periods, but dataset ${name} lacks compare: true. Add compare: true to ${name}, or remove compare from ${inputName}.`,
+      );
+    }
+  }
+  return problems;
+}
+
 export function driverTreeProblems(
   component: DriverTreeComponent,
   datasets: Readonly<Record<string, Dataset>>,
+  inputs: Readonly<Record<string, Input>> = {},
 ): string[] {
   const walked = walkDriverNodes(component.root);
   const problems: string[] = [];
@@ -90,5 +145,6 @@ export function driverTreeProblems(
     problems.push(...signProblem(component.id, item));
     problems.push(...bindingProblem(component.id, item, datasets));
   }
+  problems.push(...driverTreeCompareProblems(component, datasets, inputs));
   return problems;
 }
