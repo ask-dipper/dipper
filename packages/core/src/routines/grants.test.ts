@@ -53,6 +53,8 @@ describe("ROUTINE_GRANT_POLICY completeness and red lines", () => {
       "model.rename",
       "access.edit",
       "access.person.invite",
+      "event.publish",
+      "skill.publish",
       "alert.create",
       "alert.update",
       "alert.resume",
@@ -71,6 +73,38 @@ describe("ROUTINE_GRANT_POLICY completeness and red lines", () => {
     ]) {
       expect(ROUTINE_GRANT_POLICY[name]?.allow).toBe("never");
       expect(grantTargetOf(name, { app: "weekly-sales", id: "x", name: "x" })).toBeUndefined();
+    }
+  });
+});
+
+describe("publishes whose text carries who sees them", () => {
+  it("never offers or honors a grant for event.publish or skill.publish", () => {
+    const calls = [
+      {
+        command: "event.publish",
+        input: {
+          id: "spring-sale",
+          type: "launch",
+          title: "Spring sale",
+          dates: { start: "2026-03-05" },
+        },
+      },
+      {
+        command: "skill.publish",
+        input: { skill: "pricing", text: "---\nname: pricing\ndescription: Price a quote.\n---\n" },
+      },
+    ];
+    for (const { command, input } of calls) {
+      expect(grantTargetOf(command, input)).toBeUndefined();
+      // A grant saved before they were refused no longer lets the call run unasked.
+      const saved: RoutineGrant = {
+        id: `old-${command}`,
+        command,
+        target: command === "event.publish" ? "event:spring-sale" : "skill:pricing",
+        label: "Saved before",
+        grantedAt: "2026-11-18T14:00:00.000Z",
+      };
+      expect(grantMatches(saved, command, input)).toBe(false);
     }
   });
 });
@@ -274,5 +308,16 @@ describe("resource keys for eligible write commands and deduplication", () => {
     };
     const merged = addRoutineGrant(addRoutineGrant([first], duplicate), distinct);
     expect(merged).toEqual([first, distinct]);
+  });
+
+  it("saves no grant for a command that is never granted, such as from a card opened before", () => {
+    const stale: RoutineGrant = {
+      id: "g-stale",
+      command: "skill.publish",
+      target: "skill:pricing",
+      label: "Save skill pricing",
+      grantedAt: "2026-11-19T14:00:00.000Z",
+    };
+    expect(addRoutineGrant([], stale)).toEqual([]);
   });
 });

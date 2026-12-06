@@ -42,6 +42,7 @@ import { answerText, checkAnswers } from "./questions.ts";
 import { settleCutOff, startRunning, stopRunning, type RunningIn } from "./running.ts";
 import type { AnswerOutcome, WithdrawOutcome } from "../types.ts";
 import { messageEntry } from "./message-entry.ts";
+import { grantChosen } from "../routines/routine-grants.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -267,10 +268,7 @@ interface Starting extends AskedWrite {
 }
 
 function pendingGrantFor(open: OpenSet, answers: readonly Answer[]): PendingGrant | undefined {
-  if (!allowsAlwaysForRoutine(answers) || open.routineGrant === undefined) {
-    return undefined;
-  }
-  return { ...open.routineGrant };
+  return grantChosen(open.routineGrant, allowsAlwaysForRoutine(answers));
 }
 
 function recordOneShotHost(

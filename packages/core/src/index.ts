@@ -44,6 +44,7 @@ export {
   addRoutineGrant,
   grantMatches,
   grantTargetOf,
+  isGrantable,
   type RoutineGrantTarget,
 } from "./routines/grants.ts";
 export type {
@@ -60,7 +61,7 @@ export { runDueAlerts, type AlertMessage } from "./alerts/scheduler.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { DRAFT_KINDS, KINDS } from "./commands/draft.ts";
 export { asksFirst } from "./asks.ts";
-export { AUTO_ALLOW_POLICY, mayAutoAllow } from "./auto-allow.ts";
+export { AUTO_ALLOW_POLICY, changesWhoSees, mayAutoAllow } from "./auto-allow.ts";
 export {
   typesafeDecider,
   type Decided,

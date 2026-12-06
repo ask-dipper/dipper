@@ -4,11 +4,15 @@
 // the list against the registry, so a new command asks until someone decides otherwise.
 import type { Command } from "./command.ts";
 
-/** "judge": the decision model may let the call run unasked. "never": the person is always asked. */
-export type AutoAllow = "judge" | "never";
+/**
+ * "judge": the decision model may let the call run unasked. "never": the person is always asked.
+ * "sees": the person is always asked, since the call carries who sees what it publishes.
+ */
+export type AutoAllow = "judge" | "never" | "sees";
 
 const JUDGE = "judge";
 const NEVER = "never";
+const SEES = "sees";
 
 export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // The model: publishes, changes, and removals, each refused while something still uses it.
@@ -22,10 +26,8 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "cube.view.remove": JUDGE,
   "term.publish": JUDGE,
   "term.remove": JUDGE,
-  "event.publish": JUDGE,
   "event.remove": JUDGE,
   "context.publish": JUDGE,
-  "skill.publish": JUDGE,
   "skill.remove": JUDGE,
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
@@ -73,6 +75,10 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "token.revoke": NEVER,
   "source.key.set": NEVER,
   "source.key.remove": NEVER,
+  // Who sees what: an event's or a skill's groups come with its text, and leaving them out opens it
+  // to everyone, so whether the groups change or not, the person is asked.
+  "event.publish": SEES,
+  "skill.publish": SEES,
   // What sends something outside Dipper, once or again and again.
   "feedback.file": NEVER,
   "alert.create": NEVER,
@@ -98,8 +104,15 @@ const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];
 const entriesOf = (input: unknown): [string, unknown][] =>
   typeof input === "object" && input !== null ? Object.entries(input) : [];
 
-/** Whether the input makes an otherwise judged call a change to who sees something. */
-function changesAccess(name: string, input: unknown): boolean {
+/**
+ * Whether the call can change who sees something: a command the table marks so, a draft of who sees
+ * a cube or of a cube's file, or an app setting that changes who sees or owns the app, or locks it.
+ * The chat always asks the person about such a call on its own.
+ */
+export function changesWhoSees(name: string, input: unknown): boolean {
+  if (AUTO_ALLOW_POLICY[name] === SEES) {
+    return true;
+  }
   const fields = entriesOf(input);
   if (name === "draft.publish") {
     // Who sees a cube, and a cube's file, which can narrow who sees a member.
@@ -118,6 +131,6 @@ export function mayAutoAllow(command: Pick<Command, "name" | "effects">, input: 
   return (
     command.effects !== "external" &&
     AUTO_ALLOW_POLICY[command.name] === JUDGE &&
-    !changesAccess(command.name, input)
+    !changesWhoSees(command.name, input)
   );
 }

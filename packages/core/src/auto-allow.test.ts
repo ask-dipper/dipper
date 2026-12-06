@@ -1,5 +1,6 @@
 // Every command that asks first is classified for the chat's auto-allow (concept/commands.md), so
 // a new one can never skip the person's Allow by being left out.
+import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
 import { asksFirst } from "./asks.ts";
 import { AUTO_ALLOW_POLICY, mayAutoAllow } from "./auto-allow.ts";
@@ -79,6 +80,28 @@ describe("mayAutoAllow", () => {
     expect(mayAutoAllow(set, { app: "weekly-sales", archived: true })).toBe(true);
     for (const field of ["visibility", "groups", "owner", "locked"]) {
       expect(mayAutoAllow(set, { app: "weekly-sales", [field]: "x" })).toBe(false);
+    }
+  });
+
+  it("never judges an event's or a skill's publish, whose text carries who sees it", () => {
+    const event = named("event.publish");
+    const open = {
+      id: "spring-sale",
+      type: "launch",
+      title: "Spring sale",
+      dates: { start: "2026-03-05" },
+    };
+    const restricted = { ...open, access: { groups: ["finance"] } };
+    const skill = named("skill.publish");
+    const text = "---\nname: pricing\ndescription: Price a quote.\n---\n\n1. Read the list.\n";
+    const calls = [
+      [event, open],
+      [event, restricted],
+      [skill, { skill: "pricing", text }],
+    ] as const;
+    for (const [command, input] of calls) {
+      expect(Value.Check(command.input, input)).toBe(true);
+      expect(mayAutoAllow(command, input)).toBe(false);
     }
   });
 
