@@ -6,13 +6,13 @@ import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { timeSqlOf } from "../cubes/day-sql.ts";
 import { columnOf } from "../cubes/members.ts";
-import { columnsOf, martNameOf, peersOf, readingOf, unnamedMart } from "../cubes/reads.ts";
+import { columnsOf, martNameOf, peersAround, unnamedMart } from "../model/reads.ts";
 import { CommandError } from "../errors.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
 import { changeable, type Existing } from "../metrics/change.ts";
 import { readExpression } from "../metrics/expression.ts";
 import { findCube, readModel, type ModelCube } from "../model/model.ts";
-import { mustKnowGroups, planMember } from "../metrics/member-plan.ts";
+import { mustKnowGroups, planMember } from "../model/member-plan.ts";
 import { changeNotes, type Plan } from "../metrics/plan.ts";
 import { retireNotes, termsReplacedBy } from "../metrics/retire.ts";
 import { peersFlag, personalIn, type Peer } from "../model/visibility.ts";
@@ -198,12 +198,6 @@ function written(
   };
 }
 
-/** The other cubes on a mart the cube reads. */
-function peersAround(model: Parameters<typeof peersOf>[0], cube: ModelCube): Peer[] {
-  const reading = readingOf(cube);
-  return reading === undefined ? [] : peersOf(model, reading);
-}
-
 /** A dimension's plan, with what whoever allows its publish must be told beyond what it is. */
 export interface DimensionPlan extends Plan {
   /** That it moves the cube's date, or shows a customer detail to more people. */
@@ -242,7 +236,8 @@ export async function planDimension(
     sources: { columns: reads.columns, members: refs.members },
     everyGroup,
     narrowed: draft.groups,
-    dimension: { others },
+    dimension: true,
+    peers: others,
   });
   const name = `${draft.cube}.${short}`;
   const retires = await termsReplacedBy(context, draft);

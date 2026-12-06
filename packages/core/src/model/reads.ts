@@ -1,9 +1,10 @@
 // What a cube reads: its dbt mart and, for a cube with lookups, the other marts joined to it
 // (docs/cube-conventions.md#lookups-added-from-dipper). The rest of Dipper learns a cube's columns
 // here, so a column a lookup brings reads like one of the mart's own.
-import type { Mart, MartColumn } from "../marts/dbt.ts";
-import type { Located, ModelCube } from "../model/model.ts";
-import type { Peer } from "../model/visibility.ts";
+import { CommandError } from "../errors.ts";
+import { readRelations, type Mart, type MartColumn } from "../marts/dbt.ts";
+import type { Located, ModelCube } from "./model.ts";
+import type { Peer } from "./visibility.ts";
 import { declaredMartOf, lookupsIn, nameOfPicked, type StoredLookup } from "./lookups.ts";
 
 /**
@@ -152,4 +153,28 @@ export function peersOf(model: readonly Located[], reading: Reading): Peer[] {
           : undefined;
       },
     }));
+}
+
+/** The other cubes that may govern columns read by this cube. */
+export function peersAround(model: readonly Located[], cube: ModelCube): Peer[] {
+  const reading = readingOf(cube);
+  return reading === undefined ? [] : peersOf(model, reading);
+}
+
+/** The columns dbt flags as personal data on the cube's mart or its lookups. */
+export async function personalMartColumns(
+  repoDir: string,
+  cube: ModelCube,
+): Promise<ReadonlySet<string>> {
+  if (martNameOf(cube) === undefined) {
+    return new Set();
+  }
+  const marts = await readRelations(repoDir).catch((error: unknown) => {
+    if (error instanceof CommandError && error.code === "not_found") {
+      return [];
+    }
+    throw error;
+  });
+  const columns = columnsOf(cube, marts)?.columns ?? [];
+  return new Set(columns.filter(({ pii }) => pii === true).map(({ name }) => name.toLowerCase()));
 }

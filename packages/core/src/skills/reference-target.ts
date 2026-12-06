@@ -7,7 +7,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import type { Context } from "../command.ts";
-import { tablesOf } from "../cubes/reads.ts";
+import { tablesOf } from "../model/reads.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";

@@ -1,23 +1,10 @@
 // Places a drafted member in an existing cube, including its access policy. The caller prepares
 // the member and resolves what it reads before planning the YAML edit.
 import { CommandError } from "../errors.ts";
-import type { Named } from "./change.ts";
-import { editMember } from "../model/member-edit.ts";
-import {
-  cubesIn,
-  findCube,
-  type Located,
-  type ModelCube,
-  type PolicyEntry,
-} from "../model/model.ts";
-import {
-  keptAudience,
-  policyFor,
-  visibleTo,
-  withoutMember,
-  type Asked,
-} from "../model/visibility.ts";
-import { addMember, type Measure, type MemberRef } from "../model/write.ts";
+import { editMember } from "./member-edit.ts";
+import { cubesIn, findCube, type Located, type ModelCube, type PolicyEntry } from "./model.ts";
+import { keptAudience, policyFor, visibleTo, withoutMember, type Asked } from "./visibility.ts";
+import { addMember, type Measure, type MemberList, type MemberRef } from "./write.ts";
 
 /** Refuses any group the person named that access.yaml does not have. */
 export function mustKnowGroups(
@@ -32,7 +19,7 @@ export function mustKnowGroups(
 
 interface Placing extends Omit<Asked, "home"> {
   readonly home: Located;
-  readonly target: Pick<Named, "list" | "short">;
+  readonly target: { readonly list: MemberList; readonly short: string };
   readonly member: Measure;
   readonly changes: boolean;
 }

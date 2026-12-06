@@ -1,7 +1,7 @@
 // What cube.list returns, as schemas with no Node modules, so browser code can parse it too
 // (concept/interface.md#data-page).
 import Type, { type Static } from "typebox";
-import { StoredLookups } from "./lookups.ts";
+import { StoredLookups } from "../model/lookups.ts";
 
 /** The icon of a cube whose definition names none: a box. */
 export const DEFAULT_CUBE_ICON = "box";

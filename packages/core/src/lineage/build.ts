@@ -3,7 +3,7 @@
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
 import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
-import { cubesOn } from "../cubes/reads.ts";
+import { cubesOn } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";

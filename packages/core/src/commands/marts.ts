@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds } from "../marts/feeds.ts";
 import { ModelDetail, ModelSummary } from "../marts/results.ts";
-import { cubesOn } from "../cubes/reads.ts";
+import { cubesOn } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
 import { martRows } from "./mart-rows.ts";
 import { martSql } from "./mart-sql.ts";

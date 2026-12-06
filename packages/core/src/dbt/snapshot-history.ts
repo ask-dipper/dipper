@@ -5,7 +5,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
-import { tablesOf } from "../cubes/reads.ts";
+import { tablesOf } from "../model/reads.ts";
 import { tableOf } from "../cubes/table.ts";
 import { SNAPSHOT_SCHEMA } from "./snapshot-files.ts";
 import { CommandError } from "../errors.ts";

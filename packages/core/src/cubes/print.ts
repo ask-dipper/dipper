@@ -3,7 +3,7 @@
 import { Document } from "yaml";
 import type { PolicyEntry } from "../model/model.ts";
 import type { Measure } from "../model/write.ts";
-import { readsFor, type StoredLookup } from "./lookups.ts";
+import { readsFor, type StoredLookup } from "../model/lookups.ts";
 
 /** A dimension as Cube's YAML takes it, in the order its keys are written. */
 export type Dimension = Readonly<Record<string, unknown>>;

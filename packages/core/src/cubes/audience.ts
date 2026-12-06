@@ -23,7 +23,7 @@ import { peersShow, type Peer } from "../model/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
 import type { AudienceDraft } from "./audience-draft.ts";
 import { checkOf } from "./change.ts";
-import { peersOf, readingOf } from "./reads.ts";
+import { peersOf, readingOf } from "../model/reads.ts";
 
 /** One of the cube's members, with the groups that see it now and once published. */
 interface Seen {
