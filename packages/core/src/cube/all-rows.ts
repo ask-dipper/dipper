@@ -2,8 +2,8 @@
 // data gives a wrong answer, so it reads past the 10,000 rows a page or an AI model receives, a
 // page at a time in a fixed order, up to 1,000,000.
 import { CommandError } from "../errors.ts";
-import { checkMembers, load, loadQuery, type CubeConnection, type LoadRequest } from "./client.ts";
-import { PAGE_SIZE, withFixedOrder } from "./download.ts";
+import { load, loadQuery, type CubeConnection, type LoadRequest } from "./client.ts";
+import { checkedPaging, PAGE_SIZE } from "./download.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "./schema.ts";
 
 /** The longest reading a query's rows for SQL may take. */
@@ -48,11 +48,10 @@ export async function loadEveryRow(
 ): Promise<QueryResult> {
   const timeUp = AbortSignal.timeout(timeLimitMs);
   const signal = AbortSignal.any([timeUp, ...(request.signal ? [request.signal] : [])]);
-  const fixed = { ...request, query: withFixedOrder(request.query), signal };
   // One row more than the most says whether rows are left out.
   const end = Math.min(request.query.limit ?? Number.POSITIVE_INFINITY, maxRows + 1);
   try {
-    const { columns, rows } = await pagesUntil(cube, fixed, { end, pageSize });
+    const { columns, rows } = await pagesUntil(cube, { ...request, signal }, { end, pageSize });
     return { columns, rows: rows.slice(0, maxRows), truncated: rows.length > maxRows };
   } catch (error) {
     if (timeUp.aborted) {
@@ -73,10 +72,10 @@ async function pagesUntil(
   { end, pageSize }: { readonly end: number; readonly pageSize: number },
 ): Promise<Pick<QueryResult, "columns" | "rows">> {
   const rows: QueryResult["rows"] = [];
-  const facts = await checkMembers(cube, request);
+  const { fixed, facts } = await checkedPaging(cube, request);
   for (;;) {
     const limit = Math.min(pageSize, end - rows.length);
-    const page = await load(cube, request, facts, { limit, offset: rows.length });
+    const page = await load(cube, fixed, facts, { limit, offset: rows.length });
     for (const row of page.rows) {
       rows.push(row);
     }

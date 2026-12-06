@@ -1,6 +1,7 @@
 // Reading every row of a query for SQL, against a fake Cube on this machine.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { loadForSql } from "./all-rows.ts";
+import { loadEveryRow, loadForSql } from "./all-rows.ts";
+import type { LoadRequest } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
 
 let fake: FakeCube;
@@ -105,4 +106,24 @@ describe("loadForSql", () => {
         "Reading the rows for the SQL took longer than 0.1 seconds. Narrow the query, or group it more coarsely.",
     });
   });
+});
+
+it.each([false, true])("refuses paged personal data with explicit sort %s", async (explicit) => {
+  fake.members.set("everyone", [
+    { name: "orders.private_channel", kind: "dimension", meta: { pii: true } },
+  ]);
+  const personal: LoadRequest = {
+    ...request,
+    query: {
+      dimensions: ["orders.private_channel"],
+      ...(explicit ? { order: [["orders.private_channel", "asc"]] } : {}),
+    },
+  };
+  await expect(loadEveryRow(fake.cube, personal)).rejects.toMatchObject({
+    code: "restricted",
+    message: explicit
+      ? "You can't filter or sort by orders.private_channel. It is personal data, which only people with the pii scope see."
+      : "Rows grouped by personal data can't be downloaded or paged for SQL without the pii scope.",
+  });
+  expect(fake.queries).toEqual([]);
 });

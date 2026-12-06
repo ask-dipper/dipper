@@ -1,6 +1,7 @@
 // A download's pages, against a fake Cube on this machine.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startDownload, type OpenedQuery } from "./download.ts";
+import type { LoadRequest } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
 import type { CubeQuery } from "./schema.ts";
 
@@ -141,4 +142,24 @@ describe("startDownload", () => {
     });
     expect(fake.queries).toHaveLength(2);
   });
+});
+
+it.each([false, true])("refuses paged personal data with explicit sort %s", async (explicit) => {
+  fake.members.set("everyone", [
+    { name: "orders.private_channel", kind: "dimension", meta: { pii: true } },
+  ]);
+  const personal: LoadRequest = {
+    ...byChannel,
+    query: {
+      dimensions: ["orders.private_channel"],
+      ...(explicit ? { order: [["orders.private_channel", "asc"]] } : {}),
+    },
+  };
+  await expect(startDownload(100, 2)(fake.cube, personal)).rejects.toMatchObject({
+    code: "restricted",
+    message: explicit
+      ? "You can't filter or sort by orders.private_channel. It is personal data, which only people with the pii scope see."
+      : "Rows grouped by personal data can't be downloaded or paged for SQL without the pii scope.",
+  });
+  expect(fake.queries).toEqual([]);
 });
