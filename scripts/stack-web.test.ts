@@ -1,11 +1,12 @@
 // What `pnpm web` and `pnpm web:chat` run, on Acme and on made-up clients in temporary folders.
 // Stand-in pnpm and node commands log what `stack/web.sh` runs through `stack/client.sh`, so no
 // web server starts.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const WEB = join(ROOT, "stack/web.sh");
@@ -53,6 +54,8 @@ beforeEach(async () => {
       '  "${DIPPER_CUBE_PORT:-}" \\',
       '  "${DIPPER_WEB_URL:-}" \\',
       '  "${DIPPER_PI_AUTH_FILE:-}" >>"$HOME/ran.log"',
+      // A server that keeps running, as a real one does, while the file hold is there.
+      "if [[ -f $HOME/hold ]]; then sleep 30; fi",
     ].join("\n"),
   );
 });
@@ -74,6 +77,35 @@ function runWeb(args: readonly string[], env: Record<string, string> = {}, cwd =
       ...env,
     },
   });
+}
+
+/** The settings runWeb gives stack/web.sh. */
+const webEnv = (env: Readonly<Record<string, string>> = {}): Record<string, string> => ({
+  PATH: `${bin}:/usr/bin:/bin`,
+  HOME: home,
+  DIPPER_ENV_FILE: join(home, "repo.env"),
+  DIPPER_CLIENTS_DIR: clients,
+  ...env,
+});
+
+/** Starts a web server that keeps running, and waits until it serves. */
+async function keepServing(args: readonly string[]): Promise<ReturnType<typeof spawn>> {
+  await writeFile(join(home, "hold"), "");
+  const server = spawn(WEB, args, { cwd: ROOT, env: webEnv(), stdio: "ignore" });
+  await vi.waitFor(async () => {
+    expect(await ranLog()).toContainEqual(expect.stringMatching(/^node /u));
+  });
+  await rm(join(home, "hold"));
+  return server;
+}
+
+async function stop(server: ReturnType<typeof spawn>): Promise<void> {
+  if (server.exitCode !== null || server.signalCode !== null) {
+    return;
+  }
+  const exited = new Promise((done) => server.once("exit", done));
+  server.kill("SIGKILL");
+  await exited;
 }
 
 function failure(args: readonly string[], env: Record<string, string> = {}): string {
@@ -203,6 +235,129 @@ describe("stack/web.sh", () => {
     expect(failure(["--thinking"])).toMatch(/needs a value/);
     expect(failure(["--thinking="])).toMatch(/needs a value/);
     expect(await ranLog()).toEqual([]);
+  });
+
+  it("refuses a client pinned to another machine before building", async () => {
+    await writeFile(join(sampleShop, "dipper.env"), "DIPPER_HOST=elsewhere\n");
+    expect(failure(["sample-shop"])).toMatch(/sample-shop runs on elsewhere/);
+    expect(failure([], { DIPPER_CLIENT_DIR: sampleShop })).toMatch(/runs on elsewhere/);
+    expect(await ranLog()).toEqual([]);
+  });
+
+  it("refuses a second web server for the same client, naming the one that runs", async () => {
+    const first = await keepServing(["sample-shop"]);
+    try {
+      const problem = failure(["sample-shop", "--chat"]);
+      expect(problem).toContain(
+        `sample-shop's web server already runs, as process ${String(first.pid)}`,
+      );
+      expect(problem).toContain("http://127.0.0.1:5173");
+      // Another client's server runs beside it.
+      runWeb([beta]);
+    } finally {
+      await stop(first);
+    }
+    // Once it stops, the next one starts.
+    runWeb(["sample-shop"]);
+    expect((await ranLog()).filter((line) => line.includes(`client=${sampleShop}|`))).toHaveLength(
+      2,
+    );
+  });
+
+  it("takes a lock whose process number another web server reused, as after a reboot", async () => {
+    const other = await keepServing([beta]);
+    try {
+      await mkdir(join(home, ".dipper/clients/sample-shop"), { recursive: true });
+      await writeFile(
+        join(home, ".dipper/clients/sample-shop/web.lock"),
+        `pid=${String(other.pid)}\nstarted=Thu Jan  1 00:00:00 2026\nurl=\n`,
+      );
+      runWeb(["sample-shop"]);
+    } finally {
+      await stop(other);
+    }
+    expect(await ranLog()).toContainEqual(expect.stringContaining(`client=${sampleShop}|`));
+  });
+
+  it("waits as long as DIPPER_STACK_WAIT_SECONDS says for the client's Postgres", async () => {
+    // Offset 97: Postgres on 5529, where nothing listens yet.
+    const gamma = join(clients, "gamma");
+    await createClientRepo(gamma, 97);
+    const start = Date.now();
+    expect(failure(["gamma"], { DIPPER_STACK_WAIT_SECONDS: "2" })).toMatch(
+      /gamma's stack isn't answering: Postgres on 127\.0\.0\.1:5529.*pnpm client:restart/su,
+    );
+    expect(Date.now() - start).toBeGreaterThanOrEqual(1500);
+    expect(await ranLog()).not.toContainEqual(expect.stringMatching(/^node /u));
+    // Once Postgres answers, the server starts.
+    const postgres = createServer((socket) => socket.end());
+    await new Promise<void>((done) => postgres.listen(5529, "127.0.0.1", done));
+    try {
+      runWeb(["gamma"], { DIPPER_STACK_WAIT_SECONDS: "2" });
+    } finally {
+      postgres.close();
+    }
+    expect(await ranLog()).toContainEqual(expect.stringContaining(`client=${gamma}|`));
+  });
+
+  it("starts one of two servers started at once for a client whose lock is stale", async () => {
+    await mkdir(join(home, ".dipper/clients/sample-shop"), { recursive: true });
+    await writeFile(join(home, ".dipper/clients/sample-shop/web.lock"), "pid=999999\nurl=\n");
+    // A slow look at the old process, so both launchers find the stale lock before either takes it.
+    await stub(join(bin, "ps"), 'sleep 0.5; exec /bin/ps "$@"');
+    await writeFile(join(home, "hold"), "");
+    const servers = [0, 1].map(() =>
+      spawn(WEB, ["sample-shop"], {
+        cwd: ROOT,
+        env: webEnv(),
+        stdio: ["ignore", "ignore", "pipe"],
+      }),
+    );
+    const said = servers.map((server) => {
+      let text = "";
+      server.stderr.on("data", (chunk) => (text += String(chunk)));
+      return () => text;
+    });
+    try {
+      await vi.waitFor(async () => {
+        expect(await ranLog()).toContainEqual(expect.stringMatching(/^node /u));
+        expect(said.map((text) => text()).join("")).toMatch(/already runs|is starting/u);
+      }, 5000);
+      expect((await ranLog()).filter((line) => line.startsWith("node "))).toHaveLength(1);
+    } finally {
+      await Promise.all(servers.map(stop));
+      await rm(join(home, "hold"), { force: true });
+    }
+  }, 15_000);
+
+  it("refuses a second server while the first waits for the client's Postgres", async () => {
+    const gamma = join(clients, "gamma");
+    await createClientRepo(gamma, 96);
+    const first = spawn(WEB, ["gamma"], {
+      cwd: ROOT,
+      env: webEnv({ DIPPER_STACK_WAIT_SECONDS: "5" }),
+      stdio: "ignore",
+    });
+    try {
+      await vi.waitFor(async () => {
+        expect(await readFile(join(home, ".dipper/clients/gamma/web.lock"), "utf8")).toContain(
+          `pid=`,
+        );
+      });
+      expect(failure(["gamma"])).toMatch(/gamma's web server already runs, as process \d+/u);
+    } finally {
+      await stop(first);
+    }
+  });
+
+  it("lets Acme run a web server from each worktree", async () => {
+    const first = await keepServing([]);
+    try {
+      runWeb([]);
+      expect(await ranLog()).toHaveLength(4);
+    } finally {
+      await stop(first);
+    }
   });
 
   it("prints Usage on --help and -h without running build or server", async () => {

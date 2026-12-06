@@ -27,6 +27,25 @@ ones with "Breaking:", and the steps a client upgrade needs.
   filters, so an app filters by a segment the model publishes instead of repeating it. The agent
   adds them with `app.edit`, an answer whose query used one can be added to an app, and renaming
   or removing a segment finds the apps that use it. Upgrade step: none.
+- A client's `dipper.env` names the one machine that runs it, as `DIPPER_HOST=<hostname -s>`.
+  `pnpm client:restart`, `pnpm web`, and every stack command run with `DIPPER_CLIENT_DIR` refuse
+  on any other machine and name the right one; without `DIPPER_HOST` they warn and go on. `pnpm
+  client:new` writes the machine it runs on. Acme runs anywhere. Upgrade step: run `hostname -s`
+  on the machine that runs each client, add `DIPPER_HOST=<name>` to its `dipper.env`, and commit it.
+- A client's `dipper.env` can name its live web app's systemd `--user` service, as
+  `DIPPER_WEB_SERVICE=<name>.service`. `pnpm client:restart` then runs that service from the pinned
+  release, through a drop-in it writes, instead of a web app of its own on port 5173. Linux only.
+  It refuses to replace an `override.conf` it didn't write, or one another client's restart wrote,
+  and refuses while another drop-in sets the service's `ExecStart`. Upgrade step: none, or add
+  `DIPPER_WEB_SERVICE` to a client whose live web app is a service; once, move the settings of a
+  hand-written `override.conf` in that service's drop-in folder to another drop-in, or delete it
+  if it only ran Dipper.
+- A client's second web server refuses to start and names the one that runs, since two write the
+  same chats and break each other's. Acme's worktrees still each run one. Upgrade step: none.
+- A client's Dipper stack starts again after its machine restarts, and the live web service that
+  `pnpm client:restart` manages waits up to two minutes for the client's Postgres instead of
+  failing at once. Acme's stack stays stopped. Upgrade step: run `pnpm client:restart <client>`
+  once on this release.
 - Editors can set, replace, or clear a published app's description through chat or
   `app.set`. Publishing an open draft keeps description changes made since it opened (#35).
   Upgrade step: none.

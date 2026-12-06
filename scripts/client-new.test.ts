@@ -1,13 +1,16 @@
 // A new client's repo, made in a temporary folder.
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { clientFrom, makeClientRepo, pinProblem } from "./client-new.ts";
 
 /** The Dipper release this checkout is, or follows: the one a new client pins. */
 const DIPPER = (await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8")).trim();
+
+/** This machine's short host name, which a new client's repo names as the one it runs on. */
+const HOST = hostname().split(".")[0] ?? "";
 
 const ASKED = { timezone: "America/Los_Angeles", admin: "dev@beta.com", offset: "7" };
 
@@ -41,6 +44,7 @@ describe("clientFrom", () => {
       offset: 7,
       toolkit: "2.1.1",
       dipper: DIPPER,
+      host: HOST,
       warehouse: "snowflake",
       adminRole: "developer",
     });
@@ -118,6 +122,8 @@ describe("makeClientRepo", () => {
     expect(await read(".env.example")).toContain("DIPPER_PORT_OFFSET=7\n");
     // pnpm client:restart runs the Dipper release this pins.
     expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_VERSION=${DIPPER}$`, "mu"));
+    // Every stack command for the client refuses to run on another machine.
+    expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_HOST=${HOST}$`, "mu"));
   });
 
   it("starts with the coverage cube, so freshness shows once a load has run", async () => {
