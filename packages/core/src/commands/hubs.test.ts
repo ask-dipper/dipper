@@ -186,6 +186,43 @@ describe("hub.save and hub.remove", () => {
     await expect(hubFile()).resolves.toBe(hub);
   });
 
+  it("refuses to replace a hub file with problems that names an app the person can't see", async () => {
+    const hub = HUB.replace("  - sales\n", "").replace("unit: quarter", "unit: decade");
+    const { run, hubFile } = await hubsRepo(fake.cube, hub);
+    const save = { id: "revenue", title: "Mine", apps: ["sales"] };
+    await expect(run("li@acme.com", "hub.save", save)).resolves.toEqual(
+      failed("invalid_input", "The id revenue is taken. Choose another."),
+    );
+    await expect(hubFile()).resolves.toBe(hub);
+    await expect(run("omar@acme.com", "hub.save", save)).resolves.toMatchObject({ ok: true });
+  });
+
+  it("lets only an admin replace a hub file whose apps can't be read", async () => {
+    const { run, repoDir, hubFile } = await hubsRepo(fake.cube, "id: revenue\napps: [\n");
+    const save = { id: "revenue", title: "Mine", apps: ["sales"] };
+    await expect(run("li@acme.com", "hub.save", save)).resolves.toEqual(
+      failed("invalid_input", "The id revenue is taken. Choose another."),
+    );
+    await expect(hubFile()).resolves.toBe("id: revenue\napps: [\n");
+    await expect(run("maya@acme.com", "hub.save", save)).resolves.toMatchObject({ ok: true });
+    expect((await logOf(repoDir))[0]).toBe('maya@acme.com: Update hub "Mine"');
+  });
+
+  it("treats an app with problems as one the person can't see", async () => {
+    const { run, repoDir, hubFile } = await hubsRepo(fake.cube);
+    await writeFile(join(repoDir, "apps", "ads", "app.yaml"), "id: ads\ntitle: Ads\nlayout: 3\n");
+    const omar = await run("omar@acme.com", "hub.get", { hub: "revenue" });
+    expect(omar).toMatchObject({ result: { apps: ["sales"], hidden: 1 } });
+    expect(JSON.stringify(omar)).not.toContain("ads");
+    await expect(run("omar@acme.com", "hub.save", REVENUE)).resolves.toEqual(
+      failed("invalid_input", "There is no app ads."),
+    );
+    await expect(
+      run("omar@acme.com", "hub.save", { ...REVENUE, title: "Money", apps: ["sales"] }),
+    ).resolves.toMatchObject({ ok: true });
+    expect(parse(await hubFile())).toEqual({ ...REVENUE, title: "Money" });
+  });
+
   it("removes a hub without touching its apps", async () => {
     const { run, repoDir } = await hubsRepo(fake.cube);
     await expect(run("li@acme.com", "hub.remove", { hub: "revenue" })).resolves.toEqual({

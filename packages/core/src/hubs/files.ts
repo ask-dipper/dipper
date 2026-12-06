@@ -1,7 +1,7 @@
 // Hub files in the client repo: hubs/<id>.yaml (concept/apps.md#hubs).
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { parseDocument } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { Weekday } from "../dates/calendar.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 import type { Context } from "../command.ts";
@@ -42,6 +42,22 @@ export function checkHubText(text: string, id: string, weekStart: Weekday): Chec
     ok: false,
     problems: [`The hub's id is ${checked.hub.id}, but its file is ${id}${SUFFIX}.`],
   };
+}
+
+/**
+ * The apps a hub file names, read loosely from a file that may have problems. Undefined when its
+ * apps can't be read.
+ */
+export function appsNamedIn(text: string): string[] | undefined {
+  const document = parseDocument(text);
+  const apps: unknown = document.errors.length > 0 ? undefined : document.get("apps");
+  if (!isSeq(apps)) {
+    return undefined;
+  }
+  const named = apps.items.map((item) =>
+    isMap(item) ? item.get("app") : isScalar(item) ? item.value : undefined,
+  );
+  return named.every((id) => typeof id === "string") ? named : undefined;
 }
 
 /** The hub file's text as published, or undefined when there is none. */

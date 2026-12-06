@@ -11,7 +11,7 @@ import { CommandError } from "../errors.ts";
 import { changeRepoFile } from "../repo/change.ts";
 import { keepFormat } from "../repo/yaml-print.ts";
 import { checkHub } from "../hubs/check.ts";
-import { checkHubText, findHub, hubFile, seen } from "../hubs/files.ts";
+import { appsNamedIn, checkHubText, findHub, hubFile, seen } from "../hubs/files.ts";
 import { hiddenIds, hiddenProblems, keepHidden, seenEntries } from "../hubs/hidden.ts";
 import { Hub, HubId, HubSummary, LiveHub } from "../hubs/schema.ts";
 import { hubCan, listSummaries } from "../hubs/summary.ts";
@@ -46,14 +46,14 @@ export const hubGet = defineCommand({
   },
 });
 
-/** What a save refuses before reading the stored hub: the file's own problems, and unseen apps. */
+/** What a save refuses of the caller's hub: the file's own problems, and apps they can't see. */
 async function ownProblems(context: Context, hub: Hub): Promise<string[]> {
   const checked = checkHub(hub, context.weekStart);
   if (!checked.ok) {
     return [...checked.problems];
   }
   // Each app the hub names is one the person can see, so a save reveals no app they can't.
-  return (await hiddenIds(context, hub)).map((id) => `There is no app ${id}.`);
+  return (await hiddenIds(context, hub.apps)).map((id) => `There is no app ${id}.`);
 }
 
 /** The hub to write and the stored apps hidden from the person, which it keeps in place. */
@@ -63,20 +63,34 @@ interface Kept {
 }
 
 /**
+ * Whether the person may replace a stored hub file with problems, which shows to no one: when
+ * they can see every app it names, or, where its apps can't be read, when they are an admin.
+ */
+async function mayMend(context: Context, text: string): Promise<boolean> {
+  const named = appsNamedIn(text);
+  return named === undefined
+    ? context.person.admin
+    : (await hiddenIds(context, named)).length === 0;
+}
+
+/**
  * The caller's hub with the stored one's hidden apps kept. Throws when the stored hub is one the
- * person can't see, without saying what it holds. A stored file with problems shows to no one,
- * and the save mends it.
+ * person can't see, without saying what it holds.
  */
 async function keepStored(context: Context, hub: Hub, before: string | undefined): Promise<Kept> {
-  const checked =
-    before === undefined ? undefined : checkHubText(before, hub.id, context.weekStart);
-  if (checked?.ok !== true) {
-    return { hub, hidden: new Set() };
+  const kept = { hub, hidden: new Set<string>() };
+  if (before === undefined) {
+    return kept;
   }
-  if (!(await seen(context, checked.hub))) {
+  const checked = checkHubText(before, hub.id, context.weekStart);
+  const visible = checked.ok ? await seen(context, checked.hub) : await mayMend(context, before);
+  if (!visible) {
     throw new CommandError("invalid_input", `The id ${hub.id} is taken. Choose another.`);
   }
-  const hidden = new Set(await hiddenIds(context, checked.hub));
+  if (!checked.ok) {
+    return kept;
+  }
+  const hidden = new Set(await hiddenIds(context, checked.hub.apps));
   return { hub: { ...hub, apps: keepHidden(checked.hub.apps, hidden, hub.apps) }, hidden };
 }
 
@@ -138,9 +152,10 @@ export const hubSave = defineCommand({
   effects: "write",
   role: "editor",
   run: async (hub, context) => {
-    refuseAny(await ownProblems(context, hub));
     await changeRepoFile(context, hubFile(hub.id), async (before) => {
+      // Inside the write lock, so the hub and its apps' sharing are read as the save finds them.
       const kept = await keepStored(context, hub, before);
+      refuseAny(await ownProblems(context, hub));
       refuseAny(await savedProblems(context, hub, kept));
       return {
         text: textOf(before, kept.hub),

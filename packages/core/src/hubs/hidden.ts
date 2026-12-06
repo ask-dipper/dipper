@@ -2,15 +2,29 @@
 // editor changes, and hub.save keeps them where the file had them, so an editor who sees part of a
 // hub changes only that part and learns nothing of the rest.
 import type { Checked } from "../apps/check.ts";
+import { readApp } from "../apps/files.ts";
 import { canSee } from "../apps/permissions.ts";
 import type { Context } from "../command.ts";
 import { appOf, inputsOf } from "./check.ts";
 import type { Hub, HubApp } from "./schema.ts";
-import { bindTab, readTabApps } from "./tabs.ts";
+import { bindTab } from "./tabs.ts";
 
-/** An app that exists but is hidden from the person. A missing one is a problem, not a secret. */
+/** Each entry's app as its file reads. Undefined for an app that is missing. */
+async function readEntries(
+  context: Context,
+  apps: readonly HubApp[],
+): Promise<(Checked | undefined)[]> {
+  return Promise.all(
+    apps.map(async (entry) => readApp(context.repoDir, appOf(entry), context.weekStart)),
+  );
+}
+
+/**
+ * An app that exists but the person can't open: one hidden from them, or one with problems, which
+ * app.get answers as missing too. A missing app is a problem dipper validate names, not a secret.
+ */
 function isHidden(checked: Checked | undefined, context: Context): boolean {
-  return checked?.ok === true && !canSee(checked.app, context.person);
+  return checked !== undefined && !(checked.ok && canSee(checked.app, context.person));
 }
 
 /** The hub's entries for apps the person can see, and how many others it holds. */
@@ -18,15 +32,15 @@ export async function seenEntries(
   context: Context,
   hub: Hub,
 ): Promise<{ apps: HubApp[]; hidden: number }> {
-  const read = await readTabApps(context, hub);
+  const read = await readEntries(context, hub.apps);
   const apps = hub.apps.filter((_entry, i) => !isHidden(read[i], context));
   return { apps, hidden: hub.apps.length - apps.length };
 }
 
-/** The ids among the hub's apps that are hidden from the person. */
-export async function hiddenIds(context: Context, hub: Hub): Promise<string[]> {
-  const apps = await readTabApps(context, hub);
-  return hub.apps.flatMap((entry, i) => (isHidden(apps[i], context) ? [appOf(entry)] : []));
+/** The ids among the apps that are hidden from the person. */
+export async function hiddenIds(context: Context, apps: readonly HubApp[]): Promise<string[]> {
+  const read = await readEntries(context, apps);
+  return apps.flatMap((entry, i) => (isHidden(read[i], context) ? [appOf(entry)] : []));
 }
 
 /**
@@ -72,7 +86,7 @@ export async function hiddenProblems(
   hub: Hub,
   hidden: ReadonlySet<string>,
 ): Promise<string[]> {
-  const read = await readTabApps(context, hub);
+  const read = await readEntries(context, hub.apps);
   const broken = hub.apps.filter(
     (entry, i) => hidden.has(appOf(entry)) && !fits(hub, entry, read[i]),
   ).length;
