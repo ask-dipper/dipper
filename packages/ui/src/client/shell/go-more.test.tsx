@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import type { Session } from "../api.ts";
 import { NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
-import { navigate, type Route } from "./router.tsx";
+import { navigate, type Route } from "../navigation/router.tsx";
 import { Shell } from "./shell.tsx";
 
 const SAM: Session = {

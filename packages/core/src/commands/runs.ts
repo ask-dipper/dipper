@@ -14,7 +14,7 @@ import {
   RunList,
   RunLog,
   type OneRun as Run,
-} from "../dagster/run-reader.ts";
+} from "../loads/run-reader.ts";
 import { NOTHING } from "../strict.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

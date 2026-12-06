@@ -1,7 +1,7 @@
 // History (concept/edit-lifecycle.md#history-and-restore): every published version of the app,
 // newest first, with who published it and when. Restore puts a version into the app's draft, to
 // review and publish like any other change. A draft that already has changes is asked about first.
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import type { PublishedVersion } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";

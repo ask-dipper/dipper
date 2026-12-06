@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 import { isFinished } from "./rows.ts";
 import { useRuns, type GetRun, type Runs } from "./use-runs.ts";
 import { statusFrom, type Plan, type PlanStatus, type PlanStep } from "@dipper/agent/browser";

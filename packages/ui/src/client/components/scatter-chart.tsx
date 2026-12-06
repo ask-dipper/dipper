@@ -4,15 +4,19 @@
 // either axis and a trendline over its points (scatter-overlays.tsx). Its legend leaves groups
 // out of the plot and puts them back (legend-toggle.ts), and neither axis moves as it does.
 import { useMemo, type ReactNode } from "react";
-import { FixedDomains, LogAxes } from "../charts/fixed-domains.tsx";
-import { FadedSeries } from "../charts/series-fade.tsx";
-import { fewLogTicks } from "../charts/log-ticks.ts";
-import { Grid } from "../charts/grid.tsx";
-import { Scatter, ScatterChart as BklitScatterChart } from "../charts/scatter-chart.tsx";
-import { ChartTooltip } from "../charts/tooltip/chart-tooltip.tsx";
-import type { TooltipRow } from "../charts/tooltip/tooltip-content.tsx";
-import { XAxis } from "../charts/x-axis.tsx";
-import { YAxis } from "../charts/y-axis.tsx";
+import {
+  FixedDomains,
+  LogAxes,
+  FadedSeries,
+  fewLogTicks,
+  Grid,
+  Scatter,
+  ScatterChart as BklitScatterChart,
+  ChartTooltip,
+  type TooltipRow,
+  XAxis,
+  YAxis,
+} from "@dipper/charts";
 import { columnLabel, formatNumber, formatTick } from "../data/format.ts";
 import { NO_OVERLAYS, type ScatterOverlays } from "../data/scatter-overlays.ts";
 import type { ScatterAxis, ScatterData } from "../data/scatter.ts";

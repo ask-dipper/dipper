@@ -2,7 +2,7 @@
 // logarithmic so a few very large values don't crowd the rest together.
 import type { AxisScale, ScatterComponent } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import { update, type SendOp } from "../../layout/edit/context.ts";
+import { update, type SendOp } from "../../data/app-edit.ts";
 import { Segmented, type Choice } from "../segmented.tsx";
 
 const SCALES: readonly Choice<AxisScale>[] = [

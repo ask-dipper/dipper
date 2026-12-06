@@ -16,8 +16,7 @@ import {
   type YAMLSeq,
 } from "yaml";
 import { CommandError } from "../errors.ts";
-import { lineEnd } from "../model/write.ts";
-import { printYaml } from "../repo/yaml-print.ts";
+import { lineEnd, printYaml } from "../repo/yaml-print.ts";
 
 /**
  * What a file is, which decides where in it a group is named. "scopes" is access.yaml read for a

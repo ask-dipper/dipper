@@ -2,13 +2,13 @@
 // Draft mark after the app's name, and at the end of the same line Undo, Review, and a Publish
 // that says how many changes it sends. Editors see the draft drawn with its changed components
 // marked. Viewers never see any of it.
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import type { DraftView } from "@dipper/core/browser";
 import { Undo2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { DraftMark } from "../components/draft-mark.tsx";
-import { undoKeys } from "../shell/keys.ts";
+import { undoKeys } from "../navigation/keys.ts";
 import { publishable, Review } from "./review.tsx";
 import { counted } from "../data/format.ts";
 import { draftSummary } from "./summary.ts";

@@ -17,7 +17,7 @@ import type { PipeCheck, PipeChecks } from "../pipes/checks.ts";
 import type { PipeDraftBody } from "../pipes/draft.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
-import type { Runs } from "../dagster/run-reader.ts";
+import type { Runs } from "../loads/run-reader.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import { HELPDESK } from "../test/pipes.ts";
 import { contextIn } from "./client-repo.ts";

@@ -10,7 +10,7 @@ import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import { useAction } from "../data/action.ts";
 import type { Answer, OpenQuestions, Question } from "@dipper/agent/browser";
 

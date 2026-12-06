@@ -11,7 +11,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { Icons } from "../components/icon-picker.tsx";
 import { FILL, Tile } from "../components/look.tsx";
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import { useLoad, type Load } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
 import { HistoryDialog } from "./history-dialog.tsx";

@@ -21,7 +21,7 @@ import {
 } from "../../drafts/use-draft.ts";
 import { drawKey } from "../../layout/edit/draw-key.ts";
 import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
-import { navigate } from "../../shell/router.tsx";
+import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Opening, type Setting } from "../../states/opening.tsx";

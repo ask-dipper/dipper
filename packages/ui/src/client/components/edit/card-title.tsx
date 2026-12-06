@@ -3,7 +3,7 @@
 // back the one its measure names give it.
 import { placedComponents } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import type { SendOp } from "../../layout/edit/context.ts";
+import type { SendOp } from "../../data/app-edit.ts";
 import { usePage } from "../../page.ts";
 import { OwnTitle } from "./title-box.tsx";
 

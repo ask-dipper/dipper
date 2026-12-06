@@ -6,14 +6,16 @@
 import type { DatasetResult, Event } from "@dipper/core/browser";
 import { curveMonotoneX } from "@visx/curve";
 import { useMemo, type ReactElement, type ReactNode } from "react";
-import { BandLine } from "../charts/band-line.tsx";
-import { BarChart } from "../charts/bar-chart.tsx";
-import { BarXAxis } from "../charts/bar-x-axis.tsx";
-import { Bar } from "../charts/bar.tsx";
-import { FixedDomains } from "../charts/fixed-domains.tsx";
-import { FadedSeries } from "../charts/series-fade.tsx";
-import { Grid } from "../charts/grid.tsx";
-import { ChartTooltip } from "../charts/tooltip/chart-tooltip.tsx";
+import {
+  BandLine,
+  BarChart,
+  BarXAxis,
+  Bar,
+  FixedDomains,
+  FadedSeries,
+  Grid,
+  ChartTooltip,
+} from "@dipper/charts";
 import { alignedAxes, extentOf } from "../data/combo-axes.ts";
 import type { ComboData } from "../data/combo.ts";
 import { seriesLegendId, type ChartSeries } from "../data/series.ts";

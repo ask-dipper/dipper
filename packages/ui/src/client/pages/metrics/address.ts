@@ -1,5 +1,5 @@
 // The metric in the address after "#", such as /metrics#sales.net_revenue.
-import { navigate, useHash } from "../../shell/router.tsx";
+import { navigate, useHash } from "../../navigation/router.tsx";
 
 function decoded(hash: string): string | undefined {
   const text = hash.replace(/^#/u, "");

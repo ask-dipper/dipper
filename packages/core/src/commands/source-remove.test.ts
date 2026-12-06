@@ -8,7 +8,7 @@ import { ifMissing } from "../repo/files.ts";
 import type { Load } from "../loads/runner.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
-import type { ActiveRun } from "../dagster/run-reader.ts";
+import type { ActiveRun } from "../loads/run-reader.ts";
 import { runsWith } from "../test/active-runs.ts";
 import { contractWithVeraCore, messageOf, setUp } from "../test/sources.ts";
 import { logOf } from "./client-repo.ts";

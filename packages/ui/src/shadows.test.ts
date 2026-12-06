@@ -2,12 +2,9 @@
 // --theme-shadow-* tokens in client/styles.css and darken in dark mode. Tailwind's own sizes, such
 // as shadow-md, are a fixed black that no theme or mode changes, so no file may use one.
 //
-// The scan covers every source file of the package, vendored code included, tests aside.
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+// The scan covers UI and charts source files, including vendored code.
 import { describe, expect, it } from "vitest";
-
-const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
+import { readStyleSource, styleSources } from "../test/client/style-sources.ts";
 
 /** Tailwind's own shadow sizes, with or without a variant in front, and its bare `shadow`. */
 const STOCK =
@@ -29,12 +26,9 @@ function findShadows(text: string): string[] {
   });
 }
 
-/** The package's source files, as paths from the package's folder. */
+/** TypeScript files that can use a shadow in a class or style prop. */
 function sourceFiles(): string[] {
-  return readdirSync(`${PACKAGE}/src`, { recursive: true, encoding: "utf8" })
-    .map((file) => `src/${file.replaceAll("\\", "/")}`)
-    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .toSorted();
+  return styleSources().filter((file) => !file.endsWith(".css"));
 }
 
 describe("the scan", () => {
@@ -66,15 +60,15 @@ describe("the scan", () => {
 describe("the interface's shadows", () => {
   it("scans the components and the vendored code", () => {
     const files = sourceFiles();
-    expect(files).toContain("src/client/components/frame.tsx");
-    expect(files).toContain("src/vendor/shadcn/popover.tsx");
-    expect(files).toContain("src/client/charts/markers/marker-group.tsx");
-    expect(files).not.toContain("src/shadows.test.ts");
+    expect(files).toContain("ui/src/client/components/frame.tsx");
+    expect(files).toContain("ui/src/vendor/shadcn/popover.tsx");
+    expect(files).toContain("charts/src/markers/marker-group.tsx");
+    expect(files).not.toContain("ui/src/shadows.test.ts");
   });
 
   it("are the card, pop, and panel tokens, never one of Tailwind's sizes or one written out", () => {
     const found = sourceFiles().flatMap((file) =>
-      findShadows(readFileSync(`${PACKAGE}/${file}`, "utf8")).map((shadow) => `${file}:${shadow}`),
+      findShadows(readStyleSource(file)).map((shadow) => `${file}:${shadow}`),
     );
     expect(found).toEqual([]);
   });

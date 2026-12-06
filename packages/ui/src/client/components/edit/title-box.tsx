@@ -2,7 +2,7 @@
 // section's heading and a card's title both are. A new title goes to the draft like any gesture.
 import { LONGEST_TITLE } from "@dipper/core/browser";
 import type { KeyboardEvent, ReactNode } from "react";
-import { update, type SendOp } from "../../layout/edit/context.ts";
+import { update, type SendOp } from "../../data/app-edit.ts";
 import { useTyped } from "./typed.ts";
 
 /** A text box in the Edit menu. */

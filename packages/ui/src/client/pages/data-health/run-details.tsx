@@ -1,7 +1,7 @@
 // What the timeline says about one run when it is selected: when it ran and for how long, what
 // started it, why it failed or why it waits, and Cancel for a run still in flight
 // (concept/data-stack.md#runs).
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { inFlight } from "../../data/run-status.ts";
 import { scheduleTitle, type OneRun } from "@dipper/core/browser";

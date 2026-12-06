@@ -13,7 +13,7 @@ import { useDatasets } from "../data/use-datasets.ts";
 import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { useInputs } from "../data/use-inputs.ts";
-import type { SendOp } from "../layout/edit/context.ts";
+import type { SendOp } from "../data/app-edit.ts";
 import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";

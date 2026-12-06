@@ -46,6 +46,11 @@ ones with "Breaking:", and the steps a client upgrade needs.
   `pnpm client:restart` manages waits up to two minutes for the client's Postgres instead of
   failing at once. Acme's stack stays stopped. Upgrade step: run `pnpm client:restart <client>`
   once on this release.
+- Editors can set, replace, or clear a published app's description through chat or
+  `app.set`. Publishing an open draft keeps description changes made since it opened (#35).
+  Upgrade step: none.
+- `pnpm client:new` generates client files with the same tagged Dipper release that it pins
+  in `dipper.env` (#27). Upgrade step: none.
 
 ## 0.0.1
 

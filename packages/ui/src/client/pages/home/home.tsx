@@ -5,7 +5,7 @@
 // ask a question sits under the greeting and the person's recent conversations come last
 // (concept/chat.md#home-page); both open the chat panel. A pinned hub's card sits among the pinned
 // apps and opens the hub.
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import type { AppSummary, HubSummary, PinnedApp } from "@dipper/core/browser";
 import {
   HistoryIcon,
@@ -24,7 +24,7 @@ import { errorMessage, useLoad, type Load } from "../../data/load.ts";
 import { sinceText } from "../../data/when.ts";
 import { usePins, type Pins, type PinsApi } from "../../data/pins.ts";
 import { TileError } from "../../states/tile-states.tsx";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import {
   AppCard,

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
-import type { ActiveRun, OneRun, Runs } from "../dagster/run-reader.ts";
+import type { ActiveRun, OneRun, Runs } from "../loads/run-reader.ts";
 import { contextIn } from "./client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };

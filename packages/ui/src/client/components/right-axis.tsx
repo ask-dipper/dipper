@@ -3,7 +3,7 @@
 // other's, so the two share one grid (data/combo-axes.ts), and each is written as its first
 // measure is.
 import { useMemo, type ReactNode } from "react";
-import { Grid } from "../charts/grid.tsx";
+import { Grid } from "@dipper/charts";
 import { fittedAxes, rangeOf } from "../data/combo-axes.ts";
 import type { ChartData, ChartSeries } from "../data/series.ts";
 import { domainsOf, LEFT, RIGHT, sideAxis } from "./two-axes.tsx";

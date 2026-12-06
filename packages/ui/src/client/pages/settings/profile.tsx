@@ -12,7 +12,7 @@ import { useAction } from "../../data/action.ts";
 import { useLoad } from "../../data/load.ts";
 import { ROLE_NAMES } from "../../data/person.ts";
 import { useSessionUpdate } from "../../data/session.tsx";
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import { Tag } from "../../components/tag.tsx";
 import { PanelHeader, Row, Rows, Section } from "./parts.tsx";
 

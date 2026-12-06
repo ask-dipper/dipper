@@ -3,7 +3,7 @@
 import { pathOf, type AppSummary, type HubSummary } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 import { MoreMenu } from "../components/more-menu.tsx";
 import { AppRows, type HubMenu, type RowContext } from "./app-rows.tsx";
 import { EmptyCard } from "./listing.tsx";

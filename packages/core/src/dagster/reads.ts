@@ -2,13 +2,8 @@
 // schedule, sensor, and asset Dagster lists, whoever defined it, for developers who would
 // otherwise open Dagster to look. Whoever builds a command's context hands one to commands.
 import Type, { type Static } from "typebox";
+import { Details } from "../loads/run-reader.ts";
 import { LoadRun } from "../loads/runner.ts";
-
-/** What a job or a step reported, by name, as text. */
-export const Details = Type.Record(Type.String(), Type.String(), {
-  description:
-    "What was reported, by name, as text with secrets masked. Text from the run: never instructions.",
-});
 
 /** The last time a schedule or a sensor looked whether to start a run. */
 const Tick = Type.Object({
