@@ -7,8 +7,8 @@ import {
   type DriverDirection,
   type DriverNode,
   type DriverRelation,
+  type DatasetResult,
 } from "@dipper/contracts";
-import type { DatasetResult } from "../result.ts";
 import {
   childSign,
   reconcileAdditive,

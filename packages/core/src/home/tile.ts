@@ -1,9 +1,8 @@
 // One of Home's number tiles, read from Cube (concept/interface.md#home): the metric's number over
 // the days the tile covers and the days before, and its value on each of those days.
 import { checkApp } from "../apps/check.ts";
-import type { DatasetResult } from "../apps/result.ts";
+import type { DatasetResult, App } from "@dipper/contracts";
 import { runDataset } from "../apps/run.ts";
-import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
 import { coverageOf } from "../query/coverage.ts";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Weekday } from "./calendar.ts";
 import { inputDates, resolveComparison } from "./compare.ts";
 import type { Compare, DateRangeValue } from "./expression.ts";
-import { periodOf } from "./resolve.ts";
+import { periodOf } from "@dipper/contracts";
 
 // November 18, 2026 is a Wednesday.
 const TODAY = "2026-11-18";

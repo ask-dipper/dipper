@@ -1,10 +1,10 @@
 // What a derived dataset's SQL reads (concept/datasets.md#derived-datasets): the datasets declared
 // above it, as tables, and the app's inputs, as parameters. No DuckDB and no Node modules here, so
 // the browser's DuckDB can share it.
-import { pieceAt } from "../derived/scan.ts";
-import type { SqlParameter, SqlParameters } from "../derived/sql-parameter.ts";
+import { pieceAt } from "../sql/scan.ts";
+import type { SqlParameter, SqlParameters } from "../sql/parameter.ts";
 import type { Resolved } from "../dates/resolve.ts";
-import { inputRefProblem, isDerived, writeRef, type Dataset, type Input } from "@dipper/contracts";
+import { inputRefProblem, isDerived, writeRef, type Dataset, type Input } from "./schema.ts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 type Inputs = Readonly<Record<string, Input>>;

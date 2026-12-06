@@ -1,8 +1,7 @@
 // What metric.list returns, as schemas with no Node modules, so browser code can parse it too
 // (concept/metrics.md#metrics-page).
 import Type, { type Static } from "typebox";
-import { DatasetResult, Period } from "../apps/result.ts";
-import { AppId } from "@dipper/contracts";
+import { DatasetResult, Period, AppId } from "@dipper/contracts";
 import { BETTER } from "../cube/schema.ts";
 
 /** The icon of a metric whose definition names none: a chart line. */

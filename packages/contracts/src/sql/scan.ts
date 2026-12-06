@@ -1,6 +1,5 @@
 // Reads SQL a piece at a time, far enough to tell a parameter or a name from the same letters
-// inside text, a quoted name, or a comment. No DuckDB here, so browser code can import it
-// (apps/derived.ts, through @dipper/core/browser).
+// inside text, a quoted name, or a comment. Shared by dataset definitions and SQL execution.
 
 /**
  * One piece of SQL: text in quotes, a name in quotes, a comment to the end of its line, the start

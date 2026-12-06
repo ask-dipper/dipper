@@ -1,10 +1,8 @@
 // References between an app's parts: datasets read inputs, and components read datasets.
-import { filterLeaves } from "./filters.ts";
-import type { Weekday } from "../dates/calendar.ts";
-import { dateRangeProblems } from "../dates/expression.ts";
-import { derivedProblems, readsDateRange } from "./derived.ts";
-import { driverTreeProblems } from "./driver-tree-bindings.ts";
 import {
+  filterLeaves,
+  derivedProblems,
+  readsDateRange,
   boundOf,
   driverTree,
   walkDriverNodes,
@@ -19,9 +17,13 @@ import {
   type DataComponent,
   type Dataset,
   type Input,
+  groupedOf,
+  readsDataset,
 } from "@dipper/contracts";
+import type { Weekday } from "../dates/calendar.ts";
+import { dateRangeProblems } from "../dates/expression.ts";
+import { driverTreeProblems } from "./driver-tree-bindings.ts";
 import { unbucketable } from "./sparkline.ts";
-import { groupedOf, readsDataset } from "./reads.ts";
 import { placedComponents } from "./tree.ts";
 import { compareProblems } from "./kpi-compare.ts";
 import { sparklineProblems } from "./sparkline.ts";

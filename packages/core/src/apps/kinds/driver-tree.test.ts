@@ -3,8 +3,8 @@ import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { checkApp } from "../check.ts";
 import { driverTreeProblems } from "../driver-tree-bindings.ts";
-import type { DatasetResult } from "../result.ts";
 import {
+  type DatasetResult,
   allDriverExpandableIds,
   defaultDriverExpandedIds,
   driverTree,

@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { startDownload, type OpenedQuery } from "../cube/download.ts";
 import { csvHeader, csvRows, type Period } from "./csv.ts";
 import type { ResolvedValue } from "./query.ts";
-import type { DatasetResult } from "./result.ts";
+import { type DatasetResult, isDerived, type CubeDataset } from "@dipper/contracts";
 import {
   asRead,
   findDataset,
@@ -17,7 +17,6 @@ import {
   runDataset,
   type DatasetRequest,
 } from "./run.ts";
-import { isDerived, type CubeDataset } from "@dipper/contracts";
 
 interface Opened {
   readonly period: Period;

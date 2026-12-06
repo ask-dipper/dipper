@@ -3,7 +3,7 @@
 // SQL ({member} and CUBE.member), and flat derived-SQL column names (cube_member[_granularity]).
 import { isMap, isScalar, parseDocument, type Scalar } from "yaml";
 import { GRANULARITIES } from "../cube/schema.ts";
-import { pieceAt } from "../derived/scan.ts";
+import { pieceAt } from "@dipper/contracts";
 import { membersOf, type Located, type ModelCube, type ModelMember } from "./model.ts";
 import { applySplices, type Splice } from "./write.ts";
 

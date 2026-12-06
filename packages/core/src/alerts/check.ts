@@ -6,7 +6,7 @@ import type { Context } from "../command.ts";
 import { queryRows, runQuery } from "../query/run.ts";
 import type { QueryInput } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
-import { resolveDates } from "../dates/resolve.ts";
+import { resolveDates } from "@dipper/contracts";
 import { CommandError } from "../errors.ts";
 import { TRIGGERED, type AlertQuery, type CheckResult } from "./schema.ts";
 

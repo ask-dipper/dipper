@@ -2,15 +2,9 @@
 // its Cube members. And what a component reads: its dataset, grouped by that dataset's dimensions.
 import { filterLeaves } from "./filters.ts";
 import { sqlInputs, upstreamsOf } from "./derived.ts";
-import {
-  type Grouped,
-  isDerived,
-  parseRef,
-  type Component,
-  type CubeDataset,
-  type DataComponent,
-  type Dataset,
-} from "@dipper/contracts";
+import type { Component, DataComponent } from "./kinds/index.ts";
+import type { Grouped } from "./kinds/parts.ts";
+import { isDerived, parseRef, type CubeDataset, type Dataset } from "./schema.ts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 

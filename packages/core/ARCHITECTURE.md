@@ -282,8 +282,9 @@ flowchart LR
 
 ## Start from a shared boundary
 
-- `@dipper/contracts` defines the browser-safe app files, edit operations, and query vocabulary.
-  `apps/` adds repo access, permissions, and dataset execution.
+- `@dipper/contracts` defines app files, edit operations, and query results. Its dataset readers
+  find the inputs and upstreams a dataset depends on, including parameters in derived SQL.
+  Core's `apps/` adds repo access, permissions, and dataset execution.
 - `cube/` supplies Cube metadata and query operations. `query/` composes them with model
   reachability, freshness, and SQL execution.
 - `loads/run.ts` and `loads/run-reader.ts` define run status and the read port. `dagster/`

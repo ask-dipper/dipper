@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prepareSql, sqlParameters, upstreamsOf } from "./derived.ts";
-import type { Dataset, Input } from "@dipper/contracts";
+import type { Dataset, Input } from "./schema.ts";
 
 const RANGE: Input = { type: "date_range" };
 
