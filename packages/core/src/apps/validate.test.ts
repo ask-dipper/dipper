@@ -362,6 +362,11 @@ datasets:
     await expect(problemsOf(hidden)).resolves.toEqual([
       ["The app is shared with marketing, which can't see orders.wholesale."],
     ]);
+    const notSegment = await repoWith(`datasets:
+  main: { measures: [orders.count], segments: [orders.count] }`);
+    await expect(problemsOf(notSegment)).resolves.toEqual([
+      ["Dataset main lists orders.count in segments, and it isn't a segment."],
+    ]);
   });
 
   it("refuses a segment of a cube the dataset's metrics can't join", async () => {

@@ -3,7 +3,7 @@
 // buckets need the client's custom week, as buckets of minutes need theirs (concept/access.md,
 // concept/datasets.md#dates).
 import type { AccessNames } from "../access/access.ts";
-import { loadMembers, type CubeConnection, type Members } from "../cube/client.ts";
+import { loadMembers, loadMeta, type CubeConnection, type Members } from "../cube/client.ts";
 import {
   incompatibleSplitProblems,
   type QueryParts,
@@ -76,13 +76,36 @@ async function cubeProblems(
   const missing = used.filter((member) => !model.has(member));
   const problems = missing.map((member) => `${member} isn't in the Cube model.`);
   const shared = await sharingProblems(app, { ...repo, model, members });
+  const segments = await notSegments(app, repo, model);
   return [
     ...problems,
     ...shared,
+    ...segments,
     ...weekProblems(app, model, repo.weekStart),
     ...minuteProblems(app, model),
     ...multiFactProblems(app, model, reach),
   ];
+}
+
+/** Each member a dataset lists in its segments that the model has, but not as a segment. */
+async function notSegments(app: App, repo: Repo, model: Members): Promise<string[]> {
+  const listed = Object.entries(app.datasets ?? {}).flatMap(([name, dataset]) =>
+    isDerived(dataset)
+      ? []
+      : (dataset.segments ?? [])
+          .filter((member) => model.has(member))
+          .map((member) => ({ name, member })),
+  );
+  if (listed.length === 0) {
+    return [];
+  }
+  const meta = await loadMeta(repo.cube, repo.groups);
+  const segments = new Set(meta.cubes.flatMap((cube) => (cube.segments ?? []).map((s) => s.name)));
+  return listed
+    .filter(({ member }) => !segments.has(member))
+    .map(
+      ({ name, member }) => `Dataset ${name} lists ${member} in segments, and it isn't a segment.`,
+    );
 }
 
 function visibleFromMembers(model: Members, reach: ModelReach): VisibleSets {
