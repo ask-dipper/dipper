@@ -1,8 +1,13 @@
 // client.yaml in the client repo, where Pipelines reads how often each source's load runs
 // (concept/data-stack.md#changing-how-often-a-load-runs). Dipper changes one value and leaves
 // every other character, comments included, as it was.
+import Type from "typebox";
+import { Value } from "typebox/value";
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
+import { checkBlock, sourceBlock } from "../sources/client-yaml.ts";
+import type { Placement } from "../sources/placement.ts";
+import { Day } from "./history.ts";
 
 /** The file's path in the client repo. */
 export const CLIENT_YAML = "client.yaml";
@@ -466,4 +471,32 @@ export function withoutTime(text: string | undefined, setting: string): string |
   return isEmptyContainer(updated, slotPath)
     ? withoutAuditSlot(updated, schedulePath, slot)
     : updated;
+}
+
+const HistoryBlock = Type.Record(Type.String(), Type.Unknown());
+
+/** Updates the history floor and advances the first available day if needed. */
+export function withHistoryFloor(
+  text: string | undefined,
+  source: Placement,
+  first: string,
+  cutoff: string,
+): { readonly next: string; readonly text: string } {
+  const block = sourceBlock(text, source.path);
+  if (!Value.Check(HistoryBlock, block) || block["history_start"] !== first) {
+    throw new CommandError(
+      "conflict",
+      "The source's history settings changed. Preview the trim again.",
+    );
+  }
+  const saved = block["retain_from"];
+  if (Value.Check(Day, saved) && cutoff < saved) {
+    throw new CommandError("invalid_input", "A history trim cannot lower the saved cutoff.");
+  }
+  const next = first > cutoff ? first : cutoff;
+  checkBlock(source, { ...block, history_start: next, retain_from: cutoff });
+  const doc = parseDocument(text ?? "");
+  doc.setIn([...source.path, "retain_from"], cutoff);
+  doc.setIn([...source.path, "history_start"], next);
+  return { next, text: doc.toString() };
 }

@@ -1,11 +1,9 @@
 // The destructive cutoff is confirmed in Dipper and applied only by the named Pipelines job.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { parseDocument } from "yaml";
 import { defineCommand, type Context } from "../command.ts";
 import type { OneRun } from "../loads/run-reader.ts";
 import { CommandError } from "../errors.ts";
-import { changeLoadConfiguration } from "../loads/configuration.ts";
 import {
   AFTER_TRIM,
   TRIM_APPLY,
@@ -14,22 +12,24 @@ import {
   trimApplyKey,
 } from "../loads/drop-runner.ts";
 import { historiesOf, loadsOf } from "../loads/guard.ts";
-import { Day, historyGoing, type LoadHistory } from "../loads/history.ts";
+import { Day, historyGoing } from "../loads/history.ts";
 import { TrimPreview, TrimStatus } from "../loads/history-trim.ts";
+import {
+  checkedRun,
+  configureTrim,
+  report,
+  trimSupport,
+} from "../loads/history-trim-configuration.ts";
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
-import { checkBlock } from "../sources/client-yaml.ts";
-import { trimResource } from "../sources/library.ts";
 import type { Placement } from "../sources/placement.ts";
-import { sourceBlock } from "../sources/schedule.ts";
-import { historySetting } from "./load-history-extend.ts";
+import { historySetting } from "../loads/history-extend.ts";
 
 const Inputs = { load: Type.String(), cutoff: Day };
 const RunInput = { run: Type.String({ description: "The history trim run's ID." }) };
 const Exclusive = "analytics/exclusive-resource";
 const REVIEW_MS = 15 * 60_000;
-const Block = Type.Record(Type.String(), Type.Unknown());
 const TrimReady = Type.Object({
   source: Type.String(),
   cutoff: Day,
@@ -51,23 +51,6 @@ function jobs(context: Context) {
     );
   }
   return { startTrim, trimBuild, trimRevisions };
-}
-
-export async function trimSupport(
-  context: Context,
-  history: LoadHistory,
-  source?: string,
-): Promise<{ reason: string; resource?: never } | { resource: string; reason?: never }> {
-  if (history.days === undefined) {
-    return { reason: "A load that reads the whole source has no day-by-day history to trim." };
-  }
-  if (source === undefined || context.sources === undefined) {
-    return { reason: "This load has no matching source settings for its history days." };
-  }
-  const resource = await trimResource(context.sources, TRIM_JOB, source);
-  return resource === undefined
-    ? { reason: "This Pipelines release has no date-cutoff rule for this source." }
-    : { resource };
 }
 
 async function trimOf(context: Context, load: string) {
@@ -144,40 +127,6 @@ export const loadHistoryTrimPreview = defineCommand({
   },
 });
 
-async function checkedRun(context: Context, id: string, job: string) {
-  const run = await context.runs?.get(id, context.signal);
-  if (run?.job !== job) {
-    throw new CommandError("not_found", `Dagster has no ${job} run with that ID.`);
-  }
-  return run;
-}
-
-function report(run: OneRun, step: string) {
-  return run.reported?.find((each) => each.step === step)?.details ?? {};
-}
-
-export async function trimActivity(
-  context: Context,
-  source: string,
-  cutoff: string,
-): Promise<Pick<LoadHistory, "trimPending" | "trimRun">> {
-  const trimRun = await context.drops?.latestTrim?.(source, cutoff, context.signal);
-  if (trimRun === undefined) {
-    return { trimPending: true };
-  }
-  if (trimRun.status === "succeeded") {
-    const fields = report(await checkedRun(context, trimRun.id, TRIM_JOB), "trim_history");
-    if (
-      fields["receipt_run"] !== undefined &&
-      fields["source"] === source &&
-      fields["cutoff"] === cutoff
-    ) {
-      return { trimRun };
-    }
-  }
-  return { trimPending: true, trimRun };
-}
-
 function ready(run: OneRun): Static<typeof TrimReady> {
   const fields = report(run, "trim_history");
   if (run.status !== "succeeded" || !Value.Check(TrimReady, fields)) {
@@ -251,79 +200,6 @@ async function verified(context: Context, confirm: Confirm) {
   return fields;
 }
 
-function editFloor(text: string | undefined, source: Placement, first: string, cutoff: string) {
-  const block = sourceBlock(text, source.path);
-  if (!Value.Check(Block, block) || block["history_start"] !== first) {
-    throw new CommandError(
-      "conflict",
-      "The source's history settings changed. Preview the trim again.",
-    );
-  }
-  const saved = block["retain_from"];
-  if (Value.Check(Day, saved) && cutoff < saved) {
-    throw new CommandError("invalid_input", "A history trim cannot lower the saved cutoff.");
-  }
-  const next = first > cutoff ? first : cutoff;
-  checkBlock(source, { ...block, history_start: next, retain_from: cutoff });
-  const doc = parseDocument(text ?? "");
-  doc.setIn([...source.path, "retain_from"], cutoff);
-  doc.setIn([...source.path, "history_start"], next);
-  return { next, text: doc.toString() };
-}
-
-async function configure(context: Context, load: string, confirm: Confirm, first: string) {
-  const runner = loadsOf(context);
-  const found = (await runner.list(context.signal)).find(({ name }) => name === load);
-  if (found === undefined) {
-    throw new CommandError("not_found", `Dagster has no load named ${load}.`);
-  }
-  const reload = async () =>
-    runner.reload(
-      { location: found.location, settled: (loads) => loads.some(({ name }) => name === load) },
-      context.signal,
-    );
-  const { source, cutoff } = confirm;
-  return changeLoadConfiguration(
-    context,
-    (before) => {
-      const changed = editFloor(before, source, first, cutoff);
-      return {
-        text: changed.text,
-        message: `Keep ${source.label} history from ${cutoff}`,
-        result: {
-          undo: () => {
-            throw new CommandError(
-              "conflict",
-              "The cutoff edit changed during reload; Dipper did not overwrite it.",
-            );
-          },
-          message: `Restore ${source.label} history settings`,
-          reload,
-          restored: "Dipper restored the previous history settings.",
-        },
-      };
-    },
-    async () => {
-      try {
-        const result = await reload();
-        if (!result.ok) {
-          return result;
-        }
-        const read = await historiesOf(context).read(load, context.signal);
-        return read.days?.first === (first > cutoff ? first : cutoff)
-          ? { result: true }
-          : { reason: "Dagster did not expose the reviewed first day." };
-      } catch (error) {
-        if (error instanceof CommandError) {
-          return { reason: error.message };
-        }
-        throw error;
-      }
-    },
-    "Dipper could not verify the history cutoff",
-  );
-}
-
 export const loadHistoryTrimApply = defineCommand({
   name: "load.history.trim.apply",
   description: "Applies a confirmed preview and removes older rows from the current warehouse.",
@@ -347,7 +223,7 @@ export const loadHistoryTrimApply = defineCommand({
     const start = jobs(context).startTrim;
     await verified(context, confirm);
     if (retainFrom !== cutoff) {
-      await configure(context, load, confirm, first);
+      await configureTrim(context, load, confirm, first);
     }
     const run = await start(
       {
