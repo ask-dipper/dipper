@@ -51,6 +51,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
   Upgrade step: none.
 - `pnpm client:new` generates client files with the same tagged Dipper release that it pins
   in `dipper.env` (#27). Upgrade step: none.
+- Publishing an app or checking a sharing change leaves other workspace edits free to run
+  while Cube answers. If the draft or app file changes during that check, Dipper asks the
+  editor to retry (#17). Upgrade step: none.
 
 ## 0.0.1
 
