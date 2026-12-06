@@ -93,10 +93,10 @@ async function addReader(): Promise<void> {
   await git(repoDir, ["-c", "user.name=S", "-c", "user.email=s@acme.com", "commit", "-qm", "Add"]);
 }
 
-/** Adds a snapshot whose YAML watches fct_refunds, and commits it. */
-async function addSnapshot(): Promise<void> {
-  const file = "transform/snapshots/refund_history.yml";
-  await mkdir(join(repoDir, "transform", "snapshots"), { recursive: true });
+/** Adds a snapshot whose YAML, in the folder, watches fct_refunds, and commits it. */
+async function addSnapshot(folder = "snapshots"): Promise<void> {
+  const file = `transform/${folder}/refund_history.yml`;
+  await mkdir(join(repoDir, "transform", folder), { recursive: true });
   await writeFile(
     join(repoDir, file),
     [
@@ -433,6 +433,13 @@ describe("dbt.remove", () => {
       },
     });
     expect(await git(repoDir, ["rev-parse", "HEAD"])).toBe(head);
+    expect(drop).not.toHaveBeenCalled();
+  });
+
+  it("refuses while a snapshot's YAML in the model folders watches it", async () => {
+    await addSnapshot("models");
+    const refused = await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR));
+    expect(refused.ok ? "" : refused.error.message).toContain("the snapshots refund_history");
     expect(drop).not.toHaveBeenCalled();
   });
 
