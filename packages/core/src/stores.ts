@@ -1,78 +1,22 @@
 // Opens the stores a surface hands to commands: in the stack's Postgres, or in memory where there
-// is no database. The only module in core that knows the Postgres driver.
-import { Pool, type PoolClient } from "pg";
-import { sqlAlerts } from "../alerts/sql.ts";
-import { memoryAlerts } from "../alerts/store.ts";
-import { memoryFeedback, sqlFeedback } from "../feedback/feedback.ts";
-import { memoryHomeMetrics, sqlHomeMetrics } from "../home/metrics.ts";
-import { memoryPins, sqlPins } from "../home/pins.ts";
-import { sqlRoutines } from "../routines/sql.ts";
-import { memoryRoutines } from "../routines/store.ts";
-import { memoryLedger, memoryUsage } from "../usage/memory.ts";
-import { sqlLedger, sqlUsage } from "../usage/sql.ts";
-import { usageLog, type UsageStore } from "../usage/store.ts";
-import type { Queries, Sql } from "./sql.ts";
-import { checkSchema, updateSchema } from "./tables.ts";
-import type { OpenStores, Stores } from "./types.ts";
-
-export type { OpenStores, Stores } from "./types.ts";
-
-/** How long a process waits for Postgres before it gives up on a connection. */
-const CONNECT_MS = 5000;
+// is no database.
+import { sqlAlerts } from "./alerts/sql.ts";
+import { memoryAlerts } from "./alerts/store.ts";
+import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
+import { memoryHomeMetrics, sqlHomeMetrics } from "./home/metrics.ts";
+import { memoryPins, sqlPins } from "./home/pins.ts";
+import { sqlRoutines } from "./routines/sql.ts";
+import { memoryRoutines } from "./routines/store.ts";
+import { memoryLedger, memoryUsage } from "./usage/memory.ts";
+import { sqlLedger, sqlUsage } from "./usage/sql.ts";
+import { usageLog, type UsageStore } from "./usage/store.ts";
+import { postgres } from "./db/postgres.ts";
+import type { Sql } from "./db/sql.ts";
+import { checkSchema, updateSchema } from "./db/tables.ts";
+import type { OpenStores, Stores } from "./store-types.ts";
 
 /** Told of a failure nothing waits on: a usage write, or a dropped idle connection. */
 type Report = (error: unknown) => void;
-
-/**
- * A small pool on the database. pg reports a dropped idle connection, such as when Postgres
- * restarts, as an error on the pool, and with no listener Node would stop the process.
- */
-export function postgres(
-  databaseUrl: string,
-  report: Report,
-): Sql & { readonly close: () => Promise<void> } {
-  const pool = new Pool({
-    connectionString: databaseUrl,
-    max: 4,
-    connectionTimeoutMillis: CONNECT_MS,
-  });
-  pool.on("error", report);
-  return {
-    query: async (text, values) => pool.query(text, values === undefined ? [] : [...values]),
-    transaction: async (work) => inTransaction(await pool.connect(), work, report),
-    close: async () => pool.end(),
-  };
-}
-
-/**
- * Runs the work on one connection between BEGIN and COMMIT, then gives the connection back. A
- * connection whose rollback failed is closed instead, since its state is unknown.
- */
-async function inTransaction<T>(
-  client: PoolClient,
-  work: (tx: Queries) => Promise<T>,
-  report: Report,
-): Promise<T> {
-  let broken: Error | undefined;
-  try {
-    await client.query("BEGIN");
-    const result = await work({
-      query: async (text, values) => client.query(text, values === undefined ? [] : [...values]),
-    });
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    try {
-      await client.query("ROLLBACK");
-    } catch (rollback) {
-      report(rollback);
-      broken = rollback instanceof Error ? rollback : new Error(String(rollback));
-    }
-    throw error;
-  } finally {
-    client.release(broken);
-  }
-}
 
 /** The tables behind a surface's stores. */
 type DomainStores = Omit<Stores, "usage" | "homeMirror"> & { readonly usage: UsageStore };
