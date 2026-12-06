@@ -353,11 +353,17 @@ export function membersOf(query: CubeQuery): string[] {
   ];
 }
 
-/** The members a query filters or sorts by, which can reveal values the result doesn't show. */
+/**
+ * The members a query filters or sorts by, which can reveal values the result doesn't show. A
+ * time dimension's date range filters by it too.
+ */
 function probedMembers(query: CubeQuery): string[] {
   return [
     ...(query.filters ?? []).flatMap(filterMembers),
     ...(query.order ?? []).map(([member]) => memberOf(member)),
+    ...(query.timeDimensions ?? [])
+      .filter((time) => time.dateRange !== undefined)
+      .map((time) => time.dimension),
   ];
 }
 
