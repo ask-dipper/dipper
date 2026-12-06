@@ -1,12 +1,12 @@
 // What removing a dbt snapshot deletes, in Dipper's own words, for the question the chat asks
 // first (concept/data-stack.md#snapshots): when its history starts and how many rows it holds,
 // read from the warehouse through Cube. Its table is named as a new cube's would be, from where
-// the model's other cubes put the schema (cubes/table.ts), in the snapshot's own schema.
+// the model's other cubes put the schema (marts/table.ts), in the snapshot's own schema.
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { tablesOf } from "../model/reads.ts";
-import { tableOf } from "../cubes/table.ts";
+import { tableOf } from "../marts/table.ts";
 import { SNAPSHOT_SCHEMA } from "./snapshot-files.ts";
 import { CommandError } from "../errors.ts";
 import { readMarts, readSchemas } from "../marts/dbt.ts";

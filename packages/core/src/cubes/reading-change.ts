@@ -12,7 +12,7 @@ import { testsKey } from "./key-sql.ts";
 import { lookupsIn } from "../model/lookups.ts";
 import { columnOf, findMart } from "./members.ts";
 import { columnsOf, tablesOf, withLookups, type CubeMart } from "../model/reads.ts";
-import { tableOf } from "./table.ts";
+import { tableOf } from "../marts/table.ts";
 
 export interface ReadingAsk {
   readonly primary_key?: string | readonly string[] | undefined;

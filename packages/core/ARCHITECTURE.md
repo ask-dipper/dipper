@@ -294,6 +294,8 @@ flowchart LR
   start the runner on demand and on schedule, respectively, and share the outcome recording.
 - `model/reads.ts` resolves marts and lookups for Cube, dbt, and lineage. `model/member-plan.ts`
   lays out the YAML and access policy shared by drafts of metrics, segments, and dimensions.
+- `marts/table.ts` infers the warehouse table name from published Cube models. Cube drafts and
+  dbt snapshot history reads use the same database and schema rules.
 - `drafts/kind.ts` defines how versioned drafts plug into the shared commands. Each feature
   owns the rules for the draft it defines. `drafts/checks.ts` handles scratch commits,
   verification, and cleanup for drafts checked by Dagster. `pipes/check-draft.ts` and
