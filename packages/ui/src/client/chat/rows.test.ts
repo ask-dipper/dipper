@@ -303,6 +303,18 @@ describe("a message sent while the agent works", () => {
   });
 });
 
+it("joins a saved tool start to its live completion in one activity row", () => {
+  const rows = rowsOf({
+    ...EMPTY_VIEW,
+    history: [{ type: "tool", callId: "a", tool: "query.run" }],
+    live: [{ kind: "tool", callId: "a", tool: "query.run", state: "ok" }],
+    running: true,
+  });
+  expect(rows.filter((row) => row.kind === "steps")).toEqual([
+    { kind: "steps", steps: [{ callId: "a", tool: "query.run", ok: true }] },
+  ]);
+});
+
 describe("ratedRows", () => {
   const history = [
     { type: "person" as const, text: "Revenue?" },

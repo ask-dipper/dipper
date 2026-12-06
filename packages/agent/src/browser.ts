@@ -270,7 +270,12 @@ export const HistoryItem = Type.Union([
     bar: Type.Optional(BarSelection),
     node: Type.Optional(DriverNodeSelection),
   }),
-  Type.Object({ type: Type.Literal("agent"), text: Type.String() }),
+  Type.Object({
+    type: Type.Literal("agent"),
+    text: Type.String(),
+    /** The saved entry that matches the end of a streamed answer. */
+    entryId: Type.Optional(Type.String()),
+  }),
   Type.Object({
     type: Type.Literal("tool"),
     callId: Type.String(),
@@ -325,6 +330,8 @@ export const AgentEvent = Type.Union([
   Type.Object({ type: Type.Literal("text"), delta: Type.String() }),
   /** The current answer's whole text so far, replacing what the client shows of it. */
   Type.Object({ type: Type.Literal("text_replace"), text: Type.String() }),
+  /** The current answer is saved under this entry ID in the conversation history. */
+  Type.Object({ type: Type.Literal("text_saved"), entryId: Type.String() }),
   Type.Object({
     type: Type.Literal("tool_start"),
     callId: Type.String(),

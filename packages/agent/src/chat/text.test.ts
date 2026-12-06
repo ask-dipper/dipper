@@ -121,4 +121,11 @@ describe("a watch that begins mid-answer or falls behind", () => {
     ]);
     expect(textEvents(snapshot(undefined), streamed)).toEqual([]);
   });
+
+  it("starts fresh when the snapshot contains a new answer after a saved one", () => {
+    const streamed: Streamed = { blocks: ["Checking"], sent: "Checking", saved: "entry-1" };
+    expect(fromSnapshot(snapshot("Checking another table"), streamed)).toEqual([
+      { type: "text", delta: "Checking another table" },
+    ]);
+  });
 });

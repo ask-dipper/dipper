@@ -82,6 +82,9 @@ describe("a run", () => {
     expect(events.at(-1)).toEqual({ type: "run_end" });
     const text = events.flatMap((event) => (event.type === "text" ? [event.delta] : [])).join("");
     expect(text).toBe("Net revenue was [$41,200](value:result/0/sales.net_revenue).");
+    const saved = events.find((event) => event.type === "text_saved");
+    expect(saved?.entryId).toBeTypeOf("string");
+    expect(history).toContainEqual({ type: "agent", text, entryId: saved?.entryId });
   });
 
   it("hands the chat an answer the agent showed, live and when the conversation opens again", async () => {

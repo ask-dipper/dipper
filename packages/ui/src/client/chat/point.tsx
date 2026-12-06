@@ -45,7 +45,7 @@ const wordsAt = (answer: number, tag: number): string => `${String(answer)}.${St
 /**
  * Reads a conversation's events as they arrive, and points at each component of the open app the
  * agent's reply names, in turn, once its tag is whole. A reply's text is one answer until a
- * command runs, and another after it (state.ts).
+ * command runs or its entry is saved, and another after it (state.ts).
  */
 export function pointer(store: OpenAppStore): (event: StreamEvent) => void {
   let answer = -1;
@@ -74,7 +74,7 @@ export function pointer(store: OpenAppStore): (event: StreamEvent) => void {
       answer = -1;
       writing = false;
       stopPointing();
-    } else if (event.type === "tool_start") {
+    } else if (event.type === "tool_start" || event.type === "text_saved") {
       writing = false;
     } else if (event.type === "text" || event.type === "text_replace") {
       write(event);
