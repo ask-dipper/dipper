@@ -286,6 +286,19 @@ describe("get", () => {
   });
 });
 
+it("reads run status without requesting reports, the queue, or timing estimates", async () => {
+  dagster.replies.push({ body: runQueued });
+  const peek = dagsterRuns(dagster.url).peek;
+  if (peek === undefined) {
+    throw new Error("Dagster must support status polling");
+  }
+  const queued = await peek(HISTORY);
+  expect(queued?.status).toBe("queued");
+  expect(queued?.reported).toBeUndefined();
+  expect(dagster.received).toHaveLength(1);
+  expect(dagster.received[0]?.query).not.toContain("eventConnection");
+});
+
 it("follows the selected check run's cursor to its report", async () => {
   const run = {
     runId: "check-1",

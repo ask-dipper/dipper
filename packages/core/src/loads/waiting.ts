@@ -3,7 +3,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { LoadRun } from "./run.ts";
-import type { Runs } from "./run-reader.ts";
+import type { OneRun, Runs } from "./run-reader.ts";
 
 /** Dagster's runs, or not_set_up where there is no Dagster. */
 export function runsOf(context: Context): Runs {
@@ -11,6 +11,48 @@ export function runsOf(context: Context): Runs {
     throw new CommandError("not_set_up", "Runs aren't set up here. Set DIPPER_DAGSTER_URL.");
   }
   return context.runs;
+}
+
+function found(run: OneRun | undefined, id: string): OneRun {
+  if (run === undefined) {
+    throw new CommandError("not_found", `Dagster has no run ${id}. run.list gives the runs' ids.`);
+  }
+  return run;
+}
+
+export async function readRun(context: Context, id: string): Promise<OneRun> {
+  return withWaiting(context, found(await runsOf(context).get(id, context.signal), id));
+}
+
+const ENDED = new Set<LoadRun["status"]>(["succeeded", "failed", "canceled"]);
+
+/** Whether Dagster has finished the run, including an unsuccessful end. */
+export const runEnded = (run: LoadRun): boolean => ENDED.has(run.status);
+
+const POLL_MS = 2_000;
+
+/** Polls status and reads reports and the queue only for the run it returns. */
+export async function waitForRun(
+  context: Context,
+  id: string,
+  seconds: number,
+): Promise<OneRun & { ended: boolean }> {
+  const { get, peek } = runsOf(context);
+  const poll = peek ?? get;
+  const until = Date.now() + seconds * 1000;
+  for (;;) {
+    const seen = found(await poll(id, context.signal), id);
+    if (context.signal?.aborted === true) {
+      return { ...seen, ended: runEnded(seen) };
+    }
+    const remaining = until - Date.now();
+    if (runEnded(seen) || remaining <= 0) {
+      const run =
+        peek === undefined ? await withWaiting(context, seen) : await readRun(context, id);
+      return { ...run, ended: runEnded(run) };
+    }
+    await pause(Math.min(POLL_MS, remaining), context.signal);
+  }
 }
 
 /**

@@ -168,6 +168,22 @@ describe("run.wait", () => {
     expect(runs.get).toHaveBeenCalledTimes(3);
   });
 
+  it("polls status and loads the final run's reports once", async () => {
+    vi.useFakeTimers();
+    const runs = stub(DONE);
+    const peek = vi.fn<Runs["get"]>().mockResolvedValueOnce(QUEUED).mockResolvedValue(DONE);
+    const waited = runCommand(
+      "run.wait",
+      { run: "r-check" },
+      as("sam@acme.com", { ...runs, peek }),
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(waited).resolves.toEqual({ ok: true, result: { ...DONE, ended: true } });
+    expect(peek).toHaveBeenCalledTimes(2);
+    expect(runs.get).toHaveBeenCalledTimes(1);
+    expect(runs.active).not.toHaveBeenCalled();
+  });
+
   it("gives up after the seconds it was given, with why the run still waits", async () => {
     vi.useFakeTimers();
     const runs = stub();

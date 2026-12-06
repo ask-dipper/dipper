@@ -161,6 +161,8 @@ export interface Runs {
   readonly active: (signal?: AbortSignal) => Promise<RunList>;
   /** The run, or undefined when Dagster has none by that id. */
   readonly get: (id: string, signal?: AbortSignal) => Promise<OneRun | undefined>;
+  /** The run without event reports or timing estimates, for polling. */
+  readonly peek?: Runs["get"];
   /** The runs of a window, without why the queued ones wait. */
   readonly history: (window: RunWindow, signal?: AbortSignal) => Promise<RunHistory>;
   /** The run's latest `limit` log lines, or undefined when Dagster has no such run. */
