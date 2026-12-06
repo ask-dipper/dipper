@@ -210,7 +210,6 @@ the file up, or move a small shared piece down.
 | ---------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Cube's client reads metric and model bits | `cube/wording.ts`, `cube/definitions.ts`, `cube/view-coverage.ts` | Move `isIconName` and the view reach types down, and view coverage up      |
 | A rename reaches into app and alert drafts | `model/uses.ts`                                              | Have callers pass the drafts to rewrite, instead of `model` importing them |
-| Loads and Dagster import each other      | `loads/history-trim.ts`, `loads/waiting.ts`, `loads/runner.ts` | Keep run types in `loads`, the port, so only `dagster` imports `loads`     |
 | Drafts know about load runs              | `drafts/schemas.ts` imports `LoadRun`                          | Move the run schema to `loads` beside the draft kind that needs it        |
 
 ## Ports and adapters: the Dagster seam
@@ -227,7 +226,6 @@ flowchart LR
   fake["dagster/fake.ts<br/>recorded replies"] -- implements --> port
   ctx["context.ts"] -- "picks one,<br/>by DIPPER_DAGSTER_URL" --> real
   real --> api[("Dagster")]
-  port -. "3 imports back,<br/>the leak in the table" .-> real
 
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   classDef top fill:#1f2a44,stroke:#1f2a44,color:#ffffff
@@ -237,8 +235,9 @@ flowchart LR
   class api out
 ```
 
-The dotted arrow is the leak from the table above: `loads/` also imports three things from
-`dagster/`, so the port isn't yet independent of its adapter.
+The run-reading port and queued-run schemas live alongside the load port under `loads/`.
+The Dagster adapter maps upstream responses into those shapes. Load commands and draft checks
+can read run status using either the real adapter or a fake.
 
 ## What a command is handed
 
