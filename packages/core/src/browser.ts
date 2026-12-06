@@ -225,7 +225,7 @@ export { HistoryCanceled, HistoryLoad, HistoryStarted, LoadHistory } from "./loa
 export { historyGoing } from "./loads/history.ts";
 export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
-export { OneRun, RunCanceled, RunHistory } from "./dagster/run-reader.ts";
+export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { withinHistory } from "./dagster/run-window.ts";
 export { CadenceSet, cadenceInWords } from "./loads/cadence.ts";
 export {

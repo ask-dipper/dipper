@@ -7,7 +7,7 @@ import { ApiError, type Api } from "../api.ts";
 import { useDraftChanges } from "../data/change-signal.ts";
 import { useEvery } from "../data/refresh.ts";
 import { errorMessage, hasCode } from "../data/load.ts";
-import type { SendOp } from "../layout/edit/context.ts";
+import type { SendOp } from "../data/app-edit.ts";
 import { isShortcut } from "../navigation/keys.ts";
 import { isTyping } from "../navigation/typing.ts";
 

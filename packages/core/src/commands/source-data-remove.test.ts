@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import { DROPS, type Drops } from "../loads/drop-runner.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
-import type { ActiveRun, Runs } from "../dagster/run-reader.ts";
+import type { ActiveRun, Runs } from "../loads/run-reader.ts";
 import { messageOf, setUp } from "../test/sources.ts";
 
 const AUTHOR = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];

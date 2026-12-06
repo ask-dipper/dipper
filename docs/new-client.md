@@ -47,7 +47,8 @@ only reports the versions: moving the pin and restarting stay the steps above.
 
 `dipper.env` pins the Dipper release the client runs, as `DIPPER_VERSION=MAJOR.MINOR.PATCH`. A new
 repo pins this checkout's `VERSION`, the latest release, and `pnpm client:new` refuses until this
-checkout has its tag. `pnpm client:restart` runs that release from a checkout of its tag
+checkout has its tag. The generator comes from that same release. `pnpm client:restart` runs it
+from a checkout of its tag
 `v<version>` in `~/.dipper/releases/<version>`, never from this checkout, and refuses when the
 client has no pin or this checkout lacks the tag (run `git fetch --tags`). To run Dipper code
 newer than the latest release on a client, release it first
@@ -61,7 +62,8 @@ has no `dipper.env`: add one with `DIPPER_VERSION=0.0.1` and commit it.
 ### Pin the client to its machine
 
 Make the client's repo on the machine that will run it. `dipper.env` also names that machine, as
-`DIPPER_HOST=<hostname -s>`, and `pnpm client:new` writes the name of the machine it runs on. On
+`DIPPER_HOST=<hostname -s>`. Releases that support host pinning write this setting when
+`pnpm client:new` creates a client. On
 any other machine, `pnpm client:restart`, `pnpm web`, `pnpm stack`, `pnpm dipper`, and every other
 command run with `DIPPER_CLIENT_DIR` naming the client refuse, and say which machine runs it. A
 client without `DIPPER_HOST` only gets a warning: run `hostname -s` on its machine, add the line to

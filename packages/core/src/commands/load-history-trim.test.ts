@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { Value } from "typebox/value";
-import type { OneRun, Runs } from "../dagster/run-reader.ts";
+import type { OneRun, Runs } from "../loads/run-reader.ts";
 import { CommandError } from "../errors.ts";
 import { AFTER_TRIM, TRIM_CHECK_JOB, TRIM_JOB, type Drops } from "../loads/drop-runner.ts";
 import type { LoadHistories } from "../loads/history.ts";

@@ -2,7 +2,7 @@
 // the load's days as a strip and in words, then the Load history form for developers, or the
 // history load under way (concept/data-stack.md#history). The Loads card reads the history the
 // dialog shows (open-history.ts).
-import { Problem } from "../../components/problem.tsx";
+import { Problem } from "../../states/problem.tsx";
 import {
   historyGoing,
   type HistoryLoad,

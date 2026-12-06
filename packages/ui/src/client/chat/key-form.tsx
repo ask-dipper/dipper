@@ -2,7 +2,7 @@
 // source.key.form; the person fills it in here, and what they enter goes from this form to
 // source.key.set, straight to Pipelines' settings folder. It never reaches the agent, and it is
 // never shown again: the card then says only that a key is set, by whom, and when.
-import { Problem } from "../components/problem.tsx";
+import { Problem } from "../states/problem.tsx";
 import type { KeyForm, KeySet, KeyStatus } from "@dipper/core/browser";
 import { useId, useState, type SyntheticEvent, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";

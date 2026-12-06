@@ -1,7 +1,7 @@
 import Type, { type Static } from "typebox";
 import { Day } from "./history.ts";
 import { LoadRun } from "./runner.ts";
-import { OneRun } from "../dagster/run-reader.ts";
+import { OneRun } from "./run-reader.ts";
 
 export const TrimPreview = Type.Object({
   run: LoadRun,

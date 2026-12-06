@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "../../vendor/shadcn/table.tsx";
-import { Problem } from "./problem.tsx";
+import { Problem } from "../states/problem.tsx";
 
 /**
  * A table of things a person acts on a row at a time, such as tokens or alerts: its column

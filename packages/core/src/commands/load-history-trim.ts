@@ -3,7 +3,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parseDocument } from "yaml";
 import { defineCommand, type Context } from "../command.ts";
-import type { OneRun } from "../dagster/run-reader.ts";
+import type { OneRun } from "../loads/run-reader.ts";
 import { CommandError } from "../errors.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import {

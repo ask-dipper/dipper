@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { useAction } from "../data/action.ts";
-import { Problem } from "./problem.tsx";
+import { Problem } from "../states/problem.tsx";
 
 interface ConfirmRemoveProps {
   readonly name: string;

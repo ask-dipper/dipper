@@ -2,7 +2,7 @@
 // Whoever builds a command's context hands one to commands, as with the issue filer. The loads are
 // the Dagster jobs the stack marks as safe to start by hand (docs/dagster-conventions.md).
 import Type, { type Static } from "typebox";
-import { Waiting } from "../dagster/run-waiting.ts";
+import { Waiting } from "./run-waiting.ts";
 
 /** How a run stands, in Dipper's words. */
 const LoadStatus = Type.Enum(["queued", "running", "succeeded", "failed", "canceled"], {

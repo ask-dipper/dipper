@@ -1,6 +1,4 @@
-// What a gesture on the layout ends in (concept/apps.md#layout): an op, the same one the agent
-// calls. Without a way to send one, as for a viewer or a view in a chat, the layout only shows the
-// app.
+// App edit operations shared by tile controls, optimistic updates, and layout gestures.
 import type { AppOp } from "@dipper/core/browser";
 import { createContext, useContext } from "react";
 
