@@ -12,6 +12,9 @@ ones with "Breaking:", and the steps a client upgrade needs.
   `--wait` now follow both (#14). Upgrade step: use a signed-in session or the local CLI to
   start a preview.
 
+- Downloads and paged SQL explain when grouping by personal data prevents them from reading
+  every row without the `pii` scope. Explicit filters and sorts on personal data are still
+  refused (#8). Upgrade step: none.
 - People without the `pii` scope can no longer give a `dateRange` or `compareDateRange` on a
   time dimension flagged as personal data; the query is refused, as a filter on it is. Grouping by
   it still shows `[hidden]` (#7). Upgrade step: none.
