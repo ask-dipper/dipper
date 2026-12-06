@@ -49,8 +49,16 @@ check_web_service() {
   fi
   # An operator's own settings there would be lost, and a drop-in of Dipper's beside it would lose
   # to it, since systemd applies drop-ins in name order.
-  if [[ -e $web_service_drop_in ]] && [[ $(head -n 1 "$web_service_drop_in") != "$web_service_header" ]]; then
+  [[ -e $web_service_drop_in ]] || return 0
+  if [[ $(head -n 1 "$web_service_drop_in") != "$web_service_header" ]]; then
     echo "$web_service_drop_in isn't Dipper's, and client:restart replaces it on each restart. Move its settings to another drop-in in that folder, or delete it if Dipper wrote it, then run this again (docs/new-client.md)." >&2
+    exit 2
+  fi
+  # One service runs one client: another client's would serve this one's app at its address.
+  local owner
+  owner=$(sed -n 's/^# Client: //p' "$web_service_drop_in" | head -n 1)
+  if [[ -n $owner && $owner != "$2" ]]; then
+    echo "$service runs $owner, not $2: its $web_service_drop_in says so. Give $(basename "$2") a service of its own in DIPPER_WEB_SERVICE." >&2
     exit 2
   fi
 }
@@ -66,8 +74,15 @@ served_url() {
 # Whether the process listens on the URL's port, and the URL answers.
 answers() {
   local pid=$1 url=$2 port
-  port=${url#*://*:}
+  port=${url#*://}
   port=${port%%/*}
+  if [[ $port == *:* ]]; then
+    port=${port##*:}
+  elif [[ $url == https://* ]]; then
+    port=443
+  else
+    port=80
+  fi
   [[ $port =~ ^[0-9]+$ ]] &&
     ss -Hltnp "sport = :$port" 2>/dev/null | grep -q "pid=$pid," &&
     curl --fail --silent --output /dev/null --max-time 2 "$url"
@@ -80,16 +95,11 @@ restart_web_service() {
   local service=$1 client=$2 release=$3 text state pid
   text="$web_service_header
 # dipper.env pins. Each restart replaces this file.
+# Client: $client
 [Service]
 WorkingDirectory=$release
-Environment=\"DIPPER_ENV_FILE=$4\"
-Environment=\"DIPPER_DATA_DIR=$8\"
-Environment=\"DIPPER_SANDBOX_IMAGE=$5\"
-Environment=\"DIPPER_STACK_WAIT_SECONDS=120\"
-Environment=\"DIPPER_PIPELINES_CONTRACT=$6\"
-Environment=\"DIPPER_PIPELINES_CHANGELOG=$7\"
 ExecStart=
-ExecStart=\"$release/stack/web.sh\" --chat \"$client\" --fixed-port"
+ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SANDBOX_IMAGE=$5\" \"DIPPER_STACK_WAIT_SECONDS=120\" \"DIPPER_PIPELINES_CONTRACT=$6\" \"DIPPER_PIPELINES_CHANGELOG=$7\" \"$release/stack/web.sh\" --chat \"$client\" --fixed-port"
   if [[ ! -f $web_service_drop_in || $(<"$web_service_drop_in") != "$text" ]]; then
     printf '%s\n' "$text" >"$web_service_drop_in.new"
     mv "$web_service_drop_in.new" "$web_service_drop_in"

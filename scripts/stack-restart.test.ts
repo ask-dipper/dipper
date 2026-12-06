@@ -291,19 +291,24 @@ describe("pnpm client:restart", () => {
         [
           "# Written by Dipper's pnpm client:restart: it runs the Dipper release the client's",
           "# dipper.env pins. Each restart replaces this file.",
+          `# Client: ${client}`,
           "[Service]",
           `WorkingDirectory=${release}`,
-          `Environment="DIPPER_ENV_FILE=${join(dipper, ".env")}"`,
-          // The data folder the stack mounts, even when the caller's shell named another.
-          `Environment="DIPPER_DATA_DIR=${join(home, ".dipper/clients/Beta Dipper")}"`,
-          `Environment="DIPPER_SANDBOX_IMAGE=dipper-sandbox:1.2.0"`,
-          // After the machine restarts, the server waits for the client's stack to come back.
-          `Environment="DIPPER_STACK_WAIT_SECONDS=120"`,
-          // The toolkit release's contract and notes, as the stack has them.
-          `Environment="DIPPER_PIPELINES_CONTRACT=${contract}"`,
-          `Environment="DIPPER_PIPELINES_CHANGELOG=${join(pipelines, "CHANGELOG.md")}"`,
           "ExecStart=",
-          `ExecStart="${release}/stack/web.sh" --chat "${client}" --fixed-port`,
+          // Set where it starts, so no EnvironmentFile= of the unit's replaces them:
+          [
+            "ExecStart=/usr/bin/env",
+            `"DIPPER_ENV_FILE=${join(dipper, ".env")}"`,
+            // the data folder the stack mounts, even when the caller's shell named another,
+            `"DIPPER_DATA_DIR=${join(home, ".dipper/clients/Beta Dipper")}"`,
+            `"DIPPER_SANDBOX_IMAGE=dipper-sandbox:1.2.0"`,
+            // a wait for the client's stack to come back after the machine restarts,
+            `"DIPPER_STACK_WAIT_SECONDS=120"`,
+            // and the toolkit release's contract and notes, as the stack has them.
+            `"DIPPER_PIPELINES_CONTRACT=${contract}"`,
+            `"DIPPER_PIPELINES_CHANGELOG=${join(pipelines, "CHANGELOG.md")}"`,
+            `"${release}/stack/web.sh" --chat "${client}" --fixed-port`,
+          ].join(" "),
           "",
         ].join("\n"),
       );
@@ -329,6 +334,31 @@ describe("pnpm client:restart", () => {
       expect(await ranLog()).toEqual([]);
       expect(await readFile(dropIn(), "utf8")).toBe("[Service]\nEnvironment=PATH=/opt/node/bin\n");
     });
+
+    it("refuses, before anything stops, a service another client's drop-in runs", async () => {
+      await mkdir(dirname(dropIn()), { recursive: true });
+      const other = [
+        "# Written by Dipper's pnpm client:restart: it runs the Dipper release the client's",
+        "# dipper.env pins. Each restart replaces this file.",
+        "# Client: /srv/other-client",
+        "",
+      ].join("\n");
+      await writeFile(dropIn(), other);
+      expect(failure([client])).toContain(`${service} runs /srv/other-client, not ${client}`);
+      expect(await ranLog()).toEqual([]);
+      expect(await readFile(dropIn(), "utf8")).toBe(other);
+    });
+
+    it("waits on the scheme's port for a web URL that names none", async () => {
+      await writeFile(join(home, "proc/4242/environ"), "DIPPER_WEB_URL=http://127.0.0.1\0");
+      await stub(
+        join(bin, "ss"),
+        `[[ "$*" == *":80"* ]] && echo "LISTEN 0 511 127.0.0.1:80 0.0.0.0:* users:((\\"node\\",pid=4242,fd=21))"`,
+      );
+      expect(restart([client], { DIPPER_WEB_WAIT_SECONDS: "5" })).toContain(
+        "is at http://127.0.0.1 (",
+      );
+    }, 15_000);
 
     it("reloads systemd again when an earlier reload didn't take", async () => {
       restart([client]);

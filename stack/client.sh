@@ -45,8 +45,11 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
   fi
   name=$(basename "$DIPPER_CLIENT_DIR" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' -)
   export COMPOSE_PROJECT_NAME=dipper-$name
-  # Docker starts a client's stack again after the machine restarts (compose.yaml).
-  export DIPPER_RESTART=unless-stopped
+  # Docker starts a client's stack again after the machine restarts (compose.yaml), but not a
+  # copy of Acme's.
+  if ! is_acme "$DIPPER_CLIENT_DIR"; then
+    export DIPPER_RESTART=unless-stopped
+  fi
   export DIPPER_REPO=$DIPPER_CLIENT_DIR
   # Each client's drafts and conversations stay apart from every other's.
   export DIPPER_DATA_DIR=${DIPPER_DATA_DIR:-$HOME/.dipper/clients/$(basename "$DIPPER_CLIENT_DIR")}

@@ -242,6 +242,8 @@ describe("stack/client.sh", () => {
   it("keeps a client's stack running after the machine restarts, and Acme's stopped", async () => {
     expect(settings({ DIPPER_CLIENT_DIR: client }).get("DIPPER_RESTART")).toBe("unless-stopped");
     expect(settings().has("DIPPER_RESTART")).toBe(false);
+    await writeFile(join(client, "client.yaml"), "version: 1\nclient: acme\n");
+    expect(settings({ DIPPER_CLIENT_DIR: client }).has("DIPPER_RESTART")).toBe(false);
     const compose = await readFile(join(ROOT, "compose.yaml"), "utf8");
     for (const service of ["smokescreen", "postgres", "cube"]) {
       const block = compose.split(new RegExp(`^  ${service}:$`, "mu"))[1]?.split(/^ {2}\S/mu)[0];
