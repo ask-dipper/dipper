@@ -209,8 +209,11 @@ the file up, or move a small shared piece down.
 | Leak                                     | Where                                                          | What would untie it                                                       |
 | ---------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Cube's client reads metric and model bits | `cube/wording.ts`, `cube/definitions.ts`, `cube/view-coverage.ts` | Move `isIconName` and the view reach types down, and view coverage up      |
-| A rename reaches into app and alert drafts | `model/uses.ts`                                              | Have callers pass the drafts to rewrite, instead of `model` importing them |
 | Drafts know about load runs              | `drafts/schemas.ts` imports `LoadRun`                          | Move the run schema to `loads` beside the draft kind that needs it        |
+
+`model-uses.ts` and `model-rename.ts` sit at the core package root. They coordinate the
+model files with the app drafts, alerts, and Home choices that reference them. The model folder
+owns the Cube file representation and the low-level text edits those workflows use.
 
 ## Ports and adapters: the Dagster seam
 
