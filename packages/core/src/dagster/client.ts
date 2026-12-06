@@ -44,7 +44,7 @@ import { scheduledStart, scheduleIdOf } from "./as-schedule.ts";
 import { runOf } from "./job-runs.ts";
 import { readsThrough } from "./overview.ts";
 import { latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
-import type { Runs } from "./run-reader.ts";
+import type { Runs } from "../loads/run-reader.ts";
 import { historiesThrough } from "./history.ts";
 import type { LoadHistories } from "../loads/history.ts";
 import { LIST, NAMES, ONE_JOB, RELOAD, START, SWITCH_OFF, SWITCH_ON } from "./queries.ts";
