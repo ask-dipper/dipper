@@ -7,6 +7,8 @@ without a section here. Each section lists the changes a person would notice, st
 ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
+- Admins can save or clear shared palette slots for individual chart series in chat or the CLI
+  using `theme.series.set` (#39). Upgrade step: none.
 
 - Routine scheduling continues while earlier turns are still running. Shutdown stops dispatch
   and bounds the wait for the current scheduling pass (#103). Upgrade step: none.

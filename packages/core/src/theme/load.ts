@@ -5,7 +5,7 @@ import { join, normalize } from "node:path";
 import Type from "typebox";
 import { ifMissing, type FileReport } from "../repo/files.ts";
 import { checkYaml, type Checked } from "../parse.ts";
-import { parseColorsFile } from "./colors-file.ts";
+import { COLORS_FILE, parseColorsFile } from "./colors-file.ts";
 import type { SlotMap } from "./result.ts";
 import { resolvePalette } from "./palette-check.ts";
 import type { Palette } from "./palette.ts";
@@ -29,8 +29,6 @@ export interface Theme {
   readonly slotMap: SlotMap;
 }
 
-const COLORS = "colors.yaml";
-
 interface Parts {
   readonly palette: Checked<Palette>;
   /** Undefined when the repo has no colors.yaml. */
@@ -49,7 +47,7 @@ async function readPalette(repoDir: string, theme: string): Promise<Checked<Pale
 async function readParts(repoDir: string, theme: string | undefined): Promise<Parts> {
   const [palette, slotMap] = await Promise.all([
     theme === undefined ? resolvePalette() : readPalette(repoDir, theme),
-    readFile(join(repoDir, COLORS), "utf8").then(parseColorsFile, ifMissing(undefined)),
+    readFile(join(repoDir, COLORS_FILE), "utf8").then(parseColorsFile, ifMissing(undefined)),
   ]);
   return { palette, slotMap };
 }
@@ -60,7 +58,7 @@ const problemsIn = (checked: Checked<unknown>): readonly string[] =>
 function reports(theme: string | undefined, { palette, slotMap }: Parts): FileReport[] {
   return [
     ...(theme === undefined ? [] : [{ file: normalize(theme), problems: problemsIn(palette) }]),
-    ...(slotMap === undefined ? [] : [{ file: COLORS, problems: problemsIn(slotMap) }]),
+    ...(slotMap === undefined ? [] : [{ file: COLORS_FILE, problems: problemsIn(slotMap) }]),
   ];
 }
 

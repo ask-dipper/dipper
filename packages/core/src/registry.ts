@@ -89,7 +89,7 @@ import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes
 import { skillReference } from "./commands/skill-reference.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
-import { themeGet } from "./commands/theme.ts";
+import { themeGet, themeSeriesSet } from "./commands/theme.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageStatus } from "./commands/usage.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
@@ -219,6 +219,7 @@ export const commands: readonly Command[] = [
   exportDataset,
   exportApp,
   themeGet,
+  themeSeriesSet,
   calendarGet,
   pinAdd,
   pinRemove,
