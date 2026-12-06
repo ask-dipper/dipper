@@ -263,7 +263,13 @@ it("changes a join and the access policy in one publish, and says it does", asyn
   await expect(run("query.run", { measures: [`${NAME}.first`] })).resolves.toMatchObject({
     ok: true,
   });
-  expect(said(await run("query.run", { measures: [`${NAME}.fourth`] }))).not.toContain('"rows"');
+  await expect(run("query.run", { measures: [`${NAME}.fourth`] })).resolves.toMatchObject({
+    ok: false,
+    error: {
+      code: "restricted",
+      message: `You can't query ${NAME}.fourth. It is hidden from your groups.`,
+    },
+  });
 });
 
 const READER = `  - name: ${NAME}_reader

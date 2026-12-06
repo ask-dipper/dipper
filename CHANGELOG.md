@@ -27,6 +27,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   filters, so an app filters by a segment the model publishes instead of repeating it. The agent
   adds them with `app.edit`, an answer whose query used one can be added to an app, and renaming
   or removing a segment finds the apps that use it. Upgrade step: none.
+- Cube edits warn when a member that explicitly says it is public disappears because a sibling
+  cube is removed or the member changes kind (#24). Upgrade step: none.
 
 ## 0.0.1
 
