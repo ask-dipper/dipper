@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { Suspense } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { sampleSession } from "../../../../stories/sample.ts";
 import { matchRoute } from "../../navigation/router.tsx";
@@ -30,7 +30,11 @@ test("Acme's Data health demo inspects and retries a sample failure without call
   vi.stubGlobal("fetch", fetch);
   window.localStorage.setItem("dipper.runs-range", "1h");
   const page = openDemo();
-  expect(await screen.findByText("Sample data", { exact: true })).toBeDefined();
+  await act(async () => {
+    // Wait for the matched route's lazy module to resolve before reading its UI.
+    await import("./acme-data-health.tsx");
+  });
+  expect(screen.getByText("Sample data", { exact: true })).toBeDefined();
   const loads = within(await screen.findByRole("region", { name: "Loads" }));
   fireEvent.click(await loads.findByRole("button", { name: /^History of Shopify orders/u }));
   const dialog = await screen.findByRole("dialog", { name: "Shopify orders history" });
