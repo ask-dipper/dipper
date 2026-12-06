@@ -104,25 +104,36 @@ async function inRepo(repoDir: string, matches: (text: string) => boolean): Prom
   return [...found.flat(), ...top.flat()];
 }
 
-/** The model's other members, and its joins, whose SQL names it by full name, `{short}`, or `CUBE.short`. */
+/** The model's other members whose SQL names it by full name, `{short}`, or `CUBE.short`. */
 function inModel(model: readonly Located[], target: MemberTarget): string[] {
   const full = `${target.cube}.${target.member}`;
-  return model.flatMap(({ cube }) => {
-    const names = (text: string): boolean =>
-      usesMemberInModelSql(text, target, cube.name === target.cube);
-    return [
-      ...membersOf(cube)
-        .filter((member) => `${cube.name}.${member.name}` !== full)
-        .filter(({ sql = "", filters = [] }) =>
-          [sql, ...filters.map((filter) => filter.sql)].some(names),
-        )
-        .map((member) => `${cube.name}.${member.name}`),
-      // Cube reads a join's SQL only when a query crosses the join, so it compiles without the member.
-      ...(cube.joins ?? [])
-        .filter(({ sql = "" }) => names(sql))
-        .map(({ name }) => `the join from ${cube.name} to ${name}`),
-    ];
-  });
+  return model.flatMap(({ cube }) =>
+    membersOf(cube)
+      .filter((member) => `${cube.name}.${member.name}` !== full)
+      .filter(({ sql = "", filters = [] }) =>
+        [sql, ...filters.map((filter) => filter.sql)].some((text) =>
+          usesMemberInModelSql(text, target, cube.name === target.cube),
+        ),
+      )
+      .map((member) => `${cube.name}.${member.name}`),
+  );
+}
+
+/**
+ * The joins in `searched` whose SQL names the member. Cube reads a join's SQL only when a query
+ * crosses the join, so a model whose join names a member that is gone still compiles.
+ */
+export function joinsNaming(
+  model: readonly Located[],
+  name: string,
+  searched: readonly Located[],
+): string[] {
+  const target = memberTargetOf(model, name);
+  return searched.flatMap(({ cube }) =>
+    (cube.joins ?? [])
+      .filter(({ sql = "" }) => usesMemberInModelSql(sql, target, cube.name === target.cube))
+      .map(({ name: to }) => `the join from ${cube.name} to ${to}`),
+  );
 }
 
 interface ValueMatchers {

@@ -290,7 +290,8 @@ it("runs a member added to another cube of the file, and publishes nothing when 
   await commitFile(REPO, FILE, SETUP);
   // The file compiles with it: only a query that names it reaches the column that isn't there.
   const broken = `      - name: broken\n        sql: no_such_column\n        type: sum\n`;
-  const version = await edit([["      - name: read\n", `${broken}      - name: read\n`]]);
+  const at = "      - name: read\n";
+  const version = await edit([[at, `${broken}${at}`]]);
   const head = await git(REPO, ["rev-parse", "HEAD"]);
   for (const outcome of [
     await run("draft.preview", KIND),
@@ -302,6 +303,66 @@ it("runs a member added to another cube of the file, and publishes nothing when 
   }
   expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
   expect(await published()).toBe(both);
+  await expect(run("draft.get", KIND)).resolves.toMatchObject({
+    ok: true,
+    result: { version, definition: { text: both.replace(at, `${broken}${at}`) } },
+  });
+});
+
+it("refuses a saved draft, at preview and at publish, once another file's join reads what it removes", async () => {
+  const version = await edit([[SKU, ""]]);
+  const other = `model/cubes/${NAME}_reader.yml`;
+  await writeFile(join(REPO, other), `cubes:\n${READER}`);
+  await commitFile(REPO, other, SETUP);
+  try {
+    const head = await git(REPO, ["rev-parse", "HEAD"]);
+    for (const outcome of [
+      await run("draft.preview", KIND),
+      await run("draft.publish", { ...KIND, version }),
+    ]) {
+      expect(outcome).toMatchObject({ ok: false, error: { code: "conflict" } });
+      expect(said(outcome)).toContain(
+        `${NAME}.sku can't be removed: it is used by the join from ${NAME}_reader to ${NAME}.`,
+      );
+    }
+    expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
+    expect(await published()).toBe(CUBE);
+    await expect(run("draft.get", KIND)).resolves.toMatchObject({
+      ok: true,
+      result: { version, definition: { text: CUBE.replace(SKU, "") } },
+    });
+  } finally {
+    await unlink(join(REPO, other));
+    await commitFile(REPO, other, { ...SETUP, message: "Undo the stack test" });
+  }
+});
+
+it("publishes a change to another cube of the file and a view beside them, which Cube answers for", async () => {
+  const both = `${CUBE}${READER}`;
+  await writeFile(join(REPO, FILE), both);
+  await commitFile(REPO, FILE, SETUP);
+  const at = "      - name: read\n";
+  const sized = `      - name: sized\n        sql: size\n        type: count\n`;
+  const view = `views:\n  - name: ${NAME}_view\n    cubes:\n      - join_path: ${NAME}\n        includes: [first, type]\n`;
+  const drafted = `${both.replace(at, `${sized}${at}`)}${view}`;
+  const version = await edit([[at, `${sized}${at}`]]);
+  const second = await run("cube.edit", {
+    cube: NAME,
+    version,
+    edits: [{ old: both.replace(at, `${sized}${at}`), new: drafted }],
+  });
+  expect(second).toMatchObject({ ok: true, result: { version: version + 1 } });
+  await expect(run("draft.preview", KIND)).resolves.toMatchObject({
+    ok: true,
+    result: { changes: [`In ${NAME}_reader: Adds the metric sized.`] },
+  });
+  await expect(run("draft.publish", { ...KIND, version: version + 1 })).resolves.toMatchObject({
+    ok: true,
+  });
+  expect(await published()).toBe(drafted);
+  for (const measure of [`${NAME}_reader.sized`, `${NAME}_view.first`]) {
+    await expect(run("query.run", { measures: [measure] })).resolves.toMatchObject({ ok: true });
+  }
 });
 
 it("removes a metric, which Cube then has no answer for", async () => {

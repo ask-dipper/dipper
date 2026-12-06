@@ -1,7 +1,7 @@
 // Reads a cube's draft, the file as it would be, against the file as published
 // (concept/metrics.md#changing-the-model): what it changes, what uses that, and what to warn the
 // person about, for every cube in the file. It refuses only a member that would disappear while
-// something names it. Whether the file is valid is Cube's to say (edit-check.ts). Nothing is
+// something names it, and a view Dipper manages that would break. Whether the file is valid is Cube's to say (edit-check.ts). Nothing is
 // written here.
 import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
@@ -10,7 +10,7 @@ import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { phraseOf } from "../metrics/match-names.ts";
-import { usesOf } from "../metrics/uses.ts";
+import { joinsNaming, usesOf } from "../metrics/uses.ts";
 import {
   membersOf,
   readModel,
@@ -20,6 +20,7 @@ import {
 } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 import { allMembersOf } from "../model/refs.ts";
+import { refuseBrokenViews } from "../model/view-check.ts";
 import { repoText } from "../repo/files.ts";
 import { martsOrNone } from "./calendar-join.ts";
 import {
@@ -79,7 +80,10 @@ async function refuseUsed(
   });
   const used = await Promise.all(
     // Cube reads a join's SQL only when a query crosses it, so the model as drafted is searched too.
-    gone.map(async (name) => ({ name, uses: await usesOf(context, model, name, next) })),
+    gone.map(async (name) => ({
+      name,
+      uses: [...(await usesOf(context, model, name, next)), ...joinsNaming(model, name, next)],
+    })),
   );
   const said = used
     .filter(({ uses }) => uses.length > 0)
@@ -114,16 +118,18 @@ function undated(before: Side, after: Side): string[] {
 /** Whether a query may name the member: Cube hides a key unless the key says it is public. */
 const shown = (member: ModelMember): boolean => member.public ?? member.primary_key !== true;
 
-/** Each member a query may newly name or no longer name, and each the draft adds that says it is public. */
+/** Each member whose `public` flag the draft changes, and each it adds that says it is public. */
 function shownChanges(before: ModelCube, after: ModelCube): string[] {
   return membersOf(after).flatMap((member) => {
     const old = memberIn(before, member.name);
     if (old === undefined) {
       return member.public === true ? [`${member.name} is added as public`] : [];
     }
-    return shown(old) === shown(member)
-      ? []
-      : [`${member.name} becomes ${shown(member) ? "visible" : "hidden"}`];
+    if (shown(old) !== shown(member)) {
+      return [`${member.name} becomes ${shown(member) ? "visible" : "hidden"}`];
+    }
+    // The flag changed and a query may name the member as before, which the person still hears.
+    return old.public === member.public ? [] : [`whether ${member.name} says it is public`];
   });
 }
 
@@ -315,8 +321,7 @@ async function partOf(
       beside && before !== undefined ? changes.map((each) => `In ${name}: ${each}`) : changes,
     uses: await usesOfChanged(context, models.now, name, diffs),
     warnings: [
-      // A cube the draft adds changes nothing that was there: the change itself says it is new.
-      ...(before === undefined ? [] : shapeWarnings(was, after)),
+      ...shapeWarnings(was, after),
       ...titleWarnings(models.next, was.cube, after.cube),
       ...(await personalWarnings(context, after, diffs)),
     ],
@@ -339,6 +344,8 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
     ...drafted.cubes.map((cube) => ({ file, text, cube })),
   ];
   await refuseUsed(context, model, next);
+  // A preview refuses what a publish would, so a view Dipper manages is checked here too.
+  await refuseBrokenViews(context.repoDir, new Map([[file, text]]));
   const after = drafted.drafted();
   // Every other cube of the file the draft adds or changes is read the same way as the drafted one.
   const beside = [...new Set(drafted.cubes.map((cube) => cube.name))]

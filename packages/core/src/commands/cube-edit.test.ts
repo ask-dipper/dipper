@@ -258,7 +258,7 @@ describe("cube.get and cube.edit", () => {
       "a sibling cube inserted",
       {},
       [[FINANCE, `${FINANCE}  - name: extra\n    sql_table: lake.marts.fct_visits\n`]],
-      OUT,
+      ["Changes what extra reads or joins: sql_table.", OUT],
     ],
     [
       "a sibling cube removed",
@@ -622,19 +622,94 @@ describe("cube.get and cube.edit", () => {
     expect(JSON.stringify(fake.queries)).toContain('"measures":["extra.bounced"]');
   });
 
-  it("say when a member the draft adds says it is public", async () => {
-    const { who } = await omar();
-    await expect(
-      edit(who, [
+  const OPEN = metric("open", "        type: count\n        public: true\n");
+  const SAID: [what: string, edits: Edits, warnings: string[]][] = [
+    [
+      "a member the draft adds says it is public",
+      [[DIMENSIONS, `${OPEN}${DIMENSIONS}`]],
+      ["Changes who can see orders: open is added as public."],
+    ],
+    [
+      "a member a query may name already gains the flag",
+      [
         [
-          DIMENSIONS,
-          `${metric("open", "        type: count\n        public: true\n")}${DIMENSIONS}`,
+          "        meta: { aliases: [order count], better: higher }\n",
+          "        meta: { aliases: [order count], better: higher }\n        public: true\n",
         ],
-      ]),
-    ).resolves.toMatchObject({
+      ],
+      ["Changes who can see orders: whether count says it is public."],
+    ],
+    [
+      "a cube the draft adds to the file has a policy and a member that says it is public",
+      [
+        [
+          FINANCE,
+          `${FINANCE}  - name: extra\n    sql_table: lake.marts.fct_visits\n${MEASURES}${OPEN}    access_policy:\n${FINANCE}`,
+        ],
+      ],
+      [
+        "Changes who can see extra: its access policy, open is added as public.",
+        "Changes what extra reads or joins: sql_table.",
+        OUT,
+      ],
+    ],
+  ];
+
+  it.each(SAID)(
+    "say so in the draft and in the preview when %s",
+    async (_what, edits, warnings) => {
+      const { who } = await omar();
+      cubeRuns("orders.open", "orders.count", "extra.open");
+      await expect(edit(who, edits)).resolves.toMatchObject({ ok: true, result: { warnings } });
+      await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+        ok: true,
+        result: { warnings },
+      });
+    },
+  );
+
+  it("refuse a member a cube takes from another while the cube's own SQL reads it", async () => {
+    const child = `${CHILD}${MEASURES}${metric("cogs_twice", '        sql: "{cogs} * 2"\n        type: number\n')}`;
+    const { who } = await omar({ published: `${ORDERS}${child}` });
+    expect(text(await edit(who, [[COGS, ""]]))).toContain(
+      "recent.cogs can't be removed: it is used by recent.cogs_twice.",
+    );
+  });
+
+  it("read a member's own SQL and filters and a join's SQL, and no SQL written deeper in a member", async () => {
+    // Dipper doesn't parse a case label's SQL, so this one is left to Cube and to the person.
+    const banded =
+      '      - name: band\n        type: string\n        case:\n          when:\n            - sql: "{email} is null"\n              label: none\n          else: { label: some }\n';
+    const email =
+      "      - name: email\n        sql: customer_email\n        type: string\n        meta: { pii: true }\n";
+    const { who } = await omar({ published: ORDERS.replace(email, `${email}${banded}`) });
+    await expect(edit(who, [[email, ""]])).resolves.toMatchObject({
       ok: true,
-      result: { warnings: ["Changes who can see orders: open is added as public."] },
+      result: { changes: ["Removes the dimension email."] },
     });
+  });
+
+  it("refuse a draft that would break a view Dipper manages, before Cube is asked", async () => {
+    const view = `views:
+  - name: sales
+    meta: { made_in_dipper: true }
+    cubes:
+      - { join_path: orders, includes: [count] }
+      - { join_path: orders.products, includes: [{ name: count, alias: products }] }
+    access_policy: [{ group: everyone, member_level: { includes: [count, products] } }]
+`;
+    const { who } = await omar({ files: { "model/views/sales.yml": view } });
+    await edit(who, RETITLE);
+    const refused = await edit(
+      who,
+      [["relationship: many_to_one", "relationship: one_to_many"]],
+      1,
+    );
+    expect(text(refused)).toContain(
+      "conflict: View sales: orders no longer joins products as many-to-one or one-to-one. Fix the affected views before making this change.",
+    );
+    expect(fake.queries).toEqual([]);
+    await draftStays(who);
   });
 
   const titled = (name: string, title: string, more = ""): string =>
@@ -1038,7 +1113,15 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     expect(await ordersIn(repoDir)).toBe(FULL);
     await expect(runCommand("draft.get", KIND, who)).resolves.toMatchObject({
       ok: true,
-      result: { version: 1 },
+      result: {
+        version: 1,
+        definition: {
+          text: FULL.replace(
+            metric("hidden", "        type: count\n        public: false\n"),
+            metric("net"),
+          ),
+        },
+      },
     });
   });
 
