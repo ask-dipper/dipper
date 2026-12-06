@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { startFakeCube } from "@dipper/core";
+import { contextFor, runCommand, startFakeCube } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { answerAfter, calls, questionsIn, runs } from "../test/fixtures.ts";
@@ -140,11 +140,14 @@ it("does not ask to publish a batch containing a draft that has changed", async 
   expect(questionsIn(t.events)).toHaveLength(0);
 });
 
-it("asks once about 13 drafts, more than one question used to hold", async () => {
+it("asks once about 13 reviewed drafts", async () => {
   const many = Array.from({ length: 13 }, (_each, index) => ({
-    ...big,
-    title: `Orders over ${String(200 + index)}`,
-    filter: `{CUBE}.order_value > ${String(200 + index)}`,
+    cube: "orders",
+    title: `Order count ${String(index + 1)}`,
+    description: "Counts orders.",
+    type: "count",
+    format: "number",
+    better: "higher",
   }));
   const drafts = many.map(({ title }) => ({
     kind: "metric",
@@ -152,10 +155,19 @@ it("asks once about 13 drafts, more than one question used to hold", async () =>
     version: 1,
   }));
   const t = await openChat(cube.cube, DEV, [
-    ...many.map((metric, index) => runs("metric.draft", metric, `draft-${String(index)}`)),
+    runs("draft.get", { kind: "metric", name: "orders.order_count_1" }, "first-draft"),
     calls("publish_cube_drafts", { drafts }, "many"),
   ]);
-  await t.agent.send(DEV, t.id, { text: "Add all thirteen." });
+  const context = await contextFor(
+    { repoDir: t.repoDir, dataDir: t.dataDir, cube: { apiUrl: cube.cube.apiUrl, secret: "test" } },
+    DEV,
+    { name: "cli" },
+  );
+  const prepared = await Promise.all(
+    many.map(async (metric) => runCommand("metric.draft", metric, context)),
+  );
+  expect(prepared.every(({ ok }) => ok)).toBe(true);
+  await t.agent.send(DEV, t.id, { text: "Publish all thirteen reviewed metrics." });
   await t.agent.idle(DEV, t.id);
   await vi.waitFor(() => {
     expect(questionsIn(t.events)).toHaveLength(1);

@@ -250,6 +250,7 @@ export interface WatchedChat {
   readonly id: string;
   readonly events: AgentEvent[];
   readonly repoDir: string;
+  readonly dataDir: string;
   readonly close: () => Promise<void>;
 }
 
@@ -283,5 +284,5 @@ export async function watchedChat(
     await stop();
     await agent.close();
   };
-  return { agent, id, events, repoDir, close };
+  return { agent, id, events, repoDir, dataDir, close };
 }
