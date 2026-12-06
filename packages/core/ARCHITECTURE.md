@@ -246,8 +246,10 @@ flowchart LR
 
 The run-reading port and queued-run schemas live alongside the load port under `loads/`.
 History trim commands share the report validation and receipt-linked rebuild workflow there.
-The Dagster adapter maps upstream responses into those shapes. Load commands and draft checks
-can read run status using either the real adapter or a fake.
+`dagster/client.ts` connects those ports to the GraphQL transport. `dagster/job-operations.ts`
+supplies job discovery and launch for draft checks, lookup jobs, and the load adapter in
+`dagster/load-jobs.ts`. Load commands and draft checks can read run status using either the real
+adapter or a fake.
 
 ## What a command is handed
 

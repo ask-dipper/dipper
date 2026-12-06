@@ -1,0 +1,171 @@
+// Job discovery and launch over Dagster's GraphQL transport. Loads, draft checks, and
+// lookup and drop jobs use the same selectors and launch-result handling.
+import Type, { type Static } from "typebox";
+import { CommandError } from "../errors.ts";
+import type { LoadRun, LoadStart } from "../loads/runner.ts";
+import { scheduledStart } from "./as-schedule.ts";
+import type { Ask } from "./ask.ts";
+import { runOf } from "./job-runs.ts";
+import {
+  Job,
+  Named,
+  Repositories,
+  placeOf,
+  runConfigOf,
+  startableOf,
+  startables,
+  type Startable,
+} from "./jobs.ts";
+import { LIST, NAMES, ONE_JOB, START } from "./queries.ts";
+
+const Listed = Type.Object({
+  data: Type.Object({
+    repositoriesOrError: Type.Object({
+      __typename: Type.String(),
+      nodes: Type.Optional(Repositories),
+    }),
+  }),
+});
+
+const Names = Type.Object({
+  data: Type.Object({
+    repositoriesOrError: Type.Object({ __typename: Type.String(), nodes: Type.Optional(Named) }),
+  }),
+});
+
+const OneJob = Type.Object({
+  data: Type.Object({
+    pipelineOrError: Type.Union([
+      Type.Object({ ...Job.properties, __typename: Type.Literal("Pipeline") }),
+      Type.Object({ __typename: Type.String(), message: Type.Optional(Type.String()) }),
+    ]),
+  }),
+});
+
+const Started = Type.Object({
+  data: Type.Object({
+    launchRun: Type.Object({
+      __typename: Type.String(),
+      run: Type.Optional(Type.Object({ runId: Type.String(), status: Type.String() })),
+      errors: Type.Optional(Type.Array(Type.Object({ message: Type.String() }))),
+    }),
+  }),
+});
+
+export async function listJobs(ask: Ask, signal: AbortSignal | undefined): Promise<Startable[]> {
+  const { data } = await ask({ query: LIST, signal }, Listed);
+  if (data.repositoriesOrError.nodes === undefined) {
+    throw new CommandError("upstream", "Dagster couldn't list its jobs.");
+  }
+  return startables(data.repositoriesOrError.nodes);
+}
+
+/** Every code location Dagster has loaded, in its order, each once. */
+export async function listLocations(ask: Ask, signal: AbortSignal | undefined): Promise<string[]> {
+  const { repositoriesOrError } = (await ask({ query: NAMES, signal }, Names)).data;
+  if (repositoriesOrError.nodes === undefined) {
+    throw new CommandError("upstream", "Dagster couldn't list its code locations.");
+  }
+  return [...new Set(repositoriesOrError.nodes.map(({ location }) => location.name))];
+}
+
+/** A run's tags as Dagster takes them. */
+const tagList = (tags: Readonly<Record<string, string>>) =>
+  Object.entries(tags).map(([key, value]) => ({ key, value }));
+
+/** Starts the job with the settings and tags; startedRun reads Dagster's answer. */
+export async function launch(
+  ask: Ask,
+  job: Startable,
+  { settings, tags }: Pick<LoadStart, "settings" | "tags">,
+  signal: AbortSignal | undefined,
+): Promise<LoadRun> {
+  const params = {
+    selector: job.selector,
+    runConfigData: runConfigOf(job, settings),
+    executionMetadata: { tags: tagList(tags) },
+  };
+  const { data } = await ask({ query: START, variables: { params }, signal }, Started);
+  return startedRun(job.load.name, data);
+}
+
+/** Starts the run the load's schedule would start now, with the person's tags beside its own. */
+export async function launchAs(
+  ask: Ask,
+  job: Startable,
+  { schedule, tags }: { readonly schedule: string; readonly tags: LoadStart["tags"] },
+  signal: AbortSignal | undefined,
+): Promise<LoadRun> {
+  const planned = await scheduledStart(ask, job, schedule, signal);
+  const params = {
+    selector: job.selector,
+    runConfigData: planned.config,
+    executionMetadata: { tags: [...planned.tags, ...tagList(tags)] },
+  };
+  const { data } = await ask({ query: START, variables: { params }, signal }, Started);
+  return startedRun(job.load.name, data);
+}
+
+export const noLoad = (load: string): CommandError =>
+  new CommandError("not_found", `There is no load named ${load}.`);
+
+/**
+ * The settings Dagster's messages name, each by the last part of its path, such as workers in
+ * root:ops:raw__shop__orders_raw:config:workers. The messages quote values, so only names leave.
+ */
+function refusedSettings(errors: readonly { readonly message: string }[]): string {
+  const names = errors.flatMap(({ message }) => /path [\w:]*:(\w+)/.exec(message)?.[1] ?? []);
+  return [...new Set(names)].join(", ");
+}
+
+/** What Dagster answered a start with, as a run or as the reason it started none. */
+function startedRun(load: string, { launchRun }: Static<typeof Started>["data"]): LoadRun {
+  if (launchRun.run !== undefined) {
+    return runOf(launchRun.run);
+  }
+  if (launchRun.__typename === "RunConfigValidationInvalid") {
+    const names = refusedSettings(launchRun.errors ?? []);
+    const which = names === "" ? "" : `: ${names}`;
+    throw new CommandError("invalid_input", `Dagster refused the settings of ${load}${which}.`);
+  }
+  if (launchRun.__typename === "PipelineNotFoundError") {
+    throw noLoad(load);
+  }
+  if (launchRun.__typename === "UnauthorizedError") {
+    throw new CommandError("forbidden", `Dagster did not allow starting ${load}.`);
+  }
+  throw new CommandError("upstream", `Dagster didn't start ${load} (${launchRun.__typename}).`);
+}
+
+/**
+ * The startable job of that name, as Dagster has it now, or undefined when it has none. It finds
+ * the job's repository from the jobs' names alone, then reads that one job in full.
+ */
+export async function findJob(
+  ask: Ask,
+  name: string,
+  signal: AbortSignal | undefined,
+): Promise<Startable | undefined> {
+  const { repositoriesOrError } = (await ask({ query: NAMES, signal }, Names)).data;
+  if (repositoriesOrError.nodes === undefined) {
+    throw new CommandError("upstream", "Dagster couldn't list its jobs.");
+  }
+  const place = placeOf(repositoriesOrError.nodes, name);
+  if (place === undefined) {
+    return undefined;
+  }
+  const selector = {
+    repositoryLocationName: place.location.name,
+    repositoryName: place.name,
+    pipelineName: name,
+  };
+  const variables = { selector };
+  const { pipelineOrError: job } = (await ask({ query: ONE_JOB, variables, signal }, OneJob)).data;
+  if (job.__typename === "PipelineNotFoundError") {
+    return undefined;
+  }
+  if (!("runs" in job)) {
+    throw new CommandError("upstream", `Dagster couldn't read ${name} (${job.__typename}).`);
+  }
+  return startableOf(place, job);
+}
