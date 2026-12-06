@@ -157,7 +157,8 @@ flowchart LR
   conv -- 1 --> tools
   usage -- 1 --> conv
   conv -- 2 --> usage
-  hooks -- 5 --> tools
+  hooks --> commandRuntime["command-runtime/"]
+  tools --> commandRuntime
   tools -- 6 --> hooks
   sections -- 3 --> conv
 
@@ -172,9 +173,8 @@ What this says:
 - **Conversation storage and browser output have separate entry points.** Features keep state
   through `conversations/`. The chat history and event modules assemble that state for the browser.
   Routines read model usage through `usage/`.
-- **Hooks and tools import each other.** The write hook knows about the batch and publish tools,
-  and those tools reuse the hook's asking. They are two halves of one job, asking before a write,
-  split across two folders.
+- **Hooks and tools share a command runtime.** `command-runtime/` owns tool names and executes
+  registry calls for both. The batch tools use the write hook's approval logic.
 - **The top files are clean.** `extension.ts` imports only hooks, sections, and tools, and
   `index.ts` and `browser.ts` are the only ways in. The loop is all inside.
 

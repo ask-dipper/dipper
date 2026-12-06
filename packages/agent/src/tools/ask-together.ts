@@ -21,7 +21,7 @@ import { fieldsOf } from "../hooks/approval.ts";
 import { togetherQuestion } from "../hooks/wordings.ts";
 import { canonical, keepBatch } from "../hooks/writes.ts";
 import { callContext, type Runtime } from "../runtime.ts";
-import { ASK_TOGETHER } from "./command-names.ts";
+import { ASK_TOGETHER } from "../command-runtime/command-names.ts";
 
 const CHAT: Surface = { name: "chat" };
 

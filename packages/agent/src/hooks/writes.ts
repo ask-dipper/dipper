@@ -36,7 +36,7 @@ import {
   routineGrantOption,
 } from "../routines/routine-grants.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
-import { RUN_COMMAND } from "../tools/commands.ts";
+import { RUN_COMMAND } from "../command-runtime/command-names.ts";
 import {
   ALLOW,
   ALLOW_ALWAYS_ROUTINE,
