@@ -25,6 +25,14 @@ const UPDATE = `UPDATE routine SET owner = $2, name = $3, kind = $4, schedule = 
     grants = $12::jsonb, state = $13, paused_reason = $14, created_at = $15, updated_at = $16
   WHERE id = $1`;
 
+const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
+    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9
+  WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
+
+const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
+    updated_at = greatest(updated_at + interval '1 millisecond', $4::timestamptz)
+  WHERE id = $1 AND grants = $3::jsonb RETURNING id`;
+
 const SET_STATE = `UPDATE routine SET state = $2, paused_reason = $3, updated_at = $4
   WHERE id = $1 AND updated_at = $5::timestamptz RETURNING id`;
 
@@ -100,6 +108,31 @@ export function sqlRoutines(sql: Sql): RoutineStore {
         Routine,
         (await sql.query(LIST, [filter?.owner ?? null, filter?.conversation ?? null])).rows,
       ),
+    setSettings: async (id, settings, prev) => {
+      const { name, schedule, runAt, prompt, skill, skillInputs, delivery, updatedAt } = settings;
+      const { rows } = await sql.query(SET_SETTINGS, [
+        id,
+        name,
+        schedule,
+        runAt,
+        prompt,
+        skill,
+        JSON.stringify(skillInputs),
+        delivery,
+        updatedAt,
+        prev,
+      ]);
+      return rows.length > 0;
+    },
+    setGrants: async (id, grants, previous, at) => {
+      const { rows } = await sql.query(SET_GRANTS, [
+        id,
+        JSON.stringify(grants),
+        JSON.stringify(previous),
+        at,
+      ]);
+      return rows.length > 0;
+    },
     setConversation: async (id, conversation) => {
       await sql.query(SET_CONVERSATION, [id, conversation]);
     },
