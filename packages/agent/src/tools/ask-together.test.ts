@@ -8,9 +8,9 @@ import type { JsonObject } from "@earendil-works/pi-ai";
 import type { Message } from "@earendil-works/pi-ai";
 import { expect, it, vi } from "vitest";
 import { answerAfter, calls, questionsIn, runs, toolTexts } from "../test/fixtures.ts";
-import { openChat, sharedCube } from "../test/fixture-hooks.ts";
+import { openChat, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 
-const cube = sharedCube();
+const testStack = sharedRepoAndCube();
 
 const DEV = "dev@acme.com";
 const ALLOW = [{ question: 0, picked: ["Allow"] }];
@@ -85,7 +85,7 @@ async function fourSchedules() {
   const at: { repoDir?: string } = {};
   const loads = dailyLoads(() => at.repoDir ?? "");
   const chat = await openChat(
-    cube,
+    testStack.cube,
     DEV,
     [
       describing("load.time.set", "rules"),
@@ -136,7 +136,7 @@ const pin = (app: string) => ({ command: "pin.add", input: { app } });
 it("asks once about a mix of changes, in the order given", async () => {
   const seen: Message[][] = [];
   const mixed = [discard("weekly-sales"), discard("margins"), pin("products"), pin("margins")];
-  const t = await openChat(cube, DEV, [
+  const t = await openChat(testStack.cube, DEV, [
     describing("app.discard", "rules"),
     calls("ask_together", { calls: mixed }, "mixed"),
     answerAfter(seen, "Asked."),
@@ -164,11 +164,16 @@ it("asks once about a mix of changes, in the order given", async () => {
  */
 async function refused(together: JsonObject[]) {
   const seen: Message[][] = [];
-  const t = await openChat(cube, DEV, [
-    calls("ask_together", { calls: together }, "rules"),
-    calls("ask_together", { calls: together }, "no"),
-    answerAfter(seen),
-  ]);
+  const t = await openChat(
+    testStack.cube,
+    DEV,
+    [
+      calls("ask_together", { calls: together }, "rules"),
+      calls("ask_together", { calls: together }, "no"),
+      answerAfter(seen),
+    ],
+    { repoDir: testStack.repoDir },
+  );
   await t.agent.send(DEV, t.id, { text: "Go ahead." });
   await t.agent.idle(DEV, t.id);
   expect(t.events).toContainEqual(
@@ -257,7 +262,7 @@ it("refuses to move a load's history start back and load those days under one ye
 });
 
 it("says on each line what its own question would, and once what every line shares", async () => {
-  const t = await openChat(cube, DEV, [
+  const t = await openChat(testStack.cube, DEV, [
     describing("load.history.start", "rules"),
     calls(
       "ask_together",
@@ -288,7 +293,7 @@ it("says on each line what its own question would, and once what every line shar
 it("refuses a set whose rules the agent hasn't read, as Dipper's own words, then asks", async () => {
   const seen: Message[][] = [];
   const both = { calls: [discard("weekly-sales"), discard("margins")] };
-  const t = await openChat(cube, DEV, [
+  const t = await openChat(testStack.cube, DEV, [
     calls("ask_together", both, "first"),
     answerAfter(seen, "Reading the rules."),
     calls("ask_together", both, "again"),
