@@ -5,7 +5,7 @@ import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepoWith, contextIn, logOf } from "./client-repo.ts";
 import { parse } from "yaml";
-import { cronAt } from "./load-time.ts";
+import { cronAt } from "../loads/set-time.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const SETTING = "sources.shopify_sessions.schedule.refresh";
