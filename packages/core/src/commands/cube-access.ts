@@ -13,7 +13,7 @@ import { AUDIENCE_DRAFTS } from "../cubes/stored.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { readDraft, saveDraft } from "../drafts/versioned.ts";
 import { publishChecked } from "../model/publish.ts";
-import { keptKind, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { keptKind, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
 // Who sees a cube is an admin's to change as well as a developer's: it is access, not building.

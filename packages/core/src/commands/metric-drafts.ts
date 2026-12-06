@@ -13,7 +13,8 @@ import { planMetric } from "../metrics/plan.ts";
 import { previewMetric } from "../metrics/preview.ts";
 import { MetricPreviewResult, MOST_COMPARED } from "../metrics/preview-result.ts";
 import { METRIC_DRAFTS } from "../metrics/stored.ts";
-import { draftCommands, MetricName, type DraftStep } from "./model-drafts.ts";
+import type { DraftStep } from "../drafts/kind.ts";
+import { draftCommands, MetricName } from "./model-drafts.ts";
 
 const CompareMetrics = Type.Array(MetricName, {
   maxItems: MOST_COMPARED,

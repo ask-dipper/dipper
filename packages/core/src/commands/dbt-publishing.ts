@@ -18,8 +18,8 @@ import { dropAfter } from "../loads/drops.ts";
 import { withRepoChange } from "../change-repo.ts";
 import type { Held } from "../repo/lock.ts";
 import { checksOf, DBT_CHECKING } from "./dbt-draft-checks.ts";
-import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "./developer-drafts.ts";
-import { namedVersion, type DraftCall, type DraftStep, type KeptKind } from "./model-drafts.ts";
+import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "../drafts/checks.ts";
+import { namedVersion, type DraftCall, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
 /** One file a draft writes: its path in the client repo and its new text. */

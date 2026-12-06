@@ -13,10 +13,10 @@ import { snapshotFilesOf, snapshotRemoval } from "../dbt/snapshot-files.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "./dbt-draft-checks.ts";
-import { developerKept } from "./developer-drafts.ts";
+import { developerKept } from "../drafts/checks.ts";
 import { previewed, publishStep, Removed, removeUnread } from "./dbt-publishing.ts";
 import { RulesResult } from "./dbt-rules.ts";
-import type { DraftStep, KeptKind } from "./model-drafts.ts";
+import type { DraftStep, KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ snapshot: SnapshotName }, { additionalProperties: false });

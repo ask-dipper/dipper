@@ -17,7 +17,7 @@ import { readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { findCube, readModel, type Located } from "../model/model.ts";
 import { publishChecked } from "../model/publish.ts";
-import { modelKept, namedVersion, type KeptKind } from "./model-drafts.ts";
+import { modelKept, namedVersion, type KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ cube: CubeEdit.properties.cube }, { additionalProperties: false });

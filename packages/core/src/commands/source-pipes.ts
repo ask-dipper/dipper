@@ -52,14 +52,14 @@ import {
   developerKept,
   verifyCheckedFiles,
   type Checking,
-} from "./developer-drafts.ts";
+} from "../drafts/checks.ts";
 import {
   namedVersion,
   type DraftCall,
   type DraftCheck,
   type DraftStep,
   type KeptKind,
-} from "./model-drafts.ts";
+} from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 export const Named = Type.Object({ pipe: PipeName }, { additionalProperties: false });

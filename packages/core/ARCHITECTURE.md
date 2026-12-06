@@ -273,7 +273,7 @@ flowchart LR
 1. `command.ts`, then `registry.ts` from `runCommand` down.
 2. `context.ts`, to see what a command can reach.
 3. One small group end to end: `commands/loads.ts`, then `loads/`, then `dagster/client.ts`.
-4. The draft path: `commands/draft.ts`, `commands/model-drafts.ts`, and `drafts/store.ts`.
+4. The draft path: `commands/draft.ts`, `drafts/kind.ts`, and `drafts/store.ts`.
 5. A model edit: `commands/metric-drafts.ts`, then `metrics/`, then `model/write.ts`.
 6. `apps/` last. It is the largest folder, and its own subfolders (`drafts/`, `ops/`) each read
    as a small package.
@@ -291,6 +291,9 @@ flowchart LR
   start the runner on demand and on schedule, respectively, and share the outcome recording.
 - `model/reads.ts` resolves marts and lookups for Cube, dbt, and lineage. `model/member-plan.ts`
   lays out the YAML and access policy shared by drafts of metrics, segments, and dimensions.
+- `drafts/kind.ts` defines how versioned drafts plug into the shared commands. Each feature
+  owns the rules for the draft it defines. `drafts/checks.ts` handles scratch commits,
+  verification, and cleanup for drafts checked by Dagster.
 - `repo/` owns file and git operations. Root workflows such as `validate-repo.ts` and
   `model-rename.ts` coordinate the features that use them.
 

@@ -26,10 +26,10 @@ import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
 import { declaredSources } from "../skills/reference-target.ts";
 import { DBT_CHECKS, dbtCheckOf, scratchName } from "./dbt-draft-checks.ts";
-import { developerKept } from "./developer-drafts.ts";
+import { developerKept } from "../drafts/checks.ts";
 import { previewed, removableKind } from "./dbt-publishing.ts";
 import { runRules, RulesResult } from "./dbt-rules.ts";
-import type { DraftStep } from "./model-drafts.ts";
+import type { DraftStep } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ model: ModelName }, { additionalProperties: false });

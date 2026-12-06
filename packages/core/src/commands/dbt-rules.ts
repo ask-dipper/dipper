@@ -12,7 +12,7 @@ import { readClientYaml } from "../loads/current.ts";
 import { pause, withWaiting } from "../loads/waiting.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { declaredSources } from "../skills/reference-target.ts";
-import { commitForCheck } from "./developer-drafts.ts";
+import { commitForCheck } from "../drafts/checks.ts";
 
 /** How long dbt.draft waits for the rules check, and how often it asks Dagster again. */
 const RULES_WAIT = { ms: 90_000, askEveryMs: 2000 };

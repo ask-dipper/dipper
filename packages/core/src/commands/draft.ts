@@ -2,7 +2,7 @@
 // draft.publish: one set of commands for
 // every kind of versioned draft, a new metric's, segment's, dimension's, cube's, or Cube view's,
 // who sees a cube, a dbt model's, snapshot's, or seed's, and a pipe's (concept/edit-lifecycle.md). Each kind's module says
-// how its drafts are kept, checked, previewed, and published (model-drafts.ts). An app's draft has its own
+// how its drafts are kept, checked, previewed, and published (drafts/kind.ts). An app's draft has its own
 // commands (app-drafts.ts).
 import Type, { type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
@@ -19,7 +19,7 @@ import { dbtSeedKind } from "./dbt-seed.ts";
 import { dbtSnapshotKind } from "./dbt-snapshot.ts";
 import { dimensionKept } from "./dimension-commands.ts";
 import { metricKept } from "./metric-drafts.ts";
-import type { DraftCheck, DraftKindMeta, DraftStep, KeptKind } from "./model-drafts.ts";
+import type { DraftCheck, DraftKindMeta, DraftStep, KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY as AUTHORS_ONLY } from "./roles.ts";
 import { segmentKept } from "./segment-commands.ts";
 import { pipeKind } from "./source-pipes.ts";
