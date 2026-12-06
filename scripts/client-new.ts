@@ -170,9 +170,10 @@ const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
   3. Have a developer ask Dipper's chat to set up a plugin, such as /shopify-sales.`;
 
 async function main(args: readonly string[]): Promise<void> {
-  const { values, positionals } = parseArgs({
+  const { values, positionals, tokens } = parseArgs({
     args: [...args],
     allowPositionals: true,
+    tokens: true,
     options: {
       timezone: { type: "string" },
       admin: { type: "string" },
@@ -181,12 +182,13 @@ async function main(args: readonly string[]): Promise<void> {
       "admin-role": { type: "string" },
     },
   });
-  const [folder, ...rest] = positionals;
-  if (folder === undefined || rest.length > 0) {
+  const folderToken = tokens.find((token) => token.kind === "positional");
+  if (folderToken === undefined || positionals.length !== 1) {
     console.error(USAGE);
     process.exitCode = 2;
     return;
   }
+  const folder = folderToken.value;
   const { "admin-role": adminRole, ...choices } = values;
   const client = clientFrom({
     folder,
@@ -211,19 +213,11 @@ async function main(args: readonly string[]): Promise<void> {
   }
   const revision = git(["rev-parse", `refs/tags/v${client.dipper}^{commit}`]).trim();
   if (git(["rev-parse", "HEAD"]).trim() !== revision || git(["status", "--porcelain"]) !== "") {
-    process.exitCode = await generateAtRelease(ROOT, revision, [
-      resolve(folder),
-      "--timezone",
-      client.timezone,
-      "--admin",
-      client.admin,
-      "--offset",
-      String(client.offset),
-      "--warehouse",
-      client.warehouse,
-      "--admin-role",
-      client.adminRole,
-    ]);
+    // The release chooses the defaults for options the caller left out.
+    const forwarded = args.map((arg, index) =>
+      index === folderToken.index ? resolve(folder) : arg,
+    );
+    process.exitCode = await generateAtRelease(ROOT, revision, forwarded);
     return;
   }
   await makeClientRepo(folder, client);
