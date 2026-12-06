@@ -155,7 +155,7 @@ export { Rating, memoryFeedback, type FeedbackStore } from "./feedback/feedback.
 
 export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
-export { Screenshot } from "./apps/result.ts";
+export { Screenshot } from "@dipper/contracts";
 export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { PLAIN_WORDS, plainWordLines } from "./chat/plain-words.ts";

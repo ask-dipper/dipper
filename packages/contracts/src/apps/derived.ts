@@ -1,10 +1,10 @@
 // What a derived dataset's SQL reads (concept/datasets.md#derived-datasets): the datasets declared
 // above it, as tables, and the app's inputs, as parameters. No DuckDB and no Node modules here, so
 // the browser's DuckDB can share it.
-import { pieceAt } from "../derived/scan.ts";
-import type { SqlParameter, SqlParameters } from "../derived/sql-parameter.ts";
+import { pieceAt } from "../sql/scan.ts";
+import type { SqlParameter, SqlParameters } from "../sql/parameter.ts";
 import type { Resolved } from "../dates/resolve.ts";
-import { inputRefProblem, isDerived, writeRef, type Dataset, type Input } from "@dipper/contracts";
+import { inputRefProblem, isDerived, writeRef, type Dataset, type Input } from "./schema.ts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 type Inputs = Readonly<Record<string, Input>>;
@@ -82,27 +82,53 @@ function datasetAt(datasets: Datasets, name: string): Dataset | undefined {
   return Object.hasOwn(datasets, name) ? datasets[name] : undefined;
 }
 
+/** The dataset itself and its upstreams, in depth-first order, each once. */
+export function* walkDatasets(
+  datasets: Datasets,
+  root: string,
+): Generator<readonly [string, Dataset]> {
+  const seen = new Set<string>();
+  const pending = [root];
+  while (pending.length > 0) {
+    const name = pending.pop();
+    if (name === undefined || seen.has(name)) {
+      continue;
+    }
+    const dataset = datasetAt(datasets, name);
+    if (dataset === undefined) {
+      continue;
+    }
+    seen.add(name);
+    yield [name, dataset];
+    // The stack visits the earliest declared upstream first.
+    for (const upstream of upstreamsOf(datasets, name).reverse()) {
+      pending.push(upstream);
+    }
+  }
+}
+
 /**
  * Whether a dataset run by itself fetches the comparison period: it says `compare: true`, or it is
  * derived and a dataset it reads compares. A derived dataset that compares has every dataset it
  * reads fetch the comparison too, so its SQL never joins one period with another.
  */
 export function compares(datasets: Datasets, name: string): boolean {
-  return (
-    datasetAt(datasets, name)?.compare === true ||
-    upstreamsOf(datasets, name).some((above) => compares(datasets, above))
-  );
+  for (const [, dataset] of walkDatasets(datasets, name)) {
+    if (dataset.compare === true) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Whether a dataset's dates come from a date input: its own dateRange, or one it reads through. */
 export function readsDateRange(datasets: Datasets, name: string): boolean {
-  const dataset = datasetAt(datasets, name);
-  if (dataset === undefined) {
-    return false;
+  for (const [, dataset] of walkDatasets(datasets, name)) {
+    if (!isDerived(dataset) && dataset.timeDimension?.dateRange !== undefined) {
+      return true;
+    }
   }
-  return isDerived(dataset)
-    ? upstreamsOf(datasets, name).some((above) => readsDateRange(datasets, above))
-    : dataset.timeDimension?.dateRange !== undefined;
+  return false;
 }
 
 /** The app's inputs a derived dataset's own SQL reads, each once. Its upstreams read their own. */

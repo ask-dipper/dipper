@@ -1,10 +1,16 @@
 import Type, { type Static } from "typebox";
 import { openDatasetCsv } from "../apps/export.ts";
 import { InputValues } from "../apps/inputs.ts";
-import { DatasetResult, DatasetSlice, SplitDimensionsResult } from "../apps/result.ts";
-import { membersRead } from "../apps/reads.ts";
+import {
+  DatasetResult,
+  DatasetSlice,
+  SplitDimensionsResult,
+  membersRead,
+  AppId,
+  Name,
+  type App,
+} from "@dipper/contracts";
 import { findDataset, runDataset, runSparkline, runSplit } from "../apps/run.ts";
-import { AppId, Name, type App } from "@dipper/contracts";
 import { listSplitDimensions } from "../apps/split.ts";
 import { checkedCall, defineCommand, type Context, type Failure } from "../command.ts";
 import { coverageOf } from "../query/coverage.ts";

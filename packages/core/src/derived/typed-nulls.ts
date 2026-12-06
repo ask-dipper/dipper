@@ -2,7 +2,7 @@
 // for a date, such as date_trunc('month', $end), would fail only when the date has no value.
 // Each such $name in the SQL becomes CAST($name AS its type). The value is still bound, never
 // written into the SQL.
-import { pieceAt } from "./scan.ts";
+import { pieceAt } from "@dipper/contracts";
 
 const CASTS = {
   string: "VARCHAR",

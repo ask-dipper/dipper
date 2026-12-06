@@ -1,16 +1,10 @@
 // What a dataset reads: its inputs, so a page reruns a dataset only when one of them changes, and
 // its Cube members. And what a component reads: its dataset, grouped by that dataset's dimensions.
 import { filterLeaves } from "./filters.ts";
-import { sqlInputs, upstreamsOf } from "./derived.ts";
-import {
-  type Grouped,
-  isDerived,
-  parseRef,
-  type Component,
-  type CubeDataset,
-  type DataComponent,
-  type Dataset,
-} from "@dipper/contracts";
+import { sqlInputs, walkDatasets } from "./derived.ts";
+import type { Component, DataComponent } from "./kinds/index.ts";
+import type { Grouped } from "./kinds/parts.ts";
+import { isDerived, parseRef, type CubeDataset, type Dataset } from "./schema.ts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 
@@ -75,32 +69,23 @@ export function datasetInputs(dataset: Dataset): string[] {
   return [...new Set(refs.flatMap((ref) => parseRef(ref)?.name ?? []))];
 }
 
-/** The dataset of that name, then every dataset it reads, through derived datasets to Cube's. */
-function withUpstreams(datasets: Datasets, name: string): Dataset[] {
-  const dataset = Object.hasOwn(datasets, name) ? datasets[name] : undefined;
-  if (dataset === undefined) {
-    return [];
-  }
-  // Upstreams are declared above, so this ends.
-  const above = upstreamsOf(datasets, name).flatMap((each) => withUpstreams(datasets, each));
-  return [dataset, ...above];
-}
-
 /** Every input the dataset's rows depend on: its own, and those of the datasets it reads. */
 export function inputsRead(datasets: Datasets, name: string): string[] {
-  return [...new Set(withUpstreams(datasets, name).flatMap(datasetInputs))];
+  const inputs = Array.from(walkDatasets(datasets, name), ([, dataset]) => datasetInputs(dataset));
+  return [...new Set(inputs.flat())];
 }
 
 /** Every Cube member the dataset's rows come from: its own, and those of the datasets it reads. */
 export function membersRead(datasets: Datasets, name: string): string[] {
-  return [...new Set(withUpstreams(datasets, name).flatMap(datasetMembers))];
+  const members = Array.from(walkDatasets(datasets, name), ([, dataset]) =>
+    datasetMembers(dataset),
+  );
+  return [...new Set(members.flat())];
 }
 
 /** The datasets a dataset reads, through derived datasets to Cube's, in the order declared. */
 export function datasetsRead(datasets: Datasets, name: string): string[] {
-  // Upstreams are declared above, so this ends.
-  const read = new Set(
-    upstreamsOf(datasets, name).flatMap((each) => [each, ...datasetsRead(datasets, each)]),
-  );
+  const read = new Set(Array.from(walkDatasets(datasets, name), ([upstream]) => upstream));
+  read.delete(name);
   return Object.keys(datasets).filter((each) => read.has(each));
 }

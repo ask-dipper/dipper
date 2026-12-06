@@ -45,7 +45,7 @@ flowchart TB
     drafts[["Drafts<br/>every change waits here until published"]]
   end
 
-  contracts["App files and edit contracts<br/><i>packages/contracts</i>"]
+  contracts["App files, edits, and dataset contracts<br/><i>packages/contracts</i>"]
 
   subgraph outside["What commands read and write"]
     direction LR

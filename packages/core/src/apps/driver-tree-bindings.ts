@@ -7,8 +7,8 @@ import {
   type WalkedDriverNode,
   isDerived,
   type Dataset,
+  groupedOf,
 } from "@dipper/contracts";
-import { groupedOf } from "./reads.ts";
 
 function relationProblem(componentId: string, item: WalkedDriverNode): string[] {
   const { id, node } = item;

@@ -6,9 +6,9 @@ import {
   type DuckDBPreparedStatement,
 } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
-import type { SqlParameter, SqlParameters } from "./sql-parameter.ts";
+import type { SqlParameter, SqlParameters } from "@dipper/contracts";
 
-export type { SqlParameters } from "./sql-parameter.ts";
+export type { SqlParameters } from "@dipper/contracts";
 
 const DAY_MS = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

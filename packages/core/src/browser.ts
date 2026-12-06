@@ -79,7 +79,7 @@ export {
   OptionsResult,
   SplitDimension,
   SplitDimensionsResult,
-} from "./apps/result.ts";
+} from "@dipper/contracts";
 export {
   App,
   type Callout,
@@ -127,8 +127,8 @@ export {
   type DbtColumn,
 } from "./dbt/draft.ts";
 export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
-export { filterLeaves } from "./apps/filters.ts";
-export { datasetGrouping, inputsRead, readsDataset } from "./apps/reads.ts";
+export { filterLeaves } from "@dipper/contracts";
+export { datasetGrouping, inputsRead, readsDataset } from "@dipper/contracts";
 export {
   comparedValue,
   compareDataset,
@@ -158,7 +158,7 @@ export {
 export { inputDates } from "./dates/compare.ts";
 export { minutesOf } from "./dates/grain.ts";
 export { type Compare, DateRangeValue } from "./dates/expression.ts";
-export { periodOf } from "./dates/resolve.ts";
+export { periodOf } from "@dipper/contracts";
 export { phraseOf, spansIn, type Named } from "./metrics/match-names.ts";
 export {
   canBeOnHome,
