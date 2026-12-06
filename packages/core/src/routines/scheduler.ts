@@ -3,7 +3,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { lastDue, oneOffDue, parseCron, type Cron } from "../schedule/cron.ts";
-import type { RoutineRunner } from "./runner.ts";
+import type { RoutineRunner, StartedRoutineRun } from "./runner.ts";
 import type { Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
@@ -19,9 +19,14 @@ export interface RoutineSchedulerParts {
   readonly contextOf: (owner: string) => Promise<Context | undefined>;
   readonly now: () => Date;
   readonly report: (error: unknown) => void;
+  readonly signal?: AbortSignal | undefined;
 }
 
-type Parts = RoutineSchedulerParts & { readonly at: Date; readonly timezone: string };
+type Parts = RoutineSchedulerParts & {
+  readonly at: Date;
+  readonly timezone: string;
+  readonly pending: Map<string, Promise<void>>;
+};
 
 type DuePlan =
   | { readonly kind: "skip" }
@@ -83,7 +88,11 @@ function planFor(routine: Routine, timezone: string, at: Date): DuePlan {
 /** Re-reads the routine to confirm no owner edit occurred while earlier work ran. */
 async function current(store: RoutineStore, listed: Routine): Promise<Routine | undefined> {
   const latest = await store.get(listed.id);
-  return latest?.state === "active" && latest.updatedAt === listed.updatedAt ? latest : undefined;
+  return latest?.state === "active" &&
+    latest.updatedAt === listed.updatedAt &&
+    latest.lastRun?.at === listed.lastRun?.at
+    ? latest
+    : undefined;
 }
 
 async function pauseRoutine(parts: Parts, routine: Routine, reason: string): Promise<void> {
@@ -95,7 +104,7 @@ async function pauseRoutine(parts: Parts, routine: Routine, reason: string): Pro
 }
 
 async function attend(parts: Parts, listed: Routine): Promise<boolean> {
-  if (listed.state !== "active") {
+  if (listed.state !== "active" || parts.pending.has(listed.id)) {
     return false;
   }
   const plan = planFor(listed, parts.timezone, parts.at);
@@ -115,39 +124,75 @@ async function attend(parts: Parts, listed: Routine): Promise<boolean> {
     return false;
   }
   const previousRun = await lastSummaryOf(parts.store, routine);
+  if (parts.signal?.aborted === true) {
+    return false;
+  }
   const started = await parts.runner.start(routine, {
     requestId: plan.requestId,
     at: parts.at,
     previousRun,
   });
-  let target = routine;
-  if (routine.conversation === null && started.conversation !== null) {
-    await parts.store.setConversation(routine.id, started.conversation);
-    target = { ...routine, conversation: started.conversation };
-  }
-  const result = await started.settled;
-  await recordRoutineOutcome(parts.store, target, {
-    at: parts.at,
-    requestId: plan.requestId,
-    result,
-    runner: parts.runner,
-  });
+  const settled = recordAfterTurn(parts, routine, plan.requestId, started)
+    .catch(parts.report)
+    .finally(() => {
+      parts.pending.delete(routine.id);
+    });
+  parts.pending.set(routine.id, settled);
   return true;
 }
 
-/** Runs every active due routine once and forgets runs older than 365 days. */
-export async function runDueRoutines(scheduler: RoutineSchedulerParts): Promise<number> {
+async function rememberConversation(parts: Parts, routine: Routine, conversation: string | null) {
+  if (routine.conversation !== null || conversation === null) {
+    return routine;
+  }
+  await parts.store.setConversation(routine.id, conversation);
+  return { ...routine, conversation };
+}
+
+async function recordAfterTurn(
+  parts: Parts,
+  routine: Routine,
+  requestId: string,
+  started: StartedRoutineRun,
+): Promise<void> {
+  const [target, result] = await Promise.all([
+    rememberConversation(parts, routine, started.conversation),
+    started.settled,
+  ]);
+  await recordRoutineOutcome(parts.store, target, {
+    at: parts.at,
+    requestId,
+    result,
+    runner: parts.runner,
+  });
+}
+
+/**
+ * Starts each due routine and forgets old runs. A scheduling loop supplies a map held across
+ * passes so outcomes are recorded as they finish. A one-shot caller waits for its outcomes.
+ */
+export async function runDueRoutines(
+  scheduler: RoutineSchedulerParts,
+  inFlight?: Map<string, Promise<void>>,
+): Promise<number> {
   const at = scheduler.now();
   const { timezone } = await scheduler.settings();
   await scheduler.store.forgetRuns(new Date(at.getTime() - KEEP_RUNS_DAYS * DAY_MS).toISOString());
-  const parts: Parts = { ...scheduler, at, timezone };
+  const pending = inFlight ?? new Map<string, Promise<void>>();
+  const parts: Parts = { ...scheduler, at, timezone, pending };
   let ran = 0;
   for (const listed of await scheduler.store.list()) {
+    if (scheduler.signal?.aborted === true) {
+      break;
+    }
     try {
       ran += (await attend(parts, listed)) ? 1 : 0;
     } catch (error) {
       scheduler.report(error);
     }
+  }
+  if (inFlight === undefined) {
+    await Promise.all(pending.values());
   }
   return ran;
 }

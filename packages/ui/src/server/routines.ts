@@ -8,8 +8,11 @@ import {
   type RoutineRunner,
   type Stores,
 } from "@dipper/core";
-import { startMinuteSchedule, type MinuteScheduleOptions, type Pass } from "./schedule.ts";
+import { startMinuteSchedule, type MinuteScheduleOptions } from "./schedule.ts";
 import { reportError } from "./telemetry/log.ts";
+
+const STOP_WAIT_MS = 5_000;
+type RoutinePass = (now: () => Date, signal?: AbortSignal) => Promise<number>;
 
 /** Reports a failed pass or routine error by its class. */
 function failed(error: unknown): void {
@@ -17,19 +20,24 @@ function failed(error: unknown): void {
 }
 
 /** A pass over the stack's routines, each scheduled run executed as its owner. */
-export function routinePass(config: Config, stores: Stores, runner: RoutineRunner): Pass {
-  return async (now) =>
-    runDueRoutines({
-      store: stores.routines,
-      runner,
-      settings: async () => {
-        const { timezone } = await readClientConfig(config.repoDir);
-        return { timezone };
+export function routinePass(config: Config, stores: Stores, runner: RoutineRunner): RoutinePass {
+  const inFlight = new Map<string, Promise<void>>();
+  return async (now, signal) =>
+    runDueRoutines(
+      {
+        store: stores.routines,
+        runner,
+        settings: async () => {
+          const { timezone } = await readClientConfig(config.repoDir);
+          return { timezone };
+        },
+        contextOf: async (owner) => ownerContext(config, owner, stores),
+        now,
+        report: failed,
+        signal,
       },
-      contextOf: async (owner) => ownerContext(config, owner, stores),
-      now,
-      report: failed,
-    });
+      inFlight,
+    );
 }
 
 /**
@@ -38,12 +46,27 @@ export function routinePass(config: Config, stores: Stores, runner: RoutineRunne
  * (concept/measurement.md#uptime-and-missed-schedules).
  */
 export function startRoutines(
-  pass: Pass,
+  pass: RoutinePass,
   options: MinuteScheduleOptions = {},
 ): () => Promise<void> {
-  return startMinuteSchedule(
-    pass,
+  const shutdown = new AbortController();
+  const stop = startMinuteSchedule(
+    async (now) => pass(now, shutdown.signal),
     { alive: "routine_scheduler_ran", failed: "routine_scheduler_failed" },
     options,
   );
+  return async () => {
+    shutdown.abort();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const limit = new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => {
+          resolve(undefined);
+        }, STOP_WAIT_MS);
+      });
+      await Promise.race([stop(), limit]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 }

@@ -119,6 +119,35 @@ async function seed(overrides: Partial<StoredRoutine> = {}): Promise<StoredRouti
 }
 
 describe("runDueRoutines", () => {
+  it("starts the next due routine without waiting for the first turn and does not start it twice", async () => {
+    await seed();
+    await seed({ id: "r2" });
+    const first = Promise.withResolvers<Awaited<StartedRoutineRun["settled"]>>();
+    const usual = startBehavior;
+    startBehavior = async (routine, requestId, previousRun) => {
+      const started = await usual(routine, requestId, previousRun);
+      return routine.id === "r1" ? { ...started, settled: first.promise } : started;
+    };
+    const inFlight = new Map<string, Promise<void>>();
+    try {
+      await expect(runDueRoutines(parts(), inFlight)).resolves.toBe(2);
+      expect(startedIds).toHaveLength(2);
+      expect((await store.get("r1"))?.state).toBe("active");
+      await expect(runDueRoutines(parts(), inFlight)).resolves.toBe(0);
+      expect(startedIds).toHaveLength(2);
+    } finally {
+      first.resolve({
+        outcome: "ran",
+        conversation: "conv-1",
+        summary: null,
+        error: null,
+        costUsd: 0,
+      });
+    }
+    await Promise.all(inFlight.values());
+    expect((await store.get("r1"))?.state).toBe("completed");
+  });
+
   it("skips future one-offs, runs due ones once, and completes them", async () => {
     await seed({ runAt: "2026-11-18T14:01:00.000Z" });
     await expect(runDueRoutines(parts())).resolves.toBe(0);
