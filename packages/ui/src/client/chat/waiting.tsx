@@ -12,7 +12,7 @@ import { HourglassIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { Bird } from "../brand/bird.tsx";
 import { inFlight } from "../data/run-status.ts";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 import type { ChatApi } from "./chat-api.ts";
 import { about } from "./plan.tsx";
 import { usePolled, useRuns, type ReadById } from "./use-runs.ts";

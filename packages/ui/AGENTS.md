@@ -14,7 +14,7 @@ that serves it, runs commands, hosts chat, and serves external MCP. The repo's
 
 ## Where things are
 
-- `src/client/shell/routes.tsx` lists every page by address; pages live in `src/client/pages/`.
+- `src/client/routes.tsx` lists every page by address; pages live in `src/client/pages/`.
 - `src/client/api.ts` is the only module that calls the server. Every reply is parsed with a
   schema from `@dipper/core/browser`. The other `*-api.ts` files group calls by page.
 - `src/server/main.ts` starts the server (`pnpm web` at the repo root). `src/server/commands.ts`
@@ -33,8 +33,8 @@ that serves it, runs commands, hosts chat, and serves external MCP. The repo's
   Write a date, a time, a count, a run's status, or a polling loop with these before adding
   another, and never write a time with `toLocaleString()` or a formatter without a `timeZone`. Write names in a sentence with `listed` from
   `@dipper/core/browser`, not a join by hand or a new `Intl.ListFormat`.
-- `src/client/charts/` holds the first-party chart primitives (line, area, bar, scatter, axes,
-  tooltips, markers).
+- `@dipper/charts` supplies chart primitives (line, area, bar, scatter, axes, tooltips, markers).
+  Tile components here prepare their data and configure them.
 - `src/vendor/` holds code copied from shadcn, with a README saying what changed and a ratcheted
   file/line budget in `vendor-budget.json`. Lint skips it.
 

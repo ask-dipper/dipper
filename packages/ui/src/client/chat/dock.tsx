@@ -19,7 +19,7 @@ import { reportDraftChanged, useSkillsChanges } from "../data/change-signal.ts";
 import { settle, useLoad } from "../data/load.ts";
 import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "../data/open-app.ts";
 import { download, fromBase64 } from "../download.ts";
-import { navigate } from "../shell/router.tsx";
+import { navigate } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";

@@ -23,7 +23,8 @@ flowchart TB
 
   subgraph ways["Ways in: thin adapters, no rules of their own"]
     direction LR
-    client["Web client<br/><i>packages/ui/src/client</i><br/>pages, charts, chat panel"]
+    client["Web client<br/><i>packages/ui/src/client</i><br/>pages, chart tiles, chat panel"]
+    charts["Chart primitives<br/><i>packages/charts</i>"]
     server["Web server<br/><i>packages/ui/src/server</i><br/>sign-in, commands, chat, /mcp, timers"]
     agent["Chat agent<br/><i>packages/agent</i><br/>prompt, tools, hooks"]
     mcp["External MCP<br/><i>packages/mcp-server</i><br/>a few fixed tools"]
@@ -58,6 +59,7 @@ flowchart TB
   sources(["Shopify, Klaviyo,<br/>ad platforms, sheets"])
 
   staff --> client --> server
+  client --> charts
   dev --> cli
   host --> server
   server --> agent
@@ -88,7 +90,7 @@ flowchart TB
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   classDef out fill:#f4ecfb,stroke:#7b4bb7,color:#2e1452
   class staff,dev,host,ai,sources person
-  class client,server,agent,mcp,cli way
+  class client,charts,server,agent,mcp,cli way
   class door,gate door
   class wquery,wapps,wmodel,wdata,wpeople,drafts work
   class repo,cube,dagster,box,pg,wh out
@@ -98,8 +100,9 @@ What to notice:
 
 - **The web server hosts three ways in.** The browser's command calls, the chat agent, and the
   `/mcp` endpoint all live in one Node process. The CLI is the only way in that runs on its own.
-- **Only `packages/ui` imports the other packages.** `agent`, `mcp-server`, and `cli` each import
-  `core` and nothing else, and `core` imports none of them.
+- **The web client composes `@dipper/charts` with application data.** The renderer has no
+  Dipper package dependencies. The agent, MCP server, and CLI each reach commands through
+  `@dipper/core`.
 - **Dipper holds no warehouse login.** Rows come only through Cube, and the warehouse changes only
   when Dipper asks Dagster to start a Pipelines job by name.
 
@@ -340,7 +343,7 @@ flowchart TB
 
   subgraph leaks["What leaks, in every package"]
     direction LR
-    core["core<br/>repo/validate.ts, db/stores.ts"]
+    core["core<br/>repo/validate.ts"]
     ui["ui<br/>shell and chat, components<br/>and layout import each other"]
     agent["agent<br/>conversations/events.ts<br/>and history.ts"]
   end
@@ -365,7 +368,8 @@ flowchart TB
   dependency-cruiser blocks that, but at the level of folders most of each package is one loop:
   31 of 42 folders in core, 9 of 10 in the agent. Most of it traces back to a few files that
   gather every feature and sit below them. Moving those up is the first refactor worth doing.
-- **The weight is lopsided.** Core and the web client are about 70,000 and 65,000 lines; the CLI
+- **The weight is lopsided.** Core and the web client were about 70,000 and 65,000 lines in the
+  original audit. Chart rendering now accounts for about 6,900 lines in its own package. The CLI
   and the MCP server are under 1,000 each. In core, `apps/` alone is about 10,000 lines. In the
   web client, the Data and Data health pages are 12,000 lines between them, and the chat panel is
   about as large as the whole agent behind it.

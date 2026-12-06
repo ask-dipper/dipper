@@ -1,17 +1,15 @@
 // No hard-coded colors (concept/interface.md, "Built from"): every color comes from the
 // --theme-* tokens in client/styles.css, so a theme or a mode changes all of them at once.
 //
-// The scan covers every source file of the package and its two HTML pages, comments aside:
+// The scan covers the UI and charts sources and the two HTML pages, comments aside:
 // - Vendored code (src/vendor) is included. It is Dipper's own code now, and a color written
 //   there would ignore the theme like any other. ALLOWED lists its few exceptions.
 // - Tests are left out, since they name made-up colors to check that tokens pass through.
 // - client/styles.css may write colors, but only as the value of a --theme-* token.
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readStyleSource as read, styleSources } from "../test/client/style-sources.ts";
 
-const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
-const TOKENS = "src/client/styles.css";
+const TOKENS = "ui/src/client/styles.css";
 
 /**
  * Colors that may stay, by file. Keep this list tiny: each entry is a color that never reaches
@@ -19,7 +17,7 @@ const TOKENS = "src/client/styles.css";
  */
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // SVG mask stops, where white means "show this part", whatever the theme.
-  "src/client/charts/grid.tsx": ['"white"'],
+  "charts/src/grid.tsx": ['"white"'],
 };
 
 const PALETTE =
@@ -60,15 +58,10 @@ function findColors(text: string, allowed: readonly string[] = []): string[] {
     );
 }
 
-/** The package's source files and pages, as paths from the package's folder. */
+/** The chart and UI sources, plus the web client and MCP view entry pages. */
 function sourceFiles(): string[] {
-  const sources = readdirSync(`${PACKAGE}/src`, { recursive: true, encoding: "utf8" })
-    .map((file) => `src/${file.replaceAll("\\", "/")}`)
-    .filter((file) => /\.(?:ts|tsx|css)$/.test(file) && !/\.test\.tsx?$/.test(file));
-  return [...sources, "index.html", "view.html"].toSorted();
+  return [...styleSources(), "ui/index.html", "ui/view.html"].toSorted();
 }
-
-const read = (file: string): string => readFileSync(`${PACKAGE}/${file}`, "utf8");
 
 describe("the scan", () => {
   it.each([
@@ -106,12 +99,12 @@ describe("the scan", () => {
 describe("the interface's colors", () => {
   it("scans the components, the vendored code, and the pages", () => {
     const files = sourceFiles();
-    expect(files).toContain("src/client/shell/top-bar.tsx");
-    expect(files).toContain("src/vendor/shadcn/button.tsx");
-    expect(files).toContain("src/client/charts/grid.tsx");
-    expect(files).toContain("index.html");
+    expect(files).toContain("ui/src/client/shell/top-bar.tsx");
+    expect(files).toContain("ui/src/vendor/shadcn/button.tsx");
+    expect(files).toContain("charts/src/grid.tsx");
+    expect(files).toContain("ui/index.html");
     expect(files).toContain(TOKENS);
-    expect(files).not.toContain("src/colors.test.ts");
+    expect(files).not.toContain("ui/src/colors.test.ts");
   });
 
   it("come from the theme's tokens, never from a color written in a file", () => {

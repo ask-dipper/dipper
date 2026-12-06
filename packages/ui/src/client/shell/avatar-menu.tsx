@@ -28,8 +28,8 @@ import { Avatar } from "../components/avatar.tsx";
 import { errorMessage } from "../data/load.ts";
 import { MODES, useMode, type Mode } from "../theme/mode.ts";
 import { forgetCookie } from "../browser/stored.ts";
-import { PAGE_ICONS } from "./pages.ts";
-import { Link } from "./router.tsx";
+import { PAGE_ICONS } from "../navigation/pages.ts";
+import { Link } from "../navigation/router.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
 
 const AVATAR_PAGES: readonly TopPageId[] = ["metrics", "data-health", "alerts", "settings"];

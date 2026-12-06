@@ -11,7 +11,7 @@ import { Loaded } from "../states/loaded.tsx";
 import { drawingOf } from "../components/kinds/index.ts";
 import { AsOfTime } from "../components/as-of-time.tsx";
 import { PageProvider, type Page } from "../page.ts";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { AnswerMenu, PngStatus, usePng, type PngState } from "./answer-menu.tsx";
 import { useAnswerTools, type Look } from "./answer-tools.ts";

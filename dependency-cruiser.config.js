@@ -76,7 +76,7 @@ export default {
       name: "pages-are-routes",
       comment: "Only the route table opens pages. Shared modules live outside pages/.",
       severity: "error",
-      from: { pathNot: [`${UI}/(pages/|shell/routes[.]tsx$)`, UI_TEST_OR_STORY, UI_SUPPORT] },
+      from: { pathNot: [`${UI}/(pages/|routes[.]tsx$)`, UI_TEST_OR_STORY, UI_SUPPORT] },
       to: { path: `${UI}/pages/` },
     },
     {

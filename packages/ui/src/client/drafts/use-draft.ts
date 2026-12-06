@@ -8,8 +8,8 @@ import { useDraftChanges } from "../data/change-signal.ts";
 import { useEvery } from "../data/refresh.ts";
 import { errorMessage, hasCode } from "../data/load.ts";
 import type { SendOp } from "../layout/edit/context.ts";
-import { isShortcut } from "../shell/keys.ts";
-import { isTyping } from "../shell/typing.ts";
+import { isShortcut } from "../navigation/keys.ts";
+import { isTyping } from "../navigation/typing.ts";
 
 export type DraftCalls = Pick<
   Api,

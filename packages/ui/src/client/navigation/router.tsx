@@ -1,11 +1,11 @@
 // A small router: a table of routes, the browser's address as the only state, and links that
 // change the page without loading it again, so the top bar stays put.
 //
-// To add a page, add a route to shell/routes.tsx. To move between pages, render a <Link> or call
+// To add a page, add a route to routes.tsx. To move between pages, render a <Link> or call
 // navigate().
 import type { ReactNode } from "react";
 
-export { Link, navigate, useHash, usePathname, useSearch } from "../navigation/location.tsx";
+export { Link, navigate, useHash, usePathname, useSearch } from "./location.tsx";
 
 /** The values of a path's ":name" parts, such as { id: "weekly-sales" } for "/apps/:id". */
 type Params = Readonly<Record<string, string>>;

@@ -3,38 +3,22 @@
 // so hovering a chart doesn't redraw them.
 import { scaleBand, scaleLinear, scaleTime } from "@visx/scale";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useState, type ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { Profiler, useState, type ReactNode } from "react";
+import { describe, expect, it } from "vitest";
 import {
   ChartProvider,
   type ChartContextValue,
   type TooltipData,
-} from "../charts/chart-context.tsx";
-import { DEFAULT_CHART_LIFECYCLE } from "../charts/chart-phase.ts";
-import { BarCategoryAxis } from "../charts/horizontal-bar-axes.tsx";
-import { categoryX, numberX, timeX, type XModel } from "../charts/x-model.ts";
+  DEFAULT_CHART_LIFECYCLE,
+  BarCategoryAxis,
+  categoryX,
+  numberX,
+  timeX,
+  type XModel,
+} from "@dipper/charts";
 import { EventMarkers } from "./event-markers.tsx";
 import { ReferenceLabels } from "./reference-lines.tsx";
 import { overlayLabels } from "./scatter-overlays.tsx";
-
-/** How many times a component has read the chart's context: once each time it draws. */
-const reads = vi.hoisted(() => ({ count: 0 }));
-
-vi.mock(import("../charts/chart-context.tsx"), async (importOriginal) => {
-  const actual = await importOriginal();
-  const counted =
-    <T,>(read: () => T) =>
-    (): T => {
-      reads.count += 1;
-      return read();
-    };
-  return {
-    ...actual,
-    useChart: counted(actual.useChart),
-    useChartStable: counted(actual.useChartStable),
-    useChartHover: counted(actual.useChartHover),
-  };
-});
 
 const day = new Date("2026-03-02T00:00:00.000");
 const rows = [{ date: day, label: "North", value: 10 }];
@@ -118,11 +102,24 @@ const OVERLAYS: Record<string, ReactNode> = {
 describe("chart overlays while the pointer moves", () => {
   it.each(Object.keys(OVERLAYS))("don't redraw %s", (name) => {
     const x = name.includes("bar chart") ? bandsDown : name.includes("scatter") ? numbers : time;
-    render(<Hovered x={x}>{OVERLAYS[name]}</Hovered>);
-    const settled = reads.count;
+    let commits = 0;
+    render(
+      <Hovered x={x}>
+        <Profiler
+          id={name}
+          onRender={() => {
+            commits += 1;
+          }}
+        >
+          {OVERLAYS[name]}
+        </Profiler>
+      </Hovered>,
+    );
+    const settled = commits;
+    expect(settled).toBeGreaterThan(0);
     const move = screen.getByRole("button", { name: "Move" });
     fireEvent.click(move);
     fireEvent.click(move);
-    expect(reads.count).toBe(settled);
+    expect(commits).toBe(settled);
   });
 });

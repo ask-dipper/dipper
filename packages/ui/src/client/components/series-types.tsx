@@ -3,18 +3,20 @@
 import type { SeriesType } from "@dipper/core/browser";
 import { curveMonotoneX } from "@visx/curve";
 import type { ReactNode } from "react";
-import type { XKind } from "../charts/x-model.ts";
-import { AreaChart } from "../charts/area-chart.tsx";
-import { Area } from "../charts/area.tsx";
-import { BarChart } from "../charts/bar-chart.tsx";
-import { HorizontalBarChart } from "../charts/horizontal-bar-axes.tsx";
-import { BarXAxis } from "../charts/bar-x-axis.tsx";
-import { Bar } from "../charts/bar.tsx";
-import { LineChart } from "../charts/line-chart.tsx";
-import { Line } from "../charts/line.tsx";
-import { XAxis } from "../charts/x-axis.tsx";
+import {
+  type XKind,
+  AreaChart,
+  Area,
+  BarChart,
+  HorizontalBarChart,
+  BarXAxis,
+  Bar,
+  LineChart,
+  Line,
+  XAxis,
+  type LineConfig,
+} from "@dipper/charts";
 import type { ChartSeries } from "../data/series.ts";
-import type { LineConfig } from "../charts/chart-context.tsx";
 import { BASE, STACK_HIGH, STACK_LOW, stackedRows, TOP } from "../data/stack.ts";
 import { revealMotion } from "./draw-in.tsx";
 import { BarsPlot, LinePlot } from "../states/skeleton.tsx";

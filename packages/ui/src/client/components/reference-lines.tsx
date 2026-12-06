@@ -1,8 +1,7 @@
 // A chart's reference lines (concept/apps.md#reference-lines): a dashed line across the plot at
 // each level, over the series, and what each is at its right end.
 import type { ReactNode } from "react";
-import { useChartStable } from "../charts/chart-context.tsx";
-import { ReferenceArea } from "../charts/reference-area.tsx";
+import { useChartStable, ReferenceArea } from "@dipper/charts";
 import type { ReferenceMark } from "../data/reference-lines.ts";
 
 /** The height a line's text needs, in pixels, so two texts never overlap. */

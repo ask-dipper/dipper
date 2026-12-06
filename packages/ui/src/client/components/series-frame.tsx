@@ -2,9 +2,7 @@
 // up the left side, or along the bottom when a bar chart is horizontal (concept/apps.md#components):
 // its categories then read down the left side, in the dataset's row order.
 import type { ReactNode } from "react";
-import { Grid } from "../charts/grid.tsx";
-import { BarCategoryAxis, BarValueAxis } from "../charts/horizontal-bar-axes.tsx";
-import { YAxis } from "../charts/y-axis.tsx";
+import { Grid, BarCategoryAxis, BarValueAxis, YAxis } from "@dipper/charts";
 import type { SeriesDrawing } from "./series-types.tsx";
 
 export interface SeriesFrame {

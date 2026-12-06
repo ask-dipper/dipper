@@ -3,9 +3,7 @@
 // its trendline. Its y axis's reference lines are a series chart's (reference-lines.tsx).
 import { scaleLinear } from "@visx/scale";
 import { useId, type ReactNode } from "react";
-import { chartCssVars, useChartStable } from "../charts/chart-context.tsx";
-import { logDomain } from "../charts/log-ticks.ts";
-import type { XModel } from "../charts/x-model.ts";
+import { chartCssVars, useChartStable, logDomain, type XModel } from "@dipper/charts";
 import type { ReferenceMark } from "../data/reference-lines.ts";
 import type { ScatterOverlays } from "../data/scatter-overlays.ts";
 import type { ScatterData } from "../data/scatter.ts";
