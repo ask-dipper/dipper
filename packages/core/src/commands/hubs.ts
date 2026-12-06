@@ -12,7 +12,7 @@ import { changeRepoFile } from "../repo/change.ts";
 import { keepFormat } from "../repo/yaml-print.ts";
 import { checkHub } from "../hubs/check.ts";
 import { appsNamedIn, checkHubText, findHub, hubFile, seen } from "../hubs/files.ts";
-import { hiddenIds, hiddenProblems, keepHidden, seenEntries } from "../hubs/hidden.ts";
+import { hiddenIds, hiddenProblems, keepHidden, seenEntries, unseenIds } from "../hubs/hidden.ts";
 import { Hub, HubId, HubSummary, LiveHub } from "../hubs/schema.ts";
 import { hubCan, listSummaries } from "../hubs/summary.ts";
 import { tabsFor } from "../hubs/tabs.ts";
@@ -52,13 +52,16 @@ async function ownProblems(context: Context, hub: Hub): Promise<string[]> {
   if (!checked.ok) {
     return [...checked.problems];
   }
-  // Each app the hub names is one the person can see, so a save reveals no app they can't.
-  return (await hiddenIds(context, hub.apps)).map((id) => `There is no app ${id}.`);
+  // Each app the hub names is one the person can see, so a save reveals no app they can't: one
+  // hidden from them is refused as a missing one is.
+  return (await unseenIds(context, hub.apps)).map((id) => `There is no app ${id}.`);
 }
 
 /** The hub to write and the stored apps hidden from the person, which it keeps in place. */
 interface Kept {
   readonly hub: Hub;
+  /** The hub as stored, when it is there and reads without problems. */
+  readonly stored?: Hub;
   readonly hidden: ReadonlySet<string>;
 }
 
@@ -91,7 +94,8 @@ async function keepStored(context: Context, hub: Hub, before: string | undefined
     return kept;
   }
   const hidden = new Set(await hiddenIds(context, checked.hub.apps));
-  return { hub: { ...hub, apps: keepHidden(checked.hub.apps, hidden, hub.apps) }, hidden };
+  const apps = keepHidden(checked.hub.apps, hidden, hub.apps);
+  return { hub: { ...hub, apps }, stored: checked.hub, hidden };
 }
 
 /** What a save refuses about the hub it writes: the apps' and Cube's problems. */
@@ -100,7 +104,9 @@ async function savedProblems(context: Context, hub: Hub, kept: Kept): Promise<st
   const { repoDir, cube, weekStart } = context;
   return [
     ...(await hubProblems(hub, { repoDir, cube, weekStart, groups })),
-    ...(await hiddenProblems(context, kept.hub, kept.hidden)),
+    ...(kept.stored === undefined
+      ? []
+      : await hiddenProblems(context, { ...kept, stored: kept.stored, saved: kept.hub })),
   ];
 }
 

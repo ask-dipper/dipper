@@ -1,6 +1,6 @@
 // Hubs (concept/apps.md#hubs): hub.list and hub.get, hub.save and hub.remove, pins, view.open, and
 // what dipper validate says about a hub file.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
@@ -147,6 +147,9 @@ describe("hub.save and hub.remove", () => {
     await expect(run("li@acme.com", "hub.save", REVENUE)).resolves.toEqual(
       failed("invalid_input", "There is no app ads."),
     );
+    await expect(
+      run("li@acme.com", "hub.save", { ...REVENUE, apps: [...REVENUE.apps, "nope"] }),
+    ).resolves.toEqual(failed("invalid_input", "There is no app ads. There is no app nope."));
     await expect(run("sam@acme.com", "hub.save", REVENUE)).resolves.toMatchObject({
       ok: false,
       error: { code: "forbidden" },
@@ -175,6 +178,15 @@ describe("hub.save and hub.remove", () => {
       ),
     );
     await expect(hubFile()).resolves.toBe(HUB);
+  });
+
+  it("lets a change through when an app the person can't see already didn't fit", async () => {
+    const { run, repoDir, hubFile } = await hubsRepo(fake.cube);
+    const ads = join(repoDir, "apps", "ads", "app.yaml");
+    await writeFile(ads, (await readFile(ads, "utf8")).replace("period:", "when:"));
+    const save = { ...REVENUE, title: "Money", apps: ["sales"] };
+    await expect(run("li@acme.com", "hub.save", save)).resolves.toMatchObject({ ok: true });
+    expect(parse(await hubFile())).toEqual({ ...REVENUE, title: "Money" });
   });
 
   it("refuses to save over a hub the person can't see, and leaves its file as it was", async () => {

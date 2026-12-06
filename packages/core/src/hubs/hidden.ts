@@ -37,6 +37,15 @@ export async function seenEntries(
   return { apps, hidden: hub.apps.length - apps.length };
 }
 
+/** The ids among the apps that are missing, or hidden from the person, in order. */
+export async function unseenIds(context: Context, apps: readonly HubApp[]): Promise<string[]> {
+  const read = await readEntries(context, apps);
+  return apps.flatMap((entry, i) => {
+    const checked = read[i];
+    return checked === undefined || isHidden(checked, context) ? [appOf(entry)] : [];
+  });
+}
+
 /** The ids among the apps that are hidden from the person. */
 export async function hiddenIds(context: Context, apps: readonly HubApp[]): Promise<string[]> {
   const read = await readEntries(context, apps);
@@ -79,16 +88,17 @@ function fits(hub: Hub, entry: HubApp, checked: Checked | undefined): boolean {
 
 /**
  * What a save refuses about the apps hidden from the person, without naming them: a change to the
- * hub's filters that leaves one of them mapping a filter that is gone, or one of another type.
+ * hub's filters that leaves one of them mapping a filter that is gone, or one of another type,
+ * where the stored hub's filters fit it.
  */
 export async function hiddenProblems(
   context: Context,
-  hub: Hub,
-  hidden: ReadonlySet<string>,
+  { stored, saved, hidden }: { stored: Hub; saved: Hub; hidden: ReadonlySet<string> },
 ): Promise<string[]> {
-  const read = await readEntries(context, hub.apps);
-  const broken = hub.apps.filter(
-    (entry, i) => hidden.has(appOf(entry)) && !fits(hub, entry, read[i]),
+  const entries = stored.apps.filter((entry) => hidden.has(appOf(entry)));
+  const read = await readEntries(context, entries);
+  const broken = entries.filter(
+    (entry, i) => fits(stored, entry, read[i]) && !fits(saved, entry, read[i]),
   ).length;
   if (broken === 0) {
     return [];
