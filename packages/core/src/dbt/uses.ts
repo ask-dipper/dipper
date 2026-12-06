@@ -18,13 +18,13 @@ export interface Readers {
 
 /**
  * Whether the SQL names the model with ref('model') or ref('package', 'model'), each also with
- * keyword arguments such as version=1.
+ * keyword arguments such as version=1 or a trailing comma.
  */
 function refers(sql: string, model: string): boolean {
   const name = `['"]${model}['"]`;
   const keywords = String.raw`(?:\s*,\s*\w+\s*=[^)]*)?`;
   return new RegExp(
-    String.raw`\bref\s*\(\s*(?:['"][^'"]+['"]\s*,\s*)?${name}${keywords}\s*\)`,
+    String.raw`\bref\s*\(\s*(?:['"][^'"]+['"]\s*,\s*)?${name}${keywords}\s*,?\s*\)`,
   ).test(withoutComments(sql));
 }
 

@@ -454,7 +454,7 @@ describe("dbt.remove", () => {
         "select * from {{ ref('fct_orders') }}",
         "{% endsnapshot %}",
         "{%- snapshot refund_rows -%}",
-        "select * from {{ ref ( 'fct_refunds' ) }}",
+        "select * from {{ ref ( 'fct_refunds', ) }}",
         "{%- endsnapshot -%}",
         "",
       ].join("\n"),
