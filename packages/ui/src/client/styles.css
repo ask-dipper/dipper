@@ -13,6 +13,7 @@
 @import "tailwindcss";
 
 @source "../vendor";
+@source "../../../charts/src";
 /* Streamdown draws the chat's Markdown with Tailwind classes of its own. */
 @source "../../node_modules/streamdown/dist";
 

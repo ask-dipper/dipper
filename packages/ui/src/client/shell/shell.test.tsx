@@ -7,7 +7,7 @@ import { NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { usePins } from "../data/pins.ts";
 import { appSummary, fakeApi } from "../../../test/client/fake-api.ts";
 import { showHostMode } from "../theme/mode.ts";
-import type { Route } from "./router.tsx";
+import type { Route } from "../navigation/router.tsx";
 import { Shell } from "./shell.tsx";
 import { TopBarTitle } from "./slot.tsx";
 

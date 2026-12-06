@@ -33,3 +33,18 @@ class FlowSeq extends YAMLSeq {
     return text.startsWith("[ ") ? `[${text.slice(2, -2)}]` : text;
   }
 }
+
+/** A part of the file's YAML, with where its text starts and ends. */
+interface Ranged {
+  readonly range?: readonly number[] | null;
+}
+
+/** Where the line that holds the node's last character ends, past its newline. */
+export function lineEnd(text: string, node: Ranged): number {
+  let last = node.range?.[1] ?? text.length;
+  while (last > 0 && /\s/.test(text.charAt(last - 1))) {
+    last -= 1;
+  }
+  const newline = text.indexOf("\n", last);
+  return newline === -1 ? text.length : newline + 1;
+}

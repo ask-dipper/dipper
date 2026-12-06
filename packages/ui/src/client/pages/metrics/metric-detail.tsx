@@ -7,7 +7,7 @@ import { ArrowDownIcon, ArrowUpIcon, PencilIcon, TriangleAlertIcon } from "lucid
 import { useId, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { CARD } from "../../components/card-style.ts";
 import { Tag } from "../../components/tag.tsx";
 import { CommaList, IconTile } from "./parts.tsx";

@@ -5,7 +5,7 @@ import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import { contextFor } from "../context.ts";
-import type { CommandStores } from "../db/types.ts";
+import type { CommandStores } from "../store-types.ts";
 
 /**
  * The owner's context, or undefined when access.yaml no longer lists them. No surface fits a

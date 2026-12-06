@@ -4,7 +4,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { readTestStack } from "../config.ts";
 import { CHANGES } from "./changes.ts";
-import { postgres } from "./stores.ts";
+import { postgres } from "./postgres.ts";
 import { checkSchema, updateSchema } from "./tables.ts";
 
 const ADMIN_URL = readTestStack().databaseUrl;

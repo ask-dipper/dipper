@@ -4,54 +4,54 @@
 // Home loads with the app. Every other page loads the first time someone opens it, so the first
 // download holds only what Home draws; the shell shows nothing for the moment that takes.
 import { lazy, useEffect, type ReactElement, type ReactNode } from "react";
-import { api as dipperApi, type Api, type Session } from "../api.ts";
-import { canBrowseData, isDeveloper, nameOf } from "../data/person.ts";
-import { cubeDraftKinds } from "../drafts/cube-kinds.ts";
-import type { ChatApi } from "../chat/chat-api.ts";
-import { LayersKnown } from "../pages/data/layers.tsx";
-import { HomePage } from "../pages/home/home.tsx";
-import { ConsentPage, ResumeConnectPage } from "../pages/auth/consent.tsx";
-import { SignInPage } from "../pages/auth/sign-in.tsx";
-import { navigate, type Route } from "./router.tsx";
+import { api as dipperApi, type Api, type Session } from "./api.ts";
+import { canBrowseData, isDeveloper, nameOf } from "./data/person.ts";
+import { cubeDraftKinds } from "./drafts/cube-kinds.ts";
+import type { ChatApi } from "./chat/chat-api.ts";
+import { LayersKnown } from "./pages/data/layers.tsx";
+import { HomePage } from "./pages/home/home.tsx";
+import { ConsentPage, ResumeConnectPage } from "./pages/auth/consent.tsx";
+import { SignInPage } from "./pages/auth/sign-in.tsx";
+import { navigate, type Route } from "./navigation/router.tsx";
 
 const AnswerPage = lazy(async () => ({
-  default: (await import("../chat/answer-page.tsx")).AnswerPage,
+  default: (await import("./chat/answer-page.tsx")).AnswerPage,
 }));
 const AlertPage = lazy(async () => ({
-  default: (await import("../pages/alerts/alert-page.tsx")).AlertPage,
+  default: (await import("./pages/alerts/alert-page.tsx")).AlertPage,
 }));
 const AlertsPage = lazy(async () => ({
-  default: (await import("../pages/alerts/alerts.tsx")).AlertsPage,
+  default: (await import("./pages/alerts/alerts.tsx")).AlertsPage,
 }));
 const AppPage = lazy(async () => ({
-  default: (await import("../pages/app/app-page.tsx")).AppPage,
+  default: (await import("./pages/app/app-page.tsx")).AppPage,
 }));
 const AppsWithMenus = lazy(async () => ({
-  default: (await import("../pages/apps/apps-with-menus.tsx")).AppsWithMenus,
+  default: (await import("./pages/apps/apps-with-menus.tsx")).AppsWithMenus,
 }));
 const DataHealthPage = lazy(async () => ({
-  default: (await import("../pages/data-health/data-health.tsx")).DataHealthPage,
+  default: (await import("./pages/data-health/data-health.tsx")).DataHealthPage,
 }));
 const AcmeDataHealthPage = lazy(async () => ({
-  default: (await import("../pages/data-health/acme-data-health.tsx")).AcmeDataHealthPage,
+  default: (await import("./pages/data-health/acme-data-health.tsx")).AcmeDataHealthPage,
 }));
 const ModelsPage = lazy(async () => ({
-  default: (await import("../pages/data/data-models.tsx")).ModelsPage,
+  default: (await import("./pages/data/data-models.tsx")).ModelsPage,
 }));
 const RawPage = lazy(async () => ({
-  default: (await import("../pages/data/data-raw.tsx")).RawPage,
+  default: (await import("./pages/data/data-raw.tsx")).RawPage,
 }));
 const DataPage = lazy(async () => ({
-  default: (await import("../pages/data/data.tsx")).DataPage,
+  default: (await import("./pages/data/data.tsx")).DataPage,
 }));
 const HubPage = lazy(async () => ({
-  default: (await import("../pages/hub/hub-page.tsx")).HubPage,
+  default: (await import("./pages/hub/hub-page.tsx")).HubPage,
 }));
 const MetricsPage = lazy(async () => ({
-  default: (await import("../pages/metrics/metrics.tsx")).MetricsPage,
+  default: (await import("./pages/metrics/metrics.tsx")).MetricsPage,
 }));
 const SettingsPage = lazy(async () => ({
-  default: (await import("../pages/settings/settings.tsx")).SettingsPage,
+  default: (await import("./pages/settings/settings.tsx")).SettingsPage,
 }));
 
 const page = (path: string, draw: Route["page"], current?: Route["current"]): Route => ({

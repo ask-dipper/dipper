@@ -1,6 +1,6 @@
 // Usage events, their daily totals, and the usage ledger in the stack's Postgres
 // (concept/measurement.md#usage-events). Written against the one call it needs of a database, so
-// only db/stores.ts knows the driver.
+// only db/postgres.ts knows the driver.
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { OPEN_COMMAND, RecentApp } from "./events.ts";

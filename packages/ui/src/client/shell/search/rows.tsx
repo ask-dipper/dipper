@@ -8,7 +8,7 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Bird } from "../../brand/bird.tsx";
 import { MetricIcon } from "../../components/metric-icon.tsx";
 import { iconOf, inkOf } from "../../components/look.tsx";
-import { Kbd } from "../kbd.tsx";
+import { Kbd } from "../../navigation/kbd.tsx";
 import { rowKey, type Row } from "./results.ts";
 
 const ICON = "size-4 shrink-0 text-fg-3";

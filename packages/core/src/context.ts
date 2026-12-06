@@ -22,7 +22,7 @@ import { HOME_METRICS } from "./metrics/result.ts";
 import { parseYaml } from "./parse.ts";
 import { DbtLayersSettings } from "./marts/layer.ts";
 import { SkillsSettings } from "./skills/switch.ts";
-import { commandStoresOf, type CommandStores } from "./db/types.ts";
+import { commandStoresOf, type CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
 import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";

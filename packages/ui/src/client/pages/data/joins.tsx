@@ -2,7 +2,7 @@
 // which cubes a query can read together. Each opens that cube on the page.
 import type { ReactNode } from "react";
 import { CubeIcon } from "../../components/cube-icon.tsx";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { ColumnSection } from "./section.tsx";
 import { cubePath, relationshipText, type Joined } from "./view.ts";
 

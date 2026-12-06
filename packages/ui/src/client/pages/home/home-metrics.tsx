@@ -21,7 +21,7 @@ import { Sparkline } from "../../components/sparkline.tsx";
 import { formatAsOf, pageAsOf } from "../../data/as-of.ts";
 import { useLoad, type Load } from "../../data/load.ts";
 import { periodLabel } from "../../data/periods.ts";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { Block, KpiSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty } from "../../states/tile-states.tsx";
 import { HomeMetricPicker, type HomeMetricPickerApi } from "./home-metric-picker.tsx";

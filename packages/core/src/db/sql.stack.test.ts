@@ -14,7 +14,8 @@ import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
 import { playChoices, playPins, playRanges } from "./scenarios.ts";
-import { postgres, postgresStores } from "./stores.ts";
+import { postgresStores } from "../stores.ts";
+import { postgres } from "./postgres.ts";
 
 const ADMIN_URL = readTestStack().databaseUrl;
 const DATABASE = "dipper_usage_test";

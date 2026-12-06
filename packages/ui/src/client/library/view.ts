@@ -2,7 +2,7 @@
 // in the address, such as /apps?filter=pinned&q=pulse&sort=updated-desc, so a link reproduces the
 // list and Back undoes a click.
 import { useEffect, useState } from "react";
-import { navigate, useSearch } from "../shell/router.tsx";
+import { navigate, useSearch } from "../navigation/router.tsx";
 
 /** The rail's pick: every app and hub, one hub's apps, or the archive, which only editors see. */
 export type Place =
