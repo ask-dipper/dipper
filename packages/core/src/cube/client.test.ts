@@ -2,8 +2,11 @@
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { CubeQuery } from "./schema.ts";
+import { resolve as resolvePath } from "node:path";
+import { testContext } from "../test/context.ts";
+import type { CubeQuery, QueryInput } from "./schema.ts";
 import { loadMembers, loadQuery, type CubeConnection } from "./client.ts";
+import { queryRows } from "./query.ts";
 
 const SECRET = "test-secret";
 
@@ -453,4 +456,85 @@ it("masks personal data without the pii scope, and refuses a sort by it before a
     code: "restricted",
   });
   expect(loads()).toHaveLength(1);
+});
+
+describe("a date range on a personal time dimension", () => {
+  const name = "orders.signed_up_at";
+  const annotation = {
+    measures: { "orders.net_revenue": { title: "Net Revenue", type: "number" } },
+    dimensions: {},
+    timeDimensions: {
+      [`${name}.month`]: { title: "Signed up at", type: "time", granularity: {} },
+      [name]: { title: "Signed up at", type: "time" },
+    },
+  };
+  const row = {
+    [`${name}.month`]: "1990-05-01T00:00:00.000",
+    [name]: "1990-05-01T00:00:00.000",
+    "orders.net_revenue": "200.10",
+  };
+  const ranged: CubeQuery = {
+    measures: ["orders.net_revenue"],
+    timeDimensions: [{ dimension: name, dateRange: ["1990-05-01", "1990-05-31"] }],
+  };
+  const pii = { ...request, groups: [...request.groups, "pii"] };
+
+  /** query.run's context for the caller, against the fake Cube. */
+  const contextFor = (groups: string[]) =>
+    testContext({
+      person: { email: "sam@acme.com", role: "viewer", groups, admin: false, support: false },
+      cube,
+      repoDir: resolvePath("fixtures/client"),
+    });
+  const compared: QueryInput = {
+    measures: ["orders.net_revenue"],
+    timeDimensions: [{ dimension: name, compareDateRange: ["this month", "last month"] }],
+  };
+
+  beforeEach(() => {
+    dimensions = [{ name, meta: { pii: true } }];
+  });
+
+  it("is refused without the pii scope before asking Cube", async () => {
+    await expect(loadQuery(cube, { ...request, query: ranged })).rejects.toMatchObject({
+      code: "restricted",
+    });
+    expect(loads()).toHaveLength(0);
+  });
+
+  it("runs with the pii scope", async () => {
+    replies = [{ status: 200, body: { annotation, data: [row] } }];
+    const result = await loadQuery(cube, { ...pii, query: ranged });
+    expect(result.rows).toEqual([
+      { [`${name}.month`]: "1990-05-01T00:00:00.000", "orders.net_revenue": 200.1 },
+    ]);
+    expect(loads()).toHaveLength(1);
+  });
+
+  it("leaves grouping by the dimension with no range to masked rows", async () => {
+    replies = [{ status: 200, body: { annotation, data: [row] } }];
+    const grouped: CubeQuery = {
+      measures: ["orders.net_revenue"],
+      timeDimensions: [{ dimension: name, granularity: "month" }],
+    };
+    const result = await loadQuery(cube, { ...request, query: grouped });
+    expect(result.rows).toEqual([{ [`${name}.month`]: "[hidden]", "orders.net_revenue": 200.1 }]);
+  });
+
+  it("is refused as compareDateRange without the pii scope before asking Cube", async () => {
+    await expect(queryRows(compared, contextFor(request.groups))).rejects.toMatchObject({
+      code: "restricted",
+    });
+    expect(loads()).toHaveLength(0);
+  });
+
+  it("runs as compareDateRange with the pii scope", async () => {
+    replies = [
+      { status: 200, body: { annotation, data: [row] } },
+      { status: 200, body: { annotation, data: [row] } },
+    ];
+    const result = await queryRows(compared, contextFor(pii.groups));
+    expect(result.rows).toHaveLength(2);
+    expect(loads()).toHaveLength(2);
+  });
 });

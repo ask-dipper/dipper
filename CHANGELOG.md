@@ -8,6 +8,10 @@ ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
+- People without the `pii` scope can no longer give a `dateRange` or `compareDateRange` on a
+  time dimension flagged as personal data; the query is refused, as a filter on it is. Grouping by
+  it still shows `[hidden]` (#7). Upgrade step: none.
+
 ## 0.0.1
 
 - The first release: commands, the web app with chat, the `dipper` CLI, and MCP, on a client
