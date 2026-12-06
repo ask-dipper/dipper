@@ -1,13 +1,7 @@
 // Plain-TypeScript chat session: owns the open conversation's view state, stream watching,
 // first-send handshake, failed-send idempotency, Fast/Thinking settings, and the chat's Routine controls.
 // React and browser side effects sit behind thin adapters (`use-chat.ts` and `ChatHost`).
-import type {
-  Answer,
-  PageContext,
-  StreamEvent,
-  ThinkingLevel,
-  ThinkingOptions,
-} from "@dipper/agent/browser";
+import type { Answer, PageContext, ThinkingLevel, ThinkingOptions } from "@dipper/agent/browser";
 import { errorMessage, hasCode, settle } from "../data/load.ts";
 import type { ChatApi, Message } from "./chat-api.ts";
 import type { FastControl, RoutineController, ThinkingControl } from "./chat-controller.ts";
@@ -20,7 +14,11 @@ import {
 } from "./state.ts";
 
 import { ChatRoutines } from "./chat-routines.ts";
-import { watchWithRetry } from "./stream-watch.ts";
+import {
+  watchConversation,
+  type ConversationEffects,
+  type ConversationWatch,
+} from "./conversation-watch.ts";
 
 const OPEN_WAIT_MS = 5_000;
 
@@ -29,10 +27,7 @@ export interface ChatHost {
   /** The page context attached to an outgoing message. */
   readonly pageContext?: (text: string) => PageContext | undefined;
   /** Starts per-conversation browser side effects (pointing, navigation, theme, change signals). */
-  readonly watch?: () => {
-    readonly onEvent: (event: StreamEvent) => void;
-    readonly stop: () => void;
-  };
+  readonly watch?: () => ConversationEffects;
   /** Notifies other parts of the app when a conversation removal may have changed routines. */
   readonly onRoutinesChanged?: () => void;
   /** Subscribes to external routine changes so the session reloads the routine list. */
@@ -74,13 +69,6 @@ type Unsent = (Submitted & { readonly conversation: string }) | undefined;
 
 interface FirstSend {
   opened?: PromiseWithResolvers<undefined>;
-}
-
-interface Watched {
-  readonly id: string;
-  readonly load: () => void;
-  readonly reconnect: () => Promise<undefined> | undefined;
-  readonly stop: () => void;
 }
 
 const refused = (error: unknown): boolean => hasCode(error, "conflict");
@@ -187,94 +175,6 @@ interface SettingSpec<T> {
   readonly setSaving: (saving: boolean) => void;
 }
 
-interface WatchCallbacks {
-  readonly dispatch: (action: ChatAction) => void;
-  readonly onRunEnd: () => void;
-  readonly onOpenConversation: (conversationId: string) => void;
-  readonly openings: Map<string, PromiseWithResolvers<undefined>>;
-  readonly host: ChatHost;
-}
-
-function createHistoryLoader(
-  conversation: string,
-  api: ChatApi,
-  dispatch: (action: ChatAction) => void,
-  isLive: () => boolean,
-): (onRefused?: () => void) => void {
-  let request = 0;
-  return (onRefused) => {
-    const version = ++request;
-    const latest = (): boolean => isLive() && version === request;
-    void api.get(conversation).then(
-      (detail) => {
-        if (!latest()) {
-          return;
-        }
-        dispatch({ type: "loaded", conversation, detail });
-      },
-      (error: unknown) => {
-        if (latest()) {
-          if (hasCode(error, "forbidden")) {
-            onRefused?.();
-          }
-          dispatch({ type: "failed", conversation, message: errorMessage(error) });
-        }
-      },
-    );
-  };
-}
-
-function startWatch(conversation: string, api: ChatApi, callbacks: WatchCallbacks): Watched {
-  let live = true;
-  let opens = 0;
-  const hostWatch = callbacks.host.watch?.();
-  const load = createHistoryLoader(conversation, api, callbacks.dispatch, () => live);
-  const stream = watchWithRetry((watcher) => api.watch(conversation, watcher), {
-    onOpen: () => {
-      if (!live) {
-        return;
-      }
-      opens += 1;
-      callbacks.dispatch({ type: "connection", connected: true });
-      load();
-      callbacks.openings.get(conversation)?.resolve(undefined);
-    },
-    onDrop: () => {
-      callbacks.dispatch({ type: "connection", connected: false });
-      load(() => {
-        stream.stop();
-      });
-    },
-    onEvent: (event) => {
-      if (!live || (event.type === "idle" && opens < 2)) {
-        return;
-      }
-      if (event.type === "open_conversation") {
-        callbacks.onOpenConversation(event.conversation);
-        return;
-      }
-      callbacks.dispatch({ type: "event", event });
-      hostWatch?.onEvent(event);
-      if (event.type === "run_end" || event.type === "dipper") {
-        load();
-        callbacks.onRunEnd();
-      }
-    },
-  });
-  return {
-    id: conversation,
-    load: () => {
-      load();
-    },
-    reconnect: stream.reconnect,
-    stop: () => {
-      live = false;
-      stream.stop();
-      hostWatch?.stop();
-    },
-  };
-}
-
 class SessionState {
   readonly api: ChatApi;
   readonly refreshConversations: () => void;
@@ -288,7 +188,7 @@ class SessionState {
   unsent: Unsent = undefined;
   latestSend: symbol | undefined = undefined;
   pendingFirst: FirstSend | undefined = undefined;
-  watched: Watched | undefined = undefined;
+  watched: ConversationWatch | undefined = undefined;
 
   canUseFast = false;
   fastSaving = false;
@@ -471,7 +371,7 @@ class SessionState {
     if (target === undefined) {
       return;
     }
-    this.watched = startWatch(target, this.api, {
+    this.watched = watchConversation(target, this.api, {
       dispatch: (action) => {
         this.dispatch(action);
       },
@@ -482,8 +382,10 @@ class SessionState {
         this.refreshAll();
         this.resetConversation(conversationId);
       },
-      openings: this.openings,
-      host: this.host,
+      onOpen: () => {
+        this.openings.get(target)?.resolve(undefined);
+      },
+      effects: this.host.watch?.(),
     });
   }
 
