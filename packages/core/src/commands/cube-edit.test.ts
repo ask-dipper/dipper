@@ -5,6 +5,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { memoryAlerts } from "../alerts/store.ts";
 import type { Command, Context, Envelope } from "../command.ts";
 import { mayAutoAllow } from "../auto-allow.ts";
 import { git } from "../repo/git.ts";
@@ -12,7 +13,7 @@ import { commands, runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { logOf, supportContext } from "./client-repo.ts";
+import { logOf, NOW, supportContext } from "./client-repo.ts";
 import { DRAFT_KINDS } from "./draft.ts";
 
 const fake = fakeCube(resetCube);
@@ -605,6 +606,45 @@ describe("cube.get and cube.edit", () => {
     expect(text(refused)).toContain("model.rename");
     await draftStays(who, FULL);
     expect(await ordersIn(repoDir)).toBe(FULL);
+  });
+
+  it("refuse a removed metric while a person's alert asks for it", async () => {
+    const { repoDir, who } = await omar({ published: FULL });
+    const alerts = memoryAlerts();
+    await alerts.create({
+      id: "a1",
+      owner: "maya@acme.com",
+      name: "Costs rose",
+      note: "",
+      query: { measures: ["orders.cogs"] },
+      sql: "",
+      schedule: "0 9 * * *",
+      channel: "email",
+      options: {},
+      app: null,
+      state: "active",
+      pausedReason: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    const refused = await edit({ ...who, alerts }, [
+      [COGS, ""],
+      [metric("cogs_x2", '        sql: "{cogs} * 2"\n        type: number\n'), ""],
+    ]);
+    expect(text(refused)).toContain("conflict: orders.cogs can't be removed: it is used by");
+    expect(text(refused)).toContain('maya@acme.com\'s alert "Costs rose"');
+    expect(await ordersIn(repoDir)).toBe(FULL);
+  });
+
+  it("warn that a removed member said it is public, and remove it", async () => {
+    const open = `${titled("spare", "Spare")}        public: true\n`;
+    const { who } = await omar({ published: ORDERS.replace(DIMENSIONS, `${open}${DIMENSIONS}`) });
+    await expect(edit(who, [[open, ""]])).resolves.toMatchObject({
+      ok: true,
+      result: {
+        warnings: ["Changes who can see orders: spare, which said it is public, is removed."],
+      },
+    });
   });
 
   it("warn about a title a view's listed metric has, which no cube file holds", async () => {

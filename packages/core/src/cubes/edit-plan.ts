@@ -8,6 +8,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";
+import { withCubeDraft } from "../model/cube-draft.ts";
 import { definitionsOf } from "../cube/definitions.ts";
 import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
@@ -146,8 +147,18 @@ function undated(before: Side, after: Side): string[] {
 /** Whether a query may name the member: Cube hides a key unless the key says it is public. */
 const shown = (member: ModelMember): boolean => member.public ?? member.primary_key !== true;
 
-/** Each member whose `public` flag the draft changes, and each it adds that says it is public. */
+/**
+ * Each member whose `public` flag the draft changes, each it adds that says it is public, and each
+ * it removes that said so.
+ */
 function shownChanges(before: ModelCube, after: ModelCube): string[] {
+  const gone = membersOf(before)
+    .filter((member) => member.public === true && memberIn(after, member.name) === undefined)
+    .map(({ name }) => `${name}, which said it is public, is removed`);
+  return [...gone, ...shownIn(before, after)];
+}
+
+function shownIn(before: ModelCube, after: ModelCube): string[] {
   return membersOf(after).flatMap((member) => {
     const old = memberIn(before, member.name);
     if (old === undefined) {
@@ -191,23 +202,28 @@ interface Titled {
 }
 
 /**
- * The listed metrics Cube has that no cube file of the model as drafted holds, such as a view's.
- * Cube is asked, since a view's metric takes its title from the cube it shows.
+ * The listed metrics Cube has in the model as drafted that no cube file of it holds, such as a
+ * view's. Cube is asked with the draft in place, since a view's metric takes its title from the
+ * cube it shows, and the draft may add the view or retitle what it shows.
  */
 async function listedElsewhere(
   context: Context,
+  draft: CubeEditDraft,
   next: readonly ModelCube[],
 ): Promise<Titled[] | string> {
   const groups = await modelGroups(context.repoDir);
   const inFiles = new Set(next.map(({ name }) => name));
   try {
-    return definitionsOf(await loadMeta(context.cube, groups, context.signal))
+    const meta = await withCubeDraft(context, draft, async (cube) =>
+      loadMeta(cube, groups, context.signal),
+    );
+    return definitionsOf(meta)
       .filter(({ kind, name }) => kind === "measure" && !inFiles.has(name.split(".")[0] ?? ""))
       .map(({ name, title }) => ({ name, title, given: title }));
   } catch (error) {
     if (error instanceof CommandError) {
       // The draft is still checked against the cube files, and the person hears what wasn't read.
-      return `Cube couldn't list the model's metrics, so Dipper didn't look for the draft's titles among the metrics of views. ${error.message}`;
+      return `Cube couldn't list the metrics of the model as drafted, so Dipper didn't look for the draft's titles among the metrics of views. ${error.message}`;
     }
     throw error;
   }
@@ -453,7 +469,7 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
   const models = {
     now: model,
     next: cubes,
-    elsewhere: async () => (asked ??= listedElsewhere(context, cubes)),
+    elsewhere: async () => (asked ??= listedElsewhere(context, draft, cubes)),
   };
   const parts = await Promise.all([
     partOf(context, models, { before, after }, false),

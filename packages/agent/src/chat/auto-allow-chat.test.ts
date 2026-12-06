@@ -100,7 +100,9 @@ describe("a write the person already asked for", () => {
     // The call reached the command, which got as far as checking the model with Cube. The test's
     // Cube has no model to check, so the rename below is the test of a write that lands.
     expect(removals[0]?.envelope).toMatchObject({ ok: false });
-    expect(JSON.stringify(removals[0]?.envelope)).toContain("Cube couldn't run");
+    expect(JSON.stringify(removals[0]?.envelope)).toContain(
+      "Cube couldn't run the model without spare",
+    );
     await vi.waitFor(() => {
       expect(t.events).toContainEqual({ type: "unasked", callId: "call-3", text: line });
     });

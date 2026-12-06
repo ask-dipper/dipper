@@ -167,6 +167,22 @@ it("keeps a key Dipper doesn't model, which Cube accepts", async () => {
   });
 });
 
+it("warns that a metric's new title is one a view added in the same draft has, as Cube reads the draft", async () => {
+  // Cube gives the view's metric the title of the metric it shows, so only the draft's model has it.
+  const view = `views:\n  - name: ${NAME}_view\n    cubes:\n      - join_path: ${NAME}\n        includes: [first]\n`;
+  const renamed = FIRST.replace("Stack test first", "Stack test opening");
+  const drafted = await run("cube.edit", {
+    cube: NAME,
+    edits: [
+      { old: FIRST, new: renamed },
+      { old: TAIL, new: `${TAIL}${view}` },
+    ],
+  });
+  const warning = `${NAME}.first has the title \\"Stack test opening\\", which ${NAME}_view.first has too.`;
+  expect(said(drafted)).toContain(warning);
+  expect(said(await run("draft.preview", KIND))).toContain(warning);
+});
+
 it("commits nothing and keeps the draft when Cube can't compile the file", async () => {
   // A metric that isn't public is never run, so only Cube's compile reads its SQL.
   const broken = metric(
