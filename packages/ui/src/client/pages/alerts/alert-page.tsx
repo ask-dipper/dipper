@@ -15,7 +15,7 @@ import {
 import { api as dipperApi } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { useLoad } from "../../data/load.ts";
-import { Link } from "../../shell/router.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { useClock, type Clock } from "../../data/clock.ts";
 import { OUTCOMES, StateOf, When, type AlertApi } from "../../alerts/table.tsx";

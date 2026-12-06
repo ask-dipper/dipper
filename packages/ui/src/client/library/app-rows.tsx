@@ -7,7 +7,7 @@ import { pathOf, type AppSummary, type HubSummary } from "@dipper/core/browser";
 import { LayersIcon, PinIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 import { MoreMenu } from "../components/more-menu.tsx";
 import { DraftMark } from "../components/draft-mark.tsx";
 import { STATUS_CHIP } from "../components/status-chip.tsx";

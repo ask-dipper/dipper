@@ -3,7 +3,7 @@
 // questions draw their tags with it, and so do the agent's answers when they name the same things.
 import { isMentionKind, mentionName, mentionNamed, mentionPath } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import { Link } from "../shell/router.tsx";
+import { Link } from "../navigation/router.tsx";
 import { MentionIcon } from "./mention-icon.tsx";
 import { MetricTag } from "./metric-tag.tsx";
 

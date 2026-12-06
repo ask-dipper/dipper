@@ -21,8 +21,11 @@ enforces.
 flowchart LR
   subgraph browser["The browser: src/client"]
     direction TB
-    main["main.tsx"] --> shell["shell/<br/>top bar, router, search"]
-    shell --> pages["pages/<br/>one folder per page"]
+    main["main.tsx"] --> shell["shell/<br/>top bar, search, chat dock"]
+    main --> routes["routes.tsx<br/>assembles routes"]
+    routes --> pages["pages/<br/>one folder per page"]
+    shell --> nav["navigation/<br/>router and shortcuts"]
+    pages --> nav
     pages --> feats["Features<br/>chat, drafts, library,<br/>app view, app menu"]
     feats --> prims["Primitives<br/>components, charts, layout,<br/>inputs, states, data"]
     prims --> api["api.ts<br/>parses every reply<br/>with a core schema"]
@@ -55,9 +58,9 @@ flowchart LR
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   classDef out fill:#f4ecfb,stroke:#7b4bb7,color:#2e1452
-  class main,shell top
+  class main,shell,routes top
   class pages,feats,view way
-  class prims,api,chatapi,hostapi work
+  class prims,api,chatapi,hostapi,nav work
   class cmds,chat,signin,mcp,static way
   class core,agent,mcpsrv out
 ```
@@ -72,10 +75,9 @@ enforced by `dependency-cruiser.config.js`.
 
 ```mermaid
 flowchart TB
-  subgraph shellL["Shell: 2.6k"]
-    routes["shell/routes.tsx<br/>the only file that opens pages"]
-    shellrest["top bar, search, go-to keys"]
-  end
+  routes["routes.tsx<br/>the only file that opens pages"]
+  shellL["shell/<br/>top bar, search, chat dock"]
+  navL["navigation/<br/>link, route matching, shortcut keys"]
 
   subgraph pagesL["Pages: 18.4k"]
     direction LR
@@ -110,7 +112,11 @@ flowchart TB
 
   vendor["vendor/shadcn 1.1k<br/>copied, lint skips it"]
 
-  shellL --> pagesL --> featL --> primL --> vendor
+  routes --> pagesL --> featL --> primL --> vendor
+  shellL --> featL
+  shellL --> navL
+  pagesL --> navL
+  featL --> navL
 
   r1["pages-are-routes<br/>pages-stay-in-their-folder"] -.- pagesL
   r2["ui-primitives-stay-below-features"] -.- primL
@@ -121,7 +127,7 @@ flowchart TB
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   classDef base fill:#fff7e6,stroke:#d4a017,color:#3d2c00
   classDef rule fill:#ffffff,stroke:#999999,color:#555555,stroke-dasharray:3 3
-  class routes,shellrest top
+  class routes,shellL top
   class pdata,phealth,psettings,pmetrics,phome,prest way
   class chat,drafts,library,appview,appmenu,smallf work
   class components,charts,data,layout,inputs,states,smallp base
@@ -193,19 +199,20 @@ sequenceDiagram
 
 ## How the folders actually lean
 
-The rules keep pages and features off the primitives' backs, and keep tile kinds above the shared
-components. They don't order folders within a layer, and two loops have grown there.
+The rules keep pages above shared components and keep tile kinds above their primitives. The
+route table assembles pages. Pages, the shell, and chat use shared navigation and shortcuts.
 
 ```mermaid
 flowchart LR
-  subgraph feat["A loop among features"]
+  subgraph feat["Page and shell composition"]
     direction LR
-    shellF["shell"] -- 4 --> pagesF["pages"]
-    pagesF -- 22 --> shellF
-    shellF -- 7 --> chatF["chat"]
-    chatF -- 10 --> shellF
-    draftsF["drafts"] -- 3 --> shellF
-    shellF -- 1 --> draftsF
+    routesF["routes.tsx"] --> pagesF["pages"]
+    pagesF --> shellF["shell"]
+    shellF --> chatF["chat"]
+    shellF --> draftsF["drafts"]
+    shellF --> navF["navigation"]
+    chatF --> navF
+    draftsF --> navF
   end
 
   subgraph prim["A loop among primitives"]
@@ -220,16 +227,16 @@ flowchart LR
 
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
   classDef base fill:#fff7e6,stroke:#d4a017,color:#3d2c00
-  class shellF,pagesF,chatF,draftsF way
+  class routesF,shellF,pagesF,chatF,draftsF,navF way
   class compP,layoutP,statesP,dataP base
 ```
 
 What this says:
 
-- **Shell and pages lean on each other by design.** `shell/routes.tsx` is the one file that opens
-  pages, and pages use the shell's slots and headings. That loop is the router, and it's fine.
-- **Shell and chat are tangled.** The chat imports the router, go-to keys, and search actions from
-  `shell/`, and the shell imports the chat dock. So neither can be read or tested alone.
+- **The route table opens pages.** `routes.tsx` sits beside the browser entry point. The shell
+  renders the route it is given, and pages still use the shell's slots and headings.
+- **Chat and the shell share navigation.** The shell hosts the chat dock. Both read links, route
+  information, and keyboard shortcuts from `navigation/`.
 - **The primitives aren't layered among themselves.** `components` and `layout` import each other,
   as do `components` and `states`. The rule keeps them all below features, but says nothing about
   which primitive sits below which.
@@ -241,7 +248,7 @@ What this says:
 
 1. `server/main.ts`, then `server/server.ts`: what runs and in what order.
 2. `server/commands.ts` and `client/api.ts`: both ends of the one command route.
-3. `client/shell/routes.tsx`: every page by its address.
+3. `client/routes.tsx`: every page by its address.
 4. One small page end to end, such as `client/pages/alerts/`, then a large one, `pages/home/`.
 5. `client/data/use-datasets.ts` and one tile kind in `client/components/kinds/`: how a chart gets
    its rows.

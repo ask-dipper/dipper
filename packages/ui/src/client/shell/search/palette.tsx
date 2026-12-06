@@ -15,8 +15,8 @@ import {
   CommandList,
 } from "../../../vendor/shadcn/command.tsx";
 import { Dialog, DialogContent, DialogTitle } from "../../../vendor/shadcn/dialog.tsx";
-import { Kbd } from "../kbd.tsx";
-import { navigate } from "../router.tsx";
+import { Kbd } from "../../navigation/kbd.tsx";
+import { navigate } from "../../navigation/router.tsx";
 import { useSearchData, type SearchApi, type SearchLoad } from "./data.ts";
 import { ActionInputs } from "./inputs.tsx";
 import { usePins } from "./pins.ts";

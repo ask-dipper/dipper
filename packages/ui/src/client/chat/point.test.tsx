@@ -5,7 +5,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
-import { navigate } from "../shell/router.tsx";
+import { navigate } from "../navigation/router.tsx";
 import { HOLD_MS, pointNow, stopPointing } from "./pointing.ts";
 import { ask, fakeChat, TWO_CHARTS } from "../../../test/client/chat/panel-fixtures.tsx";
 
