@@ -215,6 +215,7 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
       <Drafted
         app={published}
         heading={<AppHeading title={settings.title} look={settings} menu={menu} />}
+        headingDescription={settings.description ?? null}
         draft={draft}
         editor={app.can.edit}
         title={settings.title}
@@ -258,6 +259,7 @@ interface DraftedProps extends Omit<DraftPageProps, "draft" | "reopen" | "api"> 
   readonly title: string;
   /** The app's heading, with its icon, name, and menu. */
   readonly heading: ReactNode;
+  readonly headingDescription?: string | null | undefined;
   readonly api: AppApi;
 }
 

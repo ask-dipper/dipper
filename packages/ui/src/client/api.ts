@@ -404,6 +404,8 @@ export const api = {
   /** The app, or who archived it and when. Either says what the person may do with it. */
   getApp: async (app: string): Promise<OpenedApp> => run("app.get", { app }, OpenedApp),
   renameApp: async (app: string, title: string): Promise<AppSummary> => setApp(app, { title }),
+  setAppDescription: async (app: string, description: string | null): Promise<AppSummary> =>
+    setApp(app, { description }),
   // The picker sets both: one it leaves out goes back to the plain one.
   setAppIcon: async (app: string, { icon, color }: Look): Promise<AppSummary> =>
     setApp(app, { icon: icon ?? null, color: color ?? null }),

@@ -4,6 +4,7 @@
 // menu, such as the top bar's or a row's on the Apps page, inside an <AppMenuProvider>.
 import { pathOf } from "@dipper/core/browser";
 import {
+  AlignLeftIcon,
   ArchiveIcon,
   ArchiveRestoreIcon,
   GlobeIcon,
@@ -115,6 +116,7 @@ function SettingsItems(props: { app: MenuApp; show: (kind: DialogKind) => () => 
     : { kind: "lock", icon: LockIcon, label: "Lock…" };
   const settings: readonly Setting[] = [
     { shown: can.edit, kind: "rename", icon: PencilIcon, label: "Rename…" },
+    { shown: can.edit, kind: "description", icon: AlignLeftIcon, label: "Edit description…" },
     { shown: can.edit, kind: "icon", icon: PaletteIcon, label: "Icon and color…" },
     { shown: can.setVisibility, kind: "visibility", icon: GlobeIcon, label: "Visibility…" },
     { shown: can.setOwner, kind: "owner", icon: UserRoundIcon, label: "Owner…" },
