@@ -79,7 +79,7 @@ it("does not settle an old conversation's questions in the newly selected chat",
   expect(result.current.view.settled).toEqual([]);
 });
 
-it("keeps the newest history and shows a problem if the event stream permanently drops", async () => {
+it("keeps the newest history across a terminal stream drop", async () => {
   const first = Promise.withResolvers<typeof DETAIL>();
   const older = { ...DETAIL, history: [{ type: "person" as const, text: "Old" }] };
   const newer = { ...DETAIL, history: [{ type: "person" as const, text: "New" }] };
@@ -102,7 +102,7 @@ it("keeps the newest history and shows a problem if the event stream permanently
     await first.promise;
   });
   expect(result.current.view.history).toEqual(newer.history);
-  expect(result.current.view.problem).toMatch(/connection.*closed/i);
+  expect(result.current.view.problem).toBeUndefined();
 });
 
 it("ignores an older list response even if it finishes last", async () => {

@@ -71,6 +71,28 @@ describe("the chat panel", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Sign in first.");
   });
 
+  it("reopens a closed stream before sending the next message", async () => {
+    const chat = fakeChat();
+    await ask(chat, "Revenue?");
+    chat.open();
+    await waitFor(() => {
+      expect(chat.sent).toHaveLength(1);
+    });
+    chat.play({ type: "run_end" });
+    chat.drop(true);
+    const box = screen.getByRole("textbox");
+    typeIn(box, "And yesterday?");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(chat.api.watch).toHaveBeenCalledTimes(2);
+    expect(chat.sent).toHaveLength(1);
+    chat.open();
+    await waitFor(() => {
+      expect(chat.sent).toHaveLength(2);
+    });
+    chat.play({ type: "text", delta: "Yesterday's answer." });
+    expect(await screen.findByText("Yesterday's answer.")).toBeTruthy();
+  });
+
   it("tells open charts when the agent changed the brand's events", async () => {
     const changes = renderHook(useEventsChanges);
     const before = changes.result.current;

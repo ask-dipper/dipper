@@ -211,7 +211,7 @@ function sendEvents(shutdown: AbortSignal | undefined): Handler {
       send(event);
     });
     if (shutdown?.aborted === true && !closed()) {
-      response.end();
+      response.status(503).json(failure("upstream", "Dipper is restarting. Try again shortly."));
     }
     if (closed()) {
       await stop();
