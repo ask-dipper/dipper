@@ -78,10 +78,12 @@ export function keepHidden(
   ];
 }
 
-/** Each filter's name and type: what decides how a filter meets an app's inputs. */
+/**
+ * Each filter's name and type, in order: what decides how the filters meet an app's inputs. The
+ * first of two filters on one input takes it.
+ */
 function filterTypes(hub: Hub): string {
-  const types = Object.entries(hub.filters ?? {}).map(([name, filter]) => [name, filter.type]);
-  return JSON.stringify(types.toSorted(([a = ""], [b = ""]) => a.localeCompare(b)));
+  return JSON.stringify(Object.entries(hub.filters ?? {}).map(([name, { type }]) => [name, type]));
 }
 
 /**
@@ -103,6 +105,6 @@ export function hiddenProblems({
   }
   const apps = hidden.size === 1 ? "1 app" : `${String(hidden.size)} apps`;
   return [
-    `The hub holds ${apps} you can't see, so its filters keep their names and types. You can change their defaults and options.`,
+    `The hub holds ${apps} you can't see, so its filters keep their names, types, and order. You can change their defaults and options.`,
   ];
 }

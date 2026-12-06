@@ -171,7 +171,7 @@ describe("hub.save and hub.remove", () => {
     const { run, hubFile } = await hubsRepo(fake.cube);
     const refused = failed(
       "invalid_input",
-      "The hub holds 1 app you can't see, so its filters keep their names and types. You can change their defaults and options.",
+      "The hub holds 1 app you can't see, so its filters keep their names, types, and order. You can change their defaults and options.",
     );
     const sales = { ...REVENUE, apps: ["sales"] };
     const { filters: _gone, ...unfiltered } = sales;

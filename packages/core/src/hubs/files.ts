@@ -1,12 +1,14 @@
 // Hub files in the client repo: hubs/<id>.yaml (concept/apps.md#hubs).
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { Value } from "typebox/value";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { Weekday } from "../dates/calendar.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkHub, type CheckedHub } from "./check.ts";
+import { AppId } from "../apps/schema.ts";
 import type { Hub } from "./schema.ts";
 import { tabsFor } from "./tabs.ts";
 
@@ -57,7 +59,7 @@ export function appsNamedIn(text: string): string[] | undefined {
   const named = apps.items.map((item) =>
     isMap(item) ? item.get("app") : isScalar(item) ? item.value : undefined,
   );
-  return named.every((id) => typeof id === "string") ? named : undefined;
+  return named.every((id) => Value.Check(AppId, id)) ? named : undefined;
 }
 
 /** The hub file's text as published, or undefined when there is none. */

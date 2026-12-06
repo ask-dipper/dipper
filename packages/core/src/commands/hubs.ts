@@ -152,7 +152,7 @@ function textOf(before: string | undefined, hub: Hub): string {
 export const hubSave = defineCommand({
   name: "hub.save",
   description:
-    "Saves a whole hub, new or changed, and commits hubs/<id>.yaml as the person: its title, description, icon and color, its apps in tab order, and the filters it shares across them. Give every field the hub keeps: anything left out is removed. Read the hub with hub.get first to change one part. The hub's apps the person can't see stay where they are: leave them out. While it holds any, its filters keep their names and types. It is refused, and nothing is written, when a hub with that id exists that the person can't see, the hub names an app that doesn't exist or that the person can't see, a filter doesn't fit an app's input, or a filter's dimension isn't in the Cube model. Any editor can save any hub.",
+    "Saves a whole hub, new or changed, and commits hubs/<id>.yaml as the person: its title, description, icon and color, its apps in tab order, and the filters it shares across them. Give every field the hub keeps: anything left out is removed. Read the hub with hub.get first to change one part. The hub's apps the person can't see stay where they are: leave them out. While it holds any, its filters keep their names, types, and order. It is refused, and nothing is written, when a hub with that id exists that the person can't see, the hub names an app that doesn't exist or that the person can't see, a filter doesn't fit an app's input, or a filter's dimension isn't in the Cube model. Any editor can save any hub.",
   input: Hub,
   output: HubSummary,
   effects: "write",
