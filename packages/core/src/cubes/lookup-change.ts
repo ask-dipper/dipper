@@ -5,7 +5,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readRelations, readSchemas } from "../marts/dbt.ts";
 import type { Located } from "../model/model.ts";
-import { readersOf } from "../metrics/visibility.ts";
+import { readersOf } from "../model/visibility.ts";
 import { planLookups, type LookupCount } from "./lookup-plan.ts";
 import { lookupsIn, nameOfPicked, readsFor, type LookupAsk, type StoredLookup } from "./lookups.ts";
 import { findMart } from "./members.ts";

@@ -11,7 +11,7 @@ import type { Readable } from "./access.ts";
 import type { CubeDraft, CubeMetric, DimensionDraft } from "./draft.ts";
 import { timeSqlOf, type DayZone } from "./day-sql.ts";
 import type { Dimension } from "./print.ts";
-import { isModelName } from "../metrics/names.ts";
+import { isModelName } from "../model/names.ts";
 import type { Warehouse } from "../cube/client.ts";
 import { joinedKeySql, keySql, testsKey } from "./key-sql.ts";
 

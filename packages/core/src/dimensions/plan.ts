@@ -15,7 +15,7 @@ import { findCube, readModel, type ModelCube } from "../model/model.ts";
 import { mustKnowGroups, planMember } from "../metrics/member-plan.ts";
 import { changeNotes, type Plan } from "../metrics/plan.ts";
 import { retireNotes, termsReplacedBy } from "../metrics/retire.ts";
-import { peersFlag, personalIn, type Peer } from "../metrics/visibility.ts";
+import { peersFlag, personalIn, type Peer } from "../model/visibility.ts";
 import { isPersonal } from "../model/policy.ts";
 import { aliasWarnings } from "../metrics/wording-check.ts";
 import type { Warehouse } from "../cube/client.ts";

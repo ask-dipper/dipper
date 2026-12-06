@@ -2,7 +2,7 @@
 // the member and resolves what it reads before planning the YAML edit.
 import { CommandError } from "../errors.ts";
 import type { Named } from "./change.ts";
-import { editMember } from "./member-edit.ts";
+import { editMember } from "../model/member-edit.ts";
 import {
   cubesIn,
   findCube,
@@ -10,7 +10,13 @@ import {
   type ModelCube,
   type PolicyEntry,
 } from "../model/model.ts";
-import { keptAudience, policyFor, visibleTo, withoutMember, type Asked } from "./visibility.ts";
+import {
+  keptAudience,
+  policyFor,
+  visibleTo,
+  withoutMember,
+  type Asked,
+} from "../model/visibility.ts";
 import { addMember, type Measure, type MemberRef } from "../model/write.ts";
 
 /** Refuses any group the person named that access.yaml does not have. */

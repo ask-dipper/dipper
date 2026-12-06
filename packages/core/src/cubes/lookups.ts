@@ -4,7 +4,7 @@
 // reads it back without parsing SQL. No Node modules, so the browser can read the schemas too.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 
 /** A column's name as SQL takes it with no quotes. */
 const COLUMN = "^[A-Za-z_][A-Za-z0-9_]*$";

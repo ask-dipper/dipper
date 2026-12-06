@@ -1,7 +1,7 @@
 // The fields a new metric's draft and a new segment's draft share (concept/metrics.md): where it
 // goes, what it is called, and who sees it. Each is described in the words of the thing drafted.
 import Type from "typebox";
-import { MODEL_NAME } from "./names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 
 /** A cube's, a metric's, or a segment's name in the model. */
 

@@ -7,7 +7,7 @@ import { CommandError } from "../errors.ts";
 import { tablesOf } from "../cubes/reads.ts";
 import { readRelations } from "../marts/dbt.ts";
 import { readModel } from "../model/model.ts";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 import { ModelRows } from "../marts/results.ts";
 import {
   charactersAsked,

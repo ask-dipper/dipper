@@ -1,7 +1,7 @@
 // The draft of who sees a whole cube (concept/metrics.md#changing-who-sees-a-cube), as its
 // commands take it and as it is stored.
 import Type, { type Static } from "typebox";
-import { MODEL_NAME } from "../metrics/names.ts";
+import { MODEL_NAME } from "../model/names.ts";
 
 /** Who should see a cube: its name, and every group that will. */
 export const AudienceDraft = Type.Object({
