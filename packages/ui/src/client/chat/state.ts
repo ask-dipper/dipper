@@ -20,7 +20,7 @@ import {
  * person wrote while it worked, where the agent read it.
  */
 export type Segment =
-  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "text"; readonly text: string; readonly entryId?: string }
   | ({ readonly kind: "person" } & Submitted)
   /** Dipper's own line, such as when a run the agent started ended. It is saved once it shows. */
   | { readonly kind: "dipper"; readonly text: string }
@@ -138,10 +138,22 @@ export const EMPTY_VIEW: ChatView = {
 /** The run's pieces with text added to the last piece of text, or a new one after a command. */
 function addText(live: readonly Segment[], text: string, replace: boolean): Segment[] {
   const last = live.at(-1);
-  if (last?.kind !== "text") {
+  if (last?.kind !== "text" || last.entryId !== undefined) {
     return [...live, { kind: "text", text }];
   }
   return [...live.slice(0, -1), { kind: "text", text: replace ? text : last.text + text }];
+}
+
+/** Matches the finished live answer to the same entry in an overlapping history read. */
+function saveText(view: ChatView, entryId: string): readonly Segment[] {
+  const last = view.live.at(-1);
+  if (last?.kind !== "text" || last.entryId !== undefined) {
+    return view.live;
+  }
+  const earlier = view.live.slice(0, -1);
+  return view.history.some((item) => item.type === "agent" && item.entryId === entryId)
+    ? earlier
+    : [...earlier, { ...last, entryId }];
 }
 
 function endTool(
@@ -162,6 +174,9 @@ function toolsAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   const { live } = view;
   if (event.type === "tool_start") {
     const { callId, tool } = event;
+    if (view.history.some((item) => item.type === "tool_result" && item.callId === callId)) {
+      return live;
+    }
     const unasked = view.unaskedEarly?.[callId];
     const mark = unasked === undefined ? {} : { unasked };
     return [...live, { kind: "tool", callId, tool, state: "running", ...mark }];
@@ -191,6 +206,9 @@ function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   }
   if (event.type === "text_replace") {
     return addText(live, event.text, true);
+  }
+  if (event.type === "text_saved") {
+    return saveText(view, event.entryId);
   }
   return toolsAfter(view, event);
 }
@@ -267,6 +285,11 @@ function withDetail(view: ChatView, detail: Detail) {
   const results = new Set(
     history.flatMap((item) => (item.type === "tool_result" ? [item.callId] : [])),
   );
+  const answers = new Set(
+    history.flatMap((item) =>
+      item.type === "agent" && item.entryId !== undefined ? [item.entryId] : [],
+    ),
+  );
   // A saved result also covers the text before its call. Stop at the first call without a saved
   // result so an overlapping call's later result does not hide unfinished work.
   for (let index = through + 1; index < view.live.length; index++) {
@@ -288,7 +311,18 @@ function withDetail(view: ChatView, detail: Detail) {
     following,
     asked: view.asked === true || questions.length > 0,
     settled: [],
-    live: view.running ? view.live.slice(through + 1) : [],
+    live: view.running
+      ? view.live.slice(through + 1).filter((segment) => {
+          if (segment.kind === "tool") {
+            return !results.has(segment.callId);
+          }
+          return (
+            segment.kind !== "text" ||
+            segment.entryId === undefined ||
+            !answers.has(segment.entryId)
+          );
+        })
+      : [],
     sent: view.sent !== undefined && saved.has(view.sent.requestId) ? undefined : view.sent,
     waiting: view.waiting.filter(({ requestId }) => !saved.has(requestId)),
   };

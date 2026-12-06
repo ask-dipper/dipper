@@ -583,10 +583,9 @@ describe("test-run-to-teach on routine.create", () => {
 
     await agent.idle(SAM, created.conversation);
     const detail = await agent.get(SAM, created.conversation);
-    expect(detail?.history).toContainEqual({
-      type: "agent",
-      text: "Test check ran.",
-    });
+    expect(detail?.history).toContainEqual(
+      expect.objectContaining({ type: "agent", text: "Test check ran." }),
+    );
     expect(await routines.runs(created.id, { limit: 10 })).toMatchObject([
       { outcome: "ran", summary: "Baseline ok." },
     ]);

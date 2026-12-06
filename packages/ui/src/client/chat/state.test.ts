@@ -117,6 +117,29 @@ describe("the chat's view", () => {
     expect(view.live).toEqual([{ kind: "text", text: "So far" }]);
   });
 
+  it.each([true, false])(
+    "joins finished live text to saved history (history first: %s)",
+    (first) => {
+      const history: HistoryItem[] = [
+        { type: "agent", text: "One more moment.", entryId: "entry-1" },
+      ];
+      const loaded: ChatAction = {
+        type: "loaded",
+        conversation: "c1",
+        detail: { history, questions: [] },
+      };
+      const saved = event({ type: "text_saved", entryId: "entry-1" });
+      const view = play([
+        event({ type: "text", delta: "One more moment." }),
+        ...(first ? [loaded, saved] : [saved, loaded]),
+        event({ type: "text", delta: "One more moment." }),
+        event({ type: "text_saved", entryId: "entry-2" }),
+      ]);
+      expect(view.history).toEqual(history);
+      expect(view.live).toEqual([{ kind: "text", text: "One more moment.", entryId: "entry-2" }]);
+    },
+  );
+
   it("drops the live prefix through a saved tool result and keeps newer activity", () => {
     const history: HistoryItem[] = [
       { type: "agent", text: "Let me check." },
@@ -150,12 +173,7 @@ describe("the chat's view", () => {
       { type: "loaded", conversation: "c1", detail: { history, questions: [] } },
       event({ type: "tool_end", callId: "first", tool: "query.run", ok: true }),
     ]);
-    expect(view.live).toContainEqual({
-      kind: "tool",
-      callId: "first",
-      tool: "query.run",
-      state: "ok",
-    });
+    expect(view.live).toEqual([{ kind: "tool", callId: "first", tool: "query.run", state: "ok" }]);
   });
 
   it("drops a history and a failure that arrive for a conversation no longer shown", () => {

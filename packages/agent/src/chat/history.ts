@@ -48,11 +48,11 @@ function historyOf(
   message: Message,
   sources: Map<string, Called>,
   images: readonly ImageRef[],
-  requestId: string | undefined,
+  ids: { readonly entryId: string; readonly requestId: string | undefined },
 ): HistoryItem[] {
   switch (message.role) {
     case "user":
-      return [legacyPerson(message.content, images, requestId)];
+      return [legacyPerson(message.content, images, ids.requestId)];
     case "assistant": {
       const text = stripRoutineSummary(messageText(message.content));
       const calls = message.content.flatMap((block) => {
@@ -63,7 +63,10 @@ function historyOf(
         sources.set(block.id, called);
         return [{ type: "tool" as const, callId: block.id, tool: called.tool }];
       });
-      return [...(text === "" ? [] : [{ type: "agent" as const, text }]), ...calls];
+      return [
+        ...(text === "" ? [] : [{ type: "agent" as const, text, entryId: ids.entryId }]),
+        ...calls,
+      ];
     }
     case "toolResult":
       return [resultItem(message, sources, images[0])];
@@ -208,7 +211,7 @@ function readModelEntry(entry: EntryRecord, reading: Reading): void {
         ? undefined
         : keptItem(data, images, reading.answered);
     if (kept === undefined) {
-      readLegacy(message, images, requestIdOf(entry), reading);
+      readLegacy(message, images, entry, reading);
     } else {
       // Older messages of answers are looked for after this one.
       reading.placed = data?.answered === undefined ? reading.placed : data.answered + 1;
@@ -242,12 +245,17 @@ function marked(item: HistoryItem, { unasked }: Reading): HistoryItem {
 function readLegacy(
   message: Message,
   images: readonly ImageRef[],
-  requestId: string | undefined,
+  entry: EntryRecord,
   reading: Reading,
 ): void {
   const answers = legacyAnswers(message, reading.answered, reading.placed);
   reading.placed += answers === undefined ? 0 : 1;
   const items =
-    answers === undefined ? historyOf(message, reading.sources, images, requestId) : [answers];
+    answers === undefined
+      ? historyOf(message, reading.sources, images, {
+          entryId: String(entry.id),
+          requestId: requestIdOf(entry),
+        })
+      : [answers];
   reading.items.push(...items.map((item) => marked(item, reading)));
 }
