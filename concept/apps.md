@@ -405,6 +405,7 @@ filters:
 - Hub filter values live in the URL and carry across tabs.
 - **Who sees a hub.** A hub has no visibility of its own. It shows to anyone who can open at least one of its apps, with a tab for each app they can open.
 - **Changing a hub.** An editor asks the agent, which calls `hub.save` with the whole hub. Dipper checks it as `dipper validate` does and commits it as the person. `hub.remove` deletes the file, and the agent can bring a removed hub back from git history. A hub has no draft, owner, lock, or archive.
+- **An editor who sees part of a hub.** `hub.get` gives them only the apps they can open, and `hub.save` saves only those: it keeps the others where they were, and the filters' names, types, and order as they are. It refuses to save over a hub the editor can't see at all.
 
 ## Archive
 
