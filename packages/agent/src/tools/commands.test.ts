@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
-import { TYPED_COMMANDS } from "./commands.ts";
+import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
 
 const shared = sharedRepoAndCube();
 const SAM = "sam@acme.com";

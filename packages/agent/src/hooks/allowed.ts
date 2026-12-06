@@ -8,7 +8,7 @@ import type { CommandCall } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../conversations/shown.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
-import { ranCommand } from "../tools/commands.ts";
+import { ranCommand } from "../command-runtime/run.ts";
 import { labeledOutput } from "./results.ts";
 import type { Ran } from "./writes.ts";
 

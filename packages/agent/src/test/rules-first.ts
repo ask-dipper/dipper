@@ -5,7 +5,7 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { setOf, setRules } from "../sections/sets.ts";
-import { RUN_COMMAND } from "../tools/commands.ts";
+import { RUN_COMMAND } from "../command-runtime/command-names.ts";
 
 /** The commands a scripted turn runs through run_command. */
 function commandsIn(step: AssistantMessage): string[] {

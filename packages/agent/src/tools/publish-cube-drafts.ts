@@ -6,13 +6,11 @@ import { CommandError, DRAFT_KINDS, JoinInput, runCommand, type Context } from "
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import type { Question } from "../browser.ts";
+import { PUBLISH_CUBE_DRAFTS } from "../command-runtime/command-names.ts";
 import { batchQuestion } from "../hooks/approval.ts";
 import { publishSummary } from "../hooks/wordings.ts";
 import { keepBatch } from "../hooks/writes.ts";
 import { callContext, type Runtime } from "../runtime.ts";
-
-/** The deferred tool that publishes several cube drafts under one question. */
-export const PUBLISH_CUBE_DRAFTS = "publish_cube_drafts";
 
 const PUBLISH = "draft.publish";
 const JOIN = "cube.join.add";
