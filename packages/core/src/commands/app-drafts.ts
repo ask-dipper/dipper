@@ -106,6 +106,7 @@ export const appCopy = defineCommand({
   output: CreatedApp,
   effects: "write",
   draft: true,
+  mcp: false,
   role: "editor",
   run: async (given, context) => {
     await copyAppDraft(context, given);

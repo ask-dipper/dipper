@@ -61,6 +61,8 @@ const WORDS: Readonly<Record<string, Words>> = {
   "hub.get": ["Read a hub", "Reading a hub"],
   "hub.save": ["Saved a hub", "Saving a hub"],
   "hub.remove": ["Removed a hub", "Removing a hub"],
+  "hub.history": ["Read a hub’s history", "Reading a hub’s history"],
+  "hub.restore": ["Restored a hub", "Restoring a hub"],
   "cube.list": ["Listed the cubes", "Listing the cubes"],
   "metric.list": ["Listed the metrics", "Listing the metrics"],
   "draft.get": ["Read a draft", "Reading a draft"],

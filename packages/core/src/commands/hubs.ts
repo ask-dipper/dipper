@@ -209,6 +209,7 @@ export const hubHistory = defineCommand({
   input: Type.Object({ hub: HubId }, strict),
   output: Type.Array(PublishedVersion),
   effects: "read",
+  mcp: false,
   role: "editor",
   run: async ({ hub }, context) => ({ result: await hubVersions(context, hub) }),
 });
@@ -230,6 +231,7 @@ export const hubRestore = defineCommand({
   ),
   output: Type.Object({ hub: HubId }, strict),
   effects: "write",
+  mcp: false,
   role: "editor",
   run: async ({ hub: id, commit }, context) => {
     await changeRepoFile(context, hubFile(id), async (before) => {
