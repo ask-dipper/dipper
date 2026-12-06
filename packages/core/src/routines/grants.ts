@@ -1,6 +1,8 @@
 // Routine-scoped permission grantability and target-key extraction (concept/routines.md).
 // Exhaustively classifies every command that asks first (plus web.read) so destructive,
-// access-changing, external, and routine-modifying commands can never become auto-allowable.
+// access-changing, external, and routine-modifying commands can never become auto-allowable. A call
+// that can change who sees something, as changesWhoSees in auto-allow.ts says, is never granted.
+import { changesWhoSees } from "../auto-allow.ts";
 import type { RoutineGrant } from "./schema.ts";
 
 /** The concrete resource target derived from an eligible command call. */
@@ -24,7 +26,6 @@ export type RoutineGrantPolicy =
 const NEVER: RoutineGrantPolicy = { allow: "never" };
 
 const ENCODED_TRAVERSAL = /%2e|%2f|%5c/i;
-const APP_SET_RED_LINES = ["archived", "visibility", "groups", "owner", "locked"] as const;
 
 function recordOf(input: unknown): Record<string, unknown> | undefined {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
@@ -101,7 +102,7 @@ function appSetTarget(input: unknown): RoutineGrantTarget | undefined {
   if (record === undefined) {
     return undefined;
   }
-  if (APP_SET_RED_LINES.some((field) => record[field] !== undefined)) {
+  if (record["archived"] !== undefined) {
     return undefined;
   }
   const app = nonEmpty(record, "app");
@@ -110,9 +111,6 @@ function appSetTarget(input: unknown): RoutineGrantTarget | undefined {
     : { target: `app:${app}`, label: `Update settings for app ${app}` };
 }
 
-/** The kinds of draft no standing permission publishes: each is asked for every time. */
-const UNGRANTED = ["cube.access", "cube.edit"];
-
 function draftPublishTarget(input: unknown): RoutineGrantTarget | undefined {
   const record = recordOf(input);
   if (record === undefined) {
@@ -120,7 +118,7 @@ function draftPublishTarget(input: unknown): RoutineGrantTarget | undefined {
   }
   const kind = nonEmpty(record, "kind");
   const name = nonEmpty(record, "name");
-  if (kind === undefined || name === undefined || UNGRANTED.includes(kind)) {
+  if (kind === undefined || name === undefined) {
     return undefined;
   }
   return { target: `${kind}:${name}`, label: `Publish ${kind} ${name}` };
@@ -261,10 +259,11 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "dbt.seed.remove": NEVER,
   "term.publish": singlePolicy("id", "term:", "Save business term"),
   "term.remove": NEVER,
-  "event.publish": singlePolicy("id", "event:", "Save event"),
+  // An event's or a skill's text carries who sees it (changesWhoSees).
+  "event.publish": NEVER,
   "event.remove": NEVER,
   "context.publish": constantPolicy("Save brand context"),
-  "skill.publish": singlePolicy("skill", "skill:", "Save skill"),
+  "skill.publish": NEVER,
   "skill.remove": NEVER,
   "app.set": { allow: "target", derive: appSetTarget },
   "app.discard": NEVER,
@@ -325,7 +324,9 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
 /** Derives the concrete routine grant target and human label for a call, or undefined if disallowed. */
 export function grantTargetOf(command: string, input: unknown): RoutineGrantTarget | undefined {
   const policy = ROUTINE_GRANT_POLICY[command];
-  return policy?.allow === "target" ? policy.derive(input) : undefined;
+  return policy?.allow === "target" && !changesWhoSees(command, input)
+    ? policy.derive(input)
+    : undefined;
 }
 
 /** Whether an existing routine grant covers this command call without prompt. */
@@ -334,7 +335,7 @@ export function grantMatches(
   command: string,
   input: unknown,
 ): boolean {
-  if (grant.command !== command) {
+  if (grant.command !== command || changesWhoSees(command, input)) {
     return false;
   }
   const policy = ROUTINE_GRANT_POLICY[command];

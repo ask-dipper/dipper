@@ -53,6 +53,8 @@ describe("ROUTINE_GRANT_POLICY completeness and red lines", () => {
       "model.rename",
       "access.edit",
       "access.person.invite",
+      "event.publish",
+      "skill.publish",
       "alert.create",
       "alert.update",
       "alert.resume",
@@ -71,6 +73,27 @@ describe("ROUTINE_GRANT_POLICY completeness and red lines", () => {
     ]) {
       expect(ROUTINE_GRANT_POLICY[name]?.allow).toBe("never");
       expect(grantTargetOf(name, { app: "weekly-sales", id: "x", name: "x" })).toBeUndefined();
+    }
+  });
+});
+
+describe("publishes whose text carries who sees them", () => {
+  it("never offers or honors a grant for event.publish or skill.publish", () => {
+    const calls = [
+      { command: "event.publish", input: { id: "spring-sale", title: "Spring sale" } },
+      { command: "skill.publish", input: { skill: "pricing", text: "# Pricing" } },
+    ];
+    for (const { command, input } of calls) {
+      expect(grantTargetOf(command, input)).toBeUndefined();
+      // A grant saved before they were refused no longer lets the call run unasked.
+      const saved: RoutineGrant = {
+        id: `old-${command}`,
+        command,
+        target: command === "event.publish" ? "event:spring-sale" : "skill:pricing",
+        label: "Saved before",
+        grantedAt: "2026-11-18T14:00:00.000Z",
+      };
+      expect(grantMatches(saved, command, input)).toBe(false);
     }
   });
 });
