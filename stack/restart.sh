@@ -61,12 +61,17 @@ dipper_release=$HOME/.dipper/releases/$dipper_version
 check_release() {
   [[ -d $dipper_release ]] || return 0
   if [[ $(git -C "$dipper_release" rev-parse HEAD 2>/dev/null) != "$dipper_commit" ]] ||
-    [[ -n $(git -C "$dipper_release" status --porcelain --untracked-files=no) ]]; then
+    [[ -n $(git -C "$dipper_release" status --porcelain) ]]; then
     echo "$dipper_release is not a clean checkout of $tag. Remove it with git worktree remove, then restart." >&2
     exit 2
   fi
 }
 check_release
+# The release runs this checkout's .env, or the one DIPPER_ENV_FILE names from where this started.
+if [[ -n ${DIPPER_ENV_FILE:-} && $DIPPER_ENV_FILE != /* ]]; then
+  DIPPER_ENV_FILE=$PWD/$DIPPER_ENV_FILE
+fi
+export DIPPER_ENV_FILE=${DIPPER_ENV_FILE:-$root/.env}
 export DIPPER_CLIENT_DIR=$dir
 # stack/client.sh checks the folder and reads its settings, without printing any secret.
 data_dir=$("$root/stack/client.sh" printenv DIPPER_DATA_DIR)
@@ -140,13 +145,12 @@ TRANSFORMATIONS_IMAGE=$("${client_compose[@]}" config --images transformations-c
 export TRANSFORMATIONS_IMAGE
 
 # Check out the pinned Dipper release once, and install what it locks, which is quick once done.
-# It reads this checkout's .env, and builds a sandbox image of its own.
+# It builds a sandbox image of its own.
 if [[ ! -d $dipper_release ]]; then
   mkdir -p "$(dirname "$dipper_release")"
   git -C "$root" worktree add --quiet --detach "$dipper_release" "$dipper_commit"
 fi
 check_release
-export DIPPER_ENV_FILE=${DIPPER_ENV_FILE:-$root/.env}
 export DIPPER_SANDBOX_IMAGE=${DIPPER_SANDBOX_IMAGE:-dipper-sandbox:$dipper_version}
 (cd "$dipper_release" && pnpm install --frozen-lockfile)
 

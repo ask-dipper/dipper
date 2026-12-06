@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, realpath, stat, writeFile } from "node:fs/p
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { clientFrom, makeClientRepo } from "./client-new.ts";
+import { clientFrom, makeClientRepo, pinProblem } from "./client-new.ts";
 
 /** The Dipper release this checkout is, or follows: the one a new client pins. */
 const DIPPER = (await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8")).trim();
@@ -55,6 +55,14 @@ describe("clientFrom", () => {
     [{ adminRole: "owner" }, /--admin-role/u],
   ])("refuses %o", (change, problem) => {
     expect(clientFrom({ folder: target, ...ASKED, ...change })).toMatch(problem);
+  });
+});
+
+describe("pinProblem", () => {
+  it("passes a version with its annotated release tag, and refuses one without", () => {
+    expect(pinProblem("0.0.1", "tag")).toBeUndefined();
+    expect(pinProblem("0.0.1", undefined)).toMatch(/no release tag v0\.0\.1.*fetch --tags/su);
+    expect(pinProblem("0.0.1", "commit")).toMatch(/v0\.0\.1 is not an annotated release tag/u);
   });
 });
 

@@ -77,6 +77,28 @@ export function clientFrom(asked: Asked): NewClient | string {
   return { ...basics, name, toolkit: TOOLKIT, dipper: DIPPER, warehouse, adminRole };
 }
 
+/**
+ * Why a new client can't pin this Dipper version, given what kind of object its tag v<version> is
+ * in this checkout: none, or not an annotated tag. `pnpm client:restart` would refuse the pin.
+ */
+export function pinProblem(version: string, kind: string | undefined): string | undefined {
+  const tag = `v${version}`;
+  if (kind === undefined) {
+    return `This checkout has no release tag ${tag} for VERSION. Run git fetch --tags, or release it first (docs/release-policy.md).`;
+  }
+  return kind === "tag" ? undefined : `${tag} is not an annotated release tag.`;
+}
+
+/** What kind of object the tag is in this checkout, or undefined when there is none. */
+function tagKind(tag: string): string | undefined {
+  try {
+    return git(["cat-file", "-t", `refs/tags/${tag}`], { quiet: true }).trim();
+  } catch {
+    // git cat-file fails when the tag isn't there.
+    return undefined;
+  }
+}
+
 async function isEmptyOrMissing(folder: string): Promise<boolean> {
   try {
     return (await readdir(folder)).length === 0;
@@ -145,6 +167,12 @@ async function main(args: readonly string[]): Promise<void> {
   });
   if (typeof client === "string") {
     console.error(`${client}\n${USAGE}`);
+    process.exitCode = 2;
+    return;
+  }
+  const pin = pinProblem(client.dipper, tagKind(`v${client.dipper}`));
+  if (pin !== undefined) {
+    console.error(pin);
     process.exitCode = 2;
     return;
   }

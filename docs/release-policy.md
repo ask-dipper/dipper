@@ -30,11 +30,12 @@ An entry for a breaking change starts with "Breaking:". Make breaking changes di
 the upgrade step; don't keep the old shape working beside the new one.
 
 `pnpm check:changelog` checks part of this against `main`, and in CI against the last push that
-passed. A change to `VERSION` needs its section, the newest, under an empty `## Unreleased`. A
-change to a command's role, effects, or input or output schema, or to the files `pnpm client:new`
-writes (`scripts/client-new/files.ts`), needs a change to `CHANGELOG.md`. Commands are tracked
-through `packages/core/command-shapes.json`, one fingerprint of each command's shape, without its
-wording: `pnpm check:changelog --write` updates it. Whether a change is breaking stays your call.
+passed. A change to `VERSION` needs its section, the newest, under an empty `## Unreleased`, in
+the commit that changed it. A change to a command's role, effects, or input or output schema, or
+to the files `pnpm client:new` writes (`scripts/client-new/files.ts`), needs a change to
+`CHANGELOG.md`. Commands are tracked through `packages/core/command-shapes.json`, one fingerprint
+of each command's shape, without its wording: `pnpm check:changelog --write` updates it. Whether a
+change is breaking stays your call.
 
 ## When to release
 
@@ -46,10 +47,11 @@ wording: `pnpm check:changelog --write` updates it. Whether a change is breaking
 1. Open one pull request that sets `VERSION` to the new version and renames `## Unreleased` in
    `CHANGELOG.md` to that version, with a new, empty `## Unreleased` above it.
 2. Merge it with a merge commit, so the released commit stays in `main`'s history.
-3. Check out that merge commit, such as with `git switch main && git pull`, and run
-   `pnpm release`. It checks that `VERSION` is a version, that the changelog's newest section is
-   that version under an empty `## Unreleased`, that the checkout has no uncommitted change, and
-   that it is a merge commit. Then it makes the annotated tag `v<version>` on this machine.
+3. Check out that merge commit, such as with `git switch main && git pull` when nothing merged
+   after it, and run `pnpm release`. It checks that `VERSION` is a version, that the changelog's
+   newest section is that version under an empty `## Unreleased`, that the checkout has no
+   uncommitted change, and that it is the merge commit that changed `VERSION`, not a later one.
+   Then it makes the annotated tag `v<version>` on this machine.
 4. Push the tag: `git push origin v<version>`. `pnpm release` never pushes.
 
 ## Pin and upgrade a client
@@ -61,13 +63,13 @@ A client's repo pins the Dipper version it runs in `dipper.env`, beside the Pipe
 DIPPER_VERSION=0.0.1
 ```
 
-`pnpm client:new` writes the current `VERSION`. `pnpm client:restart <client>` runs the pinned
-release, not this checkout. It checks out the tag `v<version>` once into
-`~/.dipper/releases/<version>`, installs its dependencies there, and starts the client's Dipper
-stack and web app from it, with this checkout's `.env`. It refuses before stopping anything when
-the pin is missing, the tag isn't in this checkout (run `git fetch --tags`), the tag isn't an
-annotated tag of that version, or the release checkout has moved or has edits. Acme, `pnpm stack`,
-and `pnpm web` still run this checkout as it is.
+`pnpm client:new` writes the current `VERSION`, and refuses until this checkout has its tag. `pnpm
+client:restart <client>` runs the pinned release, not this checkout. It checks out the tag
+`v<version>` once into `~/.dipper/releases/<version>`, installs its dependencies there, and starts
+the client's Dipper stack and web app from it, with this checkout's `.env`. It refuses before
+stopping anything when the pin is missing, the tag isn't in this checkout (run `git fetch
+--tags`), the tag isn't an annotated tag of that version, or the release checkout has moved or has
+edits or new files. Acme, `pnpm stack`, and `pnpm web` still run this checkout as it is.
 
 To upgrade a client:
 

@@ -126,7 +126,7 @@ beforeEach(async () => {
   await writeFile(join(home, "runs.json"), IDLE);
 });
 
-function restart(args: readonly string[]): string {
+function restart(args: readonly string[], env: Readonly<Record<string, string>> = {}): string {
   return execFileSync(join(dipper, "stack/restart.sh"), args, {
     cwd: home,
     encoding: "utf8",
@@ -135,6 +135,7 @@ function restart(args: readonly string[]): string {
       PATH: `${bin}:/usr/bin:/bin`,
       HOME: home,
       DIPPER_PIPELINES_DIR: pipelines,
+      ...env,
     },
   });
 }
@@ -185,6 +186,16 @@ describe("pnpm client:restart", () => {
     expect(out).toContain(join(home, ".dipper/clients/Beta Dipper/web.log"));
   });
 
+  it("reads a relative DIPPER_ENV_FILE from where it was run, not from the release", async () => {
+    restart([client], { DIPPER_ENV_FILE: "repo.env" });
+    await vi.waitFor(async () => {
+      expect(await ranLog()).toHaveLength(5);
+    });
+    expect(await ranLog()).toContainEqual(
+      expect.stringMatching(new RegExp(`^pnpm stack .* ${join(home, "repo.env")} `)),
+    );
+  });
+
   it.each([
     ["no pin", undefined, /DIPPER_VERSION=MAJOR\.MINOR\.PATCH in .*dipper\.env/],
     ["a pin that isn't a version", "DIPPER_VERSION=main\n", /DIPPER_VERSION=MAJOR\.MINOR\.PATCH/],
@@ -214,6 +225,10 @@ describe("pnpm client:restart", () => {
     expect(failure([client])).toMatch(/not a clean checkout of v1\.2\.0/);
     gitIn(release, ["checkout", "--quiet", "--detach", "v1.2.0"]);
     await writeFile(join(release, "VERSION"), "edited\n");
+    expect(failure([client])).toMatch(/not a clean checkout of v1\.2\.0/);
+    gitIn(release, ["checkout", "--quiet", "--", "VERSION"]);
+    // Dipper reads some folders whole, such as docs/guide, so a new file there changes it too.
+    await writeFile(join(release, "page.md"), "Not in the release.\n");
     expect(failure([client])).toMatch(/not a clean checkout of v1\.2\.0/);
     expect(await ranLog()).toEqual([]);
   });

@@ -1,8 +1,13 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type TArrayOptions, Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import {
   changelogRuleProblems,
   commandShapes,
+  releaseCommit,
   SHAPES_FILE,
   shapesProblems,
   versionProblems,
@@ -70,6 +75,33 @@ describe("changelogRuleProblems", () => {
   });
 });
 
+describe("releaseCommit", () => {
+  it("is the commit that last changed VERSION, so later entries under Unreleased pass", async () => {
+    const repo = await realpath(await mkdtemp(join(tmpdir(), "dipper-changelog-")));
+    const run = (args: readonly string[]) =>
+      execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@t.t", ...args], {
+        encoding: "utf8",
+      });
+    const commit = async (files: Readonly<Record<string, string>>) => {
+      for (const [file, text] of Object.entries(files)) {
+        await writeFile(join(repo, file), text);
+      }
+      run(["add", "."]);
+      run(["commit", "--quiet", "--message=Change"]);
+      return run(["rev-parse", "HEAD"]).trim();
+    };
+    run(["init", "--quiet"]);
+    const base = await commit({ VERSION: "1.0.0\n", "CHANGELOG.md": CHANGELOG });
+    expect(releaseCommit(run, base)).toBeUndefined();
+    const release = await commit({ VERSION: "1.1.0\n" });
+    await commit({ "CHANGELOG.md": WITH_ENTRY });
+    expect(releaseCommit(run, base)).toBe(release);
+    // A VERSION not yet committed is read from the files.
+    await writeFile(join(repo, "VERSION"), "1.2.0\n");
+    expect(releaseCommit(run, base)).toBeUndefined();
+  });
+});
+
 describe("commandShapes", () => {
   const command = (input: TArrayOptions, description = "Runs a query.") => ({
     name: "query.run",
@@ -94,6 +126,23 @@ describe("commandShapes", () => {
     expect(Object.values(commandShapes([reordered]))).toEqual([base]);
     expect(Object.values(commandShapes([command({ minItems: 1 })]))).not.toEqual([base]);
     expect(Object.values(commandShapes([{ ...command({}), role: "editor" }]))).not.toEqual([base]);
+  });
+
+  it("keeps the words in values a schema accepts or defaults to", () => {
+    const accepting = (title: string) => ({
+      ...command({}),
+      input: Type.Object({
+        theme: Type.Literal(title),
+        chart: Type.Object({}, { default: { title } }),
+        style: Type.Unsafe({ enum: [{ title }] }),
+      }),
+    });
+    const fingerprint = (title: string) => Object.values(commandShapes([accepting(title)]));
+    expect(fingerprint("New")).not.toEqual(fingerprint("Old"));
+    const shape = (value: object) => commandShapes([{ ...command({}), input: value }]);
+    expect(shape({ const: { title: "Old" } })).not.toEqual(shape({ const: { title: "New" } }));
+    expect(shape({ default: { title: "Old" } })).not.toEqual(shape({ default: { title: "New" } }));
+    expect(shape({ enum: [{ title: "Old" }] })).not.toEqual(shape({ enum: [{ title: "New" }] }));
   });
 });
 

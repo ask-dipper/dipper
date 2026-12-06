@@ -26,6 +26,7 @@ const RELEASED = {
   changelog: CHANGELOG,
   clean: true,
   merge: true,
+  bumped: true,
   tagged: false,
 };
 
@@ -44,6 +45,7 @@ describe("releaseProblems", () => {
     [{ changelog: CHANGELOG.replace(/- Breaking:[^#]+/u, "") }, /lists no changes/u],
     [{ clean: false }, /uncommitted changes/u],
     [{ merge: false }, /merge commit/u],
+    [{ bumped: false }, /did not change VERSION/u],
     [{ tagged: true }, /v1\.1\.0 exists already/u],
   ])("refuses %o", (change, problem) => {
     expect(releaseProblems({ ...RELEASED, ...change }).join("\n")).toMatch(problem);
@@ -83,6 +85,17 @@ describe("tagRelease", () => {
     expect(git("rev-parse", "v1.1.0^{commit}")).toBe(git("rev-parse", "HEAD"));
     const notes = git("tag", "--list", "--format=%(contents)", "v1.1.0");
     expect(notes).toMatch(/^Dipper 1\.1\.0\n\n- Breaking: `query\.run` takes/u);
+  });
+
+  it("refuses a later merge, which didn't change VERSION", async () => {
+    git("switch", "--quiet", "--create", "docs");
+    await writeFile(join(repo, "notes.md"), "Notes.\n");
+    git("add", ".");
+    git("commit", "--quiet", "--message=Notes");
+    git("switch", "--quiet", "main");
+    git("merge", "--quiet", "--no-ff", "--message=Merge notes", "docs");
+    expect(() => tagRelease(repo)).toThrow(/did not change VERSION/u);
+    expect(git("tag", "--list")).toBe("");
   });
 
   it("refuses an uncommitted change, and tags nothing", async () => {

@@ -45,12 +45,13 @@ only reports the versions: moving the pin and restarting stay the steps above.
 
 ### Pin a Dipper version
 
-`dipper.env` pins the Dipper release the client runs, as `DIPPER_VERSION=MAJOR.MINOR.PATCH`. A
-new repo pins this checkout's `VERSION`, the latest release. `pnpm client:restart` runs that
-release from a checkout of its tag `v<version>` in `~/.dipper/releases/<version>`, never from
-this checkout, and refuses when the client has no pin or this checkout lacks the tag (run
-`git fetch --tags`). To run Dipper code newer than the latest release on a client, release it
-first ([release-policy.md](release-policy.md)). Try unreleased code on Acme instead.
+`dipper.env` pins the Dipper release the client runs, as `DIPPER_VERSION=MAJOR.MINOR.PATCH`. A new
+repo pins this checkout's `VERSION`, the latest release, and `pnpm client:new` refuses until this
+checkout has its tag. `pnpm client:restart` runs that release from a checkout of its tag
+`v<version>` in `~/.dipper/releases/<version>`, never from this checkout, and refuses when the
+client has no pin or this checkout lacks the tag (run `git fetch --tags`). To run Dipper code
+newer than the latest release on a client, release it first
+([release-policy.md](release-policy.md)). Try unreleased code on Acme instead.
 
 To upgrade, read Dipper's `CHANGELOG.md` between the old and new versions and do each upgrade
 step, most of all the "Breaking:" ones. Then set `DIPPER_VERSION` in `dipper.env`, commit it in
@@ -96,9 +97,9 @@ pnpm client:restart <client>
 Sign in as the first admin from `access.yaml`. The app shows the client's name.
 
 Later, `pnpm client:restart <client>` restarts all of it: the client's Pipelines, its Dipper
-stack, and the web app with chat, in the background, at the Dipper release `dipper.env` pins. It refuses if a load is queued or running,
-or if it cannot check a running stack. If another app owns port 5173, stop it yourself first.
-The web app's log is `~/.dipper/clients/<client>/web.log`.
+stack, and the web app with chat, in the background, at the Dipper release `dipper.env` pins. It
+refuses if a load is queued or running, or if it cannot check a running stack. If another app owns
+port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<client>/web.log`.
 
 ## 2. Empty state
 

@@ -43,14 +43,24 @@ export function pushedFrom(): string | undefined {
 }
 
 /** The commit to compare with: the one CI recorded, or where the branch left main. */
-function baseCommit(): string {
+function baseOrThrow(): string {
   return pushedFrom() ?? git(["merge-base", "origin/main", "HEAD"], { quiet: true }).trim();
+}
+
+/** The commit to compare with, or undefined when there is no origin/main to compare with. */
+export function baseCommit(): string | undefined {
+  try {
+    return baseOrThrow();
+  } catch {
+    // No origin/main in this checkout, so there is nothing to compare with.
+    return undefined;
+  }
 }
 
 /** Every path that differs from the base: committed since it, changed, or untracked. */
 export function changedSinceBase(): string[] | undefined {
   try {
-    const base = baseCommit();
+    const base = baseOrThrow();
     const committed = git(["diff", "--name-only", base, "HEAD"], { quiet: true }).split("\n");
     const uncommitted = changedPaths(git(["status", "--porcelain", "-uall"], { quiet: true }));
     return [...committed, ...uncommitted].filter((path) => path !== "");

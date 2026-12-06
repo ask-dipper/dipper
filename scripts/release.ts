@@ -16,13 +16,15 @@ export interface Checkout {
   readonly clean: boolean;
   /** HEAD has two or more parents, as a pull request merged with a merge commit does. */
   readonly merge: boolean;
+  /** HEAD changed VERSION from its first parent, as the release pull request's merge does. */
+  readonly bumped: boolean;
   /** The tag v<VERSION> exists already. */
   readonly tagged: boolean;
 }
 
 const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
 
-function checkoutProblems({ version, clean, merge, tagged }: Checkout): string[] {
+function checkoutProblems({ version, clean, merge, bumped, tagged }: Checkout): string[] {
   const problems: string[] = [];
   if (!clean) {
     problems.push("The checkout has uncommitted changes. Tag only what is committed.");
@@ -30,6 +32,11 @@ function checkoutProblems({ version, clean, merge, tagged }: Checkout): string[]
   if (!merge) {
     problems.push(
       "HEAD is not a merge commit. Tag the merge commit of the release pull request, merged with a merge commit.",
+    );
+  }
+  if (merge && !bumped) {
+    problems.push(
+      "HEAD did not change VERSION from its first parent, so it merged something after the release. Check out the release pull request's merge commit.",
     );
   }
   if (tagged) {
@@ -52,11 +59,20 @@ export function tagRelease(dir: string): string {
   const version = readFileSync(join(dir, "VERSION"), "utf8").trim();
   const changelog = readFileSync(join(dir, "CHANGELOG.md"), "utf8");
   const tag = `v${version}`;
+  const before = (() => {
+    try {
+      return git("show", "HEAD^1:VERSION");
+    } catch {
+      // The first parent has no VERSION, as before the first release.
+      return undefined;
+    }
+  })();
   const problems = releaseProblems({
     version,
     changelog,
     clean: git("status", "--porcelain") === "",
     merge: git("rev-list", "--parents", "--max-count=1", "HEAD").split(" ").length > 2,
+    bumped: before !== version,
     tagged: git("tag", "--list", tag) !== "",
   });
   if (problems.length > 0) {
