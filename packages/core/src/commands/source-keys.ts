@@ -13,7 +13,7 @@ import { reloadEach } from "../loads/reload.ts";
 import { hasSource } from "../sources/client-yaml.ts";
 import { removeKey, writeKey } from "../sources/keys.ts";
 import { Connection, KeySet, KeyStatus } from "../sources/schemas.ts";
-import { findPresetOrPipe, leftPipeKey } from "../pipes/keys.ts";
+import { findPresetOrPipe, leftPipeKey, pipeReading } from "../pipes/keys.ts";
 import { readLibrary, unknownSource } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 import { sourcesOf } from "../sources/setup.ts";
@@ -45,7 +45,7 @@ async function keyed(
 /**
  * Refuses while client.yaml turns on a source that reads the key's file, since Dagster refuses to
  * load a client whose source has no key, and every load beside it would stop. Refuses too while it
- * lists the client's own pipe that reads it, whose loads would fail without it.
+ * lists the client's own pipe that reads it, by the file's name, whose loads would fail without it.
  */
 async function mustBeUnread(
   context: Context,
@@ -53,7 +53,7 @@ async function mustBeUnread(
   sharing: readonly Placement[],
 ): Promise<void> {
   const clientYaml = await readClientYaml(context);
-  const pipe = placement.preset.source;
+  const pipe = pipeReading(placement.file);
   if (hasSource(clientYaml, ["pipes", pipe])) {
     throw new CommandError(
       "conflict",

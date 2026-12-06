@@ -232,6 +232,22 @@ describe("source.key.remove", () => {
     await expect(stat(join(settingsDir, "bigquery_vendor.json"))).resolves.toBeDefined();
   });
 
+  it("refuses while client.yaml lists a pipe whose file is the connection's key", async () => {
+    const { context, settingsDir, repoDir, clientYaml } = await setUp();
+    await mkdir(settingsDir, { recursive: true });
+    await writeFile(join(settingsDir, "bigquery_vendor.json"), '{"service_account": "s"}');
+    await writeFile(
+      join(repoDir, "client.yaml"),
+      `${await clientYaml()}pipes:\n  bigquery_vendor:\n`,
+    );
+    const input = { source: "bigquery", connection: "vendor" };
+    const removed = await runCommand("source.key.remove", input, context);
+    expect(messageOf(removed)).toBe(
+      "bigquery_vendor.json stays: client.yaml lists the pipe bigquery_vendor, which reads it. source.pipe.remove unpublishes it first.",
+    );
+    await expect(stat(join(settingsDir, "bigquery_vendor.json"))).resolves.toBeDefined();
+  });
+
   it("refuses while client.yaml lists the pipe that reads the key", async () => {
     const { context, settingsDir, repoDir, clientYaml } = await setUp();
     await mkdir(settingsDir, { recursive: true });

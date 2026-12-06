@@ -13,6 +13,12 @@ import { PipeName, type PipeDraft } from "./draft.ts";
 /** The pipe's settings file. */
 const pipeSettingsFile = (pipe: string): string => `${pipe}.json`;
 
+/**
+ * The name a pipe reading the settings file has, such as helpdesk for helpdesk.json, or
+ * bigquery_vendor for the key of bigquery's connection vendor.
+ */
+export const pipeReading = (file: string): string => file.replace(/\.json$/u, "");
+
 /** A pipe's key as a preset's: no schedule and no loads, with its draft's form when it has one. */
 function pipePreset(pipe: string, form?: Preset["form"]): Preset {
   return {
