@@ -8,14 +8,14 @@ import {
   type EntryRecord,
 } from "@earendil-works/pi-durable";
 import { commandsOn, pathOf, ViewOpened, ViewSet } from "@dipper/core";
-import { QuestionsDoc, type QuestionsState } from "./docs.ts";
+import { QuestionsDoc, type QuestionsState } from "../conversations/docs.ts";
 import { turnsSince } from "../hooks/results.ts";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineOf } from "../routines/routine-entry.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf } from "./called.ts";
-import { phraseShown, resultIn, shownOf, textBlocks, type Called } from "./shown.ts";
+import { phraseShown, resultIn, shownOf, textBlocks, type Called } from "../conversations/shown.ts";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { Runtime } from "../runtime.ts";

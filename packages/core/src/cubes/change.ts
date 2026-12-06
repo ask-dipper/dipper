@@ -7,7 +7,7 @@ import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { refuseUsedJoin } from "../model/uses.ts";
+import { refuseUsedJoin } from "../model-uses.ts";
 import { editCube } from "../metrics/member-edit.ts";
 import {
   cubesIn,

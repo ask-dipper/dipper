@@ -4,26 +4,24 @@
 // screenshot the agent took, by reference.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
-import {
-  UsageDoc,
-  type Conversation,
-  type Cursor,
-  type EntryRecord,
-  type Harness,
-} from "@earendil-works/pi-durable";
+import type { Conversation, Cursor, EntryRecord } from "@earendil-works/pi-durable";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf, routineOutcomeOf } from "../routines/routine-entry.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf } from "./called.ts";
-import { messageText, phraseShown, shownOf, textBlocks, type Called } from "./shown.ts";
+import {
+  messageText,
+  phraseShown,
+  shownOf,
+  textBlocks,
+  type Called,
+} from "../conversations/shown.ts";
 import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
-import { messageDataOf, type MessageData } from "./message-entry.ts";
-import type { QuestionsState } from "./docs.ts";
-import { combine, NONE, totalsOf } from "../usage/spending.ts";
-import type { UsageTotals } from "../types.ts";
+import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
+import type { QuestionsState } from "../conversations/docs.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -252,16 +250,4 @@ function readLegacy(
   const items =
     answers === undefined ? historyOf(message, reading.sources, images, requestId) : [answers];
   reading.items.push(...items.map((item) => marked(item, reading)));
-}
-
-/** The conversation's AI model and tool use so far, from Pi Durable's pi.usage document. */
-export async function usageOf(harness: Harness, conversation: Conversation): Promise<UsageTotals> {
-  const usage = await harness.snapshot(UsageDoc, conversation.id, context);
-  if (usage === undefined) {
-    return NONE;
-  }
-  return [...Object.values(usage.models), ...Object.values(usage.tools)].reduce(
-    (total, bucket) => combine(total, totalsOf(bucket), 1),
-    NONE,
-  );
 }
