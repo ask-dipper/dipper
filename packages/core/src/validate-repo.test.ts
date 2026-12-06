@@ -2,10 +2,10 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { startFakeCube } from "../cube/fake.ts";
-import { calendarCubeText } from "../cubes/calendar-file.ts";
-import { calendarWarnings } from "../cubes/calendar-check.ts";
-import { validateRepo } from "./validate.ts";
+import { startFakeCube } from "./cube/fake.ts";
+import { calendarCubeText } from "./cubes/calendar-file.ts";
+import { calendarWarnings } from "./cubes/calendar-check.ts";
+import { validateRepo } from "./validate-repo.ts";
 
 /** A repo with one viewer and the default theme. */
 async function repoWith(files: Record<string, string>): Promise<string> {

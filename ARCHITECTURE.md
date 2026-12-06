@@ -343,7 +343,7 @@ flowchart TB
 
   subgraph leaks["What leaks, in every package"]
     direction LR
-    core["core<br/>repo/validate.ts"]
+    core["core<br/>repo/change.ts checks model views"]
     ui["ui<br/>shell and chat, components<br/>and layout import each other"]
     agent["agent<br/>conversations/events.ts<br/>and history.ts"]
   end

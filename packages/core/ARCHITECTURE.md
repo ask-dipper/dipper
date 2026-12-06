@@ -153,7 +153,8 @@ shares, and the other three each plan one kind of edit on top of it.
 ## How the boxes actually lean
 
 Arrows are imports, labeled with how many. Solid arrows point down the layers, as intended.
-Dotted red arrows point back up or sideways in both directions: those are the leaks.
+Dotted red arrows point back up or sideways in both directions. The counts are from the
+original architecture audit, before repo validation moved to the package root.
 
 ```mermaid
 flowchart TB
@@ -192,10 +193,9 @@ What this says:
 - **No file-level cycles, but a folder-level knot.** dependency-cruiser keeps files acyclic. At
   the level of folders, though, 31 of the 42 folders reach each other in a loop. So "this folder
   sits below that one" isn't true today for most pairs, and a reader can't learn core bottom-up.
-- **Foundations import upward.** `repo/validate.ts`
-  checks a whole client repo, so it imports apps, hubs, home, cubes, events, skills, terms, and
-  theme, among others. `stores.ts` now opens the feature stores at the package root. The
-  database layer provides the pool, transaction handling, and schema checks.
+- **Core assembles validation and stores at its root.** `validate-repo.ts` coordinates
+  the checks owned by apps, hubs, cubes, events, skills, terms, and theme. `stores.ts` opens
+  the feature stores. The database layer owns pooling, transactions, and schema checks.
 - **Define and Show, and Define and Load, lean on each other.** Metrics read apps' dataset
   results, and apps read the model. Sources read dbt and marts, and dbt reads loads. Some of this
   is real coupling in the product: a metric is shown in apps, and a source is turned off only once
@@ -208,7 +208,6 @@ the file up, or move a small shared piece down.
 
 | Leak                                     | Where                                                          | What would untie it                                                       |
 | ---------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| The repo check imports eight folders above it | `repo/validate.ts`                                             | Move it above the areas, beside the commands that call it                 |
 | Cube's client reads metric and model bits | `cube/wording.ts`, `cube/definitions.ts`, `cube/view-coverage.ts` | Move `isIconName` and the view reach types down, and view coverage up      |
 | A rename reaches into app and alert drafts | `model/uses.ts`                                              | Have callers pass the drafts to rewrite, instead of `model` importing them |
 | Loads and Dagster import each other      | `loads/history-trim.ts`, `loads/waiting.ts`, `loads/runner.ts` | Keep run types in `loads`, the port, so only `dagster` imports `loads`     |
