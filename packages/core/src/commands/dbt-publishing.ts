@@ -3,6 +3,7 @@
 // preview's files, readers, and latest check; a publish that commits only the files a passed
 // check of that version built, then starts dbt_build; and a remove refused while anything reads
 // it, which once committed has Pipelines' dbt_model_drop delete its table.
+import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
 import Type, { type Static, type TString } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import type { DbtCheck as Check } from "../dbt/checks.ts";
@@ -20,9 +21,6 @@ import { checksOf, DBT_CHECKING } from "./dbt-draft-checks.ts";
 import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "./developer-drafts.ts";
 import { namedVersion, type DraftCall, type DraftStep, type KeptKind } from "./model-drafts.ts";
 import { FOR_AUTHORS } from "./roles.ts";
-
-/** Pipelines' build of the client's project, which publish starts. */
-const BUILD_JOB = "dbt_build";
 
 /** One file a draft writes: its path in the client repo and its new text. */
 interface Planned {
@@ -93,11 +91,13 @@ async function startBuild(
   };
   try {
     return {
-      build: await context.loads.start({ load: BUILD_JOB, settings: {}, tags }, context.signal),
+      build: await context.loads.start({ load: DBT_BUILD_JOB, settings: {}, tags }, context.signal),
     };
   } catch (error) {
     if (error instanceof CommandError) {
-      return { buildProblem: `It is committed, but ${BUILD_JOB} didn't start: ${error.message}` };
+      return {
+        buildProblem: `It is committed, but ${DBT_BUILD_JOB} didn't start: ${error.message}`,
+      };
     }
     throw error;
   }

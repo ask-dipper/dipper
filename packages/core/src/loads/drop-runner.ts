@@ -27,6 +27,8 @@ export type Drop = (typeof DROPS)[keyof typeof DROPS];
 /** The drop jobs' names: startable in Dagster, and never loads. */
 export const TRIM_JOB = "source_history_trim" satisfies NonLoadJob;
 export const TRIM_CHECK_JOB = "dbt_history_trim_check" satisfies NonLoadJob;
+export const TRIM_REPORT_STEP = "trim_history";
+export const TRIM_CHECK_REPORT_STEP = "check_history_trim_project";
 export const AFTER_TRIM = "dipper/after-trim";
 export const TRIM_APPLY = "dipper/trim-apply";
 

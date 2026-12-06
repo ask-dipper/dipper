@@ -4,7 +4,13 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { CommandError } from "../errors.ts";
-import { TRIM_CHECK_JOB, TRIM_JOB, type TrimRevisions } from "../loads/drop-runner.ts";
+import {
+  TRIM_CHECK_JOB,
+  TRIM_CHECK_REPORT_STEP,
+  TRIM_JOB,
+  TRIM_REPORT_STEP,
+  type TrimRevisions,
+} from "../loads/drop-runner.ts";
 import type {
   Canceled,
   OneRun,
@@ -402,8 +408,8 @@ export async function trimRevisions(
     return undefined;
   }
   const steps = new Map([
-    [TRIM_JOB, "trim_history"],
-    [TRIM_CHECK_JOB, "check_history_trim_project"],
+    [TRIM_JOB, TRIM_REPORT_STEP],
+    [TRIM_CHECK_JOB, TRIM_CHECK_REPORT_STEP],
   ]);
   const step = steps.get(run.jobName);
   if (step === undefined) {

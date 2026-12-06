@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { Value } from "typebox/value";
@@ -132,6 +132,35 @@ it("starts a preview and project check and warns about customer metrics", async 
   });
   expect(await clientYaml()).toBe(before);
   expect(loads.start).not.toHaveBeenCalled();
+});
+
+it("previews another source that the Pipelines contract allows to trim", async () => {
+  const { ctx, clientYaml, read, startTrim } = await setup();
+  if (ctx.sources === undefined) {
+    throw new Error("Expected a Pipelines contract.");
+  }
+  const source = "other_orders";
+  const renamed = (text: string) => text.replaceAll("shopify_orders", source);
+  const load = renamed(LOAD);
+  const contract = await readFile(ctx.sources.contract, "utf8");
+  await writeFile(ctx.sources.contract, renamed(contract));
+  await writeFile(join(ctx.repoDir, "client.yaml"), renamed(await clientYaml()));
+  read.mockResolvedValue({ ...(await read(LOAD)), load });
+  startTrim.mockImplementation(async ({ job }) => {
+    await Promise.resolve();
+    return { id: job, status: "queued" };
+  });
+  await expect(
+    runCommand("load.history.trim.preview", { ...PREVIEW, load }, ctx),
+  ).resolves.toMatchObject({
+    ok: true,
+    result: {
+      warnings: [
+        "Dipper removes the older rows from current tables and reports. Dipper cannot restore them.",
+      ],
+    },
+  });
+  expect(startTrim.mock.calls[1]?.[0].settings["source"]).toBe(source);
 });
 
 it("refuses to launch preview jobs with a personal token", async () => {

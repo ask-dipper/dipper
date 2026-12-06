@@ -3,6 +3,9 @@
 // so load filtering and People-facing job titles share one catalog. Browser code imports titles.ts,
 // so keep this module free of Node built-ins.
 
+/** Pipelines' build of the client's dbt project. */
+export const DBT_BUILD_JOB = "dbt_build";
+
 /** Each Pipelines non-load job and its plain-English title. */
 export const NON_LOAD_JOBS = {
   dbt_check: "Model check",
