@@ -9,7 +9,7 @@ import { mayRun } from "@dipper/core";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { setOf, setRules } from "../sections/sets.ts";
-import { ASK_TOGETHER, RUN_COMMAND } from "../tools/command-names.ts";
+import { ASK_TOGETHER, RUN_COMMAND } from "../command-runtime/command-names.ts";
 import { fieldsOf, isPipeDraft } from "./approval.ts";
 import { sourceOf } from "./results.ts";
 import { chatWrite } from "./writes.ts";

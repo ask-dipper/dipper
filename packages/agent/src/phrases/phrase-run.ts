@@ -14,7 +14,8 @@ import { dipperNote } from "../conversations/notes.ts";
 import { matchPhrase, PHRASE_ENTRY, type Phrase, type SettledPhrase } from "./phrases.ts";
 import type { Runtime } from "../runtime.ts";
 import { textBlocks } from "../conversations/shown.ts";
-import { RUN_COMMAND, ranCommand } from "../tools/commands.ts";
+import { RUN_COMMAND } from "../command-runtime/command-names.ts";
+import { ranCommand } from "../command-runtime/run.ts";
 
 const context = BACKGROUND_CONTEXT;
 
