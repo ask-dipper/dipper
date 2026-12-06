@@ -36,6 +36,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   `DIPPER_WEB_SERVICE=<name>.service`. `pnpm client:restart` then runs that service from the pinned
   release, through a drop-in it writes, instead of a web app of its own on port 5173. Linux only.
   Upgrade step: none, or add `DIPPER_WEB_SERVICE` to a client whose live web app is a service.
+- A client's second web server refuses to start and names the one that runs, since two write the
+  same chats and break each other's. Acme's worktrees still each run one. Upgrade step: none.
 
 ## 0.0.1
 

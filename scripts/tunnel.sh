@@ -47,7 +47,7 @@ pnpm --filter @dipper/ui build
 
 # The stack's settings, with the tunnel's own on top.
 DIPPER_WEB_URL="http://127.0.0.1:$port" DIPPER_PUBLIC_URL="$DIPPER_TUNNEL_URL" \
-  stack/client.sh node packages/ui/src/server/main.ts &
+  stack/client.sh stack/web-lock.sh node packages/ui/src/server/main.ts &
 server=$!
 trap 'kill "$server"' EXIT
 # Port 443, since Claude.ai connects to no other port.

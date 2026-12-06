@@ -235,5 +235,5 @@ for _ in {1..120}; do
   fi
   sleep 1
 done
-echo "The web app didn't answer in 2 minutes. Its log is $log." >&2
+echo "The web app stopped, or didn't answer in 2 minutes. Its log is $log." >&2
 exit 1

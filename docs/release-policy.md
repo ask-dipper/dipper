@@ -80,6 +80,12 @@ To upgrade a client:
    `DIPPER_WEB_SERVICE`, this moves that systemd service to the release too
    ([new-client.md](new-client.md#run-the-live-web-app-as-a-service)).
 
+One client has one web server. Two, such as `pnpm client:restart`'s on port 5173 and a service
+beside it, write the same chats and break each other's. So a client's second web server refuses to
+start and names the one that runs, from the lock `web.lock` in the client's data folder, such as
+`~/.dipper/clients/<client>/`. A lock left by a server that stopped doesn't count. Acme takes no
+lock, so each worktree can run its own.
+
 To go back, set the earlier version and restart. Once no client pins a version, remove its
 checkout with `git worktree remove ~/.dipper/releases/<version>`.
 

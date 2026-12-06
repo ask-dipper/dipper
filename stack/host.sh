@@ -6,14 +6,18 @@
 # it warns and goes on, so a client made before DIPPER_HOST runs until it is pinned. Acme, whose
 # client.yaml says `client: acme`, runs on any machine: fixtures/client and every copy of it.
 
+# Whether the folder is Acme, the made-up client: fixtures/client or a copy of it.
+is_acme() {
+  [[ $(sed -n "s/^client:[[:space:]]*[\"']\{0,1\}\([A-Za-z0-9_-]*\).*/\1/p" "$1/client.yaml" 2>/dev/null || true) == acme ]]
+}
+
 # The client folder this process, and every one it starts, has checked, so the check speaks once.
 check_host() {
-  local dir name client expected here
+  local dir name expected here
   dir=$(cd "$1" 2>/dev/null && pwd) || return 0
   [[ ${DIPPER_HOST_CHECKED:-} != "$dir" ]] || return 0
   name=$(basename "$dir")
-  client=$(sed -n "s/^client:[[:space:]]*[\"']\{0,1\}\([A-Za-z0-9_-]*\).*/\1/p" "$dir/client.yaml" 2>/dev/null || true)
-  if [[ $client == acme ]]; then
+  if is_acme "$dir"; then
     return 0
   fi
   expected=$(sed -n 's/^DIPPER_HOST=//p' "$dir/dipper.env" 2>/dev/null | tail -n 1 | tr -d "\"' \t\r" || true)

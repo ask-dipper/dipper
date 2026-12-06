@@ -1,11 +1,11 @@
 // What `pnpm web` and `pnpm web:chat` run, on Acme and on made-up clients in temporary folders.
 // Stand-in pnpm and node commands log what `stack/web.sh` runs through `stack/client.sh`, so no
 // web server starts.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const WEB = join(ROOT, "stack/web.sh");
@@ -53,6 +53,8 @@ beforeEach(async () => {
       '  "${DIPPER_CUBE_PORT:-}" \\',
       '  "${DIPPER_WEB_URL:-}" \\',
       '  "${DIPPER_PI_AUTH_FILE:-}" >>"$HOME/ran.log"',
+      // A server that keeps running, as a real one does, while the file hold is there.
+      "if [[ -f $HOME/hold ]]; then sleep 30; fi",
     ].join("\n"),
   );
 });
@@ -74,6 +76,31 @@ function runWeb(args: readonly string[], env: Record<string, string> = {}, cwd =
       ...env,
     },
   });
+}
+
+/** The settings runWeb gives stack/web.sh. */
+const webEnv = (): Record<string, string> => ({
+  PATH: `${bin}:/usr/bin:/bin`,
+  HOME: home,
+  DIPPER_ENV_FILE: join(home, "repo.env"),
+  DIPPER_CLIENTS_DIR: clients,
+});
+
+/** Starts a web server that keeps running, and waits until it serves. */
+async function keepServing(args: readonly string[]): Promise<ReturnType<typeof spawn>> {
+  await writeFile(join(home, "hold"), "");
+  const server = spawn(WEB, args, { cwd: ROOT, env: webEnv(), stdio: "ignore" });
+  await vi.waitFor(async () => {
+    expect(await ranLog()).toContainEqual(expect.stringMatching(/^node /u));
+  });
+  await rm(join(home, "hold"));
+  return server;
+}
+
+async function stop(server: ReturnType<typeof spawn>): Promise<void> {
+  const exited = new Promise((done) => server.once("exit", done));
+  server.kill("SIGKILL");
+  await exited;
 }
 
 function failure(args: readonly string[], env: Record<string, string> = {}): string {
@@ -210,6 +237,36 @@ describe("stack/web.sh", () => {
     expect(failure(["sample-shop"])).toMatch(/sample-shop runs on elsewhere/);
     expect(failure([], { DIPPER_CLIENT_DIR: sampleShop })).toMatch(/runs on elsewhere/);
     expect(await ranLog()).toEqual([]);
+  });
+
+  it("refuses a second web server for the same client, naming the one that runs", async () => {
+    const first = await keepServing(["sample-shop"]);
+    try {
+      const problem = failure(["sample-shop", "--chat"]);
+      expect(problem).toContain(
+        `sample-shop's web server already runs, as process ${String(first.pid)}`,
+      );
+      expect(problem).toContain("http://127.0.0.1:5173");
+      // Another client's server runs beside it.
+      runWeb([beta]);
+    } finally {
+      await stop(first);
+    }
+    // Once it stops, the next one starts.
+    runWeb(["sample-shop"]);
+    expect((await ranLog()).filter((line) => line.includes(`client=${sampleShop}|`))).toHaveLength(
+      2,
+    );
+  });
+
+  it("lets Acme run a web server from each worktree", async () => {
+    const first = await keepServing([]);
+    try {
+      runWeb([]);
+      expect(await ranLog()).toHaveLength(4);
+    } finally {
+      await stop(first);
+    }
   });
 
   it("prints Usage on --help and -h without running build or server", async () => {

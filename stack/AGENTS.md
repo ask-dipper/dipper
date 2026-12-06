@@ -10,6 +10,8 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   when it names none. `client.sh`, `restart.sh`, and `web.sh` check it first; Acme is exempt.
 - `web-service.sh` lets `restart.sh` run a client's live web app, the systemd `--user` service
   its `dipper.env` names in `DIPPER_WEB_SERVICE`, from the pinned release, through a drop-in.
+- `web-lock.sh` starts the web server for `web.sh` and `pnpm tunnel`, and refuses a client's
+  second one while its `web.lock` names a server that runs. Acme takes no lock.
 - `env.sh` loads the client's `.env`, then this repo's. Only the child process sees the values:
   never print them or read `.env` yourself.
 - `up.sh` is `pnpm stack`: for Acme it rebuilds the lake and the repo copy first, then starts
