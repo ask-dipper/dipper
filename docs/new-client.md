@@ -29,12 +29,13 @@ version's images on this machine. A new repo pins Pipelines' current `VERSION`, 
 older than Pipelines' main branch.
 
 Pin a released version, `MAJOR.MINOR.PATCH`, from Pipelines'
-[GitHub releases](https://github.com/ask-dipper/pipelines/releases). Build its images in Pipelines
-from its tag with `./scripts/platform local release v<version>`. Pipelines makes a stable release
-each night when its changelog has entries and every check passes. To run newer code before that,
-pin `TOOLKIT_VERSION=nightly`: each push to Pipelines' `main` that passes its checks moves the
+[GitHub releases](https://github.com/ask-dipper/pipelines/releases). Follow Pipelines'
+[release image build and checks](https://github.com/ask-dipper/pipelines/tree/main/deploy/compose#build-and-check-release-images).
+Pipelines makes a stable release each night when its changelog has entries and every check passes.
+To run newer code before that, pin `TOOLKIT_VERSION=nightly`: each push to Pipelines' `main` that
+passes its checks moves the
 `nightly` tag. Build its images with `git fetch --tags --force origin` and
-`./scripts/platform local release nightly`, and again to move to a newer nightly;
+`(umask 022; ./scripts/platform local release nightly)`, and again to move to a newer nightly;
 `pnpm client:restart` refuses nightly images that don't match the tag. Nightly passes only the
 checks its changes need, so prefer a release for a client and try nightly on Acme first. Don't
 hand-build a test version for a client, because no changelog describes it.
@@ -117,6 +118,25 @@ Later, `pnpm client:restart <client>` restarts all of it: the client's Pipelines
 stack, and the web app with chat, in the background, at the Dipper release `dipper.env` pins. It
 refuses if a load is queued or running, or if it cannot check a running stack. If another app owns
 port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<client>/web.log`.
+
+### Upgrade an existing client
+
+1. Read both changelogs from the current pins through the target releases. Keep the old pins and
+   images available. Check the release notes before planning a rollback: reverting the pins does
+   not undo changes to stored data.
+2. Build and check the exact Pipelines release images as described under [Pin a toolkit
+   version](#pin-a-toolkit-version). In the client's repo, set `version` to the target version
+   and run `TOOLKIT_VERSION="$version" ./check` before changing the live pin. On an isolated
+   stack, confirm the exact target Dipper release
+   accepts the target Pipelines `contract.json` and can list sources (`source.list`) and loads
+   (`load.list`). A passing model check does not prove those controls work.
+3. Use a maintenance window. Pause scheduled launches and wait until Dagster has no queued or
+   running work. If the new Pipelines contract needs a newer Dipper, deploy and verify that Dipper
+   release on the old Pipelines pin first. Then commit the new toolkit pin and run
+   `pnpm client:restart <client>`.
+4. Verify Dipper's `/version`, Dagster and both code locations' health, and the source and load
+   lists. Restore the prior schedule state and confirm the next scheduled run succeeds. These are
+   separate checks: if the next run is not due yet, record that it is still unverified.
 
 ### Run the live web app as a service
 
