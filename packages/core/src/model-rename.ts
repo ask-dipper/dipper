@@ -5,14 +5,10 @@
 import { isMap, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from "yaml";
 import type { Context } from "./command.ts";
 import type { CubeQuery } from "./cube/schema.ts";
-import { CommandError } from "./errors.ts";
-import { changeRepoFile } from "./change-repo.ts";
-import { withCubeDrafts } from "./model/cube-draft.ts";
 import { modelFiles, VIEWS_DIR } from "./model/model.ts";
-import { runInCube } from "./model/publish.ts";
+import { writeChecked } from "./model/publish.ts";
 import type { SqlContext } from "./model/refs.ts";
 import { filesNaming, renameInStores, type Rewritten } from "./model-uses.ts";
-import { refuseBrokenViews } from "./model/view-check.ts";
 import { applySplices, swap, type Splice } from "./model/write.ts";
 
 /** How a source rename updates Cube views that expose the renamed cube or member. */
@@ -169,32 +165,29 @@ export async function applyRename(
   context: Context,
   plan: () => Promise<RenamePlan>,
 ): Promise<Renamed> {
-  const planned = await plan();
-  const files = await resolveFiles(context.repoDir, planned);
-  const { check, name, was, title, noun } = planned;
-  const [own, ...also] = files;
-  await refuseBrokenViews(context.repoDir, new Map(files.map(({ file, text }) => [file, text])));
-  if (check !== undefined) {
-    const model = files.filter(({ file }) => file.startsWith("model/"));
-    await withCubeDrafts(context, model, async (cube) =>
-      runInCube(context, cube, { what: name, query: check, done: "renamed" }),
-    );
-  }
-  const committed = await changeRepoFile(context, own.file, async () => {
-    const again = await plan();
-    const againFiles = await resolveFiles(context.repoDir, again);
-    if (JSON.stringify(againFiles) !== JSON.stringify(files)) {
-      throw new CommandError(
-        "conflict",
-        `The client repo changed while Cube was checking ${name}, so nothing was renamed. Try again.`,
-      );
-    }
-    return {
-      text: own.text,
-      also,
-      message: `Rename ${noun} ${was} to ${name}`,
-      result: { name, was, title, files: files.map(({ file }) => file) },
-    };
+  const committed = await writeChecked(context, {
+    done: "renamed",
+    plan: async () => {
+      const rename = await plan();
+      const files = await resolveFiles(context.repoDir, rename);
+      const [own, ...also] = files;
+      return { ...own, also, rename, files, checkedInputs: JSON.stringify(files) };
+    },
+    check: ({ rename: { check, name } }) =>
+      check === undefined ? undefined : { what: name, query: check },
+    conflict: ({ rename: { name } }) =>
+      `The client repo changed while Cube was checking ${name}, so nothing was renamed. Try again.`,
+    commit: ({ rename, files }) => ({
+      message: `Rename ${rename.noun} ${rename.was} to ${rename.name}`,
+      result: { ...rename, files },
+    }),
   });
-  return { ...committed, also: await renameInStores(context, { ...planned, files }) };
+  const { name, was, title, files } = committed;
+  return {
+    name,
+    was,
+    title,
+    files: files.map(({ file }) => file),
+    also: await renameInStores(context, committed),
+  };
 }

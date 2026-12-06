@@ -36,6 +36,8 @@ ones with "Breaking:", and the steps a client upgrade needs.
   filters, so an app filters by a segment the model publishes instead of repeating it. The agent
   adds them with `app.edit`, an answer whose query used one can be added to an app, and renaming
   or removing a segment finds the apps that use it. Upgrade step: none.
+- Exports and screenshots give a connected page its full drawing timeout instead of treating
+  slow page resources as a failure to connect. Upgrade step: none.
 - A client's `dipper.env` names the one machine that runs it, as `DIPPER_HOST=<hostname -s>`.
   `pnpm client:restart`, `pnpm web`, and every stack command run with `DIPPER_CLIENT_DIR` refuse
   on any other machine and name the right one; without `DIPPER_HOST` they warn and go on. `pnpm
