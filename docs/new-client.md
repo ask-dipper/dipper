@@ -135,6 +135,38 @@ configuration. New DuckLake clients already use this factory. The first bucket s
 build downloads the signed DuckDB extensions. Cube starts and reads the lake offline
 from the extension registry after that build.
 
+### Share source credentials with Dagster
+
+When Dipper and Dagster run as different users on Linux, give the workspace a private settings
+folder that Dipper owns and that belongs to the workspace’s dedicated Dagster group. Use the group
+ID that the ingestion service and its run containers map to on the host (normally `10001` with
+standard Docker). Keep the directory outside the checkout, do not add access rules for other users,
+and keep the mount read-only from the containers. An operator sets up group inheritance once:
+
+```sh
+# Set these to the host's settings folder and the Dagster group ID for this workspace.
+sudo chgrp "$dagster_gid" "$settings_dir"
+chmod 2750 "$settings_dir"
+```
+
+The `2` sets group inheritance: files added within the folder take its group. Dipper saves and
+replaces keys there with mode `0640`, readable by its owner and Dagster’s group but writable only
+by the owner. Without group inheritance, Dipper saves new keys with mode `0600`, suitable when both
+services run as the same user. It refuses to replace a shared key in a folder that does not opt in,
+so it cannot silently take away Dagster’s access. Do not make credential files world-readable.
+
+For an existing workspace, inspect permissions without opening any key:
+
+```sh
+find "$settings_dir" -maxdepth 1 -type f -name '*.json' -printf '%m %U:%G %f\n'
+```
+
+For each source settings file that does not match `640` and the Dagster group, confirm its path
+is a regular file owned by Dipper, then run `sudo chgrp "$dagster_gid" "$settings_file"` and
+`chmod 0640 "$settings_file"`. In the ingestion container, run `test -r` on its mounted path to
+verify access. This does not read or replace the saved key. If you roll back Dipper, the files stay
+readable with those permissions, but the older release may again save new keys with mode `0600`.
+
 ### Start Dipper and sign in
 
 ```sh
