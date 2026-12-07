@@ -79,6 +79,14 @@ export {
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
 export { capturePage, type Capture } from "./apps/render.ts";
+export {
+  RENDER_COOKIE,
+  RENDER_TOKEN_LIFETIME_S,
+  signRenderToken,
+  verifyRenderToken,
+  type RenderClaims,
+  type RenderScope,
+} from "./apps/render-token.ts";
 export { findApp } from "./apps/files.ts";
 export {
   commands,

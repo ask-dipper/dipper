@@ -44,11 +44,7 @@ it("waits to export an app and a saved answer until their renderers have drawn",
     },
   };
   const api = fakeChatApi({
-    get: async () =>
-      Promise.resolve({
-        ...DETAIL,
-        history: [{ type: "tool_result", callId: "a", ok: true, answer }],
-      }),
+    getAnswer: async () => Promise.resolve(answer),
   });
   const note = render(<AppView app={app} {...PLAIN_LOOK} api={fakeApi({})} />);
   const saved = render(<AnswerPage api={api} conversation={DETAIL.id} callId="a" />);

@@ -40,6 +40,7 @@ import { sseWriter } from "./sse-writer.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
 const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
+const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
 
 const NOT_SET_UP =
   "Chat isn't set up. Name the agent's AI model in dipper.config.yaml as models.primary.";
@@ -91,9 +92,12 @@ interface ChatOptions {
   readonly shutdown?: AbortSignal | undefined;
   /**
    * The web server's own address, when a headless browser on this machine may open its pages as
-   * the person (`as`). Left out, an answer has no PNG.
+   * the person (with a render token or `?as=`). Left out, an answer has no PNG.
    */
   readonly pagesUrl?: string | undefined;
+  /** Mints a short-lived render token for an answer PNG when sign-in is configured. */
+  readonly renderToken?:
+    ((email: string, conversation: string, callId: string) => string) | undefined;
   /** What draws a page's PNG. Left out, a headless browser. */
   readonly capture?: ((capture: Capture) => Promise<Buffer>) | undefined;
 }
@@ -142,19 +146,44 @@ function refusalOf(
   return attachments === undefined ? undefined : { status: 400, body: attachments };
 }
 
+function renderAllowed(person: RequestPerson, request: Request, allowRender: boolean): boolean {
+  return (
+    allowRender &&
+    person.renderScope?.kind === "answer" &&
+    person.renderScope.conversation === idOf(request) &&
+    person.renderScope.callId === String(request.params["callId"])
+  );
+}
+
+function credentialRefusal(
+  person: RequestPerson,
+  request: Request,
+  allowRender: boolean,
+): string | undefined {
+  if (person.via === "token") {
+    return NO_TOKENS;
+  }
+  if (person.via === "render" && !renderAllowed(person, request, allowRender)) {
+    return NO_RENDER;
+  }
+  return undefined;
+}
+
 /**
  * Runs a route as the person, answering a missing person, a missing agent, and a missing ID. A
  * personal API token only reads, and the agent changes things, so a token's caller is refused.
+ * A render token is only allowed on the single conversation read it was minted to draw.
  */
-function route(options: ChatOptions, handler: Handler) {
+function route(options: ChatOptions, handler: Handler, allowRender = false) {
   return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
     const person = await options.whoIs(request);
     if (person === undefined) {
       refuseNobody(response, options.signsIn);
       return;
     }
-    if (person.via === "token") {
-      response.status(403).json(failure("forbidden", NO_TOKENS));
+    const denied = credentialRefusal(person, request, allowRender);
+    if (denied !== undefined) {
+      response.status(403).json(failure("forbidden", denied));
       return;
     }
     if (options.agent === undefined) {
@@ -252,11 +281,27 @@ function watchUntilClosed(
   });
 }
 
+/** One shown answer from a conversation, for the standalone PNG page. */
+const shownAnswer: Handler = async (agent, email, request, response) => {
+  const id = idOf(request);
+  const callId = String(request.params["callId"]);
+  const detail = await agent.get(email, id);
+  const answer = detail?.history.flatMap((item) =>
+    item.type === "tool_result" && item.callId === callId && item.answer !== undefined
+      ? [item.answer]
+      : [],
+  )[0];
+  if (answer === undefined) {
+    throw new ConversationNotFound(id);
+  }
+  done(response, answer);
+};
+
 /**
  * A PNG of an answer the agent showed, drawn by the page that shows that answer alone
  * (packages/ui/src/client/chat/answer-page.tsx), which a headless browser opens as the person.
  */
-function answerPng({ pagesUrl, capture = capturePage }: ChatOptions): Handler {
+function answerPng({ pagesUrl, renderToken, capture = capturePage }: ChatOptions): Handler {
   return async (agent, email, request, response) => {
     const id = idOf(request);
     const callId = String(request.params["callId"]);
@@ -271,8 +316,12 @@ function answerPng({ pagesUrl, capture = capturePage }: ChatOptions): Handler {
       throw new CommandError("upstream", NO_PNG);
     }
     const page = `/chat/${encodeURIComponent(id)}/answers/${encodeURIComponent(callId)}`;
+    const target =
+      renderToken === undefined
+        ? { url: `${pagesUrl}${page}?as=${encodeURIComponent(email)}` }
+        : { url: `${pagesUrl}${page}`, renderToken: renderToken(email, id, callId) };
     const bytes = await capture({
-      url: `${pagesUrl}${page}?as=${encodeURIComponent(email)}`,
+      ...target,
       format: "png",
       component: ANSWER,
     });
@@ -335,16 +384,18 @@ function feedbackRoutes(router: Router, as: As, feedback: FeedbackStore): void {
   );
 }
 
+const isInteractive = (person: RequestPerson | undefined): person is RequestPerson =>
+  person !== undefined && (person.via === "picker" || person.via === "session");
+
 async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
   const { agent, whoIs } = options;
   const person = agent === undefined ? undefined : await whoIs(request);
-  const fast =
-    person !== undefined && person.via !== "token" && (await agent?.canUseFast(person.email));
+  const fast = isInteractive(person) && (await agent?.canUseFast(person.email)) === true;
   const thinking = agent?.thinking();
   return {
     available: agent !== undefined,
     images: agent?.seesImages() ?? false,
-    ...(fast === true ? { fast } : {}),
+    ...(fast ? { fast } : {}),
     ...(thinking === undefined ? {} : { thinking }),
   };
 }
@@ -395,6 +446,7 @@ export function chatRoutes(options: ChatOptions): Router {
       done(response, detail);
     }),
   );
+  router.get("/api/chat/conversations/:id/answers/:callId", route(options, shownAnswer, true));
   router.delete(
     "/api/chat/conversations/:id",
     as(async (agent, email, request, response) => {

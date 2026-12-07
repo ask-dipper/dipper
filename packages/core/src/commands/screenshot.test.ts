@@ -5,6 +5,7 @@ import type { Context } from "../command.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
 import type { Capture } from "../apps/render.ts";
+import { verifyRenderToken } from "../apps/render-token.ts";
 import { fixtureRepo } from "./client-repo.ts";
 import { MAX_SCREENSHOT_BYTES } from "./screenshot.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -107,6 +108,41 @@ describe("view.screenshot", () => {
         message:
           "Screenshots need Dipper's web server on this machine (DIPPER_WEB_URL), so they don't work here yet.",
       },
+    });
+  });
+
+  it("uses a render token instead of ?as= on hosted deployments with sign-in", async () => {
+    const secret = "a-secret-with-at-least-thirty-two-characters";
+    const context = await contextFor(
+      {
+        repoDir,
+        cube: fake.cube,
+        webUrl: WEB,
+        publicUrl: "https://acme.dipper.example",
+        auth: { secret, databaseUrl: "postgres://localhost/test" },
+      },
+      "sam@acme.com",
+      { name: "chat" },
+    );
+    await expect(
+      runCommand(
+        "view.screenshot",
+        { app: "weekly-sales", inputs: { channel: "web" } },
+        {
+          ...context,
+          capture: async (capture) => {
+            captures.push(capture);
+            return Promise.resolve(bytes);
+          },
+        },
+      ),
+    ).resolves.toMatchObject({ ok: true, result: { app: "weekly-sales", mimeType: "image/jpeg" } });
+    expect(captures).toHaveLength(1);
+    expect(captures[0]?.url).toBe(`${WEB}/apps/weekly-sales?channel=web`);
+    expect(captures[0]?.renderToken).toBeDefined();
+    expect(verifyRenderToken(secret, captures[0]?.renderToken ?? "")).toEqual({
+      email: "sam@acme.com",
+      scope: { kind: "app", app: "weekly-sales" },
     });
   });
 

@@ -65,7 +65,7 @@ export function browsableOn(surface: Surface, command: Command): boolean {
 /** Whether the connection has write access, before checking the command, person, or input. */
 export function credentialAllowsWrite(surface: Surface): boolean {
   if (surface.name === "web") {
-    return surface.via !== "token";
+    return surface.via === "picker" || surface.via === "session";
   }
   return surface.name !== "mcp" || surface.scope === "write";
 }

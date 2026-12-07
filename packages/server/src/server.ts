@@ -1,6 +1,13 @@
 // Dipper's web server. It listens on 127.0.0.1 only, until a stack is hosted.
 import { createServer, type Server } from "node:http";
-import { pickerIsOn, serverAddresses, type Capture, type Config, type Stores } from "@dipper/core";
+import {
+  pickerIsOn,
+  serverAddresses,
+  signRenderToken,
+  type Capture,
+  type Config,
+  type Stores,
+} from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
@@ -62,6 +69,20 @@ function verifiedWebUrl(config: Config, signIn: SignIn | undefined, picker: bool
   return config.webUrl;
 }
 
+/** How answer PNG rendering authenticates: render tokens when auth is set, else local picker. */
+function answerRendering(config: Config, picker: boolean) {
+  const secret = config.auth?.secret;
+  const renderToken =
+    secret === undefined
+      ? undefined
+      : (email: string, conversation: string, callId: string) =>
+          signRenderToken(secret, { email, scope: { kind: "answer", conversation, callId } });
+  return {
+    pagesUrl: picker || secret !== undefined ? config.webUrl : undefined,
+    renderToken,
+  };
+}
+
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
   const { signIn, stores = memoryOnly() } = options;
@@ -116,8 +137,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       signsIn: signIn !== undefined,
       feedback: stores.feedback,
       shutdown: options.shutdown,
-      // Only the picker reads `as`, which is how the headless browser says who it draws for.
-      pagesUrl: picker ? config.webUrl : undefined,
+      ...answerRendering(config, picker),
       capture: options.capture,
     }),
   );

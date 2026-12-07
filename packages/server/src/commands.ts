@@ -11,6 +11,7 @@ import {
   runCommand,
   type Config,
   type Context,
+  type RenderScope,
   type RoutineRunner,
   type Stores,
   type Surface,
@@ -21,9 +22,8 @@ import type { SignIn } from "./sign-in.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
 /**
- * The context a command runs in for the person. contextFor leaves out webUrl unless the picker is
- * on, so export.app answers at once instead of waiting on a page that never draws. The command
- * layer decides who reaches the tokens, and records each call in the usage log.
+ * The context a command runs in for the person. The command layer decides who reaches the tokens,
+ * and records each call in the usage log.
  */
 async function contextOf(
   config: Config,
@@ -83,7 +83,7 @@ export function commandRoutes(
       }
       throw error;
     }
-    return context;
+    return { person, context };
   };
   router.post("/api/commands/:name", async (request, response) => {
     const { name } = request.params;
@@ -92,11 +92,15 @@ export function commandRoutes(
       response.json(failure("invalid_input", DOWNLOAD_ONLY));
       return;
     }
-    const context = await personContext(request, response);
-    if (context === undefined || response.destroyed) {
+    const resolved = await personContext(request, response);
+    if (resolved === undefined || response.destroyed) {
       return;
     }
+    const { person, context } = resolved;
     const input: unknown = request.body ?? {};
+    if (refuseRenderCommand(person, name, input, response)) {
+      return;
+    }
     const running = READ_COMMANDS.has(name) ? stopOnClose(context, response) : context;
     // A write can have a committed change to finish or restore after its caller leaves.
     const answer = await runCommand(name, input, running);
@@ -105,17 +109,72 @@ export function commandRoutes(
     }
   });
   router.post("/api/downloads/dataset", async (request, response) => {
-    const context = await personContext(request, response);
-    if (context !== undefined && !response.destroyed) {
-      await sendDataset(request, response, stopOnClose(context, response));
+    const resolved = await personContext(request, response);
+    if (resolved === undefined || response.destroyed) {
+      return;
     }
+    if (resolved.person.via === "render") {
+      response.status(403).json(failure("forbidden", RENDER_DOWNLOAD_REFUSAL));
+      return;
+    }
+    await sendDataset(request, response, stopOnClose(resolved.context, response));
   });
   return router;
+}
+
+function refuseRenderCommand(
+  person: RequestPerson,
+  name: string,
+  input: unknown,
+  response: Response,
+): boolean {
+  if (person.via !== "render") {
+    return false;
+  }
+  if (person.renderScope !== undefined && renderAllowsCommand(person.renderScope, name, input)) {
+    return false;
+  }
+  response.status(403).json(failure("forbidden", RENDER_SCOPE_REFUSAL));
+  return true;
 }
 
 const READ_COMMANDS = new Set(
   commands.filter(({ effects }) => effects === "read").map(({ name }) => name),
 );
+
+const RENDER_SHARED_COMMANDS = new Set(["theme.get", "calendar.get"]);
+const RENDER_APP_COMMANDS = new Set([
+  "app.get",
+  "app.draft.get",
+  "app.check",
+  "dataset.run",
+  "dataset.dimensions",
+  "input.options",
+]);
+
+const RENDER_SCOPE_REFUSAL =
+  "A headless render token can only read the single page it was minted to draw.";
+const RENDER_DOWNLOAD_REFUSAL = "Headless render tokens can't download datasets.";
+
+/** Whether a render token's signed scope permits running this read command with this input. */
+function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): boolean {
+  if (RENDER_SHARED_COMMANDS.has(name)) {
+    return true;
+  }
+  if (scope.kind !== "app") {
+    return false;
+  }
+  if (name === "event.list") {
+    return true;
+  }
+  return (
+    RENDER_APP_COMMANDS.has(name) &&
+    typeof input === "object" &&
+    input !== null &&
+    "app" in input &&
+    input.app === scope.app
+  );
+}
 
 /** A disconnected browser no longer needs its read. */
 function stopOnClose(context: Context, response: Response): Context {

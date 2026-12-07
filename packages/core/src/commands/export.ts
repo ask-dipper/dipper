@@ -36,8 +36,9 @@ export const exportApp = defineCommand({
     inputValues(app, inputs, context.weekStart);
     const { format, component } = input;
     checkComponent(app, format, component);
-    const bytes = await capturePage({
-      url: appPageUrl(app, inputs, context, NO_DOWNLOADS),
+    const capture = context.capture ?? capturePage;
+    const bytes = await capture({
+      ...appCaptureTarget(app, inputs, context, NO_DOWNLOADS),
       format,
       component,
     });
@@ -76,20 +77,26 @@ const NO_DOWNLOADS =
   "PDF and PNG downloads need Dipper's web server on this machine (DIPPER_WEB_URL), so they don't work here yet.";
 
 /**
- * The app's page as the caller sees it. Until render tokens arrive (concept/apps.md), the person
- * comes from `as`, which only a web server on this machine accepts. For a web server anywhere
- * else, contextFor leaves webUrl out, so every surface gets the same answer as a missing setting.
+ * The app's page as the caller sees it, with a short-lived render token where sign-in is on, or
+ * `?as=` on a local server using only the picker.
  */
-export function appPageUrl(
+export function appCaptureTarget(
   app: App,
   inputs: Readonly<Record<string, unknown>>,
   context: Context,
   missing: string,
-): string {
+): { readonly url: string; readonly renderToken?: string } {
   if (context.webUrl === undefined) {
     throw new CommandError("upstream", missing);
   }
   const search = inputsToSearch(app, inputs);
+  if (context.renderToken !== undefined) {
+    const query = search.toString();
+    return {
+      url: `${context.webUrl}/apps/${app.id}${query === "" ? "" : `?${query}`}`,
+      renderToken: context.renderToken({ kind: "app", app: app.id }),
+    };
+  }
   search.set("as", context.person.email);
-  return `${context.webUrl}/apps/${app.id}?${search.toString()}`;
+  return { url: `${context.webUrl}/apps/${app.id}?${search.toString()}` };
 }

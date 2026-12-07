@@ -13,6 +13,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - `dbt.edit` and `draft.publish` now refuse a SQL hook or `sql_header` that reaches a model's YAML
   entry through a YAML alias, a `<<` merge key, a `+`-prefixed key, or a model version's `config`.
   Upgrade step: none.
+- `view.screenshot`, `export.app` (PDF/PNG), and chat answer PNG downloads now work on hosted
+  deployments with sign-in (`DIPPER_PUBLIC_URL` + `DIPPER_AUTH_SECRET`), authenticating the
+  headless browser with short-lived, read-only render tokens instead of the local person picker.
+  Upgrade step: none.
 
 ## 0.1.4
 
