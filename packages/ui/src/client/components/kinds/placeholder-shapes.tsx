@@ -187,6 +187,18 @@ export function PlaceholderChart({ component }: { component: PlaceholderComponen
   if (type === "table") {
     return <Table wants={placeholder.wants ?? []} rows={names} />;
   }
+  if (type === "sankey") {
+    return (
+      <svg viewBox="0 0 100 50" className="h-full w-full" aria-hidden>
+        <path
+          d="M4 9 C28 9 24 22 48 22 S72 10 96 10 M4 40 C28 40 24 28 48 28 S72 40 96 40"
+          fill="none"
+          className="stroke-line-strong"
+          strokeWidth="5"
+        />
+      </svg>
+    );
+  }
   if (type === "scatter") {
     return <Scatter id={id} />;
   }

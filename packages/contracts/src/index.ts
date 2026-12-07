@@ -108,6 +108,12 @@ export {
   referenceLineProblems,
 } from "./apps/kinds/reference-lines.ts";
 export type { AxisReferenceLine, ReferenceLine } from "./apps/kinds/reference-lines.ts";
+export {
+  sankey,
+  prepareSankey,
+  type SankeyComponent,
+  type SankeyLink,
+} from "./apps/kinds/sankey.ts";
 export { scatter } from "./apps/kinds/scatter.ts";
 export type { AxisScale, ScatterComponent } from "./apps/kinds/scatter.ts";
 export { section } from "./apps/kinds/section.ts";

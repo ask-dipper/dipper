@@ -47,6 +47,7 @@ export {
 export { placeholder } from "@dipper/contracts";
 export { markdown } from "@dipper/contracts";
 export { combo, type ComboComponent } from "@dipper/contracts";
+export { sankey, prepareSankey, type SankeyComponent, type SankeyLink } from "@dipper/contracts";
 export { scatter, type ScatterComponent, type AxisScale } from "@dipper/contracts";
 export { series, type SeriesComponent, type SeriesType } from "@dipper/contracts";
 export { percentStackProblem, stackProblem } from "@dipper/contracts";

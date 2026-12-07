@@ -25,6 +25,8 @@ inputs:
     type: number
     default: 5
 datasets:
+  order_lines:
+    dimensions: [lines.buyer, lines.order_id, lines.color]
   kpis:
     measures:
       - orders.revenue
@@ -153,6 +155,13 @@ describe("app.edit focused help (#178)", () => {
         `app.edit input type: ${input}`,
       );
       expect(checkExample(INPUT_EXAMPLES[input])).toBe(true);
+    }
+  });
+
+  it("explains which data a Sankey can draw", () => {
+    const help = textOf(appEditHelp("app.edit", fullSchema, { component: "sankey" }));
+    for (const words of ["transition rows", "bars", "cohort"]) {
+      expect(help).toContain(words);
     }
   });
 

@@ -16,6 +16,7 @@ export const STANDS_IN_FOR = [
   "stacked_area",
   "combo",
   "scatter",
+  "sankey",
   "table",
 ] as const;
 
