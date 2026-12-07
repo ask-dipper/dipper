@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.0.8
+
 - A client’s web app serves the browser and MCP view built once for its pinned Dipper release.
   Local web commands retain hot reload (#175). Upgrade step: pin this release before running
   `pnpm client:restart` with the updated launcher.
