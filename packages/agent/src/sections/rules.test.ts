@@ -61,3 +61,12 @@ describe("the rules for an app's datasets", () => {
     expect(text).not.toContain("add filtered cut datasets for segments");
   });
 });
+
+describe("the rules for 100% stacked charts and app.check notes", () => {
+  it("tell the agent how to choose percent: true and to read app.check fallback notes", () => {
+    const text = rules();
+    expect(text).toContain("set percent: true for a 100% stacked bar");
+    expect(text).toContain("set percent: true for a 100% stacked area");
+    expect(text).toContain("If note is present, the chart fell back from what was asked");
+  });
+});

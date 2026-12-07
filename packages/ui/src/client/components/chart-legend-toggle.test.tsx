@@ -81,6 +81,20 @@ describe("a series chart's legend", () => {
     expect(bottom(only?.querySelector("rect"))).toBeGreaterThan(stacked);
   });
 
+  it.each(["stacked_bar", "stacked_area"] as const)(
+    "keeps a 100%% %s chart on 0%%–100%% and restacks normalized shares on legend toggle",
+    async (kind) => {
+      const { container } = render(<SeriesChart kind={kind} data={data} percent />);
+      const axis = await axisOf(container);
+      expect(axis.some((tick) => tick.includes("%"))).toBe(true);
+      fireEvent.click(item("Returning"));
+      await waitFor(() => {
+        expect(pressed("Returning")).toBe("false");
+      });
+      expect(await axisOf(container)).toEqual(axis);
+    },
+  );
+
   it("shows a series alone on a double-click, and every series on the next", async () => {
     const { container } = render(<SeriesChart kind="line" data={data} />);
     await drawn(container, LINES, 2);

@@ -1,8 +1,8 @@
-import type { DatasetResult, SeriesType, YAxis } from "@dipper/core/browser";
+import type { AxisEnds, Column, DatasetResult, SeriesType, YAxis } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { chartData } from "../data/series.ts";
-import { REVENUE, REVENUE_WEEKLY } from "../../../stories/sample.ts";
+import { resultOf, REVENUE, REVENUE_WEEKLY } from "../../../stories/sample.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { SharedScalesProvider } from "./shared-scales.tsx";
 
@@ -24,17 +24,24 @@ interface Tile {
   readonly id: string;
   readonly kind: SeriesType;
   readonly result: DatasetResult;
+  readonly y?: readonly string[];
+  readonly right?: readonly string[];
   readonly yAxis?: YAxis;
+  readonly rightAxis?: AxisEnds;
 }
 
-function Chart({ id, kind, result, yAxis }: Tile): ReactNode {
-  const data = chartData({ y: [REVENUE.name] }, result, {});
+function Chart({ id, kind, result, y, right, yAxis, rightAxis }: Tile): ReactNode {
+  const data = chartData(
+    { y: y ?? [REVENUE.name], ...(right === undefined ? {} : { right }) },
+    result,
+    {},
+  );
   if (data === null) {
     throw new Error("The sample data is too large for a chart.");
   }
   return (
     <div className="h-72 rounded-card bg-card p-4 shadow-card">
-      <SeriesChart id={id} kind={kind} data={data} yAxis={yAxis} />
+      <SeriesChart id={id} kind={kind} data={data} yAxis={yAxis} rightAxis={rightAxis} />
     </div>
   );
 }
@@ -86,5 +93,38 @@ export const SharedScale: Story = {
 export const FixedEnds: Story = {
   args: {
     tiles: [{ id: "all", kind: "line", result: WEEKS, yAxis: { min: 30_000, max: 50_000 } }],
+  },
+};
+
+const RATE: Column = {
+  name: "sales.return_rate",
+  title: "Return Rate",
+  shortTitle: "Return Rate",
+  type: "number",
+  format: "percent",
+};
+
+const WITH_RATE: DatasetResult = resultOf(
+  [...WEEKS.columns, RATE],
+  WEEKS.current.rows.map((row, index) => ({
+    ...row,
+    [RATE.name]: 0.05 + ((index * 3) % 7) / 100,
+  })),
+);
+
+/** Dual-axis line chart with both left ($0–$60K) and right (0%–20%) axes pinned. */
+export const DualAxisPinned: Story = {
+  args: {
+    tiles: [
+      {
+        id: "dual",
+        kind: "line",
+        result: WITH_RATE,
+        y: [REVENUE.name, RATE.name],
+        right: [RATE.name],
+        yAxis: { min: 0, max: 60_000 },
+        rightAxis: { min: 0, max: 0.2 },
+      },
+    ],
   },
 };

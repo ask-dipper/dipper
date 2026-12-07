@@ -113,6 +113,7 @@ export type { AxisScale, ScatterComponent } from "./apps/kinds/scatter.ts";
 export { section } from "./apps/kinds/section.ts";
 export { series } from "./apps/kinds/series.ts";
 export type { SeriesComponent, SeriesType } from "./apps/kinds/series.ts";
+export { hasSeriesSplit, percentStackProblem, stackProblem } from "./apps/kinds/stack.ts";
 export { table } from "./apps/kinds/table.ts";
 export {
   Totals,
@@ -128,7 +129,7 @@ export {
 } from "./apps/kinds/totals.ts";
 export { DEFAULT_WINDOW, Trendline, trendlineProblems } from "./apps/kinds/trendline.ts";
 export type { TrendlineKind } from "./apps/kinds/trendline.ts";
-export { YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
+export { AxisEnds, YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
 export { COLORS, Color, ICONS, Icon, lookOf } from "./apps/look.ts";
 export type { Look } from "./apps/look.ts";
 export { AppOp } from "./apps/ops/schema.ts";

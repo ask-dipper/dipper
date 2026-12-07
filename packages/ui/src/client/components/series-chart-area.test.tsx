@@ -151,5 +151,26 @@ describe("SeriesChart, as areas", () => {
         "Not stacked: Average Order Value isn't a sum or a count, so its parts don't add up.",
       );
     });
+
+    it("normalizes bands to 100% when percent is true, and falls back on negative values", async () => {
+      const positive: ChartData = {
+        ...stack,
+        series: stack.series.slice(0, 2),
+        rows: stack.rows.map((row) => ({ ...row, s0: 100, s1: 300 })),
+      };
+      const { container } = render(<SeriesChart kind="stacked_area" data={positive} percent />);
+      const [online, wholesale] = await pathYs(container, "path.visx-linepath", 2);
+      const [onlineArea] = await pathYs(container, "path.visx-area", 2);
+      const zero = Math.max(...(onlineArea ?? []));
+      const onlineTop = online?.[0] ?? Number.NaN;
+      const wholesaleTop = wholesale?.[0] ?? Number.NaN;
+      expect((zero - onlineTop) / (zero - wholesaleTop)).toBeCloseTo(0.25, 1);
+      expect(screen.queryByRole("status")).toBeNull();
+
+      render(<SeriesChart kind="stacked_area" data={stack} percent />);
+      expect(screen.getByRole("status").textContent).toBe(
+        "Not shown as 100% stacked: negative values can't be shown as shares of a total.",
+      );
+    });
   });
 });

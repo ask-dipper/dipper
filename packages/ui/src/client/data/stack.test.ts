@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChartSeries } from "./series.ts";
-import { stackedRows, stackOf, totals } from "./stack.ts";
+import { percentRows, RAW, stackedRows, stackOf, totals } from "./stack.ts";
 
 const revenue = {
   name: "sales.net_revenue",
@@ -41,11 +41,19 @@ describe("stackOf", () => {
     expect(stackOf([seriesOf(orders, "s0")])).toEqual({ stacked: true });
   });
 
-  it.each(["number", "avg", "countDistinct", undefined])(
+  it("stacks derived SQL columns that carry no aggType", () => {
+    const { aggType: _sum, ...derived } = revenue;
+    expect(
+      stackOf([seriesOf(derived, "s0"), seriesOf({ ...derived, name: "other" }, "s1")]),
+    ).toEqual({
+      stacked: true,
+    });
+  });
+
+  it.each(["number", "avg", "countDistinct"])(
     "doesn't stack a measure whose aggregation is %s, and says which",
     (aggType) => {
-      const { aggType: _sum, ...bare } = average;
-      const column = aggType === undefined ? bare : { ...bare, aggType };
+      const column = { ...average, aggType };
       const series = [seriesOf(column, "s0_0", "Online"), seriesOf(column, "s1_0", "Wholesale")];
       expect(stackOf(series)).toEqual({
         stacked: false,
@@ -88,6 +96,30 @@ describe("totals", () => {
 
   it("has no comparison total without a comparison period", () => {
     expect(totals([seriesOf(revenue, "s0")], { s0: 5 })).toEqual({ current: 5 });
+  });
+
+  it("reads raw values when given the RAW suffix", () => {
+    expect(
+      totals(series, { s0: 0.25, s1: 0.75, [`s0${RAW}`]: 25, [`s1${RAW}`]: 75, s0_cmp: 80 }, RAW),
+    ).toEqual({ current: 100, comparison: 80 });
+  });
+});
+
+describe("percentRows", () => {
+  const series = [seriesOf(revenue, "s0"), seriesOf(returns, "s1")];
+
+  it("normalizes each bucket to shares of its full total and keeps raw values", () => {
+    expect(
+      percentRows(series, [
+        { label: "Jan", s0: 25, s1: 75, s0_cmp: 40 },
+        { label: "Feb", s0: 0, s1: 0 },
+        { label: "Mar", s0: null, s1: 50 },
+      ]),
+    ).toEqual([
+      { label: "Jan", s0: 0.25, s1: 0.75, s0_cmp: 40, [`s0${RAW}`]: 25, [`s1${RAW}`]: 75 },
+      { label: "Feb", s0: 0, s1: 0, [`s0${RAW}`]: 0, [`s1${RAW}`]: 0 },
+      { label: "Mar", s0: null, s1: 1, [`s0${RAW}`]: null, [`s1${RAW}`]: 50 },
+    ]);
   });
 });
 

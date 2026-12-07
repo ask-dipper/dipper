@@ -34,6 +34,8 @@ function ComboView({ component }: { component: ComboComponent }): ReactNode {
                 data={data}
                 events={events}
                 dates={loaded.current.dates}
+                yAxis={component.y_axis}
+                rightAxis={component.right_axis}
               />
             )
           }

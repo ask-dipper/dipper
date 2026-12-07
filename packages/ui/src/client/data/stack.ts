@@ -2,12 +2,14 @@
 // stack says its segments add up to its height, which only sums and counts do: an average or a
 // rate by channel has no total.
 import { stackOffsetsOf } from "@dipper/charts";
-import { columnLabel } from "./format.ts";
+import { stackProblem } from "@dipper/core/browser";
 import type { ChartSeries } from "./series.ts";
 
 /** The suffixes of the keys that say where a series' band starts and ends in a stacked row. */
 export const BASE = "_base";
 export const TOP = "_top";
+/** The suffix under which a 100% stacked row keeps each series' original raw value for tooltips. */
+export const RAW = "__raw";
 
 /**
  * The keys of the lowest and highest running totals of a stacked row's whole stack. The value
@@ -56,30 +58,36 @@ export function stackedRows(
   });
 }
 
+/**
+ * Normalizes each row's series values to shares of the bucket's full total (in [0, 1]), saving
+ * each original raw value under `${key}${RAW}` for tooltips. A bucket whose total is 0 draws at 0.
+ */
+export function percentRows(
+  series: readonly ChartSeries[],
+  rows: readonly Row[],
+): Record<string, unknown>[] {
+  return rows.map((row) => {
+    const total = sum(series.map((s) => row[s.key])) ?? 0;
+    const next: Record<string, unknown> = { ...row };
+    for (const s of series) {
+      const value = row[s.key];
+      next[`${s.key}${RAW}`] = value;
+      next[s.key] = typeof value === "number" ? (total === 0 ? 0 : value / total) : value;
+    }
+    return next;
+  });
+}
+
 export type Stack =
   { readonly stacked: true } | { readonly stacked: false; readonly reason: string };
 
-/** The model's aggregations whose parts add up. A distinct count's don't: its parts overlap. */
-const ADDITIVE = new Set(["sum", "count"]);
-
 /** Whether the series stack, or why they are drawn side by side instead. */
 export function stackOf(series: readonly ChartSeries[]): Stack {
-  const loose = series.find((s) => !ADDITIVE.has(s.column.aggType ?? ""));
-  if (loose !== undefined) {
-    const label = columnLabel(loose.column);
-    return {
-      stacked: false,
-      reason: `Not stacked: ${label} isn't a sum or a count, so its parts don't add up.`,
-    };
-  }
-  const measures = new Set(series.map((s) => s.column.name));
-  if (measures.size > 1 && series.some((s) => s.splitValue !== undefined)) {
-    return {
-      stacked: false,
-      reason: "Not stacked: a stack holds one measure for each value it splits by.",
-    };
-  }
-  return { stacked: true };
+  const reason = stackProblem(
+    series.map((s) => s.column),
+    series.some((s) => s.splitValue !== undefined),
+  );
+  return reason === undefined ? { stacked: true } : { stacked: false, reason };
 }
 
 export interface Totals {
@@ -98,8 +106,9 @@ function sum(values: readonly unknown[]): number | null {
 export function totals(
   series: readonly ChartSeries[],
   point: Readonly<Record<string, unknown>>,
+  suffix = "",
 ): Totals {
-  const current = sum(series.map((s) => point[s.key]));
+  const current = sum(series.map((s) => point[`${s.key}${suffix}`]));
   const compared = series.flatMap((s) => s.comparisonKey ?? []);
   return compared.length === 0
     ? { current }
