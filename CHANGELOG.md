@@ -8,6 +8,13 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Admins, developers, and Dipper's support account can see the running Dipper release and, when
+  configured, the pinned Pipelines version with update status and newer release notes in Settings →
+  Stack (backed by `stack.get`). Upgrade step: none.
+- UI polish: Home app and metric card titles now wrap to two lines, the chat Recent conversations
+  menu scrolls internally so its bottom actions stay visible, and Data Health schedule labels wrap
+  instead of overlapping the Last run column. Upgrade step: none.
+
 ## 0.1.0
 
 - Breaking: History trim now shows the warnings published by Pipelines for the selected source. Upgrade step: Upgrade Pipelines to v5.2.0 or later before starting a preview or applying a trim. Prior runs remain readable (#16).
@@ -17,9 +24,6 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - A client’s web app serves the browser and MCP view built once for its pinned Dipper release.
   Local web commands retain hot reload (#175). Upgrade step: pin this release before running
   `pnpm client:restart` with the updated launcher.
-- Admins, developers, and Dipper's support account can see the running Dipper release and, when
-  configured, the pinned Pipelines version with update status and newer release notes in Settings →
-  Stack (backed by `stack.get`). Upgrade step: none.
 
 ## 0.0.7
 
