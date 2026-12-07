@@ -67,7 +67,7 @@ test("shows a non-breaking update chip and singular count for one newer release"
   expect(within(releases).getByText("1 release behind")).toBeDefined();
 });
 
-test("shows Up to date when Pipelines is on the latest release", async () => {
+test("shows No newer release in local notes when Pipelines matches the latest local release", async () => {
   show({
     dipper: "0.0.7",
     pipelines: {
@@ -77,7 +77,7 @@ test("shows Up to date when Pipelines is on the latest release", async () => {
     },
   });
   const versions = await screen.findByRole("region", { name: "Versions" });
-  expect(within(versions).getByText("Up to date")).toBeDefined();
+  expect(within(versions).getByText("No newer release in local notes")).toBeDefined();
   expect(screen.queryByRole("region", { name: "Newer Pipelines releases" })).toBeNull();
 });
 
@@ -106,7 +106,7 @@ test("omits the Pipelines row completely when the workspace does not use Pipelin
   );
   const versions = await screen.findByRole("region", { name: "Versions" });
   expect(within(versions).getByText("0.0.7")).toBeDefined();
-  expect(within(versions).queryByText("Pipelines")).toBeNull();
+  expect(within(versions).queryByText("Pinned Pipelines version")).toBeNull();
   expect(screen.queryByRole("region", { name: "Newer Pipelines releases" })).toBeNull();
   expect(screen.getByText("The Dipper version running this workspace.")).toBeDefined();
 });

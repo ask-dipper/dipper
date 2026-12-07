@@ -53,7 +53,7 @@ async function readPipelines(
 export const stackGet = defineCommand({
   name: "stack.get",
   description:
-    "Returns the Dipper release and, when configured, the Pipelines toolkit version running this workspace, with newer Pipelines releases and their notes.",
+    "Returns the running Dipper release and, when configured, the pinned Pipelines toolkit version for this workspace, with newer Pipelines releases and their notes.",
   input: NOTHING,
   output: StackInfo,
   effects: "read",

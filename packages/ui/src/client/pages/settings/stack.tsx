@@ -37,7 +37,7 @@ function PipelinesChip({ pipelines }: { readonly pipelines: PipelinesVersion }):
     return null;
   }
   if (pipelines.newer.length === 0) {
-    return <StatusChip tone="bg-good-bg text-good">Up to date</StatusChip>;
+    return <StatusChip tone="bg-good-bg text-good">No newer release in local notes</StatusChip>;
   }
   const latest = pipelines.latest ?? pipelines.newer.at(-1)?.version;
   const breaking = pipelines.newer.some((release) => release.breaking);
@@ -136,7 +136,7 @@ function StackDetails({ stack }: { readonly stack: StackInfo }): ReactNode {
             <span className="font-semibold text-foreground tabular-nums">{stack.dipper}</span>
           </Row>
           {pipelines === undefined ? null : (
-            <Row label="Pipelines" hint="Source loaders and staging.">
+            <Row label="Pinned Pipelines version" hint="Source loaders and staging.">
               <PipelinesStatus pipelines={pipelines} />
             </Row>
           )}
@@ -155,7 +155,7 @@ export function StackSection({ api }: { readonly api: StackApi }): ReactNode {
   const intro =
     load.state === "loaded" && load.value.pipelines === undefined
       ? "The Dipper version running this workspace."
-      : "The Dipper and Pipelines versions running this workspace.";
+      : "The running Dipper version and pinned Pipelines version for this workspace.";
   return (
     <div className="flex flex-col gap-5">
       <PanelHeader title="Stack" intro={intro} />
