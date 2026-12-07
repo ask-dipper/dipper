@@ -4,13 +4,14 @@ import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { AgentAnswer } from "./messages.tsx";
 
-test("an answer draws its Markdown once the renderer has loaded", async () => {
-  const { rerender } = render(<AgentAnswer text="Net revenue was **$41,200**." />);
+test("an answer shows plain text while the renderer loads, then draws its Markdown", async () => {
+  const text = "[Net revenue](metric:sales.net_revenue) was **$41,200**.";
+  const { rerender } = render(<AgentAnswer text={text} />);
   const answer = screen.getByRole("article");
-  expect(answer.textContent).toBe("");
+  expect(answer.textContent).toBe("Net revenue was **$41,200**.");
   const number = await screen.findByText("$41,200");
   expect(number.tagName).toBe("SPAN");
   expect(answer.textContent).toBe("Net revenue was $41,200.");
-  rerender(<AgentAnswer text="Net revenue was **$41,200**." newest />);
+  rerender(<AgentAnswer text={text} newest />);
   expect(screen.getByText("$41,200")).toBe(number);
 });

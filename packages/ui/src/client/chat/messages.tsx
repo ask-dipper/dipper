@@ -20,6 +20,7 @@ import { Bird } from "../brand/bird.tsx";
 
 import { AnswerMention, MentionTag } from "./mention-tag.tsx";
 import { tagged } from "./answer-tags.ts";
+import { copiedText } from "./copy-answer.tsx";
 import { MetricTag } from "./metric-tag.tsx";
 import { NumberTag } from "./number-tag.tsx";
 import { AnswerPlaceProvider, ComponentPointer } from "./point.tsx";
@@ -52,12 +53,22 @@ export async function loadMarkdown(): Promise<void> {
 
 const Arriving = lazy(async () => ({ default: await load() }));
 
-/** An answer's Markdown, which is empty for the moment the renderer takes to load. */
-function Markdown(props: ComponentProps<Renderer>): ReactNode {
+const ANSWER_TEXT = "text-[14px] leading-relaxed wrap-anywhere text-foreground";
+
+/** Plain text shown in an answer bubble while the Markdown renderer loads. */
+function PendingAnswer({ text }: { readonly text: string }): ReactNode {
+  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap")}>{copiedText(text)}</p>;
+}
+
+/** An answer's Markdown, showing plain text for the moment the renderer takes to load. */
+function Markdown({
+  fallbackText,
+  ...props
+}: ComponentProps<Renderer> & { readonly fallbackText: string }): ReactNode {
   // Keep the chosen component type for this answer, including when its lazy load resolves.
   const [Drawn] = useState(() => renderer ?? Arriving);
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PendingAnswer text={fallbackText} />}>
       <Drawn {...props} />
     </Suspense>
   );
@@ -287,12 +298,16 @@ export function AgentAnswer(props: AnswerProps): ReactNode {
       <article className="relative min-w-0 rounded-[20px] border bg-card p-4 shadow-card">
         <AnswerPlaceProvider value={place}>
           <Markdown
+            fallbackText={text}
             mode={streaming ? "streaming" : "static"}
             controls={false}
             components={COMPONENTS}
             allowedTags={ALLOWED_TAGS}
             literalTagContent={LITERAL_TAGS}
-            className="text-[14px] leading-relaxed wrap-anywhere text-foreground [&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc"
+            className={cn(
+              ANSWER_TEXT,
+              "[&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc",
+            )}
           >
             {tagged(text)}
           </Markdown>

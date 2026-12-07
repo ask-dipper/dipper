@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Chat answers now show readable plain text while the Markdown renderer loads (and start preloading
+  it when the chat panel opens), so agent messages no longer appear as blank white bubbles after an
+  upgrade or restart. Upgrade step: none.
+
 ## 0.0.6
 
 - Driver trees now show each link's impact in root units by default on currency-rooted trees (with
