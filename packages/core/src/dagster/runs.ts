@@ -10,6 +10,7 @@ import {
   TRIM_CHECK_REPORT_STEP,
   TRIM_JOB,
   TRIM_REPORT_STEP,
+  TRIM_WARNINGS,
   type FinishedTrimApply,
   type TrimRevisions,
 } from "../loads/drop-runner.ts";
@@ -428,14 +429,21 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined): Pr
 /** Dagster's runs, asked through `ask`. */
 const Commit = Type.String({ pattern: "^[0-9a-f]{40}$" });
 
-function trimRevisionsOf(event: ReportEvent): TrimRevisions | undefined {
+function trimRevisionsOf(
+  event: ReportEvent,
+  warningsDigest: string | undefined,
+): TrimRevisions | undefined {
   const metadata = event.metadataEntries ?? [];
   const revision = metadata.find(({ label }) => label === "revision")?.text;
   const buildRevision = metadata.find(({ label }) => label === "build_revision")?.text;
   if (!Value.Check(Commit, revision)) {
     return undefined;
   }
-  return { revision, ...(Value.Check(Commit, buildRevision) ? { buildRevision } : {}) };
+  return {
+    revision,
+    ...(warningsDigest === undefined ? {} : { warningsDigest }),
+    ...(Value.Check(Commit, buildRevision) ? { buildRevision } : {}),
+  };
 }
 
 /** Internal commit IDs for this job protocol only. Public run reports still mask opaque values. */
@@ -463,7 +471,7 @@ export async function trimRevisions(
       (event) => event.__typename === "ExecutionStepOutputEvent" && event.stepKey === step,
     );
     if (output !== undefined) {
-      return trimRevisionsOf(output);
+      return trimRevisionsOf(output, run.tags.find(({ key }) => key === TRIM_WARNINGS)?.value);
     }
   }
   return undefined;

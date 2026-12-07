@@ -7,6 +7,7 @@ import { CommandError } from "../errors.ts";
 import { AFTER_TRIM, TRIM_CHECK_JOB, TRIM_JOB, type Drops } from "../loads/drop-runner.ts";
 import type { LoadHistories } from "../loads/history.ts";
 import { startedRuns } from "../loads/followed.ts";
+import { warningsDigest } from "../loads/history-trim-report.ts";
 import { TrimPreview } from "../loads/history-trim.ts";
 import { runCommand } from "../registry.ts";
 import { headCommit } from "../repo/git.ts";
@@ -68,7 +69,10 @@ async function setup(email?: string, sources?: readonly string[]) {
   if (revision === undefined) {
     throw new Error("fixture has no head");
   }
-  trimRevisions.mockResolvedValue({ revision });
+  trimRevisions.mockResolvedValue({
+    revision,
+    warningsDigest: warningsDigest(TEST_ORDER_WARNINGS),
+  });
   const at = ctx.now().toISOString();
   const detail = {
     mode: "preview",
@@ -146,6 +150,7 @@ it.each(CONTRACTS)(
       mode: "preview",
     });
     const tags = startTrim.mock.calls[1]?.[0].tags;
+    expect(tags?.["dipper/trim-warnings"]).toBe(warningsDigest(TEST_ORDER_WARNINGS));
     expect(tags?.["analytics/exclusive-resource"]).toBe(resource);
     expect(Object.hasOwn(tags ?? {}, "analytics/exclusive-resource")).toBe(resource !== undefined);
     expect(await clientYaml()).toBe(before);
@@ -358,6 +363,27 @@ it.each([
   expect(startTrim).not.toHaveBeenCalled();
 });
 
+it("requires a fresh preview if the published source warnings change", async () => {
+  const { ctx, loads, startTrim, clientYaml } = await setup();
+  if (!ctx.sources) {
+    throw new Error("Expected a Pipelines contract.");
+  }
+  const before = await clientYaml();
+  await setTrimSources(ctx.sources.contract, ["shopify_orders"], {
+    shopify_orders: ["New consequences."],
+  });
+  await expect(
+    runCommand(
+      "load.history.trim.apply",
+      { ...PREVIEW, preview: "preview", projectCheck: "check" },
+      ctx,
+    ),
+  ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(startTrim).not.toHaveBeenCalled();
+  expect(loads.reload).not.toHaveBeenCalled();
+  expect(await clientYaml()).toBe(before);
+});
+
 it("rejects an expired review without changing the cutoff", async () => {
   const { ctx, get, preview, loads, startTrim } = await setup();
   get.mockResolvedValueOnce({
@@ -441,7 +467,10 @@ it("shows an unconfirmed saved cutoff after launch failure and retries without s
   if (revision === undefined) {
     throw new Error("fixture has no cutoff commit");
   }
-  trimRevisions.mockResolvedValue({ revision });
+  trimRevisions.mockResolvedValue({
+    revision,
+    warningsDigest: warningsDigest(TEST_ORDER_WARNINGS),
+  });
   startTrim.mockResolvedValueOnce({ id: "retry", status: "queued" });
   await expect(runCommand("load.history.trim.apply", confirmed, ctx)).resolves.toMatchObject({
     ok: true,

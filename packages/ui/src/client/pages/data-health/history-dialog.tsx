@@ -64,8 +64,10 @@ function RetentionNote({ history }: { history: LoadHistory | undefined }): React
   if (history?.trimPending === true) {
     return (
       <p role="status" className="text-[12.5px] text-fg-2">
-        The trim before {formatDay(from)} is not verified. A Developer can preview the same cutoff
-        again once the trim run ends.
+        The trim before {formatDay(from)} is not verified.
+        {history.canTrim === true
+          ? " A Developer can preview the same cutoff again once the trim run ends."
+          : null}
       </p>
     );
   }

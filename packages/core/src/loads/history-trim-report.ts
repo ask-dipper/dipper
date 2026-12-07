@@ -1,4 +1,5 @@
 // Validated reports and revision IDs shared by history trim review and reporting builds.
+import { createHash } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
@@ -15,6 +16,10 @@ export const TrimReady = Type.Object({
   reporting_time_zone: Type.String(),
   receipt_run: Type.Optional(Type.String()),
 });
+
+export function warningsDigest(warnings: readonly string[]): string {
+  return createHash("sha256").update(JSON.stringify(warnings)).digest("hex");
+}
 
 export function actor(context: Context): Record<string, string> {
   return { "dipper/started-by": context.person.email, "dipper/surface": context.surface.name };
