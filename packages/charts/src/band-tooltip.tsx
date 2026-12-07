@@ -44,6 +44,7 @@ function place(path: SVGPathElement, popup: HTMLDivElement) {
       { width: window.innerWidth, height: window.innerHeight },
       size,
     ));
+    top = Math.max(0, Math.min(top, window.innerHeight - size.height));
   }
   popup.style.left = `${String(left)}px`;
   popup.style.top = `${String(top)}px`;
@@ -90,7 +91,7 @@ export function BandTooltip({
   toStage: string;
   to: string;
   unit: string;
-  count: number;
+  count: string | number;
 }): ReactNode {
   const ref = useBandPosition(path);
   return createPortal(
@@ -122,7 +123,7 @@ export function BandTooltip({
         </div>
         <div className="col-span-2 flex items-baseline justify-between gap-4 border-t border-line-faint pt-1.5">
           <dt className="font-normal text-fg-2 first-letter:uppercase">{unit}</dt>
-          <dd className="text-sm font-semibold tabular-nums">{String(count)}</dd>
+          <dd className="text-sm font-semibold tabular-nums">{count}</dd>
         </div>
       </dl>
     </div>,

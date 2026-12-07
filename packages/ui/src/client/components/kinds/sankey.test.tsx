@@ -29,7 +29,8 @@ function tile(rows: DatasetResult["current"]["rows"], truncated = false) {
     target_stage: "c",
     target: "d",
     value: "n",
-    unit: "color pairs",
+    unit: "pairs",
+    labels: { n: "color pairs" },
   };
   const app: App = {
     id: "sales",

@@ -169,17 +169,20 @@ function drawnFrom(
     if (!flow.links.length) {
       return { state: "empty", rows: 0 };
     }
+    const column = result.columns.find((col) => col.name === component.value);
     const sample = flow.links
       .slice(0, SAMPLE_ROWS)
       .map(({ stage, source, target, value }) => [
         `${component.stages[stage] ?? ""}: ${source}`,
         `${component.stages[stage + 1] ?? ""}: ${target}`,
-        String(value),
+        column
+          ? formatCell(value, column, numberFormatOf(component, component.value))
+          : String(value),
       ]);
     return {
       state: "drawn",
       rows: flow.links.length,
-      shows: [["From", "To", component.unit], ...sample],
+      shows: [["From", "To", component.labels?.[component.value] ?? component.unit], ...sample],
     };
   }
   return sampleDrawn(component, result, dataset);

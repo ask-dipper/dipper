@@ -1,5 +1,6 @@
 import { SankeyChart } from "@dipper/charts";
 import {
+  assignSlots,
   prepareSankey,
   formatCell,
   numberFormatOf,
@@ -16,6 +17,8 @@ import { Frame } from "../frame.tsx";
 import { ChartTable } from "../lazy-chart-table.ts";
 import { ChartSkeleton } from "../../states/skeleton.tsx";
 import type { Drawing } from "./drawing.ts";
+import { usePage, type Page } from "../../page.ts";
+import { colorOf } from "../../data/series.ts";
 function TransitionTable({
   stages,
   links,
@@ -63,9 +66,11 @@ function TransitionTable({
 }
 export function SankeyContent({
   component: c,
+  slotMap = {},
   result,
 }: {
   component: SankeyComponent;
+  slotMap?: Page["slotMap"];
   result: DatasetResult;
 }): ReactNode {
   const flow = prepareSankey(c, result);
@@ -91,14 +96,23 @@ export function SankeyContent({
       </div>
     );
   }
-  return <CompleteFlow c={c} links={flow.links} result={result} />;
+  return <CompleteFlow slotMap={slotMap} c={c} links={flow.links} result={result} />;
+}
+function flowColors(c: SankeyComponent, links: SankeyLink[], slotMap: Page["slotMap"]) {
+  const { series } = assignSlots(
+    links.flatMap(({ source, target }) => [source, target]),
+    { ...slotMap[c.target], ...slotMap[c.source] },
+  );
+  return new Map(series.map(({ value, slot }) => [value, colorOf(slot)]));
 }
 function CompleteFlow({
   c,
+  slotMap,
   links,
   result,
 }: {
   c: SankeyComponent;
+  slotMap: Page["slotMap"];
   links: SankeyLink[];
   result: DatasetResult;
 }): ReactNode {
@@ -106,6 +120,7 @@ function CompleteFlow({
   const column = result.columns.find((col) => col.name === c.value);
   const write = (n: number) =>
     column ? formatCell(n, column, numberFormatOf(c, c.value)) : String(n);
+  const colors = flowColors(c, links, slotMap);
   const rows = (
     <TransitionTable
       stages={c.stages}
@@ -115,7 +130,7 @@ function CompleteFlow({
     />
   );
   return (
-    <div className="flex h-full flex-col has-[[data-flow-fallback]]:[&>button]:hidden">
+    <div className="flex h-full flex-col has-[[data-flow-fallback]]:[&>button]:invisible">
       <div className="min-h-0 flex-1 overflow-auto">
         {table ? (
           rows
@@ -123,7 +138,9 @@ function CompleteFlow({
           <SankeyChart
             stages={c.stages}
             links={links}
-            unit={c.unit}
+            unit={c.labels?.[c.value] ?? c.unit}
+            write={write}
+            color={(label) => colors.get(label) ?? colorOf("other")}
             fallback={
               <>
                 <p data-flow-fallback className="mb-2 text-xs text-fg-2">
@@ -148,6 +165,7 @@ function CompleteFlow({
   );
 }
 function SankeyView({ component }: { component: SankeyComponent }): ReactNode {
+  const { slotMap } = usePage();
   const load = useDataset(component.dataset);
   const body = useRef<HTMLDivElement>(null);
   const painted = useCallback(
@@ -169,7 +187,7 @@ function SankeyView({ component }: { component: SankeyComponent }): ReactNode {
     >
       <div ref={body} className="h-full">
         <Loaded load={load} tile={{ skeleton: <ChartSkeleton plot={null} /> }}>
-          {(result) => <SankeyContent component={component} result={result} />}
+          {(result) => <SankeyContent slotMap={slotMap} component={component} result={result} />}
         </Loaded>
       </div>
     </Frame>

@@ -6,16 +6,11 @@ interface Props {
   stages: readonly string[];
   links: Parameters<typeof sankeyLayout>[1];
   unit: string;
+  write: (n: number) => string;
+  color: (label: string) => string;
   fallback: ReactNode;
 }
-function color(label: string) {
-  let slot = 0;
-  for (const char of label) {
-    slot = (slot * 31 + char.charCodeAt(0)) % 8;
-  }
-  return `var(--chart-${String(slot + 1)})`;
-}
-function NodeMark({ n }: { n: SankeyNode }): ReactNode {
+function NodeMark({ n, color }: { n: SankeyNode; color: Props["color"] }): ReactNode {
   return (
     <g pointerEvents="none">
       <rect x={n.x} y={n.y} height={n.height} width={6} rx={3} fill={color(n.label)} />
@@ -59,6 +54,7 @@ interface Selection {
 }
 function FlowBand({
   band,
+  color,
   description,
   active,
   dimmed,
@@ -66,6 +62,7 @@ function FlowBand({
   focus,
 }: {
   band: Band;
+  color: Props["color"];
   description: string;
   active: boolean;
   dimmed: boolean;
@@ -107,26 +104,28 @@ function FlowBand({
     </g>
   );
 }
-function describeBand(band: Band, stages: readonly string[], unit: string) {
+function describeBand(band: Band, stages: readonly string[], unit: string, write: Props["write"]) {
   const detail = {
     fromStage: stages[band.a.stage] ?? "",
     from: band.a.label,
     toStage: stages[band.b.stage] ?? "",
     to: band.b.label,
     unit,
-    count: band.value,
+    count: write(band.value),
   };
   return {
     band,
     detail,
     key: JSON.stringify([band.a.stage, detail.from, detail.to]),
-    description: `${detail.fromStage}: ${detail.from} → ${detail.toStage}: ${detail.to}. ${unit}: ${String(detail.count)}`,
+    description: `${detail.fromStage}: ${detail.from} → ${detail.toStage}: ${detail.to}. ${unit}: ${detail.count}`,
   };
 }
 export function SankeyPlot({
   stages,
   links,
   unit,
+  write,
+  color,
   fallback,
   width,
   height,
@@ -143,7 +142,7 @@ export function SankeyPlot({
     return fallback;
   }
   const { nodes, bands, step } = layout;
-  const marks = bands.map((band) => describeBand(band, stages, unit));
+  const marks = bands.map((band) => describeBand(band, stages, unit, write));
   const selected = marks.find((mark) => mark.key === active?.key);
   return (
     <>
@@ -159,6 +158,7 @@ export function SankeyPlot({
           <FlowBand
             key={key}
             band={band}
+            color={color}
             description={description}
             active={key === active?.key}
             dimmed={selected !== undefined}
@@ -171,7 +171,7 @@ export function SankeyPlot({
           />
         ))}
         {nodes.map((n) => (
-          <NodeMark key={JSON.stringify([n.stage, n.label])} n={n} />
+          <NodeMark key={JSON.stringify([n.stage, n.label])} n={n} color={color} />
         ))}
       </svg>
       {selected && active && <BandTooltip path={active.path} {...selected.detail} />}
