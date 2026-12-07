@@ -8,7 +8,7 @@ import { Screenshot, AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { capturePage } from "../apps/render.ts";
-import { appPageUrl, checkPlaced } from "./export.ts";
+import { appCaptureTarget, checkPlaced } from "./export.ts";
 
 /** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
 export const MAX_SCREENSHOT_BYTES = 1_500_000;
@@ -46,7 +46,7 @@ export const viewScreenshot = defineCommand({
     }
     const capture = context.capture ?? capturePage;
     const bytes = await capture({
-      url: appPageUrl(app, inputs, context, NO_SCREENSHOTS),
+      ...appCaptureTarget(app, inputs, context, NO_SCREENSHOTS),
       format: "jpeg",
       component,
     });

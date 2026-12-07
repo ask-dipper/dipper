@@ -19,6 +19,7 @@ import type { Quiet } from "./schedule/cron.ts";
 import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
+import type { RenderScope } from "./apps/render-token.ts";
 import type { CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
 import type { Sandbox } from "./sandbox/sandbox.ts";
@@ -42,7 +43,7 @@ export type Surface =
        */
       readonly scope?: "read" | "write";
     }
-  | { readonly name: "web"; readonly via: "picker" | "session" | "token" }
+  | { readonly name: "web"; readonly via: "picker" | "session" | "token" | "render" }
   /** Dipper's in-app agent, running a command for the person in a conversation. */
   | { readonly name: "chat" }
   /** A script in a code run, calling a command as the person who asked (concept/sandbox.md). */
@@ -76,6 +77,11 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly repoDir: string;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;
+  /**
+   * Mints a short-lived, read-only render token for Chromium when the server uses sign-in instead
+   * of the local picker.
+   */
+  readonly renderToken?: (scope: RenderScope) => string;
   /** Where people open Dipper's pages, for links such as view.open's. Unset where it isn't known. */
   readonly pagesUrl?: string | undefined;
   /** The current instant. Tests pass a fixed one. */

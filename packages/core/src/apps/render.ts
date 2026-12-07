@@ -3,6 +3,7 @@
 // a page is captured, since loading it would slow every CLI start.
 import type { errors, Page } from "playwright";
 import { CommandError } from "../errors.ts";
+import { RENDER_COOKIE } from "./render-token.ts";
 
 /** How long the web server may take to send the page, before any dataset loads. */
 const OPEN_TIMEOUT_MS = 30_000;
@@ -24,6 +25,8 @@ export interface Capture {
   readonly format: "pdf" | "png" | "jpeg";
   /** A component's id, to capture only that component as a PNG or JPEG. */
   readonly component?: string | undefined;
+  /** Short-lived render token sent as an HttpOnly cookie on hosted servers without the picker. */
+  readonly renderToken?: string | undefined;
 }
 
 /** Opens the page in Chromium and returns the PDF, PNG, or JPEG bytes. */
@@ -44,7 +47,19 @@ export async function capturePage(capture: Capture): Promise<Buffer> {
       deviceScaleFactor: 2,
       reducedMotion: "reduce",
     });
-    await blockOutsideImages(page, new URL(capture.url).origin);
+    const origin = new URL(capture.url).origin;
+    if (capture.renderToken !== undefined) {
+      await page.context().addCookies([
+        {
+          name: RENDER_COOKIE,
+          value: capture.renderToken,
+          url: origin,
+          httpOnly: true,
+          sameSite: "Strict",
+        },
+      ]);
+    }
+    await blockOutsideImages(page, origin);
     await waitUntilReady(page, capture.url, errors.TimeoutError);
     return await captured(page, capture);
   } finally {

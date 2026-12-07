@@ -8,6 +8,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- `view.screenshot`, `export.app` (PDF/PNG), and chat answer PNG downloads now work on hosted
+  deployments with sign-in (`DIPPER_PUBLIC_URL` + `DIPPER_AUTH_SECRET`), authenticating the
+  headless browser with short-lived, read-only render tokens instead of the local person picker.
+  Upgrade step: none.
+
 ## 0.1.4
 
 - Added `dbt.get` and `dbt.edit` for surgical `old -> new` edits to existing dbt model SQL and YAML
