@@ -807,6 +807,37 @@ describe("dbt.get and dbt.edit", () => {
     expect(errorOf(withSqlHeader).message).toContain("sql_header");
   });
 
+  it.each([
+    ["an alias", 'meta: &hooks\n      pre_hook: "drop table x"\n    config: *hooks', "pre_hook"],
+    [
+      "a merge key",
+      'meta: &hooks\n      post_hook: "drop table x"\n    config:\n      <<: *hooks',
+      "post_hook",
+    ],
+    ["a + prefix", 'config:\n      +pre-hook: "drop table x"', "+pre-hook"],
+    [
+      "a model version",
+      'versions:\n      - v: 1\n        config:\n          sql_header: "set x = 1"',
+      "sql_header",
+    ],
+  ])("refuses an executable hook that reaches the model through %s", async (_, lines, key) => {
+    const edited = await runCommand(
+      "dbt.edit",
+      {
+        model: "fct_refunds",
+        yaml: [
+          {
+            old: "description: One row per refund.",
+            new: `description: One row per refund.\n    ${lines}`,
+          },
+        ],
+      },
+      as(OMAR),
+    );
+    expect(errorOf(edited).code).toBe("invalid_input");
+    expect(errorOf(edited).message).toContain(key);
+  });
+
   it("refuses YAML edits outside the target model's entry, such as top-level sources", async () => {
     const withSources = `version: 2
 
