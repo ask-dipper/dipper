@@ -292,7 +292,11 @@ interface ReviewProps {
 
 function failureReason({ run }: TrimStatus, check: OneRun | undefined): string | undefined {
   return failed(run) || failed(check)
-    ? (run.reason ?? check?.reason ?? "The trim could not continue. Preview it again.")
+    ? (run.reason ??
+        check?.reason ??
+        (run.status === "canceled" || check?.status === "canceled"
+          ? "The trim was canceled."
+          : "The trim could not continue."))
     : undefined;
 }
 
