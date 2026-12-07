@@ -470,7 +470,7 @@ export default defineConfig({
     {
       // The server's logger, which writes each line to the container's output
       // (concept/measurement.md), and tests, which watch the streams without writing to them.
-      files: ["packages/ui/src/server/telemetry/log.ts", "**/*.test.{ts,tsx}"],
+      files: ["packages/server/src/telemetry/log.ts", "**/*.test.{ts,tsx}"],
       rules: { "no-restricted-properties": ["error", NO_ENV] },
     },
     {
@@ -508,7 +508,7 @@ export default defineConfig({
         "packages/core/src/github/issues.ts",
         "packages/core/src/typesafe/client.ts",
         "packages/ui/src/client/api.ts",
-        "packages/ui/src/server/email.ts",
+        "packages/server/src/email.ts",
         "vitest.setup.test.ts",
       ],
       rules: { "no-restricted-globals": "off" },

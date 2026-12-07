@@ -32,6 +32,7 @@ import {
   RecentApp,
   SkillSummary,
   SplitDimensionsResult,
+  StackInfo,
   Term,
   ThemeResult,
   UsageStatus,
@@ -125,7 +126,7 @@ const isJson = (response: Response): boolean =>
 
 /**
  * Calls one of Dipper's own routes besides the commands, such as the chat's
- * (packages/ui/src/server/chat.ts), and returns the result in its envelope. A failure throws an
+ * (packages/server/src/chat.ts), and returns the result in its envelope. A failure throws an
  * ApiError with the server's message and code, whatever the status.
  */
 export async function callRoute(
@@ -172,7 +173,7 @@ export function watchRoute(path: string, watcher: RouteWatcher): () => void {
 }
 
 /**
- * The server answers 401 once the person's sign-in has ended (packages/ui/src/server/person.ts).
+ * The server answers 401 once the person's sign-in has ended (packages/server/src/person.ts).
  * Tells the page, which asks them to sign in again, and returns the failure to throw.
  */
 async function signedOut(response: Response): Promise<ApiError> {
@@ -315,7 +316,7 @@ interface AppExport {
   readonly component?: string;
 }
 
-/** Better Auth's routes (packages/ui/src/server/sign-in.ts). */
+/** Better Auth's routes (packages/server/src/sign-in.ts). */
 async function auth(path: string, body: object): Promise<unknown> {
   return getJson(`/api/auth/${path}`, {
     method: "POST",
@@ -465,6 +466,8 @@ export const api = {
   theme: async (): Promise<ThemeResult> => run("theme.get", {}, ThemeResult),
   /** This month's AI model spend against the client's caps, by person for an admin. */
   usageStatus: async (): Promise<UsageStatus> => run("usage.status", {}, UsageStatus),
+  /** The Dipper and Pipelines versions running this workspace. */
+  getStack: async (): Promise<StackInfo> => run("stack.get", {}, StackInfo),
   calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
   runDataset,
   listSplitDimensions: async (

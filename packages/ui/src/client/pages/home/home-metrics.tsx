@@ -268,11 +268,11 @@ function MetricTile({ metric, api, progress, again, onLoad }: MetricTileProps): 
     onLoad(name, load);
   }, [onLoad, name, load]);
   const heading = (
-    <h3 className="flex items-center gap-2 text-[13.5px] font-medium text-fg-2">
-      <MetricIcon name={icon} className="size-4 shrink-0" />
+    <h3 className="flex items-start gap-2 text-[13.5px] leading-snug font-medium text-fg-2">
+      <MetricIcon name={icon} className="mt-0.5 size-4 shrink-0" />
       <Link
         href={pathOf({ page: "metrics", metric: name })}
-        className="-my-1 truncate py-1 hover:underline"
+        className="line-clamp-2 min-w-0 break-words hover:underline"
       >
         {title}
       </Link>

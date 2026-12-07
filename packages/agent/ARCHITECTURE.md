@@ -17,7 +17,7 @@ kinds of thing: prompt sections, tools, and hooks.
 
 ```mermaid
 flowchart TB
-  server(["The web server<br/>packages/ui/src/server/chat.ts"]) --> index["index.ts<br/>startAgent: the calls a chat server makes<br/>send, watch, answer, abort, list"]
+  server(["The web server<br/>packages/server/src/chat.ts"]) --> index["index.ts<br/>startAgent: the calls a chat server makes<br/>send, watch, answer, abort, list"]
   index --> agentts["agent.ts<br/>one Pi Durable harness over one storage"]
   agentts --> pi[("Pi Durable<br/>conversations in SQLite,<br/>model calls, tool runs")]
   agentts --> ext["extension.ts<br/>everything Dipper adds to Pi"]

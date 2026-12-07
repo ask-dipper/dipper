@@ -18,6 +18,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -61,7 +62,7 @@ function OpenItems({
   onCopyId,
 }: Pick<RecentProps, "onRemove" | "onCopyId"> & { id: string }) {
   return (
-    <>
+    <div className="shrink-0">
       <DropdownMenuSeparator />
       {onCopyId === undefined ? null : (
         <DropdownMenuItem
@@ -81,7 +82,7 @@ function OpenItems({
       >
         <Trash2Icon /> Remove from history…
       </DropdownMenuItem>
-    </>
+    </div>
   );
 }
 
@@ -121,6 +122,36 @@ function RecentItem({
   );
 }
 
+function RecentList({
+  conversations,
+  current,
+  routines,
+  select,
+}: Pick<RecentProps, "conversations" | "current" | "routines" | "select">): ReactNode {
+  return (
+    <DropdownMenuGroup
+      aria-label="Your conversations"
+      className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+    >
+      {conversations.length === 0 ? (
+        <DropdownMenuItem disabled className={MENU_ITEM}>
+          None yet
+        </DropdownMenuItem>
+      ) : (
+        conversations.map((conversation) => (
+          <RecentItem
+            key={conversation.id}
+            conversation={conversation}
+            current={current}
+            routine={routines?.get(conversation.id)}
+            select={select}
+          />
+        ))
+      )}
+    </DropdownMenuGroup>
+  );
+}
+
 const Recent = memo(function RecentMenu({
   conversations,
   current,
@@ -153,23 +184,24 @@ const Recent = memo(function RecentMenu({
           <ChevronDownIcon aria-hidden className="@max-[21rem]/chat-header:hidden" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6} className={MENU}>
-        <DropdownMenuLabel className="text-[12px] text-fg-3">Your conversations</DropdownMenuLabel>
-        {conversations.length === 0 ? (
-          <DropdownMenuItem disabled className={MENU_ITEM}>
-            None yet
-          </DropdownMenuItem>
-        ) : (
-          conversations.map((conversation) => (
-            <RecentItem
-              key={conversation.id}
-              conversation={conversation}
-              current={current}
-              routine={routines?.get(conversation.id)}
-              select={select}
-            />
-          ))
+      <DropdownMenuContent
+        align="end"
+        sideOffset={6}
+        collisionPadding={8}
+        className={cn(
+          MENU,
+          "flex max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] flex-col overflow-hidden",
         )}
+      >
+        <DropdownMenuLabel className="shrink-0 text-[12px] text-fg-3">
+          Your conversations
+        </DropdownMenuLabel>
+        <RecentList
+          conversations={conversations}
+          current={current}
+          routines={routines}
+          select={select}
+        />
         {current === undefined ? null : (
           <OpenItems id={current} onRemove={onRemove} onCopyId={onCopyId} />
         )}

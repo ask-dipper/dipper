@@ -1,0 +1,45 @@
+// Schemas for toolkit.get and stack.get, kept Node-free so browser code can import them.
+import Type, { type Static } from "typebox";
+
+export const ToolkitRelease = Type.Object({
+  version: Type.String(),
+  breaking: Type.Boolean({
+    description: "Whether a note starts with Breaking:, a change to act on before upgrading.",
+  }),
+  notes: Type.String({
+    description: "The release's notes as Pipelines wrote them, each with its upgrade step.",
+  }),
+});
+export type ToolkitRelease = Static<typeof ToolkitRelease>;
+
+export const PipelinesVersion = Type.Object({
+  pinned: Type.String({
+    description: "The version the client repo's toolkit.env pins, or nightly.",
+  }),
+  latest: Type.Optional(
+    Type.String({
+      description:
+        "The newest released version. Left out, with newer, where this stack has no release notes.",
+    }),
+  ),
+  newer: Type.Optional(
+    Type.Array(ToolkitRelease, {
+      description: "Each release after the pinned one. Empty when on the newest, or on nightly.",
+    }),
+  ),
+  unreleased: Type.Optional(
+    Type.String({
+      description:
+        "For a nightly pin, the changes it has beyond the latest release, each with its upgrade step.",
+    }),
+  ),
+});
+export type PipelinesVersion = Static<typeof PipelinesVersion>;
+
+export const StackInfo = Type.Object({
+  dipper: Type.String({
+    description: "The Dipper release running this workspace.",
+  }),
+  pipelines: Type.Optional(PipelinesVersion),
+});
+export type StackInfo = Static<typeof StackInfo>;

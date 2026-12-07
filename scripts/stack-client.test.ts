@@ -169,7 +169,7 @@ describe("stack/client.sh on the client's own machine", () => {
     expect(await ranLog()).toEqual([
       "tailscale funnel status --json",
       "pnpm --filter @dipper/ui build",
-      "node packages/ui/src/server/main.ts",
+      "node packages/server/src/main.ts",
       "tailscale funnel --https=443 http://127.0.0.1:5174",
     ]);
   });

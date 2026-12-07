@@ -141,7 +141,7 @@ describe("stack/web.sh", () => {
     await writeFile(join(dist, "view.html"), "MCP");
     execFileSync(join(checkout, "stack/web.sh"), ["--built"], { env: webEnv() });
     expect(await ranLog()).toEqual([
-      expect.stringMatching(/^node args=packages\/ui\/src\/server\/main\.ts\|/u),
+      expect.stringMatching(/^node args=packages\/server\/src\/main\.ts\|/u),
     ]);
   });
 
@@ -149,7 +149,7 @@ describe("stack/web.sh", () => {
     runWeb([]);
     expect(await ranLog()).toEqual([
       "pnpm --filter @dipper/ui build:mcp",
-      `node args=packages/ui/src/server/main.ts --dev|client=|repo=${home}/.dipper/acme/repo|data=${home}/.dipper/acme|cube=4000|web=http://127.0.0.1:5173|pi=`,
+      `node args=packages/server/src/main.ts --dev|client=|repo=${home}/.dipper/acme/repo|data=${home}/.dipper/acme|cube=4000|web=http://127.0.0.1:5173|pi=`,
     ]);
   });
 
@@ -157,7 +157,7 @@ describe("stack/web.sh", () => {
     runWeb(["sample-shop"]);
     expect(await ranLog()).toEqual([
       "pnpm --filter @dipper/ui build:mcp",
-      `node args=packages/ui/src/server/main.ts --dev|client=${sampleShop}|repo=${sampleShop}|data=${home}/.dipper/clients/sample-shop|cube=4004|web=http://127.0.0.1:5173|pi=`,
+      `node args=packages/server/src/main.ts --dev|client=${sampleShop}|repo=${sampleShop}|data=${home}/.dipper/clients/sample-shop|cube=4004|web=http://127.0.0.1:5173|pi=`,
     ]);
   });
 
@@ -165,7 +165,7 @@ describe("stack/web.sh", () => {
     runWeb(["--chat", "sample-shop"]);
     runWeb(["sample-shop", "--chat"]);
     const expectedServerLine =
-      `node args=packages/ui/src/server/main.ts --dev --model openai-codex/gpt-6.2-sol` +
+      `node args=packages/server/src/main.ts --dev --model openai-codex/gpt-6.2-sol` +
       `|client=${sampleShop}|repo=${sampleShop}|data=${home}/.dipper/clients/sample-shop|cube=4004|web=http://127.0.0.1:5173|pi=${home}/.pi/agent/auth.json`;
     expect(await ranLog()).toEqual([
       "pnpm --filter @dipper/ui build:mcp",
@@ -179,7 +179,7 @@ describe("stack/web.sh", () => {
     runWeb(["--chat"]);
     expect(await ranLog()).toEqual([
       "pnpm --filter @dipper/ui build:mcp",
-      `node args=packages/ui/src/server/main.ts --dev --model openai-codex/gpt-6.2-sol|client=|repo=${home}/.dipper/acme/repo|data=${home}/.dipper/acme|cube=4000|web=http://127.0.0.1:5173|pi=${home}/.pi/agent/auth.json`,
+      `node args=packages/server/src/main.ts --dev --model openai-codex/gpt-6.2-sol|client=|repo=${home}/.dipper/acme/repo|data=${home}/.dipper/acme|cube=4000|web=http://127.0.0.1:5173|pi=${home}/.pi/agent/auth.json`,
     ]);
   });
 
@@ -202,9 +202,9 @@ describe("stack/web.sh", () => {
     runWeb(["--chat", "sample-shop", "--model=openai-codex/other", "--thinking=low"]);
     expect(await ranLog()).toEqual([
       "pnpm --filter @dipper/ui build:mcp",
-      `node args=packages/ui/src/server/main.ts --dev --model anthropic/claude-sonnet-4 --thinking high --fixed-port|client=${sampleShop}|repo=${sampleShop}|data=${home}/.dipper/clients/sample-shop|cube=4004|web=http://127.0.0.1:5180|pi=/custom/auth.json`,
+      `node args=packages/server/src/main.ts --dev --model anthropic/claude-sonnet-4 --thinking high --fixed-port|client=${sampleShop}|repo=${sampleShop}|data=${home}/.dipper/clients/sample-shop|cube=4004|web=http://127.0.0.1:5180|pi=/custom/auth.json`,
       "pnpm --filter @dipper/ui build:mcp",
-      `node args=packages/ui/src/server/main.ts --dev --model=openai-codex/other --thinking=low|client=${sampleShop}|repo=${sampleShop}|data=${home}/.dipper/clients/sample-shop|cube=4004|web=http://127.0.0.1:5173|pi=${home}/.pi/agent/auth.json`,
+      `node args=packages/server/src/main.ts --dev --model=openai-codex/other --thinking=low|client=${sampleShop}|repo=${sampleShop}|data=${home}/.dipper/clients/sample-shop|cube=4004|web=http://127.0.0.1:5173|pi=${home}/.pi/agent/auth.json`,
     ]);
   });
 
@@ -212,7 +212,7 @@ describe("stack/web.sh", () => {
     runWeb(["--", "--chat", "sample-shop"]);
     runWeb(["--chat", "--", "sample-shop"]);
     const expectedServerLine =
-      `node args=packages/ui/src/server/main.ts --dev --model openai-codex/gpt-6.2-sol` +
+      `node args=packages/server/src/main.ts --dev --model openai-codex/gpt-6.2-sol` +
       `|client=${sampleShop}|repo=${sampleShop}|data=${home}/.dipper/clients/sample-shop|cube=4004|web=http://127.0.0.1:5173|pi=${home}/.pi/agent/auth.json`;
     expect(await ranLog()).toEqual([
       "pnpm --filter @dipper/ui build:mcp",
@@ -226,7 +226,7 @@ describe("stack/web.sh", () => {
     runWeb([beta]);
     runWeb(["./Beta Dipper"], {}, home);
     const expectedServerLine =
-      `node args=packages/ui/src/server/main.ts --dev` +
+      `node args=packages/server/src/main.ts --dev` +
       `|client=${beta}|repo=${beta}|data=${home}/.dipper/clients/Beta Dipper|cube=4005|web=http://127.0.0.1:5173|pi=`;
     expect(await ranLog()).toEqual([
       "pnpm --filter @dipper/ui build:mcp",
@@ -240,7 +240,7 @@ describe("stack/web.sh", () => {
     runWeb(["--chat", "--fixed-port"], { DIPPER_CLIENT_DIR: beta });
     expect(await ranLog()).toEqual([
       "pnpm --filter @dipper/ui build:mcp",
-      `node args=packages/ui/src/server/main.ts --dev --fixed-port --model openai-codex/gpt-6.2-sol|client=${beta}|repo=${beta}|data=${home}/.dipper/clients/Beta Dipper|cube=4005|web=http://127.0.0.1:5173|pi=${home}/.pi/agent/auth.json`,
+      `node args=packages/server/src/main.ts --dev --fixed-port --model openai-codex/gpt-6.2-sol|client=${beta}|repo=${beta}|data=${home}/.dipper/clients/Beta Dipper|cube=4005|web=http://127.0.0.1:5173|pi=${home}/.pi/agent/auth.json`,
     ]);
   });
 
@@ -281,6 +281,33 @@ describe("stack/web.sh", () => {
     expect((await ranLog()).filter((line) => line.includes(`client=${sampleShop}|`))).toHaveLength(
       2,
     );
+  });
+
+  it("refuses a second web server while one from a release before packages/server runs", async () => {
+    // Its command line names the server's old folder, which is how the lock knows it.
+    const old = spawn(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)", "packages/ui/src/server/main.ts"],
+      { stdio: "ignore" },
+    );
+    try {
+      const pid = String(old.pid);
+      // The launcher's own settings, so the time is written in its time zone.
+      const started = execFileSync("ps", ["-p", pid, "-o", "lstart="], {
+        encoding: "utf8",
+        env: webEnv(),
+      }).replace(/\n$/u, "");
+      await mkdir(join(home, ".dipper/clients/sample-shop"), { recursive: true });
+      await writeFile(
+        join(home, ".dipper/clients/sample-shop/web.lock"),
+        `pid=${pid}\nstarted=${started}\nurl=\n`,
+      );
+      expect(failure(["sample-shop"])).toContain(
+        `sample-shop's web server already runs, as process ${pid}`,
+      );
+    } finally {
+      await stop(old);
+    }
   });
 
   it("takes a lock whose process number another web server reused, as after a reboot", async () => {

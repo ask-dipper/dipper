@@ -128,6 +128,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "freshness.list": ["Checked how fresh the data is", "Checking how fresh the data is"],
   "warehouse.get": ["Checked which warehouse this is", "Checking which warehouse this is"],
   "warehouse.query": ["Queried the warehouse", "Querying the warehouse"],
+  "stack.get": ["Checked the stack versions", "Checking the stack versions"],
   "toolkit.get": ["Checked the toolkit version", "Checking the toolkit version"],
   "load.list": ["Listed the loads", "Listing the loads"],
   "load.start": ["Started a load", "Starting a load"],

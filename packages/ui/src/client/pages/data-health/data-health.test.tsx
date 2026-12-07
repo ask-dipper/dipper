@@ -570,3 +570,13 @@ test("renders coupled audit schedules read-only when synced, shows visible descr
     expect(loads().queryByRole("button", { name: "Sync Shopify orders Weekly audit" })).toBeNull();
   });
 });
+
+test("allows long schedule cadence and label pairs to wrap inside the How often cell", async () => {
+  draw({}, true);
+  await loads().findByRole("table");
+  const label = loads().getByText("Keep up to date");
+  const header = label.parentElement;
+  const cell = label.closest("td");
+  expect(cell?.className).toContain("whitespace-normal");
+  expect(header?.className).toContain("flex-wrap");
+});

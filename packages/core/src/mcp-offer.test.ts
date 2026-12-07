@@ -6,7 +6,7 @@ import { commands } from "./registry.ts";
 import { offers } from "./surface.ts";
 
 const DECIDE =
-  "A command's MCP offer changed. Decide whether Claude, ChatGPT, and other MCP hosts should run it. If not, give it `mcp: false`. If so, add its name to this list and, for a write, describe it on the consent page (packages/ui/src/server/consent-coverage.test.ts).";
+  "A command's MCP offer changed. Decide whether Claude, ChatGPT, and other MCP hosts should run it. If not, give it `mcp: false`. If so, add its name to this list and, for a write, describe it on the consent page (packages/ui/src/consent-coverage.test.ts).";
 
 const READS = [
   "discover",

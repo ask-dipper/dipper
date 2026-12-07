@@ -3,8 +3,8 @@
 
 /** Each column's heading and share of the table, in order. */
 const COLUMNS = [
-  { name: "Source", width: "28%" },
-  { name: "How often", width: "18%" },
+  { name: "Source", width: "24%" },
+  { name: "How often", width: "22%" },
   { name: "Last run", width: "13%" },
   { name: "Next run", width: "14%" },
   { name: "Took", width: "8.5%", right: true },

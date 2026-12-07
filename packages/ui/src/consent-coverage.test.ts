@@ -1,0 +1,21 @@
+// The consent page (client/pages/auth/consent.tsx) tells a person what an app that asks to write
+// can change. This fails when the external MCP gains a write command the page doesn't describe.
+import { commandsOn } from "@dipper/core";
+import { expect, test } from "vitest";
+
+/** The kinds of thing the page says a writing app can change or start: apps, hubs, events, terms, the brand context, loads, and alerts. */
+const DESCRIBED = new Set(["app", "hub", "event", "term", "context", "load", "alert"]);
+
+test("the consent page describes every kind of write command the external MCP offers", () => {
+  const writes = commandsOn({ name: "mcp" }).filter(({ effects }) => effects === "write");
+  const missing = writes.map(({ name }) => name).filter((name) => !DESCRIBED.has(groupOf(name)));
+  expect(
+    missing,
+    "The consent page doesn't say an app can do these. Say so in packages/ui/src/client/pages/auth/consent.tsx, then add the group to DESCRIBED.",
+  ).toEqual([]);
+});
+
+/** The part of a command's name before its first dot, such as app in app.publish. */
+function groupOf(name: string): string {
+  return name.split(".", 1)[0] ?? name;
+}

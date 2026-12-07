@@ -16,7 +16,7 @@ Every action in Dipper is a **command**, such as `query.run` or `load.start`. Th
 them, in `packages/core`, and every way in runs the same list:
 
 ```text
- web app (packages/ui)   dipper CLI (packages/cli)   chat agent (packages/agent)   Claude/ChatGPT (packages/mcp-server)
+ web app (packages/ui, packages/server)   dipper CLI (packages/cli)   chat agent (packages/agent)   Claude/ChatGPT (packages/mcp-server)
             \                     |                            |                              /
              +-------------------- commands: packages/core/src/registry.ts ------------------+
                                    role check, input check, then the command's code
@@ -37,7 +37,8 @@ them, in `packages/core`, and every way in runs the same list:
 | Folder                | What it is                                                                            | Guide                                                    |
 | --------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | `packages/core`       | Every command and the shared TypeScript: access, drafts, Cube, dbt, Dagster, git      | [AGENTS.md](packages/core/AGENTS.md)                     |
-| `packages/ui`         | The web app: a React and Vite client and the small Node server behind it              | [AGENTS.md](packages/ui/AGENTS.md)                       |
+| `packages/ui`         | The web app's client: React and Vite                                                  | [AGENTS.md](packages/ui/AGENTS.md)                       |
+| `packages/server`     | The web server: serves the client, runs commands, hosts chat and external MCP         | [AGENTS.md](packages/server/AGENTS.md)                   |
 | `packages/contracts`  | Browser-safe app files, edits, dataset dependencies, and query and calendar schemas | [AGENTS.md](packages/contracts/AGENTS.md)                |
 | `packages/charts`     | Browser-only chart primitives: line, bar, scatter, axes, and tooltips                 | [AGENTS.md](packages/charts/AGENTS.md)                   |
 | `packages/agent`      | The in-app chat agent on Pi Durable: its prompt, tools, and phrases                    | [AGENTS.md](packages/agent/AGENTS.md)                    |

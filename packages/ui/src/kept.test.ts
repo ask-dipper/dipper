@@ -22,12 +22,11 @@ const code = (text: string): string =>
 
 const read = (file: string): string => readFileSync(`${PACKAGE}/${file}`, "utf8");
 
-/** The web app's own source, as paths from the package's folder: no tests, stories, or server. */
+/** The web app's own source, as paths from the package's folder: no tests or stories. */
 function clientFiles(): string[] {
   return readdirSync(`${PACKAGE}/src`, { recursive: true, encoding: "utf8" })
     .map((file) => `src/${file.replaceAll("\\", "/")}`)
     .filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|stories)\.tsx?$/.test(file))
-    .filter((file) => !file.startsWith("src/server/"))
     .toSorted();
 }
 

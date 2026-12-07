@@ -1,13 +1,16 @@
 # How packages/ui fits together
 
 The repo's [ARCHITECTURE.md](../../ARCHITECTURE.md) draws the web app as two boxes, the web client
-and the web server. This page opens both. [AGENTS.md](AGENTS.md) says where things are and how to
-build a screen; this page shows how the parts lean on each other.
+and the web server. This page opens the client, and
+[packages/server/ARCHITECTURE.md](../server/ARCHITECTURE.md) opens the server.
+[AGENTS.md](AGENTS.md) says where things are and how to build a screen; this page shows how the
+parts lean on each other.
 
-`packages/ui` is two programs in one package. The client is about 59,000 lines of React, not
-counting tests, stories, or the copied shadcn code in `src/vendor/`. The server is about 2,900
-lines of Node. Chart primitives live in the browser-only `@dipper/charts` package. Import
-counts below are from the 2026-12-05 audit, which excluded tests and stories.
+`packages/ui` is the client: about 59,000 lines of React, not counting tests, stories, or the
+copied shadcn code in `src/vendor/`. The server that serves it is its own package,
+`packages/server`, about 2,900 lines of Node. Chart primitives live in the browser-only
+`@dipper/charts` package. Import counts below are from the 2026-12-05 audit, which excluded tests
+and stories.
 
 ## Two programs, one door each way
 
@@ -32,7 +35,7 @@ flowchart LR
     view["view/<br/>the view Claude and<br/>ChatGPT draw results in"] --> hostapi["host-api.ts"]
   end
 
-  subgraph server["The web server: src/server"]
+  subgraph server["The web server: packages/server"]
     direction TB
     cmds["commands.ts<br/>POST /api/commands/:name"]
     chat["chat.ts<br/>/api/chat/...<br/>events as a stream"]
@@ -143,38 +146,6 @@ The chart package owns how marks, scales, axes, and tooltips render and interact
 Two pages, Data and Data health, are 12,000 lines between them, each the size of a small package.
 The chat panel is nearly as large as the whole `packages/agent` that runs behind it.
 
-## The server process
-
-`main.ts` starts one process that does everything a stack needs: it opens the stores, starts the
-agent, mounts the routes, and runs the timers. A stack has one web server and nothing else that
-wakes.
-
-```mermaid
-flowchart LR
-  main(["main.ts"]) --> stores[("Postgres stores<br/>or memory")]
-  main --> agent["The chat agent<br/>chat-agent.ts"]
-  main --> srv["server.ts<br/>Express, 127.0.0.1 only"]
-  main --> timers["Timers<br/>schedule.ts"]
-
-  srv --> boundary["request-boundary.ts<br/>request IDs, limits"]
-  boundary --> person["person.ts<br/>who is asking:<br/>a sign-in, a token, or ?as="]
-  person --> routes["commands.ts, chat.ts,<br/>/mcp, view.ts"]
-  srv --> signin["sign-in.ts, oauth.ts<br/>Better Auth, invites, email"]
-  srv --> client["client.ts<br/>the built client"]
-
-  timers --> alerts["alerts.ts"]
-  timers --> routines["routines.ts"]
-  timers --> mirror["home-mirror.ts"]
-  timers --> usage["usage.ts<br/>nightly rollup"]
-
-  classDef top fill:#1f2a44,stroke:#1f2a44,color:#ffffff
-  classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
-  classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
-  class main top
-  class srv,boundary,person,routes,signin,client way
-  class agent,timers,alerts,routines,mirror,usage,stores work
-```
-
 ## A tile on a page
 
 How a chart gets its numbers. Every reply from the server is parsed with a schema before any
@@ -262,16 +233,17 @@ What this says:
 
 ## Where to start reading the web app
 
-1. `server/main.ts`, then `server/server.ts`: what runs and in what order.
-2. `server/commands.ts` and `client/api.ts`: both ends of the one command route.
+1. `packages/server/src/main.ts`, then `server.ts` beside it: what runs and in what order.
+2. `packages/server/src/commands.ts` and `client/api.ts`: both ends of the one command route.
 3. `client/routes.tsx`: every page by its address.
 4. One small page end to end, such as `client/pages/alerts/`, then a large one, `pages/home/`.
 5. `client/data/use-datasets.ts` and one tile kind in `client/components/kinds/`: how a chart gets
    its rows.
-6. `server/chat.ts`, then `client/chat/chat-api.ts`, `conversation-watch.ts`, and `chat-session.ts`:
+6. `packages/server/src/chat.ts`, then `client/chat/chat-api.ts`, `conversation-watch.ts`, and
+   `chat-session.ts`:
    the chat stream, history refreshes, and the conversation state they update.
 
 ## Keeping this current
 
 Change this page in the same pull request as a change that moves a box: a new folder in
-`src/client/` or a new server route, a folder moving between layers, or a loop tied or untied.
+`src/client/`, a folder moving between layers, or a loop tied or untied.

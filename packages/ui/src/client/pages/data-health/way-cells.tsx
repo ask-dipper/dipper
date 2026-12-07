@@ -133,7 +133,7 @@ function LastRunCell({
 
 function ScheduleLabel({ show, way }: { readonly show: boolean; readonly way: Way }): ReactNode {
   return show && way.schedule !== undefined ? (
-    <span className="text-[12px] text-fg-3">{way.title}</span>
+    <span className="text-[12px] leading-5 text-fg-3">{way.title}</span>
   ) : null;
 }
 
@@ -161,16 +161,14 @@ function ScheduleCell({
 }): ReactNode {
   const { schedule } = way;
   return (
-    <td className={cellClass}>
-      <div className="flex flex-col gap-0.5" title={schedule?.description}>
-        <div className="flex items-center gap-2">
+    <td className={cn(cellClass, "whitespace-normal")}>
+      <div className="flex min-w-0 flex-col gap-0.5" title={schedule?.description}>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <Often load={load} way={way} edits={edits} />
           <ScheduleLabel show={showSchedule} way={way} />
         </div>
         {visibleScheduleDescription(showSchedule, schedule) ? (
-          <p className="whitespace-normal text-[12px] leading-snug text-fg-3">
-            {schedule?.description}
-          </p>
+          <p className="text-[12px] leading-snug text-fg-3">{schedule?.description}</p>
         ) : null}
       </div>
     </td>
