@@ -1,9 +1,11 @@
 import {
+  appEditHelp,
   COMMAND_GROUPS,
   commandGroup,
   commandSummary,
   commandsOn,
   describeCommand,
+  type AppEditHelpQuery,
   type CliTaskId,
   type Command,
 } from "@dipper/core";
@@ -22,7 +24,11 @@ const REVIEW =
   "feedback-review: Print chat ratings and questions left unanswered from the stack's database. Covers 30 days unless --days is given.";
 
 const TASKS = [
-  ["query", "Query and analyze data", "Find a revenue measure with discover, then run query.run."],
+  [
+    "query",
+    "Query and analyze data",
+    'Find a revenue measure with discover \'{"text":"revenue"}\', then run query.run.',
+  ],
   [
     "apps",
     "Build and publish apps",
@@ -75,15 +81,28 @@ function effect({ effects }: Command): string {
 const WAIT =
   "It starts a run: with --wait, the CLI waits until the run ends, prints how it ended, and exits with an error unless it succeeded.";
 
-const waits = ({ starts }: Command): string => (starts === "run" ? " [--wait]" : "");
+const EXPORT_OUT =
+  "With --out <path>, writes the decoded PNG or PDF directly to that path and prints its path, type, size, and dimensions without base64.";
 
-function details(command: Command): string {
-  const { name, description, input } = describeCommand(command);
+const EXPORT_OUT_EXAMPLE =
+  'dipper --as <email> export.app \'{"app":"weekly-sales","format":"png"}\' --out weekly-sales.png';
+
+const waits = ({ starts }: Command): string => (starts === "run" ? " [--wait]" : "");
+const outFlag = ({ name }: Command): string => (name === "export.app" ? " [--out <path>]" : "");
+
+function detailsHeader(command: Command): string {
+  const { name, description } = describeCommand(command);
   const invocation = `dipper --as <email> ${name}`;
   const json =
     command.example === undefined
       ? undefined
       : JSON.stringify(command.example).replaceAll("'", "'\\''");
+  const exampleLine =
+    name === "export.app"
+      ? `Example: ${EXPORT_OUT_EXAMPLE}`
+      : json === undefined
+        ? undefined
+        : `Example: ${invocation} '${json}'`;
   return [
     heading(command),
     ...(command.summary === undefined ? [] : [command.summary, ""]),
@@ -92,13 +111,16 @@ function details(command: Command): string {
     `Effect: ${effect(command)}`,
     `Access: ${permissions(command)}`,
     "",
-    `Usage: ${invocation} [<JSON> | --input-file <path|->] [--json]${waits(command)}`,
+    `Usage: ${invocation} [<JSON> | --input-file <path|->] [--json]${waits(command)}${outFlag(command)}`,
     ...(command.starts === "run" ? [WAIT] : []),
-    ...(json === undefined ? [] : [`Example: ${invocation} '${json}'`]),
-    "",
-    "Input schema:",
-    JSON.stringify(input, null, 2),
+    ...(name === "export.app" ? [EXPORT_OUT] : []),
+    ...(exampleLine === undefined ? [] : [exampleLine]),
   ].join("\n");
+}
+
+function details(command: Command): string {
+  const { input } = describeCommand(command);
+  return [detailsHeader(command), "", "Input schema:", JSON.stringify(input, null, 2)].join("\n");
 }
 
 /** A prefix, one missing/extra/wrong character, or an adjacent swap. */
@@ -129,11 +151,30 @@ function scopedIndex(catalog: readonly Command[]): string {
   return `Tasks for this person (use dipper help --as <email> <namespace>):\n${tasks.join("\n")}`;
 }
 
+function hasEditSelector(query: AppEditHelpQuery | undefined): boolean {
+  if (query === undefined) {
+    return false;
+  }
+  return (
+    query.op !== undefined ||
+    query.component !== undefined ||
+    query.dataset !== undefined ||
+    query.input !== undefined ||
+    query.schema === true
+  );
+}
+
 export function help(
   target?: string,
   all = false,
   scoped?: readonly Command[],
+  editHelp?: AppEditHelpQuery,
 ): { text: string } | { error: string } {
+  if (hasEditSelector(editHelp) && target !== "app.edit") {
+    return {
+      error: "--op, --component, --dataset, --input, and --schema are only for app.edit help.",
+    };
+  }
   if (target === undefined && !all) {
     return { text: scoped === undefined ? index() : scopedIndex(scoped) };
   }
@@ -143,7 +184,7 @@ export function help(
       ? { text: local }
       : { error: "validate and feedback-review do not take --as." };
   }
-  return workspaceHelp(target, all, scoped ?? commandsOn({ name: "cli" }));
+  return workspaceHelp(target, all, scoped ?? commandsOn({ name: "cli" }), editHelp);
 }
 
 function localHelp(target: string | undefined): string | undefined {
@@ -162,9 +203,13 @@ function workspaceHelp(
   target: string | undefined,
   all: boolean,
   catalog: readonly Command[],
+  editHelp?: AppEditHelpQuery,
 ): { text: string } | { error: string } {
   const command = catalog.find(({ name }) => name === target);
   if (command !== undefined) {
+    if (command.name === "app.edit") {
+      return appEditHelp(detailsHeader(command), describeCommand(command).input, editHelp);
+    }
     return { text: details(command) };
   }
   const matching = catalog.filter(({ name }) => all || commandGroup(name) === target);

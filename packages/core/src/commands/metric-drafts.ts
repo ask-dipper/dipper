@@ -9,11 +9,11 @@ import { Value } from "typebox/value";
 import { ReadVersion } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { MetricDraft, MetricDraftBody } from "../metrics/draft.ts";
-import { planMetric } from "../metrics/plan.ts";
 import { previewMetric } from "../metrics/preview.ts";
 import { MetricPreviewResult, MOST_COMPARED } from "../metrics/preview-result.ts";
 import { METRIC_DRAFTS } from "../metrics/stored.ts";
 import type { DraftStep } from "../drafts/kind.ts";
+import { planMetricWithDrafts, planOptionsWithDrafts } from "./model-batch.ts";
 import { draftCommands, MetricName } from "./model-drafts.ts";
 
 const CompareMetrics = Type.Array(MetricName, {
@@ -29,7 +29,10 @@ const metricPreview: DraftStep = {
     const raw = extra?.["compare"];
     const compare = Value.Check(CompareMetrics, raw) ? raw : undefined;
     const { definition, version } = await readDraft(METRIC_DRAFTS, context, name);
-    return { ...(await previewMetric(context, definition, compare)), version };
+    return {
+      ...(await previewMetric(context, definition, compare, planOptionsWithDrafts(context))),
+      version,
+    };
   },
 };
 
@@ -42,7 +45,7 @@ export const { draft: metricDraft, kept: metricKept } = draftCommands({
   // Cube runs the metric itself, for one row.
   publishing: {
     drafts: METRIC_DRAFTS,
-    plan: planMetric,
+    plan: planMetricWithDrafts,
     check: ({ name }) => ({ measures: [name], limit: 1 }),
   },
   Drafted: Type.Object(

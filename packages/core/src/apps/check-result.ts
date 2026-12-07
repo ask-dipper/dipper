@@ -30,6 +30,20 @@ const Drawn = Type.Object(
           "A table's totals row as the page writes it, a cell for each column in shows, empty where the row has none.",
       }),
     ),
+    treeDepth: Type.Optional(
+      Type.Object(
+        {
+          depth: Type.Integer({
+            description: "Current depth of this driver tree (1 = root only).",
+          }),
+          maxDepth: Type.Integer({ description: "Maximum allowed depth for a driver tree." }),
+          levelsRemaining: Type.Integer({
+            description: "How many more levels can be added under the deepest node.",
+          }),
+        },
+        { additionalProperties: false },
+      ),
+    ),
   },
   { additionalProperties: false },
 );

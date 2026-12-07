@@ -48,7 +48,18 @@ export const appPublish = defineCommand({
   role: "editor",
   run: async ({ app: id, version }, context) => {
     const { app, ...published } = await publishAppDraft(context, id, version);
-    return { result: { app: await summarize(context, app), ...published } };
+    const summary = await summarize(context, app);
+    const note =
+      summary.visibility === "restricted" && summary.groups.length === 0
+        ? "Only the owner and admins can see this app. Share it with app.set."
+        : undefined;
+    return {
+      result: {
+        app: summary,
+        ...published,
+        ...(note === undefined ? {} : { note }),
+      },
+    };
   },
 });
 

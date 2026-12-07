@@ -3,6 +3,7 @@
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
 import { At, Callout, Component, Dataset, Input, Name } from "../schema.ts";
+import { DriverNodeSchema } from "../kinds/driver-tree.ts";
 import { SIZE_GUIDE } from "../sizes.ts";
 
 /**
@@ -113,6 +114,60 @@ const RemoveCallout = Type.Object(
   about("Removes a callout."),
 );
 
+const DriverTreeComponentId = { ...Name, description: "The driver_tree component's id." };
+const DriverNodeId = {
+  ...Name,
+  description: "A driver tree node's id (or 'root' when the root has no explicit id).",
+};
+const NodePosition = Type.Optional(
+  Type.Integer({
+    minimum: 0,
+    description: "Zero-based index among the parent's children. Appends when omitted.",
+  }),
+);
+
+const AddDriverTreeNode = Type.Object(
+  {
+    op: Type.Literal("driver_tree.node.add"),
+    component: DriverTreeComponentId,
+    parent: DriverNodeId,
+    position: NodePosition,
+    node: DriverNodeSchema,
+  },
+  about(
+    "Adds a node (and any children it carries) under a parent node in a driver_tree component.",
+  ),
+);
+const UpdateDriverTreeNode = Type.Object(
+  {
+    op: Type.Literal("driver_tree.node.update"),
+    component: DriverTreeComponentId,
+    node: DriverNodeId,
+    set: changes("driver_tree.node.add"),
+  },
+  about(
+    "Changes fields on one driver_tree node (label, subtitle, dataset, field, relation, sign, direction, collapsed, sparkline, format). Null removes a field.",
+  ),
+);
+const RemoveDriverTreeNode = Type.Object(
+  {
+    op: Type.Literal("driver_tree.node.remove"),
+    component: DriverTreeComponentId,
+    node: DriverNodeId,
+  },
+  about("Removes a driver_tree node and its subtree."),
+);
+const MoveDriverTreeNode = Type.Object(
+  {
+    op: Type.Literal("driver_tree.node.move"),
+    component: DriverTreeComponentId,
+    node: DriverNodeId,
+    parent: Type.Optional(DriverNodeId),
+    position: NodePosition,
+  },
+  about("Moves a driver_tree node to another parent or position among its parent's children."),
+);
+
 export const AppOp = Type.Union([
   AddComponent,
   UpdateComponent,
@@ -128,5 +183,9 @@ export const AppOp = Type.Union([
   AddCallout,
   UpdateCallout,
   RemoveCallout,
+  AddDriverTreeNode,
+  UpdateDriverTreeNode,
+  RemoveDriverTreeNode,
+  MoveDriverTreeNode,
 ]);
 export type AppOp = Static<typeof AppOp>;

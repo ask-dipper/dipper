@@ -13,6 +13,7 @@ import type { Noun } from "../drafts/versioned.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import type { MetricDraft } from "./draft.ts";
 import type { ModelCube } from "../model/model.ts";
+import type { PlanOptions } from "./draft-deps.ts";
 import { planMetric, type Plan } from "./plan.ts";
 import type { MetricPreview, Span } from "./preview-result.ts";
 import { MOST_COMPARED } from "./preview-result.ts";
@@ -85,8 +86,9 @@ export async function previewMetric(
   context: Context,
   draft: MetricDraft,
   compare?: readonly string[],
+  options?: PlanOptions,
 ): Promise<MetricPreview> {
-  const plan = await planMetric(context, draft);
+  const plan = await planMetric(context, draft, options);
   const { name, visibleTo, warnings } = plan;
   const { description, sql, filter } = draft;
   const shown = {

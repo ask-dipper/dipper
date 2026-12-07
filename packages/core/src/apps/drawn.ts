@@ -14,6 +14,7 @@ import {
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
+  driverTreeDepth,
   type DriverTreeComponent,
   compareSource,
   kpi,
@@ -274,6 +275,7 @@ async function drawDriverTree(
   reads: SparklineReads,
 ): Promise<Drawn> {
   const { id, type } = component;
+  const treeDepth = driverTreeDepth(component);
   const expanded = defaultDriverExpandedIds(component.root);
   const names = driverTreeDatasets(component, expanded);
   const entries = await Promise.all(
@@ -289,19 +291,26 @@ async function drawDriverTree(
   collectResolvedNodes(resolved, visible);
   const sparklineProblem = await driverTreeSparklineProblem(visible, reads);
   if (sparklineProblem !== undefined) {
-    return { id, type, state: "failed", problem: sparklineProblem };
+    return { id, type, state: "failed", problem: sparklineProblem, treeDepth };
   }
   const failedNode = visible.find((item) => item.status === "error");
   if (failedNode !== undefined) {
     const detail = failedNode.errorMessage ?? "Unknown error";
     const problem =
       failedNode.id === resolved.id ? detail : `Node ${failedNode.id} failed: ${detail}`;
-    return { id, type, state: "failed", problem };
+    return { id, type, state: "failed", problem, treeDepth };
   }
   if (resolved.current === null) {
-    return { id, type, state: "empty", rows: 0 };
+    return { id, type, state: "empty", rows: 0, treeDepth };
   }
-  return { id, type, state: "drawn", rows: visible.length, ...driverTreeRows(visible) };
+  return {
+    id,
+    type,
+    state: "drawn",
+    rows: visible.length,
+    treeDepth,
+    ...driverTreeRows(visible),
+  };
 }
 
 /** What each component would show, in the order asked for. */

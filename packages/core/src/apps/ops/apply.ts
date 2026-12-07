@@ -8,6 +8,7 @@ import { checkApp } from "../check.ts";
 import { TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
 import { docPath } from "../tree.ts";
 import { dropCalloutsOn, editCallout, isCalloutOp } from "./callouts.ts";
+import { editDriverTree, isDriverTreeOp } from "./driver-tree.ts";
 import { add, addFill, findComponent, move, resize, take } from "./layout.ts";
 
 /** The document with the op applied, and the app it then holds. Throws when it has problems. */
@@ -48,7 +49,10 @@ export function reapplyOp(document: Document, op: AppOp, weekStart: Weekday): Do
 }
 
 type EntryOp = Extract<AppOp, { op: `dataset.${string}` | `input.${string}` }>;
-type LayoutOp = Exclude<AppOp, EntryOp | { op: `callout.${string}` }>;
+type LayoutOp = Exclude<
+  AppOp,
+  EntryOp | { op: `callout.${string}` } | { op: `driver_tree.node.${string}` }
+>;
 
 function isEntryOp(op: AppOp): op is EntryOp {
   return op.op.startsWith("dataset.") || op.op.startsWith("input.");
@@ -57,6 +61,8 @@ function isEntryOp(op: AppOp): op is EntryOp {
 function edit(doc: Document, op: AppOp): void {
   if (isCalloutOp(op)) {
     editCallout(doc, op, setFields);
+  } else if (isDriverTreeOp(op)) {
+    editDriverTree(doc, op, componentNode, setFields);
   } else if (isEntryOp(op)) {
     editEntry(doc, op);
   } else {

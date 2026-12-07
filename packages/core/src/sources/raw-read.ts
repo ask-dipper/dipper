@@ -13,7 +13,8 @@ import { loadAsEveryGroup } from "../model/publish.ts";
 import { LONGEST_TEXT } from "./raw-result.ts";
 
 /** The draft cube's name, which no client's model uses. */
-const CUBE = "dipper_raw_look";
+export const RAW_LOOK_CUBE = "dipper_raw_look";
+const CUBE = RAW_LOOK_CUBE;
 const FILE = `model/cubes/${CUBE}.yml`;
 
 /** A dataset's name as SQL takes it with no quotes, so it is safe inside the cube's SQL. */
@@ -156,6 +157,21 @@ async function read(
     cube,
     query,
     (message) => `Cube couldn't read the warehouse's tables. ${message}`,
+  );
+}
+
+/** Runs a read-only query against a temporary draft cube file, returning its rows. */
+export async function runRawLook(
+  context: Context,
+  sql: string,
+  dimensions: readonly Readonly<Record<string, string>>[],
+  limit: number,
+): Promise<QueryResult> {
+  return withCubeDraft(context, fileOf(sql, dimensions), async (cube) =>
+    read(context, cube, {
+      dimensions: dimensions.map(({ name }) => `${CUBE}.${name ?? ""}`),
+      limit,
+    }),
   );
 }
 

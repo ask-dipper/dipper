@@ -190,7 +190,7 @@ export async function checkMembers(cube: CubeConnection, request: LoadRequest): 
   const visible = visibleMembers(meta);
   const refused = [...new Set(membersOf(request.query))].filter((member) => !visible.has(member));
   if (refused.length > 0) {
-    throw await refusalOf(cube, { refused, request, deadline });
+    throw await refusalOf(cube, { refused, request, deadline, visibleMeta: meta });
   }
   refuseMissingGranularities(request.query, visible);
   const personal = personalMembers(meta, request.groups);
@@ -232,12 +232,22 @@ export async function load(
  */
 async function refusalOf(
   cube: CubeConnection,
-  { refused, request, deadline }: { refused: string[]; request: LoadRequest; deadline: number },
+  {
+    refused,
+    request,
+    deadline,
+    visibleMeta,
+  }: {
+    refused: string[];
+    request: LoadRequest;
+    deadline: number;
+    visibleMeta: Meta;
+  },
 ): Promise<CommandError> {
   const groups = await request.modelGroups();
   const model = visibleMembers(await readMeta(cube, groups, deadline, request.signal));
   const missing = refused.filter((member) => !model.has(member));
-  return missing.length > 0 ? notInModel(missing) : refusal(refused);
+  return missing.length > 0 ? notInModel(missing, request.query, visibleMeta) : refusal(refused);
 }
 
 /** Lists the members the groups can see, as Cube's access policies decide. */
@@ -384,9 +394,49 @@ function refusal(members: readonly string[]): CommandError {
   );
 }
 
-function notInModel(members: readonly string[]): CommandError {
+function cubeDateHint(cube: Meta["cubes"][number], cubeName: string): string | undefined {
+  const timeDims = cube.dimensions.filter((d) => d.type === "time").map((d) => d.name);
+  if (timeDims.length === 0) {
+    return undefined;
+  }
+  const primary = cube.meta?.date === undefined ? undefined : `${cubeName}.${cube.meta.date}`;
+  if (primary === undefined || !timeDims.includes(primary)) {
+    return `${cubeName}'s time dimensions: ${timeDims.join(", ")}.`;
+  }
+  const others = timeDims.filter((d) => d !== primary);
+  const more = others.length > 0 ? ` Other time dimensions: ${others.join(", ")}.` : "";
+  return `${cubeName}'s date is ${primary}.${more}`;
+}
+
+function dateHintsFor(members: readonly string[], query: CubeQuery, meta: Meta): string[] {
+  const timeMembers = new Set((query.timeDimensions ?? []).map((time) => time.dimension));
+  const cubeNames = [
+    ...new Set(
+      members
+        .filter((member) => timeMembers.has(member))
+        .map((member) => member.split(".")[0])
+        .filter((name): name is string => name !== undefined),
+    ),
+  ];
+  const hints: string[] = [];
+  for (const cubeName of cubeNames) {
+    const cube = meta.cubes.find((each) => each.name === cubeName);
+    const hint = cube === undefined ? undefined : cubeDateHint(cube, cubeName);
+    if (hint !== undefined) {
+      hints.push(hint);
+    }
+  }
+  return hints;
+}
+
+function notInModel(members: readonly string[], query: CubeQuery, meta: Meta): CommandError {
   const isNot = members.length === 1 ? "isn't" : "aren't";
-  return new CommandError("invalid_input", `${members.join(", ")} ${isNot} in the Cube model.`);
+  const hints = dateHintsFor(members, query, meta);
+  const suffix = hints.length > 0 ? ` ${hints.join(" ")}` : "";
+  return new CommandError(
+    "invalid_input",
+    `${members.join(", ")} ${isNot} in the Cube model.${suffix}`,
+  );
 }
 
 interface CallRequest {
