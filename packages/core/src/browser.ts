@@ -160,7 +160,7 @@ export {
   Weekday,
 } from "./dates/calendar.ts";
 export { inputDates } from "./dates/compare.ts";
-export { minutesOf } from "./dates/grain.ts";
+export { clockIn, minutesOf } from "./dates/grain.ts";
 export { type Compare, DateRangeValue } from "./dates/expression.ts";
 export { periodOf } from "@dipper/contracts";
 export { phraseOf, spansIn, type Named } from "./metrics/match-names.ts";

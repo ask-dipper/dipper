@@ -2,6 +2,7 @@
 // each job with its runs as bars as long as they took, and the axis's ticks
 // (concept/interface.md#data-health-page).
 import { loadTitle, type LoadList, type RunHistory } from "@dipper/core/browser";
+import { hourIn } from "../../data/clock.ts";
 
 export type PastRun = RunHistory["runs"][number];
 type OneLoad = LoadList["loads"][number];
@@ -105,18 +106,6 @@ export function lanesOf(
   });
 }
 
-/** The hour of the day at an instant, in a time zone. */
-function hourIn(at: number, timezone: string): number {
-  const hour = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    hourCycle: "h23",
-    timeZone: timezone,
-  })
-    .formatToParts(at)
-    .find(({ type }) => type === "hour");
-  return Number(hour?.value ?? 0);
-}
-
 /** A tick on the axis. */
 export interface Tick {
   readonly at: number;
@@ -155,7 +144,7 @@ export function ticksOf(window: Window, range: Range, timezone: string): readonl
   const step = Math.min(1, range.tickHours) * HOUR;
   const ticks: Tick[] = [];
   for (let at = Math.ceil(window.from / step) * step; at <= window.to; at += step) {
-    if (range.tickHours < 1 || hourIn(at, timezone) % range.tickHours === 0) {
+    if (range.tickHours < 1 || hourIn(timezone, new Date(at)) % range.tickHours === 0) {
       ticks.push({ at, label: label(at) });
     }
   }

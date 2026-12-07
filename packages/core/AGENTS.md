@@ -28,6 +28,11 @@ rules apply here too.
 - Three small helpers serve several subsystems from the root. `kept.ts` checks for a configured
   store, `listed.ts` formats lists in sentences, and `upstream.ts` handles timeouts and failures
   for service clients.
+- SQL that Dipper writes for the warehouse puts a name in with `quotedName` and a value in with
+  `textLiteral` from `warehouse/sql-text.ts`, never with its own `replaceAll`. A scheduler asks
+  `schedule/cron.ts` whether a schedule can be read (`readableCron`) and from when its times are
+  due (`dueSince`). Whether a run ended is `runEnded` in `loads/waiting.ts`, and whether a history
+  load is still going is `historyGoing` in `loads/history.ts`.
 - `src/index.ts` is what Node packages import. `src/browser.ts` is what browser code imports: only
   schemas, types, and pure functions that reach no Node module.
 - App file and edit schemas come from `@dipper/contracts`. `apps/` owns their execution,
