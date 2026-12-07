@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dueSince,
   inQuiet,
   isIntraday,
   ISO_INSTANT,
@@ -8,6 +9,7 @@ import {
   oneOffDue,
   parseCron,
   parseInstant,
+  readableCron,
 } from "./cron.ts";
 
 const NY = "America/New_York";
@@ -179,5 +181,21 @@ describe("oneOffDue", () => {
     expect(oneOffDue("2026-11-01T14:00:00Z", now)).toBe("expired");
     expect(oneOffDue("2026-11-18T14:00:00", now)).toBe("invalid");
     expect(oneOffDue("2026-02-30T14:00:00Z", now)).toBe("invalid");
+  });
+});
+
+describe("what a scheduler asks of a schedule", () => {
+  it("reads a schedule, and gives nothing for one Dipper can't read", () => {
+    expect(readableCron("0 6 * * *")).toEqual(parseCron("0 6 * * *"));
+    expect(readableCron("every morning")).toBeUndefined();
+  });
+
+  it("counts times as due from the last run or the last change, whichever is later", () => {
+    const changed = "2026-11-10T12:00:00.000Z";
+    expect(dueSince({ updatedAt: changed, lastRun: null }).toISOString()).toBe(changed);
+    const ran = { at: "2026-11-11T06:00:00.000Z" };
+    expect(dueSince({ updatedAt: changed, lastRun: ran }).toISOString()).toBe(ran.at);
+    const earlier = { at: "2026-11-09T06:00:00.000Z" };
+    expect(dueSince({ updatedAt: changed, lastRun: earlier }).toISOString()).toBe(changed);
   });
 });
