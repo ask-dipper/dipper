@@ -3,16 +3,18 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+bucket=false
 keep=false
 args=(scripts/e2e/main.ts)
 while (($#)); do
   case $1 in
+    --bucket) bucket=true; shift ;;
     --keep) keep=true; shift ;;
     --path|--timeout-minutes)
       if (($# < 2)); then echo "$1 needs a value." >&2; exit 2; fi
       args+=("$1" "$2"); shift 2 ;;
     --help|-h)
-      echo 'Usage: pnpm e2e [--path petstore|shopify|history-trim] [--timeout-minutes N] [--keep]'
+      echo 'Usage: pnpm e2e [--bucket] [--path petstore|shopify|history-trim] [--timeout-minutes N] [--keep]'
       exit 0 ;;
     *) echo "Unknown end-to-end argument: $1" >&2; exit 2 ;;
   esac
@@ -29,6 +31,14 @@ if ! pipelines=$(cd "${DIPPER_E2E_PIPELINES_DIR:-$root/../pipelines}" 2>/dev/nul
    [[ ! -f $pipelines/scripts/run_context.py ]]; then
   echo 'Set DIPPER_E2E_PIPELINES_DIR to a Pipelines checkout.' >&2
   exit 2
+fi
+
+if [[ $bucket == true ]]; then
+  if [[ $keep == true || ${#args[@]} != 1 ]]; then
+    echo 'Run --bucket on its own.' >&2
+    exit 2
+  fi
+  exec "${clean[@]}" bash "$root/stack/e2e-bucket.sh" "$pipelines"
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-e2e.XXXXXXXXXX")

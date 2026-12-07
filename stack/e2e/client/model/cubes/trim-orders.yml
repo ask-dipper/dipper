@@ -10,6 +10,7 @@ cubes:
         sql: order_id
         type: string
         primary_key: true
+        public: true
       - name: order_date
         sql: "timezone('America/New_York', cast({CUBE}.order_date as timestamp))"
         type: time

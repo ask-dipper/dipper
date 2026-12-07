@@ -1,0 +1,55 @@
+services:
+  catalog:
+    image: postgres:16.10-alpine@sha256:029660641a0cfc575b14f336ba448fb8a75fd595d42e1fa316b9fb4378742297
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/ducklake_catalog_password
+    volumes:
+      - ${FIXTURE}/writer-password:/run/secrets/ducklake_catalog_password:ro
+      - ${FIXTURE}/reader-password:/run/secrets/ducklake_reader_password:ro
+      - ${FIXTURE}/pipelines/deploy/compose/ducklake-catalog.sql:/docker-entrypoint-initdb.d/lake.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
+      interval: 1s
+      timeout: 2s
+      retries: 45
+
+  object-store:
+    image: &rclone rclone/rclone:1.70.3@sha256:34c729127386abec1c610b2aa024e39b4498dc2b4a72a0798ae21fbdc1b0493b
+    command: [serve, s3, /data, --addr, ":9000", --auth-key, "fixturewriter,fixturewriterpassword"]
+    volumes: [objects:/data]
+  reader:
+    image: *rclone
+    network_mode: service:object-store
+    command:
+      [
+        serve,
+        s3,
+        /data,
+        --addr,
+        ":9001",
+        --auth-key,
+        "fixturereader,fixturereaderpassword",
+        --read-only,
+        --dir-cache-time,
+        0s,
+      ]
+    volumes: [objects:/data:ro]
+
+  load:
+    image: ${LOADER_IMAGE}
+    entrypoint: [python, "-"]
+    cpus: 2
+    environment:
+      NO_PROXY: "*"
+      no_proxy: "*"
+    volumes:
+      - ${FIXTURE}/client/client.yaml:/etc/analytics/client.yaml:ro
+      - ${FIXTURE}/writer-password:/run/secrets/catalog-password:ro
+      - ${FIXTURE}/writer.json:/run/secrets/writer.json:ro
+      - ${FIXTURE}/reader.json:/run/secrets/reader.json:ro
+
+volumes:
+  objects:
+networks:
+  default:
+    internal: true

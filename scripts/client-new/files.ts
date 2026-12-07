@@ -192,10 +192,7 @@ if (key) {
 `;
 
 const DUCKLAKE_DRIVER = `  // Pipelines owns the catalog and files. Cube reads both without permission to write.
-  driverFactory: () => ({
-    type: "duckdb",
-    initSql: "ATTACH 'ducklake:postgres:' AS lake (DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY, METADATA_SCHEMA 'lake')",
-  }),
+  driverFactory: dipper.lakeDriver,
 `;
 
 const CUBE_JS = ({
@@ -238,6 +235,8 @@ SNOWFLAKE_PRIVATE_KEY_BASE64=
 `;
 
 const DUCKLAKE_ENV = `# Start Pipelines' DuckLake stack first. Use its Compose project name for the lake and network.
+# For bucket storage, replace the volume with DUCKLAKE_DATA_PATH and
+# DIPPER_LAKE_READER_SETTINGS_HOST_PATH, and set DIPPER_READY_QUERY below.
 DIPPER_LAKE_VOLUME=analytics-pipelines-development_lake
 DIPPER_LAKE_NETWORK=analytics-pipelines-development_network
 CUBEJS_DB_TYPE=duckdb
@@ -249,8 +248,8 @@ PGPORT=5432
 PGDATABASE=ducklake
 PGUSER=ducklake_reader
 PGPASSWORD=
-# Once a plugin is set up, set a Cube query to check that the lake attached, for example:
-# DIPPER_READY_QUERY={"measures":["orders.count"]}
+# For a bucket, query one known row stored in Parquet. Use a model and ID from this lake.
+# DIPPER_READY_QUERY={"dimensions":["orders.order_id"],"filters":[{"member":"orders.order_id","operator":"equals","values":["known-id"]}],"limit":1}
 `;
 
 const ENV_EXAMPLE = ({

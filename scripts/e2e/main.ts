@@ -5,6 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { readConfig } from "@dipper/core";
+import { verifyBucket } from "./bucket.ts";
 import { isLocalRun } from "./config.ts";
 import { dipper } from "./dipper.ts";
 import { historyTrimPath } from "./history-trim.ts";
@@ -79,6 +80,13 @@ async function run(options: Options): Promise<PathReport[]> {
 }
 
 async function main(args: readonly string[]): Promise<number> {
+  if (args.length === 1 && args[0] === "--bucket") {
+    if (!isLocalRun(readConfig(), "bucket")) {
+      throw new Error("Start the disposable stack with pnpm e2e --bucket.");
+    }
+    await verifyBucket();
+    return 0;
+  }
   const options = optionsOf(args);
   if (typeof options === "string") {
     console.error(`${options}\n\n${USAGE}`);

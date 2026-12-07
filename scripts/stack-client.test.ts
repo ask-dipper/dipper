@@ -341,3 +341,33 @@ describe("pnpm stack", () => {
     expect(await readdir(client, { recursive: true })).toEqual(before);
   });
 });
+
+it("selects a bucket reader on the catalog network without a data volume", async () => {
+  const reader = join(home, "reader.json");
+  await writeFile(reader, "{}", { mode: 0o000 });
+  // A rootful Docker engine can mount a reader file that the host CLI cannot open.
+  const bucket = {
+    DIPPER_CLIENT_DIR: client,
+    DIPPER_LAKE_NETWORK: "catalog",
+    DIPPER_LAKE_READER_SETTINGS_HOST_PATH: reader,
+    DUCKLAKE_DATA_PATH: "s3://fixture/data/",
+    DIPPER_READY_QUERY: '{"measures":["Orders.count"]}',
+  };
+  const selected = settings(bucket);
+  expect(selected.get("CUBEJS_DB_TYPE")).toBe("duckdb");
+  expect(selected.get("CUBEJS_DB_DUCKDB_EXTENSIONS")).toBe("ducklake,postgres,httpfs");
+  expect(selected.get("COMPOSE_FILE")).toBe(
+    `${ROOT}/compose.yaml:${ROOT}/stack/lake-bucket.compose.yaml`,
+  );
+  expect(attempt({ ...bucket, DIPPER_LAKE_VOLUME: "volume" }).status).toBe(2);
+  expect(attempt({ ...bucket, DIPPER_READY_QUERY: "" }).status).toBe(2);
+  expect(attempt({ ...bucket, CUBEJS_DB_TYPE: "snowflake" }).status).toBe(2);
+});
+
+it("keeps Snowflake on the base stack and rejects a lake volume", () => {
+  const snowflake = { DIPPER_CLIENT_DIR: client, CUBEJS_DB_TYPE: "snowflake" };
+  expect(settings(snowflake).get("COMPOSE_FILE")).toBe(`${ROOT}/compose.yaml`);
+  expect(
+    attempt({ ...snowflake, DIPPER_LAKE_VOLUME: "lake", DIPPER_LAKE_NETWORK: "catalog" }).status,
+  ).toBe(2);
+});

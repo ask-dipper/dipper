@@ -1,0 +1,30 @@
+# The catalog and bucket belong to Pipelines. Only Cube receives the bucket reader file.
+services:
+  cube:
+    image: dipper-cube-lake:v1.8.15
+    build:
+      context: ./stack/cube
+    environment:
+      DIPPER_READY_QUERY: ${DIPPER_READY_QUERY:?Set a query that reads a lake table}
+      CUBEJS_DB_TYPE: duckdb
+      CUBEJS_DB_DUCKDB_EXTENSIONS: ducklake,postgres,httpfs
+    configs:
+      - source: lake-root
+        target: /run/dipper-lake-root
+    volumes:
+      - type: bind
+        source: ${DIPPER_LAKE_READER_SETTINGS_HOST_PATH:?Select the bucket reader settings}
+        target: /run/secrets/ducklake-reader.json
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [default, lake]
+
+configs:
+  lake-root:
+    content: ${DUCKLAKE_DATA_PATH:?Set the lake bucket prefix}
+
+networks:
+  lake:
+    external: true
+    name: ${DIPPER_LAKE_NETWORK:?Select the catalog network}

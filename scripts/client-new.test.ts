@@ -159,9 +159,7 @@ describe("makeClientRepo", () => {
     expect(env).toContain("CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres\n");
     expect(env).not.toContain("SNOWFLAKE");
     const cube = await read("cube.js");
-    expect(cube).toContain("ATTACH 'ducklake:postgres:' AS lake");
-    expect(cube).toContain("DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY");
-    expect(cube).toContain("METADATA_SCHEMA 'lake'");
+    expect(cube).toContain("driverFactory: dipper.lakeDriver");
     const coverage = await read("model/cubes/coverage.yml");
     expect(coverage).toContain("sql_table: lake.pipelines.coverage");
     expect(coverage).toContain("strftime(timezone('UTC', complete_until)");
