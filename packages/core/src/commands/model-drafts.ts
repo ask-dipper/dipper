@@ -4,6 +4,7 @@ import { defineCommand, type Command } from "../command.ts";
 import { Version } from "../drafts/schemas.ts";
 import { modelKept, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { saveDraft, type DraftPublishApproval } from "../drafts/versioned.ts";
+import { DraftRef } from "../metrics/draft-deps.ts";
 import { plannedOf, publishDraft, type Publishing } from "../metrics/publish.ts";
 import { MEMBER_NAME } from "../model/names.ts";
 import { FOR_AUTHORS } from "./roles.ts";
@@ -19,7 +20,7 @@ export const MetricName = nameOf("metric");
 export const SegmentName = nameOf("segment");
 
 /** What a planned change tells its author, whichever command planned it. */
-const Planned = {
+export const Planned = {
   name: Type.String({ description: "Its name in queries, such as orders.big_orders." }),
   file: Type.String({ description: "The cube file in the client repo that holds it." }),
   visibleTo: Type.Array(Type.String(), {
@@ -41,6 +42,12 @@ const Planned = {
     description:
       "The terms that go by one of its names. A term is a word with no data yet, so publishing removes them in the same commit.",
   }),
+  reliesOn: Type.Optional(
+    Type.Array(DraftRef, {
+      description:
+        "Other open drafts this draft relies on. Publish them together with draft.publish using drafts.",
+    }),
+  ),
 };
 
 /** What every draft's definition says of what it is called. */

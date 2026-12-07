@@ -49,12 +49,14 @@ export { COLUMN_WIDTH, Cells, cellsFields, cellsProblems } from "./apps/kinds/ce
 export { combo } from "./apps/kinds/combo.ts";
 export type { ComboComponent } from "./apps/kinds/combo.ts";
 export {
+  MAX_TREE_DEPTH,
   MAX_TREE_NODES,
   allDriverExpandableIds,
   defaultDriverExpandedIds,
   driverNodeId,
   driverTree,
   driverTreeDatasets,
+  driverTreeDepth,
   walkDriverNodes,
 } from "./apps/kinds/driver-tree.ts";
 export type {

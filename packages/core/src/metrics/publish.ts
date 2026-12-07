@@ -4,7 +4,9 @@
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import type { Drafts } from "../drafts/versioned.ts";
+import { CommandError } from "../errors.ts";
 import { publishChecked } from "../model/publish.ts";
+import type { DraftRef } from "./draft-deps.ts";
 import type { Plan } from "./plan.ts";
 import { withoutTerms } from "./retire.ts";
 
@@ -17,11 +19,12 @@ export interface Planned {
   readonly retires: { id: string; title: string }[];
   readonly changes: boolean;
   readonly uses: string[];
+  readonly reliesOn?: DraftRef[];
 }
 
 /** The parts of a plan its author is told. */
 export function plannedOf(plan: Plan): Planned {
-  const { name, file, visibleTo, warnings, retires, changes, uses } = plan;
+  const { name, file, visibleTo, warnings, retires, changes, uses, reliesOn } = plan;
   return {
     changes,
     uses,
@@ -30,6 +33,7 @@ export function plannedOf(plan: Plan): Planned {
     visibleTo,
     warnings,
     retires: retires.map(({ id, title }) => ({ id, title })),
+    ...(reliesOn.length > 0 ? { reliesOn: [...reliesOn] } : {}),
   };
 }
 
@@ -53,6 +57,18 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
     { name, version },
     {
       plan,
+      first: async (planned) => {
+        if (planned.reliesOn.length > 0) {
+          const deps = planned.reliesOn.map(({ kind, name: dep }) => `${kind} ${dep}`).join(", ");
+          return Promise.reject(
+            new CommandError(
+              "conflict",
+              `${planned.name} relies on unpublished drafts: ${deps}. Publish them together with draft.publish using drafts.`,
+            ),
+          );
+        }
+        return Promise.resolve();
+      },
       check: (planned) => ({ what: planned.name, query: check(planned) }),
       commit: async (planned, definition) => {
         const replaced = planned.retires.map((term) => `"${term.title}"`).join(", ");

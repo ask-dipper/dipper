@@ -6,9 +6,9 @@
 import { dimensionDraftSummary } from "../dimensions/summary.ts";
 import Type from "typebox";
 import { DimensionDraft, DimensionDraftBody, KeptDimensionDraft } from "../dimensions/draft.ts";
-import { planDimension } from "../dimensions/plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
 import { draftShapes } from "../drafts/kind.ts";
+import { planDimensionWithDrafts } from "./model-batch.ts";
 import { draftCommands } from "./model-drafts.ts";
 import { MEMBER_NAME } from "../model/names.ts";
 
@@ -35,7 +35,7 @@ export const { draft: dimensionDraft, kept: dimensionKept } = draftCommands({
   written: "The dimension as the cube file will hold it, in YAML.",
   publishing: {
     drafts: DIMENSION_DRAFTS,
-    plan: planDimension,
+    plan: planDimensionWithDrafts,
     check: (plan) => ({ dimensions: [plan.name], limit: 1 }),
   },
   Drafted,

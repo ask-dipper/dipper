@@ -9,6 +9,7 @@ import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import type { ModelCube } from "../model/model.ts";
+import type { PlanOptions } from "./draft-deps.ts";
 import { planSegment } from "./plan.ts";
 import { dateOf, hiddenFrom, previewPeriods } from "./preview.ts";
 import type { SegmentDraft } from "./segment-draft.ts";
@@ -44,8 +45,9 @@ function numberIn(result: QueryResult, column: string): number | undefined {
 export async function previewSegment(
   context: Context,
   draft: SegmentDraft,
+  options?: PlanOptions,
 ): Promise<SegmentPreview> {
-  const plan = await planSegment(context, draft);
+  const plan = await planSegment(context, draft, options);
   const { name, visibleTo, warnings, home } = plan;
   const { title, description, sql } = draft;
   const shown = { name, title, description, sql, visibleTo, warnings };

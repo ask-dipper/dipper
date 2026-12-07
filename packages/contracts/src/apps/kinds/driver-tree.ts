@@ -9,6 +9,7 @@ import { common, Field, format, LONGEST_TITLE, Name, type KindFacts } from "./pa
 const TYPE = "driver_tree";
 
 export const MAX_TREE_NODES = 80;
+export const MAX_TREE_DEPTH = 6;
 
 const Relation = Type.Enum(["sum", "signed_sum", "product", "quotient", "directional"], {
   description:
@@ -100,6 +101,7 @@ const Level4 = branchNode(Level5);
 const Level3 = branchNode(Level4);
 const Level2 = branchNode(Level3);
 const RootNode = branchNode(Level2);
+export const DriverNodeSchema = RootNode;
 
 const schema = Type.Object(
   {
@@ -227,4 +229,20 @@ export function driverTreeDatasets(
   const seen = new Set<string>();
   collectDatasets(component.root, [], expandedIds, seen);
   return [...seen];
+}
+
+export interface DriverTreeDepth {
+  readonly depth: number;
+  readonly maxDepth: number;
+  readonly levelsRemaining: number;
+}
+
+export function driverTreeDepth(component: DriverTreeComponent): DriverTreeDepth {
+  const walked = walkDriverNodes(component.root);
+  const depth = walked.reduce((max, item) => Math.max(max, item.depth + 1), 1);
+  return {
+    depth,
+    maxDepth: MAX_TREE_DEPTH,
+    levelsRemaining: Math.max(0, MAX_TREE_DEPTH - depth),
+  };
 }

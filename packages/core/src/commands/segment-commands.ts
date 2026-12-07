@@ -5,12 +5,13 @@
 // draft the live model never holds, and a publish that commits like any other.
 import { segmentDraftSummary } from "../metrics/summary.ts";
 import { PREVIEWED, readDraft } from "../drafts/versioned.ts";
-import { planSegment, type Plan } from "../metrics/plan.ts";
+import type { Plan } from "../metrics/plan.ts";
 import { SegmentDraft, SegmentDraftBody } from "../metrics/segment-draft.ts";
 import { previewSegment } from "../metrics/segment-preview.ts";
 import { SegmentPreviewResult } from "../metrics/segment-preview-result.ts";
 import { SEGMENT_DRAFTS } from "../metrics/stored.ts";
 import { draftShapes, type DraftStep } from "../drafts/kind.ts";
+import { planOptionsWithDrafts, planSegmentWithDrafts } from "./model-batch.ts";
 import { draftCommands, SegmentName } from "./model-drafts.ts";
 
 const SHAPES = draftShapes(
@@ -23,7 +24,10 @@ const segmentPreview: DraftStep = {
   output: SegmentPreviewResult,
   run: async ({ name }, context) => {
     const { definition, version } = await readDraft(SEGMENT_DRAFTS, context, name);
-    return { ...(await previewSegment(context, definition)), version };
+    return {
+      ...(await previewSegment(context, definition, planOptionsWithDrafts(context))),
+      version,
+    };
   },
 };
 
@@ -49,7 +53,7 @@ export const { draft: segmentDraft, kept: segmentKept } = draftCommands({
   // Cube filters one row of the segment's cube by it.
   publishing: {
     drafts: SEGMENT_DRAFTS,
-    plan: planSegment,
+    plan: planSegmentWithDrafts,
     check: (plan) => ({ ...beside(plan), segments: [plan.name], limit: 1 }),
   },
   ...SHAPES,

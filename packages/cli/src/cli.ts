@@ -19,11 +19,13 @@ import {
   validateRepo,
   version,
   CommandError,
+  type AppEditHelpQuery,
   type Config,
   type Context,
   type Envelope,
   type OpenStores,
 } from "@dipper/core";
+import { writeExportFile } from "./export-out.ts";
 import { help, USAGE } from "./help.ts";
 import { allSucceeded, pauseFor, waitOnRuns } from "./wait.ts";
 
@@ -42,6 +44,7 @@ async function showHelp(
   target: string | undefined,
   all: boolean,
   email?: string,
+  editHelp?: AppEditHelpQuery,
 ): Promise<number> {
   let scoped;
   try {
@@ -53,7 +56,7 @@ async function showHelp(
     io.err(`dipper: ${messageOf(error)}`);
     return 1;
   }
-  const result = help(target, all, scoped);
+  const result = help(target, all, scoped, editHelp);
   if ("error" in result) {
     io.err(`dipper: ${result.error}`);
     return 1;
@@ -112,6 +115,8 @@ interface Call {
   readonly text: string | undefined;
   /** True with --wait: wait for the runs the command starts to end. */
   readonly wait: boolean;
+  /** Output file path for export.app --out. */
+  readonly out?: string | undefined;
 }
 
 type Output = Io & { readonly json: boolean };
@@ -175,7 +180,7 @@ async function waitAndOutput(
   }
 }
 
-async function run({ email, name, text, wait }: Call, io: Output): Promise<number> {
+async function run({ email, name, text, wait, out }: Call, io: Output): Promise<number> {
   const parsed = parseInput(text, io.json);
   if (!("input" in parsed)) {
     return outputEnvelope(io, parsed);
@@ -199,6 +204,16 @@ async function run({ email, name, text, wait }: Call, io: Output): Promise<numbe
   }
   try {
     const envelope = await runCommand(name, parsed.input, context);
+    if (out !== undefined) {
+      if (!envelope.ok) {
+        return outputEnvelope(io, envelope);
+      }
+      const saved = writeExportFile(out, envelope);
+      if (!saved.ok) {
+        return reportFailure(io, "invalid_input", saved.message);
+      }
+      return outputEnvelope(io, { ok: true, result: saved.written });
+    }
     return wait
       ? await waitAndOutput({ input: parsed.input, envelope }, context, io)
       : outputEnvelope(io, envelope);
@@ -324,6 +339,26 @@ async function runWithFile(file: string, call: Call, io: Output): Promise<number
   return run({ ...call, text }, io);
 }
 
+function checkWorkspaceFlags(
+  name: string,
+  values: Arguments["values"],
+  io: Output,
+): number | undefined {
+  if (values.out !== undefined && name !== "export.app") {
+    return argumentError(io, "--out is only for export.app.");
+  }
+  if (
+    values.wait === true &&
+    commands.some((command) => command.name === name && command.starts !== "run")
+  ) {
+    return argumentError(
+      io,
+      `--wait is only for commands that start a run, such as load.start or draft.check. ${name} starts none.`,
+    );
+  }
+  return undefined;
+}
+
 async function runWorkspace(args: Arguments, io: Output): Promise<number> {
   const { values, positionals } = args;
   if (values.days !== undefined) {
@@ -336,14 +371,11 @@ async function runWorkspace(args: Arguments, io: Output): Promise<number> {
   if (name === undefined || positionals.length > 2 || values.as === undefined) {
     return argumentError(io, "Name a workspace command and --as <email>.");
   }
-  const wait = values.wait === true;
-  if (wait && commands.some((command) => command.name === name && command.starts !== "run")) {
-    return argumentError(
-      io,
-      `--wait is only for commands that start a run, such as load.start or draft.check. ${name} starts none.`,
-    );
+  const flagError = checkWorkspaceFlags(name, values, io);
+  if (flagError !== undefined) {
+    return flagError;
   }
-  const call = { email: values.as, name, text, wait };
+  const call = { email: values.as, name, text, wait: values.wait === true, out: values.out };
   const file = values["input-file"];
   return file === undefined ? run(call, io) : runWithFile(file, call, io);
 }
@@ -355,10 +387,16 @@ function parse(args: string[]) {
     options: {
       all: { type: "boolean" },
       as: { type: "string" },
+      component: { type: "string" },
+      dataset: { type: "string" },
       days: { type: "string" },
       help: { type: "boolean", short: "h" },
+      input: { type: "string" },
       "input-file": { type: "string" },
       json: { type: "boolean" },
+      op: { type: "string" },
+      out: { type: "string" },
+      schema: { type: "boolean" },
       version: { type: "boolean" },
       wait: { type: "boolean" },
     },
@@ -426,7 +464,13 @@ async function helpFor({ values, positionals }: Arguments, io: Output): Promise<
   if (values.all === true && target !== undefined) {
     return argumentError(io, "Use --all without a namespace or command.");
   }
-  return showHelp(io, target, values.all === true, values.as);
+  return showHelp(io, target, values.all === true, values.as, {
+    op: values.op,
+    component: values.component,
+    dataset: values.dataset,
+    input: values.input,
+    schema: values.schema,
+  });
 }
 
 function isSpecial({ values, positionals: [name = ""] }: Arguments): boolean {

@@ -132,6 +132,7 @@ export { fixtureRepo } from "./commands/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
+export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
 export { firstSentence } from "./commands/describe-input.ts";
 export { folderFiles, type AttachedFiles } from "./chat/attached-files.ts";
 export { csvRow, parseCsv, SEED_FILE_CAP } from "./dbt/seed-csv.ts";

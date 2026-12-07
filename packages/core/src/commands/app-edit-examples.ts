@@ -1,0 +1,448 @@
+// Working examples for every app.edit op, component type, dataset source, and input type.
+// Tested against both the app.edit input schema and applyOp so help never drifts from reality.
+import type { AppOp } from "@dipper/contracts";
+
+export interface AppEditExample {
+  readonly app: string;
+  readonly ops: readonly AppOp[];
+}
+
+export const COMPONENT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
+  kpi: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "rev_kpi",
+          type: "kpi",
+          title: "Net revenue",
+          dataset: "kpis",
+          field: "orders.revenue",
+          compare: { label: "gross", field: "orders.gross_revenue" },
+          sparkline: true,
+        },
+      },
+    ],
+  },
+  line: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "rev_line",
+          type: "line",
+          title: "Revenue over time",
+          dataset: "daily",
+          x: "orders.created_at",
+          y: ["orders.revenue"],
+        },
+      },
+    ],
+  },
+  bar: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "channel_bar",
+          type: "bar",
+          title: "Revenue by channel",
+          dataset: "by_channel",
+          x: "orders.channel",
+          y: ["orders.revenue"],
+        },
+      },
+    ],
+  },
+  stacked_bar: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "channel_stacked_bar",
+          type: "stacked_bar",
+          title: "Revenue by channel",
+          dataset: "by_channel",
+          x: "orders.channel",
+          y: ["orders.revenue", "orders.discounts"],
+        },
+      },
+    ],
+  },
+  area: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "rev_area",
+          type: "area",
+          title: "Revenue trend",
+          dataset: "daily",
+          x: "orders.created_at",
+          y: ["orders.revenue"],
+        },
+      },
+    ],
+  },
+  stacked_area: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "rev_stacked_area",
+          type: "stacked_area",
+          title: "Revenue and discounts",
+          dataset: "daily",
+          x: "orders.created_at",
+          y: ["orders.revenue", "orders.discounts"],
+        },
+      },
+    ],
+  },
+  combo: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "rev_combo",
+          type: "combo",
+          title: "Revenue and orders",
+          dataset: "daily",
+          x: "orders.created_at",
+          bars: ["orders.revenue"],
+          lines: ["orders.count"],
+        },
+      },
+    ],
+  },
+  scatter: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "rev_scatter",
+          type: "scatter",
+          title: "Orders vs revenue",
+          dataset: "by_channel",
+          x: "orders.count",
+          y: "orders.revenue",
+          group: "orders.channel",
+        },
+      },
+    ],
+  },
+  driver_tree: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "new_tree",
+          type: "driver_tree",
+          title: "Net revenue drivers",
+          root: {
+            id: "net_rev",
+            label: "Net revenue",
+            dataset: "kpis",
+            field: "orders.revenue",
+            relation: "signed_sum",
+            children: [
+              {
+                id: "gross_rev",
+                label: "Gross revenue",
+                dataset: "kpis",
+                field: "orders.gross_revenue",
+                sign: "add",
+              },
+              {
+                id: "discounts",
+                label: "Discounts",
+                dataset: "kpis",
+                field: "orders.discounts",
+                sign: "subtract",
+                direction: "down_is_good",
+              },
+            ],
+          },
+        },
+      },
+    ],
+  },
+  table: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "channel_table",
+          type: "table",
+          title: "Channel breakdown",
+          dataset: "by_channel",
+          columns: ["orders.channel", "orders.revenue", "orders.count"],
+        },
+      },
+    ],
+  },
+  markdown: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "note_md",
+          type: "markdown",
+          text: "## Summary\nNet revenue after discounts.",
+        },
+      },
+    ],
+  },
+  section: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "sec_overview",
+          type: "section",
+          title: "Overview",
+        },
+      },
+    ],
+  },
+};
+
+export const DATASET_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
+  cube: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "dataset.add",
+        name: "sales_daily",
+        dataset: {
+          source: "cube",
+          measures: ["orders.revenue", "orders.count"],
+          timeDimension: {
+            dimension: "orders.created_at",
+            granularity: "day",
+            dateRange: "$dates",
+          },
+          compare: true,
+        },
+      },
+    ],
+  },
+  derived: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "dataset.add",
+        name: "channel_share",
+        dataset: {
+          source: "derived",
+          sql: "SELECT orders_channel, orders_revenue / NULLIF(SUM(orders_revenue) OVER (), 0) AS share FROM by_channel",
+        },
+      },
+    ],
+  },
+};
+
+export const INPUT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
+  date_range: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "input.add",
+        name: "period",
+        input: {
+          type: "date_range",
+          label: "Date range",
+          default: {
+            operator: "in_last",
+            count: 30,
+            unit: "day",
+            compare: "previous_period",
+          },
+        },
+      },
+    ],
+  },
+  select: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "input.add",
+        name: "channel",
+        input: {
+          type: "select",
+          label: "Channel",
+          options: ["web", "retail"],
+          default: "web",
+        },
+      },
+    ],
+  },
+  number: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "input.add",
+        name: "min_orders",
+        input: {
+          type: "number",
+          label: "Minimum orders",
+          default: 10,
+        },
+      },
+    ],
+  },
+};
+
+export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
+  "component.add": {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "rev_kpi",
+          type: "kpi",
+          title: "Net revenue",
+          dataset: "kpis",
+          field: "orders.revenue",
+          compare: { label: "gross", field: "orders.gross_revenue" },
+          sparkline: true,
+        },
+      },
+    ],
+  },
+  "component.update": {
+    app: "weekly-sales",
+    ops: [{ op: "component.update", id: "rev", set: { title: "Total revenue" } }],
+  },
+  "component.remove": {
+    app: "weekly-sales",
+    ops: [{ op: "component.remove", id: "rev" }],
+  },
+  "layout.move": {
+    app: "weekly-sales",
+    ops: [{ op: "layout.move", id: "rev", x: 0, y: 0 }],
+  },
+  "layout.resize": {
+    app: "weekly-sales",
+    ops: [{ op: "layout.resize", id: "rev", w: 6, h: 6 }],
+  },
+  "dataset.add": {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "dataset.add",
+        name: "sales_daily",
+        dataset: {
+          source: "cube",
+          measures: ["orders.revenue", "orders.count"],
+          timeDimension: {
+            dimension: "orders.created_at",
+            granularity: "day",
+            dateRange: "$dates",
+          },
+          compare: true,
+        },
+      },
+    ],
+  },
+  "dataset.update": {
+    app: "weekly-sales",
+    ops: [{ op: "dataset.update", name: "kpis", set: { compare: true } }],
+  },
+  "dataset.remove": {
+    app: "weekly-sales",
+    ops: [{ op: "dataset.remove", name: "unused" }],
+  },
+  "input.add": {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "input.add",
+        name: "period",
+        input: {
+          type: "date_range",
+          label: "Date range",
+          default: {
+            operator: "in_last",
+            count: 30,
+            unit: "day",
+            compare: "previous_period",
+          },
+        },
+      },
+    ],
+  },
+  "input.update": {
+    app: "weekly-sales",
+    ops: [{ op: "input.update", name: "dates", set: { label: "Reporting period" } }],
+  },
+  "input.remove": {
+    app: "weekly-sales",
+    ops: [{ op: "input.remove", name: "unused_input" }],
+  },
+  "callout.add": {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "callout.add",
+        callout: { id: "c1", text: "Confirm revenue definition with finance.", by: "Dipper" },
+      },
+    ],
+  },
+  "callout.update": {
+    app: "weekly-sales",
+    ops: [{ op: "callout.update", callout: "existing_callout", set: { text: "Updated note." } }],
+  },
+  "callout.remove": {
+    app: "weekly-sales",
+    ops: [{ op: "callout.remove", callout: "existing_callout" }],
+  },
+  "driver_tree.node.add": {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "driver_tree.node.add",
+        component: "tree",
+        parent: "orders_node",
+        node: {
+          id: "discounts_node",
+          label: "Discounts",
+          dataset: "kpis",
+          field: "orders.discounts",
+        },
+      },
+    ],
+  },
+  "driver_tree.node.update": {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "driver_tree.node.update",
+        component: "tree",
+        node: "orders_node",
+        set: { label: "Total orders", direction: "up_is_good" },
+      },
+    ],
+  },
+  "driver_tree.node.remove": {
+    app: "weekly-sales",
+    ops: [{ op: "driver_tree.node.remove", component: "tree", node: "aov_node" }],
+  },
+  "driver_tree.node.move": {
+    app: "weekly-sales",
+    ops: [{ op: "driver_tree.node.move", component: "tree", node: "aov_node", position: 0 }],
+  },
+};
