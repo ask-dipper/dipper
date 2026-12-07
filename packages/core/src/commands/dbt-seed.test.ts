@@ -174,6 +174,17 @@ describe("dbt.seed.edit", () => {
     await writeFile(join(repoDir, CSV_FILE), WRITTEN.replace("north,100", "north,99"));
     expect(await preview()).toMatchObject({ ok: false, error: { code: "conflict" } });
   });
+  it("does not treat a keyless update selector as a unique constraint", async () => {
+    await draft({ ...DRAFT, key: undefined });
+    expect(
+      await edit({ kind: "update", match: { target: "100" }, values: { target: "250" } }),
+    ).toMatchObject({ ok: true });
+  });
+  it("rejects invalid published metadata before keeping a row draft", async () => {
+    await published(WRITTEN, EXPECTED.replace("The sales region.", '""'));
+    expect(messageOf(await edit(update))).toContain("description");
+    expect((await seeds.get(NAME)).version).toBe(0);
+  });
   it("preserves a composite key and additional YAML when the edited draft is published", async () => {
     const { yaml } = await seedFilesOf(repoDir, { ...DRAFT, key: ["region", "target"] });
     const custom = `# Keep this note\n${yaml.text}`;

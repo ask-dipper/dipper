@@ -14,7 +14,7 @@ import { seedFiles } from "../marts/dbt.ts";
 import { entryNodeOf, typedColumn, withEntry } from "./files.ts";
 import { withoutEntry } from "./remove.ts";
 import { PASTE_CAP, readSeedCsv, SEED_FILE_CAP, type SeedTable } from "./seed-csv.ts";
-import type { SeedDraft } from "./seed.ts";
+import { SeedDraft } from "./seed.ts";
 import { ColumnYaml, piiOf } from "./watched.ts";
 
 /** The schema dbt builds a seed in, which Pipelines' namespace goes before. */
@@ -48,6 +48,7 @@ export interface DescribedColumn {
 
 /** A seed the project has: its CSV file, and the YAML file that describes it, where one does. */
 interface ProjectSeed {
+  readonly yamlText?: string;
   readonly entry?: Static<typeof Entry>;
   readonly csv: string | undefined;
   readonly yaml: string | undefined;
@@ -64,9 +65,10 @@ async function projectSeeds(repoDir: string) {
     files
       .filter((file) => /\.ya?ml$/u.test(file))
       .map(async (file) => {
-        const value: unknown = parse(await readFile(join(repoDir, file), "utf8"));
+        const yamlText = await readFile(join(repoDir, file), "utf8");
+        const value: unknown = parse(yamlText);
         const entries = Value.Check(SeedsYaml, value) ? (value.seeds ?? []) : [];
-        return entries.map((entry) => ({ file, entry }));
+        return entries.map((entry) => ({ file, entry, yamlText }));
       }),
   );
   return { folders, csv, entries: read.flat() };
@@ -96,7 +98,7 @@ async function projectSeed(repoDir: string, name: string): Promise<ProjectSeed |
     csv: file,
     yaml: described?.file,
     columns,
-    ...(described && { entry: described.entry }),
+    ...(described && { entry: described.entry, yamlText: described.yamlText }),
   };
 }
 
@@ -139,13 +141,9 @@ interface SeedBase {
 }
 export async function seedBase(repoDir: string, name: string): Promise<SeedBase> {
   const project = await projectSeed(repoDir, name);
-  const [csv, yaml] = await Promise.all(
-    [project?.csv, project?.yaml].map(async (file) =>
-      file === undefined ? undefined : repoText(repoDir, file),
-    ),
-  );
+  const csv = project?.csv === undefined ? undefined : await repoText(repoDir, project.csv);
   const hash = createHash("sha256")
-    .update(JSON.stringify([project?.csv, csv, project?.yaml, yaml]))
+    .update(JSON.stringify([project?.csv, csv, project?.yaml, project?.yamlText]))
     .digest("hex");
   return { project, csv, hash };
 }
@@ -170,7 +168,21 @@ export function publishedDefinition(base: SeedBase, seed: string): SeedDraft {
     return { name: column.name, description: column.description, type, pii };
   });
   const key = seedKey(entry);
-  return { seed, csv: base.csv, description: entry.description, columns, ...(key && { key }) };
+  const draft = {
+    seed,
+    csv: base.csv,
+    description: entry.description,
+    columns,
+    ...(key && { key }),
+  };
+  const [error] = Value.Errors(SeedDraft, draft);
+  if (error) {
+    throw new CommandError(
+      "invalid_input",
+      `Invalid seed definition at ${error.instancePath}: ${error.message}.`,
+    );
+  }
+  return draft;
 }
 
 export function verifySeedBase(actual: string, expected: string): void {

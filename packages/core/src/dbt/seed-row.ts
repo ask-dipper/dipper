@@ -116,11 +116,12 @@ export function editSeedRow(
   if (!current && fields.length !== header.length) {
     refuse("Supply every column for the new row.");
   }
-  const key =
-    op.kind === "add" ? identity(draft, op.identity) : (draft.key ?? Object.keys(op.match));
-  known(key, header);
-  mustSeeIdentity(draft, key, pii);
-  preventDuplicate(rows, after, key, current, draft, pii);
+  const key = op.kind === "add" ? identity(draft, op.identity) : draft.key;
+  if (key) {
+    known(key, header);
+    mustSeeIdentity(draft, key, pii);
+    preventDuplicate(rows, after, key, current, draft, pii);
+  }
   const before = current && show(pick(current, fields), draft, pii);
   if (current) {
     Object.assign(current, op.values);
