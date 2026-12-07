@@ -2,7 +2,6 @@
 // covered, with its width set by dragging its edge. Expand turns it into a full-page view of the
 // same conversation. The look is prototypes/look-and-feel/src/chat/ChatPanel.tsx.
 import {
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,7 +13,6 @@ import {
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Pond } from "../brand/pond.tsx";
-import { settle } from "../data/load.ts";
 import { useChatChord } from "../navigation/go-hint.tsx";
 import { Kbd } from "../navigation/kbd.tsx";
 import { chatKeys } from "../navigation/keys.ts";
@@ -40,7 +38,6 @@ import {
   AgentScreenshot,
   ActivityLine,
   DipperLine,
-  loadMarkdown,
   PersonBubble,
   ProblemLine,
   ProgressLine,
@@ -530,13 +527,6 @@ function useTranscript(view: ChatController["view"]) {
   return { rows, queries, empty };
 }
 
-/** Starts fetching the lazy Markdown renderer as soon as the chat panel opens. */
-function usePreloadMarkdown(): void {
-  useEffect(() => {
-    void settle(loadMarkdown());
-  }, []);
-}
-
 export function ChatPanel({
   api,
   chat,
@@ -553,7 +543,6 @@ export function ChatPanel({
   const { width, handle } = useWidth(panel);
   const { rows, empty, queries } = useTranscript(chat.view);
   const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);
-  usePreloadMarkdown();
   const sendStarter = (text: string): void => {
     chat.send({ text });
   };

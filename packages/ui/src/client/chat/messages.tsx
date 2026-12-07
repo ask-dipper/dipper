@@ -19,8 +19,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { Bird } from "../brand/bird.tsx";
 
 import { AnswerMention, MentionTag } from "./mention-tag.tsx";
-import { tagged } from "./answer-tags.ts";
-import { copiedText } from "./copy-answer.tsx";
+import { tagged, untagged } from "./answer-tags.ts";
 import { MetricTag } from "./metric-tag.tsx";
 import { NumberTag } from "./number-tag.tsx";
 import { AnswerPlaceProvider, ComponentPointer } from "./point.tsx";
@@ -57,7 +56,7 @@ const ANSWER_TEXT = "text-[14px] leading-relaxed wrap-anywhere text-foreground";
 
 /** Plain text shown in an answer bubble while the Markdown renderer loads. */
 function PendingAnswer({ text }: { readonly text: string }): ReactNode {
-  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap")}>{copiedText(text)}</p>;
+  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap")}>{untagged(text)}</p>;
 }
 
 /** An answer's Markdown, showing plain text for the moment the renderer takes to load. */
