@@ -6,6 +6,7 @@ import { Value } from "typebox/value";
 import { draftBody, Version } from "../drafts/schemas.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { MODEL_NAME } from "../model/names.ts";
+import { DbtEditDraft } from "./edit-draft.ts";
 
 /** A model's name, which is its table's name and its draft's. */
 export const ModelName = Type.String({
@@ -190,8 +191,12 @@ export const DbtDraft = Type.Object(
 );
 export type DbtDraft = Static<typeof DbtDraft>;
 
+/** A stored dbt model draft: either structured (dbt.draft) or file-based (dbt.edit). */
+export const StoredDbtDraft = Type.Union([DbtDraft, DbtEditDraft]);
+export type StoredDbtDraft = Static<typeof StoredDbtDraft>;
+
 /** A draft as it is stored: the model with who last changed it and when. */
-export const DbtDraftBody = draftBody(DbtDraft);
+export const DbtDraftBody = draftBody(StoredDbtDraft);
 export type DbtDraftBody = Static<typeof DbtDraftBody>;
 
 /** A saved dbt model draft and its version, as draft.get returns it. */

@@ -8,6 +8,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Added `dbt.get` and `dbt.edit` for surgical `old -> new` edits to existing dbt model SQL and YAML
+  files (and open dbt drafts) under the unified `dbt` draft kind, preserving comments, formatting,
+  and extra YAML keys, and widened `draft.get` and `draft.preview` output for kind `dbt` to
+  include file-based drafts and server-derived `columns`. Upgrade step: none.
+
 ## 0.1.3
 
 - `combo` and dual-axis `line` charts now support `y_axis` (left) and `right_axis` (right) `min`/`max` bounds, dual-axis auto-scaling refines tick steps (including `2.5` steps for rates/shares and large values so `0–100%` lines no longer jump to `200%`), and the Edit menu now lets editors adjust `Min`/`Max` axis bounds on single- and dual-axis charts. Upgrade step: none.

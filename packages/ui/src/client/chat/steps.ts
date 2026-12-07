@@ -96,6 +96,8 @@ const WORDS: Readonly<Record<string, Words>> = {
   "cube.view.draft": ["Saved a Cube view's draft", "Saving a Cube view's draft"],
   "cube.view.remove": ["Removed a Cube view", "Removing a Cube view"],
   "dbt.draft": ["Saved a dbt model's draft", "Saving a dbt model's draft"],
+  "dbt.get": ["Read a dbt model's files", "Reading a dbt model's files"],
+  "dbt.edit": ["Saved a draft of a dbt model's files", "Saving a draft of a dbt model's files"],
   "dbt.remove": ["Removed a dbt model", "Removing a dbt model"],
   "dbt.cleanup": ["Requested leftover table cleanup", "Requesting leftover table cleanup"],
   "dbt.cleanup.list": ["Found leftover tables", "Looking for leftover tables"],

@@ -22,7 +22,7 @@ const PUNCT = new Set(["(", ")", "[", "]", "{", "}", ",", ":", "=", "."]);
 const LITERALS = new Set(["true", "false", "True", "False", "none", "None"]);
 const SAFE_NAME = /^[A-Za-z0-9_]+$/;
 
-const FORBIDDEN_CONFIG_KEYS = new Set([
+export const FORBIDDEN_CONFIG_KEYS = new Set([
   "pre_hook",
   "post_hook",
   "pre-hook",

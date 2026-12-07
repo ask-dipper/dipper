@@ -1,7 +1,13 @@
 // A made-up draft of Acme's fct_sales, for the Models layer's stories and tests
 // (concept/interface.md#drafts-in-the-app): it adds discount_code, drops is_return, and takes the
 // order's share of discounts off net_revenue.
-import type { DbtColumn, DbtModelPreview, KeptModelDraft, ListedDraft } from "@dipper/core/browser";
+import type {
+  DbtColumn,
+  DbtModelPreview,
+  KeptModelDraft,
+  ListedDraft,
+  ModelColumn,
+} from "@dipper/core/browser";
 import type { Api } from "../src/client/api.ts";
 import { CALENDAR } from "../test/client/fake-api.ts";
 
@@ -124,6 +130,40 @@ export const SALES_PREVIEW: DbtModelPreview = {
     ],
   },
   unflagged: [],
+};
+
+/** A file-based (dbt.edit) version of the same fct_sales draft, for stories and tests. */
+export const SALES_EDIT_KEPT: KeptModelDraft = {
+  name: "fct_sales",
+  by: "maya@acme.com",
+  at: "2026-11-18T14:05:00.000Z",
+  version: 3,
+  definition: {
+    edit: true,
+    model: "fct_sales",
+    description: "One sale or return line of an order.",
+    sqlFile: "transform/models/marts/shopify/fct_sales.sql",
+    sql: SQL_AFTER,
+    sqlBase: "published-sql-hash",
+  },
+};
+
+const EDIT_MODEL_COLUMNS: ModelColumn[] = COLUMNS.map(({ references, ...column }) => ({
+  name: column.name,
+  description: column.description,
+  type: column.type,
+  ...(column.pii ? { pii: true as const } : {}),
+  unique: column.unique === true,
+  notNull: column.notNull === true,
+  ...(references === undefined
+    ? {}
+    : { references: { mart: references.model, column: references.column } }),
+}));
+
+/** Preview for the file-based dbt.edit draft, with columns derived on the server. */
+export const SALES_EDIT_PREVIEW: DbtModelPreview = {
+  ...SALES_PREVIEW,
+  columns: EDIT_MODEL_COLUMNS,
 };
 
 /** The commands a developer's Models layer runs for fct_sales's draft. */

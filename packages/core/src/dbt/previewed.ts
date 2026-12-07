@@ -2,6 +2,7 @@
 // as schemas with no Node modules, so the app can parse a preview too.
 import Type, { type Static } from "typebox";
 import { Version } from "../drafts/schemas.ts";
+import { ModelColumn } from "../marts/results.ts";
 import { DbtCheck } from "./checks.ts";
 
 const Readers = Type.Object(
@@ -48,5 +49,10 @@ export const DbtModelPreview = Type.Object({
     description:
       "Columns the project flags as personal data that the draft says aren't, as model.column for a draft below it. Name them to the person before publishing.",
   }),
+  columns: Type.Optional(
+    Type.Array(ModelColumn, {
+      description: "The model's columns as the draft defines them.",
+    }),
+  ),
 });
 export type DbtModelPreview = Static<typeof DbtModelPreview>;

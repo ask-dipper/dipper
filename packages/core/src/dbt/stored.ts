@@ -3,13 +3,13 @@
 // model, snapshot, or seed, kept by its name, and shared by developers and Dipper's support account
 // (drafts/versioned.ts). Each is saved only under a name no other kind has (names.ts).
 import type { Drafts } from "../drafts/versioned.ts";
-import type { DbtDraft } from "./draft.ts";
+import type { StoredDbtDraft } from "./draft.ts";
 import { freeNameFor } from "./names.ts";
 import type { SeedDraft } from "./seed.ts";
 import type { SnapshotDraft } from "./snapshot.ts";
 import { DBT_STORAGE, SEED_STORAGE, SNAPSHOT_STORAGE } from "./storage.ts";
 
-export const DBT_DRAFTS: Drafts<DbtDraft> = {
+export const DBT_DRAFTS: Drafts<StoredDbtDraft> = {
   ...DBT_STORAGE,
   nameOf: ({ model }) => model,
   beforeSave: freeNameFor("model"),
