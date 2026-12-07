@@ -20,10 +20,13 @@ lock=$DIPPER_DATA_DIR/web.lock
 mkdir -p "$DIPPER_DATA_DIR"
 # When the process started, which tells it from one that reused its number, as after a reboot.
 started() { ps -p "$1" -o lstart= 2>/dev/null || true; }
-# Whether the lock's process is still the Dipper web server that took it.
+# Whether the lock's process is still the Dipper web server that took it. A server from a release
+# before packages/server runs from the second path.
 serving() {
-  [[ $1 =~ ^[0-9]+$ ]] && [[ $(started "$1") == "$(sed -n 's/^started=//p' "$lock")" ]] &&
-    [[ $(ps -p "$1" -o command= 2>/dev/null || true) == *packages/ui/src/server/main.ts* ]]
+  local command
+  [[ $1 =~ ^[0-9]+$ ]] && [[ $(started "$1") == "$(sed -n 's/^started=//p' "$lock")" ]] || return 1
+  command=$(ps -p "$1" -o command= 2>/dev/null || true)
+  [[ $command == *packages/server/src/main.ts* || $command == *packages/ui/src/server/main.ts* ]]
 }
 # One launcher at a time reads the lock and takes it, inside the folder web.lock.taking, which
 # mkdir makes for one of them only. One left by a launcher that died there is gone after a minute.

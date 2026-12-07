@@ -54,7 +54,7 @@ fi
 
 # The stack's settings, with the tunnel's own on top.
 DIPPER_WEB_URL="$url" DIPPER_PUBLIC_URL="$DIPPER_TUNNEL_URL" \
-  stack/client.sh stack/web-server.sh node packages/ui/src/server/main.ts &
+  stack/client.sh stack/web-server.sh node packages/server/src/main.ts &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 # Funnel goes on only once this server answers, and listens on the port itself.

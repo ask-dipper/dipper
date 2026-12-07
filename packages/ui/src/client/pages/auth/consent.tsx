@@ -1,5 +1,5 @@
 // The pages an MCP client, such as Claude, sends someone to so it can act as them
-// (packages/ui/src/server/oauth.ts). /connect carries on once they have signed in, and
+// (packages/server/src/oauth.ts). /connect carries on once they have signed in, and
 // /connect/allow asks them, the first time, to allow the app. Each page reads the app's request
 // from its own address.
 import { Problem } from "../../states/problem.tsx";

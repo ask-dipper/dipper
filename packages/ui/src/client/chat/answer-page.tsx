@@ -1,5 +1,5 @@
 // One answer from a conversation, alone on a page. The server opens it in a headless browser to
-// draw the answer's PNG (packages/ui/src/server/chat.ts), and waits for [data-ready].
+// draw the answer's PNG (packages/server/src/chat.ts), and waits for [data-ready].
 import { ANSWER } from "@dipper/core/browser";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { Loaded } from "../states/loaded.tsx";

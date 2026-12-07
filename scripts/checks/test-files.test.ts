@@ -26,7 +26,7 @@ test("names story files that Storybook and the stories test leave out", () => {
     "packages/ui/src/client/components/kpi.stories.tsx",
     "packages/ui/src/client/foundations.stories.tsx",
     "packages/ui/src/client/components/kpi.stories.ts",
-    "packages/ui/src/server/server.stories.tsx",
+    "packages/server/src/server.stories.tsx",
     "packages/core/src/a.stories.tsx",
     "packages/ui/src/client/intro.stories.mdx",
     "packages/ui/src/client/stories/sample.ts",
@@ -35,7 +35,7 @@ test("names story files that Storybook and the stories test leave out", () => {
   const problem = "is named like a story, but Storybook and the stories test don't read it.";
   expect(unrenderedStories(files)).toEqual([
     `packages/ui/src/client/components/kpi.stories.ts ${problem}`,
-    `packages/ui/src/server/server.stories.tsx ${problem}`,
+    `packages/server/src/server.stories.tsx ${problem}`,
     `packages/core/src/a.stories.tsx ${problem}`,
     `packages/ui/src/client/intro.stories.mdx ${problem}`,
   ]);

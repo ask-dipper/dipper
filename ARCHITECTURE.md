@@ -25,7 +25,7 @@ flowchart TB
     direction LR
     client["Web client<br/><i>packages/ui/src/client</i><br/>pages, chart tiles, chat panel"]
     charts["Chart primitives<br/><i>packages/charts</i>"]
-    server["Web server<br/><i>packages/ui/src/server</i><br/>sign-in, commands, chat, /mcp, timers"]
+    server["Web server<br/><i>packages/server/src</i><br/>sign-in, commands, chat, /mcp, timers"]
     agent["Chat agent<br/><i>packages/agent</i><br/>prompt, tools, hooks"]
     mcp["External MCP<br/><i>packages/mcp-server</i><br/>a few fixed tools"]
     cli["dipper CLI<br/><i>packages/cli</i>"]
@@ -295,7 +295,7 @@ flowchart LR
 ## What runs with nobody asking
 
 A stack has one web server and nothing else that wakes, so the timers live there
-(`packages/ui/src/server/schedule.ts`, and the agent's `follow/` for followed runs). Each pass
+(`packages/server/src/schedule.ts`, and the agent's `follow/` for followed runs). Each pass
 runs commands like any other caller.
 
 ```mermaid
@@ -379,10 +379,10 @@ flowchart TB
 Start with the surface that makes the call, then follow it into core:
 
 1. For the CLI, start at `packages/cli/src/cli.ts`. For the browser, start at
-   `packages/ui/src/server/commands.ts`. For external MCP, start at
+   `packages/server/src/commands.ts`. For external MCP, start at
    `packages/mcp-server/src/handler.ts`. [packages/ui/ARCHITECTURE.md](packages/ui/ARCHITECTURE.md)
-   also maps the web app.
-2. For chat, start at `packages/ui/src/server/chat.ts` and follow it into the agent's
+   and [packages/server/ARCHITECTURE.md](packages/server/ARCHITECTURE.md) also map the web app.
+2. For chat, start at `packages/server/src/chat.ts` and follow it into the agent's
    `extension.ts`, `tools/commands.ts`, and `hooks/writes.ts`. [packages/agent/ARCHITECTURE.md](packages/agent/ARCHITECTURE.md)
    shows how chat chooses a command and asks before a write.
 3. The surfaces converge at `packages/core/src/registry.ts`. Read it with `command.ts` for
@@ -400,9 +400,11 @@ production. Follow them backward from `contracts` or `charts` to see which packa
 ```mermaid
 flowchart TB
   ui["@dipper/ui"] --> agent["@dipper/agent"]
-  ui --> mcp["@dipper/mcp-server"]
   ui --> core["@dipper/core"]
   ui --> charts["@dipper/charts"]
+  server["@dipper/server"] --> agent
+  server --> mcp["@dipper/mcp-server"]
+  server --> core
   cli["@dipper/cli"] --> core
   mcp --> core
   agent --> core

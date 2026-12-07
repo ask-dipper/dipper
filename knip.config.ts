@@ -11,7 +11,8 @@ const config: KnipConfig = {
       includeEntryExports: false,
     },
     // The Vite plugin discovers index.html's script, but not the separate MCP view.html.
-    "packages/ui": { entry: ["src/server/main.ts", "src/client/view/main.ts"] },
+    "packages/ui": { entry: ["src/client/view/main.ts"] },
+    "packages/server": { entry: ["src/main.ts"] },
     "packages/*": {},
   },
   ignore: ["prototypes/**"],

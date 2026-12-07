@@ -15,7 +15,7 @@ has_model=0
 client=
 built=0
 # Keep the Node entry point in the array so it always has an element on macOS Bash 3.2.
-server_args=(packages/ui/src/server/main.ts)
+server_args=(packages/server/src/main.ts)
 
 while (($#)); do
   case $1 in
@@ -120,7 +120,7 @@ if [[ $built == 1 ]]; then
   "$root/stack/check-web-build.sh"
 else
   pnpm --filter @dipper/ui build:mcp
-  server_args=(packages/ui/src/server/main.ts --dev "${server_args[@]:1}")
+  server_args=(packages/server/src/main.ts --dev "${server_args[@]:1}")
 fi
 export DIPPER_WEB_URL=${DIPPER_WEB_URL:-http://127.0.0.1:5173}
 exec "$root/stack/client.sh" "$root/stack/web-server.sh" node "${server_args[@]}"
