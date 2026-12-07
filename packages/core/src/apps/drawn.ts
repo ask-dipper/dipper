@@ -11,23 +11,29 @@ import {
   formatSingle,
   numberFormatOf,
   boundOf,
+  datasetGrouping,
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
   driverTreeDepth,
   type DriverTreeComponent,
+  hasSeriesSplit,
   compareSource,
   kpi,
+  percentStackProblem,
   sparklineSource,
+  stackProblem,
   withLabels,
   placeholder,
   section,
+  series,
   table,
   totalCells,
   totalText,
   type App,
   type Component,
   type DataComponent,
+  type Dataset,
   readsDataset,
   type DatasetResult,
 } from "@dipper/contracts";
@@ -124,7 +130,35 @@ async function problemOr<T>(run: () => Promise<T>): Promise<T | { readonly probl
   }
 }
 
-function drawnFrom(component: DataComponent, result: DatasetResult): Omit<Drawn, "id" | "type"> {
+function stackNote(
+  component: DataComponent,
+  result: DatasetResult,
+  dataset: Dataset | undefined,
+): string | undefined {
+  if (
+    !series.is(component) ||
+    (component.type !== "stacked_bar" && component.type !== "stacked_area")
+  ) {
+    return undefined;
+  }
+  const all = labelled(component, result.columns);
+  const yColumns = component.y.flatMap((name) => all.find((column) => column.name === name) ?? []);
+  const grouping = dataset === undefined ? [] : datasetGrouping(dataset);
+  const hasSplit = hasSeriesSplit(result.columns, grouping, component.x);
+  const problem = stackProblem(yColumns, hasSplit);
+  if (problem !== undefined) {
+    return problem;
+  }
+  return component.percent === true
+    ? percentStackProblem(result.current.rows, component.y)
+    : undefined;
+}
+
+function drawnFrom(
+  component: DataComponent,
+  result: DatasetResult,
+  dataset: Dataset | undefined,
+): Omit<Drawn, "id" | "type"> {
   const bound = boundOf(component);
   const names = bound.shown(result.columns);
   const missing = names.filter((name) => !result.columns.some((column) => column.name === name));
@@ -158,11 +192,13 @@ function drawnFrom(component: DataComponent, result: DatasetResult): Omit<Drawn,
     );
   const labels = columns.map((column) => column.shortTitle ?? column.title);
   const totals = totalsRow(component, columns, result);
+  const note = stackNote(component, result, dataset);
   return {
     state: "drawn",
     rows: rows.length,
     shows: [labels, ...sample],
     ...(totals === undefined ? {} : { totals }),
+    ...(note === undefined ? {} : { note }),
   };
 }
 
@@ -320,6 +356,19 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
   const load = async (dataset: string): Promise<Loaded> =>
     problemOr(async () => ({ result: await run(dataset) }));
   const gaps = gapsFor(context);
+  const drawData = async (component: DataComponent): Promise<Drawn> => {
+    const { id, type } = component;
+    const [loaded, sparkline, compare] = await Promise.all([
+      load(component.dataset),
+      sparklineOf(component, { load, context, app, inputs }),
+      compareOf(component, load),
+    ]);
+    if ("problem" in loaded) {
+      return { id, type, state: "failed", problem: loaded.problem };
+    }
+    const drawn = drawnFrom(component, loaded.result, app.datasets?.[component.dataset]);
+    return { id, type, ...withProblem(drawn, sparkline ?? compare) };
+  };
   const draw = async (component: Component): Promise<Drawn> => {
     const { id, type } = component;
     if (section.is(component)) {
@@ -335,15 +384,7 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     if (!readsDataset(component)) {
       return { id, type, state: component.text.trim() === "" ? "empty" : "drawn" };
     }
-    const [loaded, sparkline, compare] = await Promise.all([
-      load(component.dataset),
-      sparklineOf(component, { load, context, app, inputs }),
-      compareOf(component, load),
-    ]);
-    if ("problem" in loaded) {
-      return { id, type, state: "failed", problem: loaded.problem };
-    }
-    return { id, type, ...withProblem(drawnFrom(component, loaded.result), sparkline ?? compare) };
+    return drawData(component);
   };
   return Promise.all(chosen(app, request.components).map(draw));
 }

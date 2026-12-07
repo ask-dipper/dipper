@@ -116,7 +116,20 @@ describe("app.edit focused help (#178)", () => {
     expect(text).toContain("driver_tree");
     expect(text).toContain("derived");
     expect(text).toContain("date_range");
+    expect(text).toContain("percent: true");
   });
+
+  it.each(["stacked_bar", "stacked_area"] as const)(
+    "documents percent: true on %s component help and app.edit schema",
+    (component) => {
+      const text = textOf(appEditHelp("app.edit  (write, editor)", fullSchema, { component }));
+      expect(text).toContain("percent —");
+      expect(text).toContain("100%");
+      const described = JSON.stringify(fullSchema);
+      expect(described).toContain('"percent"');
+      expect(described).toContain("normalizes each bucket to 100%");
+    },
+  );
 
   it("provides a focused page with a valid example for every component type, op, dataset source, and input type", () => {
     for (const op of AppOp.anyOf.map((variant) => variant.properties.op.const)) {

@@ -3,7 +3,7 @@
 // side has room, so the card stays in view as it changes. When neither side has room, it docks
 // over the page's right edge, where the layout stays as it is, or along the bottom of a narrow
 // window.
-import { placedComponents, type Component } from "@dipper/core/browser";
+import { placedComponents, series, type AxisEnds, type Component } from "@dipper/core/browser";
 import { PencilIcon, XIcon } from "lucide-react";
 import {
   createContext,
@@ -142,10 +142,40 @@ export function CardMenu({ id, title, children }: CardMenuProps): ReactNode {
   );
 }
 
+function sharedScaleEnd(
+  siblings: readonly (readonly [number | undefined, number | undefined])[],
+): AxisEnds | undefined {
+  const min = siblings.map(([lo]) => lo).find((v) => v !== undefined);
+  const max = siblings.map(([, hi]) => hi).find((v) => v !== undefined);
+  if (min === undefined && max === undefined) {
+    return undefined;
+  }
+  return { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
+}
+
+/** Ends set by other charts in the same `y_axis.scale`, so the Edit menu can show and respect them. */
+function useScaleEnds(component: Component): AxisEnds | undefined {
+  const { app } = usePage();
+  const scale = series.is(component) ? component.y_axis?.scale : undefined;
+  if (scale === undefined) {
+    return undefined;
+  }
+  const siblings = placedComponents(app)
+    .map((placed) => placed.component)
+    .filter(
+      (other) => other.id !== component.id && series.is(other) && other.y_axis?.scale === scale,
+    )
+    .map((other): readonly [number | undefined, number | undefined] =>
+      series.is(other) ? [other.y_axis?.min, other.y_axis?.max] : [undefined, undefined],
+    );
+  return sharedScaleEnd(siblings);
+}
+
 function MenuBody({ component, title }: { component: Component; title: string }): ReactNode {
   const edit = useEdit();
+  const scaleEnds = useScaleEnds(component);
   return edit === undefined ? null : (
-    <ComponentForm component={component} shown={title} edit={edit} />
+    <ComponentForm component={component} shown={title} scaleEnds={scaleEnds} edit={edit} />
   );
 }
 

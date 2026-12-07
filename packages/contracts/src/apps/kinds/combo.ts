@@ -22,6 +22,8 @@ import {
   type Grouped,
 } from "./parts.ts";
 
+import { AxisEnds, axisEndsProblems } from "./y-axis.ts";
+
 const TYPE = "combo";
 
 /** What a combo chart draws, of an app's fields or of an answer's members. */
@@ -54,6 +56,15 @@ const schema = Type.Object(
     labels,
     colors,
     strokes,
+    y_axis: Type.Optional({
+      ...AxisEnds,
+      description: "Fixes the left (bars) axis' ends, such as { min: 0, max: 50000 }.",
+    }),
+    right_axis: Type.Optional({
+      ...AxisEnds,
+      description:
+        "Fixes the right (lines) axis' ends, such as { min: 0, max: 1 } for a cumulative share or rate.",
+    }),
   },
   strict,
 );
@@ -129,6 +140,8 @@ function bind(component: ComboComponent): Bound<Static<typeof answer>> {
           (name) =>
             `${component.id} sets a stroke for ${name}, which isn't one of its lines: ${lines.join(", ")}.`,
         ),
+      ...axisEndsProblems(component.id, "y_axis", component.y_axis),
+      ...axisEndsProblems(component.id, "right_axis", component.right_axis),
     ],
     datasetProblems: (dataset) => datasetProblems(component, dataset),
     derivedProblems: [],

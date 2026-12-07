@@ -63,7 +63,7 @@ The commands the prompt lists are grouped in sets, each with the agent's rules f
 
 A change to an app's draft returns the draft, which says whether the file is valid. It doesn't say whether the components still draw: a derived dataset's SQL can fail, or a component can name a column the SQL no longer returns.
 
-- `app.check` says what each component shows, without a browser: whether it drew, came back empty, or failed and why, with its first rows written as the page writes them, such as `$1,204`. It reads the published app, or the draft for an editor who asks.
+- `app.check` says what each component shows, without a browser: whether it drew, came back empty, or failed and why, with its first rows written as the page writes them, such as `$1,204`, and a `note` when a chart falls back from what was asked (such as unstacked bars or dropping 100% stacking). It reads the published app, or the draft for an editor who asks.
 - After every change the in-app agent makes to an app's draft, Dipper runs `app.check` on the draft and adds what it found to the result. A change to one component or to the layout checks the components the draft changed. Any other change, such as to a dataset or an input, checks them all.
 - The agent's instructions say to fix a failed component, or undo the change, before it answers, and to read what the component shows before it describes the result.
 - The check reads rows, not pixels. It doesn't catch a chart that draws badly.

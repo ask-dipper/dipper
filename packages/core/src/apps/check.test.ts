@@ -176,6 +176,39 @@ describe("checkApp", () => {
     },
   );
 
+  it.each(["stacked_bar", "stacked_area"])(
+    "accepts percent: true on %s, and refuses y_axis or reference_lines alongside it",
+    (type) => {
+      const stacked = variant(
+        "type: line, at: { x: 0, y: 8, w: 8, h: 22 }, dataset: revenue_weekly, x: orders.ordered_at, y: [orders.net_revenue]",
+        `type: ${type}, at: { x: 0, y: 8, w: 8, h: 22 }, dataset: revenue_weekly, x: orders.ordered_at, y: [orders.net_revenue], percent: true`,
+      );
+      expect(problems(stacked)).toEqual([]);
+      expect(
+        problems(stacked.replace("percent: true", "percent: true, y_axis: { min: 0, max: 1 }")),
+      ).toEqual([
+        "rev_trend is 100% stacked, which fixes its value axis to 0%–100% and takes no y_axis. Remove percent, or its y_axis.",
+      ]);
+      expect(
+        problems(
+          stacked.replace("percent: true", "percent: true, reference_lines: [{ value: 1 }]"),
+        ),
+      ).toEqual([
+        "rev_trend is 100% stacked, which draws no reference lines. Remove percent, or its reference_lines.",
+      ]);
+    },
+  );
+
+  it.each(["line", "bar", "area"])("refuses percent: true on a %s chart", (type) => {
+    const chart = variant(
+      "type: line, at: { x: 0, y: 8, w: 8, h: 22 }, dataset: revenue_weekly, x: orders.ordered_at, y: [orders.net_revenue]",
+      `type: ${type}, at: { x: 0, y: 8, w: 8, h: 22 }, dataset: revenue_weekly, x: orders.ordered_at, y: [orders.net_revenue], percent: true`,
+    );
+    expect(problems(chart)).toEqual([
+      `rev_trend is a ${type} chart, which can't be 100% stacked. Make it a stacked_bar or stacked_area chart, or remove percent.`,
+    ]);
+  });
+
   it("requires chart y to name measures rather than grouping dimensions", () => {
     expect(problems(variant("y: [orders.net_revenue]", "y: [orders.ordered_at]"))).toEqual([
       "rev_trend's y must name measures in dataset revenue_weekly: orders.ordered_at.",

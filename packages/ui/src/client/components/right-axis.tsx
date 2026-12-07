@@ -2,6 +2,7 @@
 // and its others against the left. Each is fitted to its own lines in round steps, as many as the
 // other's, so the two share one grid (data/combo-axes.ts), and each is written as its first
 // measure is.
+import type { AxisEnds } from "@dipper/core/browser";
 import { useMemo, type ReactNode } from "react";
 import { Grid } from "@dipper/charts";
 import { fittedAxes, rangeOf } from "../data/combo-axes.ts";
@@ -30,19 +31,28 @@ const keysOf = (series: readonly ChartSeries[]): string[] =>
  * The chart's two axes, when it is a line chart with a series on each. Undefined otherwise: the
  * chart then has the one axis of every series chart.
  */
-export function useTwoAxes(lines: boolean, data: ChartData): ValueAxes | undefined {
+export function useTwoAxes(
+  lines: boolean,
+  data: ChartData,
+  yAxis?: AxisEnds,
+  rightAxis?: AxisEnds,
+): ValueAxes | undefined {
   return useMemo(() => {
     const right = data.series.filter((series) => series.axis === RIGHT);
     const left = data.series.filter((series) => series.axis !== RIGHT);
     if (!lines || right.length === 0 || left.length === 0) {
       return undefined;
     }
-    const aligned = fittedAxes(rangeOf(data.rows, keysOf(left)), rangeOf(data.rows, keysOf(right)));
+    const aligned = fittedAxes(
+      rangeOf(data.rows, keysOf(left)),
+      rangeOf(data.rows, keysOf(right)),
+      { left: yAxis, right: rightAxis },
+    );
     return {
       domains: domainsOf(aligned),
       grid: <Grid key="grid" horizontal rowTickValues={aligned.left.ticks} />,
       axes: [sideAxis(left[0], LEFT, aligned.left), sideAxis(right[0], RIGHT, aligned.right)],
       series: data.series,
     };
-  }, [lines, data]);
+  }, [lines, data, yAxis, rightAxis]);
 }

@@ -3,7 +3,7 @@
 import type { TooltipRow } from "@dipper/charts";
 import { formatNumber } from "../data/format.ts";
 import { COMPARISON, type ChartSeries } from "../data/series.ts";
-import { totals } from "../data/stack.ts";
+import { RAW, totals } from "../data/stack.ts";
 import { faded } from "./series-types.tsx";
 
 /** A label that says when its series is read off the right axis. */
@@ -12,12 +12,18 @@ export const sided = (label: string, { axis }: ChartSeries): string =>
 
 /**
  * A stack's hovered bucket: each segment, their total, and the comparison period's total. Of the
- * segments the chart draws, so the total is the height of what shows.
+ * segments the chart draws, so the total is the height of what shows. When `percentAll` is set
+ * (for a 100% stacked chart), each segment writes `<share> (<raw>)` and Total / comparison Total
+ * show the full bucket's raw totals across all series.
  */
 export function stackRows(
   series: readonly ChartSeries[],
   point: Readonly<Record<string, unknown>>,
+  percentAll?: readonly ChartSeries[],
 ): TooltipRow[] {
+  if (percentAll !== undefined) {
+    return percentStackRows(series, point, percentAll);
+  }
   const first = series[0];
   if (first === undefined) {
     return [];
@@ -25,6 +31,36 @@ export function stackRows(
   const { current, comparison } = totals(series, point);
   const segments = series.map((s) => valueRow(s.label, s.color, point[s.key], s));
   if (series.length > 1) {
+    segments.push(valueRow("Total", TOTAL, current, first));
+  }
+  if (comparison !== undefined) {
+    segments.push(valueRow(comparedLabel("Total", point), TOTAL, comparison, first));
+  }
+  return segments;
+}
+
+function percentRow(series: ChartSeries, point: Readonly<Record<string, unknown>>): TooltipRow {
+  const share = point[series.key];
+  const raw = point[`${series.key}${RAW}`];
+  const written =
+    typeof share === "number" && typeof raw === "number"
+      ? `${formatNumber(share, "percent")} (${formatNumber(raw, series.column.format, series.format)})`
+      : "–";
+  return { label: series.label, color: series.color, value: written };
+}
+
+function percentStackRows(
+  shown: readonly ChartSeries[],
+  point: Readonly<Record<string, unknown>>,
+  all: readonly ChartSeries[],
+): TooltipRow[] {
+  const first = shown[0] ?? all[0];
+  if (first === undefined) {
+    return [];
+  }
+  const { current, comparison } = totals(all, point, RAW);
+  const segments = shown.map((s) => percentRow(s, point));
+  if (all.length > 1) {
     segments.push(valueRow("Total", TOTAL, current, first));
   }
   if (comparison !== undefined) {

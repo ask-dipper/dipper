@@ -122,6 +122,25 @@ describe("answer.show", () => {
     ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
+  it("carries percent: true on stacked_bar and stacked_area, and refuses it on non-stacked charts", async () => {
+    fake.replies.push(byChannel, byChannel);
+    for (const type of ["stacked_bar", "stacked_area"] as const) {
+      const component = { ...REQUEST.component, type, percent: true };
+      await expect(
+        runCommand("answer.show", { ...REQUEST, component }, context()),
+      ).resolves.toMatchObject({
+        ok: true,
+        result: { app: { layout: { fill: { type, percent: true } } } },
+      });
+    }
+    for (const type of ["line", "bar", "area"] as const) {
+      const component = { ...REQUEST.component, type, percent: true };
+      await expect(
+        runCommand("answer.show", { ...REQUEST, component }, context()),
+      ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    }
+  });
+
   it("refuses a component that reads an input the answer doesn't have", async () => {
     const { inputs: _inputs, ...request } = REQUEST;
     const answered = await runCommand("answer.show", request, context());

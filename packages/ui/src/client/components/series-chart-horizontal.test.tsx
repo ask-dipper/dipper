@@ -108,6 +108,27 @@ describe("SeriesChart, horizontal", () => {
       expect((zero - bar(returns, "x")) / (end(wholesale) - zero)).toBeCloseTo(1 / 3);
     });
 
+    it("draws horizontal 100% stacked bars when percent is true", async () => {
+      const stack: ChartData = {
+        time: false,
+        series: ["Online", "Wholesale", "Retail"].map((label, index) => ({
+          key: `s${String(index)}`,
+          label,
+          column: revenue,
+          color: `var(--chart-${String(index + 1)})`,
+        })),
+        rows: [{ label: "Feb", s0: 100, s1: 200, s2: 100 }],
+      };
+      const { container } = render(
+        <SeriesChart kind="stacked_bar" data={stack} horizontal percent />,
+      );
+      const bar = await drawnBars(container);
+      const totalWidth = bar(0, "width") + bar(1, "width") + bar(2, "width");
+      expect(bar(0, "width") / totalWidth).toBeCloseTo(0.25, 1);
+      expect(bar(1, "width") / totalWidth).toBeCloseTo(0.5, 1);
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
     it("marks no events, even over time", async () => {
       const sale: Event = {
         id: "sale",

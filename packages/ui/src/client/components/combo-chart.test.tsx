@@ -147,4 +147,22 @@ describe("ComboChart", () => {
     render(<ComboChart data={{ ...data, rows: [] }} />);
     expect(screen.getByText("No data for these dates.")).toBeTruthy();
   });
+
+  it("renders pinned yAxis and rightAxis bounds and clips out-of-range marks", async () => {
+    const { container } = render(
+      <ComboChart data={data} yAxis={{ min: 0, max: 20_000 }} rightAxis={{ min: 0, max: 0.2 }} />,
+    );
+    const labels = await waitFor(() => {
+      const found = [...container.querySelectorAll("span.text-chart-label")].map(
+        (label) => label.textContent,
+      );
+      expect(found).toContain("20%");
+      return found;
+    });
+    expect(labels).toContain("$20K");
+    expect(labels).not.toContain("$40K");
+    expect(labels).not.toContain("40%");
+    // ChartSvgFrame clips preOverlay marks (bars + line) to the plot bounds when FixedDomains is set.
+    expect(container.querySelector("g[clip-path^='url(#']")).not.toBeNull();
+  });
 });

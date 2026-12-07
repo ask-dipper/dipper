@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // A chart's y_axis: fixed ends, and a scale shared with the page's other charts, so a chart with
 // values ten times another's draws ten times as tall.
-import type { SeriesType, YAxis } from "@dipper/core/browser";
+import type { AxisEnds, SeriesType, YAxis } from "@dipper/core/browser";
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ChartData } from "../data/series.ts";
@@ -85,5 +85,39 @@ describe("a chart's y_axis", () => {
     expect(axes["small"]).toEqual(axes["big"]);
     expect(axes["alone"]?.[0]).toBe("250");
     expect(axes["alone"]?.at(-1)).toBe("50");
+  });
+
+  it("applies pinned yAxis and rightAxis on a dual-axis line chart", async () => {
+    const rate = {
+      type: "number" as const,
+      name: "orders.return_rate",
+      title: "Return rate",
+      format: "percent",
+    };
+    const dualData: ChartData = {
+      time: true,
+      series: [
+        { key: "s0", label: "Orders", column: orders, color: "var(--chart-1)" },
+        { key: "s1", label: "Return rate", column: rate, color: "var(--chart-2)", axis: "right" },
+      ],
+      rows: [
+        { date: new Date(2026, 1, 2), label: "Feb 2, 2026", s0: 100, s1: 0.1 },
+        { date: new Date(2026, 1, 9), label: "Feb 9, 2026", s0: 200, s1: 0.3 },
+      ],
+    };
+    const rightAxis: AxisEnds = { min: 0, max: 0.5 };
+    const { container } = render(
+      <SeriesChart
+        id="dual"
+        kind="line"
+        data={dualData}
+        yAxis={{ min: 0, max: 400 }}
+        rightAxis={rightAxis}
+      />,
+    );
+    const labels = await axisOf(container);
+    expect(labels).toContain("400");
+    expect(labels).toContain("50%");
+    expect(labels).toContain("0%");
   });
 });

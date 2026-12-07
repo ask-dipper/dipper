@@ -376,6 +376,22 @@ describe("component setting help", () => {
     expect(text).toContain('"y_axis"');
     expect(text).toContain('"placeholder"');
   });
+  it.each(["stacked_bar", "stacked_area"])(
+    "exposes percent on command.describe for app.edit component.add (%s) and answer.show",
+    async (type) => {
+      const edit = await lookup({ op: "component.add", type, field: "percent" });
+      expect(edit.ok).toBe(true);
+      expect(JSON.stringify(edit)).toContain("normalizes each bucket to 100%");
+      const shown = await runCommand(
+        "command.describe",
+        { name: "answer.show" },
+        as("omar@acme.com"),
+      );
+      expect(shown.ok).toBe(true);
+      expect(JSON.stringify(shown)).toContain('"percent"');
+      expect(JSON.stringify(shown)).toContain("normalizes each bucket to 100%");
+    },
+  );
   it.each([
     [{ field: "cells" }, "type"],
     [{ type: "pie" }, "table"],

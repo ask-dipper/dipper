@@ -11,6 +11,12 @@ const Drawn = Type.Object(
         "drawn: it shows data. empty: its dataset has no rows, so it says there is no data, or it is a note with no text. failed: it shows an error instead, and problem says why. placeholder: a sketch's component, which draws its shape with no data until it is promoted.",
     }),
     problem: Type.Optional(Type.String({ description: "Why it failed, and what would fix it." })),
+    note: Type.Optional(
+      Type.String({
+        description:
+          "A status note the chart draws under the plot when it falls back from what was asked, such as drawing unstacked bars or falling back from 100% stacked.",
+      }),
+    ),
     rows: Type.Optional(Type.Integer({ description: "How many rows its dataset returned." })),
     shows: Type.Optional(
       Type.Array(Type.Array(Type.String()), {
