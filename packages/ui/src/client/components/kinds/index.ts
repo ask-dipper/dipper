@@ -7,6 +7,7 @@ import {
   markdown,
   placeholder,
   scatter,
+  sankey,
   series,
   table,
   type Component,
@@ -17,6 +18,7 @@ import { drawDriverTree } from "./driver-tree.tsx";
 import { drawKpi } from "./kpi.tsx";
 import { drawMarkdown, drawTable } from "./deferred.tsx";
 import { drawPlaceholder } from "./placeholder.tsx";
+import { drawSankey } from "./sankey.tsx";
 import { drawScatter } from "./scatter.tsx";
 import { drawSection } from "./section.tsx";
 import { drawSeries } from "./series.tsx";
@@ -34,6 +36,9 @@ export function drawingOf(component: Component): Drawing {
   }
   if (combo.is(component)) {
     return drawCombo(component);
+  }
+  if (sankey.is(component)) {
+    return drawSankey(component);
   }
   if (scatter.is(component)) {
     return drawScatter(component);

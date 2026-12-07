@@ -2,7 +2,7 @@
 // drafts (concept/data-stack.md#changing-dbt-models).
 import { readFile } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
-import { isScalar, parseDocument, YAMLMap, YAMLSeq } from "yaml";
+import { parseDocument, YAMLMap, YAMLSeq } from "yaml";
 import { hashOf } from "../drafts/text-edit.ts";
 import type { Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
@@ -188,29 +188,37 @@ function findModelMap(
   return entry === undefined ? undefined : { models, entry };
 }
 
-/** Collects forbidden config keys (SQL hooks, sql_header) from a YAMLMap. */
-function forbiddenKeysIn(map: YAMLMap): string[] {
-  const found: string[] = [];
-  for (const pair of map.items) {
-    const raw = isScalar(pair.key) ? pair.key.value : pair.key;
-    if (typeof raw === "string" && FORBIDDEN_CONFIG_KEYS.has(raw.toLowerCase())) {
-      found.push(raw);
-    }
+/**
+ * Forbidden config keys (SQL hooks, sql_header) anywhere in a YAML value, as dbt reads it: at any
+ * depth, so a model version's config counts, and with or without dbt's `+` prefix.
+ */
+function forbiddenKeysIn(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item: unknown) => forbiddenKeysIn(item));
   }
-  return found;
+  if (typeof value !== "object" || value === null) {
+    return [];
+  }
+  return Object.entries(value).flatMap(([key, inner]: [string, unknown]) => [
+    ...(FORBIDDEN_CONFIG_KEYS.has(key.toLowerCase().replace(/^\+/, "")) ? [key] : []),
+    ...forbiddenKeysIn(inner),
+  ]);
 }
 
-/** Refuses executable hooks (pre_hook, post_hook, sql_header) in a model's YAML entry. */
+/**
+ * Refuses executable hooks (pre_hook, post_hook, sql_header) in a model's YAML entry. The entry
+ * is read with aliases and `<<` merge keys resolved, as dbt's YAML loader resolves them, so a
+ * hook can't hide behind an anchor.
+ */
 function mustHaveNoForbiddenConfig(file: string, model: string, text: string): void {
-  const found = findModelMap(text, model);
-  if (found === undefined) {
+  const doc = parseDocument(text, { merge: true });
+  const models = doc.get("models");
+  if (!(models instanceof YAMLSeq)) {
     return;
   }
-  const config = found.entry.get("config");
-  const bad = [
-    ...forbiddenKeysIn(found.entry),
-    ...(config instanceof YAMLMap ? forbiddenKeysIn(config) : []),
-  ];
+  const bad = models.items
+    .filter((item): item is YAMLMap => item instanceof YAMLMap && item.get("name") === model)
+    .flatMap((entry) => forbiddenKeysIn(entry.toJS(doc)));
   if (bad.length > 0) {
     throw new CommandError(
       "invalid_input",

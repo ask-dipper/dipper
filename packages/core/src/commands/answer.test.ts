@@ -62,6 +62,54 @@ const REQUEST = {
 };
 
 describe("answer.show", () => {
+  it("returns a modeled transition answer with its full stage order", async () => {
+    const dimensions = ["pairs.a", "pairs.b", "pairs.c", "pairs.d"];
+    fake.members.set("everyone", [
+      ...dimensions.map((name) => ({ name, kind: "dimension" as const })),
+      { name: "pairs.n", kind: "measure" },
+    ]);
+    const component = {
+      type: "sankey",
+      stages: ["First", "Second", "Third"],
+      source_stage: "pairs.a",
+      source: "pairs.b",
+      target_stage: "pairs.c",
+      target: "pairs.d",
+      value: "pairs.n",
+      unit: "color pairs",
+    };
+    fake.replies.push({
+      annotation: {
+        measures: { "pairs.n": { title: "Pairs", type: "number" } },
+        dimensions: Object.fromEntries(
+          dimensions.map((name) => [name, { title: name, type: "string" }]),
+        ),
+        timeDimensions: {},
+      },
+      data: [
+        {
+          "pairs.a": "First",
+          "pairs.b": "Blue",
+          "pairs.c": "Second",
+          "pairs.d": "Rust",
+          "pairs.n": "3",
+        },
+      ],
+    });
+    await expect(
+      runCommand(
+        "answer.show",
+        { line: "Basket paths", dataset: { dimensions, measures: ["pairs.n"] }, component },
+        context(),
+      ),
+    ).resolves.toMatchObject({
+      ok: true,
+      result: {
+        app: { layout: { fill: component } },
+        result: { current: { rows: [{ "pairs.n": 3 }] } },
+      },
+    });
+  });
   it("runs the dataset and returns the answer as a one-component app with its rows", async () => {
     fake.cubeMeta.set("sales", { sources: ["shopify.orders"] });
     fake.replies.push(coverageReply({ "shopify.orders": "2026-11-18T13:00:00Z" }), byChannel);

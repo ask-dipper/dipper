@@ -8,6 +8,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Apps and chat answers can show branching paths as Sankey charts, with counts for observed transitions between ordered stages (#45). Upgrade step: none.
+- Developers can correct or add a row in a Dipper-managed seed through chat, then check and publish the draft without uploading another CSV (#48).
+- `dbt.edit` and `draft.publish` now refuse a SQL hook or `sql_header` that reaches a model's YAML
+  entry through a YAML alias, a `<<` merge key, a `+`-prefixed key, or a model version's `config`.
+  Upgrade step: none.
 - `view.screenshot`, `export.app` (PDF/PNG), and chat answer PNG downloads now work on hosted
   deployments with sign-in (`DIPPER_PUBLIC_URL` + `DIPPER_AUTH_SECRET`), authenticating the
   headless browser with short-lived, read-only render tokens instead of the local person picker.

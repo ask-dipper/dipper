@@ -184,6 +184,30 @@ export function oneOffDue(runAt: string, now: Date): "future" | "due" | "expired
   return at > now.getTime() - LOOKBACK_MS ? "due" : "expired";
 }
 
+/** The schedule, or undefined for one Dipper can't read. */
+export function readableCron(schedule: string): Cron | undefined {
+  try {
+    return parseCron(schedule);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** What says when a scheduled thing, such as an alert or a routine, last ran or was changed. */
+interface Scheduled {
+  readonly updatedAt: string;
+  readonly lastRun: { readonly at: string } | null;
+}
+
+/** The instant the thing last ran or was changed, after which its schedule's times are due. */
+export function dueSince({ updatedAt, lastRun }: Scheduled): Date {
+  const times = [updatedAt, lastRun?.at ?? updatedAt].map((at) => new Date(at).getTime());
+  return new Date(Math.max(...times));
+}
+
 /**
  * The schedule's newest time after `since` and up to `now`, in the time zone, or undefined when
  * it has none in the last week. An alert whose time passed while nothing could run it, as in the

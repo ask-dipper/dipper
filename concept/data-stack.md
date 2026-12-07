@@ -120,7 +120,7 @@ Client marts build on the staging relations named in Pipelines' published `contr
 
 Dipper never runs dbt. `mart.list` and `mart.get` read the YAML beside the models, for developers and the support account, so a cube can be added on a mart ([metrics](metrics.md#adding-a-cube)). They ask the warehouse nothing. `mart.rows` does, for the Models page: a model's first rows ([metrics](metrics.md#adding-a-cube)). A developer reads anything else in the warehouse with `warehouse.query` ([above](#querying-the-warehouse)). What the YAML leaves out, Dipper doesn't know: a cube can't read a column with no entry, a key or a link to another mart is known only from a `unique`, `not_null`, or `relationships` test, and a column is personal data only where `meta: { pii: true }` says so.
 
-Pipelines builds the client's dbt project after its loads, when `client.yaml` turns that on: one `dbt build` of the toolkit's staging, the client's own models, and every test, queued behind the loads that led to it. Dipper starts no build of its own today. Dipper will also write dbt models ([below](#changing-dbt-models)).
+Pipelines builds the client's dbt project after its loads, when `client.yaml` turns that on: one `dbt build` of the toolkit's staging, the client's own models, and every test, queued behind the loads that led to it. When a developer [publishes a dbt model draft](#changing-dbt-models), Dipper commits the files and asks Pipelines to run `dbt_build` through Dagster.
 
 ## Changing dbt models
 
@@ -166,23 +166,18 @@ What holds for models holds here unless this section says otherwise: developers 
 - **History starts at publish.** A snapshot has no history before its first build, and the preview says that too.
 - **What a published snapshot keeps.** Its columns to compare can change. Its key, its strategy, and the table it watches can't: changing them would mix rows that mean different things into one history, so the draft is refused and says to make a new snapshot.
 - **The check** builds the snapshot once and runs its tests. It can't show a change being recorded, which takes two builds; a stack test does that.
-- **Removing one** deletes history that exists nowhere else. Beyond a model's remove, Dipper asks the person to confirm in its own words, naming the snapshot, when its history starts, and how many rows it holds. Once it's committed, Pipelines deletes the snapshot's table.
+- **Removing one** deletes history that exists nowhere else. Beyond a model's remove, Dipper asks the person to confirm in its own words, naming the snapshot, when its history starts, and how many rows it holds. After committing the removal, Dipper starts Pipelines' `dbt_model_drop` job with the snapshot's name to delete its table.
 
 ### Seeds
 
-- **What.** A seed is `seeds/<name>.csv` and YAML beside it that gives each column its type, description, and `pii` decision. The agent proposes them from the header and the first rows, and the person confirms them. A seed is for data someone wants kept as given; company data people keep editing belongs in a Google Sheet load.
+- **What.** A seed is `seeds/<name>.csv` and YAML beside it that gives each column its type, description, and `pii` decision. The agent proposes them from the header and the first rows, and the person confirms them. A seed is for data someone wants kept as given; data maintained in an external spreadsheet belongs in a Google Sheet load. A developer can add a complete row or correct one exact match with `dbt.seed.edit` without another upload. Use the current draft first, otherwise the published seed. For additions use the declared key, or ask which columns identify the row. Never insert on a missing update, guess between matches, or overwrite a duplicate. Review and publish through the same seed draft.
 - **How the CSV gets there.** Pasted into the chat, which reaches the AI model, so it is capped small; or attached to a message as a CSV file, which the server keeps and names by an ID. The agent sees only the file's header, its first rows, and its size, and `dbt.seed.draft` takes the ID in place of the text, so a larger file never passes through the AI model. Either is capped well below what makes a dbt project slow to clone.
-- **Changing one** replaces the whole file. The preview counts the rows added, removed, and changed, and names a column whose type or `pii` decision changed. There is no editing of single rows.
-- **Removing one** works as a model's remove. Once it's committed, Pipelines deletes the seed's table.
+- **Changing one** can replace the whole file or edit one row. The preview counts the rows added, removed, and changed, and names a column whose type or `pii` decision changed.
+- **Removing one** works as a model's remove. After committing the removal, Dipper starts `dbt_model_drop` with the seed's name to delete its table.
 
 ### Reading a snapshot or seed
 
 A staging, intermediate, or mart model reads either with `ref()`. Both are already clean, typed tables, so neither needs a staging model of its own.
-
-What Pipelines needs first:
-
-- Its layer rule letting intermediate and mart models read seeds and snapshots, not only staging models.
-- Deleting a removed seed's or snapshot's table, as `dbt_model_drop` does for a model, given a name, never a table. A new job's name goes in its `contract.json` and Dipper's [Dagster conventions](../docs/dagster-conventions.md).
 
 ### Toward whole pipes
 

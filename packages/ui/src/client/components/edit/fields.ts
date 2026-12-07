@@ -25,6 +25,9 @@ function namesOf(component: Component, result: DatasetResult | undefined): reado
   if (component.type === "table") {
     return component.columns ?? result?.columns.map(({ name }) => name) ?? [];
   }
+  if (component.type === "sankey") {
+    return [component.value];
+  }
   if (component.type === "scatter") {
     return [component.x, component.y];
   }
