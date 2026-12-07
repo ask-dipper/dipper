@@ -2,6 +2,7 @@
 import type { DuckDBAppender, DuckDBConnection } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
+import { quotedName as quoted } from "../warehouse/sql-text.ts";
 import { flattened, type Flat } from "./columns.ts";
 
 /** Rows the SQL can read, under the name it reads them by. */
@@ -25,11 +26,6 @@ const INPUT_TYPES: Readonly<Record<Column["type"], string>> = {
 
 /** Rows are appended as text here first, so DuckDB reads the times itself. */
 const STAGING = "staging";
-
-/** A name as DuckDB reads it whatever it holds: in double quotes, with any inside doubled. */
-function quoted(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
 
 /**
  * Checks the tables before any is loaded: each has a name, no two share one (DuckDB ignores case

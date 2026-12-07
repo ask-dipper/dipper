@@ -10,6 +10,7 @@ import type { CubeConnection } from "../cube/client.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
+import { quotedName as quoted, textLiteral } from "../warehouse/sql-text.ts";
 import { LONGEST_TEXT } from "./raw-result.ts";
 
 /** The draft cube's name, which no client's model uses. */
@@ -59,9 +60,6 @@ const LISTED = [
   ["ordinal_position", "number"],
 ] as const;
 
-/** A name inside double quotes, as both Snowflake and DuckDB take one. */
-const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`;
-
 function fileOf(sql: string, dimensions: readonly Readonly<Record<string, string>>[]): DraftFile {
   const doc = new Document({ cubes: [{ name: CUBE, sql, dimensions }] });
   return { file: FILE, text: doc.toString({ lineWidth: 0 }) };
@@ -101,6 +99,13 @@ function dimensionsOf(table: FoundTable): { column: string; member: string }[] {
 }
 
 /**
+ * A column read as text in the warehouse, up to one character past the most, so a value that was
+ * cut can be told from one that fits.
+ */
+export const textUpTo = (column: string, longest: number): string =>
+  `left(cast(${quoted(column)} as varchar), ${String(longest + 1)})`;
+
+/**
  * The draft cube over a few rows of one table. Every value is read as text, so a row shows what
  * the warehouse stores whatever its type, and Cube shifts no time into the client's time zone.
  * Long text is cut in the warehouse at `longest` characters, so a look never carries more of a
@@ -112,8 +117,7 @@ export function rowsCube(table: FoundTable, rows: number, longest = MOST_TEXT): 
     `select * from ${from} limit ${String(rows)}`,
     dimensionsOf(table).map(({ column, member }) => ({
       name: member,
-      // One character past the most, so a value that was cut can be told from one that fits.
-      sql: `left(cast(${quoted(column)} as varchar), ${String(longest + 1)})`,
+      sql: textUpTo(column, longest),
       type: "string",
     })),
   );
@@ -212,8 +216,7 @@ export async function existingDbtModels(
   if (candidates.length === 0) {
     return [];
   }
-  const literals = (names: readonly string[]) =>
-    names.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
+  const literals = (names: readonly string[]) => names.map(textLiteral).join(", ");
   const database = context.warehouse?.database;
   const catalog = database === undefined ? "" : `${quoted(database)}.`;
   const sql = `select distinct lower(table_name) as table_name from ${catalog}information_schema.tables where lower(table_schema) in (${literals(MODEL_SCHEMAS)}) and lower(table_name) in (${literals(candidates)})`;
@@ -228,7 +231,7 @@ export async function existingDbtModels(
 }
 
 /** A value as a look gives it: text past the most is cut to it, with an ellipsis. */
-const cut = (value: unknown, longest: number): unknown =>
+export const cut = (value: unknown, longest: number): unknown =>
   typeof value === "string" && value.length > longest ? `${value.slice(0, longest)}…` : value;
 
 /** How much of a table a look reads: how many rows, and the most characters of each value. */

@@ -3,7 +3,15 @@
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { MOST_TEXT, RAW_LOOK_CUBE, runRawLook, type FoundTable } from "../sources/raw-read.ts";
+import {
+  cut,
+  MOST_TEXT,
+  RAW_LOOK_CUBE,
+  runRawLook,
+  textUpTo,
+  type FoundTable,
+} from "../sources/raw-read.ts";
+import { quotedName as quoted, textLiteral } from "../warehouse/sql-text.ts";
 
 const MartFilterOperator = Type.Enum([
   "equals",
@@ -77,9 +85,7 @@ const NUMERIC_TYPE = /INT|DEC|NUM|FLOAT|DOUBLE|REAL|FIXED/iu;
 const BOOL_TYPE = /BOOL/iu;
 const COUNT_ALIAS = "__dipper_row_count";
 
-const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 const readable = (column: string): boolean => !/[{}]/u.test(column);
-const escapedText = (value: string): string => `'${value.replaceAll("'", "''")}'`;
 
 function resolveColumn(table: FoundTable, asked: string): { name: string; type: string } {
   const lower = asked.toLowerCase();
@@ -125,7 +131,7 @@ function sqlLiteral(value: FilterValue, column: string, type: string): string {
   if (BOOL_TYPE.test(type)) {
     return booleanLiteral(value, column);
   }
-  return escapedText(String(value));
+  return textLiteral(String(value));
 }
 
 function requireCount(
@@ -156,14 +162,14 @@ const COMPARE_OPS: Readonly<Record<string, string>> = {
 function likeClause(col: string, op: MartFilterOperator, values: readonly FilterValue[]): string {
   const negated = op.startsWith("not");
   const parts = values.map((val) => {
-    const raw = String(val).replaceAll("'", "''");
+    const raw = String(val);
     const pattern =
       op.includes("Starts") || op.includes("starts")
         ? `${raw}%`
         : op.includes("Ends") || op.includes("ends")
           ? `%${raw}`
           : `%${raw}%`;
-    return `lower(cast(${col} as varchar)) ${negated ? "not like" : "like"} lower('${pattern}')`;
+    return `lower(cast(${col} as varchar)) ${negated ? "not like" : "like"} lower(${textLiteral(pattern)})`;
   });
   return `(${parts.join(negated ? " and " : " or ")})`;
 }
@@ -174,8 +180,8 @@ function dateRangeClause(
   values: readonly FilterValue[] | undefined,
 ): string {
   const [from = "", to = ""] = requireCount(op, values, 2, 2);
-  const lo = escapedText(String(from));
-  const hi = escapedText(String(to));
+  const lo = textLiteral(String(from));
+  const hi = textLiteral(String(to));
   return op === "inDateRange"
     ? `(${col} >= ${lo} and ${col} <= ${hi})`
     : `(${col} < ${lo} or ${col} > ${hi})`;
@@ -221,9 +227,6 @@ function whereSql(table: FoundTable, where: readonly MartFilter[] | undefined): 
   }
   return ` where ${where.map((filter) => filterToSql(table, filter)).join(" and ")}`;
 }
-
-const cut = (value: unknown, longest: number): unknown =>
-  typeof value === "string" && value.length > longest ? `${value.slice(0, longest)}…` : value;
 
 export interface BuiltMartQuery {
   readonly sql: string;
@@ -272,7 +275,7 @@ function buildGrouped(table: FoundTable, asked: MartRowsQuery): BuiltMartQuery {
   }));
   const dimensions: Record<string, string>[] = mapped.map(({ column, member }) => ({
     name: member,
-    sql: `left(cast(${quoted(column)} as varchar), ${String(longest + 1)})`,
+    sql: textUpTo(column, longest),
     type: "string",
   }));
   if (includeCount) {
@@ -319,7 +322,7 @@ function buildPlain(table: FoundTable, asked: MartRowsQuery): BuiltMartQuery {
   const mapped = selected.map(({ name }, index) => ({ column: name, member: `c${String(index)}` }));
   const dimensions = mapped.map(({ column, member }) => ({
     name: member,
-    sql: `left(cast(${quoted(column)} as varchar), ${String(longest + 1)})`,
+    sql: textUpTo(column, longest),
     type: "string",
   }));
   const columns: Record<string, string> = Object.fromEntries(
