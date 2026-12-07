@@ -5,6 +5,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 pipelines=$1
 revision=7d99122daba0db8ae180c9275aeb38de339a49bc
 work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-e2e.XXXXXXXX")
+# Use the same physical path for Docker mounts and the local-run check.
+work=$(cd "$work" && pwd -P)
 project=dipper-bucket-$(node -p 'crypto.randomUUID()')
 export FIXTURE=$work LOADER_IMAGE=dipper-bucket-loader:${revision:0:12}
 export DIPPER_CLIENT_DIR=$work/client DIPPER_DATA_DIR=$work DIPPER_CUBE_PORT=0
