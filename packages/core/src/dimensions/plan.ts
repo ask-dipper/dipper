@@ -11,8 +11,9 @@ import { CommandError } from "../errors.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
 import { changeable, type Existing } from "../metrics/change.ts";
 import { readExpression } from "../metrics/expression.ts";
-import { findCube, readModel, type ModelCube } from "../model/model.ts";
+import type { ModelCube } from "../model/model.ts";
 import { mustKnowGroups, planMember } from "../model/member-plan.ts";
+import { overlayModel, type PlanOptions } from "../metrics/draft-deps.ts";
 import { changeNotes, type Plan } from "../metrics/plan.ts";
 import { retireNotes, termsReplacedBy } from "../metrics/retire.ts";
 import { peersFlag, personalIn, type Peer } from "../model/visibility.ts";
@@ -204,34 +205,119 @@ export interface DimensionPlan extends Plan {
   readonly cautions: string[];
 }
 
+async function dimensionWarnings(
+  context: Context,
+  {
+    cube,
+    named,
+    was,
+    cautions,
+    name,
+    draft,
+    retires,
+  }: {
+    cube: ModelCube;
+    named: { readonly noun: "dimension"; readonly list: typeof LIST; readonly short: string };
+    was: Existing | undefined;
+    cautions: readonly string[];
+    name: string;
+    draft: DimensionDraft;
+    retires: Awaited<ReturnType<typeof termsReplacedBy>>;
+  },
+): Promise<string[]> {
+  return [
+    ...changeNotes(cube, named, was),
+    ...cautions,
+    ...(await aliasWarnings(context, { name, aliases: draft.aliases ?? [] })),
+    ...retireNotes(retires, draft, "dimension"),
+  ];
+}
+
+async function finalizeDimensionPlan(
+  context: Context,
+  input: {
+    home: Awaited<ReturnType<typeof overlayModel>>["home"];
+    named: { readonly noun: "dimension"; readonly list: typeof LIST; readonly short: string };
+    was: Existing | undefined;
+    name: string;
+    draft: DimensionDraft;
+    member: Measure;
+    flag: Flag;
+    planned: ReturnType<typeof planMember>;
+    reliesOn: Awaited<ReturnType<typeof overlayModel>>["reliesOn"];
+    beside: Awaited<ReturnType<typeof overlayModel>>["beside"];
+  },
+): Promise<DimensionPlan> {
+  const { home, named, was, name, draft, member, flag, planned, reliesOn, beside } = input;
+  const retires = await termsReplacedBy(context, draft);
+  const cautions = [
+    ...dateNotes(draft, was),
+    ...(flag.unflag ? [unflagNote(draft, planned.visibleTo)] : []),
+  ];
+  const warnings = await dimensionWarnings(context, {
+    cube: home.cube,
+    named,
+    was,
+    cautions,
+    name,
+    draft,
+    retires,
+  });
+  return {
+    cautions,
+    name,
+    file: home.file,
+    ...planned,
+    definition: printMeasure(member),
+    warnings,
+    retires,
+    changes: was !== undefined,
+    uses: was?.uses ?? [],
+    home: home.cube,
+    reads: [],
+    reliesOn,
+    ...(beside.length > 0 ? { beside } : {}),
+  };
+}
+
 /** The change that adds the dimension. Throws when it can't be added as drafted. */
 export async function planDimension(
   context: Context,
   draft: DimensionDraft,
+  options?: PlanOptions,
 ): Promise<DimensionPlan> {
-  const [model, marts] = await Promise.all([
-    readModel(context.repoDir),
+  const [marts, reads, access] = await Promise.all([
     readRelations(context.repoDir),
+    readsOf(draft, context.cube.warehouse),
+    readAccessFile(context.repoDir),
   ]);
-  const home = findCube(model, draft.cube);
-  const reads = await readsOf(draft, context.cube.warehouse);
   const short = shortName(draft);
-  const refs = dimensionRefs(model, home, `${draft.cube}.${short}`, reads.refs);
+  const name = `${draft.cube}.${short}`;
+  const { model, home, reliesOn, beside } = await overlayModel({
+    context,
+    cubeName: draft.cube,
+    self: name,
+    refs: reads.refs,
+    options,
+  });
+  const refs = dimensionRefs(model, home, name, reads.refs);
   const named = { noun: "dimension" as const, list: LIST, short } as const;
   const was = await changeable(context, model, home, named);
-  const changes = was !== undefined;
-  const zone = { timezone: context.timezone, warehouse: context.cube.warehouse };
   const others = peersAround(model, home.cube);
   const mart = martOf(marts, home.cube);
-  const drafted = { home: home.cube, others, mart, draft, columns: reads.columns, zone };
-  const { member, flag } = written({ ...drafted, byRefs: refs.personal }, reads.sql, was);
-  const everyGroup = listGroups(await readAccessFile(context.repoDir));
+  const zone = { timezone: context.timezone, warehouse: context.cube.warehouse };
+  const { member, flag } = written(
+    { home: home.cube, others, mart, draft, columns: reads.columns, zone, byRefs: refs.personal },
+    reads.sql,
+    was,
+  );
+  const everyGroup = listGroups(access);
   mustKnowGroups(everyGroup, draft.groups);
   const planned = planMember({
     home,
     target: named,
     member,
-    changes,
+    changes: was !== undefined,
     model,
     sources: { columns: reads.columns, members: refs.members },
     everyGroup,
@@ -239,28 +325,16 @@ export async function planDimension(
     dimension: true,
     peers: others,
   });
-  const name = `${draft.cube}.${short}`;
-  const retires = await termsReplacedBy(context, draft);
-  const cautions = [
-    ...dateNotes(draft, was),
-    ...(flag.unflag ? [unflagNote(draft, planned.visibleTo)] : []),
-  ];
-  return {
-    cautions,
+  return finalizeDimensionPlan(context, {
+    home,
+    named,
+    was,
     name,
-    file: home.file,
-    ...planned,
-    definition: printMeasure(member),
-    warnings: [
-      ...changeNotes(home.cube, named, was),
-      ...cautions,
-      ...(await aliasWarnings(context, { name, aliases: draft.aliases ?? [] })),
-      ...retireNotes(retires, draft, "dimension"),
-    ],
-    retires,
-    changes,
-    uses: was?.uses ?? [],
-    home: home.cube,
-    reads: [],
-  };
+    draft,
+    member,
+    flag,
+    planned,
+    reliesOn,
+    beside,
+  });
 }

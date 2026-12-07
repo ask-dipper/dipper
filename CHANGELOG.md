@@ -8,6 +8,26 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- `app.edit` now supports node-level driver tree operations (`driver_tree.node.add`,
+  `driver_tree.node.update`, `driver_tree.node.remove`, and `driver_tree.node.move`) keyed by node
+  id, without resending the full tree (#169). Upgrade step: none.
+- `metric.draft`, `segment.draft`, and `dimension.draft` now resolve references against open metric
+  and dimension drafts and report `reliesOn`, `draft.preview` runs metrics that depend on other
+  drafts, and `draft.publish` accepts `drafts` to check and publish related drafts together in one
+  commit (#170). Upgrade step: none.
+- `dipper export.app` accepts `--out <path>` to write the decoded PNG or PDF directly to disk and
+  print path, type, size, and dimensions without base64 on stdout (#171). Upgrade step: none.
+- `mart.rows` now supports `columns`, `where` filters (using query filter operators), `order`, and
+  `group_by` with `count` (#172). Upgrade step: none.
+- CLI ergonomics improvements: `query.run` hints the cube's date and time dimensions when a
+  `timeDimensions` field is missing, `discover` accepts `query` as an alias for `text`, `app.check`
+  and `app.draft.get` report driver tree depth and remaining levels, and `app.publish` notes when a
+  newly published app is still private to the owner and admins (#173). Upgrade step: none.
+- `dipper help app.edit` now prints a short overview by default (under 150 lines) with drill-down
+  pages and validated examples via `--op`, `--component`, `--dataset`, `--input`, and `--schema`,
+  and collapses recursive `driver_tree` node schemas so the node shape appears once (#178). Upgrade
+  step: none.
+
 ## 0.0.6
 
 - Driver trees now show each link's impact in root units by default on currency-rooted trees (with

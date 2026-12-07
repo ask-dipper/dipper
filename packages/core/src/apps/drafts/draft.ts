@@ -18,6 +18,8 @@ import { withWriteLock } from "../../repo/lock.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { withAuthor } from "../ops/callouts.ts";
 import {
+  driverTree,
+  driverTreeDepth,
   type AppOp,
   type App,
   type AppSummary,
@@ -232,11 +234,23 @@ function placedBy(draft: DraftBody): Set<string> {
   return placed;
 }
 
+function driverTreesOf(app: App | undefined): DraftView["driverTrees"] {
+  if (app === undefined) {
+    return undefined;
+  }
+  const trees = placedComponents(app)
+    .map(({ component }) => component)
+    .filter(driverTree.is)
+    .map((component) => ({ component: component.id, ...driverTreeDepth(component) }));
+  return trees.length > 0 ? trees : undefined;
+}
+
 /** The app's draft as Review shows it, for the person. */
 export async function readDraftView(context: Context, id: string): Promise<DraftView> {
   const opened = await openAppDraft(context, id, { change: false });
   const draft = draftIn(opened);
   const state = stateOf(context, opened, draft);
+  const driverTrees = driverTreesOf(state.app);
   return {
     id: draft.app,
     version: opened.stored.version,
@@ -250,6 +264,7 @@ export async function readDraftView(context: Context, id: string): Promise<Draft
     changed: changedComponents(state.published, state.app, placedBy(draft)),
     drift: state.drift,
     problems: [...state.problems],
+    ...(driverTrees === undefined ? {} : { driverTrees }),
   };
 }
 
