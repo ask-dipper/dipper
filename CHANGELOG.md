@@ -12,6 +12,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
   access to other users. Upgrade step: if the services run as different users, [set up the private
   settings folder for Dagster group access](docs/new-client.md#share-source-credentials-with-dagster)
   before adding or replacing credentials.
+
+## 0.1.5
+
 - Apps and chat answers can show branching paths as Sankey charts, with counts for observed transitions between ordered stages (#45). Upgrade step: none.
 - Developers can correct or add a row in a Dipper-managed seed through chat, then check and publish the draft without uploading another CSV (#48).
 - `dbt.edit` and `draft.publish` now refuse a SQL hook or `sql_header` that reaches a model's YAML
