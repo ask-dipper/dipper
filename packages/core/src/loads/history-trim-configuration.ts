@@ -14,7 +14,10 @@ export async function trimSupport(
   context: Context,
   history: LoadHistory,
   source?: string,
-): Promise<{ reason: string; rule?: never } | { rule: TrimRule; reason?: never }> {
+): Promise<
+  | { reason: string; rule?: never }
+  | { rule: TrimRule & { warnings: readonly string[] }; reason?: never }
+> {
   if (history.days === undefined) {
     return { reason: "A load that reads the whole source has no day-by-day history to trim." };
   }
@@ -22,9 +25,15 @@ export async function trimSupport(
     return { reason: "This load has no matching source settings for its history days." };
   }
   const rule = await trimRule(context.sources, TRIM_JOB, source);
-  return rule === undefined
-    ? { reason: "This Pipelines release has no date-cutoff rule for this source." }
-    : { rule };
+  if (rule === undefined) {
+    return { reason: "This Pipelines release has no date-cutoff rule for this source." };
+  }
+  return rule.warnings === undefined
+    ? {
+        reason:
+          "Upgrade Pipelines before trimming. This release does not publish trim warnings for this source.",
+      }
+    : { rule: { ...rule, warnings: rule.warnings } };
 }
 
 export async function checkedRun(context: Context, id: string, job: string): Promise<OneRun> {

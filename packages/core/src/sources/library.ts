@@ -44,6 +44,7 @@ const Contract = Type.Object({
       jobs: Type.Record(
         Type.String(),
         Type.Object({
+          warnings: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
           sources: Type.Optional(
             Type.Union([Type.Array(Type.String()), Type.Record(Type.String(), Type.String())]),
           ),
@@ -207,6 +208,11 @@ export interface PipeCodeRules {
 /** A supported trim, with a caller-supplied exclusive resource only on older Pipelines. */
 export interface TrimRule {
   readonly resource?: string;
+  readonly warnings: readonly string[] | undefined;
+}
+
+function ownValue<T>(record: Record<string, T> | undefined, key: string): T | undefined {
+  return record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
 export async function trimRule(
@@ -214,15 +220,14 @@ export async function trimRule(
   job: string,
   source: string,
 ): Promise<TrimRule | undefined> {
-  const sources = (await readContract(setup)).drop_jobs?.jobs[job]?.sources;
+  const rule = (await readContract(setup)).drop_jobs?.jobs[job];
+  const sources = rule?.sources;
+  const warnings = ownValue(rule?.warnings, source);
   if (Array.isArray(sources)) {
-    return sources.includes(source) ? {} : undefined;
+    return sources.includes(source) ? { warnings } : undefined;
   }
-  if (sources === undefined || !Object.hasOwn(sources, source)) {
-    return undefined;
-  }
-  const resource = sources[source];
-  return resource === undefined ? undefined : { resource };
+  const resource = ownValue(sources, source);
+  return resource === undefined ? undefined : { resource, warnings };
 }
 
 /** The rules for a pipe's Python, or undefined where this Pipelines runs settings only. */

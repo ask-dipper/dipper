@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: History trim now shows the warnings published by Pipelines for the selected source. Upgrade step: Upgrade Pipelines to v5.2.0 or later before starting a preview or applying a trim. Prior runs remain readable (#16).
+
 ## 0.0.8
 
 - A client’s web app serves the browser and MCP view built once for its pinned Dipper release.

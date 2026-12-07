@@ -6,6 +6,7 @@ import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
 import { cubesOn } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
 import { CommandError } from "../errors.ts";
+import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
@@ -240,7 +241,7 @@ function buildNonRawNode(
   health: LineageFreshness | undefined,
 ): LineageNode | undefined {
   const connected =
-    asset.dependsOn.length > 0 || dependedOn.has(asset.key) || asset.jobs.includes("dbt_build");
+    asset.dependsOn.length > 0 || dependedOn.has(asset.key) || asset.jobs.includes(DBT_BUILD_JOB);
   if (!connected) {
     return undefined;
   }

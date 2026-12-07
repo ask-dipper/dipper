@@ -76,7 +76,7 @@ describe("the sets", () => {
     );
     expect(loads).toContain("A whole-source snapshot has no day-by-day history to trim.");
     expect(loads).toContain("Show the exact source, cutoff, time zone, row counts, and warnings.");
-    expect(loads).toContain("refunds, returning customers, and comparisons against removed years");
+    expect(loads).toContain("every source-specific warning returned by the preview");
     expect(loads).toContain("Ask for explicit confirmation before load.history.trim.apply.");
     expect(loads).toContain("offer a fresh preview of the saved cutoff");
     expect(loads).toContain("use load.history's trimRun with load.history.trim.status");

@@ -7,11 +7,12 @@ import { CommandError } from "../errors.ts";
 import { AFTER_TRIM, TRIM_CHECK_JOB, TRIM_JOB, type Drops } from "../loads/drop-runner.ts";
 import type { LoadHistories } from "../loads/history.ts";
 import { startedRuns } from "../loads/followed.ts";
+import { warningsDigest } from "../loads/history-trim-report.ts";
 import { TrimPreview } from "../loads/history-trim.ts";
 import { runCommand } from "../registry.ts";
 import { headCommit } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
-import { setTrimSources, setUp } from "../test/sources.ts";
+import { setTrimSources, setUp, TEST_ORDER_WARNINGS } from "../test/sources.ts";
 import { reconcileTrimBuilds } from "../schedule/history-trim-builds.ts";
 
 const LOAD = "shopify_orders_dlt_load";
@@ -27,7 +28,9 @@ async function setup(email?: string, sources?: readonly string[]) {
     if (made.context.sources === undefined) {
       throw new Error("Expected a Pipelines contract.");
     }
-    await setTrimSources(made.context.sources.contract, sources);
+    await setTrimSources(made.context.sources.contract, sources, {
+      shopify_orders: TEST_ORDER_WARNINGS,
+    });
   }
   await writeFile(
     join(made.repoDir, "client.yaml"),
@@ -66,7 +69,10 @@ async function setup(email?: string, sources?: readonly string[]) {
   if (revision === undefined) {
     throw new Error("fixture has no head");
   }
-  trimRevisions.mockResolvedValue({ revision });
+  trimRevisions.mockResolvedValue({
+    revision,
+    warningsDigest: warningsDigest(TEST_ORDER_WARNINGS),
+  });
   const at = ctx.now().toISOString();
   const detail = {
     mode: "preview",
@@ -117,7 +123,7 @@ async function setup(email?: string, sources?: readonly string[]) {
 }
 
 it.each(CONTRACTS)(
-  "starts a preview and project check on Pipelines $version",
+  "starts a preview and project check with warnings and the v$version source-list shape",
   async ({ sources, resource }) => {
     const { ctx, startTrim, clientYaml, loads } = await setup(undefined, sources);
     const before = await clientYaml();
@@ -144,6 +150,7 @@ it.each(CONTRACTS)(
       mode: "preview",
     });
     const tags = startTrim.mock.calls[1]?.[0].tags;
+    expect(tags?.["dipper/trim-warnings"]).toBe(warningsDigest(TEST_ORDER_WARNINGS));
     expect(tags?.["analytics/exclusive-resource"]).toBe(resource);
     expect(Object.hasOwn(tags ?? {}, "analytics/exclusive-resource")).toBe(resource !== undefined);
     expect(await clientYaml()).toBe(before);
@@ -151,34 +158,72 @@ it.each(CONTRACTS)(
   },
 );
 
-it("previews another source that the Pipelines contract allows to trim", async () => {
-  const { ctx, clientYaml, read, startTrim } = await setup();
-  if (ctx.sources === undefined) {
-    throw new Error("Expected a Pipelines contract.");
-  }
-  const source = "other_orders";
-  const renamed = (text: string) => text.replaceAll("shopify_orders", source);
-  const load = renamed(LOAD);
-  const contract = await readFile(ctx.sources.contract, "utf8");
-  await writeFile(ctx.sources.contract, renamed(contract));
-  await writeFile(join(ctx.repoDir, "client.yaml"), renamed(await clientYaml()));
-  read.mockResolvedValue({ ...(await read(LOAD)), load });
-  startTrim.mockImplementation(async ({ job }) => {
-    await Promise.resolve();
-    return { id: job, status: "queued" };
-  });
-  await expect(
-    runCommand("load.history.trim.preview", { ...PREVIEW, load }, ctx),
-  ).resolves.toMatchObject({
-    ok: true,
-    result: {
-      warnings: [
-        "Dipper removes the older rows from current tables and reports. Dipper cannot restore them.",
-      ],
-    },
-  });
-  expect(startTrim.mock.calls[1]?.[0].settings["source"]).toBe(source);
-});
+it.each([[], ["Earlier adjustments are removed."]].map((warnings) => ({ warnings })))(
+  "shows exactly the extra warnings published for another source: $warnings",
+  async ({ warnings }) => {
+    const { ctx, clientYaml, read, startTrim } = await setup();
+    if (ctx.sources === undefined) {
+      throw new Error("Expected a Pipelines contract.");
+    }
+    const source = "other_orders";
+    const renamed = (text: string) => text.replaceAll("shopify_orders", source);
+    const load = renamed(LOAD);
+    await setTrimSources(ctx.sources.contract, [source], { [source]: warnings });
+    const contract = await readFile(ctx.sources.contract, "utf8");
+    await writeFile(ctx.sources.contract, renamed(contract));
+    await writeFile(join(ctx.repoDir, "client.yaml"), renamed(await clientYaml()));
+    read.mockResolvedValue({ ...(await read(LOAD)), load });
+    startTrim.mockImplementation(async ({ job }) => {
+      await Promise.resolve();
+      return { id: job, status: "queued" };
+    });
+    await expect(
+      runCommand("load.history.trim.preview", { ...PREVIEW, load }, ctx),
+    ).resolves.toMatchObject({
+      ok: true,
+      result: {
+        warnings: [
+          "Dipper removes the older rows from current tables and reports. Dipper cannot restore them.",
+          ...warnings,
+        ],
+      },
+    });
+    expect(startTrim.mock.calls[1]?.[0].settings["source"]).toBe(source);
+  },
+);
+
+it.each([
+  { sources: { shopify_orders: "shopify-orders" }, warnings: undefined },
+  { sources: ["shopify_orders"], warnings: undefined },
+  { sources: ["shopify_orders"], warnings: { another_source: [] } },
+])(
+  "requires published warnings before a new trim, but can read old runs",
+  async ({ sources, warnings }) => {
+    const { ctx, clientYaml, startTrim } = await setup();
+    if (!ctx.sources) {
+      throw new Error("Expected a Pipelines contract.");
+    }
+    await setTrimSources(ctx.sources.contract, sources, warnings);
+    const before = await clientYaml();
+    const message =
+      "Upgrade Pipelines before trimming. This release does not publish trim warnings for this source.";
+    await expect(runCommand("load.history", { load: LOAD }, ctx)).resolves.toMatchObject({
+      ok: true,
+      result: { trimBlocked: message },
+    });
+    for (const [name, input] of TRIM_ASKS.slice(0, 2)) {
+      await expect(runCommand(name, input, ctx)).resolves.toMatchObject({
+        ok: false,
+        error: { message },
+      });
+    }
+    await expect(
+      runCommand("load.history.trim.status", { run: "preview" }, ctx),
+    ).resolves.toMatchObject({ ok: true, result: { rows: { orders: 1 } } });
+    expect(startTrim).not.toHaveBeenCalled();
+    expect(await clientYaml()).toBe(before);
+  },
+);
 
 it("refuses a trim when Pipelines 5 does not list the source", async () => {
   const { ctx, startTrim } = await setup(undefined, ["shopify_sessions"]);
@@ -284,7 +329,8 @@ it("refuses a report calendar mismatch without changing settings", async () => {
   get.mockResolvedValueOnce({
     ...preview,
     status: "failed",
-    reason: "The report's shop time zone does not match America/Los_Angeles",
+    reason: "The calendars differ.",
+    failure: { details: { refusal_kind: "time_zone_mismatch" } },
   });
   await expect(
     runCommand(
@@ -297,12 +343,14 @@ it("refuses a report calendar mismatch without changing settings", async () => {
   expect(startTrim).not.toHaveBeenCalled();
 });
 
-it("does not apply when an unfinished load package blocked the preview", async () => {
+it.each([
+  { status: "failed", reason: "The report's shop time zone does not match America/Los_Angeles" },
+  { status: "running" },
+] as const)("blocks an unfinished or unclassified $status preview", async (result) => {
   const { ctx, get, preview, loads, startTrim } = await setup();
   get.mockResolvedValueOnce({
     ...preview,
-    status: "failed",
-    reason: "A pending dlt package must finish before trimming history",
+    ...result,
   });
   await expect(
     runCommand(
@@ -313,6 +361,27 @@ it("does not apply when an unfinished load package blocked the preview", async (
   ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
   expect(loads.reload).not.toHaveBeenCalled();
   expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("requires a fresh preview if the published source warnings change", async () => {
+  const { ctx, loads, startTrim, clientYaml } = await setup();
+  if (!ctx.sources) {
+    throw new Error("Expected a Pipelines contract.");
+  }
+  const before = await clientYaml();
+  await setTrimSources(ctx.sources.contract, ["shopify_orders"], {
+    shopify_orders: ["New consequences."],
+  });
+  await expect(
+    runCommand(
+      "load.history.trim.apply",
+      { ...PREVIEW, preview: "preview", projectCheck: "check" },
+      ctx,
+    ),
+  ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(startTrim).not.toHaveBeenCalled();
+  expect(loads.reload).not.toHaveBeenCalled();
+  expect(await clientYaml()).toBe(before);
 });
 
 it("rejects an expired review without changing the cutoff", async () => {
@@ -398,7 +467,10 @@ it("shows an unconfirmed saved cutoff after launch failure and retries without s
   if (revision === undefined) {
     throw new Error("fixture has no cutoff commit");
   }
-  trimRevisions.mockResolvedValue({ revision });
+  trimRevisions.mockResolvedValue({
+    revision,
+    warningsDigest: warningsDigest(TEST_ORDER_WARNINGS),
+  });
   startTrim.mockResolvedValueOnce({ id: "retry", status: "queued" });
   await expect(runCommand("load.history.trim.apply", confirmed, ctx)).resolves.toMatchObject({
     ok: true,

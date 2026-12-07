@@ -14,6 +14,7 @@ import { localDateOf } from "../../inputs/date-range.ts";
 import { DayPopover } from "./day-picker.tsx";
 
 interface Props {
+  readonly blockedReason?: string | undefined;
   readonly api: TrimHistoryCommands;
   readonly load: string;
   readonly latest: string;
@@ -158,6 +159,14 @@ function validCutoff(cutoff: string, { latest, retainFrom }: Props): boolean {
 export function HistoryTrim(props: Props): ReactNode {
   const field = useId();
   const state = useTrimWork(props);
+  if (props.blockedReason !== undefined) {
+    return (
+      <>
+        <TrimMessage>{props.blockedReason}</TrimMessage>
+        <TrimProgress state={state} clock={props.clock} />
+      </>
+    );
+  }
   const blocked =
     state.working ||
     (state.work?.step === "applied" &&
@@ -283,7 +292,11 @@ interface ReviewProps {
 
 function failureReason({ run }: TrimStatus, check: OneRun | undefined): string | undefined {
   return failed(run) || failed(check)
-    ? (run.reason ?? check?.reason ?? "The trim could not continue. Preview it again.")
+    ? (run.reason ??
+        check?.reason ??
+        (run.status === "canceled" || check?.status === "canceled"
+          ? "The trim was canceled."
+          : "The trim could not continue."))
     : undefined;
 }
 

@@ -6,6 +6,7 @@ import type { OneRun } from "../loads/run-reader.ts";
 import { CommandError } from "../errors.ts";
 import {
   TRIM_APPLY,
+  TRIM_WARNINGS,
   TRIM_CHECK_JOB,
   TRIM_CHECK_REPORT_STEP,
   TRIM_JOB,
@@ -15,7 +16,14 @@ import {
 import { historiesOf } from "../loads/guard.ts";
 import { Day, historyGoing } from "../loads/history.ts";
 import { rebuildAfterTrim } from "../loads/history-trim-build.ts";
-import { actor, jobs, ready, reviewedRevisions, TrimReady } from "../loads/history-trim-report.ts";
+import {
+  actor,
+  jobs,
+  ready,
+  reviewedRevisions,
+  warningsDigest,
+  TrimReady,
+} from "../loads/history-trim-report.ts";
 import { TrimPreview, TrimStatus } from "../loads/history-trim.ts";
 import {
   checkedRun,
@@ -67,11 +75,6 @@ async function revisionOf(context: Context) {
   return revision;
 }
 
-const ORDERS = [
-  "An earlier order and its details go even if the order was refunded in the retained period.",
-  "Some returning customers will count as new. Order counts restart with retained history, and comparisons against removed years are no longer supported.",
-];
-
 export const loadHistoryTrimPreview = defineCommand({
   name: "load.history.trim.preview",
   description:
@@ -86,7 +89,7 @@ export const loadHistoryTrimPreview = defineCommand({
   role: "developer",
   mcp: false,
   run: async ({ load, cutoff }, context) => {
-    const { source, resource } = await trimOf(context, load);
+    const { source, resource, warnings } = await trimOf(context, load);
     const revision = await revisionOf(context);
     const tags = actor(context);
     const start = jobs(context).startTrim;
@@ -98,7 +101,7 @@ export const loadHistoryTrimPreview = defineCommand({
       {
         job: TRIM_JOB,
         settings: { source: source.label, cutoff, mode: "preview" },
-        tags: trimTags(tags, resource),
+        tags: trimTags({ ...tags, [TRIM_WARNINGS]: warningsDigest(warnings) }, resource),
       },
       context.signal,
     );
@@ -108,7 +111,7 @@ export const loadHistoryTrimPreview = defineCommand({
         projectCheck,
         warnings: [
           "Dipper removes the older rows from current tables and reports. Dipper cannot restore them.",
-          ...(source.label === "shopify_orders" ? ORDERS : []),
+          ...warnings,
         ],
       },
     };
@@ -118,6 +121,7 @@ export const loadHistoryTrimPreview = defineCommand({
 interface Confirm {
   readonly cutoff: string;
   readonly source: Placement;
+  readonly warnings: readonly string[];
   readonly preview: string;
   readonly projectCheck: string;
 }
@@ -159,6 +163,9 @@ async function verified(context: Context, confirm: Confirm) {
     reviewedRevisions(context, preview.id),
     reviewedRevisions(context, check.id),
   ]);
+  if (previewRev.warningsDigest !== warningsDigest(confirm.warnings)) {
+    throw new CommandError("conflict", "Preview the trim again to review the current warnings.");
+  }
   if (
     previewRev.revision !== checkRev.revision ||
     previewRev.revision !== (await revisionOf(context))
@@ -183,11 +190,11 @@ export const loadHistoryTrimApply = defineCommand({
   role: "developer",
   mcp: false,
   run: async ({ load, cutoff, preview, projectCheck }, context) => {
-    const { source, first, retainFrom, resource } = await trimOf(context, load);
+    const { source, first, retainFrom, resource, warnings } = await trimOf(context, load);
     if (retainFrom !== undefined && cutoff < retainFrom) {
       throw new CommandError("invalid_input", "A history trim cannot lower the saved cutoff.");
     }
-    const confirm = { source, cutoff, preview, projectCheck };
+    const confirm = { source, cutoff, preview, projectCheck, warnings };
     const start = jobs(context).startTrim;
     await verified(context, confirm);
     if (retainFrom !== cutoff) {
