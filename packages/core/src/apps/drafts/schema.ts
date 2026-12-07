@@ -111,6 +111,23 @@ export const DraftView = Type.Object(
         "Whether the published file changed since the draft began, besides its settings. Publishing replaces those changes with the draft.",
     }),
     problems: Type.Array(Type.String(), { description: "Why the draft can't be published yet." }),
+    driverTrees: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            component: Name,
+            depth: Type.Integer(),
+            maxDepth: Type.Integer(),
+            levelsRemaining: Type.Integer(),
+          },
+          strict,
+        ),
+        {
+          description:
+            "Depth summary for each driver_tree component in the draft, including how many levels remain under its deepest node.",
+        },
+      ),
+    ),
   },
   strict,
 );
@@ -168,6 +185,12 @@ export const Published = Type.Object(
   {
     app: AppSummary,
     message: Type.String({ description: "The commit message publish wrote." }),
+    note: Type.Optional(
+      Type.String({
+        description:
+          "Additional note about the published app, such as when it is still private to the owner and admins.",
+      }),
+    ),
     warning: Type.Optional(
       Type.String({
         description:

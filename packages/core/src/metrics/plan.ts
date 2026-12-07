@@ -10,7 +10,9 @@ import { measureOf, nameOf, type MetricDraft } from "./draft.ts";
 import { readExpression, type Expression } from "./expression.ts";
 import { changeable, madeInDipper, usesNote, type Existing, type Named } from "./change.ts";
 import { mustKnowGroups, planMember } from "../model/member-plan.ts";
-import { findCube, readModel, type Located, type ModelCube } from "../model/model.ts";
+import { findCube, type Located, type ModelCube } from "../model/model.ts";
+import type { DraftFile } from "../model/cube-draft.ts";
+import { overlayModel, type DraftRef, type PlanOptions } from "./draft-deps.ts";
 import { retireNotes, termsReplacedBy } from "./retire.ts";
 import { wordingWarnings } from "./wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
@@ -41,6 +43,10 @@ export interface Plan {
   readonly home: ModelCube;
   /** The metrics its calculation names in braces, by full name, such as orders.count. */
   readonly reads: string[];
+  /** Open drafts this draft relies on to resolve names in its SQL. */
+  readonly reliesOn: readonly DraftRef[];
+  /** Other cube files modified by open drafts this one relies on, for Cube draft checks. */
+  readonly beside?: readonly DraftFile[];
 }
 
 const COLUMN = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -72,20 +78,32 @@ interface Placing {
 }
 
 /** The change that adds the metric. Throws when the metric can't be added as drafted. */
-export async function planMetric(context: Context, draft: MetricDraft): Promise<Plan> {
+export async function planMetric(
+  context: Context,
+  draft: MetricDraft,
+  options?: PlanOptions,
+): Promise<Plan> {
   const reads = await readSql(draft, context.cube.warehouse);
-  return place(context, {
-    draft,
-    kind: METRIC,
-    member: measureOf(draft),
-    reads,
-    dimensions: reads.dimensions,
-    copyOf: draft.copy_of,
-  });
+  return place(
+    context,
+    {
+      draft,
+      kind: METRIC,
+      member: measureOf(draft),
+      reads,
+      dimensions: reads.dimensions,
+      copyOf: draft.copy_of,
+    },
+    options,
+  );
 }
 
 /** The change that adds the segment. Throws when it can't be added as drafted. */
-export async function planSegment(context: Context, draft: SegmentDraft): Promise<Plan> {
+export async function planSegment(
+  context: Context,
+  draft: SegmentDraft,
+  options?: PlanOptions,
+): Promise<Plan> {
   const { columns, refs } = await readExpression(
     draft.sql,
     "sql",
@@ -93,23 +111,34 @@ export async function planSegment(context: Context, draft: SegmentDraft): Promis
     context.cube.warehouse,
   );
   const reads = { columns: plainColumns(columns), refs };
-  return place(context, {
-    draft,
-    kind: SEGMENT,
-    member: segmentOf(draft),
-    reads,
-    dimensions: refs,
-  });
+  return place(
+    context,
+    {
+      draft,
+      kind: SEGMENT,
+      member: segmentOf(draft),
+      reads,
+      dimensions: refs,
+    },
+    options,
+  );
 }
 
 /** The change that adds a member to its cube: the file's new text, and who will see the member. */
-async function place(context: Context, placing: Placing): Promise<Plan> {
+async function place(context: Context, placing: Placing, options?: PlanOptions): Promise<Plan> {
   const { draft, kind, member, reads } = placing;
-  const model = await readModel(context.repoDir);
-  const home = findCube(model, draft.cube);
-  mustBeDimensions(model, home, placing.dimensions);
   const short = nameIn(draft, kind);
-  mustCopyAnother(model, `${draft.cube}.${short}`, placing.copyOf);
+  const name = `${draft.cube}.${short}`;
+  const { model, home, reliesOn, beside } = await overlayModel({
+    context,
+    cubeName: draft.cube,
+    self: name,
+    refs: reads.refs,
+    copyOf: placing.copyOf,
+    options,
+  });
+  mustBeDimensions(model, home, placing.dimensions);
+  mustCopyAnother(model, name, placing.copyOf);
   const named = { noun: kind.noun, list: kind.list, short };
   const was = await changeable(context, model, home, named);
   const changes = was !== undefined;
@@ -132,7 +161,6 @@ async function place(context: Context, placing: Placing): Promise<Plan> {
     peers: peersAround(model, home.cube),
     personalMartColumns: martPersonal,
   });
-  const name = `${draft.cube}.${short}`;
   const retires = await termsReplacedBy(context, draft);
   return {
     name,
@@ -149,6 +177,8 @@ async function place(context: Context, placing: Placing): Promise<Plan> {
     uses: was?.uses ?? [],
     home: home.cube,
     reads: members.filter((each) => isMetric(model, each)),
+    reliesOn,
+    ...(beside.length > 0 ? { beside } : {}),
   };
 }
 

@@ -147,12 +147,18 @@ machine, and `pnpm client:restart` keeps it on the pinned release too:
 1. Write the unit in `~/.config/systemd/user/<client>-web.service`. Set the address it serves on
    with `Environment=DIPPER_WEB_URL=http://127.0.0.1:<port>`, and add the sign-in settings, such
    as an `EnvironmentFile=`, `DIPPER_PUBLIC_URL`, `PATH` with Node and pnpm, `Restart=on-failure`,
-   and `WantedBy=default.target`. Its `ExecStart` can run this checkout's
-   `stack/web.sh --chat <absolute client folder> --fixed-port` until the first restart.
+   and `WantedBy=default.target`. Build the UI in this checkout once with
+   `pnpm --filter @dipper/ui build`. Set `ExecStart` to this checkout’s absolute
+   `stack/web.sh --built --chat <absolute client folder> --fixed-port` until the first restart.
 2. Run `systemctl --user enable --now <client>-web.service`, and `loginctl enable-linger` so it
    runs while nobody is signed in.
 3. Add `DIPPER_WEB_SERVICE=<client>-web.service` to the client's `dipper.env` and commit it.
 4. Run `pnpm client:restart <client>`.
+
+The first restart on a release builds the browser app and MCP view in its pinned checkout.
+Subsequent restarts check the build before stopping the current web process. The background
+web app started without a service uses the same build. For local hot reload use `pnpm web` or
+`pnpm web:chat`.
 
 With `DIPPER_WEB_SERVICE` set, `pnpm client:restart` starts no web app on 5173, and stops the one
 an earlier restart started there. It stops the service before its last look at Dagster, so

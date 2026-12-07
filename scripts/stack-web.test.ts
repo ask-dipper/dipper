@@ -2,7 +2,7 @@
 // Stand-in pnpm and node commands log what `stack/web.sh` runs through `stack/client.sh`, so no
 // web server starts.
 import { execFileSync, spawn } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -126,6 +126,25 @@ const ranLog = async (): Promise<string[]> => {
 };
 
 describe("stack/web.sh", () => {
+  it("starts built mode without compiling or enabling Vite", async () => {
+    const checkout = join(home, "release");
+    await cp(join(ROOT, "stack"), join(checkout, "stack"), { recursive: true });
+    const dist = join(checkout, "packages/ui/dist");
+    await mkdir(join(dist, "assets"), { recursive: true });
+    await writeFile(join(dist, "index.html"), '<script src="/assets/app.js"></script>');
+    await mkdir(join(dist, ".vite"));
+    await writeFile(
+      join(dist, ".vite/manifest.json"),
+      JSON.stringify({ "index.html": { file: "assets/app.js", isEntry: true } }),
+    );
+    await writeFile(join(dist, "assets/app.js"), "app");
+    await writeFile(join(dist, "view.html"), "MCP");
+    execFileSync(join(checkout, "stack/web.sh"), ["--built"], { env: webEnv() });
+    expect(await ranLog()).toEqual([
+      expect.stringMatching(/^node args=packages\/ui\/src\/server\/main\.ts\|/u),
+    ]);
+  });
+
   it("defaults to Acme without chat", async () => {
     runWeb([]);
     expect(await ranLog()).toEqual([

@@ -2,6 +2,7 @@ import Type, { type Static } from "typebox";
 import { listApps } from "../apps/files.ts";
 import { FoundApp } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
+import { CommandError } from "../errors.ts";
 import { loadMeta } from "../cube/client.ts";
 import { Definition, definitionsOf } from "../cube/definitions.ts";
 import { readModelReach } from "../model/view-reach.ts";
@@ -33,9 +34,16 @@ export const discover = defineCommand({
     "Searches Cube metrics, dimensions, and segments, the brand's terms, and the apps the person's groups can see. Scores one point per whole word in name, title, description, or aliases (singular matches plural). Exact title or alias matches come first, then highest scores. Empty text lists everything. Words naming more than one entry appear under ambiguous.",
   input: Type.Object(
     {
-      text: Type.String({
-        description: "Words to look for, such as net revenue by channel. Case doesn't matter.",
-      }),
+      text: Type.Optional(
+        Type.String({
+          description: "Words to look for, such as net revenue by channel. Case doesn't matter.",
+        }),
+      ),
+      query: Type.Optional(
+        Type.String({
+          description: "Alias for text.",
+        }),
+      ),
       include_unlisted: Type.Optional(
         Type.Boolean({
           description: "Include unlisted metrics.",
@@ -67,7 +75,17 @@ export const discover = defineCommand({
     "Call it first when a question names a metric, a dimension, or an app in the person's own words. It gives the member names and app ids the other tools take. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. To list every metric or read one's whole definition, use metric.list instead.",
   effects: "read",
   role: "viewer",
-  run: async ({ text, include_unlisted }, context) => {
+  run: async ({ text, query, include_unlisted }, context) => {
+    if (text !== undefined && query !== undefined) {
+      throw new CommandError("invalid_input", "Give text or query, not both.");
+    }
+    if (text === undefined && query === undefined) {
+      throw new CommandError(
+        "invalid_input",
+        'Give text (or query) to search for. Use "" to list everything.',
+      );
+    }
+    const search = text ?? query ?? "";
     const [meta, apps, terms, reach] = await Promise.all([
       loadMeta(context.cube, context.person.groups, context.signal),
       listApps(context),
@@ -75,10 +93,10 @@ export const discover = defineCommand({
       readModelReach(context.repoDir),
     ]);
     // One-letter words, such as the s in what's, appear in almost every entry.
-    const words = [...new Set(keysOf(text))].filter((word) => word.length > 1);
+    const words = [...new Set(keysOf(search))].filter((word) => word.length > 1);
     const definitions = definitionsOf(meta, { includeUnlisted: include_unlisted === true, reach });
     // A term's id has no dot, so it never shares a name with a member.
-    const { exact, ambiguous } = namedIn(text, [...definitions, ...terms.map(namedTerm)]);
+    const { exact, ambiguous } = namedIn(search, [...definitions, ...terms.map(namedTerm)]);
     const marked = definitions.map((definition): Definition =>
       exact.has(definition.name) ? { ...definition, exact: true } : definition,
     );
