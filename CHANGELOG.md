@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.4
+
 - Added `dbt.get` and `dbt.edit` for surgical `old -> new` edits to existing dbt model SQL and YAML
   files (and open dbt drafts) under the unified `dbt` draft kind, preserving comments, formatting,
   and extra YAML keys, and widened `draft.get` and `draft.preview` output for kind `dbt` to
