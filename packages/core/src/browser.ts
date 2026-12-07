@@ -127,6 +127,7 @@ export {
   ModelName as DbtModelName,
   type DbtColumn,
 } from "./dbt/draft.ts";
+export { isDbtEditDraft } from "./dbt/edit-draft.ts";
 export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
 export { filterLeaves } from "@dipper/contracts";
 export { datasetGrouping, inputsRead, readsDataset } from "@dipper/contracts";

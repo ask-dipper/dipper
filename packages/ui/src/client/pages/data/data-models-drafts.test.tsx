@@ -8,6 +8,8 @@ import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { ACME_CUBES } from "../../../../stories/sample-data.ts";
 import {
   SALES_DRAFT,
+  SALES_EDIT_KEPT,
+  SALES_EDIT_PREVIEW,
   SALES_PREVIEW,
   sampleModelDrafts,
 } from "../../../../stories/sample-model-drafts.ts";
@@ -245,4 +247,31 @@ test("marks a staging model with a draft in the picker, and never a cleaned tabl
   const row = await picked("stg_shopify_orders__refunds", "Staging tables");
   expect(await row("stg_wholesale__orders").findByRole("img", { name: "Draft" })).toBeDefined();
   expect(row("stg_shopify_orders__orders").queryByRole("img", { name: "Draft" })).toBeNull();
+});
+
+test("renders a file-based dbt.edit draft with file diff, check status, marked columns, and controls", async () => {
+  const api = developer({
+    getModelDraft: async () => Promise.resolve(SALES_EDIT_KEPT),
+    previewModelDraft: async () => Promise.resolve(SALES_EDIT_PREVIEW),
+  });
+  render(<ModelsPage api={api} model="fct_sales" />);
+  const shown = await card();
+  expect(shown.getByText("Draft")).toBeDefined();
+  expect(
+    await shown.findByText(
+      "The check passed Nov 18. It built 48,210 rows, and all 9 tests passed.",
+    ),
+  ).toBeDefined();
+  expect((await rowOf("discount_code"))?.textContent).toContain("new");
+  expect((await rowOf("net_revenue"))?.textContent).toContain("changed");
+  expect((await rowOf("is_return"))?.textContent).toContain("removed");
+  expect(shown.getByRole("button", { name: "Discard" })).toBeDefined();
+  const publish = shown.getByRole("button", { name: "Publish" });
+  await waitFor(() => {
+    expect(publish.hasAttribute("disabled")).toBe(false);
+  });
+  fireEvent.click(shown.getByRole("button", { name: "changes" }));
+  const file = await screen.findByRole("figure");
+  expect(within(file).getByText("transform/models/marts/shopify/fct_sales.sql")).toBeDefined();
+  expect(within(file).getByText(/orders\.discount_code,/).textContent).toContain("added: ");
 });

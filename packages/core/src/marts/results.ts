@@ -2,7 +2,7 @@
 import Type, { type Static } from "typebox";
 import { SampleRows } from "../warehouse/sample-rows.ts";
 
-const ModelColumn = Type.Object({
+export const ModelColumn = Type.Object({
   name: Type.String(),
   description: Type.Optional(Type.String()),
   type: Type.Optional(Type.String({ description: "The column's type, where the YAML gives one." })),

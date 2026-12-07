@@ -2,11 +2,12 @@
 // it and when, Discard, and Publish, which waits for a passed check of this version; its columns
 // marked against the published model below the check's result; and its SQL and YAML as they would
 // change. Publish sends the version the preview showed, so a draft changed since shows again first.
-import type {
-  DbtModelPreview,
-  KeptModelDraft,
-  ListedDraft,
-  ModelColumn,
+import {
+  isDbtEditDraft,
+  type DbtModelPreview,
+  type KeptModelDraft,
+  type ListedDraft,
+  type ModelColumn,
 } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import type { Api } from "../../api.ts";
@@ -21,7 +22,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
 import { ColumnsTable } from "./columns-table.tsx";
 import { CheckLine, checkPassed, FileChanges } from "./draft-changes.tsx";
-import { markedColumns } from "./draft-columns.ts";
+import { markedColumns, markedModelColumns, type MarkedColumn } from "./draft-columns.ts";
 import type { DraftParts } from "./model-browse.tsx";
 
 export type ModelDraftApi = Pick<Api, "getModelDraft" | "previewModelDraft" | "calendar"> &
@@ -70,6 +71,15 @@ interface DraftColumnsProps {
   readonly clock: Clock | undefined;
 }
 
+function renderMarked(marked: readonly MarkedColumn[]): ReactNode {
+  return (
+    <ColumnsTable
+      columns={marked.map(({ column }) => column)}
+      marks={Object.fromEntries(marked.map(({ column, mark }) => [column.name, mark]))}
+    />
+  );
+}
+
 /** The check's result, then the draft's columns, each marked against the published model's. */
 function DraftColumns({ kept, preview, published, clock }: DraftColumnsProps): ReactNode {
   return (
@@ -88,13 +98,21 @@ function DraftColumns({ kept, preview, published, clock }: DraftColumnsProps): R
             load={published}
             heading="Couldn’t read the published columns."
           >
-            {(columns) => {
-              const marked = markedColumns(value.definition.columns, columns);
+            {(columns): ReactNode => {
+              const { definition } = value;
+              if (!isDbtEditDraft(definition)) {
+                return renderMarked(markedColumns(definition.columns, columns));
+              }
               return (
-                <ColumnsTable
-                  columns={marked.map(({ column }) => column)}
-                  marks={Object.fromEntries(marked.map(({ column, mark }) => [column.name, mark]))}
-                />
+                <Loaded
+                  skeleton={<TableSkeleton />}
+                  load={preview}
+                  heading="Couldn’t read the draft’s columns."
+                >
+                  {(shown): ReactNode =>
+                    renderMarked(markedModelColumns(shown.columns ?? [], columns))
+                  }
+                </Loaded>
               );
             }}
           </Loaded>

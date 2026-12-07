@@ -40,6 +40,15 @@ describe("activityLines", () => {
     ]);
   });
 
+  it("says a dbt model's files were read, and a draft of them saved", () => {
+    expect(activityLines([step("dbt.get"), step("dbt.edit")])).toEqual([
+      "Read a dbt model's files",
+      "Saved a draft of a dbt model's files",
+    ]);
+    expect(workingText("dbt.get")).toBe("Reading a dbt model's files…");
+    expect(workingText("dbt.edit")).toBe("Saving a draft of a dbt model's files…");
+  });
+
   it("says that it asked once about several changes, which are made only after a yes", () => {
     expect(activityLines([step("publish_cube_drafts")])).toEqual(["Asked to make several changes"]);
     expect(workingText("publish_cube_drafts")).toBe("Asking to make several changes…");

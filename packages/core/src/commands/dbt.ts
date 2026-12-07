@@ -7,12 +7,9 @@
 // each model's and test's outcome.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import {
-  DbtDraft,
-  KeptModelDraft,
-  ModelName,
-  type DbtDraft as DbtDraftType,
-} from "../dbt/draft.ts";
+import { DbtDraft, KeptModelDraft, ModelName, type StoredDbtDraft } from "../dbt/draft.ts";
+import { isDbtEditDraft } from "../dbt/edit-draft.ts";
+import { columnsOfEditDraft } from "../dbt/edit-files.ts";
 import { DbtModelPreview, WithBelow } from "../dbt/previewed.ts";
 import { DBT_DRAFTS } from "../dbt/stored.ts";
 import { dbtDraftSummary } from "../dbt/summary.ts";
@@ -20,6 +17,7 @@ import { chainFiles } from "../dbt/below.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { removalFiles } from "../dbt/remove.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { storeOf } from "../drafts/store.ts";
 import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
@@ -47,7 +45,10 @@ const Files = Type.Array(
  * so a draft reads them with ref(). source('staging', ...) reaches them only where the project
  * declares that source itself; elsewhere dbt can't parse the draft.
  */
-async function mustReachStaging(context: Context, sources: readonly string[]): Promise<void> {
+export async function mustReachStaging(
+  context: Context,
+  sources: readonly string[],
+): Promise<void> {
   const staged = sources.filter((source) => source.startsWith("staging."));
   if (staged.length === 0 || (await readClientYaml(context)) === undefined) {
     return;
@@ -64,27 +65,29 @@ async function mustReachStaging(context: Context, sources: readonly string[]): P
   );
 }
 
+export const DbtDraftOutput = Type.Object({
+  model: Type.String(),
+  changes: Type.Boolean({
+    description: "True when the project has the model, so publishing changes it.",
+  }),
+  files: Files,
+  refs: Type.Array(Type.String(), { description: "The models its SQL reads with ref()." }),
+  sources: Type.Array(Type.String(), {
+    description: "The sources its SQL reads with source(), each as source.table.",
+  }),
+  version: Version,
+  with: WithBelow,
+  rules: Type.Optional(RulesResult),
+});
+
 export const dbtDraft = defineCommand({
   name: "dbt.draft",
-  description: `Checks one of the client's own dbt models, new or changed, and saves it as that model's draft, replacing the draft it had. It goes with the open drafts of the models it reads with ref(), all the way down: they are checked, previewed, and published with it, so a chain of new models, or a change across models, is drafted from the bottom and published from the top. Returns the files publishing would write, the models and sources its SQL reads, whether the project has the model already, and the draft's new version. ${ONLY} The SQL is one select with safe dbt Jinja: {{ source('source', 'table') }}, {{ ref('model') }} or {{ ref('package', 'model') }}, {{ this }}, {{ config(...) }} without SQL hooks, macros, {% if is_incremental() %} blocks, and {# comments #}. Where Pipelines builds the project (the client repo has client.yaml), a cleaned table is a model of its dbt package, read with {{ ref('stg_<source>__<table>') }}; a load's raw tables with no cleaned table, such as a Google Sheets tab, are read with the source() that source.declare returns once it has declared them. Pipelines sorts models into layers by folder and name, and refuses one that breaks them: a mart (fct_ or dim_, in marts) reads staging, intermediate, and mart models, never a source() directly; a staging model is named stg_<source>__<table>, goes in the folder staging/<source>, and is the only kind that reads a source(); an intermediate model is named int_ and goes in intermediate. So a raw table that source.declare declared needs its own staging model drafted first, and the mart reads that with ref(). The first staging or intermediate model's draft also adds that layer's section to dbt_project.yml, and publishing commits it with the model. Unsafe Jinja builtins (such as run_query, env_var, adapter.*, or config SQL hooks), unsupported {% blocks %}, or a second statement is refused. Every column needs a description, a type, and a pii decision. Where Pipelines builds the project (the client repo has client.yaml), the draft also declares what Pipelines' model checks ask for: on every model, an owner (unless dbt_project.yml sets one for its folder), a grain (the description, unless given), and a key or noKeyReason; on a mart, also identity on each id column, temporal on each timestamp and date, and currency with an exact decimal type on each *_amount. There, as it saves, Dipper runs Pipelines' rules check on the draft, which parses the project and runs those model checks in seconds, beside any load. A draft dbt can't parse, or that breaks any model check, is saved all the same, and rules comes back failed with dbt's error or every problem at once, each in Pipelines' words: fix them all and draft again before draft.check, which would stop at the same place. A model the project has keeps its files, and only its own YAML entry changes. It doesn't build the model: draft.check does.`,
+  description: `Checks one of the client's own dbt models, new or changed, and saves it as that model's draft, replacing the draft it had. For an existing model or an open file-based draft, prefer dbt.get and dbt.edit; dbt.draft refuses to overwrite an open dbt.edit draft. It goes with the open drafts of the models it reads with ref(), all the way down: they are checked, previewed, and published with it, so a chain of new models, or a change across models, is drafted from the bottom and published from the top. Returns the files publishing would write, the models and sources its SQL reads, whether the project has the model already, and the draft's new version. ${ONLY} The SQL is one select with safe dbt Jinja: {{ source('source', 'table') }}, {{ ref('model') }} or {{ ref('package', 'model') }}, {{ this }}, {{ config(...) }} without SQL hooks, macros, {% if is_incremental() %} blocks, and {# comments #}. Where Pipelines builds the project (the client repo has client.yaml), a cleaned table is a model of its dbt package, read with {{ ref('stg_<source>__<table>') }}; a load's raw tables with no cleaned table, such as a Google Sheets tab, are read with the source() that source.declare returns once it has declared them. Pipelines sorts models into layers by folder and name, and refuses one that breaks them: a mart (fct_ or dim_, in marts) reads staging, intermediate, and mart models, never a source() directly; a staging model is named stg_<source>__<table>, goes in the folder staging/<source>, and is the only kind that reads a source(); an intermediate model is named int_ and goes in intermediate. So a raw table that source.declare declared needs its own staging model drafted first, and the mart reads that with ref(). The first staging or intermediate model's draft also adds that layer's section to dbt_project.yml, and publishing commits it with the model. Unsafe Jinja builtins (such as run_query, env_var, adapter.*, or config SQL hooks), unsupported {% blocks %}, or a second statement is refused. Every column needs a description, a type, and a pii decision. Where Pipelines builds the project (the client repo has client.yaml), the draft also declares what Pipelines' model checks ask for: on every model, an owner (unless dbt_project.yml sets one for its folder), a grain (the description, unless given), and a key or noKeyReason; on a mart, also identity on each id column, temporal on each timestamp and date, and currency with an exact decimal type on each *_amount. There, as it saves, Dipper runs Pipelines' rules check on the draft, which parses the project and runs those model checks in seconds, beside any load. A draft dbt can't parse, or that breaks any model check, is saved all the same, and rules comes back failed with dbt's error or every problem at once, each in Pipelines' words: fix them all and draft again before draft.check, which would stop at the same place. A model the project has keeps its files, and only its own YAML entry changes. It doesn't build the model: draft.check does.`,
   input: Type.Object(
     { ...DbtDraft.properties, version: ReadVersion },
     { additionalProperties: false },
   ),
-  output: Type.Object({
-    model: Type.String(),
-    changes: Type.Boolean({
-      description: "True when the project has the model, so publishing changes it.",
-    }),
-    files: Files,
-    refs: Type.Array(Type.String(), { description: "The models its SQL reads with ref()." }),
-    sources: Type.Array(Type.String(), {
-      description: "The sources its SQL reads with source(), each as source.table.",
-    }),
-    version: Version,
-    with: WithBelow,
-    rules: Type.Optional(RulesResult),
-  }),
+  output: DbtDraftOutput,
   effects: "write",
   // Nothing reads a draft, and the person sees it before it is published, so the in-app agent
   // saves one without asking.
@@ -95,6 +98,13 @@ export const dbtDraft = defineCommand({
   run: async ({ version: expected, ...draft }, context) => {
     // Refused here before Pipelines' rules run; saving checks again under the repo lock.
     await mustBeFreeName(context, "model", draft.model);
+    const open = await storeOf(DBT_DRAFTS.store(context)).get(draft.model);
+    if (open.draft !== undefined && isDbtEditDraft(open.draft.definition)) {
+      throw new CommandError(
+        "conflict",
+        `The open draft of ${draft.model} is a file edit (dbt.edit). Read it with dbt.get and change it with dbt.edit, or discard it first with draft.discard.`,
+      );
+    }
     const { files, reads, changes, with: below } = await chainFiles(context, draft);
     await mustReachStaging(context, reads.sources);
     const name = scratchName(draft.model);
@@ -135,10 +145,13 @@ const dbtChecked = dbtCheckOf(DBT_DRAFTS, chainFiles, {
 });
 
 /** The columns the project flags as personal data that the draft no longer does. */
-async function unflagged(repoDir: string, draft: DbtDraftType): Promise<string[]> {
+async function unflagged(repoDir: string, draft: StoredDbtDraft): Promise<string[]> {
   const mart = (await readMarts(repoDir)).find(({ name }) => name === draft.model);
   const flagged = new Set(mart?.columns.filter(({ pii }) => pii === true).map(({ name }) => name));
-  return draft.columns.filter(({ name, pii }) => flagged.has(name) && !pii).map(({ name }) => name);
+  const columns = isDbtEditDraft(draft) ? columnsOfEditDraft(draft) : draft.columns;
+  return columns
+    .filter(({ name, pii }) => flagged.has(name) && pii !== true)
+    .map(({ name }) => name);
 }
 
 /**
@@ -161,7 +174,15 @@ const dbtPreview: DraftStep = {
       await unflagged(repoDir, definition),
     ].flat();
     const shown = await previewed(context, { name: model, version, files });
-    return { model, changes, with: below, ...shown, unflagged: flags };
+    const columns = isDbtEditDraft(definition) ? columnsOfEditDraft(definition) : undefined;
+    return {
+      model,
+      changes,
+      with: below,
+      ...shown,
+      unflagged: flags,
+      ...(columns === undefined ? {} : { columns }),
+    };
   },
 };
 

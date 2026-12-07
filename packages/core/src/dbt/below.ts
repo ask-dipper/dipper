@@ -5,7 +5,9 @@
 import type { Context } from "../command.ts";
 import { listDrafts, type Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import type { DbtDraft } from "./draft.ts";
+import type { StoredDbtDraft } from "./draft.ts";
+import { isDbtEditDraft } from "./edit-draft.ts";
+import { editDraftFiles } from "./edit-files.ts";
 import { draftFiles, type DraftFiles } from "./files.ts";
 import { readSql } from "./sql.ts";
 import { DBT_DRAFTS } from "./stored.ts";
@@ -25,12 +27,15 @@ const refsOf = (sql: string): readonly string[] => {
  * The open drafts the draft reads, all the way down, the lowest first. Throws when one of them
  * reads the draft back.
  */
-async function draftsBelow(context: Context, draft: DbtDraft): Promise<Kept<DbtDraft>[]> {
+async function draftsBelow(
+  context: Context,
+  draft: StoredDbtDraft,
+): Promise<Kept<StoredDbtDraft>[]> {
   const open = new Map(
     (await listDrafts(DBT_DRAFTS, context)).map((kept) => [kept.name, kept] as const),
   );
   open.delete(draft.model);
-  const below: Kept<DbtDraft>[] = [];
+  const below: Kept<StoredDbtDraft>[] = [];
   const seen = new Set<string>();
   const visit = (refs: readonly string[], path: readonly string[]): void => {
     for (const ref of refs) {
@@ -56,22 +61,42 @@ async function draftsBelow(context: Context, draft: DbtDraft): Promise<Kept<DbtD
 export interface Chained extends DraftFiles {
   readonly with: Below[];
   /** The drafts below, as kept. */
-  readonly below: Kept<DbtDraft>[];
+  readonly below: Kept<StoredDbtDraft>[];
+}
+
+/** Files for either a structured dbt.draft or a file-based dbt.edit draft. */
+async function filesFor(
+  repoDir: string,
+  draft: StoredDbtDraft,
+  written: ReadonlyMap<string, string>,
+): Promise<DraftFiles> {
+  return isDbtEditDraft(draft)
+    ? editDraftFiles(repoDir, draft, written)
+    : draftFiles(repoDir, draft, written);
 }
 
 /**
  * The files the draft and the drafts below it write together, each worked out over the ones
  * before it, so two that share a YAML file both land in it.
  */
-export async function chainFiles(context: Context, draft: DbtDraft): Promise<Chained> {
+export async function chainFiles(context: Context, draft: StoredDbtDraft): Promise<Chained> {
   const below = await draftsBelow(context, draft);
   const written = new Map<string, string>();
-  for (const { definition } of below) {
-    for (const { file, text } of (await draftFiles(context.repoDir, definition, written)).files) {
+  for (const { name, definition } of below) {
+    let lower: DraftFiles;
+    try {
+      lower = await filesFor(context.repoDir, definition, written);
+    } catch (error) {
+      if (error instanceof CommandError && error.code === "conflict") {
+        throw new CommandError("conflict", `Draft below (${name}) is stale: ${error.message}`);
+      }
+      throw error;
+    }
+    for (const { file, text } of lower.files) {
       written.set(file, text);
     }
   }
-  const own = await draftFiles(context.repoDir, draft, written);
+  const own = await filesFor(context.repoDir, draft, written);
   for (const { file, text } of own.files) {
     written.set(file, text);
   }
