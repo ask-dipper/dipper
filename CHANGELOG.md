@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.1
+
 - Admins, developers, and Dipper's support account can see the running Dipper release and, when
   configured, the pinned Pipelines version with update status and newer release notes in Settings →
   Stack (backed by `stack.get`). Upgrade step: none.
