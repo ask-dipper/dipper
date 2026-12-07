@@ -1,6 +1,6 @@
 # Settings
 
-Settings is one area with two halves, opened from the avatar menu. Everyone sees **Your account**. Admins also see **Workspace**. Each page here is a view over files and commands described elsewhere in this spec, so the agent, the CLI, and the external MCP can make the same changes.
+Settings is one area with two halves, opened from the avatar menu. Everyone sees **Your account**. Admins see **Workspace**; non-admin developers and Dipper's support account also see **Stack** there. Each page here is a view over files and commands described elsewhere in this spec, so the agent, the CLI, and the external MCP can make the same changes.
 
 ## Your account
 
@@ -17,3 +17,4 @@ Admins only. Each change commits to the client repo or config like a publish, so
 - **Usage.** The month's AI model use against its fair-use amount and ceiling, by person, and any overage ([models and usage](models-and-usage.md#caps)).
 - **All alerts.** Every person's [alerts](alerts.md#access) with owner, schedule, state, and last run, with Pause and Remove. Results stay with the owner.
 - **All tokens.** Every person's API tokens, with Revoke.
+- **Stack.** The Dipper release and, when the workspace uses Pipelines, the pinned Pipelines version with update status and newer release notes (or unreleased changes for a nightly pin). Open to admins, developers, and Dipper's support account.

@@ -17,6 +17,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - A client’s web app serves the browser and MCP view built once for its pinned Dipper release.
   Local web commands retain hot reload (#175). Upgrade step: pin this release before running
   `pnpm client:restart` with the updated launcher.
+- Admins, developers, and Dipper's support account can see the running Dipper release and, when
+  configured, the pinned Pipelines version with update status and newer release notes in Settings →
+  Stack (backed by `stack.get`). Upgrade step: none.
 
 ## 0.0.7
 

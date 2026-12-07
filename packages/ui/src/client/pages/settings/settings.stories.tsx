@@ -60,6 +60,27 @@ function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Ap
           { person: "maya@acme.com", costUsd: 22.25, runs: 12 },
         ],
       }),
+    getStack: async () =>
+      Promise.resolve({
+        dipper: "0.0.7",
+        pipelines: {
+          pinned: "2.1.1",
+          latest: "2.10.0",
+          newer: [
+            {
+              version: "2.2.0",
+              breaking: false,
+              notes: "- Returns load four days per run. Upgrade step: none.",
+            },
+            {
+              version: "2.10.0",
+              breaking: true,
+              notes:
+                "- Breaking: `orders_load` is now `shop_orders_load`. Upgrade step: rename it in saved runs.\n- Shopify refunds now keep line-item tax adjustments. Upgrade step: none.",
+            },
+          ],
+        },
+      }),
     ...more,
   });
 }
@@ -173,6 +194,71 @@ export const UsageNoCaps: Story = {
         }),
     }),
   },
+};
+
+/** Dipper and Pipelines versions with newer breaking and non-breaking releases available. */
+export const Stack: Story = {
+  args: { section: "stack", session: MAYA, api: apiFor(MAYA) },
+};
+
+/** Pipelines is on the latest release. */
+export const StackUpToDate: Story = {
+  args: {
+    section: "stack",
+    session: MAYA,
+    api: apiFor(MAYA, TOKENS, {
+      getStack: async () =>
+        Promise.resolve({
+          dipper: "0.0.7",
+          pipelines: { pinned: "2.10.0", latest: "2.10.0", newer: [] },
+        }),
+    }),
+  },
+};
+
+/** Pipelines is pinned to nightly, showing unreleased changes beyond the latest release. */
+export const StackNightly: Story = {
+  args: {
+    section: "stack",
+    session: MAYA,
+    api: apiFor(MAYA, TOKENS, {
+      getStack: async () =>
+        Promise.resolve({
+          dipper: "0.0.7",
+          pipelines: {
+            pinned: "nightly",
+            latest: "2.10.0",
+            newer: [],
+            unreleased:
+              "- Adds incremental backoff for Shopify rate limits. Upgrade step: none.\n- Fixes timezone rounding in daily refund totals. Upgrade step: none.",
+          },
+        }),
+    }),
+  },
+};
+
+/** A workspace without Pipelines: only the Dipper version shows. */
+export const StackNoPipelines: Story = {
+  args: {
+    section: "stack",
+    session: MAYA,
+    api: apiFor(MAYA, TOKENS, {
+      getStack: async () => Promise.resolve({ dipper: "0.0.7" }),
+    }),
+  },
+};
+
+/** A non-admin developer sees only Stack under Workspace. */
+export const StackDeveloper: Story = {
+  args: (() => {
+    const dev = sampleSession({
+      current: "dev@acme.com",
+      name: "Omar Diaz",
+      role: "developer",
+      admin: false,
+    });
+    return { section: "stack", session: dev, api: apiFor(dev) };
+  })(),
 };
 
 /** An address under /settings that isn't a page. */
