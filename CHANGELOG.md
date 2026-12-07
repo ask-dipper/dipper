@@ -11,6 +11,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - A client’s web app serves the browser and MCP view built once for its pinned Dipper release.
   Local web commands retain hot reload (#175). Upgrade step: pin this release before running
   `pnpm client:restart` with the updated launcher.
+
+## 0.0.7
+
 - `app.edit` now supports node-level driver tree operations (`driver_tree.node.add`,
   `driver_tree.node.update`, `driver_tree.node.remove`, and `driver_tree.node.move`) keyed by node
   id, without resending the full tree (#169). Upgrade step: none.
