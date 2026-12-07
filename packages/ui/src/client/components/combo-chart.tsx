@@ -3,7 +3,7 @@
 // (data/combo-axes.ts). Over time a line curves; between categories it runs straight, dot to dot. It draws the current period only. A
 // chart over time can mark the brand's events above their buckets, as a series chart does. Its
 // legend leaves measures out of the chart and puts them back (legend-toggle.ts).
-import type { DatasetResult, Event } from "@dipper/core/browser";
+import type { AxisEnds, DatasetResult, Event } from "@dipper/core/browser";
 import { curveMonotoneX } from "@visx/curve";
 import { useMemo, type ReactElement, type ReactNode } from "react";
 import {
@@ -36,6 +36,10 @@ export interface ComboChartProps {
   readonly events?: readonly Event[] | undefined;
   /** The days the chart's dataset shows, which bound the events it marks. */
   readonly dates?: DatasetResult["current"]["dates"] | undefined;
+  /** Fixed ends for the left (bars) axis. */
+  readonly yAxis?: AxisEnds | undefined;
+  /** Fixed ends for the right (lines) axis. */
+  readonly rightAxis?: AxisEnds | undefined;
 }
 
 /** As a series chart's margin, with room on the right for the lines' axis. */
@@ -48,7 +52,11 @@ const onAxis = (series: readonly ChartSeries[], yAxisId: string) =>
   series.map(({ key, color }) => ({ dataKey: key, stroke: color, strokeWidth: 0, yAxisId }));
 
 /** Both axes' steps, and their ends as Bklit takes them: one grid for the two (combo-axes.ts). */
-function useAxes(data: ComboData): {
+function useAxes(
+  data: ComboData,
+  yAxis?: AxisEnds,
+  rightAxis?: AxisEnds,
+): {
   axes: ReturnType<typeof alignedAxes>;
   domains: Record<string, [number, number]>;
 } {
@@ -57,9 +65,10 @@ function useAxes(data: ComboData): {
     const axes = alignedAxes(
       extentOf(data.rows, keys(data.bars)),
       extentOf(data.rows, keys(data.lines)),
+      { left: yAxis, right: rightAxis },
     );
     return { axes, domains: domainsOf(axes) };
-  }, [data]);
+  }, [data, yAxis, rightAxis]);
 }
 
 /** Every measure by name: the bars beside a square, then the lines beside a line. */
@@ -98,11 +107,18 @@ function lineOf({ key, color, stroke }: ChartSeries, time: boolean, reveal: numb
   );
 }
 
-export function ComboChart({ id, data, events, dates = null }: ComboChartProps): ReactNode {
+export function ComboChart({
+  id,
+  data,
+  events,
+  dates = null,
+  yAxis,
+  rightAxis,
+}: ComboChartProps): ReactNode {
   const reveal = useDrawIn(id);
   const marked = useEventMarks(events, data, dates);
   const scales = useMemo(() => [...onAxis(data.bars, LEFT), ...onAxis(data.lines, RIGHT)], [data]);
-  const { axes, domains } = useAxes(data);
+  const { axes, domains } = useAxes(data, yAxis, rightAxis);
   const items = useMemo(() => legendOf(data), [data]);
   const legend = useLegendToggle(items);
   if (data.rows.length === 0) {

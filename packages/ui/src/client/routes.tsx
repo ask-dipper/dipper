@@ -121,7 +121,7 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
   return undefined;
 }
 
-export function appRoutes(session: Session, chat?: Pick<ChatApi, "get" | "look">): Route[] {
+export function appRoutes(session: Session, chat?: Pick<ChatApi, "getAnswer" | "look">): Route[] {
   return [
     page("/", () => <HomePage name={nameOf(session.name, session.current)} />, "home"),
     page("/apps", () => <AppsWithMenus />, "apps"),

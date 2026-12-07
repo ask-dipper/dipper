@@ -4,7 +4,7 @@
 import type { Column, DataComponent, QueryResult } from "@dipper/core/browser";
 
 /** One of the types of component that draw rows. Rows never pick a scatter plot or a combo chart on their own. */
-export type Shape = Exclude<DataComponent["type"], "scatter" | "combo">;
+export type Shape = Exclude<DataComponent["type"], "scatter" | "combo" | "sankey">;
 
 export function shapeOf({ columns, rows }: QueryResult): Shape {
   const numbers = columns.filter((c) => c.type === "number");

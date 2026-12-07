@@ -23,7 +23,7 @@ import {
   type Grouped,
 } from "./parts.ts";
 import { referenceLineProblems, ReferenceLines } from "./reference-lines.ts";
-import { YAxis, yAxisProblems } from "./y-axis.ts";
+import { AxisEnds, YAxis, yAxisProblems } from "./y-axis.ts";
 
 const type = Type.Union([
   Type.Literal("line"),
@@ -42,12 +42,12 @@ const TYPES: Readonly<Record<SeriesType, DataKindFacts>> = {
   bar: { smallest: SMALLEST, hint: "bar to compare categories" },
   stacked_bar: {
     smallest: SMALLEST,
-    hint: "stacked_bar for parts of a total by category or over time",
+    hint: "stacked_bar for parts of a total by category or over time (set percent: true for a 100% stacked bar)",
   },
   area: { smallest: SMALLEST, hint: "area for a measure over time where the volume matters" },
   stacked_area: {
     smallest: SMALLEST,
-    hint: "stacked_area for parts of a total over time with many buckets",
+    hint: "stacked_area for parts of a total over time with many buckets (set percent: true for a 100% stacked area)",
   },
 };
 
@@ -61,6 +61,14 @@ const horizontal = Type.Optional(
   }),
 );
 
+/** 100% stacked bars or areas (concept/apps.md#components), in an app and in an answer alike. */
+const percent = Type.Optional(
+  Type.Boolean({
+    description:
+      "On a stacked_bar or stacked_area, normalizes each bucket to 100% (0%–100% value axis) so segments show shares of the bucket total. Not for line, bar, or area, and cannot be combined with y_axis or reference_lines.",
+  }),
+);
+
 /** What a series chart draws, of an app's fields or of an answer's members. */
 const drawn = <F extends TSchema>(field: F) => ({
   x: Type.Optional(field),
@@ -69,7 +77,7 @@ const drawn = <F extends TSchema>(field: F) => ({
     Type.Array(field, {
       minItems: 1,
       description:
-        "On a line chart, the measures of y drawn against a second axis on the right, for lines on different scales, such as revenue with a return rate. The rest of y keeps the left axis. Not for a bar or an area: a combo chart draws bars with lines.",
+        "On a line chart, the measures of y drawn against a second axis on the right, for lines on different scales, such as revenue with a return rate. The rest of y keeps the left axis (fix its bounds with y_axis and the right's with right_axis). Not for a bar or an area: a combo chart draws bars with lines.",
     }),
   ),
 });
@@ -92,14 +100,23 @@ const schema = Type.Object(
     colors,
     strokes,
     horizontal,
+    percent,
     reference_lines: Type.Optional(ReferenceLines),
     y_axis: Type.Optional(YAxis),
+    right_axis: Type.Optional({
+      ...AxisEnds,
+      description:
+        "Fixes the right axis' ends on a line chart with right, such as { min: 0, max: 1 } for a rate or cumulative share.",
+    }),
   },
   strict,
 );
 export type SeriesComponent = Static<typeof schema>;
 
-const answer = Type.Object({ type, ...drawn(Member), title: answerTitle, horizontal }, strict);
+const answer = Type.Object(
+  { type, ...drawn(Member), title: answerTitle, horizontal, percent },
+  strict,
+);
 
 /** Charts display one x bucket and at most one split; they never re-aggregate rows. */
 function datasetProblems(component: SeriesComponent, dataset: Grouped): string[] {
@@ -211,12 +228,38 @@ function overTimeProblems(component: SeriesComponent, dataset: Grouped): string[
     : [];
 }
 
+/** Only stacked_bar and stacked_area take percent: true, with neither y_axis nor reference_lines. */
+function percentProblems(component: SeriesComponent): string[] {
+  if (component.percent !== true) {
+    return [];
+  }
+  if (component.type !== "stacked_bar" && component.type !== "stacked_area") {
+    return [
+      `${component.id} is a ${component.type} chart, which can't be 100% stacked. Make it a stacked_bar or stacked_area chart, or remove percent.`,
+    ];
+  }
+  return [
+    ...(component.y_axis === undefined
+      ? []
+      : [
+          `${component.id} is 100% stacked, which fixes its value axis to 0%–100% and takes no y_axis. Remove percent, or its y_axis.`,
+        ]),
+    ...(component.reference_lines === undefined
+      ? []
+      : [
+          `${component.id} is 100% stacked, which draws no reference lines. Remove percent, or its reference_lines.`,
+        ]),
+  ];
+}
+
 /** The options as an answer carries them, when the chart sets them. */
 const options = ({
   horizontal: sideways,
+  percent: normalized,
   right,
-}: SeriesComponent): { horizontal?: boolean; right?: string[] } => ({
+}: SeriesComponent): { horizontal?: boolean; percent?: boolean; right?: string[] } => ({
   ...(sideways === undefined ? {} : { horizontal: sideways }),
+  ...(normalized === undefined ? {} : { percent: normalized }),
   ...(right === undefined ? {} : { right }),
 });
 
@@ -229,6 +272,7 @@ function bind(component: SeriesComponent): Bound<Static<typeof answer>> {
       ...fieldFormatProblems(component, y),
       ...unshownProblems(component.id, "sets a label for", Object.keys(component.labels ?? {}), y),
       ...horizontalProblems(component),
+      ...percentProblems(component),
       ...rightAxisProblems(component),
       ...strokeProblems(component),
       ...referenceLineProblems(component),
@@ -263,6 +307,6 @@ export const series = {
    * and rightAxisProblems require. The page asks this before it offers to add one.
    */
   takesReferenceLines: (component: SeriesComponent): boolean =>
-    component.horizontal !== true && component.right === undefined,
+    component.horizontal !== true && component.right === undefined && component.percent !== true,
   bind,
 };

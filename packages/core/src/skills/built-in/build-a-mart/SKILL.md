@@ -12,8 +12,9 @@ the cube owns what people can count, split, filter, and see.
 1. Use `mart.list` and `mart.get` to look for the right model and inspect its upstream and
    downstream dependencies. Use `source.tables` for the source's available tables and
    `warehouse.get` for the warehouse's SQL before writing a draft. Reuse existing models and
-   tested definitions rather than rebuilding them. For a change to an existing model, read its
-   current SQL with `mart.sql` and keep its logic, since `dbt.draft` replaces the whole file.
+   tested definitions rather than rebuilding them. For a change to an existing model or an open
+   draft, read its SQL and YAML files with `dbt.get` and change them with `dbt.edit` (naming the
+   draft's version when one is open) so comments, formatting, and extra YAML fields stay intact.
    Identify consumers before changing its grain, keys, columns, or meaning.
 2. Say what one row represents and what key identifies it. Confirm unresolved business
    choices together: the grain, time zone and date, currency and units, inclusion rules,
@@ -41,8 +42,10 @@ the cube owns what people can count, split, filter, and see.
    Use the exact dbt references from `mart.get` or `source.tables`; for a raw table, use
    the expression from `source.declare` only in staging. Draft dependencies first: a draft reads the
    open drafts below it, so check and publish only the top one, which carries them in one commit.
-2. Use `dbt.draft` to save the SQL and descriptions for all output columns. Use
-   `draft.check` with the dbt kind for that version, then wait for its run: in Dipper's chat, end
+2. Use `dbt.draft` to save a new model (its SQL and descriptions for all output columns), or
+   `dbt.edit` to change an existing model or open draft (naming the version from `dbt.get` when
+   editing an open draft). Use `draft.check` with the dbt kind for that version, then wait for its
+   run: in Dipper's chat, end
    your turn, and Dipper says when it ends; elsewhere, call `run.wait` once. Then read
    `draft.check.get` for the
    outcome. Keep the original run ID if it is still going and use `run.get` to resume. If the check

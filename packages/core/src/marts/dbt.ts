@@ -188,10 +188,10 @@ function columnOf(column: Static<typeof Column>): MartColumn {
 }
 
 /** A model as one YAML file describes it, before its layer is known. */
-type Described = Omit<Mart, "layer">;
+export type Described = Omit<Mart, "layer">;
 
 /** The models one YAML file describes. Throws when it can't be read as dbt's. */
-function martsIn(file: string, text: string): Described[] {
+export function martsIn(file: string, text: string): Described[] {
   const checked = checkYaml(SchemaFile, text, {});
   if ("problems" in checked) {
     throw new CommandError(

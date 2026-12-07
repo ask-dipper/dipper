@@ -2,9 +2,10 @@
 // seeds/<name>.csv, and its entry in the YAML beside it, which gives each column its type,
 // description, and pii decision, and builds it in the seeds schema. Changing a published seed
 // replaces its whole CSV and its YAML entry; the other seeds a YAML file describes stay as they were.
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parse, type Document } from "yaml";
 import { CommandError } from "../errors.ts";
@@ -13,7 +14,7 @@ import { seedFiles } from "../marts/dbt.ts";
 import { entryNodeOf, typedColumn, withEntry } from "./files.ts";
 import { withoutEntry } from "./remove.ts";
 import { PASTE_CAP, readSeedCsv, SEED_FILE_CAP, type SeedTable } from "./seed-csv.ts";
-import type { SeedDraft } from "./seed.ts";
+import { SeedDraft } from "./seed.ts";
 import { ColumnYaml, piiOf } from "./watched.ts";
 
 /** The schema dbt builds a seed in, which Pipelines' namespace goes before. */
@@ -21,7 +22,16 @@ const SEED_SCHEMA = "seeds";
 
 const Entry = Type.Object({
   name: Type.String(),
-  columns: Type.Optional(Type.Array(ColumnYaml)),
+  description: Type.Optional(Type.String()),
+  data_tests: Type.Optional(Type.Array(Type.Unknown())),
+  columns: Type.Optional(
+    Type.Array(
+      Type.Object({
+        ...ColumnYaml.properties,
+        data_tests: Type.Optional(Type.Array(Type.Unknown())),
+      }),
+    ),
+  ),
   config: Type.Optional(
     Type.Object({ column_types: Type.Optional(Type.Record(Type.String(), Type.String())) }),
   ),
@@ -38,6 +48,8 @@ export interface DescribedColumn {
 
 /** A seed the project has: its CSV file, and the YAML file that describes it, where one does. */
 interface ProjectSeed {
+  readonly yamlText?: string;
+  readonly entry?: Static<typeof Entry>;
   readonly csv: string | undefined;
   readonly yaml: string | undefined;
   readonly columns: readonly DescribedColumn[];
@@ -53,9 +65,10 @@ async function projectSeeds(repoDir: string) {
     files
       .filter((file) => /\.ya?ml$/u.test(file))
       .map(async (file) => {
-        const value: unknown = parse(await readFile(join(repoDir, file), "utf8"));
+        const yamlText = await readFile(join(repoDir, file), "utf8");
+        const value: unknown = parse(yamlText);
         const entries = Value.Check(SeedsYaml, value) ? (value.seeds ?? []) : [];
-        return entries.map((entry) => ({ file, entry }));
+        return entries.map((entry) => ({ file, entry, yamlText }));
       }),
   );
   return { folders, csv, entries: read.flat() };
@@ -81,7 +94,12 @@ async function projectSeed(repoDir: string, name: string): Promise<ProjectSeed |
     type: column.data_type ?? types[column.name],
     pii: piiOf(column),
   }));
-  return { csv: file, yaml: described?.file, columns };
+  return {
+    csv: file,
+    yaml: described?.file,
+    columns,
+    ...(described && { entry: described.entry, yamlText: described.yamlText }),
+  };
 }
 
 /** A published seed's table as its CSV holds it now, and its columns as its YAML describes them. */
@@ -98,6 +116,82 @@ export async function publishedSeed(
   const seed = await projectSeed(repoDir, name);
   const csv = seed?.csv === undefined ? undefined : await repoText(repoDir, seed.csv);
   return seed === undefined || csv === undefined ? undefined : { csv, columns: seed.columns };
+}
+
+const Combined = Type.Object({
+  unique_combination: Type.Object({
+    arguments: Type.Object({ columns: Type.Array(Type.String()) }),
+  }),
+});
+
+/** Recover the key Dipper wrote, including its compound uniqueness test. */
+function seedKey(entry: Static<typeof Entry>) {
+  const combined = entry.data_tests?.find((test) => Value.Check(Combined, test));
+  if (combined) {
+    return combined.unique_combination.arguments.columns;
+  }
+  const single = entry.columns?.find((column) => column.data_tests?.includes("unique") === true);
+  return single && [single.name];
+}
+
+interface SeedBase {
+  project: ProjectSeed | undefined;
+  csv: string | undefined;
+  hash: string;
+}
+export async function seedBase(repoDir: string, name: string): Promise<SeedBase> {
+  const project = await projectSeed(repoDir, name);
+  const csv = project?.csv === undefined ? undefined : await repoText(repoDir, project.csv);
+  const hash = createHash("sha256")
+    .update(JSON.stringify([project?.csv, csv, project?.yaml, project?.yamlText]))
+    .digest("hex");
+  return { project, csv, hash };
+}
+
+export function publishedDefinition(base: SeedBase, seed: string): SeedDraft {
+  const entry = base.project?.entry;
+  if (!entry || base.csv === undefined || entry.description === undefined || !entry.columns) {
+    throw new CommandError(
+      "invalid_input",
+      "Row edits need an existing seed with a Dipper column definition.",
+    );
+  }
+  const columns = entry.columns.map((column) => {
+    const type = column.data_type ?? entry.config?.column_types?.[column.name];
+    const pii = piiOf(column);
+    if (type === undefined || column.description === undefined || pii === undefined) {
+      throw new CommandError(
+        "invalid_input",
+        "Row edits need described, typed columns with a personal-data decision.",
+      );
+    }
+    return { name: column.name, description: column.description, type, pii };
+  });
+  const key = seedKey(entry);
+  const draft = {
+    seed,
+    csv: base.csv,
+    description: entry.description,
+    columns,
+    ...(key && { key }),
+  };
+  const [error] = Value.Errors(SeedDraft, draft);
+  if (error) {
+    throw new CommandError(
+      "invalid_input",
+      `Invalid seed definition at ${error.instancePath}: ${error.message}.`,
+    );
+  }
+  return draft;
+}
+
+export function verifySeedBase(actual: string, expected: string): void {
+  if (actual !== expected) {
+    throw new CommandError(
+      "conflict",
+      "The published seed changed. Review the current seed and start a fresh draft.",
+    );
+  }
 }
 
 /** Refuses a key that names a column the seed doesn't have. */
@@ -162,10 +256,18 @@ export interface SeedFiles {
  * text's or an attached file's, or one whose header doesn't name the draft's columns in order, has
  * a row of the wrong length, or has no rows, and for a key that isn't the seed's columns.
  */
-export async function seedFilesOf(repoDir: string, draft: SeedDraft): Promise<SeedFiles> {
-  const cap = draft.file === undefined ? PASTE_CAP : SEED_FILE_CAP;
+async function checkedTable(repoDir: string, draft: SeedDraft) {
+  if (draft.rowEdit) {
+    verifySeedBase((await seedBase(repoDir, draft.seed)).hash, draft.rowEdit.base);
+  }
+  const cap = draft.file === undefined && !draft.rowEdit ? PASTE_CAP : SEED_FILE_CAP;
   const table = readSeedCsv(draft.csv, { columns: draft.columns.map(({ name }) => name), cap });
   mustHaveKey(draft);
+  return table;
+}
+
+export async function seedFilesOf(repoDir: string, draft: SeedDraft): Promise<SeedFiles> {
+  const table = await checkedTable(repoDir, draft);
   const [{ folders }, published] = await Promise.all([
     seedFiles(repoDir),
     projectSeed(repoDir, draft.seed),
@@ -180,7 +282,13 @@ export async function seedFilesOf(repoDir: string, draft: SeedDraft): Promise<Se
   };
   const files = {
     csv: { file: csv, text: table.text },
-    yaml: { file: yaml, text: withEntry(yaml, before, entry) },
+    yaml: {
+      file: yaml,
+      text:
+        draft.rowEdit?.keepYaml === true && before !== undefined
+          ? before
+          : withEntry(yaml, before, entry),
+    },
   };
   return {
     ...files,

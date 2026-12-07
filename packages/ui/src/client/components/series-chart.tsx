@@ -8,6 +8,8 @@
 // (legend-toggle.ts), and the value axis holds still as it does.
 import {
   minutesOf,
+  percentStackProblem,
+  type AxisEnds,
   type DatasetResult,
   type Event,
   type ReferenceLines,
@@ -26,7 +28,7 @@ import { formatTick } from "../data/format.ts";
 import { referenceMarks } from "../data/reference-lines.ts";
 import { withDepth } from "../data/depth.ts";
 import { COMPARISON, seriesLegendId, type ChartData, type ChartSeries } from "../data/series.ts";
-import { stackOf, TOP } from "../data/stack.ts";
+import { percentRows, stackOf, TOP } from "../data/stack.ts";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { useDrawIn } from "./draw-in.tsx";
 import { EventMarkers, EventTooltip, MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
@@ -53,12 +55,16 @@ export interface SeriesChartProps {
   readonly dates?: DatasetResult["current"]["dates"] | undefined;
   /** Bars only: categories down the left side, with bars running right. It marks no events. */
   readonly horizontal?: boolean | undefined;
+  /** Stacked charts only: normalizes each bucket to 100% on a 0%–100% value axis. */
+  readonly percent?: boolean | undefined;
   /** The reference lines the chart sets. */
   readonly referenceLines?: ReferenceLines | undefined;
   /** True when rows are missing past the row limit: no average or median is drawn of the rest. */
   readonly truncated?: boolean | undefined;
   /** The value axis' ends, or the scale it shares with the page's other charts (shared-scales.tsx). */
   readonly yAxis?: YAxis | undefined;
+  /** Fixed ends for the right axis on a dual-axis line chart. */
+  readonly rightAxis?: AxisEnds | undefined;
 }
 
 /**
@@ -86,6 +92,8 @@ const onOneAxis = ({ axis: _, ...series }: ChartSeries): ChartSeries => series;
 
 /** No axis has fixed ends: Bklit fits the chart's one axis to its values. */
 const FITTED: ValueAxes["domains"] = {};
+/** Fixed 0%–100% domain for 100% stacked charts. */
+const PERCENT_DOMAIN: ValueAxes["domains"] = { [LEFT]: [0, 1] };
 
 /**
  * A line chart's two axes when it has them. Otherwise the chart's one axis, the first series': a
@@ -96,6 +104,7 @@ function axesOf(
   frame: SeriesFrame,
   series: readonly ChartSeries[],
   domains: ValueAxes["domains"],
+  percent: boolean,
 ): ValueAxes {
   if (twoAxes !== undefined) {
     return twoAxes;
@@ -105,7 +114,11 @@ function axesOf(
     <frame.ValueAxis
       key="y"
       numTicks={4}
-      formatValue={(value) => formatTick(value, first?.column.format, first?.format)}
+      formatValue={(value) =>
+        percent
+          ? formatTick(value, "percent")
+          : formatTick(value, first?.column.format, first?.format)
+      }
     />
   );
   return { domains, grid: frame.grid, axes: [axis], series: series.map(onOneAxis) };
@@ -130,27 +143,28 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
   const { kind, data, events, dates = null } = props;
   const horizontal = isHorizontal(kind, props.horizontal);
   const marked = useEventMarks(events, data, dates, horizontal);
-  const { drawing, rows: drawn, note } = useMemo(() => drawingOf(kind, data), [kind, data]);
+  const { drawing, baseRows, rows: drawn, percent, note } = useSeriesDrawing(props);
   const reveal = useDrawIn(props.id);
-  const twoAxes = useTwoAxes(kind === "line", data);
+  const twoAxes = useTwoAxes(kind === "line", data, props.yAxis, props.rightAxis);
   const stacked = drawing.stacks === true;
-  const reference = useReference(props, {
-    horizontal,
-    stacked,
-    axes: twoAxes === undefined ? 1 : 2,
-  });
-  const domains = useFixedDomains(props, { drawn, stacked, reference, twoAxes });
+  const reference = useReference(props, { horizontal, stacked, percent, axes: twoAxes ? 2 : 1 });
+  const domains = useFixedDomains(props, { drawn, stacked, percent, reference, twoAxes });
   const { items, legend } = useSeriesLegend(props, twoAxes, stacked);
-  const plotted = usePlotted(drawing, data, drawn, legend.hidden);
+  const plotted = usePlotted(drawing, data, baseRows, drawn, legend.hidden);
   if (data.rows.length === 0) {
     return NO_DATA;
   }
   const frame = frameOf(drawing, horizontal, labelSlotOf(data));
-  const scales = axesOf(twoAxes, frame, withDepth(kind, { ...data, rows: drawn }), domains);
+  const scales = axesOf(
+    twoAxes,
+    frame,
+    withDepth(kind, { ...data, rows: drawn }),
+    domains,
+    percent,
+  );
   const marks = scales.series
     .flatMap((series, index, all) => drawing.marks(series, index, all, reveal > 0))
     .filter(drawnIn(legend.hidden));
-  const margin = marginOf(marked.length > 0, twoAxes !== undefined);
   const children = [
     scales.grid,
     ...marks,
@@ -159,31 +173,33 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
     ...scales.axes,
     ...overlays(marked, reference, {
       showCrosshair: frame.crosshair,
-      rows: rowsOf(scales.series, stacked, legend.hidden),
+      rows: rowsOf(scales.series, stacked, percent, legend.hidden),
     }),
   ];
+  const plot = {
+    data: plotted,
+    margin: marginOf(marked.length > 0, twoAxes !== undefined),
+    reveal,
+    xKind: xKindOf(data),
+    domainLines: domainLinesOf(drawing, scales.series),
+  };
   return (
     <div className="flex h-full flex-col gap-2">
       <ChartLegend items={items} toggle={legend} />
       <div className="min-h-0 flex-1">
         <FixedDomains value={scales.domains}>
           <FadedSeries value={fadedKeys(legend, items, ["", TOP])}>
-            {frame.chart(
-              {
-                data: plotted,
-                margin,
-                reveal,
-                xKind: xKindOf(data),
-                domainLines: domainLinesOf(drawing, scales.series),
-              },
-              children,
-            )}
+            {frame.chart(plot, children)}
           </FadedSeries>
         </FixedDomains>
       </div>
       <Note note={note} />
     </div>
   );
+}
+
+function useSeriesDrawing({ kind, data, percent }: SeriesChartProps): ResolvedDrawing {
+  return useMemo(() => drawingOf(kind, data, percent === true), [kind, data, percent]);
 }
 
 /** Why the chart isn't drawn as its type says, under it. */
@@ -223,11 +239,13 @@ function useFixedDomains(
   {
     drawn,
     stacked,
+    percent,
     reference,
     twoAxes,
   }: {
     drawn: readonly Record<string, unknown>[];
     stacked: boolean;
+    percent: boolean;
     reference: readonly { value: number }[];
     twoAxes: ValueAxes | undefined;
   },
@@ -236,22 +254,30 @@ function useFixedDomains(
     () => drawnExtent(drawn, data.series, { stacked, levels: reference.map(({ value }) => value) }),
     [drawn, data.series, stacked, reference],
   );
-  const [low, high] = useYDomain(id, twoAxes === undefined ? yAxis : undefined, extent) ?? [];
-  return useMemo(
-    () => (low === undefined || high === undefined ? FITTED : { [LEFT]: [low, high] }),
-    [low, high],
-  );
+  const [low, high] =
+    useYDomain(id, twoAxes === undefined && !percent ? yAxis : undefined, extent) ?? [];
+  return useMemo(() => {
+    if (percent) {
+      return PERCENT_DOMAIN;
+    }
+    return low === undefined || high === undefined ? FITTED : { [LEFT]: [low, high] };
+  }, [percent, low, high]);
 }
 
 /**
  * The chart's reference lines. They cross an upright plot with one axis only: the check refuses
- * them on horizontal bars and on a line chart with a right axis.
+ * them on horizontal bars, on a line chart with a right axis, and on 100% stacked charts.
  */
 function useReference(
   { referenceLines: asked, data, truncated }: SeriesChartProps,
-  { horizontal, stacked, axes }: { horizontal: boolean; stacked: boolean; axes: number },
+  {
+    horizontal,
+    stacked,
+    percent,
+    axes,
+  }: { horizontal: boolean; stacked: boolean; percent: boolean; axes: number },
 ) {
-  const none = horizontal || axes > 1;
+  const none = horizontal || axes > 1 || percent;
   return useMemo(
     () =>
       referenceMarks(none ? undefined : asked, data, {
@@ -267,29 +293,81 @@ function isHorizontal(kind: SeriesType, asked: boolean | undefined): boolean {
   return asked === true && SERIES_DRAWINGS[kind].horizontal !== undefined;
 }
 
+interface ResolvedDrawing {
+  readonly drawing: SeriesDrawing;
+  /** The unstacked (or percent-normalized) rows before `drawing.rows` computes area stack bands. */
+  readonly baseRows: Record<string, unknown>[];
+  readonly rows: Record<string, unknown>[];
+  readonly percent: boolean;
+  readonly note?: string;
+}
+
+function percentDrawing(
+  drawing: SeriesDrawing,
+  series: readonly ChartSeries[],
+  rows: Record<string, unknown>[],
+): ResolvedDrawing {
+  const problem = percentStackProblem(
+    rows,
+    series.map((s) => s.key),
+  );
+  if (problem !== undefined) {
+    return {
+      drawing,
+      baseRows: rows,
+      rows: drawing.rows?.(series, rows) ?? rows,
+      percent: false,
+      note: problem,
+    };
+  }
+  const baseRows = percentRows(series, rows);
+  return {
+    drawing,
+    baseRows,
+    rows: drawing.rows?.(series, baseRows) ?? baseRows,
+    percent: true,
+  };
+}
+
 /**
  * How the chart is drawn, and the rows it draws: as its type says, or unstacked (as bars side by
- * side, or as a stacked area's plain lines) when its series can't stack.
+ * side, or as a stacked area's plain lines) when its series can't stack, or normalized to 100%
+ * when `askPercent` is set and all values are non-negative.
  */
 function drawingOf(
   kind: SeriesType,
   { series, rows }: ChartData,
-): { drawing: SeriesDrawing; rows: Record<string, unknown>[]; note?: string } {
+  askPercent: boolean,
+): ResolvedDrawing {
   const drawing = SERIES_DRAWINGS[kind];
-  const stack = drawing.stacks === true ? stackOf(series) : undefined;
-  if (stack === undefined || stack.stacked) {
-    return { drawing, rows: drawing.rows?.(series, rows) ?? rows };
+  if (drawing.stacks !== true) {
+    return { drawing, baseRows: rows, rows, percent: false };
   }
-  return { drawing: SERIES_DRAWINGS[drawing.unstacked ?? "bar"], rows, note: stack.reason };
+  const stack = stackOf(series);
+  if (!stack.stacked) {
+    return {
+      drawing: SERIES_DRAWINGS[drawing.unstacked ?? "bar"],
+      baseRows: rows,
+      rows,
+      percent: false,
+      note: stack.reason,
+    };
+  }
+  if (askPercent) {
+    return percentDrawing(drawing, series, rows);
+  }
+  return { drawing, baseRows: rows, rows: drawing.rows?.(series, rows) ?? rows, percent: false };
 }
 
 /**
  * The rows the chart draws: its own, or a stack it draws itself restacked without the series its
- * legend leaves out, so the rest settle onto zero.
+ * legend leaves out, so the rest settle onto zero. Uses `baseRows` so 100% stacked areas restack
+ * normalized shares rather than raw values.
  */
 function usePlotted(
   drawing: SeriesDrawing,
   data: ChartData,
+  baseRows: Record<string, unknown>[],
   drawn: Record<string, unknown>[],
   hidden: ReadonlySet<string>,
 ): Record<string, unknown>[] {
@@ -298,8 +376,8 @@ function usePlotted(
       return drawn;
     }
     const shown = data.series.filter(({ key }) => !hidden.has(key));
-    return drawing.rows(data.series, data.rows, shown);
-  }, [drawing, data, drawn, hidden]);
+    return drawing.rows(data.series, baseRows, shown);
+  }, [drawing, data.series, baseRows, drawn, hidden]);
 }
 
 /** Whether the chart draws a mark: one of a legend item it leaves out, or that item's fill, isn't. */
@@ -309,10 +387,17 @@ const drawnIn =
     !isValidElement(mark) || !hidden.has((mark.key ?? "").replace(/_area$/, ""));
 
 /** Writes the hovered bucket's rows, of the series the legend leaves in the chart. */
-function rowsOf(series: readonly ChartSeries[], stacked: boolean, hidden: ReadonlySet<string>) {
+function rowsOf(
+  series: readonly ChartSeries[],
+  stacked: boolean,
+  percent: boolean,
+  hidden: ReadonlySet<string>,
+) {
   const shown = series.filter(({ key }) => !hidden.has(key));
   return (point: Readonly<Record<string, unknown>>): TooltipRow[] =>
-    stacked ? stackRows(shown, point) : tooltipRows(series, point, hidden);
+    stacked
+      ? stackRows(shown, point, percent ? series : undefined)
+      : tooltipRows(series, point, hidden);
 }
 
 /** The chart's legend items and toggle state, tracked by series identity across data changes. */

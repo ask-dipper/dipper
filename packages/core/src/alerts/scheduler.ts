@@ -9,10 +9,11 @@ import { personalMembers } from "../cube/personal.ts";
 import { CommandError } from "../errors.ts";
 import { runCheck, type Covered } from "./check.ts";
 import {
+  dueSince,
   inQuiet,
   isIntraday,
   lastDue,
-  parseCron,
+  readableCron,
   type Cron,
   type Quiet,
 } from "../schedule/cron.ts";
@@ -67,18 +68,6 @@ export interface SchedulerParts {
 }
 
 type Parts = SchedulerParts & { readonly at: Date; readonly failures: FailureSettings };
-
-/** The schedule, or undefined for one Dipper can't read. */
-function cronOf(alert: Alert): Cron | undefined {
-  try {
-    return parseCron(alert.schedule);
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return undefined;
-    }
-    throw error;
-  }
-}
 
 function stored({ lastRun: _lastRun, ...alert }: Alert): StoredAlert {
   return alert;
@@ -257,14 +246,6 @@ async function conclude(parts: Parts, ran: Ran, decision: Decision): Promise<voi
   }
 }
 
-/** The instant the alert last ran or was changed, after which its schedule's times are due. */
-function sinceOf(alert: Alert): Date {
-  const times = [alert.updatedAt, alert.lastRun?.at ?? alert.updatedAt].map((at) =>
-    new Date(at).getTime(),
-  );
-  return new Date(Math.max(...times));
-}
-
 /**
  * The alert as it is now, or undefined when it is no longer the active alert the pass listed:
  * earlier checks take time, in which its owner may have paused, changed, or removed it.
@@ -279,10 +260,10 @@ async function attend(parts: Parts, listed: Alert, timezone: string): Promise<bo
   if (listed.state !== "active") {
     return false;
   }
-  const cron = cronOf(listed);
+  const cron = readableCron(listed.schedule);
   const due =
     cron !== undefined &&
-    lastDue(cron, timezone, { now: parts.at, since: sinceOf(listed) }) !== undefined;
+    lastDue(cron, timezone, { now: parts.at, since: dueSince(listed) }) !== undefined;
   if (cron !== undefined && !due) {
     return false;
   }

@@ -6,13 +6,11 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { LoadRun } from "../loads/runner.ts";
-import { pause } from "../loads/waiting.ts";
+import { pause, runEnded } from "../loads/waiting.ts";
 import type { Asked, Looked, TableLookup, TableOption } from "./table-option.ts";
 
 /** How long a command waits for a lookup, which takes a second or two once it starts. */
 const WAIT = { ms: 60_000, askEveryMs: 1500 };
-
-const ENDED = new Set(["succeeded", "failed", "canceled"]);
 
 /** A lookup as a command answers with it: its run, and the options once the run succeeded. */
 export interface Lookup {
@@ -39,7 +37,7 @@ async function looked(context: Context, lookup: TableLookup, asked: Asked): Prom
   for (;;) {
     latest = (await port.read(started.id, lookup.entry, context.signal)) ?? latest;
     const left = until - Date.now();
-    if (ENDED.has(latest.run.status) || left <= 0 || context.signal?.aborted === true) {
+    if (runEnded(latest.run) || left <= 0 || context.signal?.aborted === true) {
       return latest;
     }
     await pause(Math.min(WAIT.askEveryMs, left), context.signal);
@@ -52,7 +50,7 @@ async function looked(context: Context, lookup: TableLookup, asked: Asked): Prom
  */
 export async function lookUp(context: Context, lookup: TableLookup, asked: Asked): Promise<Lookup> {
   const { run, found, reason } = await looked(context, lookup, asked);
-  if (!ENDED.has(run.status)) {
+  if (!runEnded(run)) {
     return { run };
   }
   const options = lookup.options(found, asked);

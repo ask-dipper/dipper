@@ -30,5 +30,7 @@ export { useChartInteraction } from "./use-chart-interaction.ts";
 export { XAxis } from "./x-axis.tsx";
 export { categoryX, numberX, timeX } from "./x-model.ts";
 export type { XKind, XModel } from "./x-model.ts";
+export { BandTooltip } from "./band-tooltip.tsx";
+export { SankeyChart, SankeyPlot } from "./sankey-chart.tsx";
 export { YAxis } from "./y-axis.tsx";
 export { niceYDomain } from "./y-domain-utils.ts";

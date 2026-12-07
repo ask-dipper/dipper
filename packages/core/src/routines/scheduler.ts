@@ -1,8 +1,7 @@
 // Runs the routines that are due (concept/routines.md#schedule-and-guardrails): one pass over
 // every active routine each minute alongside alerts. Routines do not inherit alerts.quiet.
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
-import { lastDue, oneOffDue, parseCron, type Cron } from "../schedule/cron.ts";
+import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
 import type { RoutineRunner, StartedRoutineRun } from "./runner.ts";
 import type { Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
@@ -33,24 +32,6 @@ type DuePlan =
   | { readonly kind: "pause"; readonly reason: string }
   | { readonly kind: "run"; readonly requestId: string };
 
-function cronOf(schedule: string): Cron | undefined {
-  try {
-    return parseCron(schedule);
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-function sinceOf(routine: Routine): Date {
-  const times = [routine.updatedAt, routine.lastRun?.at ?? routine.updatedAt].map((at) =>
-    new Date(at).getTime(),
-  );
-  return new Date(Math.max(...times));
-}
-
 function planOneOff(routine: Routine, at: Date): DuePlan {
   const status = routine.runAt === null ? "invalid" : oneOffDue(routine.runAt, at);
   if (status === "future") {
@@ -66,14 +47,14 @@ function planOneOff(routine: Routine, at: Date): DuePlan {
 }
 
 function planRecurring(routine: Routine, timezone: string, at: Date): DuePlan {
-  const cron = routine.schedule === null ? undefined : cronOf(routine.schedule);
+  const cron = routine.schedule === null ? undefined : readableCron(routine.schedule);
   if (cron === undefined) {
     return {
       kind: "pause",
       reason: `Its schedule, ${routine.schedule ?? ""}, isn't one Dipper can run.`,
     };
   }
-  const dueAt = lastDue(cron, timezone, { now: at, since: sinceOf(routine) });
+  const dueAt = lastDue(cron, timezone, { now: at, since: dueSince(routine) });
   return dueAt === undefined
     ? { kind: "skip" }
     : { kind: "run", requestId: `routine:${routine.id}:${dueAt.toISOString()}` };

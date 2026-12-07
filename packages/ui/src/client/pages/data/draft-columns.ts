@@ -38,11 +38,10 @@ const shown = (column: ModelColumn): string =>
     column.references?.column,
   ]);
 
-export function markedColumns(
-  draft: readonly DbtColumn[],
+export function markedModelColumns(
+  drafted: readonly ModelColumn[],
   published: readonly ModelColumn[],
 ): MarkedColumn[] {
-  const drafted = draft.map(shownAs);
   const kept = drafted.map((column): MarkedColumn => {
     const before = published.find(({ name }) => name === column.name);
     if (before === undefined) {
@@ -54,4 +53,11 @@ export function markedColumns(
     .filter(({ name }) => !drafted.some((column) => column.name === name))
     .map((column): MarkedColumn => ({ column, mark: "removed" }));
   return [...kept, ...removed];
+}
+
+export function markedColumns(
+  draft: readonly DbtColumn[],
+  published: readonly ModelColumn[],
+): MarkedColumn[] {
+  return markedModelColumns(draft.map(shownAs), published);
 }

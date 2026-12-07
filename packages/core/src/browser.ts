@@ -47,9 +47,11 @@ export {
 export { placeholder } from "@dipper/contracts";
 export { markdown } from "@dipper/contracts";
 export { combo, type ComboComponent } from "@dipper/contracts";
+export { sankey, prepareSankey, type SankeyComponent, type SankeyLink } from "@dipper/contracts";
 export { scatter, type ScatterComponent, type AxisScale } from "@dipper/contracts";
 export { series, type SeriesComponent, type SeriesType } from "@dipper/contracts";
-export type { YAxis } from "@dipper/contracts";
+export { percentStackProblem, stackProblem } from "@dipper/contracts";
+export type { AxisEnds, YAxis } from "@dipper/contracts";
 export { highlightOf, type Highlight, type HighlightColor } from "@dipper/contracts";
 export { COLUMN_WIDTH } from "@dipper/contracts";
 export {
@@ -127,6 +129,7 @@ export {
   ModelName as DbtModelName,
   type DbtColumn,
 } from "./dbt/draft.ts";
+export { isDbtEditDraft } from "./dbt/edit-draft.ts";
 export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
 export { filterLeaves } from "@dipper/contracts";
 export { datasetGrouping, inputsRead, readsDataset } from "@dipper/contracts";

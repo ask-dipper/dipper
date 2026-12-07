@@ -7,20 +7,11 @@ import { Choice } from "../../inputs/fields.tsx";
 import { columnLabel } from "../../data/format.ts";
 import { themeColor } from "../../data/reference-lines.ts";
 import type { ShownField } from "./fields.ts";
+import { parsed } from "./numbers.ts";
 import { MENU_BOX, TitleBox } from "./title-box.tsx";
 
 type Target = Extract<ReferenceLine, { value: number }>;
 type Computed = Exclude<ReferenceLine, Target>;
-
-/** A number as a person types it, such as $50,000 or 12.5%, or undefined for anything else. */
-function parsed(typed: string): number | undefined {
-  const percent = typed.endsWith("%");
-  const value = Number(typed.replace(/[$,%\s]/g, ""));
-  if (typed.trim() === "" || !Number.isFinite(value)) {
-    return undefined;
-  }
-  return percent ? value / 100 : value;
-}
 
 /** The line with a new label, or with none, so it shows only its value or its kind. */
 function withLabel(line: ReferenceLine, label: string | null): ReferenceLine {

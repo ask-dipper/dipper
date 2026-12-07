@@ -41,6 +41,63 @@ const pointAt = (field: string) => ({
 });
 
 describe("app.check", () => {
+  it.each([
+    ["orders_count", "drawn"],
+    ["-orders_count", "failed"],
+    ["0", "empty"],
+  ])("checks observed Sankey counts for %s", async (expression, state) => {
+    const component = {
+      id: "flow",
+      type: "sankey",
+      dataset: "edges",
+      stages: ["First", "Second"],
+      source_stage: "a",
+      source: "b",
+      target_stage: "c",
+      target: "d",
+      value: "n",
+      unit: "pairs",
+    };
+    fake.replies.push(totals, totals);
+    await repo.run("li@acme.com", "app.edit", {
+      app: "sales",
+      ops: [
+        {
+          op: "dataset.add",
+          name: "edges",
+          dataset: {
+            source: "derived",
+            sql: `SELECT 'First' AS a, 'Blue' AS b, 'Second' AS c, 'Gold' AS d, ${expression} AS n FROM totals`,
+          },
+        },
+        { op: "component.add", component },
+      ],
+    });
+    const checked = await repo.run("li@acme.com", "app.check", {
+      app: "sales",
+      draft: true,
+      components: ["flow"],
+    });
+    expect(checked).toMatchObject({
+      ok: true,
+      result: {
+        components: [
+          {
+            id: "flow",
+            state,
+            ...(state === "drawn"
+              ? {
+                  shows: [
+                    ["From", "To", "pairs"],
+                    ["First: Blue", "Second: Gold", "6"],
+                  ],
+                }
+              : {}),
+          },
+        ],
+      },
+    });
+  });
   it("writes what each component shows as the page formats it", async () => {
     fake.replies.push(totals);
     await expect(repo.run("li@acme.com", "app.check", { app: "sales" })).resolves.toEqual({
@@ -342,6 +399,198 @@ describe("app.check", () => {
               ["Node", "Value"],
               ["Net revenue", "$1,235"],
               ["Orders", "6"],
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("reports a note when a stacked chart falls back to unstacked or drops 100% stacking, and allows derived SQL columns to stack", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure", aggType: "count" },
+      { name: "orders.revenue", kind: "measure", aggType: "sum" },
+      { name: "orders.channel", kind: "dimension" },
+      { name: "orders.status", kind: "dimension" },
+    ]);
+    fake.members.set("finance", [{ name: "orders.cogs", kind: "measure", aggType: "avg" }]);
+    await repo.run("li@acme.com", "app.edit", {
+      app: "sales",
+      ops: [
+        {
+          op: "dataset.add",
+          name: "by_channel",
+          dataset: {
+            source: "cube",
+            measures: ["orders.count", "orders.cogs"],
+            dimensions: ["orders.channel"],
+          },
+        },
+        {
+          op: "dataset.add",
+          name: "by_channel_and_status",
+          dataset: {
+            source: "cube",
+            measures: ["orders.count", "orders.revenue"],
+            dimensions: ["orders.channel", "orders.status"],
+          },
+        },
+        {
+          op: "dataset.add",
+          name: "derived_mix",
+          dataset: {
+            source: "derived",
+            sql: "SELECT orders_channel AS channel, orders_count AS a, orders_cogs AS b FROM by_channel",
+          },
+        },
+        {
+          op: "component.add",
+          component: {
+            id: "non_additive",
+            type: "stacked_bar",
+            dataset: "by_channel",
+            x: "orders.channel",
+            y: ["orders.cogs"],
+          },
+        },
+        {
+          op: "component.add",
+          component: {
+            id: "multi_split",
+            type: "stacked_bar",
+            dataset: "by_channel_and_status",
+            x: "orders.status",
+            y: ["orders.count", "orders.revenue"],
+          },
+        },
+        {
+          op: "component.add",
+          component: {
+            id: "pct_negative",
+            type: "stacked_bar",
+            dataset: "by_channel",
+            x: "orders.channel",
+            y: ["orders.count"],
+            percent: true,
+          },
+        },
+        {
+          op: "component.add",
+          component: {
+            id: "derived_stack",
+            type: "stacked_bar",
+            dataset: "derived_mix",
+            x: "channel",
+            y: ["a", "b"],
+            percent: true,
+          },
+        },
+      ],
+    });
+
+    const nonAdditiveReply = {
+      annotation: {
+        measures: {
+          "orders.count": {
+            title: "Orders Count",
+            shortTitle: "Count",
+            type: "number",
+            aggType: "count",
+          },
+          "orders.cogs": {
+            title: "Orders AOV",
+            shortTitle: "AOV",
+            type: "number",
+            aggType: "avg",
+          },
+        },
+        dimensions: { "orders.channel": { title: "Channel", type: "string" } },
+        timeDimensions: {},
+      },
+      data: [{ "orders.channel": "web", "orders.count": "-5", "orders.cogs": "100" }],
+    };
+    const splitReply = {
+      annotation: {
+        measures: {
+          "orders.count": {
+            title: "Orders Count",
+            shortTitle: "Count",
+            type: "number",
+            aggType: "count",
+          },
+          "orders.revenue": {
+            title: "Orders Revenue",
+            shortTitle: "Revenue",
+            type: "number",
+          },
+        },
+        dimensions: {
+          "orders.channel": { title: "Channel", type: "string" },
+          "orders.status": { title: "Status", type: "string" },
+        },
+        timeDimensions: {},
+      },
+      data: [
+        {
+          "orders.status": "paid",
+          "orders.channel": "web",
+          "orders.count": "10",
+          "orders.revenue": "100",
+        },
+      ],
+    };
+
+    fake.replies.push(nonAdditiveReply, splitReply);
+    const nonAdditiveCheck = await repo.run("li@acme.com", "app.check", {
+      app: "sales",
+      draft: true,
+      components: ["non_additive", "multi_split", "pct_negative"],
+    });
+    expect(nonAdditiveCheck).toMatchObject({
+      ok: true,
+      result: {
+        components: [
+          {
+            id: "non_additive",
+            state: "drawn",
+            note: "Not stacked: AOV isn't a sum or a count, so its parts don't add up.",
+          },
+          {
+            id: "multi_split",
+            state: "drawn",
+            note: "Not stacked: a stack holds one measure for each value it splits by.",
+          },
+          {
+            id: "pct_negative",
+            state: "drawn",
+            note: "Not shown as 100% stacked: negative values can't be shown as shares of a total.",
+          },
+        ],
+      },
+    });
+
+    // Derived SQL columns (aggType === undefined) with non-negative values stack with no note.
+    fake.replies.push({
+      ...nonAdditiveReply,
+      data: [{ "orders.channel": "web", "orders.count": "10", "orders.cogs": "30" }],
+    });
+    const derivedCheck = await repo.run("li@acme.com", "app.check", {
+      app: "sales",
+      draft: true,
+      components: ["derived_stack"],
+    });
+    expect(derivedCheck).toEqual({
+      ok: true,
+      result: {
+        components: [
+          {
+            id: "derived_stack",
+            type: "stacked_bar",
+            state: "drawn",
+            rows: 1,
+            shows: [
+              ["channel", "a", "b"],
+              ["web", "10", "30"],
             ],
           },
         ],

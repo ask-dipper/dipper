@@ -211,15 +211,38 @@ describe("contextFor", () => {
     );
   });
 
-  it("passes on the web server's address only when it is this machine's, for export.app's ?as=", async () => {
+  it("passes webUrl with renderToken when auth is set, and webUrl alone only when the picker is on", async () => {
+    const auth = {
+      secret: "a-secret-with-at-least-thirty-two-characters",
+      databaseUrl: "postgres://localhost/test",
+    };
     const local = { repoDir: fixtureRepo, cube, webUrl: "http://127.0.0.1:5173" };
     const tunneled = { ...local, publicUrl: "https://dipper.example.ts.net" };
     const hosted = { ...local, webUrl: "https://acme.dipper.example" };
-    const webUrlOf = async (config: Config) =>
-      (await contextFor(config, "sam@acme.com", { name: "cli" })).webUrl;
-    expect(await webUrlOf(local)).toBe("http://127.0.0.1:5173");
-    expect(await webUrlOf(tunneled)).toBeUndefined();
-    expect(await webUrlOf(hosted)).toBeUndefined();
+    const contextOf = async (
+      config: Config,
+      surface: Parameters<typeof contextFor>[2] = { name: "cli" },
+    ) => contextFor(config, "sam@acme.com", surface);
+
+    const localCtx = await contextOf(local);
+    expect(localCtx.webUrl).toBe("http://127.0.0.1:5173");
+    expect(localCtx.renderToken).toBeUndefined();
+
+    expect((await contextOf(tunneled)).webUrl).toBeUndefined();
+    expect((await contextOf(hosted)).webUrl).toBeUndefined();
+
+    const tunneledAuth = await contextOf({ ...tunneled, auth });
+    expect(tunneledAuth.webUrl).toBe("http://127.0.0.1:5173");
+    expect(tunneledAuth.renderToken).toBeDefined();
+
+    const hostedAuth = await contextOf({ ...hosted, auth });
+    expect(hostedAuth.webUrl).toBe("https://acme.dipper.example");
+    expect(hostedAuth.renderToken).toBeDefined();
+
+    // A headless render request itself never gets webUrl or renderToken (no recursive captures).
+    const rendering = await contextOf({ ...tunneled, auth }, { name: "web", via: "render" });
+    expect(rendering.webUrl).toBeUndefined();
+    expect(rendering.renderToken).toBeUndefined();
   });
 
   it("reads the client's monthly AI model amounts as caps, leaving the usage log alone", async () => {

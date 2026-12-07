@@ -12,6 +12,29 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
   access to other users. Upgrade step: if the services run as different users, [set up the private
   settings folder for Dagster group access](docs/new-client.md#share-source-credentials-with-dagster)
   before adding or replacing credentials.
+- Apps and chat answers can show branching paths as Sankey charts, with counts for observed transitions between ordered stages (#45). Upgrade step: none.
+- Developers can correct or add a row in a Dipper-managed seed through chat, then check and publish the draft without uploading another CSV (#48).
+- `dbt.edit` and `draft.publish` now refuse a SQL hook or `sql_header` that reaches a model's YAML
+  entry through a YAML alias, a `<<` merge key, a `+`-prefixed key, or a model version's `config`.
+  Upgrade step: none.
+- `view.screenshot`, `export.app` (PDF/PNG), and chat answer PNG downloads now work on hosted
+  deployments with sign-in (`DIPPER_PUBLIC_URL` + `DIPPER_AUTH_SECRET`), authenticating the
+  headless browser with short-lived, read-only render tokens instead of the local person picker.
+  Upgrade step: none.
+
+## 0.1.4
+
+- Added `dbt.get` and `dbt.edit` for surgical `old -> new` edits to existing dbt model SQL and YAML
+  files (and open dbt drafts) under the unified `dbt` draft kind, preserving comments, formatting,
+  and extra YAML keys, and widened `draft.get` and `draft.preview` output for kind `dbt` to
+  include file-based drafts and server-derived `columns`. Upgrade step: none.
+
+## 0.1.3
+
+- `combo` and dual-axis `line` charts now support `y_axis` (left) and `right_axis` (right) `min`/`max` bounds, dual-axis auto-scaling refines tick steps (including `2.5` steps for rates/shares and large values so `0–100%` lines no longer jump to `200%`), and the Edit menu now lets editors adjust `Min`/`Max` axis bounds on single- and dual-axis charts. Upgrade step: none.
+- `stacked_bar` and `stacked_area` charts now support `percent: true` for 100% stacked charts (in apps and chat answers, including `horizontal: true` on `stacked_bar`), derived SQL columns can now stack, and `app.check` reports a `note` whenever a stacked chart falls back to unstacked or drops 100% stacking. Upgrade step: none.
+
+## 0.1.2
 
 - DuckLake clients can query data in S3-compatible storage through Cube and the Data page
   (#176). Upgrade step: follow [bucket-backed DuckLake setup](docs/new-client.md#bucket-backed-ducklake)

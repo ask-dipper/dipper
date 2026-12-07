@@ -3,12 +3,13 @@
 // what to ask and reads the reply.
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
-import type {
-  HistoryLoad,
-  HistoryStart,
-  HistoryStarted,
-  LoadHistories,
-  LoadHistory,
+import {
+  historyGoing,
+  type HistoryLoad,
+  type HistoryStart,
+  type HistoryStarted,
+  type LoadHistories,
+  type LoadHistory,
 } from "../loads/history.ts";
 import { loadTitle } from "../loads/titles.ts";
 import type { Ask } from "./ask.ts";
@@ -230,8 +231,6 @@ const STATUSES: Readonly<Record<string, HistoryLoad["status"]>> = {
   FAILING: "failed",
 };
 
-const ENDED: ReadonlySet<HistoryLoad["status"]> = new Set(["succeeded", "failed", "canceled"]);
-
 const tagOf = (tags: Static<typeof Tags>, key: string): string | undefined =>
   tags.find((tag) => tag.key === key)?.value;
 
@@ -406,7 +405,7 @@ async function start(
       `${load} has no past days to load: it reads its source whole each run, so load.start brings it up to date.`,
     );
   }
-  const busy = historyLoads.find(({ status }) => !ENDED.has(status));
+  const busy = historyLoads.find(historyGoing);
   if (busy !== undefined) {
     throw new CommandError(
       "conflict",
@@ -439,7 +438,7 @@ async function start(
 
 async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined) {
   const before = await one(ask, id, signal);
-  if (ENDED.has(before.status)) {
+  if (!historyGoing(before)) {
     throw new CommandError(
       "conflict",
       `History load ${id} has already ended (${before.status}), so there is nothing to stop.`,

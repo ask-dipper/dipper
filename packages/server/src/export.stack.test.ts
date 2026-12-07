@@ -6,6 +6,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { portOf } from "../test/http-harness.ts";
+import { fakeSignIn } from "../test/sign-in-harness.ts";
 import { startServer } from "./server.ts";
 
 const settings = readTestStack();
@@ -90,5 +91,62 @@ describe("view.screenshot", () => {
       sizes.push(bytes.length);
     }
     expect(sizes[1]).toBeLessThan(sizes[0] ?? 0);
+  }, 120_000);
+});
+
+describe("hosted mode (render tokens)", () => {
+  let hostedServer: Server;
+  let hostedConfig: Config;
+
+  beforeAll(async () => {
+    const auth = {
+      secret: "hosted-stack-test-secret-with-32-plus-chars",
+      databaseUrl: settings.databaseUrl,
+    };
+    hostedServer = await startServer(
+      {
+        ...settings,
+        webUrl: "http://127.0.0.1:0",
+        publicUrl: "https://acme.dipper.example",
+        auth,
+      },
+      { dev: true, signIn: fakeSignIn({ methods: ["email"] }) },
+    );
+    const port = portOf(hostedServer);
+    hostedConfig = {
+      ...settings,
+      webUrl: `http://127.0.0.1:${String(port)}`,
+      publicUrl: "https://acme.dipper.example",
+      auth,
+    };
+  }, 60_000);
+
+  afterAll(() => {
+    hostedServer.close();
+  });
+
+  it("renders export.app and view.screenshot with a render cookie when the picker is off", async () => {
+    const pdf = await runCommand(
+      "export.app",
+      { app: "weekly-sales", inputs, format: "pdf" },
+      await contextFor(hostedConfig, "sam@acme.com", { name: "web", via: "session" }),
+    );
+    if (!pdf.ok || !Value.Check(File, pdf.result)) {
+      throw new Error(`hosted export.app failed: ${JSON.stringify(pdf)}`);
+    }
+    expect(Buffer.from(pdf.result.base64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+
+    const Shot = Type.Object({ mimeType: Type.Literal("image/jpeg"), base64: Type.String() });
+    const shot = await runCommand(
+      "view.screenshot",
+      { app: "weekly-sales", inputs, component: "rev" },
+      await contextFor(hostedConfig, "sam@acme.com", { name: "chat" }),
+    );
+    if (!shot.ok || !Value.Check(Shot, shot.result)) {
+      throw new Error(`hosted view.screenshot failed: ${JSON.stringify(shot)}`);
+    }
+    expect(Buffer.from(shot.result.base64, "base64").subarray(0, 3)).toEqual(
+      Buffer.from([0xff, 0xd8, 0xff]),
+    );
   }, 120_000);
 });

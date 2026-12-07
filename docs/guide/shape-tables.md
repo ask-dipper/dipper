@@ -1,7 +1,7 @@
 ---
 title: Shape tables
 for: developers
-commands: [source.declared, source.declare, dbt.draft, draft.check, draft.check.get, dbt.snapshot.draft, dbt.snapshot.remove, dbt.seed.draft, dbt.seed.remove, draft.preview, draft.publish, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
+commands: [source.declared, source.declare, dbt.draft, dbt.get, dbt.edit, draft.check, draft.check.get, dbt.snapshot.draft, dbt.snapshot.remove, dbt.seed.draft, dbt.seed.edit, dbt.seed.remove, draft.preview, draft.publish, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
 ---
 
 # Shape tables
@@ -37,6 +37,10 @@ Developers.
    Dipper asks for these. It never guesses them, because a wrong one would pass the check and
    misdescribe your data. Before it saves the draft, Dipper has Pipelines read it against its
    rules, which takes seconds and doesn't wait for loads.
+
+   To change a table you already have, or a draft that is still open, `dbt.get` reads its SQL and
+   description as they are saved, and `dbt.edit` changes only the lines you name and keeps the
+   rest, comments included. The change is a draft too, checked and published by the steps below.
 3. **Check it.** `draft.check`, with the kind `dbt`, builds the draft in a test area. `run.wait`
    waits, and `draft.check.get` says whether it built, whether its tests passed, and how many rows
    it has.
@@ -58,8 +62,7 @@ Developers.
    `draft.check.get` load and test it, and `draft.preview` and `draft.publish` show and publish
    it, each with the kind `dbt.seed`. Your tables then read it like any other. A seed keeps the data
    as you gave it. For a larger table, attach the `.csv` file to your message instead of pasting
-   it. Dipper keeps the file and shows the AI model only its header and first rows. Data people
-   keep editing belongs in a Google Sheets load instead ([connect a tool](connect-a-tool.md)).
+   it. Dipper keeps the file and shows the AI model only its header and first rows. To correct a row or add a new one later, tell chat the seed, the identifying columns, and the new values. For example, “In region_targets, change July’s Northeast target to 85,000.” `dbt.seed.edit` saves a draft without a new upload. If several rows match, give another identifying value. Check, preview, and publish as before. Data maintained in a spreadsheet belongs in a Google Sheets load instead ([connect a tool](connect-a-tool.md)).
 
 ## What changes and where
 

@@ -54,6 +54,7 @@ const MCP: Surface = { name: "mcp" };
 const SESSION: Surface = { name: "web", via: "session" };
 const PICKER: Surface = { name: "web", via: "picker" };
 const TOKEN: Surface = { name: "web", via: "token" };
+const RENDER: Surface = { name: "web", via: "render" };
 const CHAT: Surface = { name: "chat" };
 
 const forbidden = (message: string) => ({ ok: false, error: { code: "forbidden", message } });
@@ -65,7 +66,7 @@ const SIGN_IN = "Sign in to Dipper to change anything.";
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
 describe("on the web", () => {
-  it("runs a write command for someone signed in or picked, never for a personal token", async () => {
+  it("runs a write command for someone signed in or picked, never for a personal or render token", async () => {
     const input = { app: "sales", title: "Sales by week" };
     const asLi = async (surface: Surface) =>
       runCommand("app.set", input, {
@@ -73,6 +74,7 @@ describe("on the web", () => {
         surface,
       });
     await expect(asLi(TOKEN)).resolves.toEqual(forbidden(SIGN_IN));
+    await expect(asLi(RENDER)).resolves.toEqual(forbidden(SIGN_IN));
     for (const surface of [SESSION, PICKER]) {
       await expect(asLi(surface)).resolves.toMatchObject({
         ok: true,
@@ -109,9 +111,12 @@ describe("on the web", () => {
 describe("an external command", () => {
   const input = { title: "The chart is blank", body: "Weekly sales drew nothing." };
 
-  it("is refused for a personal token, which only reads", async () => {
+  it("is refused for a personal or render token, which only read", async () => {
     await expect(
       runCommand("feedback.file", input, contextAs("support@dipper.dev", TOKEN)),
+    ).resolves.toEqual(forbidden(SIGN_IN));
+    await expect(
+      runCommand("feedback.file", input, contextAs("support@dipper.dev", RENDER)),
     ).resolves.toEqual(forbidden(SIGN_IN));
   });
 });
@@ -123,11 +128,12 @@ describe("the token store", () => {
       runCommand("token.create", input, contextAs("sam@acme.com", surface));
     await expect(create(PICKER)).resolves.toEqual(forbidden(NOT_SIGNED_IN));
     await expect(create(TOKEN)).resolves.toEqual(forbidden(SIGN_IN));
+    await expect(create(RENDER)).resolves.toEqual(forbidden(SIGN_IN));
     await expect(create(SESSION)).resolves.toMatchObject({
       ok: true,
       result: { owner: "sam@acme.com" },
     });
-    for (const surface of [CLI, PICKER, TOKEN]) {
+    for (const surface of [CLI, PICKER, TOKEN, RENDER]) {
       await expect(
         runCommand("token.list", {}, contextAs("sam@acme.com", surface)),
       ).resolves.toEqual(forbidden(NOT_SIGNED_IN));
@@ -159,7 +165,7 @@ describe("the external MCP", () => {
 
 describe("the CLI and the web", () => {
   it("send results unmasked, since no model reads them", async () => {
-    for (const surface of [CLI, SESSION, PICKER, TOKEN]) {
+    for (const surface of [CLI, SESSION, PICKER, TOKEN, RENDER]) {
       const reply = await runCommand("app.list", {}, contextAs("sam@acme.com", surface));
       expect(reply).toMatchObject({ ok: true });
       const apps = Value.Parse(

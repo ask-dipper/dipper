@@ -3,6 +3,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Capture } from "../apps/render.ts";
+import { verifyRenderToken } from "../apps/render-token.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
 import { fixtureRepo } from "./client-repo.ts";
@@ -109,5 +111,42 @@ describe("export.app", () => {
         inputs: { channel: "retail" },
       }),
     ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  });
+
+  it("passes a scoped render token without ?as= when auth is configured", async () => {
+    const secret = "a-secret-with-at-least-thirty-two-characters";
+    const context = await contextFor(
+      {
+        repoDir,
+        cube: fake.cube,
+        webUrl: "http://127.0.0.1:5173",
+        publicUrl: "https://acme.dipper.example",
+        auth: { secret, databaseUrl: "postgres://localhost/test" },
+      },
+      "sam@acme.com",
+      { name: "web", via: "session" },
+    );
+    const seen: Capture[] = [];
+    const reply = await runCommand(
+      "export.app",
+      { app: "weekly-sales", format: "png", component: "rev" },
+      {
+        ...context,
+        capture: async (capture) => {
+          seen.push(capture);
+          return Promise.resolve(Buffer.from("png"));
+        },
+      },
+    );
+    expect(reply).toMatchObject({
+      ok: true,
+      result: { filename: "weekly-sales-rev.png", type: "image/png" },
+    });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.url).toBe("http://127.0.0.1:5173/apps/weekly-sales");
+    expect(verifyRenderToken(secret, seen[0]?.renderToken ?? "")).toEqual({
+      email: "sam@acme.com",
+      scope: { kind: "app", app: "weekly-sales" },
+    });
   });
 });

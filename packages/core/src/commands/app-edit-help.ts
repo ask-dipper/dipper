@@ -37,10 +37,13 @@ const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
   kpi: "Single headline number with optional comparison and sparkline.",
   line: "Line chart over a dimension or time axis.",
   bar: "Bar chart comparing categories or periods.",
-  stacked_bar: "Stacked bar chart showing parts of a total.",
+  stacked_bar: "Stacked bar chart showing parts of a total (set percent: true for 100% stacked).",
   area: "Area chart over a dimension or time axis.",
-  stacked_area: "Stacked area chart showing composition over time.",
+  stacked_area:
+    "Stacked area chart showing composition over time (set percent: true for 100% stacked).",
   combo: "Combined bars and lines on shared or dual axes.",
+  sankey:
+    "Branching paths from observed transition rows. Use bars for straight funnels. Filter the underlying cohort before counting a whole path.",
   scatter: "Scatter plot comparing two measures per entity.",
   driver_tree: `KPI decomposed into arithmetic or directional driver nodes (up to ${String(MAX_TREE_DEPTH)} levels).`,
   table: "Tabular rows with formatting, highlights, and optional totals.",

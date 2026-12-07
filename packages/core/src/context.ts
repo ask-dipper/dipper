@@ -13,6 +13,7 @@ import { Weekday } from "./dates/calendar.ts";
 import { dagsterPorts, type DagsterPorts } from "./dagster/client.ts";
 import { CommandError } from "./errors.ts";
 import { fileAppDrafts } from "./apps/drafts/draft.ts";
+import { signRenderToken, type RenderScope } from "./apps/render-token.ts";
 import { openDraftStores } from "./commands/draft.ts";
 import { fileStore, type Report } from "./drafts/file.ts";
 import { repoText } from "./repo/files.ts";
@@ -306,6 +307,26 @@ function servicesOf(
   };
 }
 
+function renderingOf(
+  config: Config,
+  email: string,
+  surface: Surface,
+  now: () => Date,
+): Pick<Context, "webUrl" | "renderToken"> {
+  // A headless browser rendering a page never spawns another one.
+  if ((surface.name === "web" && surface.via === "render") || config.webUrl === undefined) {
+    return {};
+  }
+  if (config.auth !== undefined) {
+    const { secret } = config.auth;
+    return {
+      webUrl: config.webUrl,
+      renderToken: (scope: RenderScope) => signRenderToken(secret, { email, scope }, now),
+    };
+  }
+  return pickerIsOn(config) ? { webUrl: config.webUrl } : {};
+}
+
 /**
  * Builds the context for a person in the configured client repo, calling from the surface. Throws
  * if they aren't listed.
@@ -320,19 +341,20 @@ export async function contextFor(
     readAccessFile(config.repoDir),
     readClientConfig(config.repoDir),
   ]);
+  const person = findPerson(access, email);
+  const now = () => new Date();
   const pagesUrl = pagesUrlOf(config);
   return {
-    person: findPerson(access, email),
+    person,
     surface,
     cube: { ...config.cube, metas: new Map() }, // Cache each group's members for this request.
     // Code runs and statistics each start a container (concept/sandbox.md).
     ...(config.sandbox === undefined ? {} : { sandbox: dockerSandbox(config.sandbox) }),
     ...clientConfig,
     repoDir: config.repoDir,
-    // export.app opens pages with ?as=, which only a web server with the picker accepts.
-    ...(pickerIsOn(config) && config.webUrl !== undefined ? { webUrl: config.webUrl } : {}),
+    ...renderingOf(config, person.email, surface, now),
     pagesUrl,
-    now: () => new Date(),
+    now,
     ...draftsOf(config.dataDir, options.report),
     ...servicesOf(config, options),
     ...issuesOf(config),

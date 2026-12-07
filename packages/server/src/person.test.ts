@@ -1,12 +1,17 @@
 // Who a request is made as: the picker only when the web server's address is this machine.
 import { readFileSync } from "node:fs";
+import { RENDER_COOKIE, signRenderToken } from "@dipper/core";
 import { describe, expect, it } from "vitest";
 import { identify, identifyMcp, sessionOf } from "./person.ts";
 import { repoDir, testConfig } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
 
 const local = testConfig({ webUrl: "http://127.0.0.1:5173" });
-const hosted = testConfig({ webUrl: "https://acme.dipper.example" });
+const SECRET = "a-secret-with-at-least-thirty-two-characters";
+const hosted = testConfig({
+  webUrl: "https://acme.dipper.example",
+  auth: { secret: SECRET, databaseUrl: "postgres://localhost/test" },
+});
 
 const bearer = async (authorization: string | undefined) =>
   Promise.resolve(/^Bearer (.+)$/.exec(authorization ?? "")?.[1]);
@@ -59,12 +64,48 @@ describe("identify", () => {
     });
     await expect(identify(hosted, signIn)(token("Bearer maya@acme.com"))).resolves.toBeUndefined();
   });
+
+  it("accepts a valid render cookie authoritatively over ?as and session, and rejects unlisted or bad ones", async () => {
+    const scope = { kind: "app" as const, app: "weekly-sales" };
+    const valid = signRenderToken(SECRET, { email: "sam@acme.com", scope });
+    const unlisted = signRenderToken(SECRET, { email: "eve@acme.com", scope });
+    const expired = signRenderToken(SECRET, { email: "sam@acme.com", scope }, () => new Date(0));
+    const localWithAuth = testConfig({
+      webUrl: "http://127.0.0.1:5173",
+      auth: { secret: SECRET, databaseUrl: "postgres://localhost/test" },
+    });
+
+    await expect(
+      identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${valid}` } }),
+    ).resolves.toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
+
+    // A valid render cookie takes precedence over ?as= (e.g. an app input named `as`) and session.
+    await expect(
+      identify(
+        localWithAuth,
+        signIn,
+      )({
+        query: { as: "maya@acme.com" },
+        headers: { cookie: `session=maya@acme.com; ${RENDER_COOKIE}=${valid}` },
+      }),
+    ).resolves.toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
+
+    await expect(
+      identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${unlisted}` } }),
+    ).resolves.toBeUndefined();
+    await expect(
+      identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${expired}` } }),
+    ).resolves.toBeUndefined();
+    await expect(
+      identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=bad.token` } }),
+    ).resolves.toBeUndefined();
+  });
 });
 
 describe("identifyMcp", () => {
   const app = { query: {}, headers: { authorization: "Bearer maya@acme.com" } };
 
-  it("takes the person whose token the app sends, never a session cookie", async () => {
+  it("takes the person whose token the app sends, never a session or render cookie", async () => {
     await expect(identifyMcp(hosted, signIn)(app)).resolves.toEqual({
       email: "maya@acme.com",
       scope: "read",
@@ -72,6 +113,13 @@ describe("identifyMcp", () => {
     });
     const cookie = { query: {}, headers: { cookie: "session=maya@acme.com" } };
     await expect(identifyMcp(hosted, signIn)(cookie)).resolves.toBeUndefined();
+    const render = signRenderToken(SECRET, {
+      email: "sam@acme.com",
+      scope: { kind: "app", app: "weekly-sales" },
+    });
+    await expect(
+      identifyMcp(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${render}` } }),
+    ).resolves.toBeUndefined();
   });
 
   it("takes the picked person only on this machine, who changes things as on the page", async () => {

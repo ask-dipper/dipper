@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import { editSeedRow } from "../dbt/seed-row.ts";
 import { seedFilesOf } from "../dbt/seed-files.ts";
 
 const run = promisify(execFile);
@@ -56,7 +57,12 @@ async function probeRepo(): Promise<{ repoDir: string; database: string }> {
 describe("a dbt seed as Dipper writes it", () => {
   it("loads with its column types, passes its tests, and a mart reads it with ref()", async () => {
     const { repoDir, database } = await probeRepo();
-    const { files } = await seedFilesOf(repoDir, DRAFT);
+    const { csv } = editSeedRow(
+      DRAFT,
+      { kind: "update", match: { region: "north" }, values: { target: "125.25" } },
+      false,
+    );
+    const { files } = await seedFilesOf(repoDir, { ...DRAFT, csv });
     for (const { file, text } of files) {
       await mkdir(join(repoDir, file, ".."), { recursive: true });
       await writeFile(join(repoDir, file), text);
@@ -80,7 +86,7 @@ print(json.dumps({"types": types, "rows": rows}))`;
         ["opened_on", "DATE"],
       ],
       rows: [
-        ["north", "201.00"],
+        ["north", "250.50"],
         ["south, east", "500.00"],
       ],
     });
