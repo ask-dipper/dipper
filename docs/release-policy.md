@@ -63,8 +63,8 @@ Each GitHub release starts with what the upgrade takes: **restart only**, when e
 "Upgrade step: none." and none is breaking, or **needs steps**, with the entries whose steps to do
 first. The changes follow.
 
-The release commit lands on `main` after your push, so run `git pull` before your next push to
-`main`.
+The release commit lands on `main` after your PR merges. Update your branch from `main` before
+opening the next PR.
 
 To try unreleased code, run it on Acme. No client runs code newer than its pin.
 
