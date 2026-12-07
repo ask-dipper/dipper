@@ -14,7 +14,6 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
   entry through a YAML alias, a `<<` merge key, a `+`-prefixed key, or a model version's `config`.
   Upgrade step: none.
 
-
 ## 0.1.4
 
 - Added `dbt.get` and `dbt.edit` for surgical `old -> new` edits to existing dbt model SQL and YAML
