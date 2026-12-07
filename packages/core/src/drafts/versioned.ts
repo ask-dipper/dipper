@@ -145,13 +145,22 @@ async function changeLocked(
 export async function saveDraft<D extends Definition>(
   drafts: Drafts<D>,
   context: Context,
-  { definition, expected }: { readonly definition: D; readonly expected: number | undefined },
+  {
+    definition,
+    expected,
+    checkCurrent,
+  }: {
+    readonly definition: D;
+    readonly expected: number | undefined;
+    readonly checkCurrent?: (current: D | undefined) => void;
+  },
 ): Promise<number> {
   const name = drafts.nameOf(definition);
   const store = storeOf(drafts.store(context));
   return changeLocked(context, name, async () => {
     await drafts.beforeSave?.(context, name);
     const stored = await store.get(name);
+    checkCurrent?.(stored.draft?.definition);
     if (expected !== undefined && !isVersion(stored, expected)) {
       throw stale(name);
     }

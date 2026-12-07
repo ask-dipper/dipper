@@ -772,4 +772,170 @@ describe("dbt.get and dbt.edit", () => {
       "One row per qualifying refund.",
     );
   });
+
+  it("refuses executable hooks (pre-hook, post_hook, sql_header) in model YAML", async () => {
+    const withPreHook = await runCommand(
+      "dbt.edit",
+      {
+        model: "fct_refunds",
+        yaml: [
+          {
+            old: "description: One row per refund.",
+            new: 'description: One row per refund.\n    config:\n      pre-hook: "drop table x"',
+          },
+        ],
+      },
+      as(OMAR),
+    );
+    expect(errorOf(withPreHook).code).toBe("invalid_input");
+    expect(errorOf(withPreHook).message).toContain("pre-hook");
+
+    const withSqlHeader = await runCommand(
+      "dbt.edit",
+      {
+        model: "fct_refunds",
+        yaml: [
+          {
+            old: "description: One row per refund.",
+            new: 'description: One row per refund.\n    sql_header: "set x = 1"',
+          },
+        ],
+      },
+      as(OMAR),
+    );
+    expect(errorOf(withSqlHeader).code).toBe("invalid_input");
+    expect(errorOf(withSqlHeader).message).toContain("sql_header");
+  });
+
+  it("refuses YAML edits outside the target model's entry, such as top-level sources", async () => {
+    const withSources = `version: 2
+
+sources:
+  - name: raw
+    tables:
+      - name: events
+
+models:
+  - name: fct_orders
+    description: One row per order.
+    columns:
+      - name: order_id
+        description: Order key.
+        data_type: bigint
+        config: { meta: { pii: false } }
+`;
+    await commitFile("transform/models/marts.yml", withSources, "Add sources section");
+
+    const editedSource = await runCommand(
+      "dbt.edit",
+      {
+        model: "fct_orders",
+        yaml: [{ old: "name: events", new: "name: raw_events" }],
+      },
+      as(OMAR),
+    );
+    expect(errorOf(editedSource).code).toBe("invalid_input");
+    expect(errorOf(editedSource).message).toContain("outside fct_orders's entry");
+  });
+
+  it("warns in unflagged when a dbt.edit removes a personal-data column's YAML entry", async () => {
+    const withPii = `version: 2
+
+models:
+  - name: fct_orders
+    description: One row per order.
+    columns:
+      - name: order_id
+        description: Order key.
+        data_type: bigint
+        config: { meta: { pii: false } }
+      - name: customer_email
+        description: Customer email.
+        data_type: varchar
+        config: { meta: { pii: true } }
+`;
+    await commitFile("transform/models/marts.yml", withPii, "Add pii column");
+
+    await runCommand(
+      "dbt.edit",
+      {
+        model: "fct_orders",
+        yaml: [
+          {
+            old: "      - name: customer_email\n        description: Customer email.\n        data_type: varchar\n        config: { meta: { pii: true } }\n",
+            new: "",
+          },
+        ],
+      },
+      as(OMAR),
+    );
+
+    const preview = await runCommand(
+      "draft.preview",
+      { kind: "dbt", name: "fct_orders" },
+      as(OMAR),
+    );
+    expect(preview).toMatchObject({
+      ok: true,
+      result: {
+        unflagged: ["customer_email"],
+      },
+    });
+  });
+
+  it("preserves custom indentation in a shared YAML file when chaining two dbt.edit drafts", async () => {
+    const fourSpaceYaml = [
+      "version: 2",
+      "",
+      "models:",
+      "    - name: fct_orders",
+      "      description: Four-space orders.",
+      "      columns:",
+      "          - name: order_id",
+      "            description: Order key.",
+      "            data_type: bigint",
+      "            config: { meta: { pii: false } }",
+      "    - name: fct_refunds",
+      "      description: Four-space refunds.",
+      "      columns:",
+      "          - name: refund_id",
+      "            description: Refund key.",
+      "            data_type: bigint",
+      "            config: { meta: { pii: false } }",
+      "",
+    ].join("\n");
+    await commitFile("transform/models/marts.yml", fourSpaceYaml, "Use 4-space YAML indentation");
+    await commitFile(
+      "transform/models/fct_refunds.sql",
+      "select order_id as refund_id from {{ ref('fct_orders') }}\n",
+      "Make fct_refunds read fct_orders",
+    );
+
+    await runCommand(
+      "dbt.edit",
+      {
+        model: "fct_orders",
+        yaml: [{ old: "Four-space orders.", new: "Updated four-space orders." }],
+      },
+      as(OMAR),
+    );
+    const chained = await runCommand(
+      "dbt.edit",
+      {
+        model: "fct_refunds",
+        sql: [{ old: "refund_id from", new: "refund_id, 1 as one from" }],
+      },
+      as(OMAR),
+    );
+    const EditFilesResult = Type.Object({
+      ok: Type.Literal(true),
+      result: Type.Object({
+        files: Type.Array(Type.Object({ file: Type.String(), text: Type.String() })),
+      }),
+    });
+    const parsed = Value.Parse(EditFilesResult, chained);
+    expect(
+      parsed.result.files.find(({ file }) => file === "transform/models/marts.yml")?.text,
+    ).toBe(fourSpaceYaml.replace("Four-space orders.", "Updated four-space orders."));
+  });
 });
