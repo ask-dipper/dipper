@@ -378,7 +378,8 @@ function issuesOf({ feedback, client, release }: Config): Pick<Context, "issues"
   };
 }
 
-function isTimeZone(name: string): boolean {
+/** Whether a name is a time zone this runtime knows, such as America/New_York. */
+export function isTimeZone(name: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: name });
     return true;

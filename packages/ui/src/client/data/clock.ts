@@ -1,3 +1,4 @@
+import { clockIn } from "@dipper/core/browser";
 import { useCallback } from "react";
 import type { Api } from "../api.ts";
 import { useLoad, type Load } from "./load.ts";
@@ -24,4 +25,10 @@ export function useClock(api: Pick<Api, "calendar">, now?: Date): Clock | undefi
       ? calendar.value.timezone
       : new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return { now: now ?? new Date(), timezone };
+}
+
+/** The hour, 0 to 23, at `now` in the time zone. Without one, this browser's. */
+export function hourIn(timezone: string | undefined, now: Date): number {
+  const zone = timezone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return Number(clockIn(zone, now).slice(11, 13));
 }

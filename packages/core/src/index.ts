@@ -22,7 +22,7 @@ export {
   type AuthConfig,
   type Config,
 } from "./config.ts";
-export { contextFor, pagesUrlOf, readClientConfig } from "./context.ts";
+export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
 export { ownerContext } from "./schedule/owner.ts";
 export { historyTrimBuildPass } from "./schedule/history-trim-builds.ts";
 export {

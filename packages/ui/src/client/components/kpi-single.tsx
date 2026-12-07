@@ -1,7 +1,7 @@
 // A KPI whose value isn't a number: one date, time, or piece of text from its dataset's first row,
 // shown large as it is, such as the latest order's time (concept/apps.md#components). It has no
 // change to show. A time can say how long ago it was beneath, which keeps itself current.
-import type { Column } from "@dipper/core/browser";
+import { clockIn, type Column } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { useRefreshedAt } from "../data/refresh.ts";
 import { formatSingle, type Cell } from "../data/format.ts";
@@ -72,15 +72,10 @@ function instantOf(value: string, now: Date, timezone: string): Date | null {
   if (Number.isNaN(then)) {
     return null;
   }
-  return zoned ? new Date(then) : new Date(now.getTime() - (clockIn(timezone, now) - then));
+  return zoned ? new Date(then) : new Date(now.getTime() - (clockAt(timezone, now) - then));
 }
 
 /** The time zone's clock at `now`, read as if it were UTC, as a time with no offset is. */
-function clockIn(timezone: string, now: Date): number {
-  const clock = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: timezone,
-    dateStyle: "short",
-    timeStyle: "medium",
-  }).format(now);
-  return Date.parse(`${clock.replace(" ", "T")}Z`);
+function clockAt(timezone: string, now: Date): number {
+  return Date.parse(`${clockIn(timezone, now)}Z`);
 }

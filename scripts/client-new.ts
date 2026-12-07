@@ -6,6 +6,7 @@ import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { isTimeZone } from "@dipper/core";
 import { readVersion } from "./checks/changelog.ts";
 import { git, ROOT } from "./checks/files.ts";
 import { filesFor, type NewClient } from "./client-new/files.ts";
@@ -33,18 +34,6 @@ export interface Asked {
   readonly offset?: string;
   readonly warehouse?: string;
   readonly adminRole?: string;
-}
-
-function isTimeZone(zone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: zone });
-    return true;
-  } catch (error) {
-    if (error instanceof RangeError) {
-      return false;
-    }
-    throw error;
-  }
 }
 
 function clientBasics(
