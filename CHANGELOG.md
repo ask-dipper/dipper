@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.6
+
 - Dipper can save and replace source and pipe credentials so Dagster can read them without granting
   access to other users. Upgrade step: if the services run as different users, [set up the private
   settings folder for Dagster group access](docs/new-client.md#share-source-credentials-with-dagster)
