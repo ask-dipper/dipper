@@ -98,10 +98,10 @@ function scalesOf<C extends Fixed>(charts: readonly C[]): Map<string, C[]> {
   return scales;
 }
 
-/** Charts in one scale share its ends, so two can't set the same end differently. */
+/** Charts in one scale share its ends, so two can't set the same end differently or cross min/max. */
 export function scaleProblems(charts: readonly Fixed[]): string[] {
-  return [...scalesOf(charts)].flatMap(([name, members]) =>
-    ENDS.flatMap((end) => {
+  return [...scalesOf(charts)].flatMap(([name, members]) => {
+    const conflicts = ENDS.flatMap((end) => {
       const setting = members.filter(({ y_axis: axis }) => axis?.[end] !== undefined);
       const values = setting.map(({ y_axis: axis }) => String(axis?.[end]));
       if (new Set(values).size < 2) {
@@ -111,6 +111,14 @@ export function scaleProblems(charts: readonly Fixed[]): string[] {
       return [
         `${ids.slice(0, -1).join(", ")} and ${ids.at(-1) ?? ""} share the scale ${name} but set its ${end} differently: ${values.slice(0, -1).join(", ")} and ${values.at(-1) ?? ""}. Set it the same on ${ids.length > 2 ? "each" : "both"}, or on one only.`,
       ];
-    }),
-  );
+    });
+    if (conflicts.length > 0) {
+      return conflicts;
+    }
+    const min = members.find(({ y_axis: axis }) => axis?.min !== undefined)?.y_axis?.min;
+    const max = members.find(({ y_axis: axis }) => axis?.max !== undefined)?.y_axis?.max;
+    return min !== undefined && max !== undefined && min >= max
+      ? [`Scale ${name} sets min ${String(min)}, which isn't below its max ${String(max)}.`]
+      : [];
+  });
 }

@@ -42,10 +42,10 @@ function firstMeasureOf(component: BoundedComponent, side: "left" | "right"): st
   if (combo.is(component)) {
     return side === "left" ? component.bars[0] : component.lines[0];
   }
-  if (side === "right") {
-    return component.right?.[0];
-  }
   const right = new Set(component.right ?? []);
+  if (side === "right") {
+    return component.y.find((name) => right.has(name)) ?? component.right?.[0];
+  }
   return component.y.find((name) => !right.has(name)) ?? component.y[0];
 }
 
@@ -155,6 +155,25 @@ interface AxisRowProps {
   readonly onSave: (next: YAxis | null) => Promise<void>;
 }
 
+function scaleConflict(
+  end: "min" | "max",
+  candidate: number | undefined,
+  scale: string | undefined,
+  scaleEnds: AxisEnds | undefined,
+  percent: boolean,
+): string | undefined {
+  if (scale === undefined || candidate === undefined) {
+    return undefined;
+  }
+  const sibling = scaleEnds?.[end];
+  return sibling !== undefined && candidate !== sibling
+    ? `Scale ${scale} sets ${end} to ${scaleEndLabel(sibling, percent)}.`
+    : undefined;
+}
+
+const crossedEnds = (min: number | undefined, max: number | undefined): boolean =>
+  min !== undefined && max !== undefined && min >= max;
+
 /** Validates a candidate (min, max) pair against ordering and any sibling chart's shared scale. */
 function boundError(
   end: "min" | "max",
@@ -164,20 +183,15 @@ function boundError(
   scaleEnds: AxisEnds | undefined,
   percent: boolean,
 ): string | undefined {
-  if (nextMin !== undefined && nextMax !== undefined && nextMin >= nextMax) {
-    return "Min must be less than max.";
-  }
-  const sibling = scaleEnds?.[end];
   const candidate = end === "min" ? nextMin : nextMax;
-  if (
-    scale !== undefined &&
-    sibling !== undefined &&
-    candidate !== undefined &&
-    candidate !== sibling
-  ) {
-    return `Scale ${scale} sets ${end} to ${scaleEndLabel(sibling, percent)}.`;
+  const conflict = scaleConflict(end, candidate, scale, scaleEnds, percent);
+  if (conflict !== undefined) {
+    return conflict;
   }
-  return undefined;
+  const shared = scale === undefined ? undefined : scaleEnds;
+  return crossedEnds(nextMin ?? shared?.min, nextMax ?? shared?.max)
+    ? "Min must be less than max."
+    : undefined;
 }
 
 function boundPlaceholder(

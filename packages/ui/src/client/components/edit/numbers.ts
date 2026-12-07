@@ -1,10 +1,17 @@
 // Number parsing and display shared by Edit menu boxes (reference lines and axis bounds).
 
+const PLAIN_NUMBER = /^[+-]?\$?\s*(?:\d[\d,]*(?:\.\d*)?|\.\d+)\s*%?$/;
+const PERCENT_NUMBER = /^[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)\s*%?$/;
+
 /** A number as a person types it, such as $50,000 or 12.5%, or undefined for anything else. */
 export function parsed(typed: string): number | undefined {
-  const percent = typed.trim().endsWith("%");
-  const value = Number(typed.replace(/[$,%\s]/g, ""));
-  if (typed.trim() === "" || !Number.isFinite(value)) {
+  const trimmed = typed.trim();
+  if (!PLAIN_NUMBER.test(trimmed)) {
+    return undefined;
+  }
+  const percent = trimmed.endsWith("%");
+  const value = Number(trimmed.replace(/[$,%\s]/g, ""));
+  if (!Number.isFinite(value)) {
     return undefined;
   }
   return percent ? value / 100 : value;
@@ -22,7 +29,10 @@ export function parseAxisBound(typed: string, percent: boolean): number | undefi
   if (!percent) {
     return parsed(trimmed);
   }
-  const value = Number(trimmed.replace(/[$,%\s]/g, ""));
+  if (!PERCENT_NUMBER.test(trimmed)) {
+    return undefined;
+  }
+  const value = Number(trimmed.replace(/[,%\s]/g, ""));
   return Number.isFinite(value) ? Number((value / 100).toPrecision(12)) : undefined;
 }
 

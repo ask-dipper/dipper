@@ -142,4 +142,14 @@ describe("fittedAxes", () => {
     expect(left.ticks).toEqual([0, 20_000, 40_000, 60_000, 80_000, 100_000]);
     expect(right.ticks).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5]);
   });
+
+  it("keeps zero on the same grid line when one combo axis is pinned across zero", () => {
+    const { left, right } = alignedAxes(
+      { min: -10, max: 60 },
+      { min: 0, max: 1 },
+      { left: { min: -20, max: 80 } },
+    );
+    expect(left.ticks.indexOf(0)).toBeGreaterThan(0);
+    expect(right.ticks.indexOf(0)).toBe(left.ticks.indexOf(0));
+  });
 });

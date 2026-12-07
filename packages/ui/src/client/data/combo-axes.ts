@@ -167,7 +167,13 @@ function maxPinned(extent: Extent, max: number, steps: number, headroom: number)
 }
 
 /** An unpinned zero-anchored axis fitted to `steps` intervals alongside a pinned sibling. */
-function zeroAnchored(extent: Extent, steps: number): ScoredAxis {
+function zeroAnchored(extent: Extent, steps: number, zeroIndex?: number): ScoredAxis {
+  if (zeroIndex !== undefined && zeroIndex > 0 && zeroIndex < steps) {
+    const below = zeroIndex;
+    const above = steps - zeroIndex;
+    const step = stepOf(extent, below, above);
+    return { ...axisOf(step, below, above), empty: emptyShare(extent, step, steps), round: 1 };
+  }
   if (extent.min >= 0) {
     const step = stepOf(extent, 0, steps);
     return { ...axisOf(step, 0, steps), empty: emptyShare(extent, step, steps), round: 1 };
@@ -185,6 +191,7 @@ function boundedAxis(
   steps: number,
   ends: AxisEnds | undefined,
   zeroBased: boolean,
+  zeroIndex?: number,
 ): ScoredAxis {
   const headroom = zeroBased ? HEADROOM : 1;
   if (ends?.min !== undefined && ends.max !== undefined) {
@@ -196,12 +203,20 @@ function boundedAxis(
   if (ends?.max !== undefined) {
     return maxPinned(extent, ends.max, steps, headroom);
   }
-  return zeroBased ? zeroAnchored(extent, steps) : { ...fitted(extent, steps), round: 1 };
+  return zeroBased
+    ? zeroAnchored(extent, steps, zeroIndex)
+    : { ...fitted(extent, steps), round: 1 };
+}
+
+/** The interior tick index of zero on a pinned axis, if zero lands on a grid line. */
+function interiorZero(ticks: readonly number[], steps: number): number | undefined {
+  const index = ticks.indexOf(0);
+  return index > 0 && index < steps ? index : undefined;
 }
 
 /**
  * Picks one shared step count in `3..5` when at least one axis pins an end: maximizes round steps
- * on pinned axes, breaking ties by least total empty share.
+ * on pinned axes, then zero-line alignment when a pinned axis crosses zero, then least empty share.
  */
 function pinnedDualAxes(
   left: Extent,
@@ -209,14 +224,40 @@ function pinnedDualAxes(
   bounds: DualBounds,
   zeroBased: boolean,
 ): { left: Axis; right: Axis } {
+  const leftPinned = hasBounds(bounds.left);
+  const rightPinned = hasBounds(bounds.right);
   const scored = STEP_COUNTS.map((steps) => {
-    const l = boundedAxis(left, steps, bounds.left, zeroBased);
-    const r = boundedAxis(right, steps, bounds.right, zeroBased);
-    return { left: l, right: r, round: l.round + r.round, empty: l.empty + r.empty };
+    const l =
+      !leftPinned && rightPinned ? undefined : boundedAxis(left, steps, bounds.left, zeroBased);
+    const r = boundedAxis(
+      right,
+      steps,
+      bounds.right,
+      zeroBased,
+      l === undefined ? undefined : interiorZero(l.ticks, steps),
+    );
+    const resolvedLeft =
+      l ?? boundedAxis(left, steps, undefined, zeroBased, interiorZero(r.ticks, steps));
+    const aligned =
+      zeroBased &&
+      resolvedLeft.ticks.includes(0) &&
+      resolvedLeft.ticks.indexOf(0) === r.ticks.indexOf(0)
+        ? 1
+        : 0;
+    return {
+      left: resolvedLeft,
+      right: r,
+      round: resolvedLeft.round + r.round,
+      aligned,
+      empty: resolvedLeft.empty + r.empty,
+    };
   });
   const best = scored.reduce((chosen, next) => {
     if (next.round !== chosen.round) {
       return next.round > chosen.round ? next : chosen;
+    }
+    if (next.aligned !== chosen.aligned) {
+      return next.aligned > chosen.aligned ? next : chosen;
     }
     return next.empty < chosen.empty - 1e-9 ? next : chosen;
   });

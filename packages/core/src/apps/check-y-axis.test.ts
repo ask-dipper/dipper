@@ -130,4 +130,10 @@ layout:
       problems(app(", y_axis: { scale: sales, min: 0 }", ", y_axis: { scale: sales }")),
     ).toEqual([]);
   });
+
+  it("refuses a shared scale whose min from one chart isn't below max from another", () => {
+    expect(
+      problems(app(", y_axis: { scale: sales, max: 100 }", ", y_axis: { scale: sales, min: 150 }")),
+    ).toEqual(["Scale sales sets min 150, which isn't below its max 100."]);
+  });
 });

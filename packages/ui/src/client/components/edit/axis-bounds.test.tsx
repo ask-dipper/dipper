@@ -87,6 +87,10 @@ describe("numbers helpers", () => {
     expect(parseAxisBound("25%", true)).toBe(0.25);
     expect(parseAxisBound("12.5%", true)).toBe(0.125);
     expect(parseAxisBound("25", false)).toBe(25);
+    expect(parseAxisBound("%", true)).toBeUndefined();
+    expect(parseAxisBound("1%2", true)).toBeUndefined();
+    expect(parsed("%")).toBeUndefined();
+    expect(parsed("1%2")).toBeUndefined();
     expect(parsed("1,250")).toBe(1250);
     expect(parsed("25%")).toBe(0.25);
     expect(parsed("25")).toBe(25);
@@ -177,6 +181,36 @@ describe("AxisBounds in ComponentForm", () => {
       op: "component.update",
       id: "pareto",
       set: { right_axis: null },
+    });
+  });
+
+  it("rejects saving a min >= sibling shared-scale max", () => {
+    const { edit } = renderForm({ ...SINGLE, y_axis: { scale: "sales" } }, undefined, {
+      max: 100,
+    });
+    const min = screen.getByLabelText<HTMLInputElement>("Y axis min");
+    fireEvent.change(min, { target: { value: "150" } });
+    fireEvent.blur(min);
+    expect(screen.getByRole("alert").textContent).toBe("Min must be less than max.");
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("uses y measure order to decide right-axis percent formatting", () => {
+    const ordered: SeriesComponent = {
+      id: "ordered",
+      type: "line",
+      dataset: "sales",
+      y: ["sales.return_rate", "sales.net_revenue"],
+      right: ["sales.net_revenue", "sales.return_rate"],
+    };
+    const { edit } = renderForm(ordered);
+    const max = screen.getByLabelText<HTMLInputElement>("Right axis max");
+    fireEvent.change(max, { target: { value: "25" } });
+    fireEvent.blur(max);
+    expect(edit).toHaveBeenCalledWith({
+      op: "component.update",
+      id: "ordered",
+      set: { right_axis: { max: 0.25 } },
     });
   });
 });
