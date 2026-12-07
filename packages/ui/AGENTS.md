@@ -1,7 +1,7 @@
 # packages/ui
 
-The web app: a React and Vite client in `src/client/`, and the small Node server in `src/server/`
-that serves it, runs commands, hosts chat, and serves external MCP. The repo's
+The web app's client: React and Vite, in `src/client/`. The Node server that serves it, runs
+commands, hosts chat, and serves external MCP is [packages/server](../server/AGENTS.md). The repo's
 [AGENTS.md](../../AGENTS.md) rules apply here too. How it should look is
 [DESIGN.md](../../DESIGN.md); what each screen does is in [concept/](../../concept/interface.md).
 
@@ -17,9 +17,8 @@ that serves it, runs commands, hosts chat, and serves external MCP. The repo's
 - `src/client/routes.tsx` lists every page by address; pages live in `src/client/pages/`.
 - `src/client/api.ts` is the only module that calls the server. Every reply is parsed with a
   schema from `@dipper/core/browser`. The other `*-api.ts` files group calls by page.
-- `src/server/main.ts` starts the server (`pnpm web` at the repo root). `src/server/commands.ts`
-  is the one JSON endpoint that runs a command as the signed-in person; `src/server/chat.ts` is
-  the chat API over `@dipper/agent`; `src/server/view.ts` is the view MCP hosts draw results in.
+- `src/client/view/` is the view MCP hosts draw results in. It builds as the standalone
+  `dist/view.html`, which the server reads.
 - `src/client/components/` holds the shared widgets: `search-box.tsx` (a field that narrows a list),
   `confirm-remove.tsx` (a remove button that asks first), `more-menu.tsx` (an ellipsis menu, with `MENU` and `MENU_ITEM` for dropdowns and their items), `status-chip.tsx` (a status as a round
   chip), `tag.tsx` (a small rounded label), `problem.tsx` and `notice.tsx` (an error and a note),
@@ -48,8 +47,7 @@ that serves it, runs commands, hosts chat, and serves external MCP. The repo's
 ## Tests and stories
 
 - A component test is `*.test.tsx` and starts with `// @vitest-environment happy-dom`.
-  `test/client/fake-api.ts` answers commands for tests and stories. Sample data is in `stories/`,
-  and server harnesses are in `test/server/`.
+  `test/client/fake-api.ts` answers commands for tests and stories. Sample data is in `stories/`.
 - `src/client/stories.test.tsx` draws every story in light and dark mode, so a story that stops
   drawing fails `pnpm check`.
 - Storybook mockups of screens that don't exist yet go in `src/client/prototypes/`. They never

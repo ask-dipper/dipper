@@ -2,8 +2,8 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // The server half runs in Node and the client half in the browser. One project keeps the
-    // setup small; dependency-cruiser keeps Node's modules out of browser code.
+    // The app runs in the browser, and its tests, stories, and build settings in Node. One
+    // project keeps the setup small; dependency-cruiser keeps Node's modules out of browser code.
     "lib": ["es2024", "dom"],
     "types": ["node", "vite/client"],
     "jsx": "react-jsx"

@@ -18,7 +18,7 @@ Dipper's own code lives in one repo, a pnpm and uv workspace. A change to a comm
 dipper/          this repo
   packages/core        TS: commands and shared code
   packages/cli         TS: the dipper command
-  packages/ui, packages/mcp-server
+  packages/ui, packages/server, packages/mcp-server
                        TS: the surfaces
   packages/data-core   Python: the statistics methods and the sandbox
   fixtures/client      Acme, the made-up client, laid out like a client repo

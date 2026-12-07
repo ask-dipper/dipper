@@ -1,5 +1,5 @@
 // Import rules. Each layer rule from the spec arrives in the same commit as its package:
-// surfaces (cli, ui, mcp-server) import only commands, and database drivers stay where Dipper keeps its own state. oxlint's fetch
+// surfaces (cli, ui, server, mcp-server) import only commands, and database drivers stay where Dipper keeps its own state. oxlint's fetch
 // rule keeps Cube's HTTP calls in packages/core/src/cube/client.ts, and its import rule keeps Pi
 // in packages/agent, since Pi's packages resolve to dist/, which this config skips.
 
@@ -168,7 +168,7 @@ export default {
           "^packages/core/src/db/",
           "^packages/core/src/derived/",
           "^packages/core/src/usage/",
-          "^packages/ui/src/server/sign-in[.](stack[.]test[.])?ts$",
+          "^packages/server/src/sign-in[.](stack[.]test[.])?ts$",
         ],
       },
       to: { path: "(^|/)node_modules/(@duckdb/|pg/)" },

@@ -1,4 +1,4 @@
-// The chat's calls to Dipper's server (packages/ui/src/server/chat.ts): JSON routes through api.ts,
+// The chat's calls to Dipper's server (packages/server/src/chat.ts): JSON routes through api.ts,
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
 import {
   ExportedFile,

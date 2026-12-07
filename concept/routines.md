@@ -70,7 +70,7 @@ Reads and draft edits already require no approval in Dipper ([commands](commands
   - **Routine conversation header strip:** schedule in plain words and next run, an Active/Paused toggle, **Run now**, and a **Permissions** popover listing active routine grants with one-click revoke.
   - **Pending one-off follow-up bar:** shown in an existing conversation with an armed one-off (`Follow-up scheduled for Tomorrow, 9:00 AM · Cancel`), alongside the pattern of a [followed run](chat.md#a-followed-run).
 - **History and removal:** long-lived routine conversations paginate older runs ("Show earlier runs"). Removing a routine (`routine.remove`) deletes its Postgres row, grants, and run history while leaving the conversation intact in chat history; removing a recurring routine's conversation from chat history automatically pauses the routine so it does not run invisibly.
-- **Commands (`routine.*`):** `routine.list`, `routine.get`, `routine.create`, `routine.update`, `routine.pause`, `routine.resume`, `routine.remove`, `routine.run`, `routine.runs` (history plus keyword and date-range search over summaries), and `routine.grant.revoke`. Defined in `packages/core` over a Postgres `RoutineStore` and a `RoutineRunner` port wired to `@dipper/agent` in `packages/ui/src/server`, with no external MCP adapter in v1.
+- **Commands (`routine.*`):** `routine.list`, `routine.get`, `routine.create`, `routine.update`, `routine.pause`, `routine.resume`, `routine.remove`, `routine.run`, `routine.runs` (history plus keyword and date-range search over summaries), and `routine.grant.revoke`. Defined in `packages/core` over a Postgres `RoutineStore` and a `RoutineRunner` port wired to `@dipper/agent` in `packages/server/src`, with no external MCP adapter in v1.
 
 ## Deferred
 
