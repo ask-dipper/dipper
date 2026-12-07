@@ -61,6 +61,11 @@ const asText = (words: string): string => words.replaceAll("&", "&amp;").replace
 /** The words as an attribute's value. */
 const asAttribute = (words: string): string => asText(words).replaceAll('"', "&quot;");
 
+/** The text with Dipper tags outside code replaced by their visible words. */
+export function untagged(text: string): string {
+  return outsideCode(text, (part) => part.replaceAll(TAG, "$1")).trim();
+}
+
 /**
  * The text with each metric tag as a <metric> element, which draws the metric's hover card, each
  * component tag as a <pointer> element, which points at the component and says which of the
