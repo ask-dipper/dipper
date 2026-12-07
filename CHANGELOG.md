@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A client’s web app serves the browser and MCP view built once for its pinned Dipper release.
+  Local web commands retain hot reload (#175). Upgrade step: pin this release before running
+  `pnpm client:restart` with the updated launcher.
+
 - Chat answers now show readable plain text while the Markdown renderer loads, so agent messages no
   longer appear as blank white bubbles after an upgrade or restart. Upgrade step: none.
 

@@ -115,7 +115,7 @@ restart_web_service() {
 [Service]
 WorkingDirectory=$release
 ExecStart=
-ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SANDBOX_IMAGE=$5\" \"DIPPER_STACK_WAIT_SECONDS=120\" \"DIPPER_PIPELINES_CONTRACT=$6\" \"DIPPER_PIPELINES_CHANGELOG=$7\" \"$release/stack/web.sh\" --chat \"$client\" --fixed-port"
+ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SANDBOX_IMAGE=$5\" \"DIPPER_STACK_WAIT_SECONDS=120\" \"DIPPER_PIPELINES_CONTRACT=$6\" \"DIPPER_PIPELINES_CHANGELOG=$7\" \"$release/stack/web.sh\" --built --chat \"$client\" --fixed-port"
   if [[ ! -f $web_service_drop_in || $(<"$web_service_drop_in") != "$text" ]]; then
     printf '%s\n' "$text" >"$web_service_drop_in.new"
     mv "$web_service_drop_in.new" "$web_service_drop_in"
@@ -127,7 +127,7 @@ ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SA
   # What systemd runs now, which no other unit file may have changed.
   local runs
   runs=$(systemctl --user show --property ExecStart --value "$service")
-  if [[ $runs != *"$release/stack/web.sh --chat $client --fixed-port"* ]]; then
+  if [[ $runs != *"$release/stack/web.sh --built --chat $client --fixed-port"* ]]; then
     echo "$service still runs $runs, not $release/stack/web.sh. See systemctl --user cat $service." >&2
     exit 1
   fi
