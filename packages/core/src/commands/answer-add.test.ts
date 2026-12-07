@@ -36,6 +36,33 @@ const answer = {
 };
 
 describe("app.add_answer", () => {
+  it("retains the Sankey stages, bindings, title and counting unit in a draft", async () => {
+    const dimensions = ["orders.a", "orders.b", "orders.c", "orders.d"];
+    fake.members
+      .get("finance")
+      ?.push(...dimensions.map((name) => ({ name, kind: "dimension" as const })));
+    const component = {
+      type: "sankey",
+      stages: ["First", "Second", "Third"],
+      source_stage: "orders.a",
+      source: "orders.b",
+      target_stage: "orders.c",
+      target: "orders.d",
+      value: "orders.count",
+      unit: "basket transitions",
+      title: "Basket paths",
+    };
+    const added = await repo.run(LI, "app.add_answer", {
+      app: "sales",
+      answer: { dataset: { measures: ["orders.count"], dimensions }, component },
+    });
+    expect(added).toMatchObject({
+      ok: true,
+      result: {
+        draft: { app: { layout: [{ id: "orders" }, { id: "margin" }, component] } },
+      },
+    });
+  });
   it("adds the answer's input, dataset, and component to the app's draft, at the first free place", async () => {
     const added = await repo.run(LI, "app.add_answer", { app: "sales", answer });
     expect(added).toMatchObject({

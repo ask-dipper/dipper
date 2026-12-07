@@ -46,6 +46,8 @@ description: Draft a new app with the person, starting from who it is for and th
     Dipper chat, give the person the returned link instead of saying the app opened. It is still
     seen only by its owner and admins: offer to share it with `app.set`.
 
+For a Sankey, look up `app.edit` help for the Sankey component. Its basket example expects a complete order-lines dataset with buyer, order_id, ordered_at, product and color columns, for people observed for 90 days after their first basket. Count distinct colors per basket, not units purchased. A customer can contribute several pairs. Use bars for straight funnels and filter the underlying customer journeys before aggregating a whole path.
+
 A minimal app, one number and its trend over the last 8 weeks. Put a measure and a time
 dimension that `discover` returned in place of MEASURE and TIME_DIMENSION:
 

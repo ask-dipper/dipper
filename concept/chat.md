@@ -65,6 +65,8 @@ An empty chat lists a few starters under its greeting. Each shows one thing the 
 
 ## Answers
 
+A Sankey answer needs a modeled dataset of observed adjacent transitions, not just stage totals. Chat can also show a published app’s Sankey on a derived dataset.
+
 - Each answer shows the chart, an "as of" time, and a "…" menu. The menu starts with one plain-language line describing the query, such as "Net revenue by week, last 8 weeks, all channels."
 - A table in an answer, or a chart viewed as a table, is as tall as its rows, up to 320 pixels, and its rows scroll past that, so a table of two rows leaves no empty space under them.
 - The menu holds Add to app, View as table, and Download (CSV or PNG). Thumbs up and down sit under the agent's reply. The card has no Expand button: the panel's makes the chat a full page, and a wide answer does on its own ([a full page on its own](#chat)).
