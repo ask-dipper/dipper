@@ -69,6 +69,33 @@ describe("how a component reads its dataset", () => {
     ]);
   });
 
+  it("binds all five Sankey fields and copies only answer settings", () => {
+    const answer = {
+      type: "sankey" as const,
+      stages: ["First", "Second", "Third"],
+      source_stage: "pairs.a",
+      source: "pairs.b",
+      target_stage: "pairs.c",
+      target: "pairs.d",
+      value: "pairs.n",
+      title: "Basket paths",
+      unit: "color pairs",
+    };
+    const bound = boundOf({
+      ...answer,
+      id: "flow",
+      dataset: "pairs",
+      formats: { "pairs.a": { decimals: 0 } },
+      labels: { "pairs.b": "Color" },
+    });
+    expect(bound.fields).toEqual(["pairs.a", "pairs.b", "pairs.c", "pairs.d", "pairs.n"]);
+    expect(bound.shown([])).toEqual(bound.fields);
+    expect(bound.answer).toEqual(answer);
+    expect(bound.fieldProblems).toEqual([
+      "flow sets a format for pairs.a, which it doesn't show. It shows: pairs.n.",
+      "flow sets a label for pairs.b, which it doesn't show. It shows: pairs.n.",
+    ]);
+  });
   it("a table that names no columns shows them all", () => {
     const bound = boundOf({ id: "t", type: "table", dataset: "d" });
     expect(bound.shown(columns)).toEqual(["sales.channel", "sales.net_revenue"]);

@@ -12,6 +12,8 @@ import {
   numberFormatOf,
   boundOf,
   datasetGrouping,
+  sankey,
+  prepareSankey,
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
@@ -155,6 +157,37 @@ function stackNote(
 }
 
 function drawnFrom(
+  component: DataComponent,
+  result: DatasetResult,
+  dataset: Dataset | undefined,
+): Omit<Drawn, "id" | "type"> {
+  if (sankey.is(component)) {
+    const flow = prepareSankey(component, result);
+    if ("problem" in flow) {
+      return { state: "failed", problem: flow.problem };
+    }
+    if (!flow.links.length) {
+      return { state: "empty", rows: 0 };
+    }
+    const column = result.columns.find((col) => col.name === component.value);
+    const sample = flow.links
+      .slice(0, SAMPLE_ROWS)
+      .map(({ stage, source, target, value }) => [
+        `${component.stages[stage] ?? ""}: ${source}`,
+        `${component.stages[stage + 1] ?? ""}: ${target}`,
+        column
+          ? formatCell(value, column, numberFormatOf(component, component.value))
+          : String(value),
+      ]);
+    return {
+      state: "drawn",
+      rows: flow.links.length,
+      shows: [["From", "To", component.labels?.[component.value] ?? component.unit], ...sample],
+    };
+  }
+  return sampleDrawn(component, result, dataset);
+}
+function sampleDrawn(
   component: DataComponent,
   result: DatasetResult,
   dataset: Dataset | undefined,

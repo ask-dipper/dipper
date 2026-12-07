@@ -122,6 +122,32 @@ describe("a message with a CSV file", () => {
       calls("run_command", { command: "command.describe", input: { name: "dbt.seed.draft" } }),
       draft,
       answerAfter(seen),
+      calls("run_command", { command: "command.describe", input: { name: "dbt.seed.edit" } }),
+      runs(
+        "dbt.seed.edit",
+        {
+          seed: "store_regions",
+          op: { kind: "update", match: { store: "s39" }, values: { region: "south" } },
+        },
+        "correct",
+      ),
+      runs(
+        "dbt.seed.edit",
+        {
+          seed: "store_regions",
+          op: { kind: "add", identity: ["store"], values: { store: "s40", region: "east" } },
+        },
+        "append",
+      ),
+      runs(
+        "dbt.seed.edit",
+        {
+          seed: "store_regions",
+          op: { kind: "update", match: { region: "north" }, values: { region: "east" } },
+        },
+        "ambiguous",
+      ),
+      answerAfter(seen),
     ]);
     const { id } = await agent.create(DEV);
     await agent.send(DEV, id, { text: "Keep this as a seed", files: [csvFile()] });
@@ -130,6 +156,15 @@ describe("a message with a CSV file", () => {
     expect(result).toContain('"rows":40');
     expect(result).toContain('"version":1');
     expect(result).not.toContain("s39");
+    await agent.send(DEV, id, {
+      text: "Change store s39 to south, add s40 in east, and change the north store to east.",
+    });
+    await agent.idle(DEV, id);
+    const edited = toolTexts(seen.at(-1) ?? []).join("\n");
+    expect(edited).toContain('"before":{"region":"north"}');
+    expect(edited).toContain('"version":3');
+    expect(edited).toContain("39 rows match");
+    expect(edited).not.toContain("s38");
     await agent.close();
   });
 });

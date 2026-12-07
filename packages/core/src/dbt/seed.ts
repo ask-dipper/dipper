@@ -36,7 +36,7 @@ const SeedColumn = Type.Object(
 );
 export type SeedColumn = Static<typeof SeedColumn>;
 
-export const SeedDraft = Type.Object(
+const SeedDefinition = Type.Object(
   {
     seed: SeedName,
     description: Type.String({
@@ -72,6 +72,13 @@ export const SeedDraft = Type.Object(
   },
   { additionalProperties: false },
 );
+export const SeedDraft = Type.Object(
+  {
+    ...SeedDefinition.properties,
+    rowEdit: Type.Optional(Type.Object({ base: Type.String(), keepYaml: Type.Boolean() })),
+  },
+  { additionalProperties: false },
+);
 export type SeedDraft = Static<typeof SeedDraft>;
 
 /**
@@ -79,7 +86,7 @@ export type SeedDraft = Static<typeof SeedDraft>;
  * file's ID. A draft keeps the table's text either way, with the file's ID when it came from one.
  */
 export const SeedDrafted = Type.Object(
-  { ...SeedDraft.properties, csv: Type.Optional(SeedDraft.properties.csv) },
+  { ...SeedDefinition.properties, csv: Type.Optional(SeedDefinition.properties.csv) },
   { additionalProperties: false },
 );
 
