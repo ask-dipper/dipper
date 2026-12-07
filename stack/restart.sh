@@ -64,15 +64,6 @@ if [[ $(git -C "$root" show "$tag:VERSION" 2>/dev/null) != "$dipper_version" ]];
 fi
 dipper_commit=$(git -C "$root" rev-parse "$tag^{commit}")
 dipper_release=$HOME/.dipper/releases/$dipper_version
-check_release() {
-  [[ -d $dipper_release ]] || return 0
-  if [[ $(git -C "$dipper_release" rev-parse HEAD 2>/dev/null) != "$dipper_commit" ]] ||
-    [[ -n $(git -C "$dipper_release" status --porcelain) ]]; then
-    echo "$dipper_release is not a clean checkout of $tag. Remove it with git worktree remove, then restart." >&2
-    exit 2
-  fi
-}
-check_release
 # The release runs this checkout's .env, or the one DIPPER_ENV_FILE names from where this started.
 if [[ -n ${DIPPER_ENV_FILE:-} && $DIPPER_ENV_FILE != /* ]]; then
   DIPPER_ENV_FILE=$PWD/$DIPPER_ENV_FILE
@@ -176,13 +167,16 @@ export TRANSFORMATIONS_IMAGE
 
 # Check out the pinned Dipper release once, and install what it locks, which is quick once done.
 # It builds a sandbox image of its own.
-if [[ ! -d $dipper_release ]]; then
-  mkdir -p "$(dirname "$dipper_release")"
-  git -C "$root" worktree add --quiet --detach "$dipper_release" "$dipper_commit"
-fi
-check_release
 export DIPPER_SANDBOX_IMAGE=${DIPPER_SANDBOX_IMAGE:-dipper-sandbox:$dipper_version}
-(cd "$dipper_release" && pnpm install --frozen-lockfile)
+mkdir -p "$(dirname "$dipper_release")"
+# Clients sharing a release can restart concurrently. Both macOS lockf and Linux flock
+# release the lock on exit, including when the build is interrupted.
+lock=$dipper_release.lock
+if command -v lockf >/dev/null; then
+  lockf -k "$lock" "$root/stack/prepare-web-release.sh" "$dipper_release" "$dipper_commit" "$tag"
+else
+  flock "$lock" "$root/stack/prepare-web-release.sh" "$dipper_release" "$dipper_commit" "$tag"
+fi
 
 "${client_compose[@]}" build transformations-check
 
@@ -241,7 +235,7 @@ mkdir -p "$data_dir"
 echo "Starting the web app with chat."
 # It holds none of this script's output open, so a caller reading that output stops waiting.
 set -m
-(cd "$dipper_release" && exec nohup pnpm web:chat --fixed-port) </dev/null >"$log" 2>&1 &
+(cd "$dipper_release" && exec nohup pnpm web:chat --built --fixed-port) </dev/null >"$log" 2>&1 &
 web=$!
 set +m
 trap 'kill -TERM -- "-$web" 2>/dev/null || true' EXIT

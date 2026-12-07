@@ -40,9 +40,18 @@ function gitIn(dir: string, args: readonly string[]): string {
 /** A copy of the scripts `pnpm client:restart` runs, as a repo with release v1.2.0 and a later commit. */
 async function dipperRepo(): Promise<void> {
   await mkdir(join(dipper, "stack"), { recursive: true });
-  for (const file of ["restart.sh", "client.sh", "env.sh", "host.sh", "web-service.sh"]) {
+  for (const file of [
+    "restart.sh",
+    "client.sh",
+    "env.sh",
+    "host.sh",
+    "web-service.sh",
+    "prepare-web-release.sh",
+    "check-web-build.sh",
+  ]) {
     await copyFile(join(ROOT, "stack", file), join(dipper, "stack", file));
   }
+  await writeFile(join(dipper, ".gitignore"), "dist/\n");
   await writeFile(join(dipper, "VERSION"), "1.2.0\n");
   execFileSync("git", ["init", "--quiet", dipper]);
   gitIn(dipper, ["add", "."]);
@@ -121,7 +130,16 @@ beforeEach(async () => {
   );
   await stub(
     join(bin, "pnpm"),
-    'echo "pnpm $* in $PWD DIPPER_CLIENT_DIR=$DIPPER_CLIENT_DIR $(cat "$DIPPER_PIPELINES_CONTRACT") $DIPPER_ENV_FILE $DIPPER_SANDBOX_IMAGE" >>"$HOME/ran.log"; if [[ $1 == web:chat ]]; then echo $$ >"$HOME/listener"; sleep 4; fi',
+    `echo "pnpm $* in $PWD DIPPER_CLIENT_DIR=$DIPPER_CLIENT_DIR $(cat "$DIPPER_PIPELINES_CONTRACT") $DIPPER_ENV_FILE $DIPPER_SANDBOX_IMAGE" >>"$HOME/ran.log"
+if [[ "$*" == "--filter @dipper/ui build" ]]; then
+  mkdir -p packages/ui/dist/assets packages/ui/dist/.vite
+  echo '{"index.html":{"file":"assets/index.js","isEntry":true},"data.ts":{"file":"assets/data.js"}}' > packages/ui/dist/.vite/manifest.json
+  echo route > packages/ui/dist/assets/data.js
+  echo app > packages/ui/dist/assets/index.js
+  echo '<script src="/assets/index.js"></script>' > packages/ui/dist/index.html
+  echo mcp > packages/ui/dist/view.html
+fi
+if [[ $1 == web:chat ]]; then echo $$ >"$HOME/listener"; sleep 4; fi`,
   );
   await stub(join(bin, "lsof"), '[[ -s $HOME/listener ]] && cat "$HOME/listener"');
   // Dagster's answer is the file runs.json; any other address answers as if the web app is up.
@@ -169,7 +187,7 @@ describe("pnpm client:restart", () => {
   it("restarts the client's Pipelines, then its pinned Dipper release, then the web app", async () => {
     const out = restart([client]);
     await vi.waitFor(async () => {
-      expect(await ranLog()).toHaveLength(5);
+      expect(await ranLog()).toHaveLength(6);
     });
     const env = join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env");
     const release = join(home, ".dipper/releases/1.2.0");
@@ -178,14 +196,15 @@ describe("pnpm client:restart", () => {
     const ran = await ranLog();
     expect(ran).toEqual([
       `pnpm install --frozen-lockfile in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
+      expect.stringContaining("pnpm --filter @dipper/ui build"),
       expect.stringContaining("build transformations-check"),
       expect.stringMatching(
         new RegExp(`--env-file ${env} .*release.yaml .*up --no-build .*analytics-ingestion:1.0.0 `),
       ),
       `pnpm stack in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
-      `pnpm web:chat --fixed-port in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
+      `pnpm web:chat --built --fixed-port in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
     ]);
-    expect(ran[2]).toContain(`CLIENT_DIR=${client} CLIENT_REPO_HOST_DIR=${client}`);
+    expect(ran[3]).toContain(`CLIENT_DIR=${client} CLIENT_REPO_HOST_DIR=${client}`);
     // The release is the tagged commit, not what the checkout has now.
     expect(gitIn(release, ["rev-parse", "HEAD"])).toBe(tagged);
     expect(existsSync(join(release, "unreleased.txt"))).toBe(false);
@@ -197,7 +216,7 @@ describe("pnpm client:restart", () => {
   it("reads a relative DIPPER_ENV_FILE from where it was run, not from the release", async () => {
     restart([client], { DIPPER_ENV_FILE: "repo.env" });
     await vi.waitFor(async () => {
-      expect(await ranLog()).toHaveLength(5);
+      expect(await ranLog()).toHaveLength(6);
     });
     expect(await ranLog()).toContainEqual(
       expect.stringMatching(new RegExp(`^pnpm stack .* ${join(home, "repo.env")} `)),
@@ -234,7 +253,7 @@ describe("pnpm client:restart", () => {
     });
     expect(stderr.match(/names no DIPPER_HOST/gu)).toHaveLength(1);
     await vi.waitFor(async () => {
-      expect(await ranLog()).toHaveLength(5);
+      expect(await ranLog()).toHaveLength(6);
     });
   });
 
@@ -287,6 +306,7 @@ describe("pnpm client:restart", () => {
       const contract = join(home, ".dipper/clients/Beta Dipper/toolkit", revision, "contract.json");
       expect(await ranLog()).toEqual([
         expect.stringContaining("pnpm install --frozen-lockfile"),
+        expect.stringContaining("pnpm --filter @dipper/ui build"),
         expect.stringContaining("build transformations-check"),
         // Stopped before the last look at Dagster, so no load starts that the restart would stop.
         `systemctl --user stop ${service}`,
@@ -316,7 +336,7 @@ describe("pnpm client:restart", () => {
             // and the toolkit release's contract and notes, as the stack has them.
             `"DIPPER_PIPELINES_CONTRACT=${contract}"`,
             `"DIPPER_PIPELINES_CHANGELOG=${join(pipelines, "CHANGELOG.md")}"`,
-            `"${release}/stack/web.sh" --chat "${client}" --fixed-port`,
+            `"${release}/stack/web.sh" --built --chat "${client}" --fixed-port`,
           ].join(" "),
           "",
         ].join("\n"),
@@ -326,12 +346,26 @@ describe("pnpm client:restart", () => {
       );
     });
 
+    it.each(["index.js", "data.js"])(
+      "keeps the service running when a prepared release has lost %s",
+      async (asset) => {
+        restart([client]);
+        await rm(join(home, ".dipper/releases/1.2.0/packages/ui/dist/assets", asset));
+        await rm(join(home, "ran.log"));
+        expect(failure([client])).toContain("incomplete web build");
+        expect(await ranLog()).not.toContainEqual(`systemctl --user stop ${service}`);
+      },
+    );
+
     it("reloads systemd only when the release changes", async () => {
       restart([client]);
       await rm(join(home, "ran.log"));
       restart([client]);
       expect(await ranLog()).toContainEqual(`systemctl --user restart ${service}`);
       expect(await ranLog()).not.toContainEqual("systemctl --user daemon-reload");
+      expect(await ranLog()).not.toContainEqual(
+        expect.stringContaining("pnpm --filter @dipper/ui build"),
+      );
     });
 
     it("refuses, before anything stops, to replace an override.conf Dipper didn't write", async () => {
@@ -374,6 +408,7 @@ describe("pnpm client:restart", () => {
       expect(failure([client])).toMatch(/shopify_orders/);
       expect(await ranLog()).toEqual([
         expect.stringContaining("pnpm install"),
+        expect.stringContaining("pnpm --filter @dipper/ui build"),
         expect.stringContaining("build transformations-check"),
         `systemctl --user stop ${service}`,
         `systemctl --user start ${service}`,
@@ -437,9 +472,9 @@ describe("pnpm client:restart", () => {
     await writeFile(join(client, "toolkit.env"), "TOOLKIT_VERSION=nightly\n");
     const out = restart([client]);
     await vi.waitFor(async () => {
-      expect(await ranLog()).toHaveLength(5);
+      expect(await ranLog()).toHaveLength(6);
     });
-    expect((await ranLog())[2]).toMatch(/up --no-build .*analytics-ingestion:nightly /);
+    expect((await ranLog())[3]).toMatch(/up --no-build .*analytics-ingestion:nightly /);
     expect(out).toContain("toolkit nightly");
     // toolkit.get reads the nightly commit's notes, not the checkout's.
     const nightly = gitIn(pipelines, ["rev-parse", "nightly"]);
@@ -494,6 +529,7 @@ describe("pnpm client:restart", () => {
     expect(failure([client])).toMatch(/shopify_orders/);
     expect(await ranLog()).toEqual([
       expect.stringContaining("pnpm install"),
+      expect.stringContaining("pnpm --filter @dipper/ui build"),
       expect.stringContaining("build transformations-check"),
     ]);
   });

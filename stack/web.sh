@@ -8,17 +8,22 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 chat_model=openai-codex/gpt-6.2-sol
-usage="Usage: pnpm web [--chat] [client folder, or its name in ../clients] [--model <provider/model>] [--thinking <level>] [--fixed-port]"
+usage="Usage: pnpm web [--built] [--chat] [client folder, or its name in ../clients] [--model <provider/model>] [--thinking <level>] [--fixed-port]"
 
 chat=0
 has_model=0
 client=
-# Initialized with --dev so "${server_args[@]}" is never empty under macOS Bash 3.2 + set -u.
-server_args=(--dev)
+built=0
+# Keep the Node entry point in the array so it always has an element on macOS Bash 3.2.
+server_args=(packages/ui/src/server/main.ts)
 
 while (($#)); do
   case $1 in
     --)
+      shift
+      ;;
+    --built)
+      built=1
       shift
       ;;
     --chat)
@@ -111,6 +116,11 @@ if [[ $chat -eq 1 ]]; then
 fi
 
 cd "$root"
-pnpm --filter @dipper/ui build:mcp
+if [[ $built == 1 ]]; then
+  "$root/stack/check-web-build.sh"
+else
+  pnpm --filter @dipper/ui build:mcp
+  server_args=(packages/ui/src/server/main.ts --dev "${server_args[@]:1}")
+fi
 export DIPPER_WEB_URL=${DIPPER_WEB_URL:-http://127.0.0.1:5173}
-exec "$root/stack/client.sh" "$root/stack/web-server.sh" node packages/ui/src/server/main.ts "${server_args[@]}"
+exec "$root/stack/client.sh" "$root/stack/web-server.sh" node "${server_args[@]}"

@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
     return {
       plugins,
       build: {
+        // Release startup checks every emitted chunk, including routes loaded on demand.
+        manifest: true,
         rolldownOptions: {
           output: {
             codeSplitting: {
