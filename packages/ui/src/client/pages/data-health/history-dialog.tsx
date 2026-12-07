@@ -82,18 +82,20 @@ interface TrimControlProps extends Pick<DialogProps, "reading" | "changes" | "cl
 
 function TrimControl({ reading, load, changes, clock }: TrimControlProps): ReactNode {
   const { history, refresh } = reading;
-  const shown = history.state === "loaded" ? history.value : undefined;
-  if (changes?.trim === undefined || shown === undefined) {
+  if (changes?.trim === undefined || history.state !== "loaded") {
     return null;
   }
-  if (shown.trimBlocked !== undefined) {
+  const shown = history.value;
+  if (shown.trimBlocked !== undefined && shown.trimRun === undefined) {
     return <p className="text-[12.5px] text-fg-2">{shown.trimBlocked}</p>;
   }
-  if (shown.canTrim !== true || shown.days === undefined) {
+  if ((shown.canTrim !== true && shown.trimBlocked === undefined) || shown.days === undefined) {
     return null;
   }
   return (
     <HistoryTrim
+      key={shown.trimBlocked}
+      blockedReason={shown.trimBlocked}
       api={changes.trim}
       load={load}
       latest={shown.days.last}

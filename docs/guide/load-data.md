@@ -56,10 +56,11 @@ runs, the dialog shows how far it got, with Cancel, and the button shows the sha
 
 A load that reads its tool whole each run has no past days: `load.start` brings it up to date.
 
-### Trim older Shopify history
+### Trim older source history
 
 In **Data health → History → Trim older data**, a Developer picks the first date to keep and
-previews a supported Shopify source. The preview counts rows and checks that rebuilding the
+previews a supported source. If History says the source lacks trim warnings, upgrade Pipelines first.
+The preview shows the source’s warnings, counts rows and checks that rebuilding the
 reporting models will remove their copies. Review both results before selecting **Delete before**
 the named date. You can do the same in chat. They are separate steps. Dipper keeps your model
 definitions, credentials, schedules, and loaded rows on or after the cutoff. It cannot restore

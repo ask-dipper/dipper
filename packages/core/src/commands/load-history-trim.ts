@@ -67,11 +67,6 @@ async function revisionOf(context: Context) {
   return revision;
 }
 
-const ORDERS = [
-  "An earlier order and its details go even if the order was refunded in the retained period.",
-  "Some returning customers will count as new. Order counts restart with retained history, and comparisons against removed years are no longer supported.",
-];
-
 export const loadHistoryTrimPreview = defineCommand({
   name: "load.history.trim.preview",
   description:
@@ -86,7 +81,7 @@ export const loadHistoryTrimPreview = defineCommand({
   role: "developer",
   mcp: false,
   run: async ({ load, cutoff }, context) => {
-    const { source, resource } = await trimOf(context, load);
+    const { source, resource, warnings } = await trimOf(context, load);
     const revision = await revisionOf(context);
     const tags = actor(context);
     const start = jobs(context).startTrim;
@@ -108,7 +103,7 @@ export const loadHistoryTrimPreview = defineCommand({
         projectCheck,
         warnings: [
           "Dipper removes the older rows from current tables and reports. Dipper cannot restore them.",
-          ...(source.label === "shopify_orders" ? ORDERS : []),
+          ...warnings,
         ],
       },
     };

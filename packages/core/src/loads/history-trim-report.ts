@@ -37,9 +37,10 @@ export function ready(run: OneRun): Static<typeof TrimReady> {
   const fields = report(run, TRIM_REPORT_STEP);
   if (run.status !== "succeeded" || !Value.Check(TrimReady, fields)) {
     const reason = run.reason ?? "Wait for the trim to finish and report its result.";
-    const code = reason.includes("The report's shop time zone does not match")
-      ? "invalid_input"
-      : "conflict";
+    const code =
+      run.failure?.details?.["refusal_kind"] === "time_zone_mismatch"
+        ? "invalid_input"
+        : "conflict";
     throw new CommandError(code, reason);
   }
   return fields;

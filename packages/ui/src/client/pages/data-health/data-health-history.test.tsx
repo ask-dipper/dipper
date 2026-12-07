@@ -104,6 +104,37 @@ test("explains why a dated source cannot be trimmed in its History dialog", asyn
   expect(dialog.queryByRole("button", { name: "Preview trim" })).toBeNull();
 });
 
+test("keeps the prior trim receipt visible when new trims require an upgrade", async () => {
+  const sample = sampleHistory("never");
+  const run = {
+    id: "prior-trim",
+    status: "succeeded",
+    job: "source_history_trim",
+    queuedAt: "",
+  } as const;
+  draw({
+    commands: {
+      loadHistory: async (load) => ({
+        ...(await sample.loadHistory(load)),
+        trimRun: run,
+        trimBlocked: "Upgrade Pipelines before trimming.",
+      }),
+      trimHistory: {
+        preview: vi.fn(),
+        apply: vi.fn(),
+        check: vi.fn(),
+        rebuild: vi.fn(),
+        status: async () =>
+          Promise.resolve({ run, receipt: run.id, appliedBy: "dev@example.com", rows: {} }),
+      },
+    },
+  });
+  const dialog = await open();
+  expect(await dialog.findByText("Requested by dev@example.com")).toBeTruthy();
+  expect(dialog.getByText("Upgrade Pipelines before trimming.")).toBeTruthy();
+  expect(dialog.queryByRole("button", { name: "Preview trim" })).toBeNull();
+});
+
 test("distinguishes a pending cutoff from removed history and offers a fresh preview", async () => {
   const sample = sampleHistory("never");
   draw({

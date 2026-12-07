@@ -70,6 +70,11 @@ const BLOCKS = {
 };
 
 // A made-up slice of Pipelines' contract.json, in its shape.
+export const TEST_ORDER_WARNINGS = [
+  "An earlier order and its details go even if the order was refunded in the retained period.",
+  "Some returning customers will count as new. Order counts restart with retained history, and comparisons against removed years are no longer supported.",
+];
+
 const CONTRACT = {
   format: 1,
   staging: {
@@ -131,7 +136,12 @@ const CONTRACT = {
     blocks: BLOCKS,
   },
   drop_jobs: {
-    jobs: { source_history_trim: { sources: { shopify_orders: "shopify-orders" } } },
+    jobs: {
+      source_history_trim: {
+        sources: { shopify_orders: "shopify-orders" },
+        warnings: { shopify_orders: TEST_ORDER_WARNINGS },
+      },
+    },
   },
   startable_jobs: {
     by_source: {
@@ -276,12 +286,16 @@ async function contractFile(contract: object): Promise<{ folder: string; file: s
   return { folder, file };
 }
 
-export async function setTrimSources(file: string, sources: readonly string[]): Promise<void> {
+export async function setTrimSources(
+  file: string,
+  sources: readonly string[] | Record<string, string>,
+  warnings: Record<string, readonly string[]> | undefined,
+): Promise<void> {
   await writeFile(
     file,
     JSON.stringify({
       ...CONTRACT,
-      drop_jobs: { jobs: { source_history_trim: { sources } } },
+      drop_jobs: { jobs: { source_history_trim: { sources, warnings } } },
     }),
   );
 }
