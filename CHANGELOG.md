@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.0.7
+
 - `app.edit` now supports node-level driver tree operations (`driver_tree.node.add`,
   `driver_tree.node.update`, `driver_tree.node.remove`, and `driver_tree.node.move`) keyed by node
   id, without resending the full tree (#169). Upgrade step: none.
