@@ -12,7 +12,7 @@ export DIPPER_LAKE_NETWORK=${project}_default
 export DUCKLAKE_DATA_PATH=s3://fixture/data/ DIPPER_LAKE_READER_SETTINGS_HOST_PATH=$work/reader.json
 export DIPPER_READY_QUERY='{"measures":["orders.count"],"dimensions":["orders.order_id"],"filters":[{"member":"orders.order_id","operator":"equals","values":["bucket-2999"]}],"limit":1}'
 platform() { docker compose --env-file /dev/null -p "$project" -f "$root/stack/e2e/bucket.compose.yaml" "$@"; }
-cube() { docker compose --env-file /dev/null -p "$project-cube" -f "$root/compose.yaml" -f "$root/stack/lake-bucket.compose.yaml" "$@"; }
+cube() { docker compose --env-file /dev/null -p "$project-cube" -f "$root/compose.yaml" -f "$root/stack/lake-bucket.compose.yaml" -f "$root/stack/e2e/bucket-health.compose.yaml" "$@"; }
 cleanup() {
   local status=$?
   trap - EXIT
@@ -73,8 +73,16 @@ sed 's/fixturereaderpassword/invalidfixturepassword/' "$work/reader.json" > "$wo
 export DIPPER_LAKE_READER_SETTINGS_HOST_PATH=$work/bad.json
 cube rm -s -f cube
 cube up -d cube
-if cube up -d --wait --wait-timeout 60 cube >/dev/null 2>&1; then
-  echo 'The readiness query succeeded with invalid reader credentials.' >&2
+# Inspect Docker's actual probe result. Compose's --wait deadline can expire
+# while the container is still starting, before any final health transition.
+id=$(cube ps -q cube)
+deadline=$((SECONDS + 90))
+while [[ $(docker inspect -f '{{.State.Health.Status}}' "$id") == starting && $SECONDS -lt $deadline ]]; do
+  sleep 1
+done
+health=$(docker inspect -f '{{.State.Health.Status}}' "$id")
+if [[ $health != unhealthy ]]; then
+  echo "Expected unhealthy with invalid reader credentials, got $health." >&2
   exit 1
 fi
 cube logs --no-color cube > "$work/cube.log"

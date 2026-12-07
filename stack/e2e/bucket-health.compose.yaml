@@ -1,0 +1,7 @@
+# Run the production query and wait for Docker to classify the bad-key instance.
+services:
+  cube:
+    healthcheck:
+      interval: 2s
+      start_period: 20s
+      retries: 4
