@@ -9,6 +9,7 @@ import {
   placeholder,
   STANDS_IN_FOR,
   scatter,
+  sankey,
   series,
   table,
 } from "@dipper/contracts";
@@ -35,7 +36,9 @@ describe("a sketch's placeholders", () => {
   });
 
   it("stand in for every kind that reads a dataset, and no other", () => {
-    const kinds = [kpi, series, combo, scatter, table].flatMap(({ types }) => Object.keys(types));
+    const kinds = [kpi, series, combo, scatter, sankey, table].flatMap(({ types }) =>
+      Object.keys(types),
+    );
     expect([...STANDS_IN_FOR].sort()).toEqual(kinds.sort());
     const note = { id: "n", type: "markdown", placeholder: {} };
     expect(Value.Check(Component, note)).toBe(false);
@@ -53,6 +56,7 @@ describe("a sketch's placeholders", () => {
     expect(kpi.is(stand)).toBe(false);
     expect(series.is({ ...stand, type: "line" })).toBe(false);
     expect(combo.is({ ...stand, type: "combo" })).toBe(false);
+    expect(sankey.is({ ...stand, type: "sankey" })).toBe(false);
     expect(scatter.is({ ...stand, type: "scatter" })).toBe(false);
     expect(table.is({ ...stand, type: "table" })).toBe(false);
   });

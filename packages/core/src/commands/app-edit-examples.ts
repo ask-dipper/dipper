@@ -2,6 +2,8 @@
 // Tested against both the app.edit input schema and applyOp so help never drifts from reality.
 import type { AppOp } from "@dipper/contracts";
 
+import { basketPairsSql } from "./basket-pairs-example.ts";
+
 export interface AppEditExample {
   readonly app: string;
   readonly ops: readonly AppOp[];
@@ -118,6 +120,31 @@ export const COMPONENT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
           x: "orders.created_at",
           bars: ["orders.revenue"],
           lines: ["orders.count"],
+        },
+      },
+    ],
+  },
+  sankey: {
+    app: "basket-paths",
+    ops: [
+      {
+        op: "dataset.add",
+        name: "basket_pairs",
+        dataset: { source: "derived", sql: basketPairsSql },
+      },
+      {
+        op: "component.add",
+        component: {
+          id: "colors",
+          type: "sankey",
+          dataset: "basket_pairs",
+          stages: ["First basket", "Second basket"],
+          source_stage: "from_stage",
+          source: "first_color",
+          target_stage: "to_stage",
+          target: "next_color",
+          value: "pair_count",
+          unit: "color pairs",
         },
       },
     ],

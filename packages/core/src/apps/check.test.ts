@@ -314,7 +314,7 @@ describe("checkApp", () => {
         "id: book\ntitle: Book\nlayout: { fill: { id: book, type: custom, component: workbook } }\n",
       ),
     ).toEqual([
-      "Custom components aren't supported yet. Use kpi, line, bar, stacked_bar, area, stacked_area, combo, scatter, driver_tree, table, markdown, or section.",
+      "Custom components aren't supported yet. Use kpi, line, bar, stacked_bar, area, stacked_area, combo, scatter, sankey, driver_tree, table, markdown, or section.",
     ]);
   });
 

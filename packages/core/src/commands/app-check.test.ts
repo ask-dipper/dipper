@@ -41,6 +41,63 @@ const pointAt = (field: string) => ({
 });
 
 describe("app.check", () => {
+  it.each([
+    ["orders_count", "drawn"],
+    ["-orders_count", "failed"],
+    ["0", "empty"],
+  ])("checks observed Sankey counts for %s", async (expression, state) => {
+    const component = {
+      id: "flow",
+      type: "sankey",
+      dataset: "edges",
+      stages: ["First", "Second"],
+      source_stage: "a",
+      source: "b",
+      target_stage: "c",
+      target: "d",
+      value: "n",
+      unit: "pairs",
+    };
+    fake.replies.push(totals, totals);
+    await repo.run("li@acme.com", "app.edit", {
+      app: "sales",
+      ops: [
+        {
+          op: "dataset.add",
+          name: "edges",
+          dataset: {
+            source: "derived",
+            sql: `SELECT 'First' AS a, 'Blue' AS b, 'Second' AS c, 'Gold' AS d, ${expression} AS n FROM totals`,
+          },
+        },
+        { op: "component.add", component },
+      ],
+    });
+    const checked = await repo.run("li@acme.com", "app.check", {
+      app: "sales",
+      draft: true,
+      components: ["flow"],
+    });
+    expect(checked).toMatchObject({
+      ok: true,
+      result: {
+        components: [
+          {
+            id: "flow",
+            state,
+            ...(state === "drawn"
+              ? {
+                  shows: [
+                    ["From", "To", "pairs"],
+                    ["First: Blue", "Second: Gold", "6"],
+                  ],
+                }
+              : {}),
+          },
+        ],
+      },
+    });
+  });
   it("writes what each component shows as the page formats it", async () => {
     fake.replies.push(totals);
     await expect(repo.run("li@acme.com", "app.check", { app: "sales" })).resolves.toEqual({

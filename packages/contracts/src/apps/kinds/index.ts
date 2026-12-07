@@ -9,6 +9,7 @@ import { listed } from "../../listed.ts";
 import { markdown } from "./markdown.ts";
 import { placeholder } from "./placeholder.ts";
 import type { Bound, KindFacts } from "./parts.ts";
+import { sankey } from "./sankey.ts";
 import { scatter } from "./scatter.ts";
 import { section } from "./section.ts";
 import { series } from "./series.ts";
@@ -19,6 +20,7 @@ export const Component = Type.Union([
   series.schema,
   combo.schema,
   scatter.schema,
+  sankey.schema,
   driverTree.schema,
   table.schema,
   markdown.schema,
@@ -36,6 +38,7 @@ export const AnswerComponent = Type.Union([
   series.answer,
   combo.answer,
   scatter.answer,
+  sankey.answer,
   table.answer,
 ]);
 export type AnswerComponent = Static<typeof AnswerComponent>;
@@ -46,6 +49,7 @@ export const KINDS: Readonly<Record<Component["type"], KindFacts>> = {
   ...series.types,
   ...combo.types,
   ...scatter.types,
+  ...sankey.types,
   ...driverTree.types,
   ...table.types,
   ...markdown.types,
@@ -66,16 +70,19 @@ export function boundOf(component: DataComponent): Bound<AnswerComponent> {
   if (scatter.is(component)) {
     return scatter.bind(component);
   }
+  if (sankey.is(component)) {
+    return sankey.bind(component);
+  }
   return table.bind(component);
 }
 
 /** The types that draw a dataset's rows, as a sentence names them: "kpi, line, bar, scatter, or table". */
 export const DATA_KINDS = listed(
-  [kpi, series, combo, scatter, table].flatMap((kind) => Object.keys(kind.types)),
+  [kpi, series, combo, scatter, sankey, table].flatMap((kind) => Object.keys(kind.types)),
   "or",
 );
 
 /** When to pick each of them, as the agent's rules say it, with the ones most often right first. */
-export const KIND_HINTS = [series, combo, scatter, table, kpi]
+export const KIND_HINTS = [series, combo, scatter, sankey, table, kpi]
   .flatMap((kind) => Object.values(kind.types).map(({ hint }) => hint))
   .join(", ");
