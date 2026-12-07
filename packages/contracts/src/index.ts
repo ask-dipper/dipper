@@ -129,7 +129,7 @@ export {
 } from "./apps/kinds/totals.ts";
 export { DEFAULT_WINDOW, Trendline, trendlineProblems } from "./apps/kinds/trendline.ts";
 export type { TrendlineKind } from "./apps/kinds/trendline.ts";
-export { YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
+export { AxisEnds, YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
 export { COLORS, Color, ICONS, Icon, lookOf } from "./apps/look.ts";
 export type { Look } from "./apps/look.ts";
 export { AppOp } from "./apps/ops/schema.ts";

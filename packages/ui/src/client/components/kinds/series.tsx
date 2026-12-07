@@ -56,6 +56,7 @@ function SeriesView({ component }: { component: SeriesComponent }): ReactNode {
                   referenceLines={component.reference_lines}
                   truncated={loaded.current.truncated}
                   yAxis={component.y_axis}
+                  rightAxis={component.right_axis}
                 />
               </SeriesActions>
             )

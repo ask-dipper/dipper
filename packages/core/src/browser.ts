@@ -50,7 +50,7 @@ export { combo, type ComboComponent } from "@dipper/contracts";
 export { scatter, type ScatterComponent, type AxisScale } from "@dipper/contracts";
 export { series, type SeriesComponent, type SeriesType } from "@dipper/contracts";
 export { percentStackProblem, stackProblem } from "@dipper/contracts";
-export type { YAxis } from "@dipper/contracts";
+export type { AxisEnds, YAxis } from "@dipper/contracts";
 export { highlightOf, type Highlight, type HighlightColor } from "@dipper/contracts";
 export { COLUMN_WIDTH } from "@dipper/contracts";
 export {

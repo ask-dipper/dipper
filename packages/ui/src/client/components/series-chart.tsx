@@ -9,6 +9,7 @@
 import {
   minutesOf,
   percentStackProblem,
+  type AxisEnds,
   type DatasetResult,
   type Event,
   type ReferenceLines,
@@ -62,6 +63,8 @@ export interface SeriesChartProps {
   readonly truncated?: boolean | undefined;
   /** The value axis' ends, or the scale it shares with the page's other charts (shared-scales.tsx). */
   readonly yAxis?: YAxis | undefined;
+  /** Fixed ends for the right axis on a dual-axis line chart. */
+  readonly rightAxis?: AxisEnds | undefined;
 }
 
 /**
@@ -142,7 +145,7 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
   const marked = useEventMarks(events, data, dates, horizontal);
   const { drawing, baseRows, rows: drawn, percent, note } = useSeriesDrawing(props);
   const reveal = useDrawIn(props.id);
-  const twoAxes = useTwoAxes(kind === "line", data);
+  const twoAxes = useTwoAxes(kind === "line", data, props.yAxis, props.rightAxis);
   const stacked = drawing.stacks === true;
   const reference = useReference(props, { horizontal, stacked, percent, axes: twoAxes ? 2 : 1 });
   const domains = useFixedDomains(props, { drawn, stacked, percent, reference, twoAxes });

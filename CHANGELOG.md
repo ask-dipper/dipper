@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- `combo` and dual-axis `line` charts now support `y_axis` (left) and `right_axis` (right) `min`/`max` bounds, dual-axis auto-scaling refines tick steps (including `2.5` steps for rates/shares and large values so `0–100%` lines no longer jump to `200%`), and the Edit menu now lets editors adjust `Min`/`Max` axis bounds on single- and dual-axis charts. Upgrade step: none.
 - `stacked_bar` and `stacked_area` charts now support `percent: true` for 100% stacked charts (in apps and chat answers, including `horizontal: true` on `stacked_bar`), derived SQL columns can now stack, and `app.check` reports a `note` whenever a stacked chart falls back to unstacked or drops 100% stacking. Upgrade step: none.
 
 ## 0.1.2

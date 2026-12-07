@@ -1,0 +1,35 @@
+// Number parsing and display shared by Edit menu boxes (reference lines and axis bounds).
+
+/** A number as a person types it, such as $50,000 or 12.5%, or undefined for anything else. */
+export function parsed(typed: string): number | undefined {
+  const percent = typed.trim().endsWith("%");
+  const value = Number(typed.replace(/[$,%\s]/g, ""));
+  if (typed.trim() === "" || !Number.isFinite(value)) {
+    return undefined;
+  }
+  return percent ? value / 100 : value;
+}
+
+/**
+ * Parses a typed axis bound. On a percent axis, both `25` and `25%` mean `0.25`, since the box
+ * already shows a `%` suffix. On any other axis, uses `parsed` directly.
+ */
+export function parseAxisBound(typed: string, percent: boolean): number | undefined {
+  const trimmed = typed.trim();
+  if (trimmed === "") {
+    return undefined;
+  }
+  if (!percent) {
+    return parsed(trimmed);
+  }
+  const value = Number(trimmed.replace(/[$,%\s]/g, ""));
+  return Number.isFinite(value) ? Number((value / 100).toPrecision(12)) : undefined;
+}
+
+/** Writes an axis bound for an input box: whole percents (without `%`) on a percent axis. */
+export function formatAxisBound(value: number | undefined, percent: boolean): string {
+  if (value === undefined) {
+    return "";
+  }
+  return percent ? String(Number((value * 100).toPrecision(12))) : String(value);
+}

@@ -1,10 +1,11 @@
 // What the Edit menu holds for a component (concept/apps.md#hand-edits): its title, and whatever
 // else its kind takes by hand. Each change is the component.update op the agent sends.
-import { placeholder, scatter, type Component } from "@dipper/core/browser";
+import { placeholder, scatter, type AxisEnds, type Component } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { loadedValue, useDataset } from "../dataset.ts";
 import type { SendOp } from "../../data/app-edit.ts";
 import { useAhead } from "./ahead.ts";
+import { AxisBounds, axesTitle, takesAxes } from "./axis-bounds.tsx";
 import { AxisScales } from "./axis-scales.tsx";
 import { shownFields } from "./fields.ts";
 import { FieldList, fieldsTitle } from "./field-list.tsx";
@@ -31,12 +32,14 @@ interface FormProps {
   readonly component: Component;
   /** The title the card shows, its own or the one it takes from its measures. */
   readonly shown: string;
+  /** Ends set by sibling charts in the same `y_axis.scale`, if any. */
+  readonly scaleEnds?: AxisEnds | undefined;
   readonly edit: SendOp;
 }
 
 export function ComponentForm(props: FormProps): ReactNode {
   const { component, edit } = useAhead(props.component, props.edit);
-  const { shown } = props;
+  const { shown, scaleEnds } = props;
   const { id } = component;
   const dataset = "dataset" in component ? component.dataset : "";
   const result = loadedValue(useDataset(dataset));
@@ -70,6 +73,11 @@ export function ComponentForm(props: FormProps): ReactNode {
       {scatter.is(component) ? (
         <MenuSection title="Axis scales">
           <AxisScales component={component} edit={edit} />
+        </MenuSection>
+      ) : null}
+      {takesAxes(component) ? (
+        <MenuSection title={axesTitle(component)}>
+          <AxisBounds component={component} fields={fields} scaleEnds={scaleEnds} edit={edit} />
         </MenuSection>
       ) : null}
       {takesStyles(component) ? (

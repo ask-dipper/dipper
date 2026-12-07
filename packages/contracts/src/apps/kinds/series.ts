@@ -23,7 +23,7 @@ import {
   type Grouped,
 } from "./parts.ts";
 import { referenceLineProblems, ReferenceLines } from "./reference-lines.ts";
-import { YAxis, yAxisProblems } from "./y-axis.ts";
+import { AxisEnds, YAxis, yAxisProblems } from "./y-axis.ts";
 
 const type = Type.Union([
   Type.Literal("line"),
@@ -77,7 +77,7 @@ const drawn = <F extends TSchema>(field: F) => ({
     Type.Array(field, {
       minItems: 1,
       description:
-        "On a line chart, the measures of y drawn against a second axis on the right, for lines on different scales, such as revenue with a return rate. The rest of y keeps the left axis. Not for a bar or an area: a combo chart draws bars with lines.",
+        "On a line chart, the measures of y drawn against a second axis on the right, for lines on different scales, such as revenue with a return rate. The rest of y keeps the left axis (fix its bounds with y_axis and the right's with right_axis). Not for a bar or an area: a combo chart draws bars with lines.",
     }),
   ),
 });
@@ -103,6 +103,11 @@ const schema = Type.Object(
     percent,
     reference_lines: Type.Optional(ReferenceLines),
     y_axis: Type.Optional(YAxis),
+    right_axis: Type.Optional({
+      ...AxisEnds,
+      description:
+        "Fixes the right axis' ends on a line chart with right, such as { min: 0, max: 1 } for a rate or cumulative share.",
+    }),
   },
   strict,
 );
