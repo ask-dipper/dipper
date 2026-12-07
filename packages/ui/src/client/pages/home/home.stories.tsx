@@ -176,12 +176,25 @@ const LONG = appSummary(
   },
 );
 
+const LONG_HOME_METRICS = {
+  ...SAMPLE_HOME_METRICS,
+  metrics: SAMPLE_HOME_METRICS.metrics.map((metric, index) =>
+    index % 2 === 0
+      ? {
+          ...metric,
+          title: `${metric.title} after discounts, refunds, returns, shipping, and marketplace fees`,
+        }
+      : metric,
+  ),
+};
+
 export const LongNames: Story = {
   args: {
     api: homeApi({
       listApps: async () => Promise.resolve([LONG, ...APPS]),
-      listPins: async () => Promise.resolve(pinned("q4-wholesale", "weekly-sales")),
+      listPins: async () => Promise.resolve(pinned("q4-wholesale", "weekly-sales", "returns")),
       recentApps: async () => Promise.resolve([opened("q4-wholesale", 5), ...RECENT]),
+      listHomeMetrics: async () => Promise.resolve(LONG_HOME_METRICS),
     }),
   },
 };
@@ -208,9 +221,14 @@ const LONG_METRICS: MetricList = {
   ),
 };
 
-/** Open the picker on the Metrics heading: long titles wrap inside it. */
+/** Long metric titles wrap to two lines on the tiles and inside the Metrics picker. */
 export const LongMetricTitles: Story = {
-  args: { api: homeApi({ listMetrics: async () => Promise.resolve(LONG_METRICS) }) },
+  args: {
+    api: homeApi({
+      listMetrics: async () => Promise.resolve(LONG_METRICS),
+      listHomeMetrics: async () => Promise.resolve(LONG_HOME_METRICS),
+    }),
+  },
 };
 
 /** Each tile waits for its own number. */
