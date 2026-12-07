@@ -136,6 +136,7 @@ import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
 import { guideCommands } from "./commands/guide.ts";
 import { runCommands } from "./commands/runs.ts";
+import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
@@ -256,6 +257,7 @@ export const commands: readonly Command[] = [
   feedbackFile,
   freshnessList,
   cubeList,
+  stackGet,
   toolkitGet,
   warehouseGet,
   warehouseQuery,

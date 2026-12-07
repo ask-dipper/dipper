@@ -7,6 +7,7 @@ import {
   GaugeIcon,
   KeyRoundIcon,
   PaletteIcon,
+  ServerIcon,
   TagsIcon,
   UsersIcon,
 } from "lucide-react";
@@ -21,10 +22,11 @@ import { GroupsSection } from "./groups.tsx";
 import { SettingsNav, type SectionLink } from "./nav.tsx";
 import { PeopleSection, type PeopleApi } from "./people.tsx";
 import { ProfileSection, type ProfileApi } from "./profile.tsx";
+import { StackSection, type StackApi } from "./stack.tsx";
 import { AllTokensSection, TokensSection, type TokenApi } from "./tokens.tsx";
 import { UsageSection, type UsageApi } from "./usage.tsx";
 
-type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi;
+type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi & StackApi;
 
 interface PanelProps {
   readonly session: Session;
@@ -39,6 +41,8 @@ interface SettingsSection extends SectionLink {
 // Tokens belong to the signed-in person, not someone picked in development.
 const own = (session: Session): boolean => session.signedIn && !session.picked;
 const admin = (session: Session): boolean => session.admin;
+const stackViewer = (session: Session): boolean =>
+  session.admin || session.role === "developer" || session.support === true;
 
 const SECTIONS: readonly SettingsSection[] = [
   {
@@ -104,6 +108,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "workspace",
     offered: admin,
     Panel: UsageSection,
+  },
+  {
+    id: "stack",
+    label: "Stack",
+    icon: ServerIcon,
+    half: "workspace",
+    offered: stackViewer,
+    Panel: StackSection,
   },
 ];
 

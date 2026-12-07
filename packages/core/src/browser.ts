@@ -219,6 +219,7 @@ export { clockTime } from "./schedule/clock.ts";
 export { loadScheduleInWords } from "./schedule/load-words.ts";
 export { RecentApp } from "./usage/events.ts";
 export { UsageStatus } from "./usage/status.ts";
+export { PipelinesVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
 export { Rated, Rating } from "./feedback/feedback.ts";
 export { Freshness } from "./sources/freshness.ts";
 export { LoadList, LoadRun, LoadStarted, SwitchedLoad } from "./loads/runner.ts";

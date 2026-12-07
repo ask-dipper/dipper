@@ -94,8 +94,10 @@ export function AppCard({ app, hub = false, onUnpin, unpinning = false }: AppCar
         className="flex h-full items-center gap-3 rounded-card bg-card p-4 shadow-card hover:bg-hover"
       >
         <Tile look={app} hub={hub} />
-        <span className="flex min-w-0 flex-col pr-6">
-          <span className="truncate text-[14px] font-semibold text-foreground">{app.title}</span>
+        <span className="flex min-w-0 flex-col gap-0.5 pr-6">
+          <span className="line-clamp-2 text-[14px] leading-snug font-semibold break-words text-foreground">
+            {app.title}
+          </span>
           <span className="truncate text-[12.5px] text-fg-3">
             {app.description ?? (hub ? "Hub" : "App")}
           </span>

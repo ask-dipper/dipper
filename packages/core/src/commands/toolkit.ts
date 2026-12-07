@@ -2,49 +2,18 @@
 // one (concept/connectors.md#the-standard-library). For a nightly pin, the newest release and the
 // changes nightly has beyond it. It reads toolkit.env in the client repo and Pipelines'
 // CHANGELOG.md, and changes nothing.
-import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { NOTHING } from "../strict.ts";
 import { byVersion, NIGHTLY, pinnedVersion, readReleases } from "../toolkit/releases.ts";
-
-const Release = Type.Object({
-  version: Type.String(),
-  breaking: Type.Boolean({
-    description: "Whether a note starts with Breaking:, a change to act on before upgrading.",
-  }),
-  notes: Type.String({
-    description: "The release's notes as Pipelines wrote them, each with its upgrade step.",
-  }),
-});
+import { PipelinesVersion } from "../toolkit/schema.ts";
 
 export const toolkitGet = defineCommand({
   name: "toolkit.get",
   description:
     "Returns the Pipelines toolkit version this workspace runs, and the release notes of every newer version, oldest first. Use it when someone asks what version of Pipelines or the toolkit they are on, whether an upgrade is available, what a newer version changes, or what an upgrade needs first. A workspace may pin nightly, which follows Pipelines' newest checked changes rather than a release; then it returns the newest release and the unreleased notes nightly carries beyond it. Each note says its upgrade step or that there is none, and a breaking release has a note that starts with Breaking:. It changes nothing: Dipper can't upgrade the toolkit yet, so say that whoever hosts the workspace changes the version in toolkit.env and restarts it.",
   input: NOTHING,
-  output: Type.Object({
-    pinned: Type.String({
-      description: "The version the client repo's toolkit.env pins, or nightly.",
-    }),
-    latest: Type.Optional(
-      Type.String({
-        description:
-          "The newest released version. Left out, with newer, where this stack has no release notes.",
-      }),
-    ),
-    newer: Type.Optional(
-      Type.Array(Release, {
-        description: "Each release after the pinned one. Empty when on the newest, or on nightly.",
-      }),
-    ),
-    unreleased: Type.Optional(
-      Type.String({
-        description:
-          "For a nightly pin, the changes it has beyond the latest release, each with its upgrade step.",
-      }),
-    ),
-  }),
+  output: PipelinesVersion,
   effects: "read",
   role: "developer",
   mcp: false,

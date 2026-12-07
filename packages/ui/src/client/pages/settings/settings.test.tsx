@@ -58,6 +58,7 @@ test("adds Workspace's All tokens for an admin", () => {
     "All tokens",
     "All alerts",
     "Usage",
+    "Stack",
   ]);
   expect(within(list()).getByRole("link", { name: "All tokens" }).getAttribute("href")).toBe(
     "/settings/all-tokens",
@@ -73,6 +74,7 @@ test("offers an admin picked on this machine Usage, and no tokens, which need a 
     "Groups and scopes",
     "All alerts",
     "Usage",
+    "Stack",
   ]);
 });
 
@@ -85,7 +87,19 @@ test("offers no tokens to someone signed in who views as a picked person, whom t
     "Groups and scopes",
     "All alerts",
     "Usage",
+    "Stack",
   ]);
+});
+
+test("offers Stack under Workspace to non-admin developers and Dipper's support account", () => {
+  show(undefined, sampleSession({ role: "developer", admin: false }));
+  expect(links()).toEqual(["Profile", "Appearance", "Tokens", "Stack"]);
+  expect(list().textContent).toContain("Workspace");
+});
+
+test("offers Stack under Workspace to Dipper's support account even without the developer role", () => {
+  show(undefined, sampleSession({ role: "viewer", admin: false, support: true }));
+  expect(links()).toEqual(["Profile", "Appearance", "Tokens", "Stack"]);
 });
 
 test.each([
@@ -103,6 +117,8 @@ test.each([
 test.each([
   ["nowhere", SAM],
   ["all-tokens", SAM],
+  ["stack", SAM],
+  ["stack", sampleSession({ role: "editor", admin: false })],
 ])("/settings/%s shows that the page isn't here, inside Settings", (section, session) => {
   show(section, session);
   expect(screen.getByRole("heading", { name: "This page isn’t available" })).toBeDefined();

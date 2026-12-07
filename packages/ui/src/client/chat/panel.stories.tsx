@@ -162,6 +162,61 @@ export const CopyConversationId: Story = {
   },
 };
 
+const MANY_RECENT_TITLES = [
+  "How did last week compare?",
+  "Which products are driving returns?",
+  "Net revenue by channel this quarter",
+  "Why did AOV drop on Tuesday?",
+  "Wholesale orders by region",
+  "Top 10 SKUs by gross margin",
+  "Repeat purchase rate for Q3 cohort",
+  "Discount code usage in November",
+  "Packable Rain Shell stockout impact",
+  "Cozy Hoodie return reasons by size",
+  "Daily orders vs 30-day rolling average",
+  "New vs returning customer revenue",
+  "Amazon marketplace fees breakdown",
+  "Shipping cost as a share of gross sales",
+  "Subscription churn after month two",
+  "Email campaign attribution last week",
+  "Holiday promo lift compared to last year",
+  "Refund lag from order date",
+  "Bundle attachment rate on outerwear",
+  "Storefront conversion by device type",
+  "Gift card redemptions this month",
+  "Wholesale accounts overdue on reorders",
+  "Inventory days on hand by category",
+  "Weekly contribution margin trend",
+];
+
+/**
+ * The Recent menu with many conversations: the list scrolls inside a bounded menu height while
+ * the header label and bottom actions stay pinned.
+ */
+export const ManyRecentConversations: Story = {
+  args: {
+    chat: {
+      ...sampleChat({ history: EARLIER }),
+      conversations: MANY_RECENT_TITLES.map(
+        (title, index): ChatController["conversations"][number] => ({
+          id: `c${String(index + 1)}`,
+          title,
+          createdAt: "2026-11-06T18:00:00.000Z",
+          updatedAt: "2026-11-06T18:04:00.000Z",
+          unread: index === 1,
+          ...(index === 2 ? { waiting: true } : {}),
+        }),
+      ),
+    },
+    copyId: true,
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Recent, unread reply" }),
+    );
+  },
+};
+
 /** The panel as wide as the person last dragged it in this browser (concept/chat.md). */
 export const AtAStoredWidth: Story = {
   args: { chat: sampleChat({ history: EARLIER }) },
