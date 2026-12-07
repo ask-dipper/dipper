@@ -113,6 +113,7 @@ export type { AxisScale, ScatterComponent } from "./apps/kinds/scatter.ts";
 export { section } from "./apps/kinds/section.ts";
 export { series } from "./apps/kinds/series.ts";
 export type { SeriesComponent, SeriesType } from "./apps/kinds/series.ts";
+export { hasSeriesSplit, percentStackProblem, stackProblem } from "./apps/kinds/stack.ts";
 export { table } from "./apps/kinds/table.ts";
 export {
   Totals,

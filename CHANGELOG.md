@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- `stacked_bar` and `stacked_area` charts now support `percent: true` for 100% stacked charts (in apps and chat answers, including `horizontal: true` on `stacked_bar`), derived SQL columns can now stack, and `app.check` reports a `note` whenever a stacked chart falls back to unstacked or drops 100% stacking. Upgrade step: none.
+
 ## 0.1.2
 
 - DuckLake clients can query data in S3-compatible storage through Cube and the Data page

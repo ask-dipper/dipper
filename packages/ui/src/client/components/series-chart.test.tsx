@@ -211,5 +211,29 @@ describe("SeriesChart", () => {
         "Not stacked: Average Order Value isn't a sum or a count, so its parts don't add up.",
       );
     });
+
+    it("normalizes buckets to 100% when percent is true, and falls back on negative values", async () => {
+      const positive: ChartData = {
+        ...stack,
+        series: stack.series.slice(0, 2),
+        rows: [
+          { date: new Date(2026, 1, 16), label: "Feb 16", s0: 100, s1: 300 },
+          { date: new Date(2026, 1, 23), label: "Feb 23", s0: 0, s1: 0 },
+        ],
+      };
+      const { container } = render(<SeriesChart kind="stacked_bar" data={positive} percent />);
+      const bar = await bars(container, 4);
+      // In Feb 16, Online is 25% and Wholesale is 75% of the bucket height.
+      const onlineHeight = bar(0).bottom - bar(0).top;
+      const wholesaleHeight = bar(2).bottom - bar(2).top;
+      expect(wholesaleHeight / (onlineHeight + wholesaleHeight)).toBeCloseTo(0.75, 1);
+      expect(screen.queryByRole("status")).toBeNull();
+
+      // With negative values, percent: true falls back to a regular stack with a note.
+      render(<SeriesChart kind="stacked_bar" data={stack} percent />);
+      expect(screen.getByRole("status").textContent).toBe(
+        "Not shown as 100% stacked: negative values can't be shown as shares of a total.",
+      );
+    });
   });
 });

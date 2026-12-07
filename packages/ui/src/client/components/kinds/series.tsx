@@ -52,6 +52,7 @@ function SeriesView({ component }: { component: SeriesComponent }): ReactNode {
                   events={events}
                   dates={loaded.current.dates}
                   horizontal={component.horizontal}
+                  percent={component.percent}
                   referenceLines={component.reference_lines}
                   truncated={loaded.current.truncated}
                   yAxis={component.y_axis}
