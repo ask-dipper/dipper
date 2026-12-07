@@ -113,15 +113,13 @@ trap 'exit 143' TERM
 umask 077
 mkdir -p "$sources" "$work/cube-drafts" "$work/tls"
 # Pipelines runs as a non-root container user. Keep the enclosing host folder private,
-# but allow readers of the mounted synthetic repo and fixture settings to read them.
+# but allow readers of the mounted synthetic repo to read it.
 (
   umask 022
   cp -R "$root/stack/e2e/client" "$client"
   cp "$root/fixtures/client/cube.js" "$client/cube.js"
 )
 printf '{}\n' >"$sources/e2e_petstore.json"
-chmod 755 "$sources"
-chmod 644 "$sources/e2e_petstore.json"
 # Generated for this run only. Writers and readers never share the same login.
 dagster_password=$("${clean[@]}" openssl rand -hex 24)
 cube_secret=$("${clean[@]}" openssl rand -hex 32)
@@ -156,7 +154,16 @@ address() {
 }
 
 platform_started=true
-platform up --build --detach --wait --wait-timeout 240
+platform build
+# Give the synthetic settings folder to the same read-only group used by ingestion, without sudo
+# on the host. New files saved by Dipper inherit that group just as they do on a client host.
+"${clean[@]}" docker run --rm --network none --user 0:0 --entrypoint sh \
+  --mount "type=bind,source=$sources,target=/fixture" "$platform_project-ingestion:local" -ec '
+    chgrp 10001 /fixture /fixture/e2e_petstore.json
+    chmod 2750 /fixture
+    chmod 0640 /fixture/e2e_petstore.json
+  '
+platform up --detach --wait --wait-timeout 240
 # This current snapshot is unrelated to the Shopify fixture. The trim must leave it alone.
 platform exec -T ingestion python -c '
 import os

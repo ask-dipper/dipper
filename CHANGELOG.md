@@ -8,6 +8,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Dipper can save and replace source and pipe credentials so Dagster can read them without granting
+  access to other users. Upgrade step: if the services run as different users, [set up the private
+  settings folder for Dagster group access](docs/new-client.md#share-source-credentials-with-dagster)
+  before adding or replacing credentials.
+
 - DuckLake clients can query data in S3-compatible storage through Cube and the Data page
   (#176). Upgrade step: follow [bucket-backed DuckLake setup](docs/new-client.md#bucket-backed-ducklake)
   to configure the reader and update an existing client’s Cube driver factory.

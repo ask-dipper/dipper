@@ -1,4 +1,4 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Context } from "../command.ts";
@@ -129,6 +129,64 @@ describe("source.key.set", () => {
     const file = join(settingsDir, "klaviyo.json");
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ api_key: "pk_live_secret" });
     expect((await stat(file)).mode & 0o777).toBe(0o600);
+  });
+
+  it.each([
+    { file: "klaviyo.json", first: KEY, next: { api_key: "pk_replacement" } },
+    {
+      file: "bigquery_vendor.json",
+      first: {
+        source: "bigquery",
+        connection: "vendor",
+        values: { service_account: '{"type":"service_account","private_key":"first"}' },
+      },
+      next: { service_account: '{"type":"service_account","private_key":"replacement"}' },
+    },
+  ])("shares $file with Dagster on save and replacement", async ({ file, first, next }) => {
+    const { context, settingsDir } = await setUp();
+    await mkdir(settingsDir);
+    await chmod(settingsDir, 0o2750);
+    const folder = await stat(settingsDir);
+    const path = join(settingsDir, file);
+
+    await expect(runCommand("source.key.set", first, context)).resolves.toMatchObject({ ok: true });
+    const initial = await stat(path);
+    expect(initial.mode & 0o777).toBe(0o640);
+    expect(initial.gid).toBe(folder.gid);
+
+    // A legacy owner-only file is also fixed by the next save.
+    await chmod(path, 0o600);
+    const replacement = await runCommand("source.key.set", { ...first, values: next }, context);
+    expect(replacement).toMatchObject({ ok: true });
+    const saved = await stat(path);
+    expect(saved.mode & 0o777).toBe(0o640);
+    expect(saved.gid).toBe(folder.gid);
+    expect(saved.ino).not.toBe(initial.ino);
+  });
+
+  it.each([0o2770, 0o2755, 0o2700])(
+    "refuses to save a key in a misconfigured shared folder (mode %i)",
+    async (mode) => {
+      const { context, settingsDir } = await setUp();
+      await mkdir(settingsDir);
+      await chmod(settingsDir, mode);
+      const saved = await runCommand("source.key.set", KEY, context);
+      expect(messageOf(saved)).toContain("must have mode 2750");
+      await expect(stat(join(settingsDir, "klaviyo.json"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    },
+  );
+
+  it("leaves an existing group-readable key alone until its folder opts into sharing", async () => {
+    const { context, settingsDir } = await setUp();
+    await mkdir(settingsDir, { mode: 0o750 });
+    const file = join(settingsDir, "klaviyo.json");
+    await writeFile(file, '{"api_key":"pk_original"}');
+    await chmod(file, 0o640);
+    const saved = await runCommand("source.key.set", KEY, context);
+    expect(messageOf(saved)).toContain("Set up the folder for Dagster group access");
+    expect(await readFile(file, "utf8")).toBe('{"api_key":"pk_original"}');
   });
 
   it("names the field that is wrong, never its value", async () => {

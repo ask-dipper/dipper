@@ -1,7 +1,17 @@
-// A source's key in Pipelines' settings folder (concept/connectors.md#the-key): written from the
-// form straight to <file>, never kept anywhere else, and never read back. Beside it, under .dipper/,
-// Dipper keeps only who set it, when, and the hosts they confirmed, which is all it ever shows.
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+// A source's key in Pipelines' settings folder (concept/connectors.md#the-key): saved there
+// from the form and never read back. Beside it, under .dipper/, Dipper records only who set it,
+// when, and the hosts they confirmed, which is all it ever shows.
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -20,7 +30,7 @@ const Note = Type.Object({
 const NOTES = ".dipper";
 
 async function exists(path: string): Promise<boolean> {
-  return readFile(path).then(() => true, ifMissing(false));
+  return stat(path).then((entry) => entry.isFile(), ifMissing(false));
 }
 
 /** Whether the file is set, and what Dipper noted when it was. */
@@ -125,10 +135,52 @@ export interface Writer {
   readonly at: Date;
 }
 
-/**
- * Writes the preset's settings file from the form's values, readable by its owner alone, and the
- * note on who set it. Returns the status Dipper shows from then on.
- */
+/** A setgid directory opts into sharing with its Dagster group instead of only the file owner. */
+async function sharingGroup(settingsDir: string): Promise<number | undefined> {
+  const folder = await stat(settingsDir);
+  if ((folder.mode & 0o2000) === 0) {
+    return undefined;
+  }
+  if ((folder.mode & 0o7777) !== 0o2750) {
+    throw new CommandError(
+      "invalid_file",
+      "The source credentials folder must have mode 2750 to share keys with Dagster’s group.",
+    );
+  }
+  return folder.gid;
+}
+
+/** Publish a complete key, with its final permissions, in one rename. */
+async function saveSettings(settingsDir: string, file: string, text: string): Promise<void> {
+  const group = await sharingGroup(settingsDir);
+  const path = join(settingsDir, file);
+  const before = await lstat(path).catch(ifMissing(undefined));
+  if (before !== undefined && !before.isFile()) {
+    throw new CommandError("invalid_file", `${file} must be a regular file to replace its key.`);
+  }
+  if (group === undefined && before !== undefined && (before.mode & 0o077) !== 0) {
+    throw new CommandError(
+      "invalid_file",
+      `Set up the folder for Dagster group access before replacing the shared key in ${file}.`,
+    );
+  }
+  const staging = await mkdtemp(join(settingsDir, ".pending-key-"));
+  try {
+    const staged = join(staging, file);
+    const mode = group === undefined ? 0o600 : 0o640;
+    await writeFile(staged, text, { mode: 0o600, flag: "wx" });
+    await chmod(staged, mode);
+    const saved = await stat(staged);
+    if ((saved.mode & 0o777) !== mode || (group !== undefined && saved.gid !== group)) {
+      throw new CommandError("invalid_file", `Could not safely set the permissions for ${file}.`);
+    }
+    await rename(staged, path);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
+/** Writes the form's settings and the note on who set them. Returns only the public status. */
 export async function writeKey(
   settingsDir: string,
   placement: Placement,
@@ -149,10 +201,8 @@ export async function writeKey(
     setAt: writer.at.toISOString(),
     hosts: hostsOf(form.hosts, settings),
   };
-  await mkdir(join(settingsDir, NOTES), { recursive: true });
-  await writeFile(join(settingsDir, file), `${JSON.stringify(settings, null, 2)}\n`, {
-    mode: 0o600,
-  });
+  await mkdir(join(settingsDir, NOTES), { recursive: true, mode: 0o700 });
+  await saveSettings(settingsDir, file, `${JSON.stringify(settings, null, 2)}\n`);
   await writeFile(join(settingsDir, NOTES, file), `${JSON.stringify(note, null, 2)}\n`);
   return { set: true, ...note };
 }
