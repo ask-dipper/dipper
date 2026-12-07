@@ -61,6 +61,7 @@
   "dbt.get": "1dd32861",
   "dbt.remove": "928a0be6",
   "dbt.seed.draft": "33c4fc99",
+  "dbt.seed.edit": "bb30bdfb",
   "dbt.seed.remove": "74016b1a",
   "dbt.snapshot.draft": "66898972",
   "dbt.snapshot.remove": "c09d657a",

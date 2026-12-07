@@ -170,9 +170,9 @@ What holds for models holds here unless this section says otherwise: developers 
 
 ### Seeds
 
-- **What.** A seed is `seeds/<name>.csv` and YAML beside it that gives each column its type, description, and `pii` decision. The agent proposes them from the header and the first rows, and the person confirms them. A seed is for data someone wants kept as given; company data people keep editing belongs in a Google Sheet load.
+- **What.** A seed is `seeds/<name>.csv` and YAML beside it that gives each column its type, description, and `pii` decision. The agent proposes them from the header and the first rows, and the person confirms them. A seed is for data someone wants kept as given; data maintained in an external spreadsheet belongs in a Google Sheet load. A developer can add a complete row or correct one exact match with `dbt.seed.edit` without another upload. Use the current draft first, otherwise the published seed. For additions use the declared key, or ask which columns identify the row. Never insert on a missing update, guess between matches, or overwrite a duplicate. Review and publish through the same seed draft.
 - **How the CSV gets there.** Pasted into the chat, which reaches the AI model, so it is capped small; or attached to a message as a CSV file, which the server keeps and names by an ID. The agent sees only the file's header, its first rows, and its size, and `dbt.seed.draft` takes the ID in place of the text, so a larger file never passes through the AI model. Either is capped well below what makes a dbt project slow to clone.
-- **Changing one** replaces the whole file. The preview counts the rows added, removed, and changed, and names a column whose type or `pii` decision changed. There is no editing of single rows.
+- **Changing one** can replace the whole file or edit one row. The preview counts the rows added, removed, and changed, and names a column whose type or `pii` decision changed.
 - **Removing one** works as a model's remove. After committing the removal, Dipper starts `dbt_model_drop` with the seed's name to delete its table.
 
 ### Reading a snapshot or seed

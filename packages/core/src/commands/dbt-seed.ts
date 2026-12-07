@@ -78,9 +78,9 @@ const BOTH =
 
 export const dbtSeedDraft = defineCommand({
   name: "dbt.seed.draft",
-  description: `Checks one of the client's dbt seeds, new or changed, and saves it as that seed's draft, replacing the draft it had. A seed is a small table someone hands Dipper as CSV to keep as given, such as a list of regions and their targets, which models then read with ref(). ${ONLY} csv is the table's text pasted in the chat, header row first, at most ${PASTE_CAP.toLocaleString("en-US")} characters. For a CSV file the person attached to a message, give file, its ID, instead of csv: it holds up to ${SEED_FILE_CAP.toLocaleString("en-US")} bytes, and only its header and first rows ever reach you. columns gives each header name, in its order, a warehouse type, a description, and a pii decision. key, where some columns name one row, has dbt test that no two rows share them. Refused, naming the problem, for a header that doesn't match columns or isn't plain snake_case names, a row with the wrong number of values, or a table with no rows. Changing a published seed replaces its whole table: there is no editing of single rows. Publishing writes seeds/<seed>.csv and the YAML beside it. Returns the YAML file in full, the CSV's header, first rows, and counts, whether the project has the seed already, and the draft's new version. A seed can't share a name with a model or a snapshot. Where Pipelines builds the project (the client repo has client.yaml), Dipper runs Pipelines' rules check on the draft as it saves it, as dbt.draft does: a draft that fails it is saved all the same, and rules.fix says what to change before drafting again. It doesn't load the seed: draft.check does.`,
+  description: `Checks one of the client's dbt seeds, new or changed, and saves it as that seed's draft, replacing the draft it had. A seed is a small table someone hands Dipper as CSV to keep as given, such as a list of regions and their targets, which models then read with ref(). ${ONLY} csv is the table's text pasted in the chat, header row first, at most ${PASTE_CAP.toLocaleString("en-US")} characters. For a CSV file the person attached to a message, give file, its ID, instead of csv: it holds up to ${SEED_FILE_CAP.toLocaleString("en-US")} bytes, and only its header and first rows ever reach you. columns gives each header name, in its order, a warehouse type, a description, and a pii decision. key, where some columns name one row, has dbt test that no two rows share them. Refused, naming the problem, for a header that doesn't match columns or isn't plain snake_case names, a row with the wrong number of values, or a table with no rows. Changing a published seed replaces its whole table: use dbt.seed.edit instead to add or correct one row. Publishing writes seeds/<seed>.csv and the YAML beside it. Returns the YAML file in full, the CSV's header, first rows, and counts, whether the project has the seed already, and the draft's new version. A seed can't share a name with a model or a snapshot. Where Pipelines builds the project (the client repo has client.yaml), Dipper runs Pipelines' rules check on the draft as it saves it, as dbt.draft does: a draft that fails it is saved all the same, and rules.fix says what to change before drafting again. It doesn't load the seed: draft.check does.`,
   guidance:
-    "Offer a seed when someone hands over a small table to keep for later. Data people keep editing belongs in a Google Sheets load instead. For an attached CSV file, pass the ID its attached-file note names as file, never its rows as csv. Propose each column's type, description, and pii decision from the header and the first rows, and draft only once the person confirms them.",
+    "Offer a seed when someone hands over a small table to keep for later. For a table maintained in a spreadsheet, offer a Google Sheets load instead. To add or correct a seed row, use dbt.seed.edit. For an attached CSV file, pass the ID its attached-file note names as file, never its rows as csv. Propose each column's type, description, and pii decision from the header and the first rows, and draft only once the person confirms them.",
   input: Type.Object(
     { ...SeedDrafted.properties, version: ReadVersion },
     { additionalProperties: false },
@@ -156,12 +156,19 @@ const seedCheck = dbtCheckOf(SEED_DRAFTS, filesOf, {
  * its header, first rows, and counts in place of its text, which never passes through the AI model.
  */
 function shown(value: unknown): unknown {
-  if (!Value.Check(Kept, value) || value.definition.file === undefined) {
+  if (
+    !Value.Check(Kept, value) ||
+    (value.definition.file === undefined && !value.definition.rowEdit)
+  ) {
     return value;
   }
-  const { csv, ...definition } = value.definition;
+  const { csv, rowEdit, ...definition } = value.definition;
   const [header = [], ...rows] = parseCsv(csv);
-  return { ...value, definition, table: summaryOf({ header, rows }) };
+  return {
+    ...value,
+    definition,
+    table: { ...summaryOf({ header, rows }), ...(rowEdit && { firstRows: [] }) },
+  };
 }
 
 /** A seed's kind of draft.get, draft.list, and draft.discard. */
@@ -222,15 +229,18 @@ async function tableChange(
   table: { file: string; before?: Static<typeof TableSummary>; after: Static<typeof TableSummary> };
   change?: Static<typeof Change>;
 }> {
+  const summarize = (
+    table: typeof planned.table | Pick<typeof planned.table, "header" | "rows">,
+  ) => ({ ...summaryOf(table), ...(draft.rowEdit && { firstRows: [] }) });
   const after = planned.table;
   const published = await publishedSeed(repoDir, draft.seed);
   if (published === undefined) {
-    return { table: { file: planned.csv.file, after: summaryOf(after) } };
+    return { table: { file: planned.csv.file, after: summarize(after) } };
   }
   const [header = [], ...rows] = parseCsv(published.csv);
   const before = { header, rows };
   return {
-    table: { file: planned.csv.file, before: summaryOf(before), after: summaryOf(after) },
+    table: { file: planned.csv.file, before: summarize(before), after: summarize(after) },
     change: {
       rows: rowChanges(before, after, draft.key),
       columns: columnChanges({ header, columns: published.columns }, draft.columns),

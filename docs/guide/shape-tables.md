@@ -1,7 +1,7 @@
 ---
 title: Shape tables
 for: developers
-commands: [source.declared, source.declare, dbt.draft, draft.check, draft.check.get, dbt.snapshot.draft, dbt.snapshot.remove, dbt.seed.draft, dbt.seed.remove, draft.preview, draft.publish, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
+commands: [source.declared, source.declare, dbt.draft, draft.check, draft.check.get, dbt.snapshot.draft, dbt.snapshot.remove, dbt.seed.draft, dbt.seed.edit, dbt.seed.remove, draft.preview, draft.publish, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
 ---
 
 # Shape tables
@@ -58,8 +58,7 @@ Developers.
    `draft.check.get` load and test it, and `draft.preview` and `draft.publish` show and publish
    it, each with the kind `dbt.seed`. Your tables then read it like any other. A seed keeps the data
    as you gave it. For a larger table, attach the `.csv` file to your message instead of pasting
-   it. Dipper keeps the file and shows the AI model only its header and first rows. Data people
-   keep editing belongs in a Google Sheets load instead ([connect a tool](connect-a-tool.md)).
+   it. Dipper keeps the file and shows the AI model only its header and first rows. To correct a row or add a new one later, tell chat the seed, the identifying columns, and the new values. For example, “In region_targets, change July’s Northeast target to 85,000.” `dbt.seed.edit` saves a draft without a new upload. If several rows match, give another identifying value. Check, preview, and publish as before. Data maintained in a spreadsheet belongs in a Google Sheets load instead ([connect a tool](connect-a-tool.md)).
 
 ## What changes and where
 

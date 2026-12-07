@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Developers can correct or add a row in a Dipper-managed seed through chat, then check and publish the draft without uploading another CSV (#48).
+
 ## 0.1.4
 
 - Added `dbt.get` and `dbt.edit` for surgical `old -> new` edits to existing dbt model SQL and YAML

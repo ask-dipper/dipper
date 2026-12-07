@@ -151,6 +151,91 @@ async function publishDraft() {
   return runCommand("draft.publish", { kind: "dbt.seed", name: NAME, version: 1 }, as(OMAR));
 }
 
+describe("dbt.seed.edit", () => {
+  const edit = async (op: object, version?: number) =>
+    runCommand("dbt.seed.edit", { seed: NAME, op, version }, as(OMAR));
+  const update = { kind: "update", match: { region: "north" }, values: { target: "120" } };
+  it("corrects a published row without changing production or the seed metadata, then adds to that draft", async () => {
+    await published();
+    expect(await edit(update)).toMatchObject({
+      ok: true,
+      result: { before: { target: "100" }, after: { target: "120" }, version: 1 },
+    });
+    expect(
+      await edit({ kind: "add", values: { region: "west", target: "300", manager: "Cy" } }, 1),
+    ).toMatchObject({ ok: true, result: { version: 2 } });
+    const kept = (await seeds.get(NAME)).draft;
+    expect(kept?.definition.csv).toBe(`${WRITTEN.replace("north,100", "north,120")}west,300,Cy\n`);
+    expect(await readFile(join(repoDir, CSV_FILE), "utf8")).toBe(WRITTEN);
+    expect(
+      await runCommand("draft.check", { kind: "dbt.seed", name: NAME, version: 2 }, as(OMAR)),
+    ).toMatchObject({ ok: true });
+    expect(await git(repoDir, ["show", `dipper/dbt-check/${NAME}:${YAML_FILE}`])).toBe(EXPECTED);
+    await writeFile(join(repoDir, CSV_FILE), WRITTEN.replace("north,100", "north,99"));
+    expect(await preview()).toMatchObject({ ok: false, error: { code: "conflict" } });
+  });
+  it("preserves a composite key and additional YAML when the edited draft is published", async () => {
+    const { yaml } = await seedFilesOf(repoDir, { ...DRAFT, key: ["region", "target"] });
+    const custom = `# Keep this note\n${yaml.text}`;
+    await published(WRITTEN, custom);
+    const add = { kind: "add", values: { region: "north", target: "300", manager: "Ana" } };
+    expect(await edit(add)).toMatchObject({
+      ok: true,
+      result: { after: { manager: "[personal data]" } },
+    });
+    expect(messageOf(await edit(add))).toContain("[personal data]");
+    expect(messageOf(await edit(add))).not.toContain("Ana");
+    expect(await edit(update, 0)).toMatchObject({ ok: false, error: { code: "conflict" } });
+    await runCommand("draft.check", { kind: "dbt.seed", name: NAME, version: 1 }, as(OMAR));
+    checks.latest.mockResolvedValue(
+      passed(1, (await git(repoDir, ["rev-parse", `dipper/dbt-check/${NAME}`])).trim()),
+    );
+    expect(
+      await runCommand("draft.publish", { kind: "dbt.seed", name: NAME, version: 1 }, as(OMAR)),
+    ).toMatchObject({ ok: true });
+    expect(await readFile(join(repoDir, YAML_FILE), "utf8")).toBe(custom);
+    expect(await readFile(join(repoDir, CSV_FILE), "utf8")).toBe(`${WRITTEN}north,300,Ana\n`);
+  });
+  it("edits a published seed larger than a paste without returning its contents, and refuses personal-data matches", async () => {
+    const csv = `region,target,manager\n${Array.from({ length: 2000 }, (_, i) => `r${String(i)},123,Name${String(i)}\n`).join("")}`;
+    await published(csv);
+    expect(await edit({ ...update, match: { manager: "Name1999" } })).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await edit({ ...update, match: { region: "r1999" } })).toMatchObject({
+      ok: true,
+      result: { before: { target: "123" } },
+    });
+    const read = await runCommand("draft.get", { kind: "dbt.seed", name: NAME }, as(OMAR));
+    expect(read).toMatchObject({ ok: true, result: { table: { rows: 2000, firstRows: [] } } });
+    expect(JSON.stringify(read)).not.toContain("Name1999");
+  });
+  it("requires explicit identity for keyless adds and developer access for all edits", async () => {
+    await draft({ ...DRAFT, key: undefined });
+    const add = { kind: "add", values: { region: "north", target: "300", manager: "Cy" } };
+    expect(messageOf(await edit(add))).toContain("which columns");
+    expect(messageOf(await edit({ ...add, identity: ["region"] }))).toContain("already exists");
+    expect(
+      await runCommand("dbt.seed.edit", { seed: NAME, op: update }, as("sam@acme.com")),
+    ).toMatchObject({ ok: false });
+    expect((await seeds.get(NAME)).version).toBe(1);
+  });
+  it("refuses missing, duplicate, colliding, ambiguous and unknown matches without saving", async () => {
+    await draft({ ...DRAFT, csv: CSV.replace("250", "100") });
+    for (const op of [
+      { ...update, match: { region: "absent" } },
+      { ...update, match: { target: "100" } },
+      { ...update, match: { absent: "" } },
+      { ...update, values: { region: "south, east" } },
+      { kind: "add", values: { region: "north", target: "999", manager: "X" } },
+    ]) {
+      expect(await edit(op)).toMatchObject({ ok: false });
+    }
+    expect((await seeds.get(NAME)).version).toBe(1);
+  });
+});
+
 describe("dbt.seed.draft", () => {
   it("writes the YAML with each column's type, description, and pii, and sums up the CSV", async () => {
     expect(await draft()).toEqual({
