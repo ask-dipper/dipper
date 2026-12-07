@@ -20,6 +20,7 @@ import {
   ConversationDetail,
   ConversationSummary,
   eventOf,
+  ShownAnswer,
   type StreamEvent,
   type Answer,
   type PageContext,
@@ -82,6 +83,8 @@ export interface ChatApi extends Pick<
   readonly setFast: (id: string, fast: boolean) => Promise<void>;
   readonly setThinking: (id: string, thinking: ThinkingLevel) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
+  /** One shown answer from a conversation, for its standalone PNG page. */
+  readonly getAnswer: (id: string, callId: string, signal?: AbortSignal) => Promise<ShownAnswer>;
   readonly remove: (id: string) => Promise<void>;
   readonly send: (id: string, message: OutgoingMessage) => Promise<void>;
   readonly answer: (id: string, questionsId: string, answers: readonly Answer[]) => Promise<void>;
@@ -189,6 +192,11 @@ export const chatApi: ChatApi = {
   },
   get: async (id, signal) =>
     parsed(ConversationDetail, await callRoute(path(id), "GET", undefined, signal)),
+  getAnswer: async (id, callId, signal) =>
+    parsed(
+      ShownAnswer,
+      await callRoute(path(id, `/answers/${encodeURIComponent(callId)}`), "GET", undefined, signal),
+    ),
   remove: async (id) => {
     await callRoute(path(id), "DELETE");
   },

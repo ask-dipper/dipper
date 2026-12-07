@@ -75,8 +75,8 @@ function answerRendering(config: Config, picker: boolean) {
   const renderToken =
     secret === undefined
       ? undefined
-      : (email: string, conversation: string) =>
-          signRenderToken(secret, { email, scope: { kind: "answer", conversation } });
+      : (email: string, conversation: string, callId: string) =>
+          signRenderToken(secret, { email, scope: { kind: "answer", conversation, callId } });
   return {
     pagesUrl: picker || secret !== undefined ? config.webUrl : undefined,
     renderToken,

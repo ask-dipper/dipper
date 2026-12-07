@@ -65,26 +65,30 @@ describe("identify", () => {
     await expect(identify(hosted, signIn)(token("Bearer maya@acme.com"))).resolves.toBeUndefined();
   });
 
-  it("accepts a valid render cookie for a listed person, after session, and rejects unlisted or bad ones", async () => {
+  it("accepts a valid render cookie authoritatively over ?as and session, and rejects unlisted or bad ones", async () => {
     const scope = { kind: "app" as const, app: "weekly-sales" };
     const valid = signRenderToken(SECRET, { email: "sam@acme.com", scope });
     const unlisted = signRenderToken(SECRET, { email: "eve@acme.com", scope });
     const expired = signRenderToken(SECRET, { email: "sam@acme.com", scope }, () => new Date(0));
+    const localWithAuth = testConfig({
+      webUrl: "http://127.0.0.1:5173",
+      auth: { secret: SECRET, databaseUrl: "postgres://localhost/test" },
+    });
 
     await expect(
       identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${valid}` } }),
     ).resolves.toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
 
-    // A real signed-in session takes precedence over a render cookie.
+    // A valid render cookie takes precedence over ?as= (e.g. an app input named `as`) and session.
     await expect(
       identify(
-        hosted,
+        localWithAuth,
         signIn,
       )({
-        query: {},
+        query: { as: "maya@acme.com" },
         headers: { cookie: `session=maya@acme.com; ${RENDER_COOKIE}=${valid}` },
       }),
-    ).resolves.toEqual({ email: "maya@acme.com", via: "session" });
+    ).resolves.toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
 
     await expect(
       identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${unlisted}` } }),

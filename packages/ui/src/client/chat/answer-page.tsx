@@ -3,7 +3,7 @@
 import { ANSWER } from "@dipper/core/browser";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { Loaded } from "../states/loaded.tsx";
-import { useLoad } from "../data/load.ts";
+import { orNone, useLoad } from "../data/load.ts";
 import { ReadyProvider, useReady } from "../data/ready.tsx";
 import { NotFoundPage } from "../states/not-found.tsx";
 import { AnswerCard } from "./answer-card.tsx";
@@ -12,7 +12,7 @@ import type { ChatApi } from "./chat-api.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
 interface AnswerPageProps {
-  readonly api: Pick<ChatApi, "get" | "look">;
+  readonly api: Pick<ChatApi, "getAnswer" | "look">;
   readonly conversation: string;
   readonly callId: string;
 }
@@ -23,12 +23,10 @@ export function AnswerPage({ api, conversation, callId }: AnswerPageProps): Reac
   const load = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
-        const [detail, look] = await Promise.all([api.get(conversation, signal), api.look()]);
-        const answer = detail.history.flatMap((item) =>
-          item.type === "tool_result" && item.callId === callId && item.answer !== undefined
-            ? [item.answer]
-            : [],
-        )[0];
+        const [answer, look] = await Promise.all([
+          orNone(api.getAnswer(conversation, callId, signal)),
+          api.look(),
+        ]);
         return { answer, look };
       },
       [api, conversation, callId],

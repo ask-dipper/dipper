@@ -40,6 +40,7 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
     list: none,
     create: async () => Promise.resolve(DETAIL),
     get: async () => Promise.resolve(DETAIL),
+    getAnswer: unexpected,
     remove: done,
     send: done,
     answer: done,

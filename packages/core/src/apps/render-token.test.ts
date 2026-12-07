@@ -27,7 +27,7 @@ describe("render tokens", () => {
   it("signs and verifies an answer-scoped token", () => {
     const claims: RenderClaims = {
       email: "maya@acme.com",
-      scope: { kind: "answer", conversation: "conv-123" },
+      scope: { kind: "answer", conversation: "conv-123", callId: "call-1" },
     };
     const token = signRenderToken(SECRET, claims, at(0));
     expect(verifyRenderToken(SECRET, token, at(10))).toEqual(claims);

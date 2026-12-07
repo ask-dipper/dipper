@@ -20,7 +20,11 @@ const AppScope = Type.Object(
 );
 
 const AnswerScope = Type.Object(
-  { kind: Type.Literal("answer"), conversation: Type.String({ minLength: 1 }) },
+  {
+    kind: Type.Literal("answer"),
+    conversation: Type.String({ minLength: 1 }),
+    callId: Type.String({ minLength: 1 }),
+  },
   { additionalProperties: false },
 );
 

@@ -94,8 +94,9 @@ const requestPersonOf = (
 ): RequestPerson | undefined => (email === undefined ? undefined : { email, via });
 
 /**
- * Finds who a request is made as: the picked person when the picker works, else who signed in,
- * else a valid headless render token, else the owner of the personal API token the request sends.
+ * Finds who a request is made as: a valid headless render token first (so an app input named `as`
+ * cannot override a tokenized capture on a loopback server), else the picked person when the
+ * picker works, else who signed in, else the owner of the personal API token the request sends.
  */
 export function identify(
   config: Config,
@@ -103,6 +104,10 @@ export function identify(
 ): (request: Asked) => Promise<RequestPerson | undefined> {
   const picker = pickerIsOn(config);
   return async (request) => {
+    const render = await renderClaimsOf(config, request);
+    if (render !== undefined) {
+      return { email: render.email, via: "render", renderScope: render.scope };
+    }
     const picked = picker ? personOf(request) : undefined;
     if (picked !== undefined) {
       return { email: picked, via: "picker" };
@@ -110,10 +115,6 @@ export function identify(
     const session = await signIn?.emailOf(request.headers);
     if (session !== undefined) {
       return { email: session, via: "session" };
-    }
-    const render = await renderClaimsOf(config, request);
-    if (render !== undefined) {
-      return { email: render.email, via: "render", renderScope: render.scope };
     }
     return requestPersonOf("token", await signIn?.tokenEmailOf(request.headers.authorization));
   };
@@ -237,21 +238,23 @@ export function personRoutes(config: Config, signIn: SignIn | undefined): Router
   const router = Router();
   const picker = pickerIsOn(config);
   if (picker) {
-    router.use((request, response, next) => {
+    router.use(async (request, response, next) => {
       const as = request.query["as"];
-      if (typeof as === "string" && as !== "") {
+      if (
+        typeof as === "string" &&
+        as !== "" &&
+        (await renderClaimsOf(config, request)) === undefined
+      ) {
         response.cookie(COOKIE, as, { httpOnly: false, sameSite: "strict", path: "/" });
       }
       next();
     });
   }
   router.get("/api/session", async (request, response) => {
-    const signedIn = await signIn?.profileOf(request.headers);
-    const picked = picker ? personOf(request) : undefined;
-    const rendered =
-      picked === undefined && signedIn === undefined
-        ? (await renderClaimsOf(config, request))?.email
-        : undefined;
+    const render = await renderClaimsOf(config, request);
+    const picked = render === undefined && picker ? personOf(request) : undefined;
+    const signedIn = render === undefined ? await signIn?.profileOf(request.headers) : undefined;
+    const rendered = render?.email;
     const access = await readAccessFile(config.repoDir);
     const methods = signIn?.methods ?? [];
     response.json({

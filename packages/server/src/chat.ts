@@ -96,7 +96,8 @@ interface ChatOptions {
    */
   readonly pagesUrl?: string | undefined;
   /** Mints a short-lived render token for an answer PNG when sign-in is configured. */
-  readonly renderToken?: ((email: string, conversation: string) => string) | undefined;
+  readonly renderToken?:
+    ((email: string, conversation: string, callId: string) => string) | undefined;
   /** What draws a page's PNG. Left out, a headless browser. */
   readonly capture?: ((capture: Capture) => Promise<Buffer>) | undefined;
 }
@@ -149,7 +150,8 @@ function renderAllowed(person: RequestPerson, request: Request, allowRender: boo
   return (
     allowRender &&
     person.renderScope?.kind === "answer" &&
-    person.renderScope.conversation === idOf(request)
+    person.renderScope.conversation === idOf(request) &&
+    person.renderScope.callId === String(request.params["callId"])
   );
 }
 
@@ -279,6 +281,22 @@ function watchUntilClosed(
   });
 }
 
+/** One shown answer from a conversation, for the standalone PNG page. */
+const shownAnswer: Handler = async (agent, email, request, response) => {
+  const id = idOf(request);
+  const callId = String(request.params["callId"]);
+  const detail = await agent.get(email, id);
+  const answer = detail?.history.flatMap((item) =>
+    item.type === "tool_result" && item.callId === callId && item.answer !== undefined
+      ? [item.answer]
+      : [],
+  )[0];
+  if (answer === undefined) {
+    throw new ConversationNotFound(id);
+  }
+  done(response, answer);
+};
+
 /**
  * A PNG of an answer the agent showed, drawn by the page that shows that answer alone
  * (packages/ui/src/client/chat/answer-page.tsx), which a headless browser opens as the person.
@@ -301,7 +319,7 @@ function answerPng({ pagesUrl, renderToken, capture = capturePage }: ChatOptions
     const target =
       renderToken === undefined
         ? { url: `${pagesUrl}${page}?as=${encodeURIComponent(email)}` }
-        : { url: `${pagesUrl}${page}`, renderToken: renderToken(email, id) };
+        : { url: `${pagesUrl}${page}`, renderToken: renderToken(email, id, callId) };
     const bytes = await capture({
       ...target,
       format: "png",
@@ -420,18 +438,15 @@ export function chatRoutes(options: ChatOptions): Router {
   );
   router.get(
     "/api/chat/conversations/:id",
-    route(
-      options,
-      async (agent, email, request, response) => {
-        const detail = await agent.get(email, idOf(request));
-        if (detail === undefined) {
-          throw new ConversationNotFound(idOf(request));
-        }
-        done(response, detail);
-      },
-      true,
-    ),
+    as(async (agent, email, request, response) => {
+      const detail = await agent.get(email, idOf(request));
+      if (detail === undefined) {
+        throw new ConversationNotFound(idOf(request));
+      }
+      done(response, detail);
+    }),
   );
+  router.get("/api/chat/conversations/:id/answers/:callId", route(options, shownAnswer, true));
   router.delete(
     "/api/chat/conversations/:id",
     as(async (agent, email, request, response) => {

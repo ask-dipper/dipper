@@ -149,10 +149,10 @@ it("mints a scoped render token on hosted servers and restricts render cookies t
   const token = captures[0]?.renderToken ?? "";
   expect(verifyRenderToken(secret, token)).toEqual({
     email: SAM,
-    scope: { kind: "answer", conversation: id },
+    scope: { kind: "answer", conversation: id, callId: "a1" },
   });
 
-  // The render cookie authenticates /api/session and GET of that conversation only.
+  // The render cookie authenticates /api/session, theme/calendar, and GET of that single answer only.
   const session = await callJson(port, "/api/session", {
     headers: { cookie: `${RENDER_COOKIE}=${token}` },
   });
@@ -164,13 +164,30 @@ it("mints a scoped render token on hosted servers and restricts render cookies t
     role: "viewer",
   });
 
-  const own = await callJson(port, `/api/chat/conversations/${id}`, {
+  const ownAnswer = await callJson(port, `/api/chat/conversations/${id}/answers/a1`, {
     headers: { cookie: `${RENDER_COOKIE}=${token}` },
   });
-  expect(own.status).toBe(200);
+  expect(ownAnswer).toEqual({ status: 200, body: { ok: true, result: ANSWER } });
 
-  // Another conversation, the conversation list, mutating routes, and app-scoped tokens are refused.
-  const other = await callJson(port, `/api/chat/conversations/${otherId}`, {
+  const theme = await callJson(port, "/api/commands/theme.get", {
+    method: "POST",
+    body: {},
+    headers: { cookie: `${RENDER_COOKIE}=${token}` },
+  });
+  expect(theme.status).toBe(200);
+
+  // Full conversation history, another callId, another conversation, app commands, and downloads are refused.
+  const fullHistory = await callJson(port, `/api/chat/conversations/${id}`, {
+    headers: { cookie: `${RENDER_COOKIE}=${token}` },
+  });
+  expect(fullHistory.status).toBe(403);
+
+  const otherCall = await callJson(port, `/api/chat/conversations/${id}/answers/a2`, {
+    headers: { cookie: `${RENDER_COOKIE}=${token}` },
+  });
+  expect(otherCall.status).toBe(403);
+
+  const other = await callJson(port, `/api/chat/conversations/${otherId}/answers/a1`, {
     headers: { cookie: `${RENDER_COOKIE}=${token}` },
   });
   expect(other.status).toBe(403);
@@ -180,12 +197,41 @@ it("mints a scoped render token on hosted servers and restricts render cookies t
   });
   expect(list.status).toBe(403);
 
+  const appCommand = await callJson(port, "/api/commands/app.get", {
+    method: "POST",
+    body: { app: "weekly-sales" },
+    headers: { cookie: `${RENDER_COOKIE}=${token}` },
+  });
+  expect(appCommand.status).toBe(403);
+
   const appToken = signRenderToken(secret, {
     email: SAM,
     scope: { kind: "app", app: "weekly-sales" },
   });
-  const withAppToken = await callJson(port, `/api/chat/conversations/${id}`, {
+  const withAppToken = await callJson(port, `/api/chat/conversations/${id}/answers/a1`, {
     headers: { cookie: `${RENDER_COOKIE}=${appToken}` },
   });
   expect(withAppToken.status).toBe(403);
+
+  // An app render token allows reads for its own app, but refuses other apps and CSV downloads.
+  const ownApp = await callJson(port, "/api/commands/app.get", {
+    method: "POST",
+    body: { app: "weekly-sales" },
+    headers: { cookie: `${RENDER_COOKIE}=${appToken}` },
+  });
+  expect(ownApp.status).toBe(200);
+
+  const otherApp = await callJson(port, "/api/commands/app.get", {
+    method: "POST",
+    body: { app: "margins" },
+    headers: { cookie: `${RENDER_COOKIE}=${appToken}` },
+  });
+  expect(otherApp.status).toBe(403);
+
+  const download = await callJson(port, "/api/downloads/dataset", {
+    method: "POST",
+    body: { app: "weekly-sales", dataset: "sales" },
+    headers: { cookie: `${RENDER_COOKIE}=${appToken}` },
+  });
+  expect(download.status).toBe(403);
 });
