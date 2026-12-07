@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- `dbt.edit` and `draft.publish` now refuse a SQL hook or `sql_header` that reaches a model's YAML
+  entry through a YAML alias, a `<<` merge key, a `+`-prefixed key, or a model version's `config`.
+  Upgrade step: none.
+
 ## 0.1.4
 
 - Added `dbt.get` and `dbt.edit` for surgical `old -> new` edits to existing dbt model SQL and YAML
