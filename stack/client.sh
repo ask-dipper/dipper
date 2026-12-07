@@ -57,7 +57,31 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
   export COMPOSE_FILE=$root/compose.yaml
   # A lake that another stack loads, such as Pipelines' with DuckLake: its data files' volume and
   # the network its catalog answers on (stack/lake.compose.yaml).
-  if [[ -n ${DIPPER_LAKE_VOLUME:-}${DIPPER_LAKE_NETWORK:-} ]]; then
+  if [[ -n ${DIPPER_LAKE_READER_SETTINGS_HOST_PATH:-} || ${DUCKLAKE_DATA_PATH:-} == s3:* ]]; then
+    if [[ ${CUBEJS_DB_TYPE:-duckdb} != duckdb || -n ${DIPPER_LAKE_VOLUME:-} ]]; then
+      echo "Bucket storage requires DuckDB and an unset DIPPER_LAKE_VOLUME." >&2
+      exit 2
+    fi
+    if [[ -z ${DIPPER_LAKE_NETWORK:-} || -z ${DIPPER_READY_QUERY:-} ]]; then
+      echo "Set DIPPER_LAKE_NETWORK and DIPPER_READY_QUERY for the bucket reader." >&2
+      exit 2
+    fi
+    if [[ ! ${DUCKLAKE_DATA_PATH:-} =~ ^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/([A-Za-z0-9_-][A-Za-z0-9._-]*/)+$ ]]; then
+      echo "Set DUCKLAKE_DATA_PATH to a canonical s3://bucket/prefix/." >&2
+      exit 2
+    fi
+    reader=${DIPPER_LAKE_READER_SETTINGS_HOST_PATH:-}
+    if [[ $reader != /* || ! -f $reader ]]; then
+      echo "Set DIPPER_LAKE_READER_SETTINGS_HOST_PATH to an absolute path to a file." >&2
+      exit 2
+    fi
+    export CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres,httpfs
+    export COMPOSE_FILE=$COMPOSE_FILE:$root/stack/lake-bucket.compose.yaml
+  elif [[ -n ${DIPPER_LAKE_VOLUME:-}${DIPPER_LAKE_NETWORK:-} ]]; then
+    if [[ ${CUBEJS_DB_TYPE:-duckdb} != duckdb ]]; then
+      echo "DIPPER_LAKE_VOLUME requires a DuckDB client." >&2
+      exit 2
+    fi
     if [[ -z ${DIPPER_LAKE_VOLUME:-} || -z ${DIPPER_LAKE_NETWORK:-} ]]; then
       echo "Set both DIPPER_LAKE_VOLUME and DIPPER_LAKE_NETWORK in $DIPPER_CLIENT_DIR/.env, or neither." >&2
       exit 2

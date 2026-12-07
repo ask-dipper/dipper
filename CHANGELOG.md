@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- DuckLake clients can query data in S3-compatible storage through Cube and the Data page
+  (#176). Upgrade step: follow [bucket-backed DuckLake setup](docs/new-client.md#bucket-backed-ducklake)
+  to configure the reader and update an existing client’s Cube driver factory.
+
 ## 0.1.0
 
 - Breaking: History trim now shows the warnings published by Pipelines for the selected source. Upgrade step: Upgrade Pipelines to v5.2.0 or later before starting a preview or applying a trim. Prior runs remain readable (#16).

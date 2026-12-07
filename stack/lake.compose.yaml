@@ -1,3 +1,4 @@
+# For bucket data, use lake-bucket.compose.yaml with the same catalog network.
 # A client's lake that another stack loads, such as Pipelines' development stack with DuckLake,
 # added to compose.yaml by stack/client.sh when the client's .env sets DIPPER_LAKE_VOLUME and
 # DIPPER_LAKE_NETWORK. Both belong to that stack, which must be up first; Dipper only reads them.

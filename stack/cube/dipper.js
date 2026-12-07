@@ -49,7 +49,7 @@ const sourcesIn = (model) => (context) => {
  * The settings for a model folder. A client that sets one of these itself, such as
  * contextToAppId for its own tenants, must combine the two by hand.
  */
-module.exports = ({ model }) => {
+const dipper = ({ model }) => {
   const sources = sourcesIn(model);
   return {
     // Each draft compiles apart from the model everyone else queries.
@@ -76,3 +76,150 @@ module.exports = ({ model }) => {
     }),
   };
 };
+
+const { createRequire } = process.getBuiltinModule("node:module");
+const { Readable } = process.getBuiltinModule("node:stream");
+
+const { URL } = process.getBuiltinModule("node:url");
+const BUCKET_ROOT_FILE = "/run/dipper-lake-root";
+const BUCKET_SETTINGS = "/run/secrets/ducklake-reader.json";
+
+const ROOT = /^s3:\/\/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)+$/u;
+const ENDPOINT = /^https?:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?$/u;
+const LOCAL = /^http:\/\/(?:localhost|127\.0\.0\.1|object-store)(?::[0-9]{1,5})?$/u;
+const KEY = /^[A-Za-z0-9/+=._~-]+$/u;
+
+function readSettings(path) {
+  const settings = JSON.parse(readFileSync(path, "utf8"));
+  const fields = {
+    endpoint_url: ENDPOINT,
+    region: /^[a-z0-9][a-z0-9-]*$/u,
+    access_key_id: KEY,
+    secret_access_key: KEY,
+  };
+  if (
+    Object.keys(settings).length !== Object.keys(fields).length ||
+    !Object.entries(fields).every(
+      ([name, regex]) =>
+        typeof settings[name] === "string" &&
+        regex.test(settings[name]) &&
+        !/\s/u.test(settings[name]),
+    )
+  ) {
+    throw new Error("Invalid reader settings.");
+  }
+  if (!settings.endpoint_url.startsWith("https://") && !LOCAL.test(settings.endpoint_url)) {
+    throw new Error("The reader endpoint requires HTTPS.");
+  }
+  return settings;
+}
+
+function readError() {
+  // httpfs includes connection details in errors, even after a successful attach.
+  return new Error(
+    "DuckLake read failed. Check the query, catalog login, bucket prefix and reader access.",
+  );
+}
+
+function queryError(error, sql) {
+  const message = error instanceof Error ? error.message : "";
+  const missing = /^Binder Error: Referenced column "([A-Za-z_][A-Za-z0-9_]*)" not found/u.exec(
+    message,
+  );
+  if (missing && sql.includes(missing[1])) {
+    return new Error(`Unknown column "${missing[1]}".`);
+  }
+  if (message.startsWith("Binder Error:")) {
+    return new Error("DuckDB could not bind a column or function in this query.");
+  }
+  if (message.startsWith("Parser Error:")) {
+    return new Error("DuckDB could not parse this SQL. Check the query syntax.");
+  }
+  if (message.startsWith("Catalog Error:")) {
+    return new Error("DuckDB could not resolve a table, schema or function in this query.");
+  }
+  return readError();
+}
+
+async function createReaderSecret(connection, root) {
+  const s = readSettings(BUCKET_SETTINGS);
+  const endpoint = new URL(s.endpoint_url);
+  await connection.run(
+    "CREATE TEMPORARY SECRET dipper_reader (TYPE S3, KEY_ID ?, SECRET ?, REGION ?, ENDPOINT ?, URL_STYLE 'path', USE_SSL ?, SCOPE ?)",
+    [
+      s.access_key_id,
+      s.secret_access_key,
+      s.region,
+      endpoint.host,
+      endpoint.protocol === "https:",
+      root,
+    ],
+  );
+}
+
+function bucketDriver() {
+  const DuckDBDriver = createRequire("/cube/conf/cube.js")("@cubejs-backend/duckdb-driver");
+  class BucketDriver extends DuckDBDriver {
+    // The image contains signed extensions for this DuckDB ABI. The parent loads
+    // them after calling this hook. Never fetch extensions on a client connection.
+    installExtensions() {
+      // The image build installs these extensions once.
+    }
+    async configureConnection(connection) {
+      try {
+        const root = readFileSync(BUCKET_ROOT_FILE, "utf8");
+        if (!ROOT.test(root) || /\s/u.test(root)) {
+          throw readError();
+        }
+        await connection.run("SET autoinstall_known_extensions = false");
+        await super.configureConnection(connection);
+        await createReaderSecret(connection, root);
+        await connection.run(
+          `ATTACH 'ducklake:postgres:' AS lake (DATA_PATH '${root}', READ_ONLY, METADATA_SCHEMA 'lake')`,
+        );
+      } catch {
+        throw readError();
+      }
+    }
+    async query(...args) {
+      try {
+        return await super.query(...args);
+      } catch (error) {
+        throw queryError(error, args[0]);
+      }
+    }
+    async stream(...args) {
+      try {
+        const stream = await super.stream(...args);
+        // RowStream fetches more chunks after stream() returns. Translate those errors too.
+        const rows = async function* () {
+          try {
+            yield* stream.rowStream;
+          } catch (error) {
+            throw queryError(error, args[0]);
+          }
+        };
+        return { ...stream, rowStream: Readable.from(rows()) };
+      } catch (error) {
+        throw queryError(error, args[0]);
+      }
+    }
+    readOnly() {
+      return true;
+    }
+  }
+  return new BucketDriver();
+}
+
+function lakeDriver() {
+  if (existsSync(BUCKET_ROOT_FILE) || existsSync(BUCKET_SETTINGS)) {
+    return bucketDriver();
+  }
+  const options = "DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY";
+  const initSql = existsSync("/lake/catalog.duckdb")
+    ? `ATTACH 'ducklake:/lake/catalog.duckdb' AS lake (${options})`
+    : `ATTACH 'ducklake:postgres:' AS lake (${options}, METADATA_SCHEMA 'lake')`;
+  return { type: "duckdb", initSql };
+}
+
+module.exports = Object.assign(dipper, { lakeDriver });

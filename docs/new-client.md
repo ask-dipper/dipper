@@ -106,6 +106,35 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
 - `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
 - `PGPASSWORD` is the reader password, from the reader password file.
 
+### Bucket-backed DuckLake
+
+Keep the Pipelines catalog network and its read-only Postgres login. Remove the
+`DIPPER_LAKE_VOLUME` line from the client's ignored `.env` and set these values there.
+
+```dotenv
+DUCKLAKE_DATA_PATH=s3://example-bucket/example-client/
+DIPPER_LAKE_READER_SETTINGS_HOST_PATH=/srv/dipper/private/lake-reader.json
+DIPPER_READY_QUERY={"dimensions":["orders.order_id"],"filters":[{"member":"orders.order_id","operator":"equals","values":["known-id"]}],"limit":1}
+```
+
+Use the exact prefix in the Pipelines catalog. Choose an existing model and a stable row
+in Parquet that the readiness token's `everyone` group may read through a public dimension. The example values are
+placeholders. A metadata-only count can succeed even when data files are inaccessible.
+
+Provision a bucket identity with list access to the prefix and read access to its objects.
+Keep its private JSON file outside the client repo. Give the Docker service user access
+and restrict host permissions. Use the Pipelines settings fields `endpoint_url`, `region`,
+`access_key_id` and `secret_access_key`, each a string. Use an HTTPS endpoint without a
+path. Cube mounts the file read-only and uses path-style S3 requests. Recreate Cube after
+rotating the file so the new binding and credentials take effect.
+
+For an existing client, change the DuckDB `driverFactory` in its own `cube.js` to
+`driverFactory: dipper.lakeDriver,` using the same imported `dipper` helper as its
+`...dipper({ model: ... })` call. Keep the client's groups, policies, models and other
+configuration. New DuckLake clients already use this factory. The first bucket stack
+build downloads the signed DuckDB extensions. Cube starts and reads the lake offline
+from the extension registry after that build.
+
 ### Start Dipper and sign in
 
 ```sh

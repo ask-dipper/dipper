@@ -8,6 +8,8 @@ Acme, the made-up client, uses DuckLake with a local catalog and Parquet files. 
 
 A client can point Cube at its own warehouse: DuckLake, or Snowflake when the client already runs it. On Snowflake, Cube signs in with a read-only login from the client's `.env`, and the Cube model names Snowflake's tables. In DuckLake, Cube attaches `lake` read-only. For a Postgres catalog, its login also needs read access to future catalog tables. Cube's DuckDB driver can skip a failed startup attachment, so Acme's local health check queries a known table; any other client's stack is ready once Cube serves its model, or once a query the client names in its `.env` returns a row. A client's warehouse type and login live in the `.env` in its folder, which Cube reads, never in Dipper's repo ([hosting](hosting.md#local-stack)). [Cube conventions](../docs/cube-conventions.md) describes Dipper's requirements independently of the warehouse.
 
+A DuckLake client can keep its data on a shared volume or in S3-compatible object storage. Both modes use the same Postgres catalog reader. In bucket mode Cube mounts a separate reader settings file and attaches the catalog with the exact data prefix recorded by Pipelines. Readiness requires a one-row query that reads a known value from a lake data file. Modeled queries, developer SQL and the Data page all use this connection. [Client setup](../docs/new-client.md#bucket-backed-ducklake)
+
 ### What Dipper knows of the warehouse
 
 Dipper knows the warehouse by name, never by a way in. `warehouse.get` answers "what warehouse do we use?" and tells the agent which SQL a dbt model is written in.
