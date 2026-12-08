@@ -67,7 +67,12 @@ export {
   type DecisionSettings,
   type YesNo,
 } from "./typesafe/client.ts";
-export { draftPublishApproval, removeSummary, unreadPublish } from "./commands/approvals.ts";
+export {
+  draftPublishApproval,
+  draftsIn,
+  removeSummary,
+  unreadPublish,
+} from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
 export { JoinInput } from "./commands/cube-joins.ts";
 export {

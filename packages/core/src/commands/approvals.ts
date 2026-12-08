@@ -28,6 +28,18 @@ const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Ma
   KINDS.map(({ noun, approval }) => [noun, approval]),
 );
 
+/**
+ * The drafts a draft.publish publishes together in one commit, when its input lists them under
+ * drafts. Undefined for any other call.
+ */
+export function draftsIn(name: string, input: unknown): readonly unknown[] | undefined {
+  if (name !== "draft.publish") {
+    return undefined;
+  }
+  const drafts = entriesOf(input).find(([key]) => key === "drafts")?.[1];
+  return Array.isArray(drafts) ? drafts : undefined;
+}
+
 /** The approval rules for a publish whose input must name the draft's version. */
 export function draftPublishApproval(
   name: string,
@@ -73,6 +85,12 @@ export async function removeSummary(
  * the publish (concept/commands.md, "The in-app agent asks before a write").
  */
 export function unreadPublish(name: string, input: unknown): string | undefined {
+  const together = draftsIn(name, input);
+  if (together !== undefined) {
+    return together
+      .map((draft) => unreadPublish(name, draft))
+      .find((unread) => unread !== undefined);
+  }
   const approval = draftPublishApproval(name, input);
   if (
     approval === undefined ||
@@ -80,5 +98,7 @@ export function unreadPublish(name: string, input: unknown): string | undefined 
   ) {
     return undefined;
   }
-  return `Publish needs the draft's version. ${approval.guidance}`;
+  const named = entriesOf(input).find(([key]) => key === "name")?.[1];
+  const which = name === "draft.publish" && typeof named === "string" ? ` of ${named}` : "";
+  return `Publish needs the draft's version${which}. ${approval.guidance}`;
 }

@@ -94,21 +94,28 @@ const newer = (next: DraftView, shown: DraftView | undefined): boolean =>
   next.version > shown.version ||
   (next.version === shown.version && JSON.stringify(next) !== JSON.stringify(shown));
 
+/** The draft the person looked at, and how the page shows a newer one. */
+interface Seen {
+  readonly api: DraftCalls;
+  readonly app: string;
+  readonly version: number | undefined;
+  readonly show: (next: DraftView) => void;
+}
+
 /**
- * Publishes the draft at the version the person looked at. When core refuses it as a conflict,
- * shows the draft as it is now and says so if it changed since they looked.
+ * Publishes or discards the draft at the version the person looked at. When core refuses it as a
+ * conflict, shows the draft as it is now and says so if it changed since they looked.
  */
-async function publishSeen(
-  api: DraftCalls,
-  app: string,
-  version: number | undefined,
-  show: (next: DraftView) => void,
-): Promise<{ warning?: string | undefined }> {
+async function atSeen<T>(
+  { api, app, version, show }: Seen,
+  verb: "publish" | "discard",
+  act: (version: number) => Promise<T>,
+): Promise<T> {
   if (version === undefined) {
-    throw new ApiError("There is no draft to publish.");
+    throw new ApiError(`There is no draft to ${verb}.`);
   }
   try {
-    return await api.publishDraft(app, version);
+    return await act(version);
   } catch (error) {
     if (!hasCode(error, CONFLICT)) {
       throw error;
@@ -118,7 +125,7 @@ async function publishSeen(
     if (now.version === version) {
       throw error;
     }
-    throw new ApiError("The draft changed since you looked. Check it, then publish again.", {
+    throw new ApiError(`The draft changed since you looked. Check it, then ${verb} again.`, {
       cause: error,
       code: CONFLICT,
     });
@@ -333,6 +340,7 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     async (op) => changed(async () => api.editApp(app, op), "wait"),
     [changed, api, app],
   );
+  const seen: Seen = { api, app, version: view?.version, show };
   const actions: DraftActions = {
     busy,
     problem,
@@ -343,13 +351,15 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     edit,
     publish: () => {
       void run(async () => {
-        const { warning } = await publishSeen(api, app, view?.version, show);
+        const { warning } = await atSeen(seen, "publish", async (version) =>
+          api.publishDraft(app, version),
+        );
         finish({ how: "published", warning });
       }, "end");
     },
     discard: () => {
       void run(async () => {
-        await api.discardDraft(app);
+        await atSeen(seen, "discard", async (version) => api.discardDraft(app, version));
         finish({ how: "discarded" });
       }, "end");
     },

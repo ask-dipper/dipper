@@ -28,6 +28,16 @@ describe("maskContacts", () => {
     expect(maskContacts(value)).toBe(value);
   });
 
+  it("leaves the emails it is told to keep, whatever their case, and masks the rest", () => {
+    const keep = new Set(["sam@acme.com"]);
+    expect(maskContacts("Sam@Acme.com shared it with jo@shopper.example", keep)).toBe(
+      "Sam@Acme.com shared it with [email]",
+    );
+    expect(maskContacts({ people: ["sam@acme.com", "jo@shopper.example"] }, keep)).toEqual({
+      people: ["sam@acme.com", "[email]"],
+    });
+  });
+
   it("masks strings anywhere in a result, and leaves keys, numbers, and nulls alone", () => {
     const result = {
       columns: [{ name: "customers.email", title: "Email" }],

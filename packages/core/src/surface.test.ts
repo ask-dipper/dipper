@@ -1,5 +1,7 @@
 // The rules that differ by surface, which run inside the command layer so no adapter has to repeat
 // them (concept/commands.md).
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -211,5 +213,55 @@ describe("the streamed dataset download", () => {
     await expect(
       downloadDataset({ app: "weekly-sales" }, contextAs("sam@acme.com", SESSION)),
     ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  });
+});
+
+describe("contact masking for someone who manages access", () => {
+  /** The fixture with an admin and a developer who hold no pii scope. */
+  async function managed(): Promise<{ dir: string; text: string }> {
+    const dir = await fixtureRepo({ contactDetails: true });
+    const text = (await readAccessFile(dir)).replace(
+      "  - { email: sam@acme.com",
+      "  - { email: ops@acme.com, role: viewer, admin: true, groups: [marketing] }\n" +
+        "  - { email: build@acme.com, role: developer, groups: [marketing] }\n" +
+        "  - { email: sam@acme.com",
+    );
+    await writeFile(join(dir, "access.yaml"), text);
+    return { dir, text };
+  }
+
+  const as = (at: { dir: string; text: string }, email: string, surface: Surface): Context => ({
+    ...contextAs("sam@acme.com", surface),
+    person: findPerson(at.text, email),
+    repoDir: at.dir,
+  });
+
+  it("shows an admin or developer without pii the workspace's own emails", async () => {
+    const at = await managed();
+    for (const email of ["ops@acme.com", "build@acme.com"]) {
+      const reply = await runCommand("access.list", {}, as(at, email, CHAT));
+      expect(JSON.stringify(reply)).toContain("sam@acme.com");
+      expect(JSON.stringify(reply)).not.toContain("[email]");
+    }
+  });
+
+  it("still masks phone numbers and emails access.yaml doesn't list", async () => {
+    const at = await managed();
+    const appFile = join(at.dir, "apps", "weekly-sales", "app.yaml");
+    await writeFile(
+      appFile,
+      (await readFile(appFile, "utf8")).replace(
+        "Ask sam@acme.com",
+        "Ask sam@acme.com or jo@shopper.example",
+      ),
+    );
+    const reply = await runCommand("app.list", {}, as(at, "ops@acme.com", MCP));
+    expect(JSON.stringify(reply)).toContain("Ask sam@acme.com or [email] or call [phone].");
+  });
+
+  it("masks the workspace's emails too for everyone else without pii", async () => {
+    const at = await managed();
+    const reply = await runCommand("app.list", {}, as(at, "sam@acme.com", MCP));
+    expect(JSON.stringify(reply)).toContain("Ask [email] or call [phone].");
   });
 });

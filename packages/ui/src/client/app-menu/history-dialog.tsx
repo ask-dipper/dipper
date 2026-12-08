@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
 import { Loaded } from "../states/loaded.tsx";
+import { counted } from "../data/format.ts";
 import { dayOf } from "../data/when.ts";
 import { useClock, type Clock } from "../data/clock.ts";
 import { errorMessage, hasCode, useLoad } from "../data/load.ts";
@@ -64,43 +65,61 @@ function Versions({ versions, busy, onRestore, clock }: VersionsProps): ReactNod
 function useRestore({ app, api, callbacks, notify, onClose }: DialogProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  /** The version whose restore would drop the draft's changes, waiting for a yes. */
-  const [replacing, setReplacing] = useState<string>();
-  const restore = (commit: string, replace: boolean): void => {
+  /** The restore that would drop the draft's changes, waiting for a yes. */
+  const [replacing, setReplacing] = useState<Replacing>();
+  /** Restores the version. `over` is the draft the person agreed to drop, when they were asked. */
+  const restore = (commit: string, over?: Replacing): void => {
     setBusy(true);
     setProblem(undefined);
-    api
-      .restoreVersion(app.id, commit, replace)
-      .then((draft) => {
+    const restored = async (): Promise<void> => {
+      try {
+        const draft = await api.restoreVersion(app.id, commit, over?.version);
         callbacks.onDraft?.(draft);
         notify("Restored into the draft. Review and publish it to make it live.");
         onClose();
-      })
-      .catch((error: unknown) => {
-        setBusy(false);
-        // What app.restore_version answers when the draft has changes it would drop.
-        if (hasCode(error, "conflict") && !replace) {
-          setReplacing(commit);
-          return;
+      } catch (error) {
+        // What app.restore_version answers when the draft has changes it would drop, or changed
+        // since the person was asked. Either way they are asked about the draft as it is now.
+        if (!hasCode(error, "conflict")) {
+          throw error;
         }
+        const { version, changes } = await api.getDraft(app.id);
+        setReplacing({ commit, version, changes: changes.length });
+        setProblem(over === undefined ? undefined : "The draft changed since you looked.");
+      }
+    };
+    restored()
+      .catch((error: unknown) => {
         setProblem(errorMessage(error));
+      })
+      .finally(() => {
+        setBusy(false);
       });
   };
   return { busy, problem, replacing, setReplacing, restore };
 }
 
+/** A version to restore, and the draft the person is asked about dropping for it. */
+interface Replacing {
+  readonly commit: string;
+  /** The draft's version when the person was asked, which the restore names. */
+  readonly version: number;
+  readonly changes: number;
+}
+
 interface ReplaceProps {
   readonly busy: boolean;
+  readonly changes: number;
   readonly onReplace: () => void;
   readonly onKeep: () => void;
 }
 
 /** Asks before a restore drops the draft's changes. */
-function Replace({ busy, onReplace, onKeep }: ReplaceProps): ReactNode {
+function Replace({ busy, changes, onReplace, onKeep }: ReplaceProps): ReactNode {
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-card bg-warning-bg p-3">
       <p className="text-[13px]">
-        The draft already has changes. Restoring this version discards them.
+        The draft already has {counted(changes, "change")}. Restoring this version discards them.
       </p>
       <div className="flex gap-2">
         <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={onReplace}>
@@ -143,7 +162,7 @@ export function HistoryDialog(props: DialogProps): ReactNode {
               clock={clock}
               busy={busy}
               onRestore={(commit) => {
-                restore(commit, false);
+                restore(commit);
               }}
             />
           )}
@@ -151,8 +170,9 @@ export function HistoryDialog(props: DialogProps): ReactNode {
         {replacing === undefined ? null : (
           <Replace
             busy={busy}
+            changes={replacing.changes}
             onReplace={() => {
-              restore(replacing, true);
+              restore(replacing.commit, replacing);
             }}
             onKeep={() => {
               setReplacing(undefined);

@@ -213,3 +213,12 @@ export const PublishedVersion = Type.Object(
   strict,
 );
 export type PublishedVersion = Static<typeof PublishedVersion>;
+
+/** The version of the draft whose changes a call throws away. */
+export const SeenVersion = Type.Optional(
+  Type.Integer({
+    minimum: 0,
+    description:
+      "The draft's version you read, from app.get or app.draft.get. If the draft changed since, the call is refused as a conflict, so no change you didn't read is thrown away. The in-app agent must send it. Leave it out to take the draft as it is now.",
+  }),
+);

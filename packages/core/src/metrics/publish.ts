@@ -63,7 +63,7 @@ export async function publishDraft<D extends { readonly cube: string; readonly t
           return Promise.reject(
             new CommandError(
               "conflict",
-              `${planned.name} relies on unpublished drafts: ${deps}. Publish them together with draft.publish using drafts.`,
+              `${planned.name} relies on drafts that aren't published yet: ${deps}. Publish those first, or ask Dipper in the chat to publish them together, which draft.publish does with drafts.`,
             ),
           );
         }

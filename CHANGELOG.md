@@ -11,6 +11,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - On Settings > People, arrow keys in a person's role list now only move through the roles.
   Space or a click picks one. Before, each arrow press saved the role it landed on, so reading
   down the list by keyboard changed the person's role each time. Upgrade step: none.
+- In chat, metrics, segments, and dimensions published together now land in one commit, all or none, so drafts that rely on each other can be published from chat. A direct `draft.publish` with `drafts` asks in Dipper's own words with what each draft changes, and a draft published alone before what it relies on says to publish those first (#194). Upgrade step: none.
+- Discarding an app's draft, and restoring an earlier version over one, now refuse when someone else changed the draft since you looked, and show it as it is now, so a change you didn't see isn't thrown away (#107). `app.discard` and `app.restore_version` take the draft's `version`. Upgrade step: none.
+- An admin or developer without the `pii` scope now sees the emails of the people in `access.yaml` in chat and through the external MCP, so they can manage access there. Customer emails and phone numbers stay masked for them (#10). Upgrade step: none.
 
 ## 0.1.6
 
