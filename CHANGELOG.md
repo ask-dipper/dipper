@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- An admin or developer without the `pii` scope now sees the emails of the people in `access.yaml` in chat and through the external MCP, so they can manage access there. Customer emails and phone numbers stay masked for them (#10). Upgrade step: none.
+
 ## 0.1.6
 
 - Dipper can save and replace source and pipe credentials so Dagster can read them without granting
