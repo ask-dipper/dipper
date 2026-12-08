@@ -41,7 +41,13 @@ const DBT_DRAFT_KINDS = [
   "dbt.snapshot",
   "dbt.seed",
 ] as const satisfies readonly (keyof DraftBodies)[];
-const CUBE_DRAFT_KINDS = ["cube", "cube.access", "cube.edit", "cube.view"] as const;
+const CUBE_DRAFT_KINDS = [
+  "cube",
+  "cube.access",
+  "cube.edit",
+  "cube.view",
+  "cube.view.edit",
+] as const;
 const MEMBER_DRAFT_KINDS = ["metric", "dimension", "segment"] as const;
 
 interface DraftMarks {

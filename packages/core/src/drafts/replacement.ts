@@ -15,3 +15,6 @@ export const Replacement = Type.Object(
   { additionalProperties: false },
 );
 export type Replacement = Static<typeof Replacement>;
+
+/** The replacements one call makes in a file, in order. */
+export const Replacements = Type.Array(Replacement, { minItems: 1, maxItems: 50 });

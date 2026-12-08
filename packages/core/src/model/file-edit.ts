@@ -1,0 +1,144 @@
+// A draft of one model file's text, as cube.edit keeps a cube's file and cube.view.edit a view's
+// (concept/metrics.md#changing-the-model): how replacements change the one shared draft by the
+// version read, and how its preview and publish check it. Each kind brings how its file is found,
+// planned, and checked by Cube.
+import type { TSchema } from "typebox";
+import type { Context } from "../command.ts";
+import type { DraftStep } from "../drafts/kind.ts";
+import { namedVersion } from "../drafts/kind.ts";
+import type { Replacement } from "../drafts/replacement.ts";
+import { storeOf } from "../drafts/store.ts";
+import { replaced } from "../drafts/text-edit.ts";
+import { readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
+import { CommandError } from "../errors.ts";
+import { publishChecked } from "./publish.ts";
+
+/** What every file draft stores beside the name it is kept by. */
+export interface FileDraft {
+  readonly title: string;
+  readonly file: string;
+  readonly text: string;
+  readonly base: string;
+}
+
+/** What a planned file draft tells its author, and what a publish writes. */
+export interface FilePlan {
+  readonly name: string;
+  readonly file: string;
+  readonly text: string;
+  readonly checkedInputs: string;
+  readonly changes: string[];
+  readonly uses: string[];
+  readonly warnings: string[];
+}
+
+/** One kind of file draft. */
+export interface FileEdits<D extends FileDraft, P extends FilePlan> {
+  readonly drafts: Drafts<D>;
+  /** The command that returns the file's text, which a refusal names. */
+  readonly readCommand: string;
+  /** A new draft, which holds the published file as it is. */
+  readonly start: (context: Context, name: string) => Promise<D>;
+  /** Throws when the published file changed after the draft started. */
+  readonly live: (context: Context, draft: D) => Promise<unknown>;
+  /** What the draft changes. Throws when it can't be published. */
+  readonly plan: (context: Context, draft: D) => Promise<P>;
+  /** Has Cube run what the draft changes. Throws when it can't. */
+  readonly check: (context: Context, plan: P) => Promise<void>;
+  /** What the preview shows beside what the draft tells, such as the numbers it moves. */
+  readonly previewed?: (context: Context, plan: P) => Promise<Record<string, unknown>>;
+}
+
+const toldOf = ({ name, file, changes, uses, warnings }: FilePlan) => ({
+  name,
+  file,
+  changes,
+  uses,
+  warnings,
+});
+
+/** The open draft of the file, as the kind's get command shows it beside the published text. */
+export async function openDraftOf<D extends FileDraft>(
+  drafts: Drafts<D>,
+  context: Context,
+  name: string,
+): Promise<{ text: string; version: number; by: string; at: string } | undefined> {
+  const { version, draft } = await storeOf(drafts.store(context)).get(name);
+  return draft && { text: draft.definition.text, version, by: draft.by, at: draft.at };
+}
+
+interface Edit {
+  readonly name: string;
+  readonly edits: readonly Replacement[];
+  /** The draft's version as the caller read it. Left out to start a draft. */
+  readonly version: number | undefined;
+}
+
+/** Makes the replacements in the draft, or in the published file to start one, and saves it. */
+export async function editFileDraft<D extends FileDraft, P extends FilePlan>(
+  kind: FileEdits<D, P>,
+  context: Context,
+  { name, edits, version }: Edit,
+): Promise<ReturnType<typeof toldOf> & { version: number }> {
+  const { drafts, readCommand } = kind;
+  const stored = await storeOf(drafts.store(context)).get(name);
+  const start = stored.draft?.definition ?? (await kind.start(context, name));
+  const expected = stored.draft === undefined ? 0 : stored.version;
+  if (version !== (stored.draft && stored.version)) {
+    throw new CommandError(
+      "conflict",
+      stored.draft === undefined
+        ? `There is no draft of ${name} at version ${String(version)}. Leave the version out to start one from the published file.`
+        : `The draft of ${name} is at version ${String(expected)}. Read it with ${readCommand}, then name that version, so nobody changes a draft they haven't seen.`,
+    );
+  }
+  // A draft the file changed under is told so, whatever the replacements are.
+  await kind.live(context, start);
+  const definition = { ...start, text: replaced(start.text, edits, { readCommand }) };
+  const plan = await kind.plan(context, definition);
+  const saved = await saveDraft(drafts, context, { definition, expected });
+  return { ...toldOf(plan), version: saved };
+}
+
+interface Steps {
+  /** What the preview returns: what the draft tells, and its version. */
+  readonly Previewed: TSchema;
+  readonly Told: TSchema;
+  /** The commit's message for a draft kept by this name. */
+  readonly message: (name: string) => string;
+}
+
+/** What draft.preview and draft.publish run for the kind. */
+export function fileEditSteps<D extends FileDraft, P extends FilePlan>(
+  kind: FileEdits<D, P>,
+  { Previewed, Told, message }: Steps,
+): { preview: DraftStep; publish: DraftStep } {
+  const { drafts, plan, check } = kind;
+  return {
+    preview: {
+      output: Previewed,
+      run: async ({ name }, context) => {
+        const kept = await readDraft(drafts, context, name);
+        const planned = await plan(context, kept.definition);
+        await check(context, planned);
+        const shown = await kind.previewed?.(context, planned);
+        return { ...toldOf(planned), ...shown, version: kept.version };
+      },
+    },
+    publish: {
+      output: Told,
+      run: async (call, context) =>
+        publishChecked(
+          context,
+          drafts,
+          { name: call.name, version: namedVersion(call) },
+          {
+            plan,
+            first: async (planned) => check(context, planned),
+            check: () => undefined,
+            commit: (planned) => ({ message: message(call.name), result: toldOf(planned) }),
+          },
+        ),
+    },
+  };
+}

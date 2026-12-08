@@ -33,6 +33,7 @@ export function fakeCube(setup?: (cube: FakeCube) => void): StartedCube {
     cube.replies.length = 0;
     cube.queries.length = 0;
     cube.metaReads.length = 0;
+    cube.draftMembers.clear();
     setup?.(cube);
   });
   return {
@@ -41,6 +42,9 @@ export function fakeCube(setup?: (cube: FakeCube) => void): StartedCube {
     },
     get members() {
       return fake().members;
+    },
+    get draftMembers() {
+      return fake().draftMembers;
     },
     get cubeMeta() {
       return fake().cubeMeta;

@@ -201,6 +201,17 @@ Use the version returned by preview. Publishing writes `model/views/<name>.yml`.
 
 To update the view, draft the full definition under the same name. If something uses a field, you cannot remove it or change it between a measure and a dimension until you remove those uses. Use `cube.view.remove` only after taking the view out of any apps, alerts, or other places that use it. The source cubes stay in place.
 
+A view written by hand, or a change `cube.view.draft` can't make, is changed as text. `cube.view.get` returns the view's file, and `cube.view.edit` replaces text in it as a draft:
+
+```sh
+dipper cube.view.get '{"view":"sales_overview"}'
+dipper cube.view.edit '{"view":"sales_overview","edits":[{"old":"title: Sales overview","new":"title: Sales at a glance"}]}'
+dipper draft.preview '{"kind":"cube.view.edit","name":"sales_overview"}'
+dipper draft.publish '{"kind":"cube.view.edit","name":"sales_overview","version":1}'
+```
+
+Cube compiles the file each time, and Dipper says which fields the view gains or loses and which groups would see more or less.
+
 ### Several facts in one view
 
 Set `multi_fact` and put the fact cubes first in `paths`, with measures only: two, or as many as `facts` says. Then list their shared dimension cubes by name, not as dotted paths. Every fact must already join each shared dimension directly, many-to-one or one-to-one. For example, with `orders` and `visits` both joined to `days`:

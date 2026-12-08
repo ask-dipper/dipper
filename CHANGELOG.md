@@ -17,6 +17,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - `draft.preview` of a cube's edit now shows each changed metric's numbers as they are now and as
   the draft makes them, over the last 30 completed days and 12 completed months, in chat and on the
   Data page (#49). Upgrade step: none.
+- Developers can change a Cube view written by hand from chat and the CLI: `cube.view.get` reads its file, `cube.view.edit` drafts a change to its text, and `draft.preview` and `draft.publish` with the kind `cube.view.edit` check it in Cube and commit it. The draft says which fields the view gains or loses and which groups would see more or less. `cube.view.remove` also removes a hand-written view that has its file to itself (#47). Upgrade step: none.
 
 ## 0.1.6
 

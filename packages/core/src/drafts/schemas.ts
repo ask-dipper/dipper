@@ -83,3 +83,16 @@ export function CheckedNow<P extends TProperties>(
     ),
   });
 }
+
+/** A file's open draft, as cube.get and cube.view.get show it beside the published text. */
+export const OpenFileDraft = Type.Optional(
+  Type.Object({ text: Type.String(), version: Version, by: Type.String(), at: Type.String() }),
+);
+
+/** What a draft of one model file stores beside the name it is kept by. */
+export const FILE_DRAFT = {
+  title: Type.String({ description: "Its title when the draft started." }),
+  file: Type.String({ description: "Its file in the client repo." }),
+  text: Type.String({ description: "The file's whole text as the draft has it." }),
+  base: Type.String({ description: "A hash of the published file the draft started from." }),
+};
