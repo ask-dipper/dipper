@@ -5,7 +5,14 @@ import { summaryOf } from "../drafts/versioned.ts";
 import { planAudience } from "./audience.ts";
 import { planCubeEdit } from "./edit-plan.ts";
 import { planCube } from "./plan.ts";
-import { AUDIENCE_DRAFTS, CUBE_DRAFTS, CUBE_EDIT_DRAFTS, VIEW_DRAFTS } from "./stored.ts";
+import {
+  AUDIENCE_DRAFTS,
+  CUBE_DRAFTS,
+  CUBE_EDIT_DRAFTS,
+  VIEW_DRAFTS,
+  VIEW_EDIT_DRAFTS,
+} from "./stored.ts";
+import { planViewEdit } from "./view-edit-plan.ts";
 import { planView } from "./view-plan.ts";
 
 const counted = (count: number, one: string): string =>
@@ -72,4 +79,10 @@ export const viewDraftSummary = summaryOf(VIEW_DRAFTS, async ({ definition }, co
 export const cubeEditSummary = summaryOf(CUBE_EDIT_DRAFTS, async (kept, context) => {
   const { changes, uses, warnings } = await planCubeEdit(context, kept.definition);
   return `Edits the cube ${kept.name}. ${[...changes, ...uses, ...warnings].join(" ")}`;
+});
+
+/** What publishing a view's file draft changes, who sees more or less, and what uses the view. */
+export const viewEditSummary = summaryOf(VIEW_EDIT_DRAFTS, async (kept, context) => {
+  const { changes, uses, warnings } = await planViewEdit(context, kept.definition);
+  return `Edits the Cube view ${kept.name}. ${[...changes, ...uses, ...warnings].join(" ")}`;
 });

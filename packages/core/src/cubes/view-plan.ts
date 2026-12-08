@@ -18,8 +18,11 @@ import { readExpression } from "../metrics/expression.ts";
 import { isPersonal } from "../model/policy.ts";
 import type { ViewDraft } from "./view-draft.ts";
 
-/** Read only the files Dipper owns: never replace a hand-written view or another view's file. */
-export async function editableView(
+/**
+ * Read only the files Dipper owns: cube.view.draft never replaces a hand-written view or another
+ * view's file, which cube.view.edit changes as text.
+ */
+async function editableView(
   repoDir: string,
   name: string,
 ): Promise<{ view: ManagedView; file: string; text: string } | undefined> {
@@ -32,7 +35,7 @@ export async function editableView(
   if (view === undefined) {
     throw new CommandError(
       "conflict",
-      `${file} is not a Cube view Dipper can change. Edit it in the client repo.`,
+      `${file} holds a view Dipper didn't make, so cube.view.draft won't replace it. Read it with cube.view.get and change it with cube.view.edit.`,
     );
   }
   return { view, file, text };

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Developers can change a Cube view written by hand from chat and the CLI: `cube.view.get` reads its file, `cube.view.edit` drafts a change to its text, and `draft.preview` and `draft.publish` with the kind `cube.view.edit` check it in Cube and commit it. The draft says which fields the view gains or loses and which groups would see more or less. `cube.view.remove` also removes a hand-written view that has its file to itself (#47). Upgrade step: none.
+
 ## 0.1.6
 
 - Dipper can save and replace source and pipe credentials so Dagster can read them without granting

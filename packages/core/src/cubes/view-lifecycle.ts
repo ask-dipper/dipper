@@ -1,3 +1,4 @@
+import Type from "typebox";
 import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMeta, loadQuery, membersOf, type CubeConnection } from "../cube/client.ts";
@@ -9,7 +10,9 @@ import { readModel } from "../model/model.ts";
 import { usesOfCube } from "../model-uses.ts";
 import { EVERYONE } from "../model/policy.ts";
 import { writeChecked } from "../model/publish.ts";
-import { editableView, type ViewPlan } from "./view-plan.ts";
+import { checkYaml } from "../parse.ts";
+import { viewFileOf } from "./view-edit-plan.ts";
+import type { ViewPlan } from "./view-plan.ts";
 
 async function visibleIn(
   cube: CubeConnection,
@@ -75,10 +78,19 @@ export async function checkView(context: Context, plan: ViewPlan): Promise<void>
   });
 }
 
+/** A file that holds one view and nothing else, which removing the view removes. */
+const Alone = Type.Object(
+  { views: Type.Tuple([Type.Record(Type.String(), Type.Unknown())]) },
+  { additionalProperties: false },
+);
+
 async function removalOf(context: Context, name: string) {
-  const own = await editableView(context.repoDir, name);
-  if (own === undefined) {
-    throw new CommandError("not_found", `There is no managed Cube view named ${name}.`);
+  const own = await viewFileOf(context.repoDir, name);
+  if ("problems" in checkYaml(Alone, own.text)) {
+    throw new CommandError(
+      "conflict",
+      `${own.file} holds more than the view ${name}, so removing the view can't remove the file. Take the view out of the file with cube.view.edit.`,
+    );
   }
   const uses = await usesOfCube(context, await readModel(context.repoDir), name);
   if (uses.length > 0) {
@@ -87,13 +99,16 @@ async function removalOf(context: Context, name: string) {
       `The view ${name} is used by ${uses.join(", ")}. Remove those uses before removing the view.`,
     );
   }
-  if ((await context.draftStores?.["cube.view"]?.get(name))?.draft !== undefined) {
-    throw new CommandError(
-      "conflict",
-      `The view ${name} has an open draft. Publish or discard it first.`,
-    );
+  for (const kind of ["cube.view", "cube.view.edit"] as const) {
+    if ((await context.draftStores?.[kind]?.get(name))?.draft !== undefined) {
+      throw new CommandError(
+        "conflict",
+        `The view ${name} has an open draft. Publish or discard it first.`,
+      );
+    }
   }
-  return own;
+  const title = typeof own.view["title"] === "string" ? own.view["title"] : name;
+  return { file: own.file, text: own.text, title };
 }
 
 /** Check the model without the view before removing its file. Never remove a view in use. */
@@ -118,8 +133,8 @@ export async function removeView(
       }
     },
     conflict: () => `The view ${name} changed while Cube was checking it. Try again.`,
-    commit: ({ view, file }) => ({
-      message: `Remove Cube view "${view.title ?? name}"`,
+    commit: ({ title, file }) => ({
+      message: `Remove Cube view "${title}"`,
       result: { name, file },
     }),
   });

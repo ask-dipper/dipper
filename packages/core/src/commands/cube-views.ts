@@ -91,7 +91,7 @@ export const viewKept: KeptKind = {
 
 const remove = defineCommand({
   name: "cube.view.remove",
-  description: `Removes a managed Cube view if nothing uses it and Cube can load the model without it. ${ONLY} No source cube or mart is changed.`,
+  description: `Removes a Cube view, made in Dipper or written by hand, if nothing uses it and Cube can load the model without it. The view's file is removed, so a view that shares its file is taken out with cube.view.edit. ${ONLY} No source cube or mart is changed.`,
   input: Named,
   output: Type.Object({ name: ViewName, file: Type.String() }),
   effects: "write",

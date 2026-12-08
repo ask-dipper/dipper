@@ -23,6 +23,11 @@ export interface FakeCube {
   readonly cube: CubeConnection;
   /** Members by group. Callers see the members of every group they're in. */
   readonly members: Map<string, FakeMember[]>;
+  /**
+   * Members by group as a draft of the model would have them. While it holds any, a /meta request
+   * that names a draft is answered from it, so a test can tell the draft from the live model.
+   */
+  readonly draftMembers: Map<string, FakeMember[]>;
   /** Each cube's meta, by cube name, such as the sources it reads. */
   readonly cubeMeta: Map<string, Record<string, unknown>>;
   /** Each cube's own title and description, by cube name. */
@@ -63,9 +68,10 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
       ],
     ],
   ]);
+  const draftMembers: FakeCube["draftMembers"] = new Map();
   const cubeMeta = new Map<string, Record<string, unknown>>();
   const cubeWording: FakeCube["cubeWording"] = new Map();
-  const model = { members, cubeMeta, cubeWording, metaReads: [] };
+  const model = { members, draftMembers, cubeMeta, cubeWording, metaReads: [] };
   const replies: FakeCube["replies"] = [];
   const queries: unknown[] = [];
   const server: Server = createServer((request, response) => {
@@ -82,14 +88,15 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
       return withTotal(query, typeof next === "function" ? next(query) : next);
     };
     request.on("end", () => {
-      const groups = groupsOf(request.headers.authorization ?? "");
+      const { groups, drafted } = claimsOf(request.headers.authorization ?? "");
       const body: unknown = text === "" ? undefined : JSON.parse(text);
       const isMeta = request.url?.endsWith("/meta") === true;
       if (!isMeta && options.load !== undefined) {
         options.load(received(body), response);
         return;
       }
-      send(response, isMeta ? meta(model, groups) : queued(received(body)));
+      const listed = drafted && draftMembers.size > 0 ? draftMembers : members;
+      send(response, isMeta ? meta({ ...model, members: listed }, groups) : queued(received(body)));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -135,14 +142,18 @@ function withTotal(query: unknown, reply: Record<string, unknown> | undefined): 
   return { ...reply, total: Array.isArray(data) ? data.length : 0 };
 }
 
-/** Reads the groups from the token without checking it. cube.test.ts checks the signature. */
-function groupsOf(authorization: string): string[] {
+/**
+ * Reads the groups from the token without checking it, and whether it names a draft.
+ * cube.test.ts checks the signature.
+ */
+function claimsOf(authorization: string): { groups: string[]; drafted: boolean } {
   const [, payload = ""] = authorization.split(".");
   const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString() || "{}");
-  if (typeof claims !== "object" || claims === null || !("groups" in claims)) {
-    return [];
+  if (typeof claims !== "object" || claims === null) {
+    return { groups: [], drafted: false };
   }
-  return Array.isArray(claims.groups) ? claims.groups.filter((g) => typeof g === "string") : [];
+  const groups = "groups" in claims && Array.isArray(claims.groups) ? claims.groups : [];
+  return { groups: groups.filter((g) => typeof g === "string"), drafted: "draft" in claims };
 }
 
 /** A reply to Dipper's query of a coverage cube: each source's time, or null for unknown. */

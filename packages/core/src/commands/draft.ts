@@ -12,6 +12,7 @@ import { DraftSummary, ReadVersion, Started } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { cubeAccessKept } from "./cube-access.ts";
 import { cubeEditKept } from "./cube-edit.ts";
+import { viewEditKept } from "./cube-view-edit.ts";
 import { viewKept } from "./cube-views.ts";
 import { cubeKept } from "./cubes.ts";
 import { dbtKind } from "./dbt.ts";
@@ -32,6 +33,7 @@ export const KINDS: readonly KeptKind[] = [
   dimensionKept,
   cubeKept,
   viewKept,
+  viewEditKept,
   cubeAccessKept,
   cubeEditKept,
   dbtKind,

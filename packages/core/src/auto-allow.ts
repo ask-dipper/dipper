@@ -102,6 +102,9 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
 /** The app.set fields that change who sees or owns an app, or lock it. */
 const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];
 
+/** The kinds of draft whose publish can change who sees something. */
+const SEEN_KINDS = ["cube.access", "cube.edit", "cube.view.edit"];
+
 /** The input's fields and their values. None when it isn't an object. */
 const entriesOf = (input: unknown): [string, unknown][] =>
   typeof input === "object" && input !== null ? Object.entries(input) : [];
@@ -117,10 +120,8 @@ export function changesWhoSees(name: string, input: unknown): boolean {
   }
   const fields = entriesOf(input);
   if (name === "draft.publish") {
-    // Who sees a cube, and a cube's file, which can narrow who sees a member.
-    return fields.some(
-      ([key, value]) => key === "kind" && (value === "cube.access" || value === "cube.edit"),
-    );
+    // Who sees a cube, and a cube's or a view's file, which can change who sees a member.
+    return fields.some(([key, value]) => key === "kind" && SEEN_KINDS.includes(String(value)));
   }
   return name === "app.set" && fields.some(([key]) => APP_ACCESS_FIELDS.includes(key));
 }
