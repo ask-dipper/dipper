@@ -2,7 +2,7 @@
 // to tick under it. Adding a person picks only a role. It looks like the groups and scopes pickers beside it (pick-many.tsx), and
 // each change is saved as it is made.
 import { ChevronDownIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type FocusEvent, type ReactNode } from "react";
 import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
 import { Label } from "../../../vendor/shadcn/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
@@ -89,6 +89,14 @@ function Admin({ label, admin, onAdmin }: AdminProps): ReactNode {
   );
 }
 
+/**
+ * Keeps Radix from picking the role an arrow key lands on: a pick here is saved at once, so
+ * reading down the list would give each role in turn. Space or a click picks.
+ */
+const stayUnpicked = (event: FocusEvent): void => {
+  event.preventDefault();
+};
+
 /** The roles, one of which is picked. */
 function Roles({ label, role, onRole }: Pick<RolePickerProps, "label" | "role" | "onRole">) {
   return (
@@ -102,7 +110,12 @@ function Roles({ label, role, onRole }: Pick<RolePickerProps, "label" | "role" |
     >
       {ROLES.map(({ value, label: name, about }) => (
         <span key={value} className="flex items-start gap-2.5">
-          <RadioGroupItem id={`${label}-${value}`} value={value} className="mt-0.5" />
+          <RadioGroupItem
+            id={`${label}-${value}`}
+            value={value}
+            className="mt-0.5"
+            onFocus={stayUnpicked}
+          />
           <Label htmlFor={`${label}-${value}`} className="flex-col items-start gap-0.5 text-[13px]">
             {name}
             <span className="leading-snug font-normal text-fg-2">{about}</span>

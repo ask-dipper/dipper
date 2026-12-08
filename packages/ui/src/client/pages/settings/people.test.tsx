@@ -145,6 +145,25 @@ test("isn't offered to someone who isn't an admin", async () => {
   expect(screen.queryByRole("link", { name: "People" })).toBeNull();
 });
 
+test("arrow keys move through the roles without saving one, and Space saves the role it is on", async () => {
+  const changePerson = vi.fn(async () => Promise.resolve(SAM));
+  show({ changePerson });
+  const sam = await rowOf("sam@acme.com");
+  fireEvent.click(within(sam).getByRole("button", { name: "Role of sam@acme.com" }));
+  const viewer = await screen.findByRole("radio", { name: /^Viewer/ });
+  const editor = screen.getByRole("radio", { name: /^Editor/ });
+  viewer.focus();
+  fireEvent.keyDown(viewer, { key: "ArrowDown" });
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(editor);
+  });
+  fireEvent.keyUp(editor, { key: "ArrowDown" });
+  expect(changePerson).not.toHaveBeenCalled();
+  // A browser turns Space on a button into a click.
+  fireEvent.click(editor);
+  expect(changePerson).toHaveBeenCalledWith("sam@acme.com", { role: "editor" });
+});
+
 test("changes everyone ticked at once: one command each for a group and a role", async () => {
   const setHolding = vi.fn(async () => Promise.resolve({}));
   const changePeopleRole = vi.fn(async () => Promise.resolve());
