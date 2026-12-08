@@ -14,7 +14,7 @@ import {
   withEntries,
 } from "../apps/drafts/draft.ts";
 import { hashOf } from "../apps/drafts/replay.ts";
-import { DraftView, Published, type DraftEntry } from "../apps/drafts/schema.ts";
+import { DraftView, Published, SeenVersion, type DraftEntry } from "../apps/drafts/schema.ts";
 import { appFile, findApp } from "../apps/files.ts";
 import { canLock } from "../apps/permissions.ts";
 import { fileAt, isGitRoot } from "../repo/git.ts";
@@ -102,7 +102,7 @@ function mayRestore(app: App, text: string, context: Context): void {
 export const appRestoreVersion = defineCommand({
   name: "app.restore_version",
   description:
-    "Puts an earlier published version of an app, from app.history, into its draft as one change, to review and publish like any other. The app's owner, lock, and sharing stay as they are now. If the draft already has changes, it is refused unless replace is true, which discards them. Any editor who can see the app can, unless it is locked.",
+    "Puts an earlier published version of an app, from app.history, into its draft as one change, to review and publish like any other. The app's owner, lock, and sharing stay as they are now. If the draft already has changes, it is refused unless replace is true, which discards them. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked.",
   input: Type.Object(
     {
       app: AppId,
@@ -113,6 +113,7 @@ export const appRestoreVersion = defineCommand({
       replace: Type.Optional(
         Type.Boolean({ description: "True discards the draft's changes first." }),
       ),
+      version: SeenVersion,
     },
     strict,
   ),
@@ -120,7 +121,7 @@ export const appRestoreVersion = defineCommand({
   effects: "write",
   draft: true,
   role: "editor",
-  run: async ({ app: id, commit, replace = false }, context) => {
+  run: async ({ app: id, commit, replace = false, version }, context) => {
     // Who may edit the app comes first, so a locked app says so before any version is read.
     const { app } = await openAppDraft(context, id, { change: true });
     const text = await versionAt(context.repoDir, id, commit);
@@ -133,19 +134,24 @@ export const appRestoreVersion = defineCommand({
       commit,
       text,
     };
-    await changeAppDraft(context, id, (draft, { text: now }) => {
-      if (draft.entries.length > 0 && !replace) {
-        throw new CommandError(
-          "conflict",
-          `The draft already has ${String(draft.entries.length)} changes. Restore with replace: true to discard them.`,
-        );
-      }
-      const from =
-        replace && now !== undefined
-          ? { ...draft, base: { text: now, hash: hashOf(now) }, entries: [] }
-          : draft;
-      return withEntries(context, from, [entry]);
-    });
+    await changeAppDraft(
+      context,
+      id,
+      (draft, { text: now }) => {
+        if (draft.entries.length > 0 && !replace) {
+          throw new CommandError(
+            "conflict",
+            `The draft already has ${String(draft.entries.length)} changes. Restore with replace: true to discard them.`,
+          );
+        }
+        const from =
+          replace && now !== undefined
+            ? { ...draft, base: { text: now, hash: hashOf(now) }, entries: [] }
+            : draft;
+        return withEntries(context, from, [entry]);
+      },
+      version,
+    );
     return { result: await readDraftView(context, id) };
   },
 });

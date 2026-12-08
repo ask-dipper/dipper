@@ -434,15 +434,23 @@ export const api = {
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (app: string, version: number): Promise<Published> =>
     run("app.publish", { app, version }, Published),
-  discardDraft: async (app: string): Promise<void> => {
-    await run("app.discard", { app }, DiscardedApp);
+  /** Discards the draft at the version the person saw. A draft that changed since is refused. */
+  discardDraft: async (app: string, version: number): Promise<void> => {
+    await run("app.discard", { app, version }, DiscardedApp);
   },
   /** Each published version, newest first. */
   appHistory: async (app: string): Promise<PublishedVersion[]> =>
     run("app.history", { app }, Type.Array(PublishedVersion)),
-  /** Puts an earlier version into the draft. `replace` discards the draft's changes first. */
-  restoreVersion: async (app: string, commit: string, replace: boolean): Promise<DraftView> =>
-    run("app.restore_version", { app, commit, replace }, DraftView),
+  /**
+   * Puts an earlier version into the draft. `replacing` is the version of the draft whose changes
+   * the person agreed to discard first. A draft that changed since is refused.
+   */
+  restoreVersion: async (app: string, commit: string, replacing?: number): Promise<DraftView> =>
+    run(
+      "app.restore_version",
+      { app, commit, ...(replacing === undefined ? {} : { replace: true, version: replacing }) },
+      DraftView,
+    ),
   listHubs: async (): Promise<HubSummary[]> => run("hub.list", {}, Type.Array(HubSummary)),
   /** The hub with the tabs the person can open. */
   getHub: async (hub: string): Promise<LiveHub> => run("hub.get", { hub }, LiveHub),

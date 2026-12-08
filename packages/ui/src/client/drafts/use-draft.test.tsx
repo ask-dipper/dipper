@@ -198,3 +198,36 @@ it.each(["publish", "discard"] as const)(
     });
   },
 );
+
+it("discards the version the person saw, and shows a draft that changed since instead", async () => {
+  const start = draft("sales");
+  const moved = draft("sales", 2);
+  const discardDraft = vi
+    .fn<DraftCalls["discardDraft"]>()
+    .mockRejectedValueOnce(new ApiError("The draft changed.", { code: "conflict" }))
+    .mockResolvedValue(undefined);
+  const api = fakeApi({
+    discardDraft,
+    getDraft: vi.fn<DraftCalls["getDraft"]>().mockResolvedValue(moved),
+  });
+  const onEnd = vi.fn();
+  const { result } = renderHook(() => useDraft({ api, app: "sales", start, editor: true, onEnd }));
+  act(() => {
+    result.current.actions.discard();
+  });
+  await waitFor(() => {
+    expect(result.current.actions.problem).toBe(
+      "The draft changed since you looked. Check it, then discard again.",
+    );
+  });
+  expect(discardDraft).toHaveBeenCalledWith("sales", 1);
+  expect(result.current.view).toBe(moved);
+  expect(onEnd).not.toHaveBeenCalled();
+  act(() => {
+    result.current.actions.discard();
+  });
+  await waitFor(() => {
+    expect(onEnd).toHaveBeenCalledWith({ how: "discarded" });
+  });
+  expect(discardDraft).toHaveBeenLastCalledWith("sales", 2);
+});

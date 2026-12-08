@@ -245,6 +245,20 @@ describe("app.discard", () => {
     );
     await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
   });
+
+  it("refuses a draft that changed since the version the caller read, and keeps it", async () => {
+    await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
+    await repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [resizeOrders] });
+    await expect(
+      repo.run("li@acme.com", "app.discard", { app: "sales", version: 1 }),
+    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toMatchObject(
+      { result: { version: 2, changes: [{}, {}] } },
+    );
+    await expect(
+      repo.run("li@acme.com", "app.discard", { app: "sales", version: 2 }),
+    ).resolves.toEqual({ ok: true, result: { app: "sales" } });
+  });
 });
 
 describe("app.create", () => {

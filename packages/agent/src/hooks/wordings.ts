@@ -278,7 +278,8 @@ function asking(name: string, input: unknown, title: string | undefined): string
  * own words already state.
  */
 const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
-  "app.restore_version": ["replace"],
+  "app.discard": ["version"],
+  "app.restore_version": ["replace", "version"],
   "draft.discard": ["kind", "version"],
   "draft.publish": ["kind"],
   "model.rename": ["kind"],

@@ -18,6 +18,7 @@ import {
   DiscardedApp,
   DraftView,
   EditedApp,
+  SeenVersion,
   type DraftEntry,
 } from "../apps/drafts/schema.ts";
 import { AppOp, AppId, Title } from "@dipper/contracts";
@@ -199,18 +200,23 @@ export const appDraftUndo = defineCommand({
 
 export const appDiscard = defineCommand({
   name: "app.discard",
-  description: `Discards an app's draft and every change in it. The published app stays as it is; an app never published is gone. ${WHO}`,
-  input: Type.Object({ app: AppId }, strict),
+  description: `Discards an app's draft and every change in it. The published app stays as it is; an app never published is gone. With version, a draft that changed since that version is refused. ${WHO}`,
+  input: Type.Object({ app: AppId, version: SeenVersion }, strict),
   output: DiscardedApp,
   effects: "write",
   role: "editor",
-  run: async ({ app }, context) => {
-    await changeAppDraft(context, app, (_, opened) => {
-      if (opened.stored.draft === undefined) {
-        throw new CommandError("not_found", `${opened.app.title} has no draft.`);
-      }
-      return null;
-    });
+  run: async ({ app, version }, context) => {
+    await changeAppDraft(
+      context,
+      app,
+      (_, opened) => {
+        if (opened.stored.draft === undefined) {
+          throw new CommandError("not_found", `${opened.app.title} has no draft.`);
+        }
+        return null;
+      },
+      version,
+    );
     return { result: { app } };
   },
 });

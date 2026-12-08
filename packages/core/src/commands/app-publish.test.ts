@@ -323,4 +323,20 @@ describe("app.history and app.restore_version", () => {
       repo.run("li@acme.com", "app.restore_version", { app: "sales", commit: "abcdef0" }),
     ).resolves.toEqual(failed("not_found", "The app sales has no version at abcdef0."));
   });
+
+  it("refuses to replace a draft that changed since the version the caller read", async () => {
+    const [, start] = await published();
+    await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
+    const seen = await repo.run("li@acme.com", "app.draft.get", { app: "sales" });
+    const version: unknown = seen.ok ? Reflect.get(Object(seen.result), "version") : undefined;
+    const resize = { op: "layout.resize", id: "orders", w: 4 };
+    await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [resize] });
+    const input = { app: "sales", commit: start?.commit, replace: true };
+    await expect(
+      repo.run("li@acme.com", "app.restore_version", { ...input, version }),
+    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toMatchObject(
+      { result: { changes: [{ by: "li@acme.com" }, { by: "li@acme.com" }] } },
+    );
+  });
 });
