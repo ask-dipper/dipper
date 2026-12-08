@@ -108,7 +108,7 @@ A table in the client's dbt project that keeps one row for each version of a rec
 _Avoid_: history table, SCD (in what people read), snapshot (for a load that reads its source whole)
 
 **dbt seed**:
-A small table someone hands Dipper as CSV to keep for later, committed to the client's dbt project and changed only by replacing the whole file. Company data people keep editing belongs in a Google Sheet load instead.
+A small table someone hands Dipper as CSV to keep for later, committed to the client's dbt project and changed by replacing the whole file or by adding or correcting one row. Company data people keep editing belongs in a Google Sheet load instead.
 _Avoid_: upload, lookup table, dataset
 
 **AI model**:

@@ -6,6 +6,7 @@ import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeCube } from "../test/fake-cube.ts";
 import { runCommand } from "../registry.ts";
+import { martSql } from "./mart-sql.ts";
 import { clientRepo, failed, fixtureRepo, supportContext } from "./client-repo.ts";
 
 const Marts = Type.Object({
@@ -411,6 +412,12 @@ describe("mart.sql", () => {
       ok: true,
       result: { file: "transform/models/fct_shipments.sql", sql: "select 1\n" },
     });
+  });
+
+  it("sends a change to a model to dbt.get and dbt.edit, as the agent's rules do", () => {
+    expect(martSql.guidance).toContain("dbt.get");
+    expect(martSql.guidance).toContain("dbt.edit");
+    expect(martSql.guidance).not.toContain("replaces the whole file");
   });
 
   it("does not follow a link instead of a model file", async () => {
