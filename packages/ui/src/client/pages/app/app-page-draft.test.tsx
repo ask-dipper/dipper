@@ -283,7 +283,7 @@ describe("Review", () => {
     expect(dialog.textContent).toContain("Drop all 2 changes?");
     fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
     await waitFor(() => {
-      expect(discardDraft).toHaveBeenCalledWith("sales");
+      expect(discardDraft).toHaveBeenCalledWith("sales", 4);
     });
   });
 

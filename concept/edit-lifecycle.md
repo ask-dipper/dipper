@@ -17,6 +17,7 @@
 - **Review** lists each change since the last publish with who made it and when, and shows the page with changed components highlighted. A move or resize marks only the component it names, not the ones that shifted to make room. A changed component is marked by a ring on its card and nothing is added inside it, so the card lays out as it will once published. An editor can undo a single change before publishing.
 - **Publish** sends the whole draft. A draft that fails validation can't be published; Review shows the errors, and the agent offers to fix them.
 - **Publish can name the draft's version.** `app.publish` takes the version of the draft the caller read, and refuse when the draft changed since. Version 0 means the app had no draft, however many drafts were discarded before. The in-app agent and the UI must send it, so a person publishes the draft as they saw it ([commands](commands.md)). When the draft changed since, Review shows it as it is now and the person publishes again. The CLI and external MCP may leave it out to publish the draft as it is now.
+- **Discard names the version too.** `app.discard` takes the version of the draft the caller read, as publish does, and refuses when the draft changed since, so nobody throws away a change they didn't see. Review then shows the draft as it is now and the person discards again. The in-app agent and the UI must send it. The CLI and external MCP may leave it out.
 - **Old drafts.** Drafts never delete themselves, with one exception: when a publish committed but couldn't clear its draft, the changes the published file already holds leave the draft the next time it opens. Any editor who can publish the app can discard its draft.
 
 ### Who can edit and publish
@@ -33,7 +34,7 @@ The app's settings (title, icon, owner, visibility, lock, archive) are the excep
 ### History and restore
 
 - **History** in the app's "⋯" menu lists each publish with who, when, and the generated message, from `git log` (`app.history`).
-- **Restore** puts an earlier version into the draft (`app.restore_version`), where it goes through Review and publish like any other change. If the draft already has changes, Restore asks first.
+- **Restore** puts an earlier version into the draft (`app.restore_version`), where it goes through Review and publish like any other change. If the draft already has changes, Restore asks first, saying how many, and the restore names the version of the draft the person was asked about. If the draft changed since, it is refused and Restore asks again about the draft as it is now.
 
 ## Roles
 

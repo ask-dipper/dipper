@@ -20,19 +20,29 @@ export const seesContacts = (groups: readonly string[]): boolean => groups.inclu
 export const hasContactMask = (text: string): boolean =>
   text.includes(EMAIL_MASK) || text.includes(PHONE_MASK);
 
-/** Returns the value with every email address and phone number in its strings masked. */
-export function maskContacts(value: string): string;
-export function maskContacts(value: unknown): unknown;
-export function maskContacts(value: unknown): unknown {
+/** The emails that stay as written, in lowercase. */
+type Kept = ReadonlySet<string>;
+
+const NONE: Kept = new Set();
+
+/**
+ * Returns the value with every email address and phone number in its strings masked. An email in
+ * `keep`, which holds lowercase addresses, stays as written.
+ */
+export function maskContacts(value: string, keep?: Kept): string;
+export function maskContacts(value: unknown, keep?: Kept): unknown;
+export function maskContacts(value: unknown, keep: Kept = NONE): unknown {
   if (typeof value === "string") {
-    return value.replace(EMAIL, EMAIL_MASK).replace(PHONE, PHONE_MASK);
+    return value
+      .replace(EMAIL, (email) => (keep.has(email.toLowerCase()) ? email : EMAIL_MASK))
+      .replace(PHONE, PHONE_MASK);
   }
   if (Array.isArray(value)) {
-    return value.map(maskContacts);
+    return value.map((item: unknown) => maskContacts(item, keep));
   }
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, maskContacts(item)]),
+      Object.entries(value).map(([key, item]) => [key, maskContacts(item, keep)]),
     );
   }
   return value;

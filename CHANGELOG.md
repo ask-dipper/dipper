@@ -13,6 +13,13 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - On Settings > People, arrow keys in a person's role list now only move through the roles.
   Space or a click picks one. Before, each arrow press saved the role it landed on, so reading
   down the list by keyboard changed the person's role each time. Upgrade step: none.
+- In chat, metrics, segments, and dimensions published together now land in one commit, all or none, so drafts that rely on each other can be published from chat. A direct `draft.publish` with `drafts` asks in Dipper's own words with what each draft changes, and a draft published alone before what it relies on says to publish those first (#194). Upgrade step: none.
+- Discarding an app's draft, and restoring an earlier version over one, now refuse when someone else changed the draft since you looked, and show it as it is now, so a change you didn't see isn't thrown away (#107). `app.discard` and `app.restore_version` take the draft's `version`. Upgrade step: none.
+- An admin or developer without the `pii` scope now sees the emails of the people in `access.yaml` in chat and through the external MCP, so they can manage access there. Customer emails and phone numbers stay masked for them (#10). Upgrade step: none.
+- `draft.preview` of a cube's edit now shows each changed metric's numbers as they are now and as
+  the draft makes them, over the last 30 completed days and 12 completed months, in chat and on the
+  Data page (#49). Upgrade step: none.
+- Developers can change a Cube view written by hand from chat and the CLI: `cube.view.get` reads its file, `cube.view.edit` drafts a change to its text, and `draft.preview` and `draft.publish` with the kind `cube.view.edit` check it in Cube and commit it. The draft says which fields the view gains or loses and which groups would see more or less. `cube.view.remove` also removes a hand-written view that has its file to itself (#47). Upgrade step: none.
 
 ## 0.1.6
 

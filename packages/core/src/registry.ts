@@ -73,6 +73,7 @@ import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts"
 import { dbtSeedEdit } from "./commands/dbt-seed-edit.ts";
 import { dbtSeedDraft, dbtSeedRemove } from "./commands/dbt-seed.ts";
 import { cubeDraft } from "./commands/cubes.ts";
+import { cubeViewEdit, cubeViewGet } from "./commands/cube-view-edit.ts";
 import { cubeViewCommands } from "./commands/cube-views.ts";
 import { cubeAccessDraft } from "./commands/cube-access.ts";
 import { cubeEdit, cubeGet } from "./commands/cube-edit.ts";
@@ -169,6 +170,8 @@ export const commands: readonly Command[] = [
   lineageGet,
   cubeDraft,
   ...cubeViewCommands,
+  cubeViewGet,
+  cubeViewEdit,
   dbtDraft,
   dbtGet,
   dbtEdit,

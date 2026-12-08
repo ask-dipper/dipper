@@ -8,7 +8,10 @@ import {
   type Failure,
   type Surface,
 } from "./command.ts";
+import { hasRole, parseAccess } from "./access/access.ts";
+import { readAccessFile } from "./access/file.ts";
 import { asksFirst } from "./asks.ts";
+import { ifMissing } from "./repo/files.ts";
 import { maskContacts, seesContacts } from "./privacy/mask.ts";
 
 const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {
@@ -102,15 +105,33 @@ export const contactsMaskedFor = (context: Context): boolean =>
   feedsModel(context.surface) && !seesContacts(context.person.groups);
 
 /**
+ * The emails access.yaml lists, in lowercase, for someone who manages access: an admin or a
+ * developer. They stay unmasked so access can be managed in chat without the pii scope
+ * (concept/privacy-and-retention.md#what-reaches-an-ai-model). Read after the command ran, so a
+ * person it just added is among them. Nobody else keeps any.
+ */
+async function workspaceEmails({ person, repoDir }: Context): Promise<ReadonlySet<string>> {
+  if (!person.admin && !hasRole(person, "developer")) {
+    return new Set();
+  }
+  // With no file, nobody is listed.
+  const file = await readAccessFile(repoDir).catch(ifMissing(undefined));
+  const people = file === undefined ? [] : parseAccess(file).people;
+  return new Set(people.map(({ email }) => email.toLowerCase()));
+}
+
+/**
  * The envelope as the person may see it. A result that goes to a model has its contact details
- * masked unless the person has the pii scope (concept/privacy-and-retention.md#what-reaches-a-model).
+ * masked unless the person has the pii scope (concept/privacy-and-retention.md#what-reaches-an-ai-model),
+ * apart from the workspace's own emails for someone who manages access.
  * The external MCP and the in-app agent hand results to a model.
  */
-export function forPerson(envelope: Envelope, context: Context): Envelope {
+export async function forPerson(envelope: Envelope, context: Context): Promise<Envelope> {
   if (!contactsMaskedFor(context)) {
     return envelope;
   }
+  const keep = await workspaceEmails(context);
   return envelope.ok
-    ? { ...envelope, result: maskContacts(envelope.result) }
-    : failure(envelope.error.code, maskContacts(envelope.error.message));
+    ? { ...envelope, result: maskContacts(envelope.result, keep) }
+    : failure(envelope.error.code, maskContacts(envelope.error.message, keep));
 }

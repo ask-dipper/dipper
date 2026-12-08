@@ -7,6 +7,8 @@ import type {
   KeptDimensionDraft,
 } from "@dipper/core/browser";
 import type { ReactNode } from "react";
+import { Period } from "../../chat/draft-card.tsx";
+import { columnLabel, formatCell } from "../../data/format.ts";
 
 /** Groups as people read them: everyone as Everyone, and none as Nobody. */
 function groupsText(groups: readonly string[]): string {
@@ -111,9 +113,45 @@ export function AccessDraftView({ preview }: { preview: AudiencePreviewResult })
   );
 }
 
-/** An edit of a cube's file: its warnings, what it changes, and what uses it. */
+type Changed = NonNullable<CubeEditPreviewResult["numbers"]>[number];
+
+/** One cube's changed metrics over the preview's period: each as it is now, and after the draft. */
+function ChangedNumbers({ numbers }: { numbers: Changed }): ReactNode {
+  const { before, after, days } = numbers;
+  const [now] = before?.total.rows ?? [];
+  const [next] = after.total.rows;
+  return (
+    <table className="w-full text-left text-[13px]">
+      <caption className="pb-1 text-left text-[12px] text-fg-3">
+        <Period days={days} />
+      </caption>
+      <thead className="text-[12px] text-fg-3">
+        <tr>
+          <th className="py-1.5 pr-3 font-medium">Metric</th>
+          <th className="py-1.5 pr-3 text-right font-medium">Now</th>
+          <th className="py-1.5 text-right font-medium">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        {after.total.columns.map((column) => (
+          <tr key={column.name} className="border-t border-line-faint">
+            <td className="py-1.5 pr-3 font-medium text-foreground">{columnLabel(column)}</td>
+            <td className="py-1.5 pr-3 text-right text-fg-2 tabular-nums">
+              {before === null ? "Can't run" : formatCell(now?.[column.name] ?? null, column)}
+            </td>
+            <td className="py-1.5 text-right text-foreground tabular-nums">
+              {formatCell(next?.[column.name] ?? null, column)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** An edit of a cube's file: its warnings, what it changes, the numbers it moves, and what uses it. */
 export function EditDraftView({ preview }: { preview: CubeEditPreviewResult }): ReactNode {
-  const { warnings, changes, uses } = preview;
+  const { warnings, changes, uses, numbers = [] } = preview;
   return (
     <div className="flex flex-col gap-4 text-[13px] text-pretty text-fg-2">
       {warnings.map((warning) => (
@@ -124,6 +162,9 @@ export function EditDraftView({ preview }: { preview: CubeEditPreviewResult }): 
           <li key={line}>{line}</li>
         ))}
       </ul>
+      {numbers.map((each) => (
+        <ChangedNumbers key={each.cube} numbers={each} />
+      ))}
       {uses.length === 0 ? null : <p>{uses.join(" ")}</p>}
     </div>
   );

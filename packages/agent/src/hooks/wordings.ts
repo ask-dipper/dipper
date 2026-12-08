@@ -9,6 +9,7 @@ import {
   DEFAULT_HOME_DAYS,
   DRAFT_KINDS,
   draftPublishApproval,
+  draftsIn,
   findApp,
   listed,
   removeSummary,
@@ -278,7 +279,8 @@ function asking(name: string, input: unknown, title: string | undefined): string
  * own words already state.
  */
 const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
-  "app.restore_version": ["replace"],
+  "app.discard": ["version"],
+  "app.restore_version": ["replace", "version"],
   "draft.discard": ["kind", "version"],
   "draft.publish": ["kind"],
   "model.rename": ["kind"],
@@ -324,6 +326,12 @@ export async function publishSummary(
   name: string,
   input: unknown,
 ): Promise<string | undefined> {
+  const together = draftsIn(name, input);
+  if (together !== undefined) {
+    const lines = await Promise.all(together.map(async (one) => publishSummary(as, name, one)));
+    const read = lines.filter((line) => line !== undefined);
+    return read.length === lines.length ? read.map((line) => `- ${line}`).join("\n") : undefined;
+  }
   const approval = draftPublishApproval(name, input);
   if (approval === undefined) {
     return removeSummary(as, name, input);
@@ -344,8 +352,33 @@ export async function shownOf(as: Context, name: string, input: unknown): Promis
   };
 }
 
+/** "the metric orders.paid_share", for a draft whose changes can't be read. */
+function draftNamed(draft: unknown): string {
+  const fields = fieldsOf(draft);
+  const kind = fields.get("kind");
+  const named = fields.get("name");
+  const what = typeof kind === "string" ? (DRAFTED.get(kind) ?? kind) : "draft";
+  return `the ${what} ${typeof named === "string" ? named : ""}`.trimEnd();
+}
+
+/**
+ * Several drafts that draft.publish puts in one commit: what each changes, or its kind and name
+ * when a draft moved past the version named, which core then refuses.
+ */
+function togetherWording(drafts: readonly unknown[], summary: string | undefined): Wording {
+  const lines = summary ?? drafts.map((draft) => `- ${draftNamed(draft)}`).join("\n");
+  return {
+    question: `Publish these ${String(drafts.length)} drafts together?`,
+    allowing: `${lines}\n\nDipper publishes them in one commit, or none of them if any can't run.`,
+  };
+}
+
 /** A write: what it does, to what, and with what. */
 function writeWording(name: string, input: unknown, { title, summary }: Shown): Wording {
+  const together = draftsIn(name, input);
+  if (together !== undefined) {
+    return togetherWording(together, summary);
+  }
   const changes = summary === undefined ? "" : `${summary} `;
   return {
     question: asking(name, input, title),

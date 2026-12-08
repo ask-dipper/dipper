@@ -41,6 +41,7 @@ describe("the rules for a cube's file", () => {
     expect(text).not.toMatch(/(metric|segment|dimension)\.remove|dimension\.get/);
     expect(text).toContain("read the file with cube.get");
     expect(text).toContain("run draft.preview with kind cube.edit");
+    expect(text).toContain("say how far each number moves and over which period");
   });
 });
 

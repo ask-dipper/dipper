@@ -26,7 +26,7 @@ export const appEdit = defineCommand({
   - Only a command the table above lets Jev judge can share a question. What deletes data in the warehouse, changes who gets in or what they see, sends something outside Dipper, or is a `routine.*` write is refused there and keeps its own question, so none of them sits in a long list. So does `event.publish` or `skill.publish`, whose text carries the groups that see it.
   - Moving a load's history start back and loading those days never share a question: the person confirms the new date first.
   - A set's rules still come first: Dipper refuses the call, in its own words, with the rules of every set whose rules the agent hasn't read.
-  - Publishing model drafts and adding joins go through `publish_cube_drafts` instead, which ties the yes to each draft's version. It takes 2 to 50 changes too.
+  - Publishing model drafts and adding joins go through `publish_cube_drafts` instead, which ties the yes to each draft's version. It takes 2 to 50 changes too. Metric, segment, and dimension drafts listed next to each other are published together in one commit, all or none ([metrics](metrics.md#adding-a-metric)).
 - **It asks before an external command too.** `feedback.file` opens an issue in Dipper's GitHub repo, so the agent first asks "File this issue with the Dipper team?" and shows the text that would be sent. A yes covers that one call, with the same input, as for a write.
 - A command can be for support accounts only. `feedback.file` is, so the command layer refuses it for everyone else, whatever their role ([access](access.md#roles)).
 - The UI calls the same commands, so a drag and a chat edit are the same operation.

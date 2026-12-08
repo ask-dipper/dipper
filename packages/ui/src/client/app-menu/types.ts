@@ -15,7 +15,7 @@ type Sharing = Parameters<Api["setAppVisibility"]>[1];
 /** The commands the menu runs. Tests pass their own. */
 export interface MenuApi extends Pick<
   Api,
-  "calendar" | "pinApp" | "unpinApp" | "getAccess" | "appHistory" | "restoreVersion"
+  "calendar" | "pinApp" | "unpinApp" | "getAccess" | "appHistory" | "restoreVersion" | "getDraft"
 > {
   readonly setAppDescription: Api["setAppDescription"];
   readonly renameApp: (app: string, title: string) => Promise<MenuApp>;
