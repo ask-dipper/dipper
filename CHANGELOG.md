@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.7
+
 - On Settings > People, arrow keys in a person's role list now only move through the roles.
   Space or a click picks one. Before, each arrow press saved the role it landed on, so reading
   down the list by keyboard changed the person's role each time. Upgrade step: none.
