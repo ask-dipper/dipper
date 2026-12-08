@@ -1,7 +1,9 @@
 // Groups related model changes into one chat approval: existing, versioned drafts of metrics,
 // dimensions, segments, cubes, Cube views, and dbt models, snapshots, and seeds, and joins between
 // cubes. Each approved call still goes through draft.publish or cube.join.add and its usual access,
-// version, and Cube checks, in the order given.
+// version, and Cube checks, in the order given. Metric, segment, and dimension drafts listed next to
+// each other go in one draft.publish, so they are checked together and land in one commit, as
+// drafts that rely on each other must (concept/metrics.md#adding-a-metric).
 import { CommandError, DRAFT_KINDS, JoinInput, runCommand, type Context } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
@@ -65,6 +67,11 @@ const Input = Type.Object(
 );
 
 const isJoin = (change: Change): change is Join => change.kind === "cube.join";
+
+/** The kinds draft.publish takes several of, under drafts, to publish in one commit. */
+const TOGETHER = new Set<string>(["metric", "segment", "dimension"]);
+
+const goesTogether = (change: Change): change is Draft => TOGETHER.has(change.kind);
 
 const keyOf = (change: Change): string =>
   isJoin(change) ? `cube.join:${change.cube}:${change.to}` : `${change.kind}:${change.name}`;
@@ -131,17 +138,36 @@ function wording(changes: readonly Change[]): string {
   return `${verb} these ${count} ${cubeOnly ? "cube edits" : "model changes"}?`;
 }
 
-function questionFor(changes: readonly Change[], lines: readonly string[]): Question {
+/** What happens once allowed, by how many calls the changes make. */
+function afterWords(changes: readonly Change[], asks: readonly Ask[]): string {
+  if (asks.length === 1) {
+    return "Dipper publishes them together in one commit, or none of them if any can't run.";
+  }
+  return asks.length === changes.length
+    ? "Dipper makes each separately, in this order, and reports any that fail."
+    : "Dipper makes them in this order and reports any that fail. Metrics, segments, and dimensions listed next to each other are published together in one commit, or none of them if any can't run.";
+}
+
+function questionFor(
+  changes: readonly Change[],
+  lines: readonly string[],
+  asks: readonly Ask[],
+): Question {
   return batchQuestion({
     question: wording(changes),
     lines,
-    after: "Dipper makes each separately, in this order, and reports any that fail.",
+    after: afterWords(changes, asks),
     none: "Make none of them.",
   });
 }
 
-/** The exact call each change runs once allowed. */
-function askOf(change: Change): { readonly command: string; readonly input: unknown } {
+interface Ask {
+  readonly command: string;
+  readonly input: unknown;
+}
+
+/** The exact call one change runs once allowed. */
+function askOf(change: Change): Ask {
   if (isJoin(change)) {
     const input = Object.fromEntries(Object.entries(change).filter(([key]) => key !== "kind"));
     return { command: JOIN, input };
@@ -149,8 +175,32 @@ function askOf(change: Change): { readonly command: string; readonly input: unkn
   return { command: PUBLISH, input: change };
 }
 
+/** The changes in the order given, with each run of metric, segment, and dimension drafts as one. */
+function runsOf(changes: readonly Change[]): Change[][] {
+  const runs: Change[][] = [];
+  for (const change of changes) {
+    const last = runs.at(-1);
+    if (last !== undefined && goesTogether(change) && last.every(goesTogether)) {
+      last.push(change);
+    } else {
+      runs.push([change]);
+    }
+  }
+  return runs;
+}
+
+/** The exact calls the changes run once allowed: one for each run of drafts that go together. */
+function asksOf(changes: readonly Change[]): Ask[] {
+  return runsOf(changes).map((run) => {
+    const [only, ...more] = run;
+    return only !== undefined && more.length === 0
+      ? askOf(only)
+      : { command: PUBLISH, input: { drafts: run } };
+  });
+}
+
 const DESCRIPTION =
-  "Asks once to make 2 to 50 related model changes together in chat: publishing drafted metrics, dimensions, segments, cubes, Cube views, dbt models, dbt snapshots, or dbt seeds, and adding joins between cubes (kind cube.join, with cube.join.add's input). Review each first as its own rules say: preview drafts, run cube.join.preview for each join, and check each dbt draft. Include each exact reviewed draft version, and only the changes the person asked for, in the order they must happen, such as a cube before a join to it and joins before a view that reaches through them. On Allow, Dipper makes them separately in the order given and reports each result. Use draft.publish or cube.join.add instead for one change.";
+  "Asks once to make 2 to 50 related model changes together in chat: publishing drafted metrics, dimensions, segments, cubes, Cube views, dbt models, dbt snapshots, or dbt seeds, and adding joins between cubes (kind cube.join, with cube.join.add's input). Review each first as its own rules say: preview drafts, run cube.join.preview for each join, and check each dbt draft. Include each exact reviewed draft version, and only the changes the person asked for, in the order they must happen, such as a cube before a join to it and joins before a view that reaches through them. On Allow, Dipper makes them in the order given and reports each result. Metric, segment, and dimension drafts listed next to each other are published together in one commit, all or none, so list drafts that rely on each other side by side. Use draft.publish or cube.join.add instead for one change.";
 
 export function publishCubeDraftsTool(runtime: Runtime): ToolRegistration {
   return defineTool({
@@ -166,8 +216,13 @@ export function publishCubeDraftsTool(runtime: Runtime): ToolRegistration {
       }
       try {
         const lines = await Promise.all(drafts.map(async (change) => lineOf(as, change)));
-        const asks = drafts.map(askOf);
-        await keepBatch(runtime, api, { asks, question: questionFor(drafts, lines) }, context);
+        const asks = asksOf(drafts);
+        await keepBatch(
+          runtime,
+          api,
+          { asks, question: questionFor(drafts, lines, asks) },
+          context,
+        );
       } catch (error) {
         if (!(error instanceof CommandError)) {
           throw error;

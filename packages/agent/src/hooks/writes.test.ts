@@ -136,6 +136,45 @@ describe("permission for a draft.publish", () => {
   });
 });
 
+describe("permission for a draft.publish of several drafts", () => {
+  const drafts = [
+    { kind: "dimension", name: "orders.channel_group", version: 1 },
+    { kind: "metric", name: "orders.paid_share", version: 2 },
+  ];
+
+  it("asks in Dipper's words, with what each draft changes", () => {
+    const summary = "- Adds the dimension Channel group.\n- Adds the metric Paid share.";
+    expect(writeQuestion("draft.publish", { drafts }, { title: undefined, summary })).toMatchObject(
+      {
+        question: "Publish these 2 drafts together?",
+        options: [
+          {
+            label: "Allow",
+            description: `${summary}\n\nDipper publishes them in one commit, or none of them if any can't run.`,
+          },
+          { label: "Don't allow" },
+        ],
+      },
+    );
+  });
+
+  it("names each draft when what it changes can't be read", () => {
+    const shown = { title: undefined, summary: undefined };
+    const [allow] = writeQuestion("draft.publish", { drafts }, shown).options;
+    expect(allow?.description).toBe(
+      "- the dimension orders.channel_group\n- the metric orders.paid_share\n\nDipper publishes them in one commit, or none of them if any can't run.",
+    );
+  });
+
+  it("is refused unasked unless every draft names its version", () => {
+    const [first, second] = drafts;
+    expect(unreadPublish("draft.publish", { drafts })).toBeUndefined();
+    expect(
+      unreadPublish("draft.publish", { drafts: [first, { kind: "metric", name: second?.name }] }),
+    ).toContain("orders.paid_share");
+  });
+});
+
 describe("permission to remove a dbt snapshot", () => {
   it("names the snapshot and says what removing it deletes, in Dipper's words", () => {
     const summary =

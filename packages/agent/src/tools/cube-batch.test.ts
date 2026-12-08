@@ -29,6 +29,7 @@ afterAll(() => {
 });
 
 const DEV = "dev@acme.com";
+
 const edits = [
   { kind: "metric", name: "orders.big_orders", version: 1 },
   { kind: "metric", name: "orders.small_orders", version: 1 },
@@ -75,8 +76,13 @@ it("shows both metrics in one approval and publishes neither before Allow", asyn
   await t.agent.answer(DEV, t.id, "write-batch", [{ question: 0, picked: ["Allow"] }]);
   await t.agent.idle(DEV, t.id);
   const result = (seen.at(-1) ?? []).findLast(({ role }) => role === "user");
-  expect(JSON.stringify(result)).toContain("2. draft.publish with");
+  // Both go in one draft.publish, which core commits once (commands/metric-deps.test.ts).
+  expect(JSON.stringify(result)).toContain(String.raw`draft.publish with {\"drafts\":[`);
+  expect(JSON.stringify(result)).not.toContain("2. draft.publish with");
   expect(JSON.stringify(result)).not.toContain("it failed");
+  expect(question?.options[0]?.description).toContain(
+    "Dipper publishes them together in one commit, or none of them if any can't run.",
+  );
   await expect(model()).resolves.toContain("big_orders");
   await expect(model()).resolves.toContain("small_orders");
 });
