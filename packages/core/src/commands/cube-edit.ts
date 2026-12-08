@@ -8,7 +8,8 @@ import { defineCommand, type Command, type Context } from "../command.ts";
 import { checkCubeEdit } from "../cubes/edit-check.ts";
 import { CubeEdit, CubeEditBody, hashOf, replaced } from "../cubes/edit-draft.ts";
 import { liveOf, planCubeEdit, type CubeEditPlan } from "../cubes/edit-plan.ts";
-import { CubeEditPreviewResult, CubeEditTold as Told } from "../cubes/edit-told.ts";
+import { editNumbers } from "../cubes/edit-numbers.ts";
+import { CubeEditPreviewResult, CubeEditResult, CubeEditTold as Told } from "../cubes/edit-told.ts";
 import { CUBE_EDIT_DRAFTS } from "../cubes/stored.ts";
 import { cubeEditSummary } from "../cubes/summary.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
@@ -59,7 +60,7 @@ export const cubeEdit: Command = defineCommand({
     { ...CubeEdit.properties, version: ReadVersion },
     { additionalProperties: false },
   ),
-  output: CubeEditPreviewResult,
+  output: CubeEditResult,
   effects: "write",
   draft: true,
   ...FOR_AUTHORS,
@@ -127,7 +128,12 @@ export const cubeEditKept: KeptKind = {
       const kept = await readDraft(CUBE_EDIT_DRAFTS, context, name);
       const plan = await planCubeEdit(context, kept.definition);
       await checkCubeEdit(context, plan);
-      return { ...toldOf(plan), version: kept.version };
+      const numbers = await editNumbers(context, plan);
+      return {
+        ...toldOf(plan),
+        ...(numbers.length === 0 ? {} : { numbers }),
+        version: kept.version,
+      };
     },
   },
   publish: {

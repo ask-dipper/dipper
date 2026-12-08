@@ -1066,6 +1066,114 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     });
   });
 
+  /** Cube's answer to a query of orders.count or orders.cogs: one row with this number. */
+  const counted = (value: number) => (query: unknown) => {
+    const names = ["orders.count", "orders.cogs"].filter((name) =>
+      JSON.stringify(query).includes(`"${name}"`),
+    );
+    return {
+      annotation: {
+        measures: Object.fromEntries(names.map((name) => [name, { title: name, type: "number" }])),
+        dimensions: {},
+        timeDimensions: {},
+      },
+      data: [Object.fromEntries(names.map((name) => [name, value]))],
+    };
+  };
+  const PAID_ONLY: Edits = [
+    [
+      "        type: count\n        meta:",
+      '        type: count\n        filters:\n          - sql: "{CUBE}.order_value > 0"\n        meta:',
+    ],
+  ];
+
+  it("show a changed metric's number as it is now and as the draft makes it", async () => {
+    const { who } = await omar();
+    await edit(who, PAID_ONLY);
+    // Cube runs the changed metric, then answers 7 from the draft and 5 from the live model.
+    fake.replies.push(counted(1), counted(7), counted(5));
+    const preview = await runCommand("draft.preview", KIND, who);
+    expect(preview).toMatchObject({
+      ok: true,
+      result: {
+        changes: ["Changes the metric count."],
+        numbers: [
+          {
+            cube: "orders",
+            metrics: ["orders.count"],
+            before: { total: { rows: [{ "orders.count": 5 }] }, byMonth: null },
+            after: { total: { rows: [{ "orders.count": 7 }] }, byMonth: null },
+          },
+        ],
+      },
+    });
+    expect(fake.queries.slice(1)).toEqual([
+      { measures: ["orders.count"], limit: 10001, timezone: "America/New_York" },
+      { measures: ["orders.count"], limit: 10001, timezone: "America/New_York" },
+    ]);
+  });
+
+  it("show the number over the last 30 days and by month for a cube with a date", async () => {
+    const dated = ORDERS.replace(
+      "    sql_table: lake.marts.fct_orders\n",
+      "    sql_table: lake.marts.fct_orders\n    meta: { date: ordered_at }\n",
+    ).replace(
+      DIMENSIONS,
+      `${DIMENSIONS}      - name: ordered_at\n        sql: ordered_at\n        type: time\n`,
+    );
+    const { who } = await omar({ published: dated });
+    fake.members
+      .get("everyone")
+      ?.push({ name: "orders.ordered_at", kind: "dimension", type: "time" });
+    await edit(who, PAID_ONLY);
+    fake.replies.push(counted(1), counted(7), counted(7), counted(5), counted(5));
+    const preview = await runCommand("draft.preview", KIND, who);
+    expect(preview).toMatchObject({
+      ok: true,
+      result: {
+        numbers: [
+          {
+            before: { total: { rows: [{ "orders.count": 5 }] }, byMonth: { rows: [{}] } },
+            after: { total: { rows: [{ "orders.count": 7 }] }, byMonth: { rows: [{}] } },
+          },
+        ],
+      },
+    });
+    expect(text(preview)).toMatch(
+      /"days":\{"from":"\d{4}-\d\d-\d\d","to":"\d{4}-\d\d-\d\d"\},"months":\{"from":"\d{4}-\d\d-01"/,
+    );
+    // The draft and the live model are asked for the same days and the same months.
+    const asked = (queries: unknown[]): string[] => queries.map((q) => JSON.stringify(q)).sort();
+    expect(fake.queries).toHaveLength(5);
+    expect(asked(fake.queries.slice(1, 3))).toEqual(asked(fake.queries.slice(3)));
+    expect(asked(fake.queries.slice(1, 3)).join()).toContain('"granularity":"month"');
+  });
+
+  it("show no numbers for a new metric, or for a changed one the person's groups can't query", async () => {
+    const { who } = await omar();
+    await edit(who, [["        sql: cost\n", "        sql: cost * 2\n"], ...ADD]);
+    cubeRuns("orders.net", "orders.paid");
+    fake.replies.push(counted(1));
+    // Only finance queries cogs, and this developer isn't in it.
+    const outside = { ...who, person: { ...who.person, groups: ["marketing"] } };
+    const preview = await runCommand("draft.preview", KIND, outside);
+    expect(text(preview)).toContain("Changes the metric cogs.");
+    expect(JSON.stringify(preview)).not.toContain('"numbers"');
+    expect(fake.queries).toHaveLength(3);
+  });
+
+  it("still show the draft's number when Cube can't run the metric as it is now", async () => {
+    const { who } = await omar();
+    await edit(who, PAID_ONLY);
+    fake.replies.push(counted(1), counted(7), { status: 400, error: "No such column" });
+    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+      ok: true,
+      result: {
+        numbers: [{ before: null, after: { total: { rows: [{ "orders.count": 7 }] } } }],
+      },
+    });
+  });
+
   it("say every warning again in the preview", async () => {
     const marts = `models:\n  - name: fct_orders\n    columns:\n      - { name: customer_email, meta: { pii: true } }\n`;
     const { who } = await omar({ files: { "transform/models/marts.yml": marts } });

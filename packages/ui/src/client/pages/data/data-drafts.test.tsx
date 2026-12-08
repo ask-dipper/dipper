@@ -144,6 +144,12 @@ test("shows what an edit of the cube's file changes, then publishes the version 
   expect(await opened.findByText("Moves the metric count.")).toBeDefined();
   expect(opened.getByText("Changes who can see orders: its access policy.")).toBeDefined();
   expect(opened.getByText("orders.count is used by the app Weekly sales.")).toBeDefined();
+  // The changed metric over the last 30 days: as it is now, then as the draft makes it.
+  expect(
+    within(opened.getByRole("table"))
+      .getAllByRole("row")
+      .map((row) => row.textContent),
+  ).toEqual(["MetricNowAfter", "Orders1,2531,190"]);
   fireEvent.click(opened.getByRole("button", { name: "Publish" }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText("Publish the edit of Orders?")).toBeDefined();
