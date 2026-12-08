@@ -6,7 +6,7 @@ import { QueryResult } from "../cube/schema.ts";
 /** How many metrics a preview shows beside the new one. */
 export const MOST_COMPARED = 2;
 
-const Span = Type.Object({ from: Type.String(), to: Type.String() });
+export const Span = Type.Object({ from: Type.String(), to: Type.String() });
 export type Span = Static<typeof Span>;
 
 /** A preview's numbers and the periods they cover, described in the preview's own words. */

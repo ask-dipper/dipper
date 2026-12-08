@@ -41,15 +41,6 @@ export const CUBE_DRAFTS: Readonly<Record<string, ListedDraft[]>> = {
   "cube.access": [ORDERS_ACCESS_DRAFT],
 };
 
-export const ORDERS_EDIT_PREVIEW: CubeEditPreviewResult = {
-  name: "orders",
-  file: "model/cubes/orders.yml",
-  changes: ["Adds the metric net_orders.", "Moves the metric count."],
-  uses: ["orders.count is used by the app Weekly sales."],
-  warnings: ["Changes who can see orders: its access policy."],
-  version: 2,
-};
-
 export const DISCOUNT_CODE_KEPT: KeptDimensionDraft = {
   name: "orders.discount_code",
   definition: {
@@ -75,6 +66,24 @@ const counted = (count: number) => ({
   rows: [{ "orders.count": count }],
   truncated: false,
 });
+
+export const ORDERS_EDIT_PREVIEW: CubeEditPreviewResult = {
+  name: "orders",
+  file: "model/cubes/orders.yml",
+  changes: ["Adds the metric net_orders.", "Changes the metric count.", "Moves the metric count."],
+  uses: ["orders.count is used by the app Weekly sales."],
+  warnings: ["Changes who can see orders: its access policy."],
+  numbers: [
+    {
+      cube: "orders",
+      metrics: ["orders.count"],
+      days: { from: "2026-10-19", to: "2026-11-17" },
+      before: { total: counted(1253), byMonth: null },
+      after: { total: counted(1190), byMonth: null },
+    },
+  ],
+  version: 2,
+};
 
 export const BIG_ORDERS_SEGMENT_PREVIEW: SegmentPreviewResult = {
   name: "orders.big_orders",

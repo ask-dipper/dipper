@@ -54,6 +54,15 @@ export interface CubeEditPlan {
   readonly warnings: string[];
   /** What Cube runs: each member the draft adds or changes, in any cube of the file, that a query may name. */
   readonly checks: { readonly what: string; readonly query: CubeQuery }[];
+  /**
+   * The metrics whose own definition the draft changes, by cube, with the date both the published
+   * cube and the drafted one count by. Without one date for both, they are compared over all time.
+   */
+  readonly changed: {
+    readonly cube: string;
+    readonly date: string | undefined;
+    readonly metrics: string[];
+  }[];
 }
 
 /**
@@ -438,7 +447,21 @@ interface Models {
   readonly elsewhere: () => Promise<Titled[] | string>;
 }
 
-type Part = Pick<CubeEditPlan, "changes" | "uses" | "warnings" | "checks">;
+type Part = Pick<CubeEditPlan, "changes" | "uses" | "warnings" | "checks" | "changed">;
+
+/** The metrics the draft changes in a cube the model already has. */
+function changedIn(before: Side | undefined, after: Side, diffs: readonly Diff[]): Part["changed"] {
+  const metrics = diffs
+    .filter(({ list }) => list === "measures")
+    .flatMap(({ changed }) => changed.map((name) => `${after.cube.name}.${name}`));
+  if (before === undefined || metrics.length === 0) {
+    return [];
+  }
+  const date = dateOf(after.cube);
+  return [
+    { cube: after.cube.name, date: date === dateOf(before.cube) ? date : undefined, metrics },
+  ];
+}
 
 /** What the draft does to one cube of the file. A cube beside the drafted one is named in each change. */
 async function partOf(
@@ -461,6 +484,7 @@ async function partOf(
       ...(await personalWarnings(context, after, diffs)),
     ],
     checks: checksOf(after.cube, diffs),
+    changed: changedIn(before, after, diffs),
   };
 }
 
@@ -523,5 +547,6 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
         : [`Changes ${file} outside the cube ${name}.`]),
     ],
     checks: parts.flatMap((part) => part.checks),
+    changed: parts.flatMap((part) => part.changed),
   };
 }
