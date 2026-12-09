@@ -2,10 +2,14 @@
 // G then J opens the chat, G then J then N starts a new conversation in it, G then J then E
 // expands it to a full page or docks it, G then J then C closes it, and G then R reopens the person's last conversation.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
 import { apply, ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 beforeEach(() => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");

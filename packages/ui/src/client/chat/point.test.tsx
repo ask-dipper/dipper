@@ -3,11 +3,15 @@
 // answer scrolls the component into view and highlights it, as the answer arrives and on a click.
 // The tag's words light up with it, and several tags take turns.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { navigate } from "../navigation/router.tsx";
 import { HOLD_MS, pointNow, stopPointing } from "./pointing.ts";
 import { ask, fakeChat, TWO_CHARTS } from "../../../test/client/chat/panel-fixtures.tsx";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 const scrolled = vi.fn();
 

@@ -2,8 +2,12 @@
 // ⌘⇧J (Ctrl Shift J off a Mac) starts a new conversation from any page, opening the panel if it
 // is closed, with the keyboard in the ask box.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { apply, ask, fakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 beforeEach(() => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");

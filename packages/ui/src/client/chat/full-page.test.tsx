@@ -2,7 +2,7 @@
 // The chat makes itself a full page for work that takes one (full-page.ts): a skill that builds
 // something, and a wide answer beside a page that shows none of the data.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SkillSummary } from "@dipper/core/browser";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { ask, fakeChat, show, type FakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
@@ -11,6 +11,10 @@ import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { isWide, runsFullPage } from "./full-page.ts";
 import { askPanel } from "./panel-size.ts";
 import type { ShownAnswer, StreamEvent } from "@dipper/agent/browser";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 const SKILLS: SkillSummary[] = [
   { name: "build-app", kind: "built-in", description: "Build an app.", fullPage: true },

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { PinnedApp, RecentApp } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { ApiError, type Api } from "../../api.ts";
 import { typeIn } from "../../../../test/client/chat/ask-box-fixtures.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
@@ -15,6 +15,10 @@ import {
 import { HomePage } from "./home.tsx";
 import { nameOf } from "../../data/person.ts";
 import { dateLine, greeting } from "./home-words.ts";
+import { loadAskBox } from "../../chat/ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 afterEach(() => {
   document.title = "";

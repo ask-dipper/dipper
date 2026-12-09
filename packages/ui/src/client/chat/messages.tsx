@@ -19,7 +19,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { Bird } from "../brand/bird.tsx";
 
 import { AnswerMention, MentionTag } from "./mention-tag.tsx";
-import { tagged, untagged } from "./answer-tags.ts";
+import { loadAnswerParser, tagged, untagged } from "./answer-tags.ts";
 import { MetricTag } from "./metric-tag.tsx";
 import { NumberTag } from "./number-tag.tsx";
 import { AnswerPlaceProvider, ComponentPointer } from "./point.tsx";
@@ -40,7 +40,8 @@ type Renderer = typeof Streamdown;
 let renderer: Renderer | undefined;
 
 async function load(): Promise<Renderer> {
-  const loaded = (await import("streamdown")).Streamdown;
+  // The parser that finds an answer's code comes with the renderer, so a drawn answer has both.
+  const [{ Streamdown: loaded }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
   renderer = loaded;
   return loaded;
 }

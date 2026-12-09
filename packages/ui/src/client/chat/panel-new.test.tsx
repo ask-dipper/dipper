@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
 // /new in the chat panel opens a new conversation and keeps the one before it.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { apply, ask, fakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 beforeEach(() => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");

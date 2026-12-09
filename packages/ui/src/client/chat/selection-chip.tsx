@@ -1,7 +1,7 @@
 import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
 import { ChartNoAxesColumnIcon, GitForkIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { CHIP_CLASS } from "./chip-view.tsx";
+import { CHIP_CLASS } from "./chip-class.ts";
 
 interface SelectionChipProps {
   readonly icon: ReactNode;

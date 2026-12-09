@@ -12,6 +12,10 @@ import {
   GROSS_SALES_NODE,
   show,
 } from "../../../test/client/chat/panel-fixtures.tsx";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 describe("the chat from a page", () => {
   beforeAll(loadMarkdown);
