@@ -15,7 +15,6 @@ import {
   type DriverTreeComponent,
 } from "@dipper/contracts";
 import {
-  rankDriverImpactsByField,
   reconcilingLeafImpacts,
   resolveDriverTree,
   type DriverDatasetState,
@@ -860,64 +859,5 @@ describe("resolveDriverTree variance math and reconciliation", () => {
     const leaves = reconcilingLeafImpacts(resolved);
     expect(leaves.map((item) => item.id)).toEqual(["orders", "aov"]);
     expect(leaves.reduce((sum, item) => sum + item.rootDelta, 0)).toBeCloseTo(20_000, 4);
-  });
-
-  it("groups repeated fields across leaves without double-counting parents", () => {
-    // Net sales = Gross sales - Discounts
-    // Gross sales = Volume × Gross price
-    // Discounts = Volume × Discount per unit
-    // Field m.volume appears in two leaves; m.gross is a parent and must not be double-counted.
-    const root: DriverNode = {
-      id: "net",
-      dataset: "net",
-      field: "m.net",
-      relation: "signed_sum",
-      children: [
-        {
-          id: "gross",
-          dataset: "gross",
-          field: "m.gross",
-          sign: "add",
-          relation: "product",
-          children: [
-            { id: "vol_gross", dataset: "vol", field: "m.volume" },
-            { id: "price", dataset: "price", field: "m.price" },
-          ],
-        },
-        {
-          id: "disc",
-          dataset: "disc",
-          field: "m.disc",
-          sign: "subtract",
-          direction: "down_is_good",
-          relation: "product",
-          children: [
-            { id: "vol_disc", dataset: "vol", field: "m.volume" },
-            { id: "disc_rate", dataset: "disc_rate", field: "m.disc_per_unit" },
-          ],
-        },
-      ],
-    };
-
-    const states = new Map<string, DriverDatasetState>([
-      ["net", readyState("m.net", 108_000, 90_000, "currency")],
-      ["gross", readyState("m.gross", 120_000, 100_000, "currency")],
-      ["disc", readyState("m.disc", 12_000, 10_000, "currency")],
-      ["vol", readyState("m.volume", 1_200, 1_000, "number")],
-      ["price", readyState("m.price", 100, 100, "currency")],
-      ["disc_rate", readyState("m.disc_per_unit", 10, 10, "currency")],
-    ]);
-
-    const resolved = resolveDriverTree(root, states, new Set(["net", "gross", "disc"]));
-    const ranked = rankDriverImpactsByField(resolved);
-
-    // Volume: +20,000 from gross and -2,000 from discounts => +18,000 net
-    expect(ranked[0]).toEqual({
-      field: "m.volume",
-      rootDelta: 18_000,
-      nodeIds: ["vol_gross", "vol_disc"],
-    });
-    expect(ranked.some((item) => item.field === "m.gross")).toBe(false);
-    expect(ranked.reduce((sum, item) => sum + item.rootDelta, 0)).toBeCloseTo(18_000, 4);
   });
 });

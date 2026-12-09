@@ -840,12 +840,6 @@ export interface DriverLeafImpact {
   readonly isSynthetic: boolean;
 }
 
-export interface GroupedDriverImpact {
-  readonly field: string;
-  readonly rootDelta: number;
-  readonly nodeIds: readonly string[];
-}
-
 function toLeafImpact(node: ResolvedDriverNode): DriverLeafImpact | undefined {
   const rootDelta = node.attribution?.rootDelta;
   if (node.depth === 0 || rootDelta === null || rootDelta === undefined) {
@@ -879,25 +873,6 @@ export function reconcilingLeafImpacts(root: ResolvedDriverNode): DriverLeafImpa
   const out: DriverLeafImpact[] = [];
   collectReconcilingLeaves(root, out);
   return out;
-}
-
-export function rankDriverImpactsByField(root: ResolvedDriverNode): GroupedDriverImpact[] {
-  const grouped = new Map<string, { rootDelta: number; nodeIds: string[] }>();
-  for (const leaf of reconcilingLeafImpacts(root)) {
-    if (leaf.isSynthetic || leaf.field === "") {
-      continue;
-    }
-    const entry = grouped.get(leaf.field);
-    if (entry === undefined) {
-      grouped.set(leaf.field, { rootDelta: leaf.rootDelta, nodeIds: [leaf.id] });
-    } else {
-      entry.rootDelta += leaf.rootDelta;
-      entry.nodeIds.push(leaf.id);
-    }
-  }
-  return [...grouped.entries()]
-    .map(([field, { rootDelta, nodeIds }]) => ({ field, rootDelta, nodeIds }))
-    .toSorted((a, b) => Math.abs(b.rootDelta) - Math.abs(a.rootDelta));
 }
 
 export function resolveDriverTree(
