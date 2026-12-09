@@ -9,10 +9,8 @@ import { SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { MentionIcon } from "./mention-icon.tsx";
 import { tagOf } from "./names.ts";
+import { CHIP_CLASS } from "./chip-class.ts";
 import { runSkill } from "./skills.ts";
-
-/** The chip's look, beside the words around it. */
-export const CHIP_CLASS = "rounded-md bg-sunken px-1 py-0.5 font-medium";
 
 /** A metric chip's look: its words as typed, with its definition on hover. */
 const METRIC_CHIP_CLASS = "cursor-help rounded-md bg-sunken px-1 py-0.5";

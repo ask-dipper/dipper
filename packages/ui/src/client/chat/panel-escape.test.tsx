@@ -2,9 +2,13 @@
 // Escape in the chat panel: it closes what is open over the panel first, then hands the keyboard
 // to the page, with the panel left open.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 beforeEach(() => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");

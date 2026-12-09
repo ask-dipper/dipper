@@ -312,7 +312,7 @@ describe("write routine grants, red lines, live role checks, and code.run", () =
             seen.push(context.messages);
             return calls(
               "run_command",
-              { command: "app.discard", input: { app: "weekly-sales" } },
+              { command: "app.discard", input: { app: "weekly-sales", version: 0 } },
               "c-5",
             );
           },

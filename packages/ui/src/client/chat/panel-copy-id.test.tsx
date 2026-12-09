@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
 // Copy conversation ID in the chat's Recent menu, for the people who would hand it to support.
 import { fireEvent, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "../api.ts";
 import { apply, ask, fakeChat, SAM } from "../../../test/client/chat/panel-fixtures.tsx";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 beforeEach(() => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");

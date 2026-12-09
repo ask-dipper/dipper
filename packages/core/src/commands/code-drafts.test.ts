@@ -74,9 +74,11 @@ describe("code.run and drafts", () => {
       ["app.set", { nope: 1 }],
       ["app.publish", publish],
       ["app.discard", { app: "sales" }],
+      ["app.discard", { app: "sales", version: 1 }],
     ]);
     const printed = ran.ok ? JSON.stringify(ran.result) : "";
     expect(printed).toContain("Publish needs the draft's version.");
+    expect(printed).toContain("Discarding a draft's changes needs the draft's version.");
     expect(printed).toContain("Read the draft with app.draft.get");
     expect(printed).toContain("invalid_input");
     expect(ran).toMatchObject({
@@ -86,7 +88,7 @@ describe("code.run and drafts", () => {
   });
 
   it("runs none of the changes it asked for when the script fails", async () => {
-    const ran = await codeRun([["app.discard", { app: "sales" }]], "ValueError: no");
+    const ran = await codeRun([["app.discard", { app: "sales", version: 0 }]], "ValueError: no");
     expect(ran).toMatchObject({ ok: false, error: { code: "invalid_input" } });
     expect(ran.ok ? "" : ran.error.message).toContain("None of the changes it asked for were run.");
   });

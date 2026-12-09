@@ -1,7 +1,7 @@
 // Runs a write or external command once the person allowed it (concept/commands.md). Dipper runs
 // the call it kept with its question, as the conversation's owner, so what runs is exactly what
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
-import { unreadPublish } from "@dipper/core";
+import { unreadVersion } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import type { CommandCall } from "../conversations/docs.ts";
@@ -35,8 +35,8 @@ async function ran(
   options?: { readonly testRun?: boolean | undefined },
 ): Promise<Ran> {
   const input: unknown = JSON.parse(call.input);
-  // Questions kept before a publish required a version can still be open.
-  const missingVersion = unreadPublish(call.command, input);
+  // Questions kept before a publish or a discard required a version can still be open.
+  const missingVersion = unreadVersion(call.command, input);
   if (missingVersion !== undefined) {
     return { ok: false, result: labeledText(call.command, `invalid_input: ${missingVersion}`) };
   }

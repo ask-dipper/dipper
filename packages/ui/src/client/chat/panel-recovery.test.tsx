@@ -2,13 +2,17 @@
 // How the chat panel recovers: a send that failed, a stream that closed, and charts that need to
 // hear of an event the agent changed, and a / menu that needs to hear of a skill it published.
 import { fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api.ts";
 import { useDraftChanges, useEventsChanges, useWrites } from "../data/change-signal.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { apply, ask, fakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
 import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
 import type { HistoryItem } from "@dipper/agent/browser";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 beforeEach(() => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");

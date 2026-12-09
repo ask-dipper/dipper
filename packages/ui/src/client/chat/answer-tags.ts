@@ -1,12 +1,52 @@
 // Only replace Dipper links in prose. CommonMark itself decides where code begins and ends.
 import { MENTION_KINDS, MENTION_TAGS, VALUE_TAG } from "@dipper/core/browser";
-import { fromMarkdown } from "mdast-util-from-markdown";
+import type { fromMarkdown } from "mdast-util-from-markdown";
 import { COMPONENT_TAGS } from "./mentions.ts";
 import { METRIC_TAG } from "./names.ts";
 
-type MdNode = ReturnType<typeof fromMarkdown> | ReturnType<typeof fromMarkdown>["children"][number];
+type Parse = typeof fromMarkdown;
+type MdNode = ReturnType<Parse> | ReturnType<Parse>["children"][number];
 
+// The Markdown parser is a sizable part of the app's code and only an answer with a link needs it,
+// so it loads with the Markdown renderer (messages.tsx) and not with the page.
+let parse: Parse | undefined;
+let loading: Promise<void> | undefined;
+
+/** Loads the Markdown parser that finds an answer's code. Asking again waits for the same load. */
+export async function loadAnswerParser(): Promise<void> {
+  loading ??= (async () => {
+    try {
+      parse = (await import("mdast-util-from-markdown")).fromMarkdown;
+    } catch (error) {
+      // A failed download is tried again by the next answer.
+      loading = undefined;
+      throw error;
+    }
+  })();
+  await loading;
+}
+
+/** A fenced block, closed or still arriving, or a span between backticks on one line. */
+const BACKTICKED = /```[\s\S]*?(?:```|$)|`[^`\n]+`/g;
+
+/**
+ * The code a scan for backticks finds, for the moment before the parser has loaded. It misses
+ * what only CommonMark knows, such as an indented block, so a link there reads as prose until then.
+ */
+function scannedCode(text: string): readonly [number, number][] {
+  return [...text.matchAll(BACKTICKED)].map((found) => [
+    found.index,
+    found.index + found[0].length,
+  ]);
+}
+
+/** Where the text's code is. The text's first link starts the parser's load. */
 function codeRanges(text: string): readonly [number, number][] {
+  if (parse === undefined) {
+    // A failed download is tried again by the next link, and by the Markdown renderer's own load.
+    void loadAnswerParser().catch(() => undefined);
+    return scannedCode(text);
+  }
   const protectedRanges: [number, number][] = [];
   const inspect = (node: MdNode): void => {
     if (node.type === "code" || node.type === "inlineCode") {
@@ -19,7 +59,7 @@ function codeRanges(text: string): readonly [number, number][] {
       node.children.forEach(inspect);
     }
   };
-  inspect(fromMarkdown(text));
+  inspect(parse(text));
   return protectedRanges;
 }
 

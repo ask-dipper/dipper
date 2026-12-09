@@ -9,7 +9,7 @@ import {
   commandsOn,
   mayAutoAllow,
   mayRun,
-  unreadPublish,
+  unreadVersion,
   type Command,
   type Context,
   type Surface,
@@ -84,7 +84,7 @@ function whyAlone(command: Command, input: unknown): string | undefined {
   if (!mayAutoAllow(command, input)) {
     return `${name} deletes data, changes who gets in, or reaches outside Dipper, so the person is asked about it on its own. Run it by itself, and ask about the rest together.`;
   }
-  return unreadPublish(name, input);
+  return unreadVersion(name, input);
 }
 
 /** Why the call can't be asked about with the others, if it can't. */

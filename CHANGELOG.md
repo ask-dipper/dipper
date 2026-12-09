@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- On a phone, the Data page's card heading now shows the name of the cube, model, or table, with the Columns, Rows, SQL, and Lineage switch folded under it. Before, the name was cut to nothing under about 520 px and the switch could run past the card's edge (#208). Upgrade step: none.
+- Pages load less code first: the ask box's editor now downloads when an ask box first shows, and the Markdown parser with the first answer, so the first download is about 40% smaller (590 kB, from 1,035 kB) on a page opened with chat closed (#213). The ask box shows its outline for the moment its editor takes to load. Upgrade step: none.
+- In chat, discarding an app's draft, or restoring an earlier version over one, now has to name the version of the draft Dipper read, as publishing does. Dipper's question says which changes would be thrown away, and if someone changes the draft before you press Allow, the discard is refused and the draft is kept (#211). The CLI and external MCP can still leave the version out. Upgrade step: none.
+
 ## 0.1.8
 
 - In chat, metrics, segments, and dimensions published together now land in one commit, all or none, so drafts that rely on each other can be published from chat. A direct `draft.publish` with `drafts` asks in Dipper's own words with what each draft changes, and a draft published alone before what it relies on says to publish those first (#194). Upgrade step: none.

@@ -220,7 +220,7 @@ describe("writes the person must allow", () => {
 
   it("tells the AI model when the allowed call fails, without running it again", async () => {
     const seen: Message[][] = [];
-    const input = { app: "weekly-sales", commit: "0123abc", replace: true };
+    const input = { app: "weekly-sales", commit: "0123abc", replace: true, version: 0 };
     const t = await started(MAYA, [
       calls("run_command", { command: "app.restore_version", input }, "call-1"),
       answerAfter(seen),
@@ -257,7 +257,7 @@ describe("writes the person must allow", () => {
   });
 
   it("asks before a restore that discards the draft's changes", async () => {
-    const input = { app: "weekly-sales", commit: "0123abc", replace: true };
+    const input = { app: "weekly-sales", commit: "0123abc", replace: true, version: 0 };
     const t = await started(MAYA, [
       calls("run_command", { command: "app.restore_version", input }, "call-1"),
     ]);
@@ -313,6 +313,52 @@ describe("writes the person must allow", () => {
     await t.agent.idle(MAYA, t.id);
     expect(questionIds(t.events)).toEqual([]);
     expect(toolTexts(seen.at(-1) ?? []).at(-1)).toContain("Publish needs the draft's version.");
+  });
+
+  it.each([
+    { command: "app.discard", input: { app: "weekly-sales" } },
+    {
+      command: "app.restore_version",
+      input: { app: "weekly-sales", commit: "0123abc", replace: true },
+    },
+  ])("refuses $command without the draft's version, without asking", async (unread) => {
+    const seen: Message[][] = [];
+    const t = await started(MAYA, [calls("run_command", unread, "call-1"), answerAfter(seen)]);
+    await t.agent.send(MAYA, t.id, { text: "Throw the weekly sales draft away." });
+    await t.agent.idle(MAYA, t.id);
+    expect(questionIds(t.events)).toEqual([]);
+    const refused = toolTexts(seen.at(-1) ?? []).at(-1);
+    expect(refused).toContain("needs the draft's version");
+    expect(refused).toContain(`run ${unread.command} with that version`);
+  });
+
+  it("says what a discard throws away, and keeps a draft that changed after the question", async () => {
+    const seen: Message[][] = [];
+    const discard = { command: "app.discard", input: { app: "weekly-sales", version: 1 } };
+    const t = await started(MAYA, [
+      edit("call-1"),
+      calls("run_command", discard, "call-2"),
+      // The draft changes from another conversation, which reads the apps' rules first, before
+      // the person answers.
+      calls("run_command", { command: "command.describe", input: { name: "app.edit" } }, "rules"),
+      edit("call-3", "Net revenue"),
+      fauxAssistantMessage("Changed."),
+      answerAfter(seen),
+    ]);
+    await t.agent.send(MAYA, t.id, { text: "Call the revenue number Revenue. No, discard it." });
+    await t.agent.idle(MAYA, t.id);
+    await t.asked("write-call-2");
+    const asked = t.events.flatMap((each) => (each.type === "questions" ? each.questions : []));
+    expect(asked[0]?.options[0]?.description).toContain("Throws away these changes:");
+    const other = await t.agent.create(MAYA, { title: "Another chat" });
+    await t.agent.send(MAYA, other.id, { text: "Call the revenue number Net revenue." });
+    await t.agent.idle(MAYA, other.id);
+    await t.agent.answer(MAYA, t.id, "write-call-2", [{ question: 0, picked: ["Allow"] }]);
+    await t.agent.idle(MAYA, t.id);
+    const answer = JSON.stringify((seen.at(-1) ?? []).findLast(({ role }) => role === "user"));
+    expect(answer).toContain("Dipper ran that exact call once, and it failed.");
+    expect(answer).toContain("conflict");
+    expect(answer).not.toContain('"result":{"app":"weekly-sales"}');
   });
 
   it("writes nothing when the person doesn't allow it, and tells the AI model not to retry", async () => {

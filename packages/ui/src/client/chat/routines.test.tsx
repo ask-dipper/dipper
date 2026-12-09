@@ -3,7 +3,7 @@ import type { ConversationDetail, ConversationSummary } from "@dipper/agent/brow
 import type { Rating, RoutineGrant, RoutineView } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 import { ApiError } from "../api.ts";
@@ -15,6 +15,10 @@ import { ChatPanel } from "./panel.tsx";
 import type { ChatView } from "./state.ts";
 import { EMPTY_VIEW } from "./state.ts";
 import type { ChatController } from "./use-chat.ts";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 const NOW = new Date("2026-12-06T15:00:00.000Z");
 

@@ -8,6 +8,10 @@ import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { loadMarkdown } from "./messages.tsx";
 import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
 import { apply, ask, fakeChat, type FakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 beforeEach(() => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");

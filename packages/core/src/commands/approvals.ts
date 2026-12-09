@@ -52,11 +52,42 @@ export function draftPublishApproval(
   return typeof kind === "string" ? KIND_PUBLISH_APPROVALS.get(kind) : undefined;
 }
 
+/** The value of one of the input's fields. */
+const fieldOf = (input: unknown, field: string): unknown =>
+  entriesOf(input).find(([key]) => key === field)?.[1];
+
+/**
+ * Whether the call throws away the changes in an app's draft: a discard, or a restore that
+ * replaces them (concept/edit-lifecycle.md, "Discard names the version too").
+ */
+function discardsAppDraft(name: string, input: unknown): boolean {
+  return (
+    name === "app.discard" || (name === "app.restore_version" && fieldOf(input, "replace") === true)
+  );
+}
+
+/** The changes a discard of an app's draft throws away, when it names the version that holds them. */
+async function discardSummary(as: Context, input: unknown): Promise<string | undefined> {
+  const app = fieldOf(input, "app");
+  const version = fieldOf(input, "version");
+  if (typeof app !== "string" || typeof version !== "number") {
+    return undefined;
+  }
+  const changes = await draftSummary(as, app, version);
+  return changes === undefined ? undefined : `Throws away these changes: ${changes}`;
+}
+
 /** What a remove whose question says what it deletes reads, by the command, given its input. */
 const REMOVE_SUMMARIES: ReadonlyMap<
   string,
   (as: Context, input: unknown) => Promise<string | undefined>
 > = new Map([
+  ["app.discard", discardSummary],
+  [
+    "app.restore_version",
+    async (as: Context, input: unknown) =>
+      discardsAppDraft("app.restore_version", input) ? discardSummary(as, input) : undefined,
+  ],
   [
     "dbt.snapshot.remove",
     async (as: Context, input: unknown) => {
@@ -68,7 +99,7 @@ const REMOVE_SUMMARIES: ReadonlyMap<
 
 /**
  * What the call deletes, in Dipper's own words, for a remove whose question says so, such as a
- * dbt snapshot's history. Undefined for any other call.
+ * dbt snapshot's history or the changes in an app's draft. Undefined for any other call.
  */
 export async function removeSummary(
   as: Context,
@@ -101,4 +132,26 @@ export function unreadPublish(name: string, input: unknown): string | undefined 
   const named = entriesOf(input).find(([key]) => key === "name")?.[1];
   const which = name === "draft.publish" && typeof named === "string" ? ` of ${named}` : "";
   return `Publish needs the draft's version${which}. ${approval.guidance}`;
+}
+
+/**
+ * Why the call can't be asked about, when it throws away an app's draft without naming the version
+ * of it the AI model read. As with a publish, only an input that names the version ties the
+ * person's Allow to the draft as it was: a change someone made after the question then refuses the
+ * discard as a conflict, and the draft is kept.
+ */
+export function unreadDiscard(name: string, input: unknown): string | undefined {
+  if (!discardsAppDraft(name, input) || typeof fieldOf(input, "version") === "number") {
+    return undefined;
+  }
+  return `Discarding a draft's changes needs the draft's version. Read the draft with app.draft.get, tell the person what would be thrown away, then run ${name} with that version.`;
+}
+
+/**
+ * Why the call can't be asked about, when it publishes a draft or throws one away without naming
+ * the version the AI model read. The in-app agent, a script, and ask_together all refuse it before
+ * any question. The CLI and external MCP never come through here, so they may leave the version out.
+ */
+export function unreadVersion(name: string, input: unknown): string | undefined {
+  return unreadPublish(name, input) ?? unreadDiscard(name, input);
 }

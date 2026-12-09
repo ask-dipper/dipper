@@ -279,6 +279,7 @@ const APPS: Rule = {
     `- When a published segment keeps the rows a dataset's filter does, such as orders.ecommerce for the Ecommerce channel, put it in the dataset's segments instead of repeating its filter, with a dataset.update op. Find segments with discover; each must be of a cube the dataset's metrics read or join, so pick the one of that cube, such as product_performance.ecommerce for product metrics. When you add one, say which segment the dataset uses.`,
     `- For a driver_tree: share one Cube dataset across nodes that filter the same way and add a filtered dataset for each cut; set compare: true on every dataset that reads a comparing date input so variance pills and colors show; pick relation (sum, signed_sum with sign: subtract, product for A×B, quotient for A/B, or directional), put collapsed: true on deeper branches so they load on expand, and pass fill: true on component.add for a full-page tree on an empty app.`,
     `- app.check runs the same check on any app, or on a draft with draft: true.`,
+    `- Before you throw away an app's draft, with app.discard or with app.restore_version and replace: true, read it with app.draft.get, tell the person which changes would be lost, and send the version it returned. Dipper refuses either call without the version, and refuses the allowed call when the draft changed since, so nobody loses a change they didn't see: read the draft again and ask again.`,
   ],
 };
 

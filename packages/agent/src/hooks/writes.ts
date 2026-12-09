@@ -17,7 +17,7 @@ import {
   grantMatches,
   grantTargetOf,
   mayRun,
-  unreadPublish,
+  unreadVersion,
   type Command,
   type Context,
   type Routine,
@@ -171,7 +171,7 @@ export async function checkWrite(
   if (write === undefined || !asksFirst(write.command, write.input)) {
     return undefined;
   }
-  const unread = unreadPublish(write.command.name, write.input);
+  const unread = unreadVersion(write.command.name, write.input);
   if (unread !== undefined) {
     return { block: unread };
   }

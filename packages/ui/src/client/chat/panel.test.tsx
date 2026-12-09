@@ -9,6 +9,10 @@ import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
 import { apply, ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 import type { ChatApi } from "./chat-api.ts";
 import type { StreamEvent, ThinkingLevel } from "@dipper/agent/browser";
+import { loadAskBox } from "./ask-box-lazy.tsx";
+
+// The ask box draws at once when its editor has loaded, as it has after the first one shows.
+beforeAll(loadAskBox);
 
 beforeEach(() => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");

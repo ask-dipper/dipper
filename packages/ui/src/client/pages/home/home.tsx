@@ -17,7 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { HomeSky } from "../../brand/home-sky.tsx";
-import { AskBox } from "../../chat/ask-box.tsx";
+import { AskBox } from "../../chat/ask-box-lazy.tsx";
 import { usePageChat, type PageChat } from "../../page-chat.ts";
 import { pendingActions } from "../../data/action.ts";
 import { errorMessage, useLoad, type Load } from "../../data/load.ts";

@@ -6,6 +6,11 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { answerAfter, calls, questionsIn, runs } from "../test/fixtures.ts";
 import { openChat } from "../test/fixture-hooks.ts";
 
+// Each test opens a chat, drafts through it, and publishes, which takes about a second here and
+// two to four times that in CI's release run, where every core runs tests with coverage on. That
+// tipped one past the default 5 seconds, so these get room the wait can't use up.
+vi.setConfig({ testTimeout: 20_000 });
+
 let cube: Awaited<ReturnType<typeof startFakeCube>>;
 beforeAll(async () => {
   cube = await startFakeCube();
