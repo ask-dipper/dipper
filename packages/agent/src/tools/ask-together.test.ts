@@ -130,7 +130,7 @@ it("makes none of them when the person doesn't allow it", async () => {
   expect(await timesIn(t.repoDir)).toEqual([undefined, undefined, undefined, undefined]);
 });
 
-const discard = (app: string) => ({ command: "app.discard", input: { app } });
+const discard = (app: string) => ({ command: "app.discard", input: { app, version: 0 } });
 const pin = (app: string) => ({ command: "pin.add", input: { app } });
 
 it("asks once about a mix of changes, in the order given", async () => {
@@ -205,6 +205,13 @@ it("sends a draft's publish to publish_cube_drafts", async () => {
     input: { kind: "metric", name: "orders.big_orders", version: 1 },
   };
   expect(await refused([pinned, publish])).toContain("publish_cube_drafts");
+});
+
+it("refuses a discard that doesn't name the draft's version", async () => {
+  const unread = { command: "app.discard", input: { app: "margins" } };
+  const said = await refused([discard("weekly-sales"), unread]);
+  expect(said).toContain("needs the draft's version");
+  expect(said).toContain("app.draft.get");
 });
 
 it("refuses a read, which needs no question", async () => {

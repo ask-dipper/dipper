@@ -71,7 +71,9 @@ export {
   draftPublishApproval,
   draftsIn,
   removeSummary,
+  unreadDiscard,
   unreadPublish,
+  unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
 export { JoinInput } from "./commands/cube-joins.ts";

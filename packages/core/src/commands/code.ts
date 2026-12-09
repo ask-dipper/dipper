@@ -5,7 +5,7 @@
 // answer is Analysis, never governed.
 import Type from "typebox";
 import { asksFirst } from "../asks.ts";
-import { unreadPublish } from "./approvals.ts";
+import { unreadVersion } from "./approvals.ts";
 import {
   checkedCall,
   defineCommand,
@@ -39,7 +39,8 @@ const ASKED =
 
 /**
  * Keeps a call that would ask the person first, once its checks pass, so the agent asks about it
- * after the run. A publish has to name the draft's version, as when the agent asks about one.
+ * after the run. A publish or a discard of an app's draft has to name the draft's version, as when
+ * the agent asks about one.
  */
 async function kept(
   command: Command,
@@ -47,7 +48,7 @@ async function kept(
   context: Context,
   asks: RunAsk[],
 ): Promise<Envelope> {
-  const unread = unreadPublish(command.name, input);
+  const unread = unreadVersion(command.name, input);
   if (unread !== undefined) {
     return failure("invalid_input", unread);
   }
