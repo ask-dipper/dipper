@@ -61,6 +61,38 @@ interface BrowseCardProps {
   readonly children: ReactNode;
 }
 
+interface TitleRowProps {
+  readonly icon: ReactNode;
+  readonly picker: ReactNode;
+  readonly badge: ReactNode;
+  readonly line: string | undefined;
+  readonly end: ReactNode;
+}
+
+/**
+ * The card's icon, name, and badge, then its summary line or controls. The name takes the room it
+ * needs before the row's end does: where both don't fit, as on a phone, the end folds under the
+ * name, and only a name wider than the card is cut.
+ */
+function TitleRow({ icon, picker, badge, line, end }: TitleRowProps): ReactNode {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex max-w-full min-w-0 flex-auto items-center gap-3">
+        {icon}
+        {picker}
+        {badge}
+      </div>
+      {end === undefined ? (
+        <p aria-live="polite" className="ml-auto shrink-0 text-[12.5px] text-fg-3 tabular-nums">
+          {line}
+        </p>
+      ) : (
+        <div className="ml-auto shrink-0">{end}</div>
+      )}
+    </div>
+  );
+}
+
 /** One Data layer card: heading with icon and picker, optional header bar, and scrollable body. */
 export function BrowseCard({
   label,
@@ -85,21 +117,7 @@ export function BrowseCard({
     >
       <header className="flex flex-col gap-3 border-b px-5 py-4">
         <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-3">
-            {icon}
-            {picker}
-            {badge}
-            {end === undefined ? (
-              <p
-                aria-live="polite"
-                className="ml-auto shrink-0 text-[12.5px] text-fg-3 tabular-nums"
-              >
-                {line}
-              </p>
-            ) : (
-              <div className="ml-auto shrink-0">{end}</div>
-            )}
-          </div>
+          <TitleRow icon={icon} picker={picker} badge={badge} line={line} end={end} />
           {description === undefined ? null : (
             <p className="max-w-[75ch] text-[13px] text-fg-2">{description}</p>
           )}
