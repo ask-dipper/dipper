@@ -1,6 +1,6 @@
 // A sketch's callouts (concept/apps.md#sketches), drawn as sticky notes: pinned over the corner of
-// the placeholder they're about, or in a row under the app's heading for the page's own. Each says
-// who wrote it.
+// the placeholder they're about, on top of its card, or in a row under the app's heading for the
+// page's own. Each says who wrote it.
 import type { Callout } from "@dipper/core/browser";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -13,6 +13,16 @@ const TILTS = ["-rotate-1", "rotate-1", "-rotate-[0.5deg]"] as const;
 
 const NOTE =
   "w-52 max-w-full rounded-sm bg-warning-bg px-3 py-2.5 text-[12.5px] leading-snug text-foreground shadow-pop";
+
+/**
+ * Over the card's lower right corner, from the box the card sits in. The notes start no higher
+ * than the card's title bar: where they are taller than the room under it, they hang over the
+ * card's bottom edge, on top of what is below, and nothing cuts them off. Only the notes take
+ * clicks, so what they hang over still does around them. Where two cards' notes meet, the ones
+ * under the pointer or holding focus come to the front.
+ */
+const PINNED =
+  "pointer-events-none absolute top-12 right-3 z-10 has-[:hover]:z-20 focus-within:z-20 flex min-h-[calc(100%-3.75rem)] max-w-[calc(100%-1.5rem)] flex-col items-end justify-end gap-2";
 
 interface StickyNotesProps {
   readonly notes: readonly Callout[];
@@ -34,26 +44,18 @@ export function StickyNotes({
   if (notes.length === 0 && edit === undefined) {
     return null;
   }
-  const place = pinned
-    ? "pointer-events-none absolute right-3 bottom-3 flex flex-col items-end gap-2"
-    : "flex flex-wrap items-start gap-3";
+  const place = pinned ? PINNED : "flex flex-wrap items-start gap-3";
   return (
     <div className={place}>
       <NoteList notes={notes} pinned={pinned} choose={edit === undefined ? undefined : setChange} />
       {edit === undefined ? null : (
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          className="pointer-events-auto"
-          aria-label={pinTitle === undefined ? "Add page callout" : `Add callout to ${pinTitle}`}
-          onClick={() => {
+        <AddNote
+          pinned={pinned}
+          pinTitle={pinTitle}
+          add={() => {
             setChange({ kind: "add" });
           }}
-        >
-          <PlusIcon />
-          Callout
-        </Button>
+        />
       )}
       {change === undefined || edit === undefined ? null : (
         <CalloutDialog
@@ -66,6 +68,29 @@ export function StickyNotes({
         />
       )}
     </div>
+  );
+}
+
+interface AddNoteProps {
+  readonly pinned: boolean;
+  readonly pinTitle: string | undefined;
+  readonly add: () => void;
+}
+
+/** "+ Callout". On a card it sits above the notes, so it stays on its card where they hang over the edge. */
+function AddNote({ pinned, pinTitle, add }: AddNoteProps): ReactNode {
+  return (
+    <Button
+      type="button"
+      size="xs"
+      variant="outline"
+      className={pinned ? "pointer-events-auto order-first" : "pointer-events-auto"}
+      aria-label={pinTitle === undefined ? "Add page callout" : `Add callout to ${pinTitle}`}
+      onClick={add}
+    >
+      <PlusIcon />
+      Callout
+    </Button>
   );
 }
 
