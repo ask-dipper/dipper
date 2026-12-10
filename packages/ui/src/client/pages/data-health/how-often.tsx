@@ -1,9 +1,15 @@
 // How often one schedule runs, as a button that opens its choices: Off, then each cadence its lane
 // allows, or On where Pipelines times the schedule itself (concept/data-stack.md#schedules). Off
 // and On switch at once. A new cadence commits client.yaml, so it asks first with a button that
-// names it.
-import { cadenceInWords, type LoadList } from "@dipper/core/browser";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+// names it. For a standard-library source it stars the cadence Dipper recommends and marks the
+// faster ones, whose runs can overlap.
+import {
+  cadenceAdvice,
+  cadenceInWords,
+  type CadenceAdvice,
+  type LoadList,
+} from "@dipper/core/browser";
+import { CheckIcon, ChevronDownIcon, StarIcon, TriangleAlertIcon } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
@@ -45,6 +51,8 @@ interface HowOftenProps {
   /** What the choices are for, such as "How often Shopify orders Keep up to date runs". */
   readonly label: string;
   readonly schedule: OneSchedule;
+  /** Whether to say which cadence Dipper recommends: only for a standard-library source. */
+  readonly advise?: boolean;
   readonly change: (edit: ScheduleEdit) => Promise<void>;
 }
 
@@ -79,9 +87,14 @@ function usePick(schedule: OneSchedule, change: HowOftenProps["change"]) {
   return { open, show, picked, busy, pick, run };
 }
 
-export function HowOften({ label, schedule, change }: HowOftenProps): ReactNode {
+/** The cadences Dipper has advice on, fastest first: none where it gives no advice. */
+const advisedOf = (schedule: OneSchedule, advise: boolean): readonly string[] =>
+  advise ? (schedule.cadence?.allowed ?? []) : [];
+
+export function HowOften({ label, schedule, advise = false, change }: HowOftenProps): ReactNode {
   const { open, show, picked, busy, pick, run } = usePick(schedule, change);
   const { all, at } = choicesOf(schedule);
+  const advised = advisedOf(schedule, advise);
   return (
     <Popover open={open} onOpenChange={show}>
       <PopoverTrigger
@@ -98,8 +111,16 @@ export function HowOften({ label, schedule, change }: HowOftenProps): ReactNode 
         {busy ? "Changing…" : wordOf(at)}
         <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-[200px] flex-col gap-0.5 p-1">
-        <Choices label={label} all={all} at={picked ?? at} busy={busy} pick={pick} />
+      <PopoverContent align="start" className="flex w-[220px] flex-col gap-0.5 p-1">
+        <Choices
+          label={label}
+          all={all}
+          at={picked ?? at}
+          advised={advised}
+          busy={busy}
+          pick={pick}
+        />
+        <Advice advised={advised} at={picked ?? at} />
         {picked === undefined ? null : (
           <Confirm
             cadence={picked}
@@ -120,8 +141,99 @@ interface ChoicesProps {
   readonly all: readonly string[];
   /** The choice that shows as picked. */
   readonly at: string;
+  /** The cadences Dipper has advice on, fastest first: none where it gives no advice. */
+  readonly advised: readonly string[];
   readonly busy: boolean;
   readonly pick: (choice: string) => void;
+}
+
+const STAR = "size-3.5 shrink-0 fill-brand text-brand";
+const ALERT = "size-3.5 shrink-0 text-warning";
+
+/** What a mark means, read out with its cadence, which keeps its plain name. */
+const MEANING: Readonly<Record<CadenceAdvice, string>> = {
+  recommended: "Recommended",
+  can_overlap: "Runs can overlap",
+};
+
+/** The star or the alert beside a cadence. */
+function Mark({ advice }: { readonly advice: CadenceAdvice | undefined }): ReactNode {
+  if (advice === undefined) {
+    return null;
+  }
+  return advice === "recommended" ? (
+    <StarIcon aria-hidden className={STAR} />
+  ) : (
+    <TriangleAlertIcon aria-hidden className={ALERT} />
+  );
+}
+
+/** One choice: its word, its mark, and a check while it is the picked one. */
+function Choice({
+  choice,
+  advice,
+  checked,
+  stop,
+  busy,
+  pick,
+}: {
+  readonly choice: string;
+  readonly advice: CadenceAdvice | undefined;
+  readonly checked: boolean;
+  readonly stop: boolean;
+  readonly busy: boolean;
+  readonly pick: (choice: string) => void;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      aria-description={advice === undefined ? undefined : MEANING[advice]}
+      tabIndex={stop ? 0 : -1}
+      disabled={busy}
+      onClick={() => {
+        pick(choice);
+      }}
+      className={cn(
+        "flex h-8 items-center justify-between gap-2 rounded-chip px-2 text-left text-[13px] text-foreground",
+        "hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-60",
+      )}
+    >
+      <span className="flex items-center gap-1.5">
+        {wordOf(choice)}
+        <Mark advice={advice} />
+      </span>
+      {checked ? <CheckIcon aria-hidden className="size-3.5 shrink-0" /> : null}
+    </button>
+  );
+}
+
+const NOTE = "mt-0.5 flex items-center gap-1.5 border-t px-2 pt-2 pb-1 text-[12px] leading-snug";
+
+/** One short line under the choices: the recommended cadence, or what the picked one risks. */
+function Advice({
+  advised,
+  at,
+}: {
+  readonly advised: readonly string[];
+  readonly at: string;
+}): ReactNode {
+  const recommended = advised.find((cadence) => cadenceAdvice(advised, cadence) === "recommended");
+  if (recommended === undefined) {
+    return null;
+  }
+  return cadenceAdvice(advised, at) === "can_overlap" ? (
+    <p role="note" className={cn(NOTE, "text-warning")}>
+      <TriangleAlertIcon aria-hidden className={ALERT} />
+      At this speed, runs can overlap.
+    </p>
+  ) : (
+    <p role="note" className={cn(NOTE, "text-fg-2")}>
+      <StarIcon aria-hidden className={STAR} />
+      {cadenceInWords(recommended)} is recommended.
+    </p>
+  );
 }
 
 /** How far each key moves among the choices, or to which end. */
@@ -155,7 +267,7 @@ function moveFocus(event: KeyboardEvent<HTMLElement>): void {
   radios[to]?.focus();
 }
 
-function Choices({ label, all, at, busy, pick }: ChoicesProps): ReactNode {
+function Choices({ label, all, at, advised, busy, pick }: ChoicesProps): ReactNode {
   // One tab stop, at the picked choice, as a radio group has.
   const stop = all.includes(at) ? at : all[0];
   return (
@@ -166,24 +278,15 @@ function Choices({ label, all, at, busy, pick }: ChoicesProps): ReactNode {
       onKeyDown={moveFocus}
     >
       {all.map((choice) => (
-        <button
+        <Choice
           key={choice}
-          type="button"
-          role="radio"
-          aria-checked={choice === at}
-          tabIndex={choice === stop ? 0 : -1}
-          disabled={busy}
-          onClick={() => {
-            pick(choice);
-          }}
-          className={cn(
-            "flex h-8 items-center justify-between gap-2 rounded-chip px-2 text-left text-[13px] text-foreground",
-            "hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-60",
-          )}
-        >
-          {wordOf(choice)}
-          {choice === at ? <CheckIcon aria-hidden className="size-3.5 shrink-0" /> : null}
-        </button>
+          choice={choice}
+          advice={cadenceAdvice(advised, choice)}
+          checked={choice === at}
+          stop={choice === stop}
+          busy={busy}
+          pick={pick}
+        />
       ))}
     </div>
   );

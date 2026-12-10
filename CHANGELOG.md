@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- On the Data health page, "How often" now stars the cadence Dipper recommends for a standard connector: the fastest the source allows, but no faster than hourly. Faster cadences carry an alert, and picking one says "At this speed, runs can overlap". Upgrade step: none.
+
 ## 0.1.14
 
 - Home now shows people what Dipper can do. Under the ask box, "Get to know Dipper" lists a few things to try for the person's role, such as running a skill or setting an alert, and checks each off once done. Afterwards it becomes "New things to do in Dipper", up to three things they haven't tried, each of which they can hide. Under an answer in the chat, Alert me and Repeat this… start an alert or a routine from it, and admins and developers also get Save as a skill. A Home tile offers "Why did this change?" on hover. Upgrade step: none; the web server adds the `home_offer` table when it starts.
