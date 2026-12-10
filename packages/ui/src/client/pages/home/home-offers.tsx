@@ -27,7 +27,6 @@ import {
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { Api } from "../../api.ts";
-import { askPanel } from "../../chat/panel-size.ts";
 import { runSkill, skillTitle } from "../../chat/skills.ts";
 import { useLoad } from "../../data/load.ts";
 import { navigate } from "../../navigation/router.tsx";
@@ -37,7 +36,7 @@ import { Section } from "./home-parts.tsx";
 export type HomeOffersApi = Pick<Api, "listHomeOffers" | "markHomeThing" | "listSkills">;
 
 /** What a thing's button does: sends words to the chat, or goes to a page. */
-type Press = { readonly sends: string; readonly fullPage?: true } | { readonly goes: string };
+type Press = { readonly sends: string } | { readonly goes: string };
 
 interface Words {
   readonly title: string;
@@ -52,7 +51,7 @@ interface Words {
 /** The skill a thing names: one the client wrote if any, and one that asks nothing first. */
 function skillToName(skills: readonly SkillSummary[]): string | undefined {
   const ready = skills.filter(
-    ({ inputs = [], fullPage }) => fullPage !== true && inputs.every(({ required }) => !required),
+    ({ inputs = [], builds }) => builds !== true && inputs.every(({ required }) => !required),
   );
   return (ready.find(({ kind }) => kind === "client") ?? ready[0])?.name;
 }
@@ -91,7 +90,7 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
     about: "Describe a dashboard. Dipper drafts it, and you publish it.",
     icon: LayoutGridIcon,
     action: "Build an app",
-    press: { sends: NEW_APP, fullPage: true },
+    press: { sends: NEW_APP },
     doneOnPress: true,
   },
   "write-skill": {
@@ -223,9 +222,6 @@ function go(does: Press, chat: PageChat): void {
   if ("goes" in does) {
     navigate(does.goes);
     return;
-  }
-  if (does.fullPage === true) {
-    askPanel("full");
   }
   chat.ask({ text: does.sends });
 }

@@ -28,10 +28,10 @@ const BUILT_IN: Readonly<Record<string, Audience>> = {
 };
 
 /**
- * The skills whose work takes the whole page: each builds something over many steps, so running
- * one opens the chat as a full page (concept/chat.md).
+ * The skills that build something over many steps, which Home doesn't offer to run from a button
+ * (concept/skills.md).
  */
-const FULL_PAGE: ReadonlySet<string> = new Set([
+const BUILDS: ReadonlySet<string> = new Set([
   "build-app",
   "build-a-pipeline",
   "build-a-mart",
@@ -100,7 +100,7 @@ async function readBuiltIn(name: string): Promise<Skill> {
     ...skill,
     kind: "built-in",
     audience,
-    ...(FULL_PAGE.has(name) ? { fullPage: true } : {}),
+    ...(BUILDS.has(name) ? { builds: true } : {}),
     file: builtInFile(name),
   };
 }

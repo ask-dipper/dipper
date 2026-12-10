@@ -3,7 +3,6 @@
 // conversation being laid out again on every frame. Docking covers it back to that edge, and then
 // it docks. Closed as a full page, it leaves to the right, as it does docked (slide.tsx). With
 // reduced motion on, each happens at once. Going to another page docks it, so the page is in view.
-// A conversation the person docked by hand stays docked when work that takes the page offers one.
 import { animate, usePresence } from "motion/react";
 import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { EASE, MOVE_MS, useReducedMotion } from "../motion.ts";
@@ -60,66 +59,14 @@ export function useStillPage(expanded: boolean): void {
   }, [expanded]);
 }
 
-/** A conversation the person docked by hand. A new chat has no ID until its first message. */
-interface Docked {
-  readonly conversation: string | undefined;
-}
-
-/**
- * Remembers the conversation the person docked by hand, which turns down a full page offered
- * later (panel-size.ts). Another conversation takes the offer.
- */
-function useDeclined(conversation: string | undefined): {
-  readonly declined: () => boolean;
-  readonly decline: () => void;
-} {
-  const docked = useRef<Docked>(undefined);
-  const shown = useRef(conversation);
-  useLayoutEffect(() => {
-    // A new chat gets its ID with its first message, and is the same conversation.
-    if (shown.current === undefined && docked.current?.conversation === undefined) {
-      docked.current = docked.current && { conversation };
-    }
-    shown.current = conversation;
-  }, [conversation]);
-  return {
-    declined: () => docked.current !== undefined && docked.current.conversation === conversation,
-    decline: () => {
-      docked.current = { conversation };
-    },
-  };
-}
-
-/**
- * The panel's turns from one size to the other, by the person and as asked from outside. Returns
- * the person's own turn, with the button or the keys: docking it turns down later offers.
- */
-function useTurns(
-  conversation: string | undefined,
-  wanted: RefObject<boolean>,
-  toggle: () => void,
-): () => void {
-  const { declined, decline } = useDeclined(conversation);
-  const byHand = (): void => {
-    if (wanted.current) {
-      decline();
-    }
-    toggle();
-  };
-  // New app asks for a full page, a page the agent opens asks for the docked panel, and G then J
-  // then E asks for the other one. A skill that builds something and a wide answer offer a full page.
+/** The panel's turns from one size to the other as asked from outside, with the keys or by the agent. */
+function useTurns(wanted: RefObject<boolean>, toggle: () => void): void {
+  // A page the agent opens asks for the docked panel, and G then J then E asks for the other size.
   usePanelAsks((ask) => {
-    if (ask === "toggle") {
-      byHand();
-      return;
-    }
-    const turns =
-      ask === "offer" ? !wanted.current && !declined() : (ask === "full") !== wanted.current;
-    if (turns) {
+    if (ask === "toggle" || (ask === "full") !== wanted.current) {
       toggle();
     }
   });
-  return byHand;
 }
 
 interface Expand {
@@ -129,11 +76,7 @@ interface Expand {
   readonly toggle: () => void;
 }
 
-/** `conversation` is the one the panel shows, which a person docks by hand for good. */
-export function useExpand(
-  panel: RefObject<HTMLElement | null>,
-  conversation: string | undefined,
-): Expand {
+export function useExpand(panel: RefObject<HTMLElement | null>): Expand {
   const [expanded, setExpanded] = useState(false);
   const still = useReducedMotion();
   /** Whether the panel is asked to fill the page, which changes before `expanded` when it docks. */
@@ -189,7 +132,7 @@ export function useExpand(
     }
   };
 
-  const byHand = useTurns(conversation, wanted, toggle);
+  useTurns(wanted, toggle);
 
   useDockOnLeave(() => {
     if (wanted.current) {
@@ -197,7 +140,7 @@ export function useExpand(
     }
   });
 
-  return { expanded, toggle: byHand };
+  return { expanded, toggle };
 }
 
 /** Docks a full page when the person goes to another page, so that page is in view beside it. */

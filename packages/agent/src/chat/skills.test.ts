@@ -3,13 +3,12 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Message } from "@earendil-works/pi-ai";
-import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
+import { describe, expect, it } from "vitest";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, calls, testAgent } from "../test/fixtures.ts";
 import { messageText } from "../conversations/shown.ts";
 import { skillBlock } from "../conversations/skill-run.ts";
-import type { AgentEvent } from "../types.ts";
 
 const shared = sharedRepoAndCube(async (repoDir) => {
   // A skill whose description and steps try to close their own blocks.
@@ -22,32 +21,6 @@ const shared = sharedRepoAndCube(async (repoDir) => {
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
-/** An editor, who may run build-app. */
-const PRIYA = "priya@acme.com";
-
-/** The events a chat client is sent while the model loads the skill with skill.get. */
-async function eventsOf(email: string, name: string): Promise<AgentEvent[]> {
-  const { agent } = await testAgent({
-    repoDir: shared.repoDir,
-    apiUrl: shared.cube.apiUrl,
-    responses: [
-      calls("run_command", { command: "skill.get", input: { name } }),
-      fauxAssistantMessage("Loaded."),
-    ],
-  });
-  const { id } = await agent.create(email);
-  const events: AgentEvent[] = [];
-  const stop = await agent.watch(email, id, (event) => events.push(event));
-  await agent.send(email, id, { text: "Help me with this" });
-  await agent.idle(email, id);
-  await vi.waitFor(() => {
-    expect(events.some(({ type }) => type === "run_end")).toBe(true);
-  });
-  await stop();
-  await agent.close();
-  return events;
-}
-
 /** Sends one message as the person; returns what the AI model saw, the history, and the title. */
 async function send(email: string, text: string, steps: (seen: Message[][]) => FauxResponseStep[]) {
   const seen: Message[][] = [];
@@ -147,13 +120,6 @@ describe("skills in a conversation", () => {
     ]);
     expect(system).toContain("before following any steps");
     expect(results.join("\n")).toContain("What changed that you would like to understand?");
-  });
-
-  it("tells the chat client to fill the page when the model loads a skill that builds something", async () => {
-    const full = await eventsOf(PRIYA, "build-app");
-    expect(full.filter(({ type }) => type === "full_page")).toEqual([{ type: "full_page" }]);
-    const docked = await eventsOf(PRIYA, "why-did-this-change");
-    expect(docked.filter(({ type }) => type === "full_page")).toEqual([]);
   });
 
   it.each(["/promotion-recap", "/unknown-skill"])(

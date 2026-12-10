@@ -19,10 +19,10 @@ export const SkillSummary = Type.Object({
   }),
   description: Type.String(),
   inputs: Type.Optional(Type.Array(SkillInput)),
-  fullPage: Type.Optional(
+  builds: Type.Optional(
     Type.Literal(true, {
       description:
-        "True when running the skill opens Dipper's chat as a full page, as the skills that build something do.",
+        "True when the skill builds something over many steps, such as an app or a cube.",
     }),
   ),
 });

@@ -104,30 +104,10 @@ function createdOf(blocks: readonly string[]): AgentEvent[] {
   ];
 }
 
-/** The command that loads a skill's steps, some of which take the whole page. */
-const SKILL_GET = "skill.get";
-
-/** What skill.get's result says of a skill that opens the chat as a full page. */
-const FullPage = Type.Object({ fullPage: Type.Literal(true) });
-
-const isFullPage = (value: unknown): value is Static<typeof FullPage> =>
-  Value.Check(FullPage, value);
-
-/** The full page a successful skill.get call asks for, when the skill it loaded builds something. */
-function fullPageOf(blocks: readonly string[]): AgentEvent[] {
-  return resultIn(blocks, isFullPage) === undefined ? [] : [{ type: "full_page" }];
-}
-
-/**
- * What a successful call asks the client to do: go to a page, fill the page with the chat, or show
- * a mode or an accent.
- */
+/** What a successful call asks the client to do: go to a page, or show a mode or an accent. */
 function viewEvents(tool: string, blocks: readonly string[]): AgentEvent[] {
   if (tool === VIEW_OPEN) {
     return openedOf(blocks);
-  }
-  if (tool === SKILL_GET) {
-    return fullPageOf(blocks);
   }
   if (NEW_APP.has(tool)) {
     return createdOf(blocks);
