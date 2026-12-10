@@ -44,6 +44,7 @@ import {
   type DriverDatasetState,
   type ResolvedDriverNode,
 } from "./kinds/driver-tree-math.ts";
+import { driverTreeNote } from "./kinds/driver-tree-hints.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
 import type { Drawn } from "./check-result.ts";
 import { placedComponents } from "./tree.ts";
@@ -372,12 +373,14 @@ async function drawDriverTree(
   if (resolved.current === null) {
     return { id, type, state: "empty", rows: 0, treeDepth };
   }
+  const note = driverTreeNote(resolved);
   return {
     id,
     type,
     state: "drawn",
     rows: visible.length,
     treeDepth,
+    ...(note === undefined ? {} : { note }),
     ...driverTreeRows(visible),
   };
 }

@@ -1,5 +1,5 @@
 // A driver tree (concept/apps.md#driver-trees): a KPI metric decomposed recursively through
-// arithmetic or directional drivers (sum, signed_sum, product, quotient, directional). Each node
+// arithmetic or directional drivers (sum, signed_sum, product, quotient, formula, directional). Each node
 // reads a scalar field from a dataset, with optional collapsed branches loaded on demand.
 import Type, { type Static, type TSchema } from "typebox";
 import { strict } from "../../strict.ts";
@@ -11,9 +11,11 @@ const TYPE = "driver_tree";
 export const MAX_TREE_NODES = 80;
 export const MAX_TREE_DEPTH = 6;
 
-const Relation = Type.Enum(["sum", "signed_sum", "product", "quotient", "directional"], {
+const LONGEST_FORMULA = 400;
+
+const Relation = Type.Enum(["sum", "signed_sum", "product", "quotient", "formula", "directional"], {
   description:
-    "How children combine into this parent node: sum (default), signed_sum (add/subtract), product (A × B), quotient (A / B), or directional (informative breakdown without parent reconciliation).",
+    "How children combine into this parent node: sum (default), signed_sum (add/subtract), product (A × B), quotient (A / B), formula (the arithmetic in this node's formula, over its children's ids), or directional (related drivers with no arithmetic to the parent, which show their own change and no contribution amount). Prefer an exact relation whenever the children combine to the parent by arithmetic.",
 });
 export type DriverRelation = Static<typeof Relation>;
 
@@ -43,6 +45,7 @@ export interface DriverNode {
   readonly format?: NumberFormat | undefined;
   readonly direction?: DriverDirection | undefined;
   readonly relation?: DriverRelation | undefined;
+  readonly formula?: string | undefined;
   readonly sign?: DriverSign | undefined;
   readonly collapsed?: boolean | undefined;
   readonly sparkline?: boolean | undefined;
@@ -70,6 +73,14 @@ const LEAF_PROPERTIES = {
   format,
   direction: Type.Optional(Direction),
   relation: Type.Optional(Relation),
+  formula: Type.Optional(
+    Type.String({
+      minLength: 1,
+      maxLength: LONGEST_FORMULA,
+      description:
+        "Under relation formula, how this node is computed from its children: their ids with numbers, + - * / and parentheses, such as gross_per_unit * (1 - discount_rate - refund_rate). Every child needs an id and appears in it.",
+    }),
+  ),
   sign: Type.Optional(Sign),
   collapsed: Type.Optional(
     Type.Boolean({

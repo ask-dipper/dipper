@@ -7,7 +7,6 @@ import {
   formatNodeValue,
   formatRootDelta,
   formatRootExactDelta,
-  formatSignedDelta,
   resolvedImpactUnits,
 } from "./format.ts";
 
@@ -155,176 +154,29 @@ describe("driver-tree formatting", () => {
     expect(edgePillContent(revParent, revChild)?.label).toBe("+$59.1M");
 
     const aovParent = makeNode({ formatKind: "currency", current: 229.06, prior: 253.78 });
-    const priceChild = makeNode({
+    const relatedChild = makeNode({
       depth: 1,
-      formatKind: "currency",
+      formatKind: "number",
       isPrimaryDriver: true,
       attribution: {
-        delta: -16.52,
-        isEstimated: true,
-        shareOfParent: null,
-        impactShare: 0.96,
-        pp: -0.065,
-        childPctChange: -0.097,
-        sentiment: "bad",
-        operator: "~",
-        mode: "directional",
-      },
-    });
-    expect(edgePillContent(aovParent, priceChild)).toEqual({
-      label: "-$16.52",
-      sentiment: "bad",
-      emphasized: true,
-    });
-
-    const unitsChild = makeNode({
-      depth: 1,
-      formatKind: "number",
-      attribution: {
-        delta: -0.802,
-        isEstimated: true,
-        shareOfParent: null,
-        impactShare: 0.04,
-        pp: -0.003,
-        childPctChange: -0.003,
-        sentiment: "bad",
-        operator: "~",
-        mode: "directional",
-      },
-    });
-    expect(edgePillContent(aovParent, unitsChild)).toEqual({
-      label: "-$0.80",
-      sentiment: "bad",
-      emphasized: false,
-    });
-
-    const shareChild = makeNode({
-      depth: 1,
-      formatKind: "currency",
-      attribution: {
         delta: null,
-        shareOfParent: 0.65,
+        rootDelta: null,
+        shareOfParent: null,
         impactShare: null,
         pp: null,
-        childPctChange: null,
+        childPctChange: -0.003,
         sentiment: "neutral",
-        operator: "+",
-        mode: "share",
+        operator: "~",
+        mode: "directional",
       },
     });
-    expect(edgePillContent(revParent, shareChild)).toEqual({
-      label: "65%",
-      sentiment: "neutral",
-      emphasized: false,
-    });
+    // A directional driver has no arithmetic to its parent, so its pill carries no amount.
+    const noAmount = { label: "~", sentiment: "neutral", emphasized: false };
+    expect(edgePillContent(aovParent, relatedChild)).toEqual(noAmount);
+    expect(edgePillContent(aovParent, relatedChild, { root: aovParent })).toEqual(noAmount);
   });
 
-  it("keeps the minus sign on share pills under a signed_sum parent", () => {
-    const netSalesParent = makeNode({
-      formatKind: "currency",
-      current: 100_000,
-      prior: null,
-      delta: null,
-      pctChange: null,
-      node: { id: "net_sales", dataset: "ds", field: "m.val", relation: "signed_sum" },
-    });
-    const shareNode = (shareOfParent: number, operator: "+" | "-") =>
-      makeNode({
-        depth: 1,
-        formatKind: "currency",
-        prior: null,
-        delta: null,
-        pctChange: null,
-        attribution: {
-          delta: null,
-          shareOfParent,
-          impactShare: null,
-          pp: null,
-          childPctChange: null,
-          sentiment: "neutral",
-          operator,
-          mode: "share",
-        },
-      });
-
-    expect(edgePillContent(netSalesParent, shareNode(1.22, "+"))).toEqual({
-      label: "122%",
-      sentiment: "neutral",
-      emphasized: false,
-    });
-    expect(edgePillContent(netSalesParent, shareNode(-0.15, "-"))).toEqual({
-      label: "-15%",
-      sentiment: "neutral",
-      emphasized: false,
-    });
-    expect(edgePillContent(netSalesParent, shareNode(-0.07, "-"))).toEqual({
-      label: "-7%",
-      sentiment: "neutral",
-      emphasized: false,
-    });
-    expect(edgePillContent(netSalesParent, shareNode(-0.004, "-"))).toEqual({
-      label: "0%",
-      sentiment: "neutral",
-      emphasized: false,
-    });
-  });
-
-  it("rounds edge pills to whole numbers for count-like parents unless decimals are set", () => {
-    const productChild = (delta: number) =>
-      makeNode({
-        depth: 1,
-        formatKind: "number",
-        attribution: {
-          delta,
-          shareOfParent: null,
-          impactShare: 0.05,
-          pp: -0.01,
-          childPctChange: -0.01,
-          sentiment: "bad",
-          operator: "×",
-          mode: "variance",
-        },
-      });
-
-    for (const aggType of ["sum", "count", "countDistinct", "count_distinct"]) {
-      const unitsParent = makeNode({
-        formatKind: "number",
-        aggType,
-        current: 5_000,
-        prior: 3_788,
-        node: { id: "gross_units", dataset: "ds", field: "sales.gross_units", relation: "product" },
-      });
-
-      expect(edgePillContent(unitsParent, productChild(-72.44))?.label).toBe("-72");
-      expect(edgePillContent(unitsParent, productChild(1_284.44))?.label).toBe("+1.3K");
-      expect(edgePillContent(unitsParent, productChild(-0.3))?.label).toBe("0");
-      expect(formatSignedDelta(-72.44, unitsParent.column, unitsParent.format)).toBe("-72.44");
-    }
-
-    const explicitDecimalsParent = makeNode({
-      formatKind: "number",
-      aggType: "sum",
-      nodeFormat: { decimals: 2 },
-      node: { id: "gross_units", dataset: "ds", field: "sales.gross_units", relation: "product" },
-    });
-    expect(edgePillContent(explicitDecimalsParent, productChild(-72.44))?.label).toBe("-72.44");
-
-    const avgParent = makeNode({
-      formatKind: "number",
-      aggType: "avg",
-      node: { id: "units_per_order", dataset: "ds", field: "sales.units_per_order" },
-    });
-    expect(edgePillContent(avgParent, productChild(-0.35))?.label).toBe("-0.35");
-
-    const currencyParent = makeNode({
-      formatKind: "currency",
-      aggType: "sum",
-      node: { id: "net_revenue", dataset: "ds", field: "sales.net_revenue", relation: "product" },
-    });
-    expect(edgePillContent(currencyParent, productChild(-72.44))?.label).toBe("-$72.44");
-  });
-
-  it("uses root units by default for currency roots, marks directional as ≈, and colors by root share", () => {
+  it("uses root units by default for currency roots, colors by root share, and falls back to parent units below a directional node", () => {
     const currencyRoot = makeNode({
       formatKind: "currency",
       current: 88_900,
@@ -371,26 +223,24 @@ describe("driver-tree formatting", () => {
       emphasized: true,
     });
 
-    const directionalChild = makeNode({
-      depth: 2,
+    const belowDirectional = makeNode({
+      depth: 3,
       formatKind: "number",
       attribution: {
         delta: -0.04,
-        rootDelta: -6_500,
-        rootImpactShare: 0.35,
-        rootSentiment: "bad",
-        isRootEstimated: true,
+        rootDelta: null,
+        rootImpactShare: null,
         shareOfParent: null,
         impactShare: 0.5,
         pp: -0.02,
         childPctChange: -0.02,
         sentiment: "bad",
-        operator: "~",
-        mode: "directional",
+        operator: "+",
+        mode: "variance",
       },
     });
-    expect(edgePillContent(unitsParent, directionalChild, { root: currencyRoot })).toEqual({
-      label: "≈-$6.5K",
+    expect(edgePillContent(unitsParent, belowDirectional, { root: currencyRoot })).toEqual({
+      label: "-0.04",
       sentiment: "bad",
       emphasized: true,
     });

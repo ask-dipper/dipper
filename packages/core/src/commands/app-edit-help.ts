@@ -45,7 +45,7 @@ const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
   sankey:
     "Branching paths from observed transition rows. Use bars for straight funnels. Filter the underlying cohort before counting a whole path.",
   scatter: "Scatter plot comparing two measures per entity.",
-  driver_tree: `KPI decomposed into arithmetic or directional driver nodes (up to ${String(MAX_TREE_DEPTH)} levels).`,
+  driver_tree: `KPI decomposed into driver nodes whose contributions add up to their parent (sum, signed_sum, product, quotient, formula), or related directional ones that show no amount (up to ${String(MAX_TREE_DEPTH)} levels).`,
   table: "Tabular rows with formatting, highlights, and optional totals.",
   markdown: "Formatted text and notes.",
   section: "Visual section heading grouping components below it.",

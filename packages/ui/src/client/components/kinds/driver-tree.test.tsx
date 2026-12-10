@@ -457,7 +457,7 @@ describe("DriverTree component", () => {
     expect(screen.queryByRole("button", { name: /^Ask about / })).toBeNull();
   });
 
-  it("auto-compacts 10K+ nodes, shows root-unit directional pills by default, and supports impactUnits: parent", async () => {
+  it("auto-compacts 10K+ nodes, shows root-unit pills by default, and supports impactUnits: parent", async () => {
     const numResult = (
       field: string,
       title: string,
@@ -522,7 +522,7 @@ describe("DriverTree component", () => {
                     label: "Revenue excluding shipping",
                     dataset: "rev_ex",
                     field: "orders.rev_ex",
-                    relation: "directional",
+                    relation: "product",
                     children: [
                       {
                         id: "units",
@@ -586,8 +586,9 @@ describe("DriverTree component", () => {
     expect(screen.getByText(/was \$11M · \+\$55\.3M vs prior period/)).toBeTruthy();
     expect(screen.getByText("281.2K")).toBeTruthy();
     expect(screen.getByText("was 42.3K")).toBeTruthy();
-    expect(screen.getByText("≈-$129.9K")).toBeTruthy();
-    expect(screen.getByText("≈-$4M")).toBeTruthy();
+    expect(screen.getByText("-$131.2K")).toBeTruthy();
+    // Price per unit and its parent both moved net revenue by about -$4M.
+    expect(screen.getAllByText("-$4M")).toHaveLength(2);
     expect(screen.queryByText(/pp\b/)).toBeNull();
 
     // Hovering anywhere on the card (e.g., the headline value) opens the hover card
@@ -604,11 +605,11 @@ describe("DriverTree component", () => {
     fireEvent.focus(screen.getByRole("button", { name: /^Net product sales per unit$/i }));
     expect(
       await screen.findByText(
-        /Estimated impact: ≈-\$3,97\d,\d{3} toward Net revenue \(-\$24\.55 toward Revenue excluding shipping\)\./,
+        /Contributed -\$4,010,\d{3} toward Net revenue \(-\$24\.79 toward Revenue excluding shipping\)\./,
       ),
     ).toBeTruthy();
 
-    // Switching to impactUnits: "parent" restores parent-unit directional pills
+    // Switching to impactUnits: "parent" restores parent-unit pills
     rerender(
       <AppView
         app={buildApp("parent")}
@@ -618,8 +619,8 @@ describe("DriverTree component", () => {
         api={fakeApi({ runDataset })}
       />,
     );
-    expect(await screen.findByText("-$0.80")).toBeTruthy();
-    expect(screen.getByText("-$24.55")).toBeTruthy();
+    expect(await screen.findByText("-$0.81")).toBeTruthy();
+    expect(screen.getByText("-$24.79")).toBeTruthy();
   });
 
   it("suppresses the hover card while panning the canvas and keeps card buttons working", async () => {

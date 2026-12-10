@@ -194,19 +194,15 @@ function rootVarianceEdgePill(
 ): EdgePillContent | undefined {
   const rootDelta = attr.rootDelta ?? null;
   if (rootDelta === null) {
-    return attr.mode === "directional"
-      ? { label: "~", sentiment: "neutral", emphasized: false }
-      : undefined;
+    return undefined;
   }
-  const formatted = formatEdgeDelta(rootDelta, root.column, root.format);
-  const label = attr.isRootEstimated === true ? `≈${formatted}` : formatted;
   const sentiment = attr.rootSentiment ?? attr.sentiment;
   const significant =
     attr.rootImpactShare !== null &&
     attr.rootImpactShare !== undefined &&
     attr.rootImpactShare >= 0.2;
   return {
-    label,
+    label: formatEdgeDelta(rootDelta, root.column, root.format),
     sentiment,
     emphasized: significant && sentiment !== "neutral",
   };
@@ -247,7 +243,8 @@ export function edgePillContent(
     options?.root !== undefined &&
     resolvedImpactUnits(options.root, options.impactUnits) === "root"
   ) {
-    return rootVarianceEdgePill(options.root, attr);
+    // Below a directional node nothing carries to the root, so a pill falls back to its parent's units.
+    return rootVarianceEdgePill(options.root, attr) ?? varianceEdgePill(parent, child, attr);
   }
   return varianceEdgePill(parent, child, attr);
 }
