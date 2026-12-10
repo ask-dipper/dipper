@@ -95,15 +95,18 @@ function PlaceholderView({ component }: { component: PlaceholderComponent }): Re
   const missing = missingOf(component, gaps);
   const notes = (app.callouts ?? []).filter(({ on }) => on === component.id);
   return (
-    <Frame
-      id={component.id}
-      title={component.title}
-      status={<Status title={component.title ?? component.id} missing={missing} />}
-      gap={missing !== undefined && missing.length > 0}
-    >
-      <div data-placeholder className="h-full min-h-0" aria-label="Placeholder with no data">
-        <PlaceholderChart component={component} />
-      </div>
+    <>
+      <Frame
+        id={component.id}
+        title={component.title}
+        status={<Status title={component.title ?? component.id} missing={missing} />}
+        gap={missing !== undefined && missing.length > 0}
+      >
+        <div data-placeholder className="h-full min-h-0" aria-label="Placeholder with no data">
+          <PlaceholderChart component={component} />
+        </div>
+      </Frame>
+      {/* Beside the card, not in it: the card cuts off what it holds, and a note hangs over its edge. */}
       <StickyNotes
         notes={notes}
         pinned
@@ -111,7 +114,7 @@ function PlaceholderView({ component }: { component: PlaceholderComponent }): Re
         on={component.id}
         pinTitle={component.title ?? component.id}
       />
-    </Frame>
+    </>
   );
 }
 

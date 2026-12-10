@@ -181,4 +181,10 @@ describe("a sketch's placeholder", () => {
     const notes = screen.getByRole("list", { name: "Callouts" });
     expect(notes.textContent).toBe("Compare to last year.Dipper");
   });
+
+  it("draws its callouts on top of its card, not inside it, where the card would cut them off", () => {
+    onPage({}, [{ id: "mine", on: "idea", text: "Compare to last year.", by: "Dipper" }]);
+    const notes = screen.getByRole("list", { name: "Callouts" });
+    expect(notes.closest("[data-component]")).toBeNull();
+  });
 });
