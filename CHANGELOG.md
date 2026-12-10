@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.16
+
 - On the Data health page, "How often" now stars the cadence Dipper recommends for a standard connector: the fastest the source allows, but no faster than hourly. Faster cadences carry an alert, and picking one says "At this speed, runs can overlap". Upgrade step: none.
 
 ## 0.1.15
