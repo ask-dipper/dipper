@@ -109,6 +109,12 @@ describe("readConfig", () => {
     expect(readConfig(ENV)).not.toHaveProperty("piAuthFile");
   });
 
+  it("offers Ultrafast only when DIPPER_ULTRAFAST is 1", () => {
+    expect(readConfig({ ...ENV, DIPPER_ULTRAFAST: "1" })).toMatchObject({ ultrafast: true });
+    expect(readConfig({ ...ENV, DIPPER_ULTRAFAST: "0" })).not.toHaveProperty("ultrafast");
+    expect(readConfig(ENV)).not.toHaveProperty("ultrafast");
+  });
+
   describe("sign-in", () => {
     const AUTH = {
       ...ENV,

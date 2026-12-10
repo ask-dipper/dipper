@@ -4,7 +4,7 @@
 import { addAbortListener } from "node:events";
 import {
   ConversationNotFound,
-  FastModeRefused,
+  SpeedRefused,
   ThinkingLevelRefused,
   UsageCeilingReached,
   type Agent,
@@ -17,6 +17,7 @@ import {
   MAX_FILES,
   MAX_IMAGES,
   PageContext,
+  Speed,
   ThinkingLevel,
   type ChatStatus,
   type StreamEvent,
@@ -59,13 +60,13 @@ const NewMessage = Type.Object({
 const CreateConversation = Type.Object(
   {
     title: Type.Optional(Type.String({ maxLength: 200 })),
-    fast: Type.Optional(Type.Boolean()),
+    speed: Type.Optional(Speed),
     thinking: Type.Optional(ThinkingLevel),
   },
   { additionalProperties: false },
 );
 const UpdateConversation = Type.Union([
-  Type.Object({ fast: Type.Boolean() }, { additionalProperties: false }),
+  Type.Object({ speed: Speed }, { additionalProperties: false }),
   Type.Object({ thinking: ThinkingLevel }, { additionalProperties: false }),
 ]);
 
@@ -128,7 +129,7 @@ function refusalOf(
   if (error instanceof ConversationNotFound) {
     return { status: 404, body: failure("not_found", "There is no such conversation.") };
   }
-  if (error instanceof FastModeRefused) {
+  if (error instanceof SpeedRefused) {
     return { status: 403, body: failure("forbidden", error.message) };
   }
   if (error instanceof ThinkingLevelRefused) {
@@ -390,12 +391,12 @@ const isInteractive = (person: RequestPerson | undefined): person is RequestPers
 async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
   const { agent, whoIs } = options;
   const person = agent === undefined ? undefined : await whoIs(request);
-  const fast = isInteractive(person) && (await agent?.canUseFast(person.email)) === true;
+  const speeds = isInteractive(person) ? ((await agent?.speeds(person.email)) ?? []) : [];
   const thinking = agent?.thinking();
   return {
     available: agent !== undefined,
     images: agent?.seesImages() ?? false,
-    ...(fast ? { fast } : {}),
+    ...(speeds.length > 1 ? { speeds: [...speeds] } : {}),
     ...(thinking === undefined ? {} : { thinking }),
   };
 }
@@ -404,8 +405,8 @@ const updateConversation: Handler = async (agent, email, request, response) => {
   const body = bodyOf(UpdateConversation, request, response);
   if (body !== undefined) {
     const id = idOf(request);
-    if ("fast" in body) {
-      await agent.setFast(email, id, body.fast);
+    if ("speed" in body) {
+      await agent.setSpeed(email, id, body.speed);
     } else {
       await agent.setThinking(email, id, body.thinking);
     }

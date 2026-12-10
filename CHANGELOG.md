@@ -10,6 +10,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - On the Data health page, "How often" now stars the cadence Dipper recommends for a standard connector: the fastest the source allows, but no faster than hourly. Faster cadences carry an alert, and picking one says "At this speed, runs can overlap". Upgrade step: none.
 
+## 0.1.15
+
+- On a local Codex chat started with `DIPPER_ULTRAFAST=1`, a Developer can now choose Ultrafast on the AI models OpenAI serves at that speed (GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Sol, and GPT-6 Astra). The bolt at the top of the chat now steps through the speeds the model offers: Standard, Fast (orange), and Ultrafast (orange, filled in). Ultrafast is off unless that setting is on. A conversation that had Fast on keeps it. Upgrade step: none.
+
 ## 0.1.14
 
 - Home now shows people what Dipper can do. Under the ask box, "Get to know Dipper" lists a few things to try for the person's role, such as running a skill or setting an alert, and checks each off once done. Afterwards it becomes "New things to do in Dipper", up to three things they haven't tried, each of which they can hide. Under an answer in the chat, Alert me and Repeat this… start an alert or a routine from it, and admins and developers also get Save as a skill. A Home tile offers "Why did this change?" on hover. Upgrade step: none; the web server adds the `home_offer` table when it starts.
