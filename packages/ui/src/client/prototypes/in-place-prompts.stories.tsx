@@ -2,9 +2,9 @@
 // generated text? Four places, one story each or more (Prototypes/In-place prompts):
 //
 // - Under an answer: fixed next steps, chosen by rule from the person's role. Each sends a fixed
-//   message to the chat, as a starter does.
+//   message to the chat, as a starter does. Repeating names no cadence: Dipper asks how often.
 // - The / menu: a row that writes a skill, and one that lists them all.
-// - A Home tile: a question about a number that moved.
+// - A Home tile: a question about a number that moved, shown only on hover or focus.
 // - Empty places: what the thing is, and one press that starts it.
 //
 // Every word here is fixed or names one of the person's own things, as starters do
@@ -14,9 +14,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   ArrowRightIcon,
   BellIcon,
-  CalendarClockIcon,
   PenLineIcon,
   PlusIcon,
+  RepeatIcon,
   SparklesIcon,
   TrendingUpIcon,
   type LucideIcon,
@@ -97,7 +97,8 @@ const NEXT_STEPS: readonly NextStep[] = [
     roles: ["editor", "admin"],
   },
   { label: "Alert me", icon: BellIcon, sends: "Alert me when this changes" },
-  { label: "Run every week", icon: CalendarClockIcon, sends: "Run this every Monday morning" },
+  // No cadence in the button: Dipper asks how often, as it does for any routine.
+  { label: "Repeat this…", icon: RepeatIcon, sends: "Run this again on a schedule" },
   {
     label: "Save as a skill",
     icon: SparklesIcon,
@@ -213,11 +214,14 @@ function SlashMenu({ role }: { readonly role: Role }): ReactNode {
 
 // ---------- A Home tile -----------------------------------------------------------------------
 
-/** A stand-in for a Home metric tile (pages/home/home-metrics.tsx), with a question under it. */
-function HomeTile(): ReactNode {
+/**
+ * A stand-in for a Home metric tile (pages/home/home-metrics.tsx). The question takes no room and
+ * shows only while the pointer or the keyboard is on the tile, so eight tiles don't repeat it.
+ */
+function HomeTile({ shown = false }: { readonly shown?: boolean }): ReactNode {
   return (
     <ul className="w-[230px]">
-      <li className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-card bg-card p-4 shadow-card">
+      <li className="group/tile relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-card bg-card p-4 pb-10 shadow-card">
         <span className="flex items-center gap-2 text-[13.5px] text-fg-2">
           <TrendingUpIcon aria-hidden="true" className="size-4" />
           Refund rate
@@ -227,7 +231,7 @@ function HomeTile(): ReactNode {
         <button
           type="button"
           title="Sends “/why-did-this-change” about Refund rate"
-          className="group/ask mt-1 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[12.5px] text-fg-2 hover:bg-hover hover:text-foreground"
+          className={`absolute inset-x-3 bottom-2 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[12.5px] text-fg-2 hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/tile:opacity-100 ${shown ? "opacity-100" : "opacity-0"}`}
         >
           Why did this change?
           <ArrowRightIcon aria-hidden="true" className="size-3.5 text-brand-strong" />
@@ -289,6 +293,10 @@ export const SlashMenuAdmin: Story = { render: () => <SlashMenu role="admin" /> 
 /** Someone who can't write skills reads who can. */
 export const SlashMenuViewer: Story = { render: () => <SlashMenu role="viewer" /> };
 
+/** At rest a tile shows no question. */
 export const OnAHomeTile: Story = { render: () => <HomeTile /> };
+
+/** With the pointer or the keyboard on it, the tile offers the question. */
+export const OnAHomeTileHovered: Story = { render: () => <HomeTile shown /> };
 
 export const InEmptyPlaces: Story = { render: () => <EmptyPlaces /> };
