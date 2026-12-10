@@ -9,6 +9,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## Unreleased
 
 - The chat no longer expands to a full page on its own. Running a skill that builds something, a wide answer, New app, and Home's Build an app all leave it docked beside the page. The Expand button and G, J, then E still make it a full page when a person wants one. `skill.list` and `skill.get` now mark the skills that build something with `builds` in place of `fullPage`.
+- On the Data health page, "How often" now stars the cadence Dipper recommends for a standard connector: the fastest the source allows, but no faster than hourly. Faster cadences carry an alert, and picking one says "At this speed, runs can overlap". Upgrade step: none.
 
 ## 0.1.15
 
