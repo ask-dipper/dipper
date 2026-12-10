@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- On the Data health page and in chat, a cadence Pipelines adds, such as every 30 minutes, now reads in words ("Every 30 minutes") in place of its name in `client.yaml` (`every_30_minutes`). Giving a source its first schedule at such a cadence now also sees the new schedule arrive, where it used to take the schedule back out. Upgrade step: none.
+
 ## 0.1.12
 
 - A driver tree no longer hides a large mismatch under a rate or ratio. When a parent below 1, such as a 3% conversion rate, had children that combined to something far from it, the gap was filed under Other (unattributed) as if it were small; it now reports as unreconciled, and `app.check` notes it. Upgrade step: none.

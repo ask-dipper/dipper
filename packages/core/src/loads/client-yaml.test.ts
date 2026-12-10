@@ -52,13 +52,10 @@ describe("withCadence", () => {
   });
 });
 
-it("says a cadence in words", () => {
-  expect(["every_5_minutes", "hourly", "weekly", "monthly"].map(cadenceInWords)).toEqual([
-    "Every 5 minutes",
-    "Hourly",
-    "Weekly",
-    "monthly",
-  ]);
+it("says a cadence in words, whichever cadences Pipelines lists", () => {
+  expect(
+    ["every_5_minutes", "every_30_minutes", "hourly", "weekly", "monthly"].map(cadenceInWords),
+  ).toEqual(["Every 5 minutes", "Every 30 minutes", "Hourly", "Weekly", "Monthly"]);
 });
 
 describe("withTime and withoutTime", () => {
