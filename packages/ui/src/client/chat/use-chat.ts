@@ -165,7 +165,7 @@ export function useChat(
     [api, store, refresh],
   );
   useLayoutEffect(() => session.connect(), [session]);
-  const { current, view, fast, thinking, routines, retry } = useSyncExternalStore(
+  const { current, view, speed, thinking, routines, retry } = useSyncExternalStore(
     session.subscribe,
     session.getSnapshot,
   );
@@ -181,7 +181,7 @@ export function useChat(
       readAgain: session.readAgain,
       current,
       view,
-      fast,
+      speed,
       thinking,
       routines,
       send,
@@ -200,7 +200,7 @@ export function useChat(
       session,
       current,
       view,
-      fast,
+      speed,
       thinking,
       routines,
       retry,

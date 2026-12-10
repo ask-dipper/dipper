@@ -258,7 +258,7 @@ interface TranscriptProps {
 }
 
 const settingDisabled = (chat: ChatController): boolean =>
-  chat.thinking?.disabled === true || chat.fast?.disabled === true;
+  chat.thinking?.disabled === true || chat.speed?.disabled === true;
 
 interface EntryRenderProps {
   readonly api: CardApi;
