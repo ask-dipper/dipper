@@ -146,7 +146,7 @@ const UpdateDriverTreeNode = Type.Object(
     set: changes("driver_tree.node.add"),
   },
   about(
-    "Changes fields on one driver_tree node (label, subtitle, dataset, field, relation, sign, direction, collapsed, sparkline, format). Null removes a field.",
+    "Changes fields on one driver_tree node (label, subtitle, dataset, field, relation, formula, sign, direction, collapsed, sparkline, format). Null removes a field.",
   ),
 );
 const RemoveDriverTreeNode = Type.Object(

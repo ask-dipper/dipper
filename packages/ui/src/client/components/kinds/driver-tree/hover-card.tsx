@@ -112,25 +112,15 @@ function SparklineBody({
   );
 }
 
-function directionalSummary(
-  node: ResolvedDriverNode,
-  parent: ResolvedDriverNode,
-  delta: number,
-): string {
-  const attr = node.attribution;
-  const parentImpact = formatSignedDelta(delta, parent.column, parent.format);
-  if (attr?.isEstimated === true) {
-    const own =
-      node.delta === null
-        ? ""
-        : ` (own change: ${formatSignedDelta(node.delta, node.column, node.format)})`;
-    return `Estimated impact: ${parentImpact} toward ${nodeTitle(parent)}${own}.`;
-  }
-  return `Directional change: ${parentImpact} (parent: ${nodeTitle(parent)}).`;
+function directionalSummary(node: ResolvedDriverNode, parent: ResolvedDriverNode): string {
+  const own =
+    node.delta === null
+      ? ""
+      : ` Its own change: ${formatSignedDelta(node.delta, node.column, node.format)}.`;
+  return `Related to ${nodeTitle(parent)}, with no arithmetic between them, so it has no contribution amount.${own}`;
 }
 
 function rootImpactSummary(
-  node: ResolvedDriverNode,
   parent: ResolvedDriverNode,
   root: ResolvedDriverNode,
   delta: number,
@@ -138,11 +128,7 @@ function rootImpactSummary(
 ): string {
   const rootImpact = formatSignedDelta(rootDelta, root.column, root.format);
   const parentImpact = formatSignedDelta(delta, parent.column, parent.format);
-  const prefix =
-    node.attribution?.isRootEstimated === true
-      ? `Estimated impact: ≈${rootImpact}`
-      : `Contributed ${rootImpact}`;
-  return `${prefix} toward ${nodeTitle(root)} (${parentImpact} toward ${nodeTitle(parent)}).`;
+  return `Contributed ${rootImpact} toward ${nodeTitle(root)} (${parentImpact} toward ${nodeTitle(parent)}).`;
 }
 
 function rootDeltaForSummary(
@@ -178,15 +164,15 @@ function attributionSummary(
   if (attr === undefined || parent === undefined) {
     return "Selected node in this decomposition.";
   }
+  if (attr.mode === "directional") {
+    return directionalSummary(node, parent);
+  }
   if (attr.delta === null) {
     return "Turn period comparison on to see variance attribution.";
   }
   const rootDelta = rootDeltaForSummary(node, root, impactUnits);
   if (rootDelta !== undefined && root !== undefined) {
-    return rootImpactSummary(node, parent, root, attr.delta, rootDelta);
-  }
-  if (attr.mode === "directional") {
-    return directionalSummary(node, parent, attr.delta);
+    return rootImpactSummary(parent, root, attr.delta, rootDelta);
   }
   return `Contributed ${formatSignedDelta(attr.delta, parent.column, parent.format)} toward ${nodeTitle(parent)}.`;
 }

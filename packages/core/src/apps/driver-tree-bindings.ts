@@ -13,6 +13,7 @@ import {
   type Input,
   groupedOf,
 } from "@dipper/contracts";
+import { MAX_FORMULA_CHILDREN, parseFormula } from "./kinds/driver-tree-formula.ts";
 
 function relationProblem(componentId: string, item: WalkedDriverNode): string[] {
   const { id, node } = item;
@@ -29,6 +30,54 @@ function relationProblem(componentId: string, item: WalkedDriverNode): string[] 
     ];
   }
   return [];
+}
+
+function formulaRefProblems(
+  where: string,
+  refs: readonly string[],
+  children: readonly { readonly id?: string | undefined }[],
+): string[] {
+  const ids = children.map((child) => child.id);
+  if (ids.includes(undefined)) {
+    return [`${where} has a formula, so each of its children needs an id for the formula to name.`];
+  }
+  const unknown = refs.filter((ref) => !ids.includes(ref));
+  if (unknown.length > 0) {
+    return [`${where}'s formula names ${unknown.join(", ")}, which isn't one of its children.`];
+  }
+  const unused = ids.filter((id) => id !== undefined && !refs.includes(id));
+  if (unused.length > 0) {
+    return [
+      `${where}'s formula leaves out its child ${unused.join(", ")}. Name every child in the formula, or move that child.`,
+    ];
+  }
+  return [];
+}
+
+function formulaProblem(componentId: string, item: WalkedDriverNode): string[] {
+  const { id, node } = item;
+  const where = `${componentId}'s node ${id}`;
+  const children = node.children ?? [];
+  if (node.relation !== "formula") {
+    return node.formula === undefined
+      ? []
+      : [`${where} sets formula, which only a node with relation formula takes.`];
+  }
+  if (node.formula === undefined) {
+    return [
+      `${where} has relation formula but no formula. Set formula to arithmetic over its children's ids, such as price * (1 - discount_rate).`,
+    ];
+  }
+  if (children.length > MAX_FORMULA_CHILDREN) {
+    return [
+      `${where} has ${String(children.length)} children under a formula, which takes at most ${String(MAX_FORMULA_CHILDREN)}.`,
+    ];
+  }
+  const parsed = parseFormula(node.formula);
+  if ("problem" in parsed) {
+    return [`${where}'s formula can't be read: ${parsed.problem}.`];
+  }
+  return formulaRefProblems(where, parsed.refs, children);
 }
 
 function signProblem(componentId: string, item: WalkedDriverNode): string[] {
@@ -142,6 +191,7 @@ export function driverTreeProblems(
     }
     seenIds.add(item.id);
     problems.push(...relationProblem(component.id, item));
+    problems.push(...formulaProblem(component.id, item));
     problems.push(...signProblem(component.id, item));
     problems.push(...bindingProblem(component.id, item, datasets));
   }

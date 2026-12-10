@@ -14,7 +14,7 @@ const Drawn = Type.Object(
     note: Type.Optional(
       Type.String({
         description:
-          "A status note the chart draws under the plot when it falls back from what was asked, such as drawing unstacked bars or falling back from 100% stacked.",
+          "A status note the chart draws under the plot when it falls back from what was asked, such as drawing unstacked bars or falling back from 100% stacked. For a driver tree, which nodes' children don't add up to them or show no contribution amounts, and the relation that would fix it.",
       }),
     ),
     rows: Type.Optional(Type.Integer({ description: "How many rows its dataset returned." })),

@@ -74,6 +74,7 @@ const OPERATOR_LABEL: Readonly<Record<JunctionOperator, string>> = {
   "-": "Added and subtracted drivers",
   "×": "Product of drivers",
   "÷": "Quotient of drivers",
+  ƒ: "Formula over drivers",
   "~": "Directional drivers",
 };
 
@@ -92,6 +93,9 @@ function OperatorGlyph({ operator }: { readonly operator: JunctionOperator }): R
       {operator === "-" ? <path d="M2.5 6H9.5" /> : null}
       {operator === "×" ? <path d="M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8" /> : null}
       {operator === "÷" ? <path d="M2.5 6H9.5M6 3.3H6.01M6 8.7H6.01" /> : null}
+      {operator === "ƒ" ? (
+        <path d="M8.8 2.4C7.4 2 6.5 2.8 6.3 4.2L5.5 8.6C5.3 9.9 4.5 10.3 3.3 9.9M4.1 5.4H8.1" />
+      ) : null}
       {operator === "~" ? <path d="M2.2 6.3C3.6 4.2 4.9 4.2 6 6C7.1 7.8 8.4 7.8 9.8 5.7" /> : null}
     </svg>
   );

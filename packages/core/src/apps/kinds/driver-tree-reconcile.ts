@@ -1,4 +1,5 @@
-// Additive reconciliation and bounded synthetic residual attribution for driver trees.
+// Reconciles children against their parent under an exact relation, with a bounded synthetic
+// residual, for driver trees.
 import type { Column } from "../../cube/schema.ts";
 import type {
   NumberFormat,
@@ -15,17 +16,15 @@ export type DriverDatasetState =
 
 export interface EdgeAttribution {
   readonly delta: number | null;
-  readonly isEstimated?: boolean | undefined;
   readonly rootDelta?: number | null | undefined;
   readonly rootImpactShare?: number | null | undefined;
   readonly rootSentiment?: "good" | "bad" | "neutral" | undefined;
-  readonly isRootEstimated?: boolean | undefined;
   readonly shareOfParent: number | null;
   readonly impactShare: number | null;
   readonly pp: number | null;
   readonly childPctChange: number | null;
   readonly sentiment: "good" | "bad" | "neutral";
-  readonly operator: "+" | "-" | "×" | "÷" | "~";
+  readonly operator: "+" | "-" | "×" | "÷" | "ƒ" | "~";
   readonly mode: "variance" | "share" | "directional" | "pp";
 }
 
@@ -65,6 +64,7 @@ const MAX_AUTO_OTHER_SHARE = 0.05;
 export interface ParentSummary {
   readonly relation: DriverRelation;
   readonly field: string;
+  readonly formula?: string | undefined;
   readonly column?: Column | undefined;
   readonly format?: NumberFormat | undefined;
   readonly current: number | null;
@@ -72,6 +72,12 @@ export interface ParentSummary {
   readonly delta: number | null;
   readonly direction: DriverDirection;
 }
+
+/**
+ * What a relation says the parent is, from its children's values in one period, in the children's
+ * order. Null when the arithmetic has no answer, such as a division by zero.
+ */
+export type ParentModel = (values: readonly number[]) => number | null;
 
 export function childSign(child: DriverNode, relation: DriverRelation): 1 | -1 {
   return relation === "signed_sum" && child.sign === "subtract" ? -1 : 1;
@@ -84,27 +90,36 @@ interface ResidualReport {
   readonly residualDelta: number | null;
 }
 
-function additiveResidual(
+const NO_RESIDUAL: ResidualReport = {
+  complete: false,
+  residualCurrent: null,
+  residualPrior: null,
+  residualDelta: null,
+};
+
+function modeledResidual(
   parent: ParentSummary,
   children: readonly ResolvedDriverNode[],
+  model: ParentModel,
 ): ResidualReport {
   const allReady = children.every((c) => c.status === "ready" && c.current !== null);
   if (!allReady || parent.current === null) {
-    return { complete: false, residualCurrent: null, residualPrior: null, residualDelta: null };
+    return NO_RESIDUAL;
   }
-  const sumCur = children.reduce(
-    (sum, child) => sum + childSign(child.node, parent.relation) * (child.current ?? 0),
-    0,
-  );
-  const residualCurrent = parent.current - sumCur;
+  const modeledCur = model(children.map((child) => child.current ?? 0));
+  if (modeledCur === null) {
+    return NO_RESIDUAL;
+  }
+  const residualCurrent = parent.current - modeledCur;
+  const noPrior = { complete: true, residualCurrent, residualPrior: null, residualDelta: null };
   if (parent.prior === null || !children.every((c) => c.prior !== null)) {
-    return { complete: true, residualCurrent, residualPrior: null, residualDelta: null };
+    return noPrior;
   }
-  const sumPrior = children.reduce(
-    (sum, child) => sum + childSign(child.node, parent.relation) * (child.prior ?? 0),
-    0,
-  );
-  const residualPrior = parent.prior - sumPrior;
+  const modeledPrior = model(children.map((child) => child.prior ?? 0));
+  if (modeledPrior === null) {
+    return noPrior;
+  }
+  const residualPrior = parent.prior - modeledPrior;
   return {
     complete: true,
     residualCurrent,
@@ -186,17 +201,24 @@ export interface ReconcileInput {
   readonly depth: number;
   readonly parent: ParentSummary;
   readonly children: readonly ResolvedDriverNode[];
+  readonly model: ParentModel;
   readonly treeFormat: NumberFormat | undefined;
   readonly parentColumn?: Column | undefined;
   readonly parentFormat?: NumberFormat | undefined;
 }
 
-export function reconcileAdditive(input: ReconcileInput): {
+const UNRECONCILED: Readonly<Record<"additive" | "other", string>> = {
+  additive: "Child measures do not sum to the parent; showing unadjusted values.",
+  other: "Child measures do not combine to the parent; showing unadjusted values.",
+};
+
+/** Checks the children against what the relation says the parent is, adding Other for a small gap. */
+export function reconcileChildren(input: ReconcileInput): {
   readonly children: readonly ResolvedDriverNode[];
   readonly info: ReconciliationInfo;
 } {
   const { nodeId, depth, parent, children, treeFormat, parentColumn, parentFormat } = input;
-  const residual = additiveResidual(parent, children);
+  const residual = modeledResidual(parent, children, input.model);
   if (!residual.complete || residual.residualCurrent === null) {
     return { children, info: { status: "incomplete", residualCurrent: null, residualDelta: null } };
   }
@@ -237,7 +259,10 @@ export function reconcileAdditive(input: ReconcileInput): {
       status: "unreconciled",
       residualCurrent: residual.residualCurrent,
       residualDelta: residual.residualDelta,
-      message: "Child measures do not sum to the parent; showing unadjusted values.",
+      message:
+        parent.relation === "sum" || parent.relation === "signed_sum"
+          ? UNRECONCILED.additive
+          : UNRECONCILED.other,
     },
   };
 }

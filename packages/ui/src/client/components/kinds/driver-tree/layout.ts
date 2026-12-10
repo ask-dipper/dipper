@@ -43,7 +43,7 @@ export interface PositionedEdge {
   readonly labelY: number;
 }
 
-export type JunctionOperator = "+" | "-" | "×" | "÷" | "~";
+export type JunctionOperator = "+" | "-" | "×" | "÷" | "ƒ" | "~";
 
 interface PositionedJunction {
   readonly id: string;
@@ -74,6 +74,9 @@ function junctionOperator(node: ResolvedDriverNode): JunctionOperator {
   }
   if (relation === "quotient") {
     return "÷";
+  }
+  if (relation === "formula") {
+    return "ƒ";
   }
   if (relation === "directional") {
     return "~";

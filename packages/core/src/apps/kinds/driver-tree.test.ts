@@ -14,6 +14,7 @@ import {
   type DriverNode,
   type DriverTreeComponent,
 } from "@dipper/contracts";
+import { driverTreeNote } from "./driver-tree-hints.ts";
 import {
   reconcilingLeafImpacts,
   resolveDriverTree,
@@ -326,6 +327,61 @@ function childAt(node: { readonly children: readonly unknown[] }, index: number)
   return item;
 }
 
+describe("driver tree formula validation", () => {
+  type Root = DriverTreeComponent["root"];
+  const GOOD: Partial<Root> = { relation: "formula", formula: "gross * (1 - rate)" };
+  const tree = (root: Partial<Root>): DriverTreeComponent => ({
+    id: "tree",
+    type: "driver_tree",
+    root: {
+      id: "net",
+      dataset: "totals",
+      field: "orders.net_revenue",
+      children: [
+        { id: "gross", dataset: "totals", field: "orders.net_revenue" },
+        { id: "rate", dataset: "totals", field: "orders.net_revenue" },
+      ],
+      ...root,
+    },
+  });
+  const datasets = {
+    totals: { type: "cube" as const, cube: "orders", measures: ["orders.net_revenue"] },
+  };
+  const problems = (root: Partial<Root>): string[] => driverTreeProblems(tree(root), datasets);
+
+  it("accepts a formula over every child's id", () => {
+    expect(Value.Check(driverTree.schema, tree(GOOD))).toBe(true);
+    expect(problems(GOOD)).toEqual([]);
+  });
+
+  it("refuses a formula that is missing, misplaced, unreadable, or out of step with the children", () => {
+    expect(problems({ relation: "formula" })).toEqual([
+      expect.stringContaining("has relation formula but no formula"),
+    ]);
+    expect(problems({ ...GOOD, relation: "product" })).toEqual([
+      expect.stringContaining("sets formula, which only a node with relation formula takes"),
+    ]);
+    expect(problems({ relation: "formula", formula: "gross * (1 - " })).toEqual([
+      expect.stringContaining("formula can't be read"),
+    ]);
+    expect(problems({ relation: "formula", formula: "gross * (1 - discount)" })).toEqual([
+      expect.stringContaining("names discount, which isn't one of its children"),
+    ]);
+    expect(problems({ relation: "formula", formula: "gross * 2" })).toEqual([
+      expect.stringContaining("leaves out its child rate"),
+    ]);
+    expect(
+      problems({
+        ...GOOD,
+        children: [
+          { id: "gross", dataset: "totals", field: "orders.net_revenue" },
+          { dataset: "totals", field: "orders.net_revenue" },
+        ],
+      }),
+    ).toEqual([expect.stringContaining("each of its children needs an id")]);
+  });
+});
+
 describe("resolveDriverTree variance math and reconciliation", () => {
   it("expands a nested branch without changing its children's order or path-based IDs", () => {
     const metric = { dataset: "sales", field: "m.sales" };
@@ -550,7 +606,10 @@ describe("resolveDriverTree variance math and reconciliation", () => {
       ]),
       new Set(["rev"]),
     );
-    expect(partialError.children[0]?.attribution).toMatchObject({ mode: "directional", delta: 20 });
+    expect(partialError.children[0]?.attribution).toMatchObject({
+      mode: "directional",
+      delta: null,
+    });
     expect(partialError.children[1]).toMatchObject({
       status: "error",
       errorMessage: "Access denied",
@@ -558,155 +617,189 @@ describe("resolveDriverTree variance math and reconciliation", () => {
     });
   });
 
-  it("estimates parent-unit LMDI contributions for 2-factor directional approx products", () => {
+  it("shows no contribution amount for directional drivers, and leads with the largest relative move", () => {
     const root: DriverNode = {
-      id: "rev_ex_ship",
-      dataset: "rev_ex_ship",
-      field: "m.rev_ex_ship",
+      id: "margin",
+      dataset: "margin",
+      field: "m.margin",
       relation: "directional",
       children: [
-        { id: "units_per_order", dataset: "units", field: "m.units_per_order" },
-        { id: "price_per_unit", dataset: "price", field: "m.price_per_unit" },
-      ],
-    };
-    const resolved = resolveDriverTree(
-      root,
-      new Map([
-        ["rev_ex_ship", readyState("m.rev_ex_ship", 229.06, 253.78, "currency")],
-        ["units", readyState("m.units_per_order", 1.5, 1.505, "number")],
-        ["price", readyState("m.price_per_unit", 154, 170.5, "currency")],
-      ]),
-      new Set(["rev_ex_ship"]),
-    );
-    const [units, price] = resolved.children;
-    expect(units?.attribution).toMatchObject({
-      mode: "directional",
-      operator: "~",
-      isEstimated: true,
-      sentiment: "bad",
-    });
-    expect(price?.attribution).toMatchObject({
-      mode: "directional",
-      operator: "~",
-      isEstimated: true,
-      sentiment: "bad",
-    });
-    expect(units?.attribution?.delta).toBeCloseTo(-0.802, 2);
-    expect(price?.attribution?.delta).toBeCloseTo(-24.549, 2);
-    expect(price?.isPrimaryDriver).toBe(true);
-  });
-
-  it("estimates LMDI contributions for 3-factor directional approx products", () => {
-    const root: DriverNode = {
-      id: "net_rev",
-      dataset: "net_rev",
-      field: "m.net_rev",
-      relation: "directional",
-      children: [
+        {
+          id: "return_rate",
+          dataset: "returns",
+          field: "m.return_rate",
+          direction: "down_is_good",
+        },
         { id: "sessions", dataset: "sessions", field: "m.sessions" },
-        { id: "cvr", dataset: "cvr", field: "m.cvr" },
-        { id: "aov", dataset: "aov", field: "m.aov" },
       ],
     };
-    // Prior: 1000 * 0.02 * 50 = 1000; Current: 1200 * 0.025 * 55 = 1650 (actual parent 1600 -> approx)
     const resolved = resolveDriverTree(
       root,
       new Map([
-        ["net_rev", readyState("m.net_rev", 1600, 1000, "currency")],
-        ["sessions", readyState("m.sessions", 1200, 1000, "number")],
-        ["cvr", readyState("m.cvr", 0.025, 0.02, "percent")],
-        ["aov", readyState("m.aov", 55, 50, "currency")],
+        ["margin", readyState("m.margin", 100_000, 110_000, "currency")],
+        ["returns", readyState("m.return_rate", 0.05, 0.04, "percent")],
+        ["sessions", readyState("m.sessions", 10_100, 10_000, "number")],
       ]),
-      new Set(["net_rev"]),
+      new Set(["margin"]),
     );
-    const deltas = resolved.children.map((c) => c.attribution?.delta ?? 0);
-    expect(resolved.children.every((c) => c.attribution?.isEstimated === true)).toBe(true);
-    expect(deltas[0]).toBeGreaterThan(200);
-    expect(deltas[1]).toBeGreaterThan(250);
-    expect(deltas[2]).toBeGreaterThan(100);
+    const [ret, sessions] = resolved.children;
+    expect(resolved.reconciliation).toMatchObject({ status: "directional" });
+    for (const child of [ret, sessions]) {
+      expect(child?.attribution).toMatchObject({
+        mode: "directional",
+        operator: "~",
+        delta: null,
+        rootDelta: null,
+        sentiment: "neutral",
+      });
+    }
+    expect(ret?.attribution?.childPctChange).toBeCloseTo(0.25, 6);
+    expect(ret?.sentiment).toBe("bad");
+    expect(ret?.isPrimaryDriver).toBe(true);
+    expect(sessions?.isPrimaryDriver).toBe(false);
   });
 
-  it("estimates LMDI contributions for directional approx quotients with inverse denominator", () => {
-    const root: DriverNode = {
-      id: "aov",
-      dataset: "aov",
-      field: "m.aov",
-      relation: "directional",
-      children: [
-        { id: "gross", dataset: "gross", field: "m.gross" },
-        { id: "orders", dataset: "orders", field: "m.orders" },
-      ],
-    };
-    // Prior: 5000 / 100 = 50; Current: 6600 / 110 = 60 (actual parent 58 -> approx quotient)
+  const NET_PER_UNIT: DriverNode = {
+    id: "net_per_unit",
+    dataset: "net",
+    field: "m.net_per_unit",
+    relation: "formula",
+    formula: "gross_per_unit * (1 - discount_rate - refund_rate)",
+    children: [
+      { id: "gross_per_unit", dataset: "gross", field: "m.gross_per_unit" },
+      { id: "discount_rate", dataset: "disc", field: "m.discount_rate", direction: "down_is_good" },
+      { id: "refund_rate", dataset: "refund", field: "m.refund_rate", direction: "down_is_good" },
+    ],
+  };
+  const netOf = (gross: number, discount: number, refund: number): number =>
+    gross * (1 - discount - refund);
+  const NET_STATES: readonly (readonly [string, DriverDatasetState])[] = [
+    ["gross", readyState("m.gross_per_unit", 277.65, 270.59, "currency")],
+    ["disc", readyState("m.discount_rate", 0.33, 0.34, "percent")],
+    ["refund", readyState("m.refund_rate", 0.0003, 0.0004, "percent")],
+  ];
+
+  it("splits a formula parent's change among its children so they add up to it", () => {
+    const current = netOf(277.65, 0.33, 0.0003);
+    const prior = netOf(270.59, 0.34, 0.0004);
     const resolved = resolveDriverTree(
-      root,
-      new Map([
-        ["aov", readyState("m.aov", 58, 50, "currency")],
-        ["gross", readyState("m.gross", 6600, 5000, "currency")],
-        ["orders", readyState("m.orders", 110, 100, "number")],
-      ]),
-      new Set(["aov"]),
+      NET_PER_UNIT,
+      new Map([["net", readyState("m.net_per_unit", current, prior, "currency")], ...NET_STATES]),
+      new Set(["net_per_unit"]),
     );
-    const [gross, orders] = resolved.children;
-    expect(gross?.attribution).toMatchObject({ isEstimated: true, sentiment: "good" });
-    expect(orders?.attribution).toMatchObject({ isEstimated: true, sentiment: "bad" });
-    expect(gross?.attribution?.delta).toBeGreaterThan(0);
-    expect(orders?.attribution?.delta).toBeLessThan(0);
+    expect(resolved.reconciliation).toMatchObject({ status: "reconciled" });
+    expect(resolved.children).toHaveLength(3);
+    const [gross, discount, refund] = resolved.children;
+    const deltas = resolved.children.map((child) => child.attribution?.delta ?? 0);
+    expect(deltas.reduce((sum, item) => sum + item, 0)).toBeCloseTo(current - prior, 9);
+    expect(gross?.attribution).toMatchObject({
+      operator: "ƒ",
+      mode: "variance",
+      sentiment: "good",
+    });
+    // A lower discount rate raises the parent, so its contribution is positive and good.
+    expect(discount?.attribution?.delta).toBeCloseTo(2.741, 2);
+    expect(discount?.attribution?.sentiment).toBe("good");
+    // A 0.01 point move in refund rate is worth cents of the $7.46 change.
+    expect(refund?.attribution?.delta).toBeCloseTo(0.027, 2);
+    expect(gross?.isPrimaryDriver).toBe(true);
   });
 
-  it("does not misclassify same-field ratio splits near 1 as directional products", () => {
-    const root: DriverNode = {
-      id: "units",
-      dataset: "units",
-      field: "m.units_per_order",
-      relation: "directional",
-      children: [
-        { id: "web", dataset: "web", field: "m.units_per_order" },
-        { id: "pos", dataset: "pos", field: "m.units_per_order" },
-      ],
-    };
-    // 1.52 * 1.05 = 1.596 which is close to 1.50, but all nodes share m.units_per_order
-    const resolved = resolveDriverTree(
-      root,
-      new Map([
-        ["units", readyState("m.units_per_order", 1.5, 1.48, "number")],
-        ["web", readyState("m.units_per_order", 1.52, 1.45, "number")],
-        ["pos", readyState("m.units_per_order", 1.05, 1.1, "number")],
-      ]),
-      new Set(["units"]),
+  it("adds Other for what a formula or a product leaves over, so every level still adds up", () => {
+    const formula = resolveDriverTree(
+      NET_PER_UNIT,
+      new Map([["net", readyState("m.net_per_unit", 186.5, 178.6, "currency")], ...NET_STATES]),
+      new Set(["net_per_unit"]),
     );
-    expect(resolved.children[0]?.attribution?.isEstimated).toBeUndefined();
-    expect(resolved.children[0]?.attribution?.delta).toBeCloseTo(0.07, 6);
-    expect(resolved.children[1]?.attribution?.isEstimated).toBeUndefined();
-    expect(resolved.children[1]?.attribution?.delta).toBeCloseTo(-0.05, 6);
+    expect(formula.reconciliation).toMatchObject({ status: "adjusted" });
+    expect(formula.children.at(-1)).toMatchObject({ isSynthetic: true });
+    const formulaTotal = formula.children.reduce((sum, c) => sum + (c.attribution?.delta ?? 0), 0);
+    expect(formulaTotal).toBeCloseTo(186.5 - 178.6, 9);
+
+    const product = resolveDriverTree(
+      {
+        id: "rev_per_order",
+        dataset: "rev",
+        field: "m.rev_per_order",
+        relation: "product",
+        children: [
+          { id: "units", dataset: "units", field: "m.units" },
+          { id: "price", dataset: "price", field: "m.price" },
+        ],
+      },
+      new Map([
+        ["rev", readyState("m.rev_per_order", 257.3, 252.43, "currency")],
+        ["units", readyState("m.units", 1.38, 1.42, "number")],
+        ["price", readyState("m.price", 186, 179, "currency")],
+      ]),
+      new Set(["rev_per_order"]),
+    );
+    expect(product.reconciliation).toMatchObject({ status: "adjusted" });
+    const [units, price, other] = product.children;
+    expect(units?.attribution?.delta).toBeCloseTo(-0.04 * 182.5, 6);
+    expect(price?.attribution?.delta).toBeCloseTo(7 * 1.4, 6);
+    expect(other).toMatchObject({ isSynthetic: true });
+    const productTotal = product.children.reduce((sum, c) => sum + (c.attribution?.delta ?? 0), 0);
+    expect(productTotal).toBeCloseTo(257.3 - 252.43, 9);
   });
 
-  it("estimates proportional parent-unit contributions for different-unit directional drivers", () => {
-    const root: DriverNode = {
-      id: "rev",
-      dataset: "rev",
-      field: "m.rev",
-      relation: "directional",
-      direction: "up_is_good",
-      children: [
-        { id: "return_rate", dataset: "ret", field: "m.return_rate", direction: "down_is_good" },
-      ],
-    };
+  it("reports a product whose children are far from multiplying to it as unreconciled", () => {
     const resolved = resolveDriverTree(
-      root,
+      {
+        id: "rev",
+        dataset: "rev",
+        field: "m.rev",
+        relation: "product",
+        children: [
+          { id: "orders", dataset: "orders", field: "m.orders" },
+          { id: "aov", dataset: "aov", field: "m.aov" },
+        ],
+      },
       new Map([
-        ["rev", readyState("m.rev", 1100, 1000, "currency")],
-        ["ret", readyState("m.return_rate", 0.12, 0.1, "percent")],
+        ["rev", readyState("m.rev", 1_000, 900, "currency")],
+        ["orders", readyState("m.orders", 10, 9, "number")],
+        ["aov", readyState("m.aov", 50, 50, "currency")],
       ]),
       new Set(["rev"]),
     );
-    const [ret] = resolved.children;
-    expect(ret?.attribution).toMatchObject({
-      mode: "directional",
-      isEstimated: true,
-      sentiment: "bad",
+    expect(resolved.reconciliation).toMatchObject({
+      status: "unreconciled",
+      message: "Child measures do not combine to the parent; showing unadjusted values.",
     });
-    expect(ret?.attribution?.delta).toBeLessThan(0);
+    expect(resolved.children).toHaveLength(2);
+  });
+
+  it("carries formula contributions up to the root so its leaves add up to the root's change", () => {
+    const current = netOf(277.65, 0.33, 0.0003);
+    const prior = netOf(270.59, 0.34, 0.0004);
+    const root: DriverNode = {
+      id: "net_sales",
+      dataset: "sales",
+      field: "m.net_sales",
+      relation: "product",
+      children: [{ id: "units", dataset: "units", field: "m.units" }, NET_PER_UNIT],
+    };
+    const resolved = resolveDriverTree(
+      root,
+      new Map([
+        ["sales", readyState("m.net_sales", 1_100 * current, 1_000 * prior, "currency")],
+        ["units", readyState("m.units", 1_100, 1_000, "number")],
+        ["net", readyState("m.net_per_unit", current, prior, "currency")],
+        ...NET_STATES,
+      ]),
+      new Set(["net_sales", "net_per_unit"]),
+    );
+    const leaves = reconcilingLeafImpacts(resolved);
+    expect(leaves.map((item) => item.id)).toEqual([
+      "units",
+      "gross_per_unit",
+      "discount_rate",
+      "refund_rate",
+    ]);
+    expect(leaves.reduce((sum, item) => sum + item.rootDelta, 0)).toBeCloseTo(
+      1_100 * current - 1_000 * prior,
+      6,
+    );
   });
 
   it("chains root-unit impacts across signed_sum, product, sum, and quotient so leaves sum to root change", () => {
@@ -809,7 +902,7 @@ describe("resolveDriverTree variance math and reconciliation", () => {
     expect(leaves.reduce((sum, item) => sum + item.rootDelta, 0)).toBeCloseTo(18_900, 4);
   });
 
-  it("marks directional subtrees as root estimates and excludes them from reconciling leaf totals", () => {
+  it("gives directional subtrees no root amounts and excludes them from reconciling leaf totals", () => {
     const root: DriverNode = {
       id: "net_rev",
       dataset: "net_rev",
@@ -850,14 +943,42 @@ describe("resolveDriverTree variance math and reconciliation", () => {
     const units = aov?.children[0];
     const unitsEcom = units?.children[0];
 
-    expect(units?.attribution?.isRootEstimated).toBe(true);
-    expect(units?.attribution?.rootDelta).not.toBeNull();
-    // Descendants inside a directional branch also inherit isRootEstimated
-    expect(unitsEcom?.attribution?.isRootEstimated).toBe(true);
+    expect(units?.attribution).toMatchObject({ delta: null, rootDelta: null });
+    // Inside a directional branch a child still adds up to its own parent, but not to the root.
+    expect(unitsEcom?.attribution?.delta).toBeCloseTo(0.1, 9);
+    expect(unitsEcom?.attribution?.rootDelta).toBeNull();
 
     // Reconciling leaves stop at AOV (directional parent) and never count directional children
     const leaves = reconcilingLeafImpacts(resolved);
     expect(leaves.map((item) => item.id)).toEqual(["orders", "aov"]);
     expect(leaves.reduce((sum, item) => sum + item.rootDelta, 0)).toBeCloseTo(20_000, 4);
+  });
+
+  it("tells the author which relation a directional node's children fit, and when none adds up", () => {
+    const tree = (relation: DriverNode["relation"]): DriverNode => ({
+      id: "rev",
+      dataset: "rev",
+      field: "m.rev",
+      relation,
+      children: [
+        { id: "orders", dataset: "orders", field: "m.orders" },
+        { id: "aov", dataset: "aov", field: "m.aov" },
+      ],
+    });
+    const states = (aov: number): Map<string, DriverDatasetState> =>
+      new Map([
+        ["rev", readyState("m.rev", 1_200, 900, "currency")],
+        ["orders", readyState("m.orders", 12, 10, "number")],
+        ["aov", readyState("m.aov", aov, 90, "currency")],
+      ]);
+    const note = (relation: DriverNode["relation"], aov: number): string | undefined =>
+      driverTreeNote(resolveDriverTree(tree(relation), states(aov), new Set(["rev"])));
+
+    expect(note("product", 100)).toBeUndefined();
+    expect(note("directional", 100)).toBe(
+      "Node rev is directional, but its children fit relation product: set relation product so each child shows its contribution.",
+    );
+    expect(note("directional", 70)).toContain("set relation formula with that arithmetic");
+    expect(note("product", 70)).toContain("don't combine to it under relation product");
   });
 });

@@ -115,6 +115,7 @@ function tidyEmptyParent(parent: YAMLMap, children: YAMLSeq): void {
   if (children.items.length === 0) {
     parent.delete("children");
     parent.delete("relation");
+    parent.delete("formula");
   }
 }
 

@@ -12,6 +12,7 @@ const NodeParent = Type.Object(
       Type.Literal("signed_sum"),
       Type.Literal("product"),
       Type.Literal("quotient"),
+      Type.Literal("formula"),
       Type.Literal("directional"),
     ]),
     sign: Type.Optional(Type.Union([Type.Literal("add"), Type.Literal("subtract")])),

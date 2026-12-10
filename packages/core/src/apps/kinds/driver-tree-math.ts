@@ -4,19 +4,24 @@ import type { Column } from "../../cube/schema.ts";
 import {
   type NumberFormat,
   driverNodeId,
-  styleOf,
   type DriverDirection,
   type DriverNode,
   type DriverRelation,
   type DatasetResult,
 } from "@dipper/contracts";
 import {
+  evaluateFormula,
+  parseFormula,
+  shapleyImpacts,
+  type FormulaAst,
+} from "./driver-tree-formula.ts";
+import {
   childSign,
-  reconcileAdditive,
+  reconcileChildren,
   type DriverDatasetState,
   type EdgeAttribution,
+  type ParentModel,
   type ParentSummary,
-  type ReconciliationInfo,
   type ResolvedDriverNode,
 } from "./driver-tree-reconcile.ts";
 
@@ -206,237 +211,112 @@ function productImpacts(children: readonly ResolvedDriverNode[]): readonly (numb
   return [(a.delta ?? 0) * midB, midA * (b.delta ?? 0)];
 }
 
-interface ComputedImpact {
-  readonly impact: number | null;
-  readonly estimated: boolean;
+interface FormulaInputs {
+  readonly formula: { readonly ast: FormulaAst };
+  readonly names: readonly string[];
 }
 
-interface PositivePair {
-  readonly cur: number;
-  readonly prior: number;
-}
-
-type MetricStyle = "number" | "currency" | "percent";
-
-const APPROX_MIN_RATIO = 0.5;
-const APPROX_MAX_RATIO = 2.0;
-
-function metricStyle(column?: Column, format?: NumberFormat): MetricStyle {
-  return format?.style ?? styleOf(column?.format);
-}
-
-function approxMatches(actual: number, expected: number): boolean {
-  if (actual <= 0 || expected <= 0) {
-    return false;
-  }
-  const ratio = actual / expected;
-  return ratio >= APPROX_MIN_RATIO && ratio <= APPROX_MAX_RATIO;
-}
-
-function positivePair(cur: number | null, prior: number | null): PositivePair | undefined {
-  if (cur === null || prior === null || cur <= 0 || prior <= 0) {
+function readFormula(parent: ParentSummary): { readonly ast: FormulaAst } | undefined {
+  if (parent.formula === undefined) {
     return undefined;
   }
-  return { cur, prior };
+  const parsed = parseFormula(parent.formula);
+  return "problem" in parsed ? undefined : parsed;
 }
 
-function allSameFieldAsParent(
+function formulaInputs(
   parent: ParentSummary,
   children: readonly ResolvedDriverNode[],
-): boolean {
-  return children.every((child) => child.node.field === parent.field);
+): FormulaInputs | undefined {
+  const formula = readFormula(parent);
+  return formula === undefined ? undefined : { formula, names: children.map((child) => child.id) };
 }
 
-function allPositiveChildren(
+function periodValues(
   children: readonly ResolvedDriverNode[],
-): readonly PositivePair[] | undefined {
-  const pairs: PositivePair[] = [];
+  pick: (child: ResolvedDriverNode) => number | null,
+): ReadonlyMap<string, number> | undefined {
+  const values = new Map<string, number>();
   for (const child of children) {
-    const pair = child.status === "ready" ? positivePair(child.current, child.prior) : undefined;
-    if (pair === undefined) {
+    const value = pick(child);
+    if (value === null) {
       return undefined;
     }
-    pairs.push(pair);
+    values.set(child.id, value);
   }
-  return pairs;
+  return values;
 }
 
-function twoPositiveChildren(children: readonly ResolvedDriverNode[]):
-  | {
-      readonly num: ResolvedDriverNode;
-      readonly den: ResolvedDriverNode;
-      readonly numPair: PositivePair;
-      readonly denPair: PositivePair;
-    }
-  | undefined {
-  if (children.length !== 2) {
-    return undefined;
-  }
-  const [num, den] = children;
-  const cPairs = allPositiveChildren(children);
-  if (num === undefined || den === undefined || cPairs === undefined) {
-    return undefined;
-  }
-  const [numPair, denPair] = cPairs;
-  if (numPair === undefined || denPair === undefined) {
-    return undefined;
-  }
-  return { num, den, numPair, denPair };
-}
-
-function productStylesCompatible(
-  parentStyle: MetricStyle,
-  childStyles: readonly MetricStyle[],
-): boolean {
-  const currencyCount = childStyles.filter((style) => style === "currency").length;
-  return parentStyle === "currency" ? currencyCount === 1 : currencyCount === 0;
-}
-
-function quotientStylesCompatible(
-  parentStyle: MetricStyle,
-  numStyle: MetricStyle,
-  denStyle: MetricStyle,
-): boolean {
-  if (parentStyle === "currency") {
-    return numStyle === "currency" && denStyle !== "currency";
-  }
-  if (parentStyle === "percent") {
-    return numStyle === denStyle;
-  }
-  return numStyle === denStyle || (numStyle === "number" && denStyle === "percent");
-}
-
-function approxProductPairs(
+function formulaImpacts(
   parent: ParentSummary,
   children: readonly ResolvedDriverNode[],
-): { readonly parent: PositivePair; readonly children: readonly PositivePair[] } | undefined {
-  const pPair = positivePair(parent.current, parent.prior);
-  if (pPair === undefined || children.length < 2 || allSameFieldAsParent(parent, children)) {
-    return undefined;
+): readonly (number | null)[] {
+  const inputs = formulaInputs(parent, children);
+  const prior = periodValues(children, (child) => child.prior);
+  const current = periodValues(children, (child) => child.current);
+  if (inputs === undefined || prior === undefined || current === undefined) {
+    return children.map(() => null);
   }
-  const cPairs = allPositiveChildren(children);
-  if (cPairs === undefined) {
-    return undefined;
-  }
-  const okStyles = productStylesCompatible(
-    metricStyle(parent.column, parent.format),
-    children.map((child) => metricStyle(child.column, child.format)),
-  );
-  if (!okStyles) {
-    return undefined;
-  }
-  const prodCur = cPairs.reduce((acc, item) => acc * item.cur, 1);
-  const prodPrior = cPairs.reduce((acc, item) => acc * item.prior, 1);
-  return approxMatches(prodCur, pPair.cur) && approxMatches(prodPrior, pPair.prior)
-    ? { parent: pPair, children: cPairs }
-    : undefined;
+  return shapleyImpacts(inputs.formula.ast, inputs.names, { prior, current });
 }
 
-function approxQuotientPairs(
-  parent: ParentSummary,
-  children: readonly ResolvedDriverNode[],
-):
-  | { readonly parent: PositivePair; readonly num: PositivePair; readonly den: PositivePair }
-  | undefined {
-  const pPair = positivePair(parent.current, parent.prior);
-  const two = twoPositiveChildren(children);
-  if (pPair === undefined || two === undefined || allSameFieldAsParent(parent, children)) {
-    return undefined;
-  }
-  const okStyles = quotientStylesCompatible(
-    metricStyle(parent.column, parent.format),
-    metricStyle(two.num.column, two.num.format),
-    metricStyle(two.den.column, two.den.format),
-  );
-  if (!okStyles) {
-    return undefined;
-  }
-  const matches =
-    approxMatches(two.numPair.cur / two.denPair.cur, pPair.cur) &&
-    approxMatches(two.numPair.prior / two.denPair.prior, pPair.prior);
-  return matches ? { parent: pPair, num: two.numPair, den: two.denPair } : undefined;
-}
-
-function directionSign(parentDir: DriverDirection, childDir: DriverDirection): 1 | -1 {
-  if (parentDir === "neutral" || childDir === "neutral" || parentDir === childDir) {
-    return 1;
-  }
-  return -1;
-}
-
-function lmdiImpact(parent: PositivePair, child: PositivePair, sign: 1 | -1): number {
-  return sign * logMean(parent.cur, parent.prior) * Math.log(child.cur / child.prior);
-}
-
-function proportionalImpact(parent: ParentSummary, child: ResolvedDriverNode): number | null {
-  const sign = directionSign(parent.direction, child.direction);
-  const pPair = positivePair(parent.current, parent.prior);
-  const cPair = positivePair(child.current, child.prior);
-  if (pPair !== undefined && cPair !== undefined) {
-    return lmdiImpact(pPair, cPair, sign);
-  }
-  if (child.pctChange !== null && parent.prior !== null && Math.abs(parent.prior) > 1e-9) {
-    return sign * Math.abs(parent.prior) * child.pctChange;
-  }
-  return null;
-}
-
-function singleDirectionalImpact(parent: ParentSummary, child: ResolvedDriverNode): ComputedImpact {
-  if (child.status !== "ready" || child.delta === null) {
-    return { impact: null, estimated: false };
-  }
-  const sameStyle =
-    metricStyle(child.column, child.format) === metricStyle(parent.column, parent.format);
-  if (sameStyle) {
-    return {
-      impact: directionSign(parent.direction, child.direction) * child.delta,
-      estimated: false,
-    };
-  }
-  return { impact: proportionalImpact(parent, child), estimated: true };
-}
-
-function directionalImpacts(
-  parent: ParentSummary,
-  children: readonly ResolvedDriverNode[],
-): readonly ComputedImpact[] {
-  if (parent.current === null || parent.prior === null) {
-    return children.map(() => ({ impact: null, estimated: false }));
-  }
-  const prod = approxProductPairs(parent, children);
-  if (prod !== undefined) {
-    return prod.children.map((pair) => ({
-      impact: lmdiImpact(prod.parent, pair, 1),
-      estimated: true,
-    }));
-  }
-  const quot = approxQuotientPairs(parent, children);
-  if (quot !== undefined) {
-    return [
-      { impact: lmdiImpact(quot.parent, quot.num, 1), estimated: true },
-      { impact: lmdiImpact(quot.parent, quot.den, -1), estimated: true },
-    ];
-  }
-  return children.map((child) => singleDirectionalImpact(parent, child));
-}
-
+/** Each real child's contribution to the parent's change, in the parent's units. */
 function computeImpacts(
   parent: ParentSummary,
   children: readonly ResolvedDriverNode[],
-): readonly ComputedImpact[] {
+): readonly (number | null)[] {
   if (parent.relation === "product") {
-    return productImpacts(children).map((impact) => ({ impact, estimated: false }));
+    return productImpacts(children);
   }
   if (parent.relation === "quotient") {
-    return quotientImpacts(parent, children).map((impact) => ({ impact, estimated: false }));
+    return quotientImpacts(parent, children);
+  }
+  if (parent.relation === "formula") {
+    return formulaImpacts(parent, children);
   }
   if (parent.relation === "directional") {
-    return directionalImpacts(parent, children);
+    // Related drivers have no arithmetic to the parent, so no amount is theirs to claim.
+    return children.map(() => null);
   }
   return children.map((child) => {
     const sign = childSign(child.node, parent.relation);
-    return { impact: child.delta === null ? null : sign * child.delta, estimated: false };
+    return child.delta === null ? null : sign * child.delta;
   });
+}
+
+function quotientModel(values: readonly number[]): number | null {
+  const [num, den] = values;
+  if (num === undefined || den === undefined || Math.abs(den) <= 1e-12) {
+    return null;
+  }
+  return num / den;
+}
+
+function formulaModel(parent: ParentSummary, children: readonly ResolvedDriverNode[]): ParentModel {
+  const inputs = formulaInputs(parent, children);
+  if (inputs === undefined) {
+    return () => null;
+  }
+  return (values) =>
+    evaluateFormula(
+      inputs.formula.ast,
+      new Map(inputs.names.map((name, index) => [name, values[index] ?? Number.NaN])),
+    );
+}
+
+/** What the parent's relation says it is, from its children's values in one period. */
+function parentModel(parent: ParentSummary, children: readonly ResolvedDriverNode[]): ParentModel {
+  if (parent.relation === "product") {
+    return (values) => values.reduce((acc, value) => acc * value, 1);
+  }
+  if (parent.relation === "quotient") {
+    return quotientModel;
+  }
+  if (parent.relation === "formula") {
+    return formulaModel(parent, children);
+  }
+  const signs = children.map((child) => childSign(child.node, parent.relation));
+  return (values) => values.reduce((sum, value, index) => sum + (signs[index] ?? 1) * value, 0);
 }
 
 function operatorFor(
@@ -449,6 +329,9 @@ function operatorFor(
   }
   if (relation === "quotient") {
     return index === 0 ? "+" : "÷";
+  }
+  if (relation === "formula") {
+    return "ƒ";
   }
   if (relation === "directional") {
     return "~";
@@ -482,7 +365,6 @@ interface BuildAttributionInput {
   readonly parent: ParentSummary;
   readonly child: ResolvedDriverNode;
   readonly impact: number | null;
-  readonly estimated: boolean;
   readonly totalAbsImpact: number;
   readonly index: number;
 }
@@ -499,7 +381,7 @@ function computeShareOfParent(parent: ParentSummary, child: ResolvedDriverNode):
 }
 
 function buildEdgeAttribution(input: BuildAttributionInput): EdgeAttribution {
-  const { parent, child, impact, estimated, totalAbsImpact, index } = input;
+  const { parent, child, impact, totalAbsImpact, index } = input;
   const shareOfParent = computeShareOfParent(parent, child);
   const hasCompare = parent.prior !== null && child.prior !== null && impact !== null;
   const mode = edgeMode(parent.relation, hasCompare);
@@ -508,7 +390,6 @@ function buildEdgeAttribution(input: BuildAttributionInput): EdgeAttribution {
     hasCompare && totalAbsImpact > 1e-9 ? Math.abs(impact) / totalAbsImpact : null;
   return {
     delta: hasCompare ? impact : null,
-    ...(hasCompare && estimated ? { isEstimated: true } : {}),
     shareOfParent,
     impactShare,
     pp,
@@ -523,25 +404,26 @@ function applyEdgeAttributions(
   parent: ParentSummary,
   children: readonly ResolvedDriverNode[],
 ): ResolvedDriverNode[] {
-  const impacts = computeImpacts(parent, children);
+  // A synthetic Other holds what the relation leaves over, so its own change is its contribution.
+  const real = children.filter((child) => child.isSynthetic !== true);
+  const realImpacts = computeImpacts(parent, real);
+  const impacts = children.map((child) =>
+    child.isSynthetic === true ? child.delta : (realImpacts[real.indexOf(child)] ?? null),
+  );
   const totalAbsImpact = impacts.reduce<number>(
-    (total, item) => (item.impact === null ? total : total + Math.abs(item.impact)),
+    (total, impact) => (impact === null ? total : total + Math.abs(impact)),
     0,
   );
-  return children.map((child, index) => {
-    const entry = impacts[index] ?? { impact: null, estimated: false };
-    return {
-      ...child,
-      attribution: buildEdgeAttribution({
-        parent,
-        child,
-        impact: entry.impact,
-        estimated: entry.estimated,
-        totalAbsImpact,
-        index,
-      }),
-    };
-  });
+  return children.map((child, index) => ({
+    ...child,
+    attribution: buildEdgeAttribution({
+      parent,
+      child,
+      impact: impacts[index] ?? null,
+      totalAbsImpact,
+      index,
+    }),
+  }));
 }
 
 function productMultipliers(children: readonly ResolvedDriverNode[]): readonly (number | null)[] {
@@ -579,78 +461,50 @@ function quotientMultipliers(
   return [1 / midDen, -midParent / midDen];
 }
 
-function singleDirectionalMultiplier(
-  parent: ParentSummary,
-  child: ResolvedDriverNode,
-): number | null {
-  if (child.status !== "ready") {
-    return null;
-  }
-  const sign = directionSign(parent.direction, child.direction);
-  if (metricStyle(child.column, child.format) === metricStyle(parent.column, parent.format)) {
-    return sign;
-  }
-  const pPair = positivePair(parent.current, parent.prior);
-  const cPair = positivePair(child.current, child.prior);
-  if (pPair !== undefined && cPair !== undefined) {
-    return (sign * logMean(pPair.cur, pPair.prior)) / logMean(cPair.cur, cPair.prior);
-  }
-  if (
-    parent.prior !== null &&
-    child.prior !== null &&
-    Math.abs(parent.prior) > 1e-9 &&
-    Math.abs(child.prior) > 1e-9
-  ) {
-    return sign * (Math.abs(parent.prior) / Math.abs(child.prior));
-  }
-  return null;
-}
-
-function directionalMultipliers(
+function formulaMultipliers(
   parent: ParentSummary,
   children: readonly ResolvedDriverNode[],
 ): readonly (number | null)[] {
-  if (parent.current === null || parent.prior === null) {
-    return children.map(() => null);
-  }
-  const prod = approxProductPairs(parent, children);
-  if (prod !== undefined) {
-    const mean = logMean(prod.parent.cur, prod.parent.prior);
-    return prod.children.map((pair) => mean / logMean(pair.cur, pair.prior));
-  }
-  const quot = approxQuotientPairs(parent, children);
-  if (quot !== undefined) {
-    const mean = logMean(quot.parent.cur, quot.parent.prior);
-    return [
-      mean / logMean(quot.num.cur, quot.num.prior),
-      -mean / logMean(quot.den.cur, quot.den.prior),
-    ];
-  }
-  return children.map((child) => singleDirectionalMultiplier(parent, child));
+  return formulaImpacts(parent, children).map((impact, index) => {
+    const delta = children[index]?.delta ?? null;
+    return impact === null || delta === null || Math.abs(delta) <= 1e-12 ? null : impact / delta;
+  });
 }
 
+/** What one unit of each child's own change is worth in the parent's units. */
 function computeMultipliers(
   parent: ParentSummary,
   children: readonly ResolvedDriverNode[],
 ): readonly (number | null)[] {
+  const real = children.filter((child) => child.isSynthetic !== true);
   if (parent.relation === "product") {
-    return productMultipliers(children);
+    return productMultipliers(real);
   }
   if (parent.relation === "quotient") {
-    return quotientMultipliers(parent, children);
+    return quotientMultipliers(parent, real);
+  }
+  if (parent.relation === "formula") {
+    return formulaMultipliers(parent, real);
   }
   if (parent.relation === "directional") {
-    return directionalMultipliers(parent, children);
+    return children.map(() => null);
   }
   return children.map((child) => childSign(child.node, parent.relation));
+}
+
+function unattributedScore(child: ResolvedDriverNode): number {
+  // Related drivers come in different units, so the largest relative move leads.
+  return child.attribution?.mode === "directional"
+    ? Math.abs(child.pctChange ?? 0)
+    : Math.abs(child.current ?? 0);
 }
 
 function childPrimaryScore(child: ResolvedDriverNode): number {
   if (child.isSynthetic === true || child.status !== "ready") {
     return -1;
   }
-  const delta = child.attribution?.delta;
-  return delta !== null && delta !== undefined ? Math.abs(delta) : Math.abs(child.current ?? 0);
+  const delta = child.attribution?.delta ?? null;
+  return delta === null ? unattributedScore(child) : Math.abs(delta);
 }
 
 function markPrimaryPath(node: ResolvedDriverNode, onPath: boolean): ResolvedDriverNode {
@@ -687,40 +541,33 @@ function expandNode(
   const parent: ParentSummary = {
     ...base,
     field: base.node.field,
+    formula: base.node.formula,
     relation: base.node.relation ?? "sum",
   };
   const mapped = (base.node.children ?? []).map((child, index) =>
     resolveNode(child, [...path, index], base.depth + 1, ctx),
   );
-  if (parent.relation === "sum" || parent.relation === "signed_sum") {
-    const reconciled = reconcileAdditive({
-      nodeId: base.id,
-      depth: base.depth,
-      parent,
-      children: mapped,
-      treeFormat: ctx.treeFormat,
-      parentColumn: base.column,
-      parentFormat: base.format,
-    });
+  if (parent.relation === "directional") {
     return {
       ...base,
-      children: applyEdgeAttributions(parent, reconciled.children),
-      reconciliation: reconciled.info,
+      children: applyEdgeAttributions(parent, mapped),
+      reconciliation: { status: "directional", residualCurrent: null, residualDelta: null },
     };
   }
-  const hasIncomplete = mapped.some((child) => child.status !== "ready" || child.current === null);
-  const status: ReconciliationInfo["status"] =
-    parent.relation === "directional"
-      ? "directional"
-      : hasIncomplete
-        ? "incomplete"
-        : parent.prior === null
-          ? "no_compare"
-          : "reconciled";
+  const reconciled = reconcileChildren({
+    nodeId: base.id,
+    depth: base.depth,
+    parent,
+    children: mapped,
+    model: parentModel(parent, mapped),
+    treeFormat: ctx.treeFormat,
+    parentColumn: base.column,
+    parentFormat: base.format,
+  });
   return {
     ...base,
-    children: applyEdgeAttributions(parent, mapped),
-    reconciliation: { status, residualCurrent: null, residualDelta: null },
+    children: applyEdgeAttributions(parent, reconciled.children),
+    reconciliation: reconciled.info,
   };
 }
 
@@ -778,7 +625,6 @@ function rootSentimentFor(
 function rootAttributionFor(
   child: ResolvedDriverNode,
   multiplier: number | null,
-  inDirectional: boolean,
   ctx: RootImpactContext,
 ): EdgeAttribution | undefined {
   const attr = child.attribution;
@@ -788,39 +634,36 @@ function rootAttributionFor(
   const rootDelta = multiplier !== null && attr.delta !== null ? multiplier * attr.delta : null;
   const rootImpactShare =
     rootDelta !== null && ctx.rootScale > 1e-9 ? Math.abs(rootDelta) / ctx.rootScale : null;
-  const isRootEstimated = inDirectional || attr.isEstimated === true;
   return {
     ...attr,
     rootDelta,
     rootImpactShare,
     rootSentiment: rootSentimentFor(child, attr, rootDelta, ctx.rootDirection),
-    ...(rootDelta !== null && isRootEstimated ? { isRootEstimated: true } : {}),
   };
 }
 
 function propagateRootImpacts(
   node: ResolvedDriverNode,
   multiplier: number | null,
-  inDirectional: boolean,
   ctx: RootImpactContext,
 ): ResolvedDriverNode {
   if (node.children.length === 0) {
     return node;
   }
-  const relation = node.node.relation ?? "sum";
-  const parent: ParentSummary = { ...node, field: node.node.field, relation };
+  const parent: ParentSummary = {
+    ...node,
+    field: node.node.field,
+    formula: node.node.formula,
+    relation: node.node.relation ?? "sum",
+  };
   const localMults = computeMultipliers(parent, node.children);
-  const childDirectional = inDirectional || relation === "directional";
   return {
     ...node,
     children: node.children.map((child, index) => {
       const localMult = localMults[index] ?? null;
       const nextMult = multiplier !== null && localMult !== null ? multiplier * localMult : null;
-      const updated = {
-        ...child,
-        attribution: rootAttributionFor(child, multiplier, childDirectional, ctx),
-      };
-      return propagateRootImpacts(updated, nextMult, childDirectional, ctx);
+      const updated = { ...child, attribution: rootAttributionFor(child, multiplier, ctx) };
+      return propagateRootImpacts(updated, nextMult, ctx);
     }),
   };
 }
@@ -854,9 +697,6 @@ function toLeafImpact(node: ResolvedDriverNode): DriverLeafImpact | undefined {
 }
 
 function collectReconcilingLeaves(node: ResolvedDriverNode, out: DriverLeafImpact[]): void {
-  if (node.attribution?.isRootEstimated === true) {
-    return;
-  }
   if (node.children.length === 0 || node.node.relation === "directional") {
     const leaf = toLeafImpact(node);
     if (leaf !== undefined) {
@@ -882,7 +722,7 @@ export function resolveDriverTree(
   treeFormat?: NumberFormat,
 ): ResolvedDriverNode {
   const resolved = resolveNode(root, [], 0, { states, expandedIds, treeFormat });
-  const withRootImpacts = propagateRootImpacts(resolved, 1, false, {
+  const withRootImpacts = propagateRootImpacts(resolved, 1, {
     rootDirection: resolved.direction,
     rootScale: rootImpactScale(resolved),
   });
