@@ -157,7 +157,7 @@ function attributionSummary(
 ): string {
   if (node.depth === 0) {
     return node.delta === null
-      ? "Comparison is off; edge pills show current share of parent."
+      ? "Comparison is off; each card shows its current share of its parent."
       : `Net period change: ${formatSignedDelta(node.delta, node.column, node.format)} vs prior period.`;
   }
   const attr = node.attribution;
