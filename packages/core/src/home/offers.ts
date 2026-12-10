@@ -27,8 +27,26 @@ interface CatalogThing {
 }
 
 /**
- * The catalog, in the order Home lists the things. A release that adds something people would want to try adds a thing here, with the
- * day it shipped as `added`, who it is for in commands/home-offers.ts, and its words in the web app.
+ * The catalog, in the order Home lists the things.
+ *
+ * A pull request that adds something people would want to try adds a thing here, in the same pull
+ * request, so the release that ships the feature also tells people about it:
+ *
+ * 1. Add its name to `HomeThingId` above, and an entry here with `tier: "more"` and `added` set to
+ *    the day the pull request merges, as `YYYY-MM-DD`. A merge to `main` is the release
+ *    (docs/release-policy.md), so that is the day people get it. Home marks it New for 30 days
+ *    from then and lists the newest first.
+ * 2. Say who it is for in `FOR` in commands/home-offers.ts, with the roles of the command it leads
+ *    to, so nobody is offered what they may not do.
+ * 3. Say when it is done in `keptDone` there, from what the person has (a pin, an alert, a
+ *    routine). With no such rule it is done when the person presses it: set
+ *    `doneOnPress` on its words in step 4.
+ * 4. Write its title, line, icon, and what the button does in `FIXED` in the web app's
+ *    pages/home/home-offers.tsx: a page to open, or fixed words to send to the chat.
+ *
+ * The type checker refuses a thing with no step 2 or 4. Leave `added` off only for the first
+ * things, and never change a shipped thing's `added` or reuse a name: people's done and hidden
+ * marks are kept by name.
  */
 export const HOME_THINGS: readonly CatalogThing[] = [
   { id: "ask", tier: "start" },

@@ -2,7 +2,13 @@
 import { describe, expect, it } from "vitest";
 import { playOffers } from "../db/scenarios.ts";
 import { memoryHomeOffers } from "./offer-store.ts";
-import { homeOffersShown, isNewThing, type HomeThing, type HomeOffers } from "./offers.ts";
+import {
+  HOME_THINGS,
+  homeOffersShown,
+  isNewThing,
+  type HomeThing,
+  type HomeOffers,
+} from "./offers.ts";
 
 const thing = (id: HomeThing["id"], parts: Partial<HomeThing> = {}): HomeThing => ({
   id,
@@ -93,5 +99,20 @@ describe("memoryHomeOffers", () => {
       sam: [{ thing: "ask", state: "done" }],
       nobody: [],
     });
+  });
+});
+
+describe("HOME_THINGS", () => {
+  it("names each thing once", () => {
+    const ids = HOME_THINGS.map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("gives a real day to each thing a release added, and none to the first things", () => {
+    const dated = HOME_THINGS.filter(({ added }) => added !== undefined);
+    expect(dated.filter(({ tier }) => tier !== "more")).toEqual([]);
+    const real = ({ added = "" }: { added?: string }): boolean =>
+      /^\d{4}-\d{2}-\d{2}$/.test(added) && !Number.isNaN(Date.parse(`${added}T00:00:00Z`));
+    expect(dated.filter((entry) => !real(entry))).toEqual([]);
   });
 });
