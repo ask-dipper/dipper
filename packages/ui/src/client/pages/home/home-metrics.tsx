@@ -11,7 +11,7 @@ import {
   type HomeMetric,
   type HomeMetrics,
 } from "@dipper/core/browser";
-import { ChartLineIcon } from "lucide-react";
+import { ArrowRightIcon, ChartLineIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Api, HomeMetricAnswer } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
@@ -22,6 +22,7 @@ import { formatAsOf, pageAsOf } from "../../data/as-of.ts";
 import { useLoad, type Load } from "../../data/load.ts";
 import { periodLabel } from "../../data/periods.ts";
 import { Link } from "../../navigation/router.tsx";
+import { usePageChat, type PageChat } from "../../page-chat.ts";
 import { Block, KpiSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty } from "../../states/tile-states.tsx";
 import { HomeMetricPicker, type HomeMetricPickerApi } from "./home-metric-picker.tsx";
@@ -228,7 +229,7 @@ interface TileProps {
 
 function Tile({ title, children }: TileProps): ReactNode {
   return (
-    <li className="flex min-h-[132px] min-w-0 flex-col gap-2 overflow-hidden rounded-card bg-card p-4 shadow-card">
+    <li className="group/tile relative flex min-h-[132px] min-w-0 flex-col gap-2 overflow-hidden rounded-card bg-card p-4 shadow-card">
       {title}
       <div className="min-h-0 min-w-0 flex-1">{children}</div>
     </li>
@@ -244,6 +245,30 @@ function TileSkeleton(): ReactNode {
       </div>
       <Block className="h-10 w-full" />
     </div>
+  );
+}
+
+interface AskWhyProps {
+  readonly title: string;
+  readonly onAsk: PageChat["ask"];
+}
+
+/**
+ * A question about the tile's number, for the chat. It takes no room and shows only while the
+ * pointer or the keyboard is on the tile, so eight tiles don't repeat it.
+ */
+function AskWhy({ title, onAsk }: AskWhyProps): ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onAsk({ text: `Why did ${title} change?` });
+      }}
+      className="absolute right-3 bottom-3 flex h-7 items-center gap-1.5 rounded-full border bg-card px-2.5 text-[12.5px] font-medium text-fg-2 opacity-0 shadow-card group-hover/tile:opacity-100 hover:text-foreground focus-visible:opacity-100 motion-safe:transition-opacity"
+    >
+      Why did this change?
+      <ArrowRightIcon aria-hidden="true" className="size-3.5 text-brand-strong" />
+    </button>
   );
 }
 
@@ -267,6 +292,7 @@ function MetricTile({ metric, api, progress, again, onLoad }: MetricTileProps): 
   useEffect(() => {
     onLoad(name, load);
   }, [onLoad, name, load]);
+  const ask = usePageChat()?.ask;
   const heading = (
     <h3 className="flex items-start gap-2 text-[13.5px] leading-snug font-medium text-fg-2">
       <MetricIcon name={icon} className="mt-0.5 size-4 shrink-0" />
@@ -298,6 +324,7 @@ function MetricTile({ metric, api, progress, again, onLoad }: MetricTileProps): 
                 <Kpi field={name} result={result} large />
               </div>
               <Sparkline current={result.trend.current} previous={result.trend.previous} />
+              {ask === undefined ? null : <AskWhy title={title} onAsk={ask} />}
             </div>
           )
         }

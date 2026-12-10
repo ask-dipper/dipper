@@ -60,6 +60,7 @@ interface DockProps {
   readonly about: About | undefined;
   readonly fresh: number;
   readonly copyId: boolean;
+  readonly writesSkills: boolean;
   readonly commands: RefObject<DockCommands | null>;
   readonly list: Listing;
   readonly onCurrent: (id: string | undefined) => void;
@@ -75,6 +76,8 @@ interface ToolsFor {
   readonly conversation: string | undefined;
   /** Whether the person may edit apps. */
   readonly editor: boolean;
+  /** Whether the person may write skills. */
+  readonly writesSkills: boolean;
 }
 
 /** Adds the answer to an app draft and highlights it once the app draws it. */
@@ -110,20 +113,20 @@ function useAddToApp(api: ChatApi, { conversation, editor }: ToolsFor): AddToApp
 
 /** What the conversation's answer cards draw, download, and add to an app with. */
 function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
-  const { conversation } = options;
+  const { conversation, writesSkills } = options;
   const look = useLoad(api.look);
   const { answerPng } = api;
   const addToApp = useAddToApp(api, options);
   return useMemo(() => {
     if (conversation === undefined) {
-      return { look, addToApp };
+      return { look, addToApp, writesSkills };
     }
     const png = async (callId: string): Promise<void> => {
       const file = await answerPng(conversation, callId);
       download(file.filename, file.type, fromBase64(file.base64));
     };
-    return { look, png, addToApp };
-  }, [look, answerPng, conversation, addToApp]);
+    return { look, png, addToApp, writesSkills };
+  }, [look, answerPng, conversation, addToApp, writesSkills]);
 }
 
 const none = async () => Promise.resolve([]);
@@ -228,6 +231,7 @@ function ChatDock({
   about,
   fresh,
   copyId,
+  writesSkills,
   commands,
   list,
   onCurrent,
@@ -252,7 +256,7 @@ function ChatDock({
     [sendNew, current, select, startNew],
   );
   useUnread(api, { conversations: chat.conversations, shown: open ? current : undefined, refresh });
-  const tools = useAnswerTools(api, { conversation: current, editor });
+  const tools = useAnswerTools(api, { conversation: current, editor, writesSkills });
   const feedback = useConversationFeedback(api, current);
   const starters = useStarters(store, { editor, apps: useStarterApps(pins) });
   return (
@@ -389,6 +393,8 @@ export interface DockPerson {
   readonly editor: boolean;
   /** Whether the person may copy a conversation's ID: a developer, an admin, or the support account. */
   readonly copyId: boolean;
+  /** Whether the person may write skills: a developer or an admin. */
+  readonly writesSkills: boolean;
   /** The person's pinned and recent apps, which a starter names to open. */
   readonly pins: Ids;
 }

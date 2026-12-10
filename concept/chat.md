@@ -63,6 +63,15 @@ An empty chat lists a few starters under its greeting. Each shows one thing the 
 - Starters show only while the conversation has no message. Home's ask box has none.
 - **`/new` starts a new chat.** In the chat panel, the `/` menu lists `/new` above the skills, and sending exactly `/new` discards the current draft, including images, and starts a fresh conversation instead of sending anything to the agent. `/new` followed by other words is an ordinary message. Home's ask box always asks in a new conversation, so it has no `/new`.
 
+## Next steps
+
+Under the newest reply, once it has ended and has shown a chart, a table, or a number since the person last wrote, a few buttons say what they can do with it. Each sends fixed words, as a starter does.
+
+- **Alert me** sends "Alert me when this changes. Ask me what to watch for."
+- **Repeat this…** sends "Run this again on a schedule. Ask me how often." It names no cadence: the agent asks, as for any [routine](routines.md).
+- **Save as a skill**, for admins and developers, who write [skills](skills.md#who-writes-them), sends "Save this as a skill."
+- Which buttons show is a rule on the conversation and the person's role. No AI model chooses them. Add to app stays in the answer's "⋯" menu.
+
 ## Answers
 
 A Sankey answer needs a modeled dataset of observed adjacent transitions, not just stage totals. Chat can also show a published app’s Sankey on a derived dataset.
@@ -230,7 +239,7 @@ When I'm signed in with the support account and find a problem in Dipper itself,
 
 ## Home page
 
-A box to ask a question, number tiles for up to eight metrics ([interface](interface.md#home)), pinned apps and hubs, recently opened apps, and recent conversations. Pins are per person.
+A box to ask a question, the [things to do in Dipper](interface.md#things-to-do) while any are left, number tiles for up to eight metrics ([interface](interface.md#home)), pinned apps and hubs, recently opened apps, and recent conversations. Pins are per person.
 
 ## Conversations
 

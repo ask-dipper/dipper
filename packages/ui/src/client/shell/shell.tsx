@@ -111,9 +111,10 @@ function usePersonDock({ session, api, chat }: Omit<ShellProps, "routes">) {
   const editor = session.role === "editor" || session.role === "developer";
   // The people who would hand a conversation's ID to whoever looks into a problem with it.
   const copyId = session.role === "developer" || session.admin || session.support === true;
+  const writesSkills = session.role === "developer" || session.admin;
   const dock = useChatDock(
     chat,
-    useMemo(() => ({ editor, copyId, pins }), [editor, copyId, pins]),
+    useMemo(() => ({ editor, copyId, writesSkills, pins }), [editor, copyId, writesSkills, pins]),
   );
   return { pins, dock };
 }

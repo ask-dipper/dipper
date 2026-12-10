@@ -1,5 +1,6 @@
-// Shared store scenarios for pins and Home choices: unit tests check memory stores against them,
+// Shared store scenarios for pins, Home choices, and the marks on Home's things to do: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
+import type { HomeOfferStore } from "../home/offer-store.ts";
 import type { HomeMetricStore } from "../home/metrics.ts";
 import type { PinnedApp, PinStore } from "../home/pins.ts";
 
@@ -97,5 +98,24 @@ export async function playRanges(choices: HomeMetricStore): Promise<unknown> {
     maya: await choices.getRange(MAYA),
     // Everyone's choices, in no order of their own.
     all: (await choices.all()).map((choice) => JSON.stringify(choice)).toSorted(),
+  };
+}
+
+/** Marks on Home's things to do: two people, a done thing someone then hides, and the first list. */
+export async function playOffers(store: HomeOfferStore): Promise<unknown> {
+  await store.mark("ana@acme.com", { thing: "skill", state: "done" }, "2026-12-10T10:00:00.000Z");
+  await store.mark("ana@acme.com", { thing: "skill", state: "hidden" }, "2026-12-11T10:00:00.000Z");
+  await store.mark(
+    "ana@acme.com",
+    { thing: "repeat", state: "hidden" },
+    "2026-12-11T10:00:00.000Z",
+  );
+  await store.mark("ana@acme.com", { thing: "repeat", state: "done" }, "2026-12-12T10:00:00.000Z");
+  await store.mark("ana@acme.com", { thing: "start", state: "hidden" }, "2026-12-12T10:00:00.000Z");
+  await store.mark("sam@acme.com", { thing: "ask", state: "done" }, "2026-12-12T10:00:00.000Z");
+  return {
+    ana: await store.list("ana@acme.com"),
+    sam: await store.list("sam@acme.com"),
+    nobody: await store.list("lee@acme.com"),
   };
 }

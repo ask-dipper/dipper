@@ -290,6 +290,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "routine.run": NEVER,
   "routine.grant.revoke": NEVER,
   "home.set": constantPolicy("Update your Home"),
+  "home.offer.mark": NEVER,
   "home.mirror.refresh": constantPolicy("Refresh Home numbers"),
   "token.create": NEVER,
   "token.revoke": NEVER,

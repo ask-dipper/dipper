@@ -19,6 +19,9 @@ rules apply here too.
   edit on top of it, and `model/` imports none of them.
 - `access/` owns people, groups, invites, and tokens. `events/` and `terms/` read and edit the
   client's events and business terms. `home/` owns pins, metric tiles, and their mirror.
+- `home/offers.ts` is the catalog behind Home's list of things to do. A pull request that adds
+  something people would want to try adds a dated thing to it, by the steps written on
+  `HOME_THINGS` there.
 - `loads/` defines the load, history, and drop ports. `dagster/` holds the run and Dagster read
   ports alongside their adapters.
 - `chat/` holds attachments, mentions, and text shared with the agent. `feedback/` holds ratings,

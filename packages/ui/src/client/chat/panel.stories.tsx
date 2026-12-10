@@ -10,7 +10,7 @@ import { startersFor } from "./starters.ts";
 import { EMPTY_VIEW, type ChatView } from "./state.ts";
 import type { ChatController } from "./use-chat.ts";
 import { WIDTH_KEY } from "./width-math.ts";
-import type { HistoryItem, Speed } from "@dipper/agent/browser";
+import type { HistoryItem, ShownAnswer, Speed } from "@dipper/agent/browser";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 
 /** A chat that shows `view` and does nothing when used. */
@@ -103,6 +103,47 @@ export const Empty: Story = {
 };
 
 export const Answered: Story = { args: { chat: sampleChat({ history: EARLIER }) } };
+
+const CUSTOMERS = "customers.new_count";
+
+const NEW_CUSTOMERS: ShownAnswer = {
+  line: "New customers, last week",
+  app: {
+    id: "answer",
+    title: "New customers, last week",
+    datasets: { answer: { limit: 500, measures: [CUSTOMERS] } },
+    layout: {
+      fill: {
+        type: "kpi",
+        id: "answer",
+        dataset: "answer",
+        field: CUSTOMERS,
+        title: "New customers",
+      },
+    },
+  },
+  result: {
+    columns: [{ name: CUSTOMERS, title: "New customers", type: "number", aggType: "sum" }],
+    current: { dates: null, rows: [{ [CUSTOMERS]: 21_824 }], truncated: false },
+    comparison: null,
+    note: null,
+  },
+  asOf: null,
+};
+
+/** What to do next with an answer, under a reply that showed a number (concept/chat.md#next-steps). */
+export const NextSteps: Story = {
+  args: {
+    chat: sampleChat({
+      history: [
+        { type: "person", text: "How many new customers last week?" },
+        { type: "tool", callId: "a", tool: "query.run" },
+        { type: "tool_result", callId: "a", ok: true, answer: NEW_CUSTOMERS },
+        { type: "agent", text: "There were **21,824** new customers last week." },
+      ],
+    }),
+  },
+};
 
 /** Copy and thumbs on the latest reply and in the same place on older replies. */
 export const ReplyActions: Story = {
