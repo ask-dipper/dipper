@@ -1,5 +1,6 @@
-// Variant B connector-attribution node card: compact title, optional subtitle, figure,
-// sentiment badge paired with directional arrow, root delta at rest, and branch expand toggle.
+// Driver tree node card: title on up to two lines, optional subtitle, figure, sentiment badge
+// paired with a directional arrow, the node's contribution as an amount and a bar (the root shows
+// its own change instead), and a branch expand toggle.
 import type {
   DriverDatasetState,
   DriverImpactUnits,
@@ -20,6 +21,8 @@ import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { FitValue } from "../../fit-value.tsx";
 import {
+  cardImpact,
+  type CardImpact,
   formatCardExactPriorValue,
   formatCardPriorValue,
   formatNodeExactValue,
@@ -205,12 +208,21 @@ function NodeTitleButton({
             <MinusIcon className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
           </span>
         ) : null}
-        <span className="truncate text-[13px] leading-snug font-medium text-fg-2 group-hover/node:text-foreground">
+        <span
+          title={title}
+          className={cn(
+            "text-[13px] leading-snug font-medium text-fg-2 group-hover/node:text-foreground",
+            // The title and subtitle share two lines: a title alone may take both.
+            node.node.subtitle === undefined ? "line-clamp-2" : "truncate",
+          )}
+        >
           {title}
         </span>
       </div>
       {node.node.subtitle !== undefined ? (
-        <p className="mt-0.5 truncate text-xs leading-tight text-fg-3">{node.node.subtitle}</p>
+        <p title={node.node.subtitle} className="mt-0.5 truncate text-xs leading-tight text-fg-3">
+          {node.node.subtitle}
+        </p>
       ) : null}
     </button>
   );
@@ -278,8 +290,47 @@ function PriorLine({ node }: { readonly node: ResolvedDriverNode }): ReactNode {
   );
 }
 
+const IMPACT_TEXT: Readonly<Record<CardImpact["sentiment"], string>> = {
+  good: "text-good",
+  bad: "text-bad",
+  neutral: "text-fg-2",
+};
+const IMPACT_BAR: Readonly<Record<CardImpact["sentiment"], string>> = {
+  good: "bg-good",
+  bad: "bg-bad",
+  neutral: "bg-fg-3",
+};
+
+/** What the node added to or took from the result, as an amount and a bar comparable across cards. */
+function ImpactRow({ impact }: { readonly impact: CardImpact }): ReactNode {
+  const fill = impact.share === null ? 0 : Math.max(0.02, impact.share);
+  return (
+    <div
+      data-slot="driver-node-impact"
+      className="mt-1.5 flex items-center gap-2.5 border-t border-border pt-1.5"
+    >
+      <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-sunken">
+        <span
+          className={cn("block h-full rounded-full", IMPACT_BAR[impact.sentiment])}
+          style={{ width: `${String(Math.round(fill * 100))}%` }}
+        />
+      </span>
+      <span
+        className={cn(
+          "shrink-0 text-xs tabular-nums",
+          impact.emphasized ? "font-semibold" : "font-medium",
+          IMPACT_TEXT[impact.sentiment],
+        )}
+      >
+        {impact.label}
+      </span>
+    </div>
+  );
+}
+
 interface ReadyCardBodyProps {
   readonly node: ResolvedDriverNode;
+  readonly impact?: CardImpact | undefined;
   readonly isSelected: boolean;
   readonly onSelectNode: (nodeId: string) => void;
   readonly onAskAbout?: (() => void) | undefined;
@@ -287,7 +338,7 @@ interface ReadyCardBodyProps {
 }
 
 function ReadyCardBody(props: ReadyCardBodyProps): ReactNode {
-  const { node, isSelected, onSelectNode, onAskAbout, splitControl } = props;
+  const { node, impact, isSelected, onSelectNode, onAskAbout, splitControl } = props;
   const title = nodeTitle(node);
   const displayValue = formatNodeValue(node);
   const exactValue = formatNodeExactValue(node);
@@ -320,6 +371,7 @@ function ReadyCardBody(props: ReadyCardBodyProps): ReactNode {
       </div>
 
       <PriorLine node={node} />
+      {impact === undefined ? null : <ImpactRow impact={impact} />}
     </>
   );
 }
@@ -353,12 +405,22 @@ function ActiveSplitBadge({
   );
 }
 
-function CardContent(props: NodeCardProps): ReactNode {
+function impactOf(props: NodeCardProps): CardImpact | undefined {
+  const { node, parent, root, impactUnits } = props;
+  return parent === undefined || node.status !== "ready"
+    ? undefined
+    : cardImpact(parent, node, { root, impactUnits });
+}
+
+function CardContent(
+  props: NodeCardProps & { readonly impact?: CardImpact | undefined },
+): ReactNode {
   const { node, isSelected, onSelectNode, onRetryDataset, onAskAbout, splitControl } = props;
   if (node.status === "ready") {
     return (
       <ReadyCardBody
         node={node}
+        impact={props.impact}
         isSelected={isSelected}
         onSelectNode={onSelectNode}
         onAskAbout={onAskAbout}
@@ -380,15 +442,21 @@ export function NodeCard(props: NodeCardProps): ReactNode {
   const { node, parent, root, impactUnits, suppressHover, surface, width, height } = props;
   const { isSelected, isExpanded, sparkline, onToggleExpand, onRequestSparkline, splitControl } =
     props;
+  const impact = impactOf(props);
+  const stepsBack = impact?.negligible === true && !isSelected;
   const cardSurface = (
     <div
       data-slot="driver-node-card"
+      data-negligible={stepsBack ? "true" : undefined}
       className={cn(
-        "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-card px-3.5 py-2.5 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none",
+        "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-card px-3.5 py-2.5 transition-[box-shadow,border-color,opacity] duration-150 motion-reduce:transition-none",
         surfaceClass(surface, isSelected),
+        stepsBack
+          ? "opacity-60 group-hover/node:opacity-100 group-focus-within/node:opacity-100"
+          : "",
       )}
     >
-      <CardContent {...props} />
+      <CardContent {...props} impact={impact} />
     </div>
   );
 

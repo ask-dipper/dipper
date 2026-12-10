@@ -138,6 +138,13 @@ function treeApp(): App {
   };
 }
 
+/** The elements showing this text on node cards, leaving out the waterfall's copy of a label. */
+function onCards(text: string): HTMLElement[] {
+  return screen
+    .queryAllByText(text)
+    .filter((element) => element.closest('[data-slot="driver-node-card"]') !== null);
+}
+
 describe("DriverTree component", () => {
   it("restarts a lazy read after effect cleanup and ignores the cancelled reply", async () => {
     const cancelled = Promise.withResolvers<DatasetResult>();
@@ -243,7 +250,8 @@ describe("DriverTree component", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Expand Organic/i }));
     expect(await screen.findByText("Organic SEO")).toBeTruthy();
-    expect(await screen.findByText("Other (unattributed)")).toBeTruthy();
+    await screen.findAllByText("Other (unattributed)");
+    expect(onCards("Other (unattributed)")).toHaveLength(1);
     expect(screen.getByTitle("Reset to 100%").textContent).toBe(zoomLabelBefore);
     expect(runDataset.mock.calls.some(([, dataset]) => dataset === "sub_seo")).toBe(true);
   });
@@ -586,9 +594,21 @@ describe("DriverTree component", () => {
     expect(screen.getByText(/was \$11M · \+\$55\.3M vs prior period/)).toBeTruthy();
     expect(screen.getByText("281.2K")).toBeTruthy();
     expect(screen.getByText("was 42.3K")).toBeTruthy();
-    expect(screen.getByText("-$131.2K")).toBeTruthy();
+    expect(onCards("-$131.2K")).toHaveLength(1);
     // Price per unit and its parent both moved net revenue by about -$4M.
-    expect(screen.getAllByText("-$4M")).toHaveLength(2);
+    expect(onCards("-$4M")).toHaveLength(2);
+
+    // The waterfall runs the leaf drivers from the largest increase to the largest decrease.
+    const waterfall = screen.getByRole("group", { name: "What changed Net revenue" });
+    expect(
+      [...waterfall.querySelectorAll("[title]")].map((element) => element.getAttribute("title")),
+    ).toEqual([
+      "Orders",
+      "Not attributed",
+      "Net units per order",
+      "Net product sales per unit",
+      "Net change",
+    ]);
     expect(screen.queryByText(/pp\b/)).toBeNull();
 
     // Hovering anywhere on the card (e.g., the headline value) opens the hover card

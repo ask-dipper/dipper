@@ -1,6 +1,7 @@
 import type { Column, NumberFormat, ResolvedDriverNode } from "@dipper/core/browser";
 import { describe, expect, it } from "vitest";
 import {
+  cardImpact,
   edgePillContent,
   formatCardPriorValue,
   formatNodeExactValue,
@@ -250,5 +251,63 @@ describe("driver-tree formatting", () => {
       "$70.1K",
     );
     expect(formatCardPriorValue(makeNode({ prior: null, formatKind: "currency" }))).toBeUndefined();
+  });
+
+  it("gives a card its contribution, a bar share comparable across the tree, and steps back tiny ones", () => {
+    const root = makeNode({
+      formatKind: "currency",
+      current: 88_900,
+      prior: 70_100,
+      delta: 18_800,
+    });
+    const parent = makeNode({ depth: 1, formatKind: "number", current: 1.96, prior: 2.0 });
+    const attribution = {
+      delta: -0.02,
+      rootDelta: -1_700,
+      rootImpactShare: 0.09,
+      rootSentiment: "bad",
+      shareOfParent: null,
+      impactShare: 0.9,
+      pp: -0.01,
+      childPctChange: -0.01,
+      sentiment: "bad",
+      operator: "+",
+      mode: "variance",
+    } as const;
+    const child = makeNode({ depth: 2, formatKind: "number", attribution });
+    // In the root's units the bar is the share of the root's change; in the parent's, of its siblings'.
+    expect(cardImpact(parent, child, { root })).toMatchObject({
+      label: "-$1.7K",
+      share: 0.09,
+      negligible: false,
+    });
+    expect(cardImpact(parent, child, { root, impactUnits: "parent" })).toMatchObject({
+      label: "-0.02",
+      share: 0.9,
+    });
+    const tiny = makeNode({
+      depth: 2,
+      attribution: { ...attribution, rootDelta: -90, rootImpactShare: 0.005 },
+    });
+    expect(cardImpact(parent, tiny, { root })).toMatchObject({
+      label: "-$90.00",
+      negligible: true,
+    });
+
+    const related = makeNode({
+      depth: 2,
+      attribution: { ...attribution, delta: null, rootDelta: null, mode: "directional" },
+    });
+    expect(cardImpact(parent, related, { root })).toBeUndefined();
+
+    const share = makeNode({
+      depth: 1,
+      attribution: { ...attribution, delta: null, shareOfParent: 0.7, mode: "share" },
+    });
+    expect(cardImpact(parent, share)).toMatchObject({
+      label: "70%",
+      share: 0.7,
+      negligible: false,
+    });
   });
 });

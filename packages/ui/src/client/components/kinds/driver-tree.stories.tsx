@@ -1,5 +1,5 @@
 import type { DriverNodeSelection } from "@dipper/agent/browser";
-import type { App, DatasetResult } from "@dipper/core/browser";
+import type { App, DatasetResult, DriverTreeComponent } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { CALENDAR, THEME } from "../../../../test/client/fake-api.ts";
@@ -26,7 +26,7 @@ interface SampleMetric {
   readonly title: string;
   readonly cur: number;
   readonly prev?: number | undefined;
-  readonly format?: "currency" | "number" | undefined;
+  readonly format?: "currency" | "number" | "percent" | undefined;
 }
 
 const SAMPLE_VALUES: Readonly<Record<string, SampleMetric>> = {
@@ -611,9 +611,16 @@ const LARGE_DIRECTIONAL_ROOT = {
   ],
 };
 
-function largeDirectionalApp(): App {
+interface ScalarTreeStory {
+  readonly id: string;
+  readonly title: string;
+  readonly values: Readonly<Record<string, SampleMetric>>;
+  readonly root: DriverTreeComponent["root"];
+}
+
+function scalarTreeApp(story: ScalarTreeStory): App {
   const datasets: Record<string, AppDatasets[string]> = {};
-  for (const [name, spec] of Object.entries(LARGE_DIRECTIONAL_VALUES)) {
+  for (const [name, spec] of Object.entries(story.values)) {
     datasets[name] = {
       measures: [spec.field],
       timeDimension: { dimension: "orders.ordered_at", dateRange: "$range" },
@@ -621,8 +628,8 @@ function largeDirectionalApp(): App {
     };
   }
   return {
-    id: "large-directional-drivers",
-    title: "Large-scale & directional drivers",
+    id: story.id,
+    title: story.title,
     inputs: {
       range: {
         type: "date_range",
@@ -634,23 +641,23 @@ function largeDirectionalApp(): App {
       fill: {
         id: "rev_tree",
         type: "driver_tree",
-        root: LARGE_DIRECTIONAL_ROOT,
+        root: story.root,
       },
     },
   };
 }
 
-export const LargeScaleAndDirectional: Story = {
-  render: () => (
+function ScalarTreeDemo({ story }: { readonly story: ScalarTreeStory }): ReactNode {
+  return (
     <div className="flex h-screen flex-col">
       <AppView
-        app={largeDirectionalApp()}
+        app={scalarTreeApp(story)}
         theme={THEME}
         weekStart={CALENDAR.weekStart}
         timezone={CALENDAR.timezone}
         api={sampleApi({
           runDataset: async (_app, dataset) => {
-            const spec = LARGE_DIRECTIONAL_VALUES[dataset];
+            const spec = story.values[dataset];
             if (spec === undefined) {
               return Promise.reject(new Error(`Unknown story dataset: ${dataset}`));
             }
@@ -659,5 +666,115 @@ export const LargeScaleAndDirectional: Story = {
         })}
       />
     </div>
-  ),
+  );
+}
+
+const LARGE_DIRECTIONAL: ScalarTreeStory = {
+  id: "large-directional-drivers",
+  title: "Large-scale & directional drivers",
+  values: LARGE_DIRECTIONAL_VALUES,
+  root: LARGE_DIRECTIONAL_ROOT,
+};
+
+const GROSS_PER_UNIT = "orders.gross_per_unit";
+const DISCOUNT_RATE = "orders.discount_rate";
+const REFUND_RATE = "orders.refund_rate";
+
+/** Average order value down to price and rates, where every level adds up to the one above. */
+const FORMULA: ScalarTreeStory = {
+  id: "order-value-drivers",
+  title: "Order value drivers",
+  values: {
+    aov: { field: AOV, title: "Average order value", cur: 262.87, prev: 259.22 },
+    rev_ex: {
+      field: REV_EX,
+      title: "Revenue excluding shipping, per order",
+      cur: 256.9,
+      prev: 253.2,
+    },
+    shipping: { field: SHIPPING_PER_ORDER, title: "Net shipping per order", cur: 5.97, prev: 6.02 },
+    units: {
+      field: UNITS_PER_ORDER,
+      title: "Units per order",
+      cur: 1.38,
+      prev: 1.42,
+      format: "number",
+    },
+    price: {
+      field: PRICE_PER_UNIT,
+      title: "Net product sales per unit",
+      cur: 185.942205,
+      prev: 178.481164,
+    },
+    gross: {
+      field: GROSS_PER_UNIT,
+      title: "Gross product sales per unit",
+      cur: 277.65,
+      prev: 270.59,
+    },
+    discount: {
+      field: DISCOUNT_RATE,
+      title: "Product discount rate",
+      cur: 0.33,
+      prev: 0.34,
+      format: "percent",
+    },
+    refund: {
+      field: REFUND_RATE,
+      title: "Product refund rate",
+      cur: 0.0003,
+      prev: 0.0004,
+      format: "percent",
+    },
+  },
+  root: {
+    id: "aov",
+    dataset: "aov",
+    field: AOV,
+    relation: "sum",
+    children: [
+      {
+        id: "rev_ex",
+        dataset: "rev_ex",
+        field: REV_EX,
+        relation: "product",
+        children: [
+          { id: "units", dataset: "units", field: UNITS_PER_ORDER },
+          {
+            id: "price",
+            dataset: "price",
+            field: PRICE_PER_UNIT,
+            relation: "formula",
+            formula: "gross * (1 - discount - refund)",
+            children: [
+              { id: "gross", dataset: "gross", field: GROSS_PER_UNIT },
+              {
+                id: "discount",
+                dataset: "discount",
+                field: DISCOUNT_RATE,
+                direction: "down_is_good",
+                subtitle: "Product discounts ÷ gross product sales",
+              },
+              {
+                id: "refund",
+                dataset: "refund",
+                field: REFUND_RATE,
+                direction: "down_is_good",
+                format: { decimals: 2 },
+              },
+            ],
+          },
+        ],
+      },
+      { id: "shipping", dataset: "shipping", field: SHIPPING_PER_ORDER },
+    ],
+  },
+};
+
+export const LargeScaleAndDirectional: Story = {
+  render: () => <ScalarTreeDemo story={LARGE_DIRECTIONAL} />,
+};
+
+export const FormulaAndWaterfall: Story = {
+  render: () => <ScalarTreeDemo story={FORMULA} />,
 };

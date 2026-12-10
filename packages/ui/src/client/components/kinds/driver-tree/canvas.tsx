@@ -1,5 +1,5 @@
-// Interactive pan/zoom canvas rendering SVG connectors, centered operator glyphs, Variant B
-// edge attribution pills, node cards, and export-hidden viewport controls.
+// Interactive pan/zoom canvas rendering SVG connectors, centered operator glyphs, node cards, the
+// waterfall across the top of a full-page tree, and export-hidden viewport controls.
 import type {
   App,
   DriverDatasetState,
@@ -18,7 +18,7 @@ import {
   MinusIcon,
   PlusIcon,
 } from "lucide-react";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { edgePillContent } from "./format.ts";
 import {
@@ -30,7 +30,9 @@ import {
 import { NodeCard, type TreeSurface } from "./node-card.tsx";
 import type { SplitControl } from "./split-menu.tsx";
 import type { DimensionsLoadState } from "./use-tree-splits.ts";
-import { useTreeViewport } from "./use-viewport.ts";
+import { useTreeViewport, type ViewportState } from "./use-viewport.ts";
+import { waterfallSteps } from "./waterfall.ts";
+import { Waterfall, WATERFALL_RESERVE } from "./waterfall.tsx";
 
 export interface SplitCallbacks {
   readonly app: App;
@@ -118,16 +120,6 @@ function edgeStroke(
     return { className: "stroke-line-strong", width: 2 };
   }
   return { className: "stroke-line-strong/80", width: 1.5 };
-}
-
-function pillClass(sentiment: "good" | "bad" | "neutral", emphasized: boolean): string {
-  if (emphasized && sentiment === "bad") {
-    return "border-bad/30 bg-bad-bg text-bad font-semibold";
-  }
-  if (emphasized && sentiment === "good") {
-    return "border-good/30 bg-good-bg text-good font-semibold";
-  }
-  return "border-border bg-card text-fg-2 font-medium";
 }
 
 function TreeEdgesLayer({
@@ -327,15 +319,7 @@ function ViewportControls({
   );
 }
 
-function TreeOverlayBadges({
-  layout,
-  root,
-  impactUnits,
-}: {
-  readonly layout: TreeLayout;
-  readonly root: ResolvedDriverNode;
-  readonly impactUnits?: DriverImpactUnits | undefined;
-}): ReactNode {
+function TreeOverlayBadges({ layout }: { readonly layout: TreeLayout }): ReactNode {
   return (
     <>
       {layout.junctions.map((junction) => (
@@ -349,25 +333,6 @@ function TreeOverlayBadges({
           <OperatorGlyph operator={junction.operator} />
         </div>
       ))}
-
-      {layout.edges.map((edge) => {
-        const pill = edgePillContent(edge.parent, edge.child, { root, impactUnits });
-        if (pill === undefined) {
-          return null;
-        }
-        return (
-          <div
-            key={`pill__${edge.id}`}
-            className={cn(
-              "pointer-events-none absolute z-10 inline-flex h-5 -translate-x-1/2 -translate-y-1/2 items-center rounded-full border px-2 text-xs tabular-nums shadow-card",
-              pillClass(pill.sentiment, pill.emphasized),
-            )}
-            style={{ left: edge.labelX, top: edge.labelY }}
-          >
-            {pill.label}
-          </div>
-        );
-      })}
     </>
   );
 }
@@ -500,7 +465,7 @@ function TreeWorld(world: TreeWorldProps): ReactNode {
   return (
     <>
       <TreeEdgesLayer layout={world.layout} root={world.root} impactUnits={world.impactUnits} />
-      <TreeOverlayBadges layout={world.layout} root={world.root} impactUnits={world.impactUnits} />
+      <TreeOverlayBadges layout={world.layout} />
       {world.layout.nodes.map((item) => (
         <NodeTile key={item.node.id} item={item} world={world} />
       ))}
@@ -541,15 +506,81 @@ function anchoredSplits(
   };
 }
 
-function UnreconciledBadge({ message }: { readonly message: string | undefined }): ReactNode {
+function UnreconciledBadge({
+  message,
+  top,
+}: {
+  readonly message: string | undefined;
+  readonly top: number;
+}): ReactNode {
   if (message === undefined) {
     return null;
   }
   return (
-    <div className="pointer-events-none absolute top-3 left-3 z-20 rounded-control border border-border bg-card/95 px-2.5 py-1 text-xs text-fg-2 shadow-card">
+    <div
+      className="pointer-events-none absolute left-3 z-20 rounded-control border border-border bg-card/95 px-2.5 py-1 text-xs text-fg-2 shadow-card"
+      style={{ top: top + 12 }}
+    >
       {message}
     </div>
   );
+}
+
+/** Holds the tree where the viewport has panned and zoomed it. */
+function PannedWorld({
+  viewport,
+  bounds,
+  children,
+}: {
+  readonly viewport: ViewportState;
+  readonly bounds: TreeLayout["bounds"];
+  readonly children: ReactNode;
+}): ReactNode {
+  const { x, y, zoom } = viewport.transform;
+  return (
+    <div
+      className={cn(
+        "absolute top-0 left-0 origin-top-left will-change-transform",
+        viewport.animateTransform
+          ? "transition-transform duration-200 ease-out motion-reduce:transition-none"
+          : "",
+      )}
+      style={{
+        width: bounds.width,
+        height: bounds.height,
+        transform: `translate(${String(x)}px, ${String(y)}px) scale(${String(zoom)})`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The waterfall needs the page's width, so a tree in a dashboard well shows it in full view only. */
+function useWaterfallSteps(
+  root: ResolvedDriverNode,
+  surface: TreeSurface,
+): ReturnType<typeof waterfallSteps> {
+  return useMemo(() => (surface === "page" ? waterfallSteps(root) : undefined), [root, surface]);
+}
+
+/** Expand all and Overview change the whole tree's size, so the next layout shows all of it again. */
+function useRefitAfter(
+  action: () => void,
+  fitToView: (animate: boolean) => boolean,
+  layout: TreeLayout,
+): () => void {
+  const refitRef = useRef(false);
+  useLayoutEffect(() => {
+    if (refitRef.current) {
+      refitRef.current = false;
+      fitToView(true);
+    }
+  }, [fitToView, layout]);
+  return () => {
+    refitRef.current = true;
+    action();
+  };
 }
 
 export function DriverTreeCanvas(props: DriverTreeCanvasProps): ReactNode {
@@ -557,8 +588,11 @@ export function DriverTreeCanvas(props: DriverTreeCanvasProps): ReactNode {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const layout = useMemo(() => layoutDriverTree(root), [root]);
-  const viewport = useTreeViewport(containerRef, layout, surface);
+  const steps = useWaterfallSteps(root, surface);
+  const topReserve = steps === undefined ? 0 : WATERFALL_RESERVE;
+  const viewport = useTreeViewport(containerRef, layout, surface, topReserve);
   const unreconciled = useMemo(() => findUnreconciled(root), [root]);
+  const toggleExpandAll = useRefitAfter(onToggleExpandAll, viewport.fitToView, layout);
 
   const handleToggleExpand = (nodeId: string): void => {
     viewport.captureAnchor(nodeId);
@@ -577,21 +611,17 @@ export function DriverTreeCanvas(props: DriverTreeCanvasProps): ReactNode {
         props.className,
       )}
     >
-      <UnreconciledBadge message={unreconciled?.reconciliation?.message} />
+      {steps === undefined ? null : (
+        <Waterfall
+          root={root}
+          steps={steps}
+          selectedNodeId={props.selectedNodeId}
+          onSelectNode={props.onSelectNode}
+        />
+      )}
+      <UnreconciledBadge message={unreconciled?.reconciliation?.message} top={topReserve} />
 
-      <div
-        className={cn(
-          "absolute top-0 left-0 origin-top-left will-change-transform",
-          viewport.animateTransform
-            ? "transition-transform duration-200 ease-out motion-reduce:transition-none"
-            : "",
-        )}
-        style={{
-          width: layout.bounds.width,
-          height: layout.bounds.height,
-          transform: `translate(${String(viewport.transform.x)}px, ${String(viewport.transform.y)}px) scale(${String(viewport.transform.zoom)})`,
-        }}
-      >
+      <PannedWorld viewport={viewport} bounds={layout.bounds}>
         <TreeWorld
           {...props}
           layout={layout}
@@ -599,13 +629,13 @@ export function DriverTreeCanvas(props: DriverTreeCanvasProps): ReactNode {
           onToggleExpand={handleToggleExpand}
           splitCallbacks={splitCallbacks}
         />
-      </div>
+      </PannedWorld>
 
       <ViewportControls
         zoom={viewport.transform.zoom}
         allExpanded={allExpanded}
         isFullscreen={isFullscreen}
-        onToggleExpandAll={onToggleExpandAll}
+        onToggleExpandAll={toggleExpandAll}
         onZoomBy={viewport.zoomBy}
         onResetZoom={viewport.resetZoomToOne}
         onFit={() => {
