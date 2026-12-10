@@ -32,7 +32,7 @@ type DriverSign = Static<typeof Sign>;
 
 const ImpactUnits = Type.Enum(["root", "parent"], {
   description:
-    "Unit for edge impact pills: root (estimated impact in root units, default when the root is currency) or parent (impact in each parent's own units).",
+    "Unit for the contribution amount on each card: root (impact in root units, default when the root is currency) or parent (impact in each parent's own units).",
 });
 export type DriverImpactUnits = Static<typeof ImpactUnits>;
 
