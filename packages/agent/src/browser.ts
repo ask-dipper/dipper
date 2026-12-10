@@ -247,11 +247,20 @@ export const ThinkingOptions = Type.Object({
 });
 export type ThinkingOptions = Static<typeof ThinkingOptions>;
 
+/** How quickly the AI model's provider serves a conversation's requests. */
+export const Speed = Type.Union([
+  Type.Literal("standard"),
+  Type.Literal("fast"),
+  Type.Literal("ultrafast"),
+]);
+export type Speed = Static<typeof Speed>;
+
 /** Whether the chat is set up, and whether its AI model reads images. */
 export const ChatStatus = Type.Object({
   available: Type.Boolean(),
   images: Type.Boolean(),
-  fast: Type.Optional(Type.Literal(true)),
+  /** The speeds the person can choose for a new conversation, slowest first. Omitted for no choice. */
+  speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
   thinking: Type.Optional(ThinkingOptions),
 });
 export type ChatStatus = Static<typeof ChatStatus>;
@@ -307,8 +316,10 @@ export type HistoryItem = Static<typeof HistoryItem>;
 /** A conversation with its history and the sets of questions waiting for an answer. */
 export const ConversationDetail = Type.Object({
   ...ConversationSummary.properties,
-  /** Omitted when the person or model cannot use Fast mode. */
-  fast: Type.Optional(Type.Boolean()),
+  /** Omitted when the person or the conversation's model has no speed choice. */
+  speed: Type.Optional(Speed),
+  /** The speeds the conversation's model offers, slowest first. Omitted when there is no choice. */
+  speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
   /** Omitted when the conversation's model has no thinking level choice. */
   thinking: Type.Optional(ThinkingLevel),
   /** The thinking levels the conversation's model supports. Omitted when there is no choice. */

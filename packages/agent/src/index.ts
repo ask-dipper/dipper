@@ -20,7 +20,7 @@ import { openModels, openStorage } from "./setup.ts";
 export type { Agent } from "./agent.ts";
 export { jevJudge } from "./hooks/judge.ts";
 export { ConversationNotFound } from "./conversations/conversations.ts";
-export { FastModeRefused } from "./conversations/fast-mode.ts";
+export { SpeedRefused } from "./conversations/speed.ts";
 export { ThinkingLevelRefused } from "./conversations/thinking.ts";
 export { FileRefused } from "./attachments/csv-files.ts";
 export { ImageRefused, ImagesNotSupported } from "./attachments/images.ts";

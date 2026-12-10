@@ -76,9 +76,9 @@ export async function unrecordedConversations(store: Store): Promise<Kept[]> {
 }
 
 /**
- * Gives a Fast conversation its provider session ID now. Fast mode matches each request to the
- * conversation by that ID from a hook that can only read, and Pi Durable would otherwise make it
- * only once the first request is under way, too late for that request to go at priority tier.
+ * Gives a conversation faster than Standard its provider session ID now. Each request is matched
+ * to the conversation by that ID from a hook that can only read, and Pi Durable would otherwise
+ * make it only once the first request is under way, too late for that request to go faster.
  */
 export async function openProviderSession(
   tx: Parameters<Parameters<Conversation["commit"]>[0]>[0],
@@ -94,7 +94,7 @@ export async function createConversation(
   options: CreateConversationOptions = {},
 ): Promise<ConversationSummary> {
   const title = options.title ?? "";
-  const fast = options.fast === true;
+  const speed = options.speed ?? "standard";
   const thinkingLevel = options.thinking ?? store.thinking;
   const owner = personKey(email);
   const at = store.now().toISOString();
@@ -105,8 +105,8 @@ export async function createConversation(
       init: async (tx, id) => {
         const info = await tx.doc(InfoDoc, id);
         Object.assign(info, { owner, title, createdAt: at, updatedAt: at });
-        if (fast) {
-          info.fast = true;
+        if (speed !== "standard") {
+          info.speed = speed;
           await openProviderSession(tx, id);
         }
         const index = await tx.doc(OwnerIndexDoc, owner, null);

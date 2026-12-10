@@ -24,6 +24,7 @@ import {
   type StreamEvent,
   type Answer,
   type PageContext,
+  type Speed,
   type ThinkingLevel,
   type ThinkingOptions,
 } from "@dipper/agent/browser";
@@ -73,14 +74,15 @@ export interface ChatApi extends Pick<
   readonly available: () => Promise<boolean>;
   /** Whether the AI model reads images. */
   readonly images: () => Promise<boolean>;
-  readonly canUseFast: () => Promise<boolean>;
+  /** The speeds a new conversation can have, slowest first. Empty when there is no choice. */
+  readonly speeds: () => Promise<readonly Speed[]>;
   readonly thinking: () => Promise<ThinkingOptions | undefined>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
-    readonly fast?: boolean;
+    readonly speed?: Speed;
     readonly thinking?: ThinkingLevel;
   }) => Promise<ConversationSummary>;
-  readonly setFast: (id: string, fast: boolean) => Promise<void>;
+  readonly setSpeed: (id: string, speed: Speed) => Promise<void>;
   readonly setThinking: (id: string, thinking: ThinkingLevel) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
   /** One shown answer from a conversation, for its standalone PNG page. */
@@ -124,7 +126,7 @@ const readStatus = async (): Promise<ChatStatus> =>
 let reading: Promise<ChatStatus> | undefined;
 
 /**
- * Whether chat is set up, reads images, and offers Fast, read once for the page and shared by
+ * Whether chat is set up, reads images, and offers faster speeds, read once for the page and shared by
  * everything that asks: it changes only with a new page, as switching people loads one. A read
  * that failed is asked again.
  */
@@ -173,19 +175,19 @@ export const chatApi: ChatApi = {
   revokeRoutineGrant: api.revokeRoutineGrant,
   available: async () => (await status()).available,
   images: async () => (await status()).images,
-  canUseFast: async () => (await status()).fast === true,
+  speeds: async () => (await status()).speeds ?? [],
   thinking: async () => (await status()).thinking,
   list: async () =>
     parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
   create: async (options = {}) => {
     const body = {
-      ...(options.fast === true ? { fast: true } : {}),
+      ...(options.speed === undefined ? {} : { speed: options.speed }),
       ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
     };
     return parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", body));
   },
-  setFast: async (id, fast) => {
-    await callRoute(path(id), "PATCH", { fast });
+  setSpeed: async (id, speed) => {
+    await callRoute(path(id), "PATCH", { speed });
   },
   setThinking: async (id, thinking) => {
     await callRoute(path(id), "PATCH", { thinking });

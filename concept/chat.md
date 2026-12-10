@@ -18,7 +18,7 @@ There is no separate Analyze view. A chat button sits on every page, including t
 
 Anyone using chat can choose how much thinking the AI model uses for their conversation, from faster to deeper. The picker offers only levels the model supports; it is hidden when there is no choice. A new conversation starts at the client’s default (normally High), adjusted to a supported level. Reopening a conversation keeps its choice; changing it does not change anyone’s default. Unsupported choices are refused. The picker uses the conversation’s current model; it does not switch to a fallback model to honor a level.
 
-**Fast** is separate: on a supported local Codex model a Developer can request priority service. It starts off for every new conversation and persists when that conversation reopens. Neither setting overrides [usage limits](models-and-usage.md#caps).
+**Speed** is separate: on a supported local Codex model a Developer can ask the provider to answer sooner. Every such model offers Fast, the provider’s priority service, and the models the provider serves at Ultrafast offer that as well; a bolt in the chat steps through the speeds the model offers. A new conversation starts at Standard, and its speed persists when that conversation reopens. Neither setting overrides [usage limits](models-and-usage.md#caps).
 
 ## Ask about a bar
 

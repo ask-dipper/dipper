@@ -1,10 +1,16 @@
 // Plain-TypeScript chat session: owns the open conversation's view state, stream watching,
-// first-send handshake, failed-send idempotency, Fast/Thinking settings, and the chat's Routine controls.
+// first-send handshake, failed-send idempotency, Speed/Thinking settings, and the chat's Routine controls.
 // React and browser side effects sit behind thin adapters (`use-chat.ts` and `ChatHost`).
-import type { Answer, PageContext, ThinkingLevel, ThinkingOptions } from "@dipper/agent/browser";
+import type {
+  Answer,
+  PageContext,
+  Speed,
+  ThinkingLevel,
+  ThinkingOptions,
+} from "@dipper/agent/browser";
 import { errorMessage, hasCode, settle } from "../data/load.ts";
 import type { ChatApi, Message } from "./chat-api.ts";
-import type { FastControl, RoutineController, ThinkingControl } from "./chat-controller.ts";
+import type { RoutineController, SpeedControl, ThinkingControl } from "./chat-controller.ts";
 import {
   chatReducer,
   EMPTY_VIEW,
@@ -43,7 +49,7 @@ export interface ChatSessionOptions {
 interface ChatSessionSnapshot {
   readonly current: string | undefined;
   readonly view: ChatView;
-  readonly fast: FastControl | undefined;
+  readonly speed: SpeedControl | undefined;
   readonly thinking: ThinkingControl | undefined;
   readonly routines: RoutineController;
   readonly retry: (() => void) | undefined;
@@ -99,15 +105,15 @@ async function whenOpen(opened: Promise<undefined>): Promise<void> {
 }
 
 function createOptionsOf(
-  fast: boolean,
+  speed: Speed,
   thinking: ThinkingLevel | undefined,
   fresh: boolean,
-): { readonly fast?: boolean; readonly thinking?: ThinkingLevel } | undefined {
-  if (fresh || (!fast && thinking === undefined)) {
+): { readonly speed?: Speed; readonly thinking?: ThinkingLevel } | undefined {
+  if (fresh || (speed === "standard" && thinking === undefined)) {
     return undefined;
   }
   return {
-    ...(fast ? { fast: true } : {}),
+    ...(speed === "standard" ? {} : { speed }),
     ...(thinking === undefined ? {} : { thinking }),
   };
 }
@@ -190,8 +196,8 @@ class SessionState {
   pendingFirst: FirstSend | undefined = undefined;
   watched: ConversationWatch | undefined = undefined;
 
-  canUseFast = false;
-  fastSaving = false;
+  newSpeeds: readonly Speed[] = [];
+  speedSaving = false;
   thinkingDefaults: ThinkingOptions | undefined = undefined;
   thinkingSaving = false;
 
@@ -208,7 +214,7 @@ class SessionState {
   readonly remove: ChatSession["remove"];
   readonly readAgain: ChatSession["readAgain"];
   readonly retryAction: () => void;
-  readonly toggleFast: () => void;
+  readonly cycleSpeed: () => void;
   readonly selectThinking: (next: ThinkingLevel) => void;
   constructor({ api, refreshConversations = () => undefined, host = {} }: ChatSessionOptions) {
     this.api = api;
@@ -242,8 +248,12 @@ class SessionState {
         this.deliverMessage(last, false);
       }
     };
-    this.toggleFast = () => {
-      this.applyFast(this.view.fast !== true);
+    this.cycleSpeed = () => {
+      const speeds = this.offeredSpeeds();
+      const next = speeds[(speeds.indexOf(this.view.speed ?? "standard") + 1) % speeds.length];
+      if (next !== undefined) {
+        this.applySpeed(next);
+      }
     };
     this.selectThinking = (next) => {
       const active = activeThinking(this.view, this.thinkingDefaults);
@@ -320,14 +330,16 @@ class SessionState {
 
   private buildSnapshot(): ChatSessionSnapshot {
     const current = this.view.conversation;
-    const fastVisible = current === undefined ? this.canUseFast : this.view.fast !== undefined;
-    const fast: FastControl | undefined = fastVisible
-      ? {
-          on: this.view.fast === true,
-          disabled: this.fastSaving || this.view.starting === true,
-          toggle: this.toggleFast,
-        }
-      : undefined;
+    const speeds = this.offeredSpeeds();
+    const speed: SpeedControl | undefined =
+      speeds.length > 1
+        ? {
+            speed: this.view.speed ?? "standard",
+            speeds,
+            disabled: this.speedSaving || this.view.starting === true,
+            cycle: this.cycleSpeed,
+          }
+        : undefined;
     const active = activeThinking(this.view, this.thinkingDefaults);
     const thinking: ThinkingControl | undefined =
       active === undefined
@@ -343,13 +355,18 @@ class SessionState {
       this.view.canResend === true && lastMessage(this.view) !== undefined
         ? this.retryAction
         : undefined;
-    return { current, view: this.view, fast, thinking, routines, retry };
+    return { current, view: this.view, speed, thinking, routines, retry };
+  }
+
+  /** The speeds to offer: the shown conversation's, or a new conversation's before it exists. */
+  private offeredSpeeds(): readonly Speed[] {
+    return this.view.conversation === undefined ? this.newSpeeds : (this.view.speeds ?? []);
   }
 
   private loadCapabilities(): void {
-    void settle(this.api.canUseFast()).then((read) => {
-      if (!this.disposed && read.state === "loaded" && read.value !== this.canUseFast) {
-        this.canUseFast = read.value;
+    void settle(this.api.speeds()).then((read) => {
+      if (!this.disposed && read.state === "loaded") {
+        this.newSpeeds = read.value;
         this.emit();
       }
     });
@@ -460,7 +477,7 @@ class SessionState {
     }
     const attempt: FirstSend = {};
     this.pendingFirst = attempt;
-    const createOptions = createOptionsOf(this.view.fast === true, this.view.thinking, fresh);
+    const createOptions = createOptionsOf(this.view.speed ?? "standard", this.view.thinking, fresh);
     this.dispatch({ type: "sent", submission, starting: true });
     let id: string;
     try {
@@ -626,15 +643,15 @@ class SessionState {
       });
   }
 
-  private applyFast(next: boolean): void {
+  private applySpeed(next: Speed): void {
     this.applySetting(
       {
-        label: "Fast mode",
-        save: this.api.setFast,
-        actionOf: (conversation, fast) => ({ type: "fast", conversation, fast }),
-        isSaving: () => this.fastSaving,
+        label: "the speed",
+        save: this.api.setSpeed,
+        actionOf: (conversation, speed) => ({ type: "speed", conversation, speed }),
+        isSaving: () => this.speedSaving,
         setSaving: (saving) => {
-          this.fastSaving = saving;
+          this.speedSaving = saving;
         },
       },
       next,

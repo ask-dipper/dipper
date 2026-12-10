@@ -1,9 +1,13 @@
+import type { Speed } from "@dipper/agent/browser";
 import type { RoutineGrant, RoutineView } from "@dipper/core/browser";
+
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { DETAIL, fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { ApiError } from "../api.ts";
 import type { ChatApi, Watcher } from "./chat-api.ts";
 import { createChatSession } from "./chat-session.ts";
+
+const SPEEDS: Speed[] = ["standard", "fast", "ultrafast"];
 
 const OTHER = { ...DETAIL, id: "c2" };
 const LEVELS = ["off", "low", "medium", "high"] as const;
@@ -190,18 +194,18 @@ describe("ChatSession (plain Node)", () => {
     expect(abort).toHaveBeenCalledExactlyOnceWith(OTHER.id);
   });
 
-  it("saves a Fast toggle once and retries after a failed save", async () => {
+  it("saves a speed change once and retries after a failed save", async () => {
     const pending = Promise.withResolvers<undefined>();
-    const setFast = vi
-      .fn<ChatApi["setFast"]>()
+    const setSpeed = vi
+      .fn<ChatApi["setSpeed"]>()
       .mockReturnValueOnce(pending.promise)
-      .mockResolvedValueOnce(undefined);
+      .mockResolvedValue(undefined);
     const get = vi
       .fn<ChatApi["get"]>()
-      .mockResolvedValueOnce({ ...DETAIL, fast: false })
-      .mockResolvedValue({ ...DETAIL, fast: true });
+      .mockResolvedValueOnce({ ...DETAIL, speed: "standard", speeds: SPEEDS })
+      .mockResolvedValue({ ...DETAIL, speed: "fast", speeds: SPEEDS });
     const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
-    const session = createChatSession({ api: fakeChatApi({ get, setFast, watch }) });
+    const session = createChatSession({ api: fakeChatApi({ get, setSpeed, watch }) });
     onTestFinished(() => {
       session.dispose();
     });
@@ -210,20 +214,40 @@ describe("ChatSession (plain Node)", () => {
     watch.mock.lastCall?.[1].onOpen();
     await flush();
 
-    session.getSnapshot().fast?.toggle();
-    session.getSnapshot().fast?.toggle();
-    expect(setFast).toHaveBeenCalledExactlyOnceWith(DETAIL.id, true);
-    expect(session.getSnapshot().fast?.disabled).toBe(true);
+    session.getSnapshot().speed?.cycle();
+    session.getSnapshot().speed?.cycle();
+    expect(setSpeed).toHaveBeenCalledExactlyOnceWith(DETAIL.id, "fast");
+    expect(session.getSnapshot().speed?.disabled).toBe(true);
 
     pending.reject(new ApiError("Offline"));
     await flush();
-    expect(session.getSnapshot().fast?.disabled).toBe(false);
-    expect(session.getSnapshot().view.problem).toBe("Couldn't change Fast mode. Offline");
+    expect(session.getSnapshot().speed?.disabled).toBe(false);
+    expect(session.getSnapshot().view.problem).toBe("Couldn't change the speed. Offline");
 
-    session.getSnapshot().fast?.toggle();
+    session.getSnapshot().speed?.cycle();
     await flush();
-    expect(setFast).toHaveBeenCalledTimes(2);
-    expect(session.getSnapshot().fast?.on).toBe(true);
+    expect(setSpeed).toHaveBeenCalledTimes(2);
+    expect(session.getSnapshot().speed?.speed).toBe("fast");
+
+    session.getSnapshot().speed?.cycle();
+    await flush();
+    expect(setSpeed).toHaveBeenLastCalledWith(DETAIL.id, "ultrafast");
+  });
+
+  it("offers no speed for a conversation whose model has no choice", async () => {
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const speeds = async () => Promise.resolve(SPEEDS);
+    const session = createChatSession({ api: fakeChatApi({ speeds, watch }) });
+    onTestFinished(() => {
+      session.dispose();
+    });
+    await flush();
+    expect(session.getSnapshot().speed?.speeds).toEqual(SPEEDS);
+
+    session.select(DETAIL.id);
+    watch.mock.lastCall?.[1].onOpen();
+    await flush();
+    expect(session.getSnapshot().speed).toBeUndefined();
   });
 
   it("loads Thinking defaults, saves changes, drops stale reads, and surfaces failures", async () => {

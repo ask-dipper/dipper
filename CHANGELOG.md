@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- On a local Codex chat, a Developer can now choose Ultrafast on the AI models OpenAI serves at that speed (GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Sol, and GPT-6 Astra). The bolt at the top of the chat now steps through the speeds the model offers: Standard, Fast (orange), and Ultrafast (orange, filled in). A conversation that had Fast on keeps it. Upgrade step: none.
+
 ## 0.1.13
 
 - On the Data health page and in chat, a cadence Pipelines adds, such as every 30 minutes, now reads in words ("Every 30 minutes") in place of its name in `client.yaml` (`every_30_minutes`). Giving a source its first schedule at such a cadence now also sees the new schedule arrive, where it used to take the schedule back out. Upgrade step: none.

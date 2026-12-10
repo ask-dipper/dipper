@@ -1,13 +1,13 @@
 // The package's public types. None of them names a Pi type, so the web server and the CLI can use
 // them without importing Pi (concept/agent-runtime.md#constraints).
 import type { CapAlert, Envelope } from "@dipper/core";
-import type { ThinkingLevel } from "./browser.ts";
+import type { Speed, ThinkingLevel } from "./browser.ts";
 export type { AgentEvent } from "./browser.ts";
 
 /** Options when starting a new conversation. */
 export interface CreateConversationOptions {
   readonly title?: string | undefined;
-  readonly fast?: boolean | undefined;
+  readonly speed?: Speed | undefined;
   readonly thinking?: ThinkingLevel | undefined;
 }
 
