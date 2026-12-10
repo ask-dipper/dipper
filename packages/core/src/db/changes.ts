@@ -159,4 +159,14 @@ export const CHANGES: readonly (readonly string[])[] = [
     )`,
     `CREATE INDEX IF NOT EXISTS routine_run_routine ON routine_run (routine, at)`,
   ],
+  // What each person did with Home's things to do (concept/interface.md#things-to-do).
+  [
+    `CREATE TABLE IF NOT EXISTS home_offer (
+      person text NOT NULL,
+      thing text NOT NULL,
+      state text NOT NULL,
+      marked_at timestamptz NOT NULL,
+      PRIMARY KEY (person, thing)
+    )`,
+  ],
 ];

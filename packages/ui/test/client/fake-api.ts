@@ -95,6 +95,8 @@ export function fakeApi(commands: Partial<Api>): Api {
     // A workspace has no hubs, cleanup items, or app draft, and no Dagster by default.
     listHubs: async () => Promise.resolve([]),
     listModelCleanup: async () => Promise.resolve([]),
+    // Home offers nothing to do unless a test or a story names some.
+    listHomeOffers: async () => Promise.resolve({ things: [], startHidden: false, canMark: false }),
     getDraft: failing("The app has no draft.", "not_found"),
     runHistory: failing("Loads aren't set up here. Set DIPPER_DAGSTER_URL.", "not_set_up"),
     ...commands,

@@ -42,6 +42,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "pin.remove": JUDGE,
   "home.set": JUDGE,
   "home.mirror.refresh": JUDGE,
+  "home.offer.mark": NEVER,
   // Loads and sources, where nothing in the warehouse is deleted.
   "load.start": JUDGE,
   "load.schedule": JUDGE,

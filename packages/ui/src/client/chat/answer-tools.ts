@@ -33,6 +33,8 @@ export interface AnswerTools {
   readonly png?: ((callId: string) => Promise<void>) | undefined;
   /** Left out for a viewer, and where there is no app to go to, as on an answer's own page. */
   readonly addToApp?: AddToApp | undefined;
+  /** Whether the person may write skills, and so save an answer's steps as one. */
+  readonly writesSkills?: boolean | undefined;
 }
 
 export const PLAIN_LOOK: Look = {

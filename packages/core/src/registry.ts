@@ -85,6 +85,7 @@ import { segmentDraft } from "./commands/segment-commands.ts";
 import { metricSetWording } from "./commands/metric-wording.ts";
 import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
 import { homeMirrorRefresh } from "./commands/home-mirror.ts";
+import { homeOfferList, homeOfferMark } from "./commands/home-offers.ts";
 import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
 import { statisticsCommands } from "./commands/stats.ts";
 import { queryRun } from "./commands/query.ts";
@@ -258,6 +259,8 @@ export const commands: readonly Command[] = [
   homeMetricRun,
   homeSet,
   homeMirrorRefresh,
+  homeOfferList,
+  homeOfferMark,
   tokenCreate,
   tokenList,
   tokenRevoke,

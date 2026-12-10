@@ -204,6 +204,14 @@ export { ThemeResult } from "./theme/result.ts";
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
 export { PinnedApp } from "./home/pins.ts";
 export {
+  HomeOffers,
+  homeOffersShown,
+  isNewThing,
+  type HomeThing,
+  type HomeThingId,
+  type HomeOffersShown,
+} from "./home/offers.ts";
+export {
   AlertQuery,
   AlertRun,
   AlertStart,

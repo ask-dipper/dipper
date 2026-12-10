@@ -1,0 +1,102 @@
+// Home's things to do (concept/interface.md#things-to-do): which of Dipper's catalog are for this
+// person, which they have done, and which they hid. Done comes from what Dipper already keeps,
+// such as a pin, an alert, or a routine, or from the person's own mark where it keeps nothing.
+import Type from "typebox";
+import { defineCommand, mayRun, type Context } from "../command.ts";
+import { START_LIST, type HomeMark } from "../home/offer-store.ts";
+import { HOME_THINGS, HomeThingId, HomeOffers } from "../home/offers.ts";
+import { kept } from "../kept.ts";
+import { NOTHING } from "../strict.ts";
+import { personOf } from "./person.ts";
+import { SKILL_WRITERS } from "./skills.ts";
+
+type Gate = Parameters<typeof mayRun>[1];
+
+const EVERYONE: Gate = { role: "viewer" };
+
+/** Who each thing is for: the people who may run the commands it needs. */
+const FOR: Readonly<Record<HomeThingId, Gate>> = {
+  ask: EVERYONE,
+  pin: EVERYONE,
+  skill: EVERYONE,
+  alert: EVERYONE,
+  build: { role: "editor" },
+  "write-skill": SKILL_WRITERS,
+  repeat: EVERYONE,
+};
+
+/** The things Dipper itself can tell are done, from what it keeps for the person. */
+async function keptDone(context: Context): Promise<ReadonlySet<HomeThingId>> {
+  const person = personOf(context);
+  const [pins, alerts, routines] = await Promise.all([
+    context.pins?.list(person) ?? [],
+    context.alerts?.list(person) ?? [],
+    context.routines?.list({ owner: person }) ?? [],
+  ]);
+  const done = new Set<HomeThingId>();
+  if (pins.length > 0) {
+    done.add("pin");
+  }
+  if (alerts.length > 0) {
+    done.add("alert");
+  }
+  if (routines.length > 0) {
+    done.add("repeat");
+  }
+  return done;
+}
+
+async function offersOf(context: Context): Promise<HomeOffers> {
+  const [done, marks] = await Promise.all([
+    keptDone(context),
+    context.homeOffers?.list(personOf(context)) ?? [],
+  ]);
+  const marked = new Map(marks.map(({ thing, state }) => [thing, state]));
+  return {
+    things: HOME_THINGS.filter(({ id }) => mayRun(context.person, FOR[id])).map((thing) => ({
+      ...thing,
+      done: done.has(thing.id) || marked.get(thing.id) === "done",
+      hidden: marked.get(thing.id) === "hidden",
+    })),
+    startHidden: marked.has(START_LIST),
+    canMark: context.homeOffers !== undefined,
+  };
+}
+
+export const homeOfferList = defineCommand({
+  name: "home.offer.list",
+  description:
+    "Lists the things to do in Dipper that the person's home page can offer them: each thing for their role, whether they have done it, and whether they hid it. A pin, an alert, or a routine of theirs counts as done, and so does a thing they marked with home.offer.mark. It runs no query.",
+  input: NOTHING,
+  output: HomeOffers,
+  effects: "read",
+  role: "viewer",
+  // The list belongs to the home page, as pins do.
+  mcp: false,
+  run: async (_input, context) => ({ result: await offersOf(context) }),
+});
+
+export const homeOfferMark = defineCommand({
+  name: "home.offer.mark",
+  description: `Marks one of the things to do on the person's own home page as done or hidden, so the page stops offering it. The thing "${START_LIST}" with hidden hides the whole list of first things. A thing marked done stays done. It changes nobody else's home page, and returns the list as home.offer.list does.`,
+  input: Type.Object(
+    {
+      thing: Type.Union([HomeThingId, Type.Literal(START_LIST)]),
+      state: Type.Union([Type.Literal("done"), Type.Literal("hidden")]),
+    },
+    { additionalProperties: false },
+  ),
+  output: HomeOffers,
+  effects: "write",
+  role: "viewer",
+  // The list's own buttons mark it, so neither Dipper's agent nor Claude and ChatGPT do.
+  agent: false,
+  mcp: false,
+  example: { thing: "skill", state: "done" },
+  run: async (input, context) => {
+    const store = kept(context.homeOffers, "What each person did with Home's things to do is");
+    const mark: HomeMark = input;
+    await store.mark(personOf(context), mark, context.now().toISOString());
+    return { result: await offersOf(context) };
+  },
+});
