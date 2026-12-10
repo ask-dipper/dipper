@@ -68,7 +68,10 @@ export function packageRuleTests(
   );
 }
 
-const PROJECTS = ["unit", "unit-dom", "unit-own-worker"].flatMap((name) => ["--project", name]);
+const PROJECTS = ["unit", "unit-chat", "unit-dom", "unit-own-worker"].flatMap((name) => [
+  "--project",
+  name,
+]);
 
 /**
  * CI runs a worker for each core of GitHub's runner. Four workers on two cores left tests waiting
