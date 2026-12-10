@@ -179,7 +179,7 @@ jobs:
           CI: "1"
           SHARD: ${{ matrix.shard }}
         run: |
-          pnpm exec vitest run --project unit --project unit-dom --project unit-own-worker \
+          pnpm exec vitest run --project unit --project unit-chat --project unit-dom --project unit-own-worker \
             --mode shard --shard="$SHARD/3" --maxWorkers=100% --coverage \
             --reporter=default --reporter=blob --outputFile.blob="reports/blob-$SHARD.json"
       - uses: actions/upload-artifact@v7

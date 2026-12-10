@@ -23,11 +23,22 @@ const UNIT_FILES = globSync(UNIT, { exclude: [...IGNORED, "**/*.stack.test.ts"] 
   file,
   text: readFileSync(file, "utf8"),
 }));
+/**
+ * Unit tests that hold a chat with the agent (packages/agent/src/test). Each opens a chat on a
+ * client repo of its own, and many draft and publish, which commits to it. On CI's runners such a
+ * test takes 2 to 5 seconds, so they run in a project of their own with a wider limit, and every
+ * other unit test keeps the 5 seconds.
+ */
+const HOLDS_CHAT = /\b(openChat|watchedChat|testAgent)\(/;
+const CHAT_TIMEOUT_MS = 15_000;
 const OWN_WORKER = UNIT_FILES.filter(({ text }) => REPLACES_MODULE.test(text)).map(
   ({ file }) => file,
 );
 const UNIT_DOM = UNIT_FILES.filter(
   ({ text }) => !REPLACES_MODULE.test(text) && USES_HAPPY_DOM.test(text),
+).map(({ file }) => file);
+const UNIT_CHAT = UNIT_FILES.filter(
+  ({ text }) => !REPLACES_MODULE.test(text) && !USES_HAPPY_DOM.test(text) && HOLDS_CHAT.test(text),
 ).map(({ file }) => file);
 
 /** Stack tests that change Acme's own repo, which Cube reads its model from. */
@@ -55,9 +66,19 @@ const PROJECTS = [
     test: {
       name: "unit",
       include: UNIT,
-      exclude: [...IGNORED, "**/*.stack.test.ts", ...OWN_WORKER, ...UNIT_DOM],
+      exclude: [...IGNORED, "**/*.stack.test.ts", ...OWN_WORKER, ...UNIT_DOM, ...UNIT_CHAT],
       // Files share workers. vitest.setup.ts puts back what a file may leave behind.
       isolate: false,
+    },
+  },
+  {
+    extends: true as const,
+    test: {
+      name: "unit-chat",
+      include: UNIT_CHAT,
+      // These share workers among themselves, as the unit project's files do.
+      isolate: false,
+      testTimeout: CHAT_TIMEOUT_MS,
     },
   },
   {
