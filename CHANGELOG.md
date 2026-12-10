@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.11
+
 - A full-page driver tree now draws a waterfall across its top: one bar for each driver showing, from the largest increase to the largest decrease, ending on the net change. Each card shows what it contributed as an amount and a bar, in place of the pills on the connecting lines, so contributions can be compared across the tree. Titles wrap to two lines, cards that barely moved the result step back, and the tree stays fitted to the screen as branches load and after Expand all. Upgrade step: none.
 
 ## 0.1.10
