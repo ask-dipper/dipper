@@ -149,4 +149,8 @@ describe("Dipper's changes", () => {
     );
     expect(tables).toEqual(["routine", "routine_run"]);
   });
+
+  it("adds home_offer in change 4", () => {
+    expect(CHANGES[3]?.join("\n")).toMatch(/^CREATE TABLE IF NOT EXISTS home_offer \(/);
+  });
 });

@@ -5,6 +5,7 @@ import { memoryAlerts } from "./alerts/store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeMetrics, sqlHomeMetrics } from "./home/metrics.ts";
 import { memoryPins, sqlPins } from "./home/pins.ts";
+import { memoryHomeOffers, sqlHomeOffers } from "./home/offer-store.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { memoryRoutines } from "./routines/store.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
@@ -45,6 +46,7 @@ export function memoryStores(report: Report): OpenStores {
       usage: memoryUsage(),
       pins: memoryPins(),
       homeChoices: memoryHomeMetrics(),
+      homeOffers: memoryHomeOffers(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
@@ -84,6 +86,7 @@ export async function sqlStores(
       usage: sqlUsage(sql),
       pins: sqlPins(sql),
       homeChoices: sqlHomeMetrics(sql),
+      homeOffers: sqlHomeOffers(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
       alerts: sqlAlerts(sql),

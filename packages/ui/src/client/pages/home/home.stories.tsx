@@ -127,6 +127,43 @@ const withChat =
     </PageChatProvider>
   );
 
+const START_THINGS = [
+  { id: "ask", tier: "start", done: true, hidden: false },
+  { id: "pin", tier: "start", done: true, hidden: false },
+  { id: "skill", tier: "start", done: false, hidden: false },
+  { id: "alert", tier: "start", done: false, hidden: false },
+  { id: "build", tier: "start", done: false, hidden: false },
+] as const;
+
+/** A person's first weeks: the things to start with, and what they have done checked off. */
+export const GetToKnowDipper: Story = {
+  args: {
+    api: homeApi({
+      listHomeOffers: async () =>
+        Promise.resolve({ things: [...START_THINGS], startHidden: false, canMark: true }),
+    }),
+  },
+  decorators: [withChat(CHAT)],
+};
+
+/** Later: a few things the person hasn't done, each of which they can hide. */
+export const NewThingsToDo: Story = {
+  args: {
+    api: homeApi({
+      listHomeOffers: async () =>
+        Promise.resolve({
+          things: [
+            ...START_THINGS.map((thing) => ({ ...thing, done: true })),
+            { id: "repeat", tier: "more", done: false, hidden: false, added: "2026-11-01" },
+          ],
+          startHidden: false,
+          canMark: true,
+        }),
+    }),
+  },
+  decorators: [withChat(CHAT)],
+};
+
 /** With the chat set up: a box to ask a question, and the conversations to pick back up. */
 export const WithChat: Story = { decorators: [withChat(CHAT)] };
 

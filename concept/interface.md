@@ -46,11 +46,25 @@ The daily view for each person.
   - A chosen metric the person can no longer query is left off Home, and drops out of the choice the next time they save one.
   - Only a metric whose cube names its date can be a Home metric ([metrics](metrics.md#metrics)), and a target can't.
   - Under the number, a small line shows the metric on each day the tile covers, over a dashed line of the days before. It has no axes, labels, or tooltip, and its scale fits the values instead of starting at zero, so a change of a few percent shows. A day with no value breaks the line.
+  - With the chat, a tile offers "Why did this change?" while the pointer or the keyboard is on it, and at no other time, so eight tiles don't repeat it. It sends "Why did Net revenue change?", naming the tile's metric.
   - A metric the person's groups can't query is left out. Each tile loads on its own, like a tile on an app ([shared states](#shared-states)). An amount of $100 or more is written without cents.
   - With none the person can see, a box says so, with a link to the Metrics page, and the button still chooses some.
 - Pinned apps and hubs, then recently opened apps, each with its [icon and color](apps.md#icon-and-color). Pins are per person.
-- With the chat: an ask box and recent conversations ([chat](chat.md#home-page)).
+- With the chat: an ask box, the [things to do](#things-to-do) while any are left, and recent conversations ([chat](chat.md#home-page)).
 - With no pins, the Pinned apps section is a box saying how to pin, with a link to the Apps page.
+
+### Things to do
+
+A list under Home's ask box that shows a person what Dipper can do, one thing they can try at a time. It needs the chat, since most things are done there.
+
+- **A fixed catalog.** The things ship with Dipper: ask a question, pin an app, run a skill, set an alert, build an app (editors), write a skill (admins and developers), and have Dipper repeat a question. Each says who it is for, as the commands it needs do, so a person is only offered what their role allows. No AI model writes or picks any of it.
+- **"Get to know Dipper."** A new person sees the things to start with, in order, with "2 of 5 done". A done thing is checked off and keeps its place. Hide puts the list away.
+- **"New things to do in Dipper."** Once the first things are done or hidden, the list shows up to three things the person hasn't done: what a release added first, newest first, then the rest in order. A thing a release added is marked New for 30 days from the day it shipped. Each can be hidden, and a hidden thing never comes back.
+- **With none left, Home has no such section,** and none while it loads or where it can't be read.
+- **Done comes from what Dipper keeps:** a pin, an alert, or a routine of the person's, and a conversation for asking a question. Where it keeps nothing, as for running a skill, the thing is done once the person presses its button.
+- **Each button does one thing.** It sends fixed words to the chat, as a [starter](chat.md#starters) does, or opens a page. Where it can, it names one of the person's own skills, such as "Run Weekly review": one the client wrote, if any, that asks nothing first. Build an app opens the chat as a full page, as New app does.
+- **A release adds to the catalog by hand:** the thing, the day it shipped, and its words, beside the release's changelog entry.
+- `home.offer.list` reads the list and `home.offer.mark` marks a thing done or hidden, or hides the first things, from the list's own buttons only: the agent reads the list and doesn't mark it. The marks are the person's own, kept with their pins in the stack's Postgres. Without a database nothing can be hidden.
 
 ### Home mirror
 

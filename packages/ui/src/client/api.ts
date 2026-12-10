@@ -21,6 +21,7 @@ import {
   ExportedFile,
   HomeMetricResult,
   HomeMetrics,
+  HomeOffers,
   type HomeRange,
   HubSummary,
   LiveHub,
@@ -465,6 +466,11 @@ export const api = {
   refreshHome: async (): Promise<unknown> => run("home.mirror.refresh", {}, Type.Unknown()),
   /** Changes the metrics or the days on the person's own Home, or puts them back to the default. */
   setHome: async (change: HomeChange): Promise<HomeMetrics> => run("home.set", change, HomeMetrics),
+  /** The things to do in Dipper that the person's Home can offer them. */
+  listHomeOffers: async (): Promise<HomeOffers> => run("home.offer.list", {}, HomeOffers),
+  /** Marks one of those things done or hidden, or hides the list of first things. */
+  markHomeThing: async (thing: string, state: "done" | "hidden"): Promise<HomeOffers> =>
+    run("home.offer.mark", { thing, state }, HomeOffers),
   listTerms: async (): Promise<Term[]> => run("term.list", {}, Type.Array(Term)),
   /** The skills the person can run, by name, for the chat's / menu and search. */
   listSkills: async (): Promise<SkillSummary[]> => run("skill.list", {}, Type.Array(SkillSummary)),
