@@ -64,7 +64,7 @@ A load, a dbt build, each run of a [history load](#history), and a check of a dr
 
 ### Changing how often a load runs
 
-How often a scheduled load runs is its **cadence**: every 5 minutes, every 15 minutes, hourly, daily, or weekly. The client names it in `client.yaml` in the client repo, as `schedule.refresh` under the source, and Pipelines turns it into the schedule's times. Each source has a **lane**, the fastest cadence its load can run at, and a client may name that cadence or any slower one. Pipelines owns the lanes, and the times of day the client doesn't name ([below](#changing-when-a-load-runs)); Dipper never writes a cron line for a load.
+How often a scheduled load runs is its **cadence**: every 5 minutes, every 15 minutes, every 30 minutes, hourly, daily, or weekly. The client names it in `client.yaml` in the client repo, as `schedule.refresh` under the source, and Pipelines turns it into the schedule's times. Each source has a **lane**, the fastest cadence its load can run at, and a client may name that cadence or any slower one. Pipelines owns the lanes, and the times of day the client doesn't name ([below](#changing-when-a-load-runs)); Dipper never writes a cron line for a load.
 
 - **Who.** Developers, from the Data health page, the chat, and the CLI, as for switching a schedule. Not from external MCP.
 - **What.** Only the `refresh` of a schedule Dagster marks as set by the client ([Dagster conventions](../docs/dagster-conventions.md#schedules)): the tags on it name its line in `client.yaml` and the cadences the lane allows. Dipper changes that one value and leaves the rest of the file, comments included, as it was. A source with no `schedule` block gets its first one another way ([below](#a-loads-first-schedule)).
