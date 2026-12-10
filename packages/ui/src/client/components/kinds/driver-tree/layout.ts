@@ -11,11 +11,11 @@ export interface LayoutMetrics {
 }
 
 const LAYOUT_METRICS: LayoutMetrics = {
-  cardWidth: 224,
-  cardHeight: 94,
-  columnGap: 176,
-  siblingGap: 20,
-  branchGap: 32,
+  cardWidth: 256,
+  cardHeight: 128,
+  columnGap: 104,
+  siblingGap: 14,
+  branchGap: 24,
   padding: 40,
 };
 
@@ -235,7 +235,7 @@ export function layoutDriverTree(
   const cursor: LayoutCursor = {
     metrics,
     spans,
-    trunkOffset: Math.min(28, Math.round(metrics.columnGap * 0.16)),
+    trunkOffset: Math.min(28, Math.round(metrics.columnGap * 0.27)),
     nodes: [],
     edges: [],
     junctions: [],

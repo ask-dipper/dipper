@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -23,20 +24,27 @@ function clampZoom(value: number): number {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
 }
 
+/** The room kept clear of the tree: for the controls at the bottom, and what is drawn at the top. */
+interface Reserve {
+  readonly surface: "page" | "well";
+  readonly top: number;
+}
+
 function fitTransform(
   rect: DOMRect,
   bounds: TreeLayout["bounds"],
-  surface: "page" | "well",
+  reserve: Reserve,
 ): ViewportTransform | undefined {
   if (rect.width <= 0 || rect.height <= 0) {
     return undefined;
   }
-  const bottomReserve = surface === "page" ? 68 : 48;
+  const bottomReserve = reserve.surface === "page" ? 68 : 48;
+  const free = rect.height - bottomReserve - reserve.top;
   const scaleX = (rect.width - 36) / bounds.width;
-  const scaleY = (rect.height - 24 - bottomReserve) / bounds.height;
+  const scaleY = (free - 24) / bounds.height;
   const zoom = clampZoom(Math.min(scaleX, scaleY, 1));
   const x = Math.max(12, Math.round((rect.width - bounds.width * zoom) / 2));
-  const y = Math.max(12, Math.round((rect.height - bottomReserve - bounds.height * zoom) / 2));
+  const y = reserve.top + Math.max(12, Math.round((free - bounds.height * zoom) / 2));
   return { x, y, zoom };
 }
 
@@ -143,18 +151,25 @@ function usePointerDrag(
   }, [dragRef, setDragging, setTransform]);
 }
 
-function useInitialFit(
+/**
+ * Fits the tree when it first has a size, and again whenever its size or the room at the top
+ * changes, such as when a late branch or the waterfall arrives, until the person moves it.
+ */
+function useAutoFit(
   containerRef: RefObject<HTMLDivElement | null>,
-  surface: "page" | "well",
+  reserve: Reserve,
   fitToView: (animate: boolean) => boolean,
+  movedRef: RefObject<boolean>,
 ): void {
   const hasFittedRef = useRef("");
+  const fitKey = `${reserve.surface}:${String(reserve.top)}`;
 
   useLayoutEffect(() => {
-    if (hasFittedRef.current !== surface && fitToView(false)) {
-      hasFittedRef.current = surface;
+    const due = !movedRef.current || hasFittedRef.current !== fitKey;
+    if (due && fitToView(false)) {
+      hasFittedRef.current = fitKey;
     }
-  }, [fitToView, surface]);
+  }, [fitToView, fitKey, movedRef]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -164,8 +179,8 @@ function useInitialFit(
     let lastWidth = 0;
     const observer = new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect.width ?? 0;
-      if (lastWidth === 0 && width > 0 && hasFittedRef.current !== surface && fitToView(false)) {
-        hasFittedRef.current = surface;
+      if (lastWidth === 0 && width > 0 && hasFittedRef.current !== fitKey && fitToView(false)) {
+        hasFittedRef.current = fitKey;
       }
       lastWidth = width;
     });
@@ -173,11 +188,12 @@ function useInitialFit(
     return () => {
       observer.disconnect();
     };
-  }, [containerRef, fitToView, surface]);
+  }, [containerRef, fitToView, fitKey]);
 }
 
 function useBranchAnchor(
   layout: TreeLayout,
+  movedRef: RefObject<boolean>,
   setTransform: React.Dispatch<React.SetStateAction<ViewportTransform>>,
   setAnimateTransform: React.Dispatch<React.SetStateAction<boolean>>,
 ): (nodeId: string) => void {
@@ -207,12 +223,13 @@ function useBranchAnchor(
 
   return useCallback(
     (nodeId: string) => {
+      movedRef.current = true;
       const placed = layout.nodes.find((item) => item.node.id === nodeId);
       if (placed !== undefined) {
         anchorRef.current = { nodeId, x: placed.x, y: placed.y };
       }
     },
-    [layout.nodes],
+    [layout.nodes, movedRef],
   );
 }
 
@@ -231,20 +248,22 @@ export interface ViewportState {
 function useZoomActions({
   containerRef,
   bounds,
-  surface,
+  reserve,
+  movedRef,
   setTransform,
   setAnimateTransform,
 }: {
   readonly containerRef: RefObject<HTMLDivElement | null>;
   readonly bounds: TreeLayout["bounds"];
-  readonly surface: "page" | "well";
+  readonly reserve: Reserve;
+  readonly movedRef: RefObject<boolean>;
   readonly setTransform: React.Dispatch<React.SetStateAction<ViewportTransform>>;
   readonly setAnimateTransform: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const fitToView = useCallback(
     (animate: boolean): boolean => {
       const rect = containerRef.current?.getBoundingClientRect();
-      const next = rect === undefined ? undefined : fitTransform(rect, bounds, surface);
+      const next = rect === undefined ? undefined : fitTransform(rect, bounds, reserve);
       if (next === undefined) {
         return false;
       }
@@ -252,12 +271,13 @@ function useZoomActions({
       setTransform(next);
       return true;
     },
-    [bounds, containerRef, setAnimateTransform, setTransform, surface],
+    [bounds, containerRef, reserve, setAnimateTransform, setTransform],
   );
 
   const zoomBy = useCallback(
     (factor: number) => {
       const rect = containerRef.current?.getBoundingClientRect();
+      movedRef.current = true;
       setAnimateTransform(true);
       setTransform((prev) =>
         rect === undefined || rect.width <= 0 || rect.height <= 0
@@ -265,25 +285,32 @@ function useZoomActions({
           : zoomedAtPoint(prev, { x: rect.width / 2, y: rect.height / 2 }, factor),
       );
     },
-    [containerRef, setAnimateTransform, setTransform],
+    [containerRef, movedRef, setAnimateTransform, setTransform],
   );
 
   const resetZoomToOne = useCallback(() => {
     const rect = containerRef.current?.getBoundingClientRect();
+    movedRef.current = true;
     setAnimateTransform(true);
     setTransform((prev) =>
       rect === undefined || rect.width <= 0 || rect.height <= 0
         ? { ...prev, zoom: 1 }
-        : { x: 24, y: Math.max(16, Math.round((rect.height - bounds.height) / 2)), zoom: 1 },
+        : {
+            x: 24,
+            y:
+              reserve.top +
+              Math.max(16, Math.round((rect.height - reserve.top - bounds.height) / 2)),
+            zoom: 1,
+          },
     );
-  }, [bounds.height, containerRef, setAnimateTransform, setTransform]);
+  }, [bounds.height, containerRef, movedRef, reserve.top, setAnimateTransform, setTransform]);
 
   return { fitToView, zoomBy, resetZoomToOne };
 }
 
 const WHEEL_PAN_SETTLE_MS = 200;
 
-function useWheelActivity(): {
+function useWheelActivity(movedRef: RefObject<boolean>): {
   readonly wheelPanning: boolean;
   readonly onWheelActivity: () => void;
 } {
@@ -291,6 +318,7 @@ function useWheelActivity(): {
   const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const onWheelActivity = useCallback(() => {
+    movedRef.current = true;
     setWheelPanning(true);
     if (wheelTimerRef.current !== undefined) {
       clearTimeout(wheelTimerRef.current);
@@ -299,7 +327,7 @@ function useWheelActivity(): {
       setWheelPanning(false);
       wheelTimerRef.current = undefined;
     }, WHEEL_PAN_SETTLE_MS);
-  }, []);
+  }, [movedRef]);
 
   useEffect(() => {
     return () => {
@@ -318,23 +346,28 @@ export function useTreeViewport(
   containerRef: RefObject<HTMLDivElement | null>,
   layout: TreeLayout,
   surface: "page" | "well",
+  topReserve = 0,
 ): ViewportState {
   const [transform, setTransform] = useState<ViewportTransform>({ x: 24, y: 24, zoom: 1 });
   const [dragging, setDragging] = useState(false);
   const [animateTransform, setAnimateTransform] = useState(false);
-  const { wheelPanning, onWheelActivity } = useWheelActivity();
+  // Once the person pans, zooms, or opens a branch, the view is theirs and stays where they put it.
+  const movedRef = useRef(false);
+  const { wheelPanning, onWheelActivity } = useWheelActivity(movedRef);
   const dragRef = useRef<DragState>({ ...IDLE_DRAG });
+  const reserve = useMemo((): Reserve => ({ surface, top: topReserve }), [surface, topReserve]);
 
   const { fitToView, zoomBy, resetZoomToOne } = useZoomActions({
     containerRef,
     bounds: layout.bounds,
-    surface,
+    reserve,
+    movedRef,
     setTransform,
     setAnimateTransform,
   });
 
-  useInitialFit(containerRef, surface, fitToView);
-  const captureAnchor = useBranchAnchor(layout, setTransform, setAnimateTransform);
+  useAutoFit(containerRef, reserve, fitToView, movedRef);
+  const captureAnchor = useBranchAnchor(layout, movedRef, setTransform, setAnimateTransform);
   useWheelPanZoom(containerRef, surface, setTransform, setAnimateTransform, onWheelActivity);
   usePointerDrag(dragRef, setTransform, setDragging);
 
@@ -348,6 +381,7 @@ export function useTreeViewport(
       if (event.button !== 0 || interactive) {
         return;
       }
+      movedRef.current = true;
       setAnimateTransform(false);
       setDragging(true);
       dragRef.current = {

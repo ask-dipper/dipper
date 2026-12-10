@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A full-page driver tree now draws a waterfall across its top: one bar for each driver showing, from the largest increase to the largest decrease, ending on the net change. Each card shows what it contributed as an amount and a bar, in place of the pills on the connecting lines, so contributions can be compared across the tree. Titles wrap to two lines, cards that barely moved the result step back, and the tree stays fitted to the screen as branches load and after Expand all. Upgrade step: none.
+
 ## 0.1.10
 
 - A driver tree's contribution amounts now add up at every level. A node can set `relation: formula` with the arithmetic that makes it from its children, such as `gross_per_unit * (1 - discount_rate - refund_rate)`, and each child's share of the change adds up to the parent's exactly. Under a product, quotient, or formula whose children don't quite make the parent, an `Other (unattributed)` branch shows the gap, as it already did under a sum. Breaking: a `directional` branch no longer shows estimated amounts (the ones marked ≈), which didn't add up to the parent and could credit a small rate change with more than the whole move; it shows `~` and each driver's own change. `app.check` now notes a node whose children don't add up, and the relation that fits. Upgrade step: none; to get amounts back on a directional branch, ask Dipper to give it an exact relation.

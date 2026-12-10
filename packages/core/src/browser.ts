@@ -34,6 +34,7 @@ export {
   type DriverTreeComponent,
 } from "@dipper/contracts";
 export {
+  reconcilingLeafImpacts,
   resolveDriverTree,
   type DriverDatasetState,
   type ResolvedDriverNode,

@@ -253,7 +253,7 @@ describe("DriverTree live split by dimension", () => {
     ).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Clear split on Net revenue" }));
-    expect(await screen.findByText("Paid social")).toBeTruthy();
+    expect((await screen.findAllByText("Paid social")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Sales channel = web")).toBeNull();
     expect(screen.queryByText("Product type = Apparel")).toBeNull();
     expect(screen.getByTitle("Reset to 100%").textContent).toBe(zoomBefore);

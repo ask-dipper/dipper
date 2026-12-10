@@ -156,6 +156,11 @@ function formatEdgeDelta(value: number, column?: Column, set?: NumberFormat): st
   return formatSignedDelta(value, column, edgeDeltaFormat(value, column, set));
 }
 
+/** A contribution to the root's change, written as the root's own amounts are. */
+export function formatImpact(value: number, root: ResolvedDriverNode): string {
+  return formatEdgeDelta(value, root.column, root.format);
+}
+
 export function formatPctBadge(pct: number | null): string {
   if (pct === null) {
     return "–";
@@ -247,4 +252,58 @@ export function edgePillContent(
     return rootVarianceEdgePill(options.root, attr) ?? varianceEdgePill(parent, child, attr);
   }
   return varianceEdgePill(parent, child, attr);
+}
+
+export interface CardImpact {
+  readonly label: string;
+  /** How much of the bar to fill, from 0 to 1, or null when there is nothing to compare against. */
+  readonly share: number | null;
+  readonly sentiment: "good" | "bad" | "neutral";
+  readonly emphasized: boolean;
+  /** True when the driver moved the result so little that its card can step back. */
+  readonly negligible: boolean;
+}
+
+const NEGLIGIBLE_SHARE = 0.02;
+
+function impactShare(
+  attr: NonNullable<ResolvedDriverNode["attribution"]>,
+  inRootUnits: boolean,
+): number | null {
+  if (attr.mode === "share") {
+    return attr.shareOfParent === null ? null : Math.abs(attr.shareOfParent);
+  }
+  const rootShare = inRootUnits ? (attr.rootImpactShare ?? null) : null;
+  return rootShare ?? attr.impactShare;
+}
+
+function isRootUnits(options: EdgePillOptions | undefined): boolean {
+  return (
+    options?.root !== undefined && resolvedImpactUnits(options.root, options.impactUnits) === "root"
+  );
+}
+
+/** What a node's card says it contributed: the amount, and how full to draw its bar. */
+export function cardImpact(
+  parent: ResolvedDriverNode,
+  child: ResolvedDriverNode,
+  options?: EdgePillOptions,
+): CardImpact | undefined {
+  const attr = child.attribution;
+  const pill = edgePillContent(parent, child, options);
+  if (attr === undefined || pill === undefined) {
+    return undefined;
+  }
+  if (attr.mode === "share") {
+    return { ...pill, share: impactShare(attr, false), negligible: false };
+  }
+  if (attr.delta === null) {
+    return undefined;
+  }
+  const share = impactShare(attr, isRootUnits(options));
+  return {
+    ...pill,
+    share: share === null ? null : Math.min(1, share),
+    negligible: child.isSynthetic !== true && share !== null && share < NEGLIGIBLE_SHARE,
+  };
 }
