@@ -10,6 +10,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - A sketch's callouts now sit on top of the card they are pinned to and are never cut off. A note too tall for its card, such as a long one on a KPI, starts under the card's title and hangs over its bottom edge, where it used to lose its first lines and cover the title. While editing, + Callout sits above a card's notes. Upgrade step: none.
 
+## 0.1.16
+
+- On the Data health page, "How often" now stars the cadence Dipper recommends for a standard connector: the fastest the source allows, but no faster than hourly. Faster cadences carry an alert, and picking one says "At this speed, runs can overlap". Upgrade step: none.
+
 ## 0.1.15
 
 - On a local Codex chat started with `DIPPER_ULTRAFAST=1`, a Developer can now choose Ultrafast on the AI models OpenAI serves at that speed (GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Sol, and GPT-6 Astra). The bolt at the top of the chat now steps through the speeds the model offers: Standard, Fast (orange), and Ultrafast (orange, filled in). Ultrafast is off unless that setting is on. A conversation that had Fast on keeps it. Upgrade step: none.

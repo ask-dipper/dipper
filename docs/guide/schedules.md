@@ -20,7 +20,9 @@ Developers, from the chat or the Data health page. Everyone can see whether a sc
   itself until someone switches it on. Paired daily or weekly audit schedules switch on and off
   alongside their refresh schedule.
 - **Change how often** with `load.cadence.preview`, then `load.cadence.set`: every 5 or 15
-  minutes, hourly, daily, or weekly. Each tool has a fastest speed it allows. Moving an enabled
+  minutes, hourly, daily, or weekly. Each tool has a fastest speed it allows. On the Data health
+  page a star marks the speed Dipper recommends for a standard connector, and an alert marks
+  faster ones, where a run may still be going when the next is due. Moving an enabled
   source faster than daily also switches on any companion daily or weekly audit schedule once
   loaded.
 - **Change the time of day** a daily or weekly schedule (including daily or weekly audits) runs

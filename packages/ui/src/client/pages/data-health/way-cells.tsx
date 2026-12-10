@@ -278,6 +278,7 @@ function Often({ load, way, edits }: OftenProps): ReactNode {
     <HowOften
       label={`How often ${load.title} ${schedule.title} runs`}
       schedule={schedule}
+      advise={load.origin === "library"}
       change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}
     />
   );
