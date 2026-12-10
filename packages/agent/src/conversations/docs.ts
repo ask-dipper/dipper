@@ -3,7 +3,7 @@
 import { defineDoc, defineDocFamily } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { FollowedRun } from "../browser.ts";
+import { FollowedRun, Speed } from "../browser.ts";
 import { AnswerSchema, AskInput } from "./questions.ts";
 
 const Info = Type.Object({
@@ -13,7 +13,9 @@ const Info = Type.Object({
   updatedAt: Type.String(),
   /** Whether it holds a reply its owner hasn't read. Optional, since older ones lack it. */
   unread: Type.Optional(Type.Boolean()),
-  /** Whether this conversation requests the Codex priority tier. */
+  /** The speed this conversation asks its AI model's provider for. Left out, Standard. */
+  speed: Type.Optional(Speed),
+  /** How a conversation saved before Ultrafast existed says it is Fast. */
   fast: Type.Optional(Type.Boolean()),
 });
 

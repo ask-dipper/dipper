@@ -11,6 +11,7 @@ import {
   type FollowedRun,
   type HistoryItem,
   type OpenQuestions,
+  type Speed,
   type ThinkingLevel,
   type ToolDisplay,
 } from "@dipper/agent/browser";
@@ -42,7 +43,8 @@ export interface Submitted {
 export interface ChatView {
   /** The conversation shown. None for a new chat that has no message yet. */
   readonly conversation?: string | undefined;
-  readonly fast?: boolean | undefined;
+  readonly speed?: Speed | undefined;
+  readonly speeds?: readonly Speed[] | undefined;
   readonly thinking?: ThinkingLevel | undefined;
   readonly thinkingLevels?: readonly ThinkingLevel[] | undefined;
   readonly history: readonly HistoryItem[];
@@ -79,7 +81,7 @@ export interface ChatView {
 /** What the view keeps of a conversation the server sent. */
 type Detail = Pick<
   ConversationDetail,
-  "history" | "questions" | "fast" | "thinking" | "thinkingLevels" | "following"
+  "history" | "questions" | "speed" | "speeds" | "thinking" | "thinkingLevels" | "following"
 >;
 
 export type ChatAction =
@@ -89,7 +91,7 @@ export type ChatAction =
       readonly conversation: string;
       readonly detail: Detail;
     }
-  | { readonly type: "fast"; readonly conversation: string | undefined; readonly fast: boolean }
+  | { readonly type: "speed"; readonly conversation: string | undefined; readonly speed: Speed }
   | {
       readonly type: "thinking";
       readonly conversation: string | undefined;
@@ -271,7 +273,7 @@ function withEvent(view: ChatView, event: StreamEvent): ChatView {
 }
 
 function withDetail(view: ChatView, detail: Detail) {
-  const { history, questions, fast, thinking, thinkingLevels, following } = detail;
+  const { history, questions, speed, speeds, thinking, thinkingLevels, following } = detail;
   const saved = new Set(
     history.flatMap((item) =>
       item.type === "person" && item.requestId !== undefined ? [item.requestId] : [],
@@ -305,7 +307,8 @@ function withDetail(view: ChatView, detail: Detail) {
     ...view,
     history,
     questions,
-    fast,
+    speed,
+    speeds,
     thinking,
     thinkingLevels,
     following,
@@ -332,7 +335,7 @@ function withDetail(view: ChatView, detail: Detail) {
 const isStale = (view: ChatView, action: ChatAction): boolean =>
   (action.type === "loaded" ||
     action.type === "failed" ||
-    action.type === "fast" ||
+    action.type === "speed" ||
     action.type === "thinking" ||
     action.type === "answered") &&
   action.conversation !== view.conversation;
@@ -410,17 +413,17 @@ function isSendChange(action: ChatAction): action is SendChange {
   return SEND_CHANGES.has(action.type);
 }
 
-type SettingChange = Extract<ChatAction, { type: "fast" | "thinking" }>;
+type SettingChange = Extract<ChatAction, { type: "speed" | "thinking" }>;
 
-const SETTING_CHANGES = new Set<ChatAction["type"]>(["fast", "thinking"]);
+const SETTING_CHANGES = new Set<ChatAction["type"]>(["speed", "thinking"]);
 
 function isSettingChange(action: ChatAction): action is SettingChange {
   return SETTING_CHANGES.has(action.type);
 }
 
 function settingState(view: ChatView, action: SettingChange): ChatView {
-  return action.type === "fast"
-    ? { ...view, fast: action.fast }
+  return action.type === "speed"
+    ? { ...view, speed: action.speed }
     : { ...view, thinking: action.thinking };
 }
 

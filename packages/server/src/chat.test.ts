@@ -142,13 +142,14 @@ async function create(as: string): Promise<string> {
 }
 
 describe("the chat routes", () => {
-  it("refuses Fast at creation or afterward when the model is not Codex", async () => {
+  it("refuses a faster speed at creation or afterward when the model is not Codex", async () => {
     await start([]);
     const path = "/api/chat/conversations";
-    expect((await call("POST", path, SAM, { fast: true })).status).toBe(403);
+    expect((await call("POST", path, SAM, { speed: "fast" })).status).toBe(403);
+    expect((await call("POST", path, SAM, { speed: "warp" })).status).toBe(400);
     const id = await create(SAM);
-    expect((await call("PATCH", `${path}/${id}`, SAM, { fast: true })).status).toBe(403);
-    expect((await call("POST", path, SAM, { id, fast: true })).status).toBe(400);
+    expect((await call("PATCH", `${path}/${id}`, SAM, { speed: "ultrafast" })).status).toBe(403);
+    expect((await call("POST", path, SAM, { id, speed: "fast" })).status).toBe(400);
   });
 
   it("refuses unsupported thinking levels and mixed setting patches", async () => {
@@ -158,7 +159,7 @@ describe("the chat routes", () => {
     const id = await create(SAM);
     expect((await call("PATCH", `${path}/${id}`, SAM, { thinking: "high" })).status).toBe(400);
     expect(
-      (await call("PATCH", `${path}/${id}`, SAM, { fast: true, thinking: "off" })).status,
+      (await call("PATCH", `${path}/${id}`, SAM, { speed: "fast", thinking: "off" })).status,
     ).toBe(400);
     expect((await call("PATCH", `${path}/${id}`, SAM, {})).status).toBe(400);
   });
