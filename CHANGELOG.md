@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.13
+
 - On the Data health page and in chat, a cadence Pipelines adds, such as every 30 minutes, now reads in words ("Every 30 minutes") in place of its name in `client.yaml` (`every_30_minutes`). Giving a source its first schedule at such a cadence now also sees the new schedule arrive, where it used to take the schedule back out. Upgrade step: none.
 
 ## 0.1.12
