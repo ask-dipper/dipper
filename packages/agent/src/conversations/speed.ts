@@ -56,13 +56,16 @@ const ULTRAFAST_MODELS: ReadonlySet<string> = new Set([
 
 /**
  * The speeds a model's provider offers, slowest first: empty when there is no choice. Every local
- * Codex model has Fast, OpenAI's priority tier, and the ones OpenAI lists also have Ultrafast.
+ * Codex model has Fast, OpenAI's priority tier, and the ones OpenAI lists also have Ultrafast,
+ * which Dipper offers only where its settings turn it on (DIPPER_ULTRAFAST).
  */
-function speedsOf(model: Model<string> | undefined): readonly Speed[] {
+function speedsOf(model: Model<string> | undefined, ultrafast: boolean): readonly Speed[] {
   if (!isCodex(model)) {
     return [];
   }
-  return ULTRAFAST_MODELS.has(model.id) ? ["standard", "fast", "ultrafast"] : ["standard", "fast"];
+  return ultrafast && ULTRAFAST_MODELS.has(model.id)
+    ? ["standard", "fast", "ultrafast"]
+    : ["standard", "fast"];
 }
 
 /** A conversation's speed. One saved before Ultrafast existed says only whether it is Fast. */
@@ -127,14 +130,16 @@ export function speedConversations(
   store: Store,
   models: Models,
   contextOf: ContextOf,
-  enabled: boolean,
+  { enabled, ultrafast }: { readonly enabled: boolean; readonly ultrafast: boolean },
 ): SpeedConversations {
   const offeredFor = async (
     email: string,
     ref: ModelRef | undefined,
   ): Promise<readonly Speed[]> => {
     const speeds =
-      enabled && ref !== undefined ? speedsOf(models.getModel(ref.provider, ref.modelId)) : [];
+      enabled && ref !== undefined
+        ? speedsOf(models.getModel(ref.provider, ref.modelId), ultrafast)
+        : [];
     return speeds.length > 0 && (await isDeveloper(contextOf, email)) ? speeds : [];
   };
   const offeredIn = async (email: string, conversation: Conversation) =>
@@ -217,6 +222,7 @@ function ultrafastPayload(inner: Payload): NonNullable<Payload> {
 export function speedRequests(
   models: Models,
   contextOf: ContextOf,
+  ultrafast: boolean,
 ): { models: Models; extension: Extension } {
   const speeds = requestSpeeds();
   return {
@@ -224,7 +230,11 @@ export function speedRequests(
       ...withClientIdentity(models, {}),
       streamSimple: (model, transcript, options) => {
         const speed = speeds.take(options?.sessionId);
-        if (speed === "standard" || !isCodex(model) || !speedsOf(model).includes(speed)) {
+        if (
+          speed === "standard" ||
+          !isCodex(model) ||
+          !speedsOf(model, ultrafast).includes(speed)
+        ) {
           return models.streamSimple(model, transcript, options);
         }
         // pi-ai's simple Codex stream drops serviceTier. Use the full stream with the same reasoning.

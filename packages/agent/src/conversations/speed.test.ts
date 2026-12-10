@@ -18,7 +18,10 @@ const VIEWER = "maya@acme.com";
 const FAST_ONLY = "gpt-6-sol";
 const ULTRAFAST = "gpt-6.1-sol";
 
-async function start(storage: Storage = new MemoryStorage(), modelId = FAST_ONLY) {
+async function start(
+  storage: Storage = new MemoryStorage(),
+  { modelId = FAST_ONLY, ultrafast = false } = {},
+) {
   const models = createModels();
   const faux = fauxProvider();
   faux.setResponses(Array.from({ length: 6 }, () => fauxAssistantMessage("Done.")));
@@ -46,6 +49,7 @@ async function start(storage: Storage = new MemoryStorage(), modelId = FAST_ONLY
     models,
     model: `openai-codex/${model.id}`,
     localCodex: true,
+    ultrafast,
     contextOf: async (email) => {
       const context = await contextFor(config, email, { name: "chat" });
       return { ...context, person: { ...context.person, role: email === DEV ? role : "viewer" } };
@@ -93,7 +97,10 @@ it("keeps Fast for one conversation and checks the owner's role on each request"
 });
 
 it("asks for Ultrafast in the request on a model that offers it", async () => {
-  const { agent, ask, faster, standard } = await start(new MemoryStorage(), ULTRAFAST);
+  const { agent, ask, faster, standard } = await start(new MemoryStorage(), {
+    modelId: ULTRAFAST,
+    ultrafast: true,
+  });
   try {
     await expect(agent.speeds(DEV)).resolves.toEqual(["standard", "fast", "ultrafast"]);
     const { id } = await agent.create(DEV, { speed: "ultrafast" });
@@ -119,8 +126,34 @@ it("asks for Ultrafast in the request on a model that offers it", async () => {
   }
 });
 
+it("offers no Ultrafast until the setting turns it on, and sends a saved one at Standard", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "dipper-speed-"));
+  const file = join(folder, "pi.sqlite");
+  try {
+    const on = await start(await openNodeSqliteStorage(file), {
+      modelId: ULTRAFAST,
+      ultrafast: true,
+    });
+    const { id } = await on.agent.create(DEV, { speed: "ultrafast" });
+    await on.agent.close();
+    const off = await start(await openNodeSqliteStorage(file), { modelId: ULTRAFAST });
+    try {
+      await expect(off.agent.speeds(DEV)).resolves.toEqual(["standard", "fast"]);
+      await expect(off.agent.setSpeed(DEV, id, "ultrafast")).rejects.toThrow("doesn't offer");
+      await expect(off.agent.get(DEV, id)).resolves.toMatchObject({ speed: "standard" });
+      await off.ask(id);
+      expect(off.faster).not.toHaveBeenCalled();
+      expect(off.standard).toHaveBeenCalledOnce();
+    } finally {
+      await off.agent.close();
+    }
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
 it("refuses Ultrafast on a model that offers only Fast", async () => {
-  const { agent } = await start();
+  const { agent } = await start(new MemoryStorage(), { ultrafast: true });
   try {
     await expect(agent.speeds(DEV)).resolves.toEqual(["standard", "fast"]);
     await expect(agent.create(DEV, { speed: "ultrafast" })).rejects.toThrow(

@@ -18,7 +18,7 @@ Anyone using chat can choose a thinking level when the AI model offers a choice.
 
 1. Open the thinking level in the ask box. A new conversation normally starts at High.
 2. Pick a level toward Faster or Deeper. Your next message uses that level.
-3. On supported local Codex chats, a Developer can also click the bolt at the top of the chat to step through the speeds the AI model offers: Standard, Fast, and on some models Ultrafast. The bolt turns orange at Fast and fills in at Ultrafast. A new conversation starts at Standard, and the speed does not change the thinking level. Faster speeds can use more of your Codex allowance, and a Codex plan without Ultrafast answers at Standard.
+3. On supported local Codex chats, a Developer can also click the bolt at the top of the chat to step through the speeds the AI model offers: Standard, Fast, and Ultrafast on some models where your workspace has turned it on. The bolt turns orange at Fast and fills in at Ultrafast. A new conversation starts at Standard, and the speed does not change the thinking level. Faster speeds can use more of your Codex allowance, and a Codex plan without Ultrafast answers at Standard.
 
 ## What changes and where
 

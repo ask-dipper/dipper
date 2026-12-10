@@ -135,6 +135,8 @@ export interface AgentSetup {
   readonly thinking?: ThinkingLevel;
   /** The developer's local Pi sign-in is available. */
   readonly localCodex?: boolean;
+  /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
+  readonly ultrafast?: boolean;
   /** The command context of a person in the client repo. The agent sets the surface. */
   readonly contextOf: (email: string) => Promise<Context>;
   /** The client's time zone and caps, which a run is recorded in even once its person is gone. */
@@ -180,7 +182,9 @@ async function openHarness(setup: AgentSetup, runtime: Runtime): Promise<Harness
   const registry = createRegistry();
   registry.install(dipperExtension(runtime));
   const priority =
-    setup.localCodex === true ? speedRequests(setup.models, setup.contextOf) : undefined;
+    setup.localCodex === true
+      ? speedRequests(setup.models, setup.contextOf, setup.ultrafast === true)
+      : undefined;
   if (priority !== undefined) {
     registry.install(priority.extension);
   }
@@ -266,7 +270,10 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
     models: setup.models,
     seesImages,
     thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
-    speed: speedConversations(store, setup.models, setup.contextOf, setup.localCodex === true),
+    speed: speedConversations(store, setup.models, setup.contextOf, {
+      enabled: setup.localCodex === true,
+      ultrafast: setup.ultrafast === true,
+    }),
     beforeRun: before.take,
     follow: setup.follow,
     routines: setup.routines,

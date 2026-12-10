@@ -114,6 +114,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     model,
     ...(thinking === undefined ? {} : { thinking }),
     localCodex: config.piAuthFile !== undefined,
+    ultrafast: config.ultrafast === true,
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     // Read each time, as contextFor reads it, so a raised ceiling counts at once.
     clientOf: async () => readClientConfig(config.repoDir),

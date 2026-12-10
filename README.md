@@ -68,10 +68,12 @@ For a demo, `pnpm demo` starts Acme with sample runs, loads, and load history on
 page. Open the failed Shopify products run and choose **Simulate retry**. The result is local to
 that visit and does not start a real load. A stack connected to Dagster shows its own runs instead.
 
-When local chat uses Codex through `DIPPER_PI_AUTH_FILE`, a Developer can turn on **Fast** in the
-chat header. It requests priority service for that conversation until turned off, including after
-reopening the chat. New conversations start with Fast off. Priority may use more of the Codex
-allowance.
+When local chat uses Codex through `DIPPER_PI_AUTH_FILE`, a Developer can click the bolt in the
+chat header to turn on **Fast**. It requests priority service for that conversation until turned
+off, including after reopening the chat. New conversations start at Standard. Priority may use more
+of the Codex allowance. Set `DIPPER_ULTRAFAST=1` to add **Ultrafast** as a third speed on the AI
+models OpenAI serves at it; it is off by default, since a Codex plan without Ultrafast answers at
+Standard without saying so.
 
 Run `pnpm dipper --help` to find a command by task, `pnpm dipper help app` to browse app commands,
  or `pnpm dipper help app.publish` to see the input for one command. `pnpm dipper help --all`
