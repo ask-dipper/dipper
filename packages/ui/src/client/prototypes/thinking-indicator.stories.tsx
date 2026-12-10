@@ -78,7 +78,7 @@ function SignalPicker({ level, select }: PickerProps): ReactNode {
       <DropdownMenuContent side="top" align="start" sideOffset={8} className={MENU}>
         <DropdownMenuLabel className="text-[12px] text-fg-3">Thinking</DropdownMenuLabel>
         {LEVELS.map((option) => (
-          <DropdownMenuItem key={option} className={MENU_ITEM} onSelect={() => select(option)}>
+          <DropdownMenuItem key={option} className={MENU_ITEM} onSelect={() =>{  select(option); }}>
             <Bars level={option} size="md" />
             <span className="min-w-0 flex-1">{LABELS[option]}</span>
             {option === level ? <CheckIcon aria-hidden className="size-3.5 text-brand" /> : null}
@@ -180,7 +180,7 @@ function GaugePicker({ level, select }: PickerProps): ReactNode {
       <DropdownMenuContent side="top" align="start" sideOffset={8} className={`${MENU} w-72`}>
         <DropdownMenuLabel className="text-[12px] text-fg-3">Thinking</DropdownMenuLabel>
         {LEVELS.map((option) => (
-          <DropdownMenuItem key={option} className={`${MENU_ITEM} items-start`} onSelect={() => select(option)}>
+          <DropdownMenuItem key={option} className={`${MENU_ITEM} items-start`} onSelect={() =>{  select(option); }}>
             <span className="mt-0.5">
               <Gauge level={option} size={16} />
             </span>
@@ -220,7 +220,7 @@ function FillPicker({ level, select }: PickerProps): ReactNode {
           <DropdownMenuItem
             key={option}
             className={`${MENU_ITEM} relative overflow-hidden`}
-            onSelect={() => select(option)}
+            onSelect={() =>{  select(option); }}
           >
             <span
               aria-hidden
