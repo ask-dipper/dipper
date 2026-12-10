@@ -28,10 +28,10 @@ import {
 import { QuestionsDoc } from "./conversations/docs.ts";
 import { watchConversation } from "./chat/events.ts";
 import {
-  fastConversations,
-  fastRequests,
-  type FastConversations,
-} from "./conversations/fast-mode.ts";
+  speedConversations,
+  speedRequests,
+  type SpeedConversations,
+} from "./conversations/speed.ts";
 import {
   conversationThinking,
   defaultThinkingOf,
@@ -59,7 +59,7 @@ import { MAX_TURNS, runStopper, throwLater, type Runtime } from "./runtime.ts";
 import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
-import type { ConversationDetail, ConversationSummary, ThinkingOptions } from "./browser.ts";
+import type { ConversationDetail, ConversationSummary, Speed, ThinkingOptions } from "./browser.ts";
 import type {
   AgentEvent,
   AnswerOutcome,
@@ -76,9 +76,10 @@ const context = BACKGROUND_CONTEXT;
 /** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
 export interface Agent {
   create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
-  /** Whether the person can turn on Fast for a new conversation. */
-  canUseFast(email: string): Promise<boolean>;
-  setFast(email: string, id: string, fast: boolean): Promise<void>;
+  /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
+  speeds(email: string): Promise<readonly Speed[]>;
+  /** Changes a conversation's speed. Throws SpeedRefused when the person or model can't have it. */
+  setSpeed(email: string, id: string, speed: Speed): Promise<void>;
   /** The default thinking level and choices for new conversations, or undefined when there is none. */
   thinking(): ThinkingOptions | undefined;
   /** Changes a conversation's thinking level. Throws ThinkingLevelRefused when unsupported. */
@@ -134,6 +135,8 @@ export interface AgentSetup {
   readonly thinking?: ThinkingLevel;
   /** The developer's local Pi sign-in is available. */
   readonly localCodex?: boolean;
+  /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
+  readonly ultrafast?: boolean;
   /** The command context of a person in the client repo. The agent sets the surface. */
   readonly contextOf: (email: string) => Promise<Context>;
   /** The client's time zone and caps, which a run is recorded in even once its person is gone. */
@@ -179,7 +182,9 @@ async function openHarness(setup: AgentSetup, runtime: Runtime): Promise<Harness
   const registry = createRegistry();
   registry.install(dipperExtension(runtime));
   const priority =
-    setup.localCodex === true ? fastRequests(setup.models, setup.contextOf) : undefined;
+    setup.localCodex === true
+      ? speedRequests(setup.models, setup.contextOf, setup.ultrafast === true)
+      : undefined;
   if (priority !== undefined) {
     registry.install(priority.extension);
   }
@@ -265,7 +270,10 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
     models: setup.models,
     seesImages,
     thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
-    fast: fastConversations(store, setup.models, setup.contextOf, setup.localCodex === true),
+    speed: speedConversations(store, setup.models, setup.contextOf, {
+      enabled: setup.localCodex === true,
+      ultrafast: setup.ultrafast === true,
+    }),
     beforeRun: before.take,
     follow: setup.follow,
     routines: setup.routines,
@@ -290,7 +298,7 @@ interface Accounts {
   readonly seesImages: boolean;
   /** The default thinking level and choices for new conversations, if the model has any. */
   readonly thinking: ThinkingOptions | undefined;
-  readonly fast: FastConversations;
+  readonly speed: SpeedConversations;
   /** Called with a conversation's ID before a message starts a run in it. */
   readonly beforeRun: (id: string) => Promise<void>;
   readonly follow: AgentSetup["follow"];
@@ -420,13 +428,13 @@ async function sendChatMessage(
 }
 
 function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
-  const { spending, recorder, onError, models, seesImages, thinking, fast, beforeRun } = accounts;
+  const { spending, recorder, onError, models, seesImages, thinking, speed, beforeRun } = accounts;
   const own = async (email: string, id: string) => ownConversation(store, email, id);
   const run = allowedRunner(runtime, onError);
   let closed = false;
   const isClosed = (): boolean => closed;
   const afterRun = afterRunner(store, accounts, isClosed);
-  const { setting, ...conversations } = fast;
+  const { setting, ...conversations } = speed;
   const stopFollowing = followFor(store, runtime, accounts, { afterRun, closed: isClosed });
   const runner = openRoutineRunner(store, runtime, accounts, isClosed);
   return {
@@ -520,7 +528,7 @@ async function detailOf(
   store: Store,
   email: string,
   id: string,
-  { setting, models }: { readonly setting: FastConversations["setting"]; readonly models: Models },
+  { setting, models }: { readonly setting: SpeedConversations["setting"]; readonly models: Models },
 ): Promise<ConversationDetail | undefined> {
   const conversation = await findConversation(store, email, id);
   const summary = conversation === undefined ? undefined : await summaryOf(store, conversation);
@@ -529,12 +537,12 @@ async function detailOf(
   }
   const questions = await store.harness.snapshot(QuestionsDoc, conversation.id, context);
   const open = questions?.open ?? [];
-  const fast = await setting(email, conversation);
+  const speed = await setting(email, conversation);
   const thinking = await conversationThinking(conversation, models);
   const following = await followedFor(store.harness, summary.id);
   return {
     ...summary,
-    ...(fast === undefined ? {} : { fast }),
+    ...(speed ?? {}),
     ...(thinking ?? {}),
     ...(following.length === 0 ? {} : { following: [...following] }),
     history: await historyFor(conversation, questions ?? {}),

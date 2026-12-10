@@ -14,7 +14,7 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
   everything Dipper adds to Pi, `runtime.ts` is what hooks and tools reach, and `setup.ts` says
   where conversations are kept and how AI models are reached.
 - `conversations/` keeps a conversation: its documents (`docs.ts`), what the person sends
-  (`messages.ts`, with what is kept beside each in `message-entry.ts`), questions, Fast mode, and skills.
+  (`messages.ts`, with what is kept beside each in `message-entry.ts`), questions, the speed, and skills.
   `chat/history.ts` and `chat/events.ts` assemble what the browser reads.
 - `sections/` is the prompt, in cache order: `rules.ts` holds Dipper's own instructions, routed to
   command sets, and `sets.ts` lists the command sets, by command group, that the command sections

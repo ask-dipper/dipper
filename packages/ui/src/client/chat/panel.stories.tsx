@@ -10,7 +10,7 @@ import { startersFor } from "./starters.ts";
 import { EMPTY_VIEW, type ChatView } from "./state.ts";
 import type { ChatController } from "./use-chat.ts";
 import { WIDTH_KEY } from "./width-math.ts";
-import type { HistoryItem, ShownAnswer } from "@dipper/agent/browser";
+import type { HistoryItem, ShownAnswer, Speed } from "@dipper/agent/browser";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 
 /** A chat that shows `view` and does nothing when used. */
@@ -178,18 +178,31 @@ export const LongTableName: Story = {
   },
 };
 
-function FastChat(args: Parameters<typeof ChatPanel>[0]) {
-  const [on, setOn] = useState(true);
-  const toggle = (): void => {
-    setOn(!on);
+const SPEEDS: readonly Speed[] = ["standard", "fast", "ultrafast"];
+
+function SpeedChat({ start, ...args }: Parameters<typeof ChatPanel>[0] & { start: Speed }) {
+  const [speed, setSpeed] = useState(start);
+  const cycle = (): void => {
+    setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? "standard");
   };
-  const chat = { ...args.chat, fast: { on, disabled: false, toggle } };
+  const chat = { ...args.chat, speed: { speed, speeds: SPEEDS, disabled: false, cycle } };
   return <ChatPanel {...args} chat={chat} />;
 }
 
-export const FastMode: Story = {
+/** The bolt on a model with a speed choice. A click moves to the next speed. */
+export const SpeedStandard: Story = {
   ...Answered,
-  render: (args) => <FastChat {...args} />,
+  render: (args) => <SpeedChat {...args} start="standard" />,
+};
+
+export const SpeedFast: Story = {
+  ...Answered,
+  render: (args) => <SpeedChat {...args} start="fast" />,
+};
+
+export const SpeedUltrafast: Story = {
+  ...Answered,
+  render: (args) => <SpeedChat {...args} start="ultrafast" />,
 };
 
 /**

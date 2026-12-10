@@ -32,7 +32,7 @@ flowchart TB
   runtime --> core[("@dipper/core<br/>runCommand as the person")]
 
   agentts --> projection["chat/history.ts, chat/events.ts<br/>assemble what the browser reads"]
-  projection --> conv["conversations/<br/>documents, questions,<br/>messages, Fast mode"]
+  projection --> conv["conversations/<br/>documents, questions,<br/>messages, speed"]
   projection --> phrases
   projection --> follow
   projection --> routines
@@ -54,7 +54,7 @@ flowchart TB
 
 | Folder           | Lines | What it holds                                                          |
 | ---------------- | ----- | ---------------------------------------------------------------------- |
-| `conversations/` | 2,200 | Conversation documents, messages, questions, and Fast mode   |
+| `conversations/` | 2,200 | Conversation documents, messages, questions, and the speed   |
 | `chat/`          | 800   | History and streamed events assembled for the browser                  |
 | `hooks/`         | 2,100 | Asking before a write, the judge, run limits, labeling results         |
 | `routines/`      | 900   | Turns a routine starts on a schedule, and what each may do unasked     |

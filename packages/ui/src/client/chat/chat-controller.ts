@@ -1,13 +1,16 @@
-import type { Answer, ConversationSummary, ThinkingLevel } from "@dipper/agent/browser";
+import type { Answer, ConversationSummary, Speed, ThinkingLevel } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import type { ListFailure } from "../page-chat.ts";
 import type { Message } from "./chat-api.ts";
 import type { ChatView } from "./state.ts";
 
-export interface FastControl {
-  readonly on: boolean;
+export interface SpeedControl {
+  readonly speed: Speed;
+  /** The speeds the conversation's AI model offers, slowest first. */
+  readonly speeds: readonly Speed[];
   readonly disabled: boolean;
-  readonly toggle: () => void;
+  /** Moves to the next speed, and from the fastest back to the slowest. */
+  readonly cycle: () => void;
 }
 
 export interface ThinkingControl {
@@ -55,7 +58,7 @@ export interface ChatController {
   /** The open conversation. None for a new chat that has no message yet. */
   readonly current: string | undefined;
   readonly view: ChatView;
-  readonly fast?: FastControl | undefined;
+  readonly speed?: SpeedControl | undefined;
   readonly thinking?: ThinkingControl | undefined;
   readonly routines?: RoutineController | undefined;
   /** Sends a message. */

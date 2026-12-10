@@ -6,7 +6,7 @@
 // picker alone. With it, usage events and pins live in the sign-in database too. DIPPER_CLIENT
 // and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
 // conversations live in memory and app drafts have nowhere to live, and DIPPER_PI_AUTH_FILE is only for a developer's own AI model
-// login on this machine (concept/models-and-usage.md). DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages.
+// login on this machine (concept/models-and-usage.md), where DIPPER_ULTRAFAST=1 also offers the Ultrafast speed. DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages.
 // So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. So is
 // DIPPER_TYPESAFE_API_KEY: without it the chat asks before every write, as it always did. And so is
 // DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
@@ -79,6 +79,11 @@ export interface Config {
    * Only for a developer's own subscription on this machine. Unset, AI models use API keys.
    */
   readonly piAuthFile?: string;
+  /**
+   * Whether a local Codex chat offers the Ultrafast speed on the AI models that have it. Unset,
+   * such a chat offers Standard and Fast alone.
+   */
+  readonly ultrafast?: true;
   /**
    * Where feedback.file files issues: a GitHub token that may write issues in the repo, named as
    * owner/name. Unset, feedback.file says it isn't set up.
@@ -231,12 +236,13 @@ function deploymentSettings(env: Env): Pick<Config, "client" | "release"> {
 }
 
 /** The in-app agent's settings, each left out when unset. */
-function agentSettings(env: Env): Pick<Config, "dataDir" | "piAuthFile"> {
+function agentSettings(env: Env): Pick<Config, "dataDir" | "piAuthFile" | "ultrafast"> {
   const dataDir = env["DIPPER_DATA_DIR"] ?? "";
   const piAuthFile = env["DIPPER_PI_AUTH_FILE"] ?? "";
   return {
     ...(dataDir === "" ? {} : { dataDir }),
     ...(piAuthFile === "" ? {} : { piAuthFile }),
+    ...(env["DIPPER_ULTRAFAST"] === "1" ? { ultrafast: true } : {}),
   };
 }
 

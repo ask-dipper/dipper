@@ -40,13 +40,13 @@ it.each([401, 500])(
   },
 );
 
-it("patches the selected conversation to update Fast", async () => {
+it("patches the selected conversation to update its speed", async () => {
   const fetch = vi.fn(async () => Promise.resolve(Response.json({ ok: true, result: null })));
   vi.stubGlobal("fetch", fetch);
-  await chatApi.setFast("chat-id", true);
+  await chatApi.setSpeed("chat-id", "ultrafast");
   expect(fetch).toHaveBeenCalledWith(
     "/api/chat/conversations/chat-id",
-    expect.objectContaining({ method: "PATCH", body: '{"fast":true}' }),
+    expect.objectContaining({ method: "PATCH", body: '{"speed":"ultrafast"}' }),
   );
 });
 
@@ -63,16 +63,18 @@ it("patches the selected conversation to update thinking level", async () => {
 it("reads the chat's status once for everything that asks, and again after a failed read", async () => {
   vi.resetModules();
   const { chatApi: fresh } = await import("./chat-api.ts");
-  const status = { available: true, images: true, fast: true };
+  const status = { available: true, images: true, speeds: ["standard", "fast"] };
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(new Response(null, { status: 500 }))
     .mockImplementation(async () => Promise.resolve(Response.json({ ok: true, result: status })));
   vi.stubGlobal("fetch", fetch);
   await expect(fresh.available()).rejects.toThrow();
-  await expect(
-    Promise.all([fresh.available(), fresh.images(), fresh.canUseFast()]),
-  ).resolves.toEqual([true, true, true]);
+  await expect(Promise.all([fresh.available(), fresh.images(), fresh.speeds()])).resolves.toEqual([
+    true,
+    true,
+    ["standard", "fast"],
+  ]);
   await fresh.available();
   expect(fetch).toHaveBeenCalledTimes(2);
 });

@@ -20,7 +20,7 @@ import { openModels, openStorage } from "./setup.ts";
 export type { Agent } from "./agent.ts";
 export { jevJudge } from "./hooks/judge.ts";
 export { ConversationNotFound } from "./conversations/conversations.ts";
-export { FastModeRefused } from "./conversations/fast-mode.ts";
+export { SpeedRefused } from "./conversations/speed.ts";
 export { ThinkingLevelRefused } from "./conversations/thinking.ts";
 export { FileRefused } from "./attachments/csv-files.ts";
 export { ImageRefused, ImagesNotSupported } from "./attachments/images.ts";
@@ -114,6 +114,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     model,
     ...(thinking === undefined ? {} : { thinking }),
     localCodex: config.piAuthFile !== undefined,
+    ultrafast: config.ultrafast === true,
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     // Read each time, as contextFor reads it, so a raised ceiling counts at once.
     clientOf: async () => readClientConfig(config.repoDir),

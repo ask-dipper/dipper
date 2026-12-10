@@ -1,4 +1,5 @@
-// The chat panel's header: its name, Fast mode, recent conversations, a new chat, Expand, and Close.
+// The chat panel's header: its name, the speed, recent conversations, a new chat, Expand, and Close.
+import type { Speed } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import {
   ChevronDownIcon,
@@ -31,7 +32,7 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { copy } from "../components/copy.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
-import type { ChatController, FastControl } from "./chat-controller.ts";
+import type { ChatController, SpeedControl } from "./chat-controller.ts";
 
 /** A conversation's name in the list: its first message, or "New chat" before one. */
 const nameOf = (title: string): string => (title === "" ? "New chat" : title);
@@ -210,23 +211,43 @@ const Recent = memo(function RecentMenu({
   );
 });
 
-function FastButton({ on, disabled, toggle }: FastControl): ReactNode {
+/** How the bolt looks and reads at each speed: grey, then orange, then orange filled in. */
+const SPEEDS: Readonly<
+  Record<Speed, { readonly name: string; readonly about: string; readonly look: string }>
+> = {
+  standard: {
+    name: "Standard",
+    about: "Replies come at the usual speed.",
+    look: "text-fg-2 hover:bg-hover hover:text-foreground",
+  },
+  fast: {
+    name: "Fast",
+    about: "Replies come sooner. Fast may use more of your Codex allowance.",
+    look: "text-(--theme-accent-tangerine) hover:bg-hover hover:text-(--theme-accent-tangerine)",
+  },
+  ultrafast: {
+    name: "Ultrafast",
+    about:
+      "Replies come soonest. Ultrafast uses much more of your Codex allowance, and a plan without it answers at Standard.",
+    look: "bg-(--theme-accent-tangerine-tint) text-(--theme-accent-tangerine) hover:bg-(--theme-accent-tangerine-tint) hover:text-(--theme-accent-tangerine)",
+  },
+};
+
+function SpeedButton({ speed, speeds, disabled, cycle }: SpeedControl): ReactNode {
+  const { name, about, look } = SPEEDS[speed];
+  const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length] ?? speed;
   return (
     <Button
       variant="ghost"
       size="icon-sm"
-      aria-label="Fast mode for this conversation"
-      aria-pressed={on}
-      title="Request faster replies for this conversation. Fast mode may use more of your Codex allowance."
+      aria-label={`Speed for this conversation: ${name}`}
+      aria-pressed={speed !== "standard"}
+      title={`${name}. ${about} Click for ${SPEEDS[next].name}.`}
       disabled={disabled}
-      onClick={toggle}
-      className={cn(
-        on
-          ? "bg-selected text-foreground hover:bg-selected"
-          : "text-fg-2 hover:bg-hover hover:text-foreground",
-      )}
+      onClick={cycle}
+      className={look}
     >
-      <ZapIcon aria-hidden className={on ? "fill-current" : undefined} />
+      <ZapIcon aria-hidden className={speed === "ultrafast" ? "fill-current" : undefined} />
     </Button>
   );
 }
@@ -294,7 +315,7 @@ export function ChatHeader({
         />
       )}
       <div className="ml-auto flex items-center gap-0.5">
-        {chat.fast === undefined ? null : <FastButton {...chat.fast} />}
+        {chat.speed === undefined ? null : <SpeedButton {...chat.speed} />}
         <Recent
           conversations={chat.conversations}
           current={chat.current}

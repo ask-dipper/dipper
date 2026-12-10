@@ -42,21 +42,30 @@ const ALLOW: StreamEvent = {
 beforeAll(loadMarkdown);
 
 describe("the chat panel", () => {
-  it("starts Fast only for the selected new conversation", async () => {
-    const chat = fakeChat(true, { canUseFast: async () => Promise.resolve(true) });
+  it("clicks the bolt through the speeds and starts only the selected new conversation at one", async () => {
+    const chat = fakeChat(true, {
+      speeds: async () => Promise.resolve(["standard", "fast", "ultrafast"]),
+    });
     show(chat);
     await screen.findByRole("button", { name: "Ask" });
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    const fast = await screen.findByRole("button", {
-      name: "Fast mode for this conversation",
+    const bolt = await screen.findByRole("button", {
+      name: "Speed for this conversation: Standard",
       pressed: false,
     });
-    fireEvent.click(fast);
-    expect(fast.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(bolt);
+    expect(bolt.getAttribute("aria-label")).toBe("Speed for this conversation: Fast");
+    expect(bolt.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(bolt);
+    fireEvent.click(bolt);
+    expect(bolt.getAttribute("aria-label")).toBe("Speed for this conversation: Standard");
+    fireEvent.click(bolt);
+    fireEvent.click(bolt);
+    expect(bolt.getAttribute("aria-label")).toBe("Speed for this conversation: Ultrafast");
     const box = screen.getByRole("textbox", { name: "Ask a question…" });
     typeIn(box, "What were sales yesterday?");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(chat.api.create).toHaveBeenCalledWith({ fast: true });
+    expect(chat.api.create).toHaveBeenCalledWith({ speed: "ultrafast" });
     await waitFor(() => {
       expect(chat.api.watch).toHaveBeenCalledWith("c1", expect.anything());
     });
@@ -66,7 +75,10 @@ describe("the chat panel", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     expect(
-      screen.getByRole("button", { name: "Fast mode for this conversation", pressed: false }),
+      screen.getByRole("button", {
+        name: "Speed for this conversation: Standard",
+        pressed: false,
+      }),
     ).toBeTruthy();
   });
 
