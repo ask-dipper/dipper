@@ -58,3 +58,54 @@ test("moves between the choices with the arrow keys, Home, and End, without pick
   expect(change).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Run weekly" })).toBeNull();
 });
+
+const FAST = {
+  ...SCHEDULE,
+  cadence: {
+    setting: "sources.shopify_orders.schedule.refresh",
+    allowed: ["every_5_minutes", "every_15_minutes", "hourly", "daily", "weekly"],
+    current: "hourly",
+  },
+};
+
+/** Opens a standard-library source's choices: Off, 5 minutes, 15 minutes, Hourly, Daily, Weekly. */
+function openAdvised(schedule = FAST) {
+  render(<HowOften label={LABEL} schedule={schedule} advise change={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${LABEL}`, "u") }));
+}
+
+test("stars the recommended cadence of a standard source and marks the faster ones", () => {
+  openAdvised();
+  expect(
+    screen
+      .getAllByRole("radio")
+      .map((radio) => [radio.textContent, radio.getAttribute("aria-description")]),
+  ).toEqual([
+    ["Off", null],
+    ["Every 5 minutes", "Runs can overlap"],
+    ["Every 15 minutes", "Runs can overlap"],
+    ["Hourly", "Recommended"],
+    ["Daily", null],
+    ["Weekly", null],
+  ]);
+  expect(screen.getByRole("note").textContent).toBe("Hourly is recommended.");
+});
+
+test("says runs can overlap under the list while a faster cadence is the one picked", () => {
+  openAdvised();
+  fireEvent.click(screen.getByRole("radio", { name: "Every 5 minutes" }));
+  expect(screen.getByRole("note").textContent).toBe("At this speed, runs can overlap.");
+  expect(screen.getByRole("button", { name: "Run every 5 minutes" })).toBeTruthy();
+});
+
+test("says the same of a schedule that already runs faster than recommended", () => {
+  openAdvised({ ...FAST, cadence: { ...FAST.cadence, current: "every_15_minutes" } });
+  expect(screen.getByRole("note").textContent).toBe("At this speed, runs can overlap.");
+});
+
+test("gives no advice on a load that isn't from the standard library", () => {
+  render(<HowOften label={LABEL} schedule={FAST} change={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: `${LABEL}: Hourly` }));
+  expect(screen.getByRole("radio", { name: "Hourly" }).getAttribute("aria-description")).toBeNull();
+  expect(screen.queryByRole("note")).toBeNull();
+});

@@ -18,6 +18,30 @@ export function minutesBetween(cadence: string): number | undefined {
   return minutes === undefined ? undefined : Number(minutes);
 }
 
+/** What Dipper says of one cadence a standard-library source allows. */
+export type CadenceAdvice = "recommended" | "can_overlap";
+
+/** The slowest cadence Dipper recommends where a source's lane allows a faster one. */
+const STEADY = "hourly";
+
+/**
+ * What Dipper says of a cadence, given the cadences its source's lane allows, fastest first
+ * (concept/data-stack.md#changing-how-often-a-load-runs). It recommends the lane's fastest
+ * cadence, or hourly where the lane allows faster, and says a faster one's runs can overlap: a run
+ * may still be going when the next is due. A slower cadence gets no word.
+ */
+export function cadenceAdvice(
+  allowed: readonly string[],
+  cadence: string,
+): CadenceAdvice | undefined {
+  const recommended = allowed.includes(STEADY) ? allowed.indexOf(STEADY) : 0;
+  const at = allowed.indexOf(cadence);
+  if (at < 0 || at > recommended) {
+    return undefined;
+  }
+  return at === recommended ? "recommended" : "can_overlap";
+}
+
 export const CadenceChange = Type.Object({
   setting: Type.String({ description: "Where client.yaml sets it." }),
   from: Type.String({ description: "The cadence client.yaml gives it now." }),
