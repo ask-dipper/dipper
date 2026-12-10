@@ -3,17 +3,20 @@
 import Type from "typebox";
 import { Load } from "./runner.ts";
 
-/** A cadence in words, as a person reads it. */
-const WORDS: Readonly<Record<string, string>> = {
-  every_5_minutes: "Every 5 minutes",
-  every_15_minutes: "Every 15 minutes",
-  hourly: "Hourly",
-  daily: "Daily",
-  weekly: "Weekly",
-};
+/**
+ * A cadence in words, such as Hourly or Every 30 minutes. Pipelines lists the cadences and may add
+ * one, so the words come from the cadence's own name and need no list here to keep up.
+ */
+export function cadenceInWords(cadence: string): string {
+  const words = cadence.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
-/** A cadence in words, such as Hourly. One Dipper doesn't know reads as written. */
-export const cadenceInWords = (cadence: string): string => WORDS[cadence] ?? cadence;
+/** The minutes between runs of a cadence named for them, such as 30 for every_30_minutes. */
+export function minutesBetween(cadence: string): number | undefined {
+  const minutes = /^every_(\d+)_minutes$/u.exec(cadence)?.[1];
+  return minutes === undefined ? undefined : Number(minutes);
+}
 
 export const CadenceChange = Type.Object({
   setting: Type.String({ description: "Where client.yaml sets it." }),
