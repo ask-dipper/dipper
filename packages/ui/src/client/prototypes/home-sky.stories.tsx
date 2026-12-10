@@ -44,7 +44,7 @@ function SkyPreview({ initial }: { readonly initial: Scene }) {
               type="button"
               aria-pressed={scene === item}
               className="rounded px-2 py-1 aria-pressed:bg-band"
-              onClick={() => setScene(item)}
+              onClick={() =>{  setScene(item); }}
             >
               {item}
             </button>

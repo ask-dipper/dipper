@@ -355,7 +355,7 @@ export default defineConfig({
   options: { typeAware: true, reportUnusedDisableDirectives: "error" },
   env: { builtin: true },
   ignorePatterns: [
-    "prototypes/",
+    "/prototypes/",
     ".venv/",
     "**/dist/",
     // What `storybook build` writes.
