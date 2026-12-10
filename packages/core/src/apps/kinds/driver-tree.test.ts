@@ -769,6 +769,31 @@ describe("resolveDriverTree variance math and reconciliation", () => {
     expect(resolved.children).toHaveLength(2);
   });
 
+  it("reports a rate whose children are far from dividing to it as unreconciled", () => {
+    // The children say 6% and 5%, twice the parent's 3%: a gap that small only beside the number 1.
+    const resolved = resolveDriverTree(
+      {
+        id: "rate",
+        dataset: "rate",
+        field: "m.rate",
+        relation: "quotient",
+        children: [
+          { id: "orders", dataset: "orders", field: "m.orders" },
+          { id: "sessions", dataset: "sessions", field: "m.sessions" },
+        ],
+      },
+      new Map([
+        ["rate", readyState("m.rate", 0.03, 0.03, "percent")],
+        ["orders", readyState("m.orders", 600, 500, "number")],
+        ["sessions", readyState("m.sessions", 10_000, 10_000, "number")],
+      ]),
+      new Set(["rate"]),
+    );
+    expect(resolved.reconciliation).toMatchObject({ status: "unreconciled" });
+    expect(resolved.children).toHaveLength(2);
+    expect(driverTreeNote(resolved)).toContain("Node rate's children don't combine to it");
+  });
+
   it("carries formula contributions up to the root so its leaves add up to the root's change", () => {
     const current = netOf(277.65, 0.33, 0.0003);
     const prior = netOf(270.59, 0.34, 0.0004);

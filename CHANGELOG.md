@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A driver tree no longer hides a large mismatch under a rate or ratio. When a parent below 1, such as a 3% conversion rate, had children that combined to something far from it, the gap was filed under Other (unattributed) as if it were small; it now reports as unreconciled, and `app.check` notes it. Upgrade step: none.
+
 ## 0.1.11
 
 - A full-page driver tree now draws a waterfall across its top: one bar for each driver showing, from the largest increase to the largest decrease, ending on the net change. Each card shows what it contributed as an amount and a bar, in place of the pills on the connecting lines, so contributions can be compared across the tree. Titles wrap to two lines, cards that barely moved the result step back, and the tree stays fitted to the screen as branches load and after Expand all. Upgrade step: none.

@@ -187,8 +187,12 @@ function withinZeroTolerance(parent: ParentSummary, residual: ResidualReport): b
   return smallCur && smallDelta;
 }
 
+/**
+ * Whether the gap is small beside the parent itself. The parent's own size is the only measure: a
+ * rate or a ratio is far below 1, so a floor of 1 would pass a gap several times its size.
+ */
 function withinAutoOtherTolerance(parent: ParentSummary, residual: ResidualReport): boolean {
-  const scale = Math.max(Math.abs(parent.current ?? 0), Math.abs(parent.prior ?? 0), 1);
+  const scale = Math.max(Math.abs(parent.current ?? 0), Math.abs(parent.prior ?? 0));
   const curOk = Math.abs(residual.residualCurrent ?? 0) <= MAX_AUTO_OTHER_SHARE * scale;
   const priorOk =
     residual.residualPrior === null ||
