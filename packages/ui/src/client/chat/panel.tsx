@@ -28,6 +28,8 @@ import { SegmentPreviewCard } from "./segment-preview.tsx";
 import type { About } from "./ask-box.tsx";
 import { AskBox } from "./ask-box-lazy.tsx";
 import { AnswerFeedback } from "./feedback.tsx";
+import { NextSteps, nextStepsOf, type NextStep } from "./next-steps.tsx";
+import { useAnswerTools } from "./answer-tools.ts";
 import { useExpand, useStillPage } from "./expand.ts";
 import { ChatHeader } from "./header.tsx";
 import { PendingFollowUpList } from "./pending-follow-up.tsx";
@@ -266,6 +268,8 @@ interface EntryRenderProps {
   readonly revealOnHover: boolean;
   readonly answer: number | undefined;
   readonly place: number | undefined;
+  /** What the person can do next with the newest reply. None under any other row. */
+  readonly steps: readonly NextStep[];
 }
 
 function EntryRow({
@@ -276,6 +280,7 @@ function EntryRow({
   revealOnHover,
   answer,
   place,
+  steps,
 }: EntryRenderProps): ReactNode {
   const { row } = entry;
   return (
@@ -296,9 +301,19 @@ function EntryRow({
           revealOnHover={revealOnHover}
         />
       )}
+      {steps.length === 0 ? null : (
+        <NextSteps
+          steps={steps}
+          onSend={(text) => {
+            chat.send({ text });
+          }}
+        />
+      )}
     </>
   );
 }
+
+const NO_STEPS: readonly NextStep[] = [];
 
 function Transcript({ api, chat, rows }: TranscriptProps) {
   const { view, current } = chat;
@@ -306,6 +321,11 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
   const rated = ratedRows(rows, view.running);
   const latest = [...rated.keys()].at(-1);
   const places = replyPlaces(rows);
+  const { writesSkills = false } = useAnswerTools();
+  const steps = useMemo(
+    () => nextStepsOf(rows, { running: view.running, writesSkills }),
+    [rows, view.running, writesSkills],
+  );
   const entries = useMemo(
     () => keyedRows(rows, current).map((item, index) => ({ ...item, index })),
     [rows, current],
@@ -319,6 +339,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
       revealOnHover={quiet || entry.index !== latest}
       answer={rated.get(entry.index)}
       place={places.get(entry.index)}
+      steps={!quiet && entry.index === rows.length - 1 ? steps : NO_STEPS}
     />
   );
   return (

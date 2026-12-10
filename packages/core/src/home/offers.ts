@@ -1,0 +1,105 @@
+// Home's list of things to do in Dipper (concept/interface.md#things-to-do): a fixed catalog that
+// ships with Dipper, and the rule for which of them a person's Home shows. A new person gets
+// "Get to know Dipper", the things to start with, each checked off once done. Afterwards the list
+// is "New things to do in Dipper": a few things they haven't done, what a release added first.
+// Nothing here is written by an AI model, and nothing reaches a Node module, so the browser
+// imports it.
+import Type, { type Static } from "typebox";
+
+/** A thing's name. Its words and its button are the web app's. */
+export const HomeThingId = Type.Union([
+  Type.Literal("ask"),
+  Type.Literal("pin"),
+  Type.Literal("skill"),
+  Type.Literal("alert"),
+  Type.Literal("build"),
+  Type.Literal("write-skill"),
+  Type.Literal("repeat"),
+]);
+export type HomeThingId = Static<typeof HomeThingId>;
+
+interface CatalogThing {
+  readonly id: HomeThingId;
+  /** Whether a new person starts with it, or meets it later. */
+  readonly tier: "start" | "more";
+  /** The day of the release that added it, such as 2026-12-08, for a thing added after the first. */
+  readonly added?: string;
+}
+
+/**
+ * The catalog, in the order Home lists the things. A release that adds something people would want to try adds a thing here, with the
+ * day it shipped as `added`, who it is for in commands/home-offers.ts, and its words in the web app.
+ */
+export const HOME_THINGS: readonly CatalogThing[] = [
+  { id: "ask", tier: "start" },
+  { id: "pin", tier: "start" },
+  { id: "skill", tier: "start" },
+  { id: "alert", tier: "start" },
+  { id: "build", tier: "start" },
+  { id: "write-skill", tier: "start" },
+  { id: "repeat", tier: "more" },
+];
+
+/** One thing as it stands for a person. */
+export const HomeThing = Type.Object({
+  id: HomeThingId,
+  tier: Type.Union([Type.Literal("start"), Type.Literal("more")]),
+  added: Type.Optional(Type.String({ description: "The day a release added it." })),
+  done: Type.Boolean({ description: "Whether the person has done it." }),
+  hidden: Type.Boolean({ description: "Whether the person hid it." }),
+});
+export type HomeThing = Static<typeof HomeThing>;
+
+export const HomeOffers = Type.Object({
+  things: Type.Array(HomeThing, { description: "The things for the person's role, in order." }),
+  startHidden: Type.Boolean({ description: "Whether the person hid the list of first things." }),
+  canMark: Type.Boolean({
+    description: "Whether a thing can be marked done or hidden: false without a database.",
+  }),
+});
+export type HomeOffers = Static<typeof HomeOffers>;
+
+/** How many things the list shows once the first ones are behind the person. */
+const MORE_THINGS = 3;
+
+/** How many days a thing a release added is marked New. */
+const NEW_DAYS = 30;
+
+/** What Home shows of the list. */
+export type HomeOffersShown =
+  | { readonly phase: "start"; readonly things: readonly HomeThing[]; readonly done: number }
+  | { readonly phase: "more"; readonly things: readonly HomeThing[] };
+
+const newestFirst = (a: HomeThing, b: HomeThing): number =>
+  (b.added ?? "").localeCompare(a.added ?? "");
+
+/**
+ * What Home shows: the first things with what is done checked off, until all are done or the
+ * person hides the list, then up to three things not done or hidden, what a release added first.
+ * Nothing at all when none are left. `seen` names things the page itself knows are done, such as
+ * asking a question when the person has a conversation.
+ */
+export function homeOffersShown(
+  offers: HomeOffers,
+  seen: ReadonlySet<string> = new Set(),
+): HomeOffersShown | undefined {
+  const things = offers.things.map((thing) => ({
+    ...thing,
+    done: thing.done || seen.has(thing.id),
+  }));
+  const start = things.filter(({ tier }) => tier === "start");
+  if (!offers.startHidden && start.some(({ done }) => !done)) {
+    return { phase: "start", things: start, done: start.filter(({ done }) => done).length };
+  }
+  const left = things.filter(({ done, hidden }) => !done && !hidden).toSorted(newestFirst);
+  return left.length === 0 ? undefined : { phase: "more", things: left.slice(0, MORE_THINGS) };
+}
+
+/** Whether a thing a release added still reads as New on this day, such as 2026-12-10. */
+export function isNewThing({ added }: Pick<HomeThing, "added">, today: string): boolean {
+  if (added === undefined) {
+    return false;
+  }
+  const days = (Date.parse(today) - Date.parse(added)) / 86_400_000;
+  return days >= 0 && days <= NEW_DAYS;
+}

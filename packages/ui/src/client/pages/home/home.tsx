@@ -2,7 +2,8 @@
 // over a thin line of water, their pinned apps, then the apps they opened lately. Someone with no
 // pins sees a box saying how to pin, with a link to the Apps page. Without a database behind the server there are no
 // pins or recent apps, and Home lists the apps the person can open. With the chat set up, a box to
-// ask a question sits under the greeting and the person's recent conversations come last
+// ask a question sits under the greeting, then the things to do in Dipper while any are left
+// (home-offers.tsx), and the person's recent conversations come last
 // (concept/chat.md#home-page); both open the chat panel. A pinned hub's card sits among the pinned
 // apps and opens the hub.
 import { Problem } from "../../states/problem.tsx";
@@ -40,12 +41,14 @@ import {
   Section,
 } from "./home-parts.tsx";
 import { HomeMetricsSection, type HomeMetricsApi } from "./home-metrics.tsx";
+import { HomeOffersSection, type HomeOffersApi } from "./home-offers.tsx";
 import { moonPath, moonPhase } from "./home-moon.ts";
 import { dateLine, greeting } from "./home-words.ts";
 
 type HomeApi = Pick<Api, "listApps" | "listHubs" | "unpinHub" | "calendar"> &
   PinsApi &
-  HomeMetricsApi;
+  HomeMetricsApi &
+  HomeOffersApi;
 
 /** Enough to get back to this week's work. The Apps page lists the rest. */
 const RECENT_LIMIT = 8;
@@ -391,6 +394,7 @@ export function HomePage({ api = dipperApi, name, now }: HomePageProps): ReactNo
             onSend={chat.ask}
           />
         )}
+        {chat === undefined ? null : <HomeOffersSection api={api} chat={chat} now={clock} />}
         <HomeMetricsSection api={api} calendar={calendar} now={clock} />
         <HomeApps apps={apps} hubs={pinnable} pins={pins} calendar={calendar} now={clock} />
         {chat === undefined ? null : <Conversations chat={chat} calendar={calendar} now={clock} />}

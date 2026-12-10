@@ -48,6 +48,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "home.metric.list": ["Read your Home metrics", "Reading your Home metrics"],
   "home.mirror.refresh": ["Refreshed the numbers on Home", "Refreshing the numbers on Home"],
   "home.set": ["Changed your Home", "Changing your Home"],
+  "home.offer.list": ["Read what Home offers you to do", "Reading what Home offers you to do"],
   "app.draft.get": ["Read an app's draft", "Reading an app's draft"],
   "app.history": ["Read an app's history", "Reading an app's history"],
   "app.copy": ["Copied an app into a draft", "Copying an app"],

@@ -8,12 +8,13 @@ import { sqlRoutines } from "../routines/sql.ts";
 import { readTestStack } from "../config.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
 import { memoryHomeMetrics, sqlHomeMetrics } from "../home/metrics.ts";
+import { memoryHomeOffers, sqlHomeOffers } from "../home/offer-store.ts";
 import { memoryPins, sqlPins } from "../home/pins.ts";
 import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
-import { playChoices, playPins, playRanges } from "./scenarios.ts";
+import { playChoices, playOffers, playPins, playRanges } from "./scenarios.ts";
 import { postgresStores } from "../stores.ts";
 import { postgres } from "./postgres.ts";
 
@@ -101,6 +102,12 @@ it("keeps each person's weeks or months for Home as the store in memory does", a
   const sql = connect();
   await sql.query("TRUNCATE home_metric, home_range");
   expect(await playRanges(sqlHomeMetrics(sql))).toEqual(await playRanges(memoryHomeMetrics()));
+});
+
+it("keeps each person's marks on Home's things to do as the store in memory does", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE home_offer");
+  expect(await playOffers(sqlHomeOffers(sql))).toEqual(await playOffers(memoryHomeOffers()));
 });
 
 it("answers as the stores in memory do: opens, a rerun, a late call, a skipped night, and pins", async () => {
