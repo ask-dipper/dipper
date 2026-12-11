@@ -371,11 +371,6 @@ export const AgentEvent = Type.Union([
   /** The agent changed the accent color with view.set: the client shows `accent`. */
   Type.Object({ type: Type.Literal("accent"), ...AccentSet.properties }),
   /**
-   * The agent loaded a skill that builds something with skill.get: the client makes the chat a full
-   * page, unless the person docked it in this conversation (concept/chat.md).
-   */
-  Type.Object({ type: Type.Literal("full_page") }),
-  /**
    * The agent read the person's message sent with `requestId`: one sent while it worked now sits
    * where it joined the reply (concept/chat.md#a-run-in-progress).
    */

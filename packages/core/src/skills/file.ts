@@ -58,8 +58,8 @@ export interface Skill {
   readonly groups?: readonly string[] | undefined;
   /** What it asks the person before it runs, in order. Undefined when it asks nothing. */
   readonly inputs?: readonly SkillInput[];
-  /** Set on a built-in skill that opens the chat as a full page when it runs (concept/chat.md). */
-  readonly fullPage?: true;
+  /** Set on a built-in skill that builds something over many steps (concept/skills.md). */
+  readonly builds?: true;
   /**
    * Its path in the client repo, such as skills/weekly-review/SKILL.md, or in Dipper's code for a
    * built-in skill, such as dipper:skills/my-data/SKILL.md.

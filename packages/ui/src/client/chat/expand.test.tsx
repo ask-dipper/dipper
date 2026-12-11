@@ -4,7 +4,6 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { navigate } from "../navigation/location.tsx";
-import { askPanel } from "./panel-size.ts";
 import { ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 
 beforeEach(() => {
@@ -94,27 +93,6 @@ describe("the chat panel's expand", () => {
     await waitFor(() => {
       expect(document.querySelector('aside[aria-label="Ask Dipper"]')).toBeNull();
     });
-  });
-  it("opens as a full page when one was asked for before it opened, as New app does", async () => {
-    reduceMotion();
-    show(fakeChat());
-    await screen.findByRole("button", { name: "Ask" });
-    act(() => {
-      askPanel("full");
-    });
-    fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(fillsPage()).toBe(true);
-    press("Dock chat");
-    expect(fillsPage()).toBe(false);
-  });
-
-  it("fills the page when asked while it is docked", async () => {
-    reduceMotion();
-    await docked();
-    act(() => {
-      askPanel("full");
-    });
-    expect(fillsPage()).toBe(true);
   });
 
   it("docks when the agent opens a page, such as a new app's draft, so the page is in view", async () => {

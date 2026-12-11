@@ -511,14 +511,11 @@ const NO_STARTERS: Starters = () => [];
  * Whether the panel fills the page, and the way to change that. A window too narrow to dock in
  * shows the chat as a full page, with no way to dock it.
  */
-function useSize(
-  panel: RefObject<HTMLElement | null>,
-  conversation: string | undefined,
-): {
+function useSize(panel: RefObject<HTMLElement | null>): {
   readonly expanded: boolean;
   readonly onExpand: (() => void) | undefined;
 } {
-  const { expanded, toggle } = useExpand(panel, conversation);
+  const { expanded, toggle } = useExpand(panel);
   const room = useDocks();
   const full = expanded || !room;
   useStillPage(full);
@@ -561,7 +558,7 @@ export function ChatPanel({
   now,
 }: ChatPanelProps): ReactNode {
   const panel = useRef<HTMLElement>(null);
-  const { expanded, onExpand } = useSize(panel, chat.current);
+  const { expanded, onExpand } = useSize(panel);
   const { width, handle } = useWidth(panel);
   const { rows, empty, queries } = useTranscript(chat.view);
   const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);

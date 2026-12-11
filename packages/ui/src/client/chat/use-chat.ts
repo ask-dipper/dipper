@@ -1,5 +1,5 @@
 // React adapter over the plain-TypeScript Chat Session module (`chat-session.ts`): wires browser
-// side effects (`ChatHost`), subscribes via `useSyncExternalStore`, and adds full-page skill sends.
+// side effects (`ChatHost`), subscribes via `useSyncExternalStore`, and adds sends that start a new chat.
 import type { PageContext, StreamEvent } from "@dipper/agent/browser";
 import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import {
@@ -17,13 +17,11 @@ import { pageTitleNow } from "../states/title.ts";
 import { setAccent } from "../theme/accent.ts";
 import { setMode } from "../theme/mode.ts";
 import type { ChatApi, Message } from "./chat-api.ts";
-import { useChatCatalog } from "./chat-catalog.ts";
 import type { ChatController } from "./chat-controller.ts";
 export type { ChatController } from "./chat-controller.ts";
 import { createChatSession, type ChatHost } from "./chat-session.ts";
-import { fullPageOffers, runsFullPage } from "./full-page.ts";
 import { selectedIn } from "./mentions.ts";
-import { askPanel, offerFullPage } from "./panel-size.ts";
+import { askPanel } from "./panel-size.ts";
 import { pointer } from "./point.tsx";
 import { stopPointing } from "./pointing.ts";
 import { NO_CONVERSATIONS, type Listing } from "./use-conversations.ts";
@@ -104,11 +102,9 @@ function browserChatHost(store: OpenAppStore): ChatHost {
     pageContext: (text) => pageOf(store, text),
     watch: () => {
       const point = pointer(store);
-      const offer = fullPageOffers(store);
       return {
         onEvent: (event) => {
           point(event);
-          offer(event);
           if (event.type === "open") {
             askPanel("docked");
             follow(event, store.get());
@@ -136,15 +132,10 @@ interface NewChat {
   readonly startNew: () => void;
 }
 
-const askFullPage = (): void => {
-  askPanel("full");
-};
-
-function useSkillSend(
+function useSend(
   deliver: (message: Message, fresh?: boolean) => void,
   fresh?: NewChat,
 ): ChatController["send"] {
-  const { skills } = useChatCatalog();
   const replace = fresh?.replace;
   const startNew = fresh?.startNew;
   return useCallback(
@@ -152,12 +143,9 @@ function useSkillSend(
       if (replace === true) {
         startNew?.();
       }
-      if (runsFullPage(message.text, skills)) {
-        (startNew === undefined ? offerFullPage : askFullPage)();
-      }
       deliver(message, replace);
     },
-    [deliver, skills, replace, startNew],
+    [deliver, replace, startNew],
   );
 }
 
@@ -181,9 +169,9 @@ export function useChat(
     session.subscribe,
     session.getSnapshot,
   );
-  const send = useSkillSend(session.send);
+  const send = useSend(session.send);
   const replace = current !== undefined || view.starting === true;
-  const sendNew = useSkillSend(session.send, { replace, startNew: session.startNew });
+  const sendNew = useSend(session.send, { replace, startNew: session.startNew });
   const chat: ChatController = useMemo(
     () => ({
       conversations: conversations ?? NO_CONVERSATIONS,

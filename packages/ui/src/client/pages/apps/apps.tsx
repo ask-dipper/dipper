@@ -5,7 +5,6 @@ import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api as dipperApi, type Api, type Session } from "../../api.ts";
 import { usePageChat } from "../../page-chat.ts";
-import { askPanel } from "../../chat/panel-size.ts";
 import { useLoad } from "../../data/load.ts";
 import { RowsSkeleton, type RowMenu } from "../../library/app-rows.tsx";
 import type { HubMenu } from "../../library/hub-listing.tsx";
@@ -66,8 +65,8 @@ function PageSkeleton(): ReactNode {
 const NEW_APP = "I'd like to make a new app. Ask me what it should show.";
 
 /**
- * New app, for editors with a chat: it opens the chat as a full page on a new conversation, where
- * the person says what they want and the agent makes the app's draft.
+ * New app, for editors with a chat: it opens the chat on a new conversation, where the person says
+ * what they want and the agent makes the app's draft.
  */
 function NewApp({ editor }: { readonly editor: boolean }): ReactNode {
   const ask = usePageChat()?.ask;
@@ -77,7 +76,6 @@ function NewApp({ editor }: { readonly editor: boolean }): ReactNode {
       size="sm"
       className="gap-1.5"
       onClick={() => {
-        askPanel("full");
         ask({ text: NEW_APP });
       }}
     >

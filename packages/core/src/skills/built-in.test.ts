@@ -95,9 +95,9 @@ describe("the built-in skills", () => {
     ]);
   });
 
-  it("mark the skills that build something as opening the chat as a full page", async () => {
-    const full = (await builtInSkills()).filter(({ fullPage }) => fullPage === true);
-    expect(full.map(({ name }) => name)).toEqual([
+  it("mark the skills that build something", async () => {
+    const builds = (await builtInSkills()).filter((skill) => skill.builds === true);
+    expect(builds.map(({ name }) => name)).toEqual([
       "build-a-cube",
       "build-a-mart",
       "build-a-pipeline",
