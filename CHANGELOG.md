@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.17
+
 - A sketch's callouts now sit on top of the card they are pinned to and are never cut off. A note too tall for its card, such as a long one on a KPI, starts under the card's title and hangs over its bottom edge, where it used to lose its first lines and cover the title. While editing, + Callout sits above a card's notes. Upgrade step: none.
 
 ## 0.1.16
