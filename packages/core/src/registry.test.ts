@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 import { commandSummary } from "./commands/catalog.ts";
 import { metricDraft } from "./commands/metric-drafts.ts";
 import { segmentDraft } from "./commands/segment-commands.ts";
+import { DRAFT_KINDS } from "./commands/draft.ts";
 import { commandIndex, commands } from "./registry.ts";
+
+/** A dotted word, such as a command name (load.list), a file (access.yaml), or a draft kind. */
+const DOTTED = /\b[a-z][a-z_]*(?:\.[a-z_]+)+\b/g;
+/** A file a command's text names, such as toolkit.env or dipper.config.yaml. */
+const FILE = /\.(?:env|ya?ml|md|json|js|sql|csv)$/;
+/** dipper.config.yaml keys that start like a command group. */
+const CONFIG_KEYS = new Set(["home.refresh"]);
 
 describe("the registry's command names", () => {
   it("rejects two commands with the same name when building the registry", () => {
@@ -24,6 +32,26 @@ describe("the registry's command lines", () => {
   it("each start with what the command does, such as Lists or Returns", () => {
     const others = commands.filter((command) => !/^[A-Z][a-z]*s\b/.test(commandSummary(command)));
     expect(others.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("name only commands that exist, so a rename leaves no dead name for the agent to call", () => {
+    const named = new Set(commands.map(({ name }) => name));
+    const groups = new Set(commands.map(({ name }) => name.split(".")[0]));
+    const kinds = new Set<string>(DRAFT_KINDS.map(({ noun }) => noun));
+    const dead = commands.flatMap((command) =>
+      [commandSummary(command), command.description, command.guidance ?? ""]
+        .flatMap((text) => [...text.matchAll(DOTTED)].map(([word]) => word))
+        .filter(
+          (word) =>
+            groups.has(word.split(".")[0]) &&
+            !named.has(word) &&
+            !kinds.has(word) &&
+            !FILE.test(word) &&
+            !CONFIG_KEYS.has(word),
+        )
+        .map((word) => `${command.name} names ${word}`),
+    );
+    expect([...new Set(dead)]).toEqual([]);
   });
 
   it("say when to pick a command over the one the agent confuses it with", () => {
