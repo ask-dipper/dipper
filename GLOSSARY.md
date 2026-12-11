@@ -285,10 +285,10 @@ _Avoid_: suggestion
 ## Agent
 
 **Thinking level**:
-How much reasoning the AI model uses before it answers. Anyone can choose a supported level for their conversation. This is separate from Fast.
+How much reasoning the AI model uses before it answers. Anyone can choose a supported level for their conversation. This is separate from Speed.
 
-**Fast**:
-A Developer’s option to request faster service for a conversation on local Codex. It does not change the thinking level, switch models, or bypass usage caps.
+**Speed**:
+How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.
 
 **Phrase**:
 A few exact ways to ask for one cheap thing, such as "dark mode", that Dipper settles itself with a read command and a fixed reply, without the AI model. Anything said another way goes to the AI model.
