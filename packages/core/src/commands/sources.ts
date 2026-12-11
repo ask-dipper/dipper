@@ -89,7 +89,7 @@ export const sourceList = defineCommand({
   input: Type.Object({}, { additionalProperties: false }),
   output: SourceList,
   effects: "read",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async (_input, context) => {
     const setup = sourcesOf(context);
@@ -119,7 +119,7 @@ export const sourceKeyForm = defineCommand({
   input: SourceName,
   output: KeyForm,
   effects: "read",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async ({ source, connection }, context) => {
     const { placement, all } = await placementFor(context, source, connection);
@@ -186,7 +186,7 @@ export const sourceAdd = defineCommand({
   ),
   output: AddedSource,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async (input, context) => {
     const { placement } = await placementFor(context, input.source, input.connection);

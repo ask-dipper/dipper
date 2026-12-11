@@ -98,6 +98,11 @@ Use `app.edit` with one or more operations to change an app draft. Read back the
 another client, set `DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env`
 ([.env.example](.env.example)).
 
+To use Dipper from a coding agent on this machine, such as Claude Code or Cursor, add a stdio MCP
+server that runs `pnpm --silent dipper mcp --as dev@acme.com` from this folder. It offers every
+command an agent can run, including the data stack's
+([concept/external-mcp.md](concept/external-mcp.md#local-mcp)).
+
 The external MCP view builds as a standalone `packages/ui/dist/view.html`. Both `pnpm web` and
 `pnpm --filter @dipper/ui build` build it before serving. During development, run
 `pnpm --filter @dipper/ui build:mcp` and restart the web server to pick up later changes to the view.

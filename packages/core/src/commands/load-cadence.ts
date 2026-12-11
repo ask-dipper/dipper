@@ -27,7 +27,7 @@ export const loadCadencePreview = defineCommand({
   input: CadenceInput,
   output: CadenceChange,
   effects: "read",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async (input, context) => ({ result: await previewCadence(context, input) }),
 });
@@ -39,7 +39,7 @@ export const loadCadenceSet = defineCommand({
   input: CadenceInput,
   output: CadenceSet,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async (input, context) => ({ result: await setCadence(context, input) }),
 });

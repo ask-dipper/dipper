@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A developer can now use Dipper from a coding agent on their own machine, such as Claude Code or Cursor. `pnpm --silent dipper mcp --as <email>` serves Dipper's MCP tools over stdio on a new developer profile, which adds the data stack, modeling, routine, and access commands to what Claude and ChatGPT get. `--profile analyst` offers exactly what they get, and `--read-only` changes nothing. `/mcp` is unchanged and still offers only the analyst commands. Entering a source's key, tokens, and code runs stay off every MCP connection. Upgrade step: none.
+
 ## 0.1.18
 
 - The chat no longer expands to a full page on its own. Running a skill that builds something, a wide answer, New app, and Home's Build an app all leave it docked beside the page. The Expand button and G, J, then E still make it a full page when a person wants one. `skill.list` and `skill.get` now mark the skills that build something with `builds` in place of `fullPage`.

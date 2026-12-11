@@ -73,6 +73,14 @@ describe("a client with no skills of its own", () => {
           `Run /${name} in Dipper chat, which drafts and checks the models and cubes.`,
         ),
       );
+      // The developer profile has the commands the skill drafts and checks with.
+      await expect(
+        runCommand(
+          "skill.get",
+          { name },
+          { ...developer, surface: { name: "mcp", scope: "write", profile: "developer" } },
+        ),
+      ).resolves.toMatchObject({ ok: true });
     },
   );
 

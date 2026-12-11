@@ -60,7 +60,7 @@ export const stackGet = defineCommand({
   role: "developer",
   orAdmin: true,
   orSupport: true,
-  mcp: false,
+  mcp: "developer",
   run: async (_input, { repoDir, toolkitNotes }) => {
     const pipelines = await readPipelines(repoDir, toolkitNotes);
     return {

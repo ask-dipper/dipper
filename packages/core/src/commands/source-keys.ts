@@ -166,7 +166,7 @@ export const sourceKeyRemove = defineCommand({
   ),
   output: Type.Object({ source: Type.String(), key: KeyStatus }),
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async ({ source, connection }, context) => {
     const { placement, sharing } = await keyed(context, source, connection, "remove");

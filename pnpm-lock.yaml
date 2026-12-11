@@ -296,6 +296,9 @@ importers:
       '@dipper/core':
         specifier: workspace:*
         version: link:../core
+      '@dipper/mcp-server':
+        specifier: workspace:*
+        version: link:../mcp-server
 
   packages/contracts:
     dependencies:

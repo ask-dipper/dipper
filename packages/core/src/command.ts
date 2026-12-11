@@ -42,12 +42,21 @@ export type Surface =
        * changes things; a personal token and any other sign-in only read. Unset means read.
        */
       readonly scope?: "read" | "write";
+      /**
+       * Which set of commands the connection is offered (concept/external-mcp.md#profiles):
+       * `analyst` for brand staff in Claude or ChatGPT, or `developer`, which adds the data stack,
+       * modeling, automation, and access commands. Unset means analyst.
+       */
+      readonly profile?: McpProfile;
     }
   | { readonly name: "web"; readonly via: "picker" | "session" | "token" | "render" }
   /** Dipper's in-app agent, running a command for the person in a conversation. */
   | { readonly name: "chat" }
   /** A script in a code run, calling a command as the person who asked (concept/sandbox.md). */
   | { readonly name: "sandbox" };
+
+/** The sets of commands an MCP connection can be offered (concept/external-mcp.md#profiles). */
+export type McpProfile = "analyst" | "developer";
 
 /** A client's monthly AI model amounts in US dollars (concept/models-and-usage.md#caps). */
 export interface Caps {
@@ -185,8 +194,11 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly effects: Effects;
   /** The lowest role that may run the command. */
   readonly role: Role;
-  /** False for a command the external MCP leaves out (concept/external-mcp.md). */
-  readonly mcp?: false;
+  /**
+   * Which MCP profiles leave the command out (concept/external-mcp.md#profiles): false for every
+   * one, and "developer" for all but the developer profile. Unset, every profile offers it.
+   */
+  readonly mcp?: false | "developer";
   /** False for a command the in-app agent leaves out, such as token.create (concept/commands.md). */
   readonly agent?: false;
   /** True for a command only the in-app agent runs, such as code.run (concept/sandbox.md). */

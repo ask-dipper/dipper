@@ -4,12 +4,13 @@
 /**
  * Who may run these: the people who may change the model and data stack, which is developers and
  * Dipper's support account. An admin manages people and groups, and needs the developer role to
- * build. Claude and ChatGPT never do.
+ * build. Claude and ChatGPT never do: only an MCP connection on the developer profile is offered
+ * these (concept/external-mcp.md#profiles).
  */
 export const FOR_AUTHORS = {
   role: "developer",
   orSupport: true,
-  mcp: false,
+  mcp: "developer",
 } as const;
 
 /** Who may run these commands, as each one's description ends. */
