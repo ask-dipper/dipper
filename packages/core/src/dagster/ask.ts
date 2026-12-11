@@ -2,8 +2,14 @@
 // that calls Dagster and hands it to them.
 import type { Static, TSchema } from "typebox";
 
+/** One question for Dagster. */
+export interface Question {
+  readonly query: string;
+  readonly variables?: unknown;
+  readonly signal: AbortSignal | undefined;
+  /** How long to wait for the reply, where Dagster needs longer than a listing takes. */
+  readonly timeoutMs?: number;
+}
+
 /** Asks Dagster one question and reads its reply as the schema says. */
-export type Ask = <T extends TSchema>(
-  question: { query: string; variables?: unknown; signal: AbortSignal | undefined },
-  schema: T,
-) => Promise<Static<T>>;
+export type Ask = <T extends TSchema>(question: Question, schema: T) => Promise<Static<T>>;

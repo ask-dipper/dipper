@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Extending a source's history, changing how often it loads, and turning a source on no longer fail with "Dagster didn't answer within 15 seconds" on a stack whose code location takes longer than that to reload. Dipper now waits up to a minute for the reload. Before, it gave up, put `client.yaml` back, and left Dagster briefly showing the new setting. Upgrade step: none.
+
 ## 0.1.20
 
 - Claude Desktop and other MCP hosts can now use Dipper's `edit_app` tool without rejecting it for an oversized schema. `edit_app` now lists its ops by name and points to `command.describe` for each op's fields, shrinking its schema from ~123 KB to ~3.5 KB while keeping full validation when it runs. Upgrade step: none.

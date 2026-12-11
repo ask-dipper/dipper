@@ -1,7 +1,7 @@
 // The Dagster client against a fake Dagster that answers with replies recorded from a real one
 // (Dagster 1.13.28, over a small made-up repository shaped like the pipelines toolkit's jobs).
 import { writeFile } from "node:fs/promises";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCommand } from "../registry.ts";
 import { pipelineDropJobs } from "../sources/library.ts";
 import { contractWithoutConnectors, setUp } from "../test/sources.ts";
@@ -424,6 +424,22 @@ describe("reload", () => {
     expect(dagster.received[0]?.query).toContain("reloadRepositoryLocation");
     expect(dagster.received[0]?.variables).toEqual({ location: "ingestion" });
     expect(dagster.received).toHaveLength(2);
+  });
+
+  it("waits a minute for the reload, which loads every definition again, and 15 seconds for the listing", async () => {
+    const limits = vi.spyOn(AbortSignal, "timeout");
+    dagster.replies.push({ body: reloaded }, { body: listing });
+    await reloading();
+    expect(limits.mock.calls).toEqual([[60_000], [15_000]]);
+    limits.mockRestore();
+  });
+
+  it("says how long it waited when the reload gets no answer", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const limits = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(20));
+    dagster.replies.push("silent");
+    await expect(reloading()).rejects.toThrow("Dagster didn't answer within 60 seconds.");
+    limits.mockRestore();
   });
 
   it("says so when the location reloaded with the schedule as it was", async () => {

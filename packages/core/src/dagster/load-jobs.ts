@@ -109,14 +109,24 @@ function reasonOf(
   return firstLine(causes.at(-1)?.message) ?? firstLine(message) ?? "Dagster gave no reason.";
 }
 
+/**
+ * Dagster answers a reload only once the code location has loaded every definition again, which
+ * takes about 20 seconds on a client's ingestion location and longer behind another reload.
+ */
+const RELOAD_TIMEOUT_MS = 60_000;
+
 /** Reloads the code location, and says whether its definitions loaded again. */
 async function reload(
   ask: Ask,
   location: string,
   signal: AbortSignal | undefined,
 ): Promise<ReloadOutcome> {
-  const { reloaded } = (await ask({ query: RELOAD, variables: { location }, signal }, Reloaded))
-    .data;
+  const { reloaded } = (
+    await ask(
+      { query: RELOAD, variables: { location }, signal, timeoutMs: RELOAD_TIMEOUT_MS },
+      Reloaded,
+    )
+  ).data;
   if (reloaded.__typename !== "WorkspaceLocationEntry") {
     return { ok: false, reason: reasonOf(reloaded.message) };
   }
