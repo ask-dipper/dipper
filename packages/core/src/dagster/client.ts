@@ -19,7 +19,7 @@ import { PIPE_CHECK_JOB, type PipeChecks } from "../pipes/checks.ts";
 import { latestPipeCheck, pipeCheckFilter } from "./pipe-checks.ts";
 import type { Lookups } from "../sources/table-option.ts";
 import { lookedUp, runFilter } from "./lookups.ts";
-import type { Ask } from "./ask.ts";
+import type { Ask, Question } from "./ask.ts";
 import { findJob, launch } from "./job-operations.ts";
 import { loadsThrough, startableLoad } from "./load-jobs.ts";
 import { readsThrough } from "./overview.ts";
@@ -32,33 +32,27 @@ import type { LoadHistories } from "../loads/history.ts";
 /** Dagster answers a listing or queues a run within seconds. */
 const TIMEOUT_MS = 15_000;
 
-function dagsterUpstream(url: string): Upstream {
+function dagsterUpstream(url: string, timeoutMs: number): Upstream {
   return {
     name: "Dagster",
-    timedOut: "Dagster didn't answer within 15 seconds.",
+    timedOut: `Dagster didn't answer within ${String(timeoutMs / 1000)} seconds.`,
     unreachable: `Can't reach Dagster at ${url}.`,
   };
-}
-
-interface Question {
-  readonly query: string;
-  readonly variables?: unknown;
-  readonly signal: AbortSignal | undefined;
 }
 
 /** Asks Dagster one question and reads its reply as the schema says. */
 async function fetchGraphQL<T extends TSchema>(
   url: string,
-  { query, variables, signal }: Question,
+  { query, variables, signal, timeoutMs = TIMEOUT_MS }: Question,
   schema: T,
 ): Promise<Static<T>> {
   const response = await fetch(`${url}/graphql`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ query, variables }),
-    signal: within(TIMEOUT_MS, signal),
+    signal: within(timeoutMs, signal),
   }).catch((error: unknown) => {
-    throw noReply(dagsterUpstream(url), error, signal);
+    throw noReply(dagsterUpstream(url, timeoutMs), error, signal);
   });
   if (!response.ok) {
     throw new CommandError("upstream", `Dagster failed (${String(response.status)}).`);
