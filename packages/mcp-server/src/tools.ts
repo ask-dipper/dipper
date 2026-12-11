@@ -7,6 +7,7 @@ import {
   draft2020,
   failure,
   runCommand,
+  shortInput,
   version,
   type Config,
   type Context,
@@ -117,10 +118,10 @@ const COMMAND_TOOLS: readonly CommandTool[] = [
   { tool: "publish_app", command: "app.publish", does: "publish" },
 ];
 
-/** A tool from COMMAND_TOOLS with its command's description and input. */
+/** A tool from COMMAND_TOOLS with its command's description and compact input schema. */
 interface ResolvedTool extends CommandTool {
   readonly description: string;
-  readonly input: TSchema;
+  readonly input: Record<string, unknown>;
 }
 
 /**
@@ -135,7 +136,7 @@ export function commandTools(table: readonly CommandTool[] = COMMAND_TOOLS): Res
         `The MCP tool ${entry.tool} names ${entry.command}, which the MCP server doesn't offer.`,
       );
     }
-    return { ...entry, description: command.description, input: command.input };
+    return { ...entry, description: command.description, input: shortInput(offered, command) };
   });
 }
 
@@ -217,7 +218,7 @@ function registerCommandTools(
   for (const { tool, command, hint, view, does = "read", adds, description, input } of tools) {
     const registration = {
       description: hint === undefined ? description : `${description} ${hint}`,
-      inputSchema: jsonSchema(input),
+      inputSchema: standardJsonSchema(() => input),
       annotations: ANNOTATIONS[does],
     };
     const callback = async (args: unknown) => {
@@ -296,18 +297,28 @@ function registerRunTool(
 }
 
 /**
- * Hands the host the command's own schema. The command checks its input when it runs, with
- * clearer messages than the SDK's, so the SDK passes the arguments through unchanged.
+ * Wraps a JSON Schema 2020-12 object for the MCP SDK. The command checks its input when it runs,
+ * with clearer messages than the SDK's, so the SDK passes the arguments through unchanged.
  */
-export function jsonSchema(schema: TSchema): StandardSchemaWithJSON<unknown, unknown> {
+function standardJsonSchema(
+  json: () => Record<string, unknown>,
+): StandardSchemaWithJSON<unknown, unknown> {
   return {
     "~standard": {
       version: 1,
       vendor: "dipper",
       validate: (value) => ({ value }),
-      jsonSchema: { input: () => draft2020(schema), output: () => draft2020(schema) },
+      jsonSchema: { input: json, output: json },
     },
   };
+}
+
+/**
+ * Hands the host the command's own schema. The command checks its input when it runs, with
+ * clearer messages than the SDK's, so the SDK passes the arguments through unchanged.
+ */
+export function jsonSchema(schema: TSchema): StandardSchemaWithJSON<unknown, unknown> {
+  return standardJsonSchema(() => draft2020(schema));
 }
 
 /**
