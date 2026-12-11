@@ -46,7 +46,7 @@ describe("the registry's command lines", () => {
 });
 
 /** Where a command's result names a run in Dagster it started (followed.ts). */
-const RUN_KEYS = ["run", "drop", "historyLoad", "projectCheck"];
+const RUN_KEYS = ["run", "drop", "historyLoad", "projectCheck", "build"];
 /** Commands that return details about a preexisting run. */
 const EXISTING_RUN = new Set([
   "run.cancel",
@@ -55,12 +55,17 @@ const EXISTING_RUN = new Set([
   "load.history.trim.status",
 ]);
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The keys a result can carry: the schema's own, or those of any shape a union allows. */
 const propertiesOf = (schema: unknown): string[] => {
-  if (typeof schema !== "object" || schema === null || !("properties" in schema)) {
+  if (!isRecord(schema)) {
     return [];
   }
-  const { properties } = schema;
-  return typeof properties === "object" && properties !== null ? Object.keys(properties) : [];
+  const { properties, anyOf } = schema;
+  const own = isRecord(properties) ? Object.keys(properties) : [];
+  return Array.isArray(anyOf) ? [...own, ...anyOf.flatMap(propertiesOf)] : own;
 };
 
 describe("the registry's commands that start a run", () => {

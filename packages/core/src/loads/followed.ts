@@ -1,7 +1,7 @@
 // Runs a command started, read until they end (concept/data-stack.md#runs, "Followed runs"). A
-// command marked `starts: "run"` answers with the run it started: a run in Dagster under `run` or
-// `drop` or `projectCheck`, or a history load under `historyLoad`, which ends when all its days
-// end. The chat follows them for its conversation, and the CLI waits on them with --wait.
+// command marked `starts: "run"` answers with the run it started: a run in Dagster under `run`,
+// `drop`, `projectCheck`, or `build`, the build a publish starts, or a history load under
+// `historyLoad`, which ends when all its days end. The chat follows them for its conversation, and the CLI waits on them with --wait.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { loadTitle } from "./titles.ts";
@@ -30,17 +30,18 @@ const isFields = (value: unknown): value is Fields =>
 const idOf = (value: unknown): string | undefined =>
   isFields(value) && typeof value["id"] === "string" ? value["id"] : undefined;
 
+/** Where a result names a run in Dagster the command started. */
+const RUN_KEYS = ["run", "drop", "projectCheck", "build"];
+
 /** The runs a command's result says it started, with the input it ran with. */
 export function startedRuns(input: unknown, result: unknown): Followed[] {
   if (!isFields(result)) {
     return [];
   }
-  const runs = [result["run"], result["drop"], result["projectCheck"]].flatMap(
-    (value): Followed[] => {
-      const id = idOf(value);
-      return id === undefined ? [] : [{ kind: "run", id }];
-    },
-  );
+  const runs = RUN_KEYS.flatMap((key): Followed[] => {
+    const id = idOf(result[key]);
+    return id === undefined ? [] : [{ kind: "run", id }];
+  });
   const history = idOf(result["historyLoad"]);
   const load = isFields(input) && typeof input["load"] === "string" ? input["load"] : undefined;
   return history === undefined || load === undefined

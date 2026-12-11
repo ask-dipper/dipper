@@ -307,6 +307,9 @@ const draftPublish = defineCommand({
   ]),
   output: Type.Union([outputs("publish"), BatchPublishResult]),
   effects: "write",
+  // A dbt model's, snapshot's, or seed's publish answers with the dbt_build it started, under
+  // build, so the chat follows it and carries on when it ends. Every other kind starts none.
+  starts: "run",
   ...FOR_AUTHORS,
   orAdmin: true,
   example: { kind: "metric", name: "orders.big_orders", version: 2 },
