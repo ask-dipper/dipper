@@ -59,7 +59,7 @@ Admins and developers change `access.yaml` from Dipper, in the chat and the CLI,
   - Dipper never adds, changes, or removes a support account, or changes its groups: they are mine, and I change them in the client repo.
 - **A new group sees only what `everyone` sees in Cube** until a cube's access policy names it ([metrics](metrics.md#changing-the-model)). A new scope hides nothing until one does.
 - **Restricting an app to a group** is its visibility, set with `app.set` ([below](#what-groups-and-scopes-control)). So "add a group for Brand with these people, and restrict Weekly sales to it" is two changes, `access.edit` with `group.create` and then `app.set`. The in-app agent asks before each, as "Add the group brand?" and then "Change who can see Weekly sales?", and each commits on its own.
-- **Where.** The chat and the CLI. Not the external MCP: Claude and ChatGPT don't change who can use Dipper or what anyone sees.
+- **Where.** The chat and the CLI, and an MCP connection on the developer profile, which in v1 is the local one ([external MCP](external-mcp.md#profiles)). Not the analyst profile: Claude and ChatGPT don't change who can use Dipper or what anyone sees.
 
 ### Renaming and removing a group
 

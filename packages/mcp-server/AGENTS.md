@@ -9,6 +9,10 @@ External MCP: how Claude, ChatGPT, and other MCP hosts use Dipper. The web serve
 - `src/tools.ts` lists a small fixed set of tools. Each runs its command as the caller through
   `runCommand`, so roles and groups hold. Which commands MCP offers, and whether a caller may
   write, is decided in `packages/core/src/surface.ts`, not here.
+- `src/stdio.ts` is the local MCP that `dipper mcp` starts: the same tools over stdio, as the
+  person `--as` names, on the developer profile unless told otherwise. `/mcp` serves only the
+  analyst profile. Which commands each profile offers is pinned in
+  `packages/core/src/mcp-offer.test.ts`.
 - `src/prompts.ts` turns each skill the person may run into an MCP prompt.
   `src/instructions.ts` sends the brand's `context.md` as the server's instructions, marked as the
   brand's words.

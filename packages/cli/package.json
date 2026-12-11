@@ -8,6 +8,7 @@
     "dipper": "./src/main.ts"
   },
   "dependencies": {
-    "@dipper/core": "workspace:*"
+    "@dipper/core": "workspace:*",
+    "@dipper/mcp-server": "workspace:*"
   }
 }

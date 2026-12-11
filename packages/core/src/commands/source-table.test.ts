@@ -656,7 +656,8 @@ describe("the source.table commands", () => {
       });
       expect(commands.find((each) => each.name === name)).toMatchObject({
         role: "developer",
-        mcp: false,
+        // Only an MCP connection on the developer profile is offered them.
+        mcp: "developer",
       });
     }
   });

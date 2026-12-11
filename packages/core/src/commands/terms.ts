@@ -58,7 +58,7 @@ export const termPreview = defineCommand({
   }),
   effects: "read",
   role: "editor",
-  mcp: false,
+  mcp: "developer",
   run: async (term, context) => {
     const before = await readFile(join(context.repoDir, TERMS_FILE), "utf8").catch(
       ifMissing(undefined),

@@ -16,7 +16,7 @@ export const toolkitGet = defineCommand({
   output: PipelinesVersion,
   effects: "read",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async (_input, { repoDir, toolkitNotes }) => {
     const pinned = await pinnedVersion(repoDir);
     if (pinned === undefined) {

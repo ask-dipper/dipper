@@ -87,7 +87,7 @@ export const loadHistoryTrimPreview = defineCommand({
   starts: "run",
   unasked: true,
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ load, cutoff }, context) => {
     const { source, resource, warnings } = await trimOf(context, load);
     const revision = await revisionOf(context);
@@ -188,7 +188,7 @@ export const loadHistoryTrimApply = defineCommand({
   effects: "write",
   starts: "run",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ load, cutoff, preview, projectCheck }, context) => {
     const { source, first, retainFrom, resource, warnings } = await trimOf(context, load);
     if (retainFrom !== undefined && cutoff < retainFrom) {
@@ -255,7 +255,7 @@ export const loadHistoryTrimStatus = defineCommand({
   output: TrimStatus,
   effects: "read",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ run: id }, context) => {
     const run = await checkedRun(context, id, TRIM_JOB);
     const fields = report(run, TRIM_REPORT_STEP);
@@ -287,7 +287,7 @@ export const loadHistoryTrimRebuild = defineCommand({
   effects: "write",
   starts: "run",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ run, retry }, context) => ({
     result: { run: await rebuildAfterTrim(context, run, retry === true) },
   }),

@@ -342,6 +342,7 @@ const draftSummary = defineCommand({
   effects: "read",
   ...FOR_AUTHORS,
   orAdmin: true,
+  mcp: false,
   agent: false,
   run: async ({ kind, name, version }, context) => {
     const { approval } = kindOf(context, kind, name);

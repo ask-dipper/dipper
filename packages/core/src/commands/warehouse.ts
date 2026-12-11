@@ -84,7 +84,7 @@ export const warehouseGet = defineCommand({
   }),
   effects: "read",
   role: "viewer",
-  mcp: false,
+  mcp: "developer",
   run: async (_input, { person, repoDir, warehouse }) => {
     const { kind, database } = warehouse ?? { kind: "duckdb" };
     const about = { kind, name: NAMES[kind] ?? kind, sql: dbtSqlOf(kind) };
@@ -131,7 +131,7 @@ export const warehouseQuery = defineCommand({
   }),
   effects: "read",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ sql }, context) => {
     const { kind } = context.warehouse ?? { kind: "duckdb" };
     if (!CHECKED.has(kind)) {

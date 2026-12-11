@@ -9,6 +9,7 @@ export const terminal: Io = {
   err: (text) => {
     console.error(text);
   },
+  streams: { input: process.stdin, output: process.stdout },
 };
 
 if (import.meta.main) {

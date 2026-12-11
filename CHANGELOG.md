@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A developer can now use Dipper from a coding agent on their own machine, such as Claude Code or Cursor. `pnpm --silent dipper mcp --as <email>` serves Dipper's MCP tools over stdio on a new developer profile, which adds the data stack, modeling, routine, and access commands to what Claude and ChatGPT get. `--profile analyst` offers exactly what they get, and `--read-only` changes nothing. `/mcp` is unchanged and still offers only the analyst commands. Entering a source's key, tokens, and code runs stay off every MCP connection. Upgrade step: none.
 - The chat now picks up by itself after it publishes a dbt model, snapshot, or seed. Dipper follows the build the publish starts, shows the wait, and carries on with the next step when the build ends, where a person used to have to write again. On the CLI, `draft.publish` takes `--wait`. Upgrade step: none.
 
 ## 0.1.18

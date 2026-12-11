@@ -41,7 +41,7 @@ export const themeSeriesSet = defineCommand({
   effects: "write",
   role: "viewer",
   admin: true,
-  mcp: false,
+  mcp: "developer",
   run: async (input, context) => ({
     result: { changed: await setSeriesColor(context, input) },
   }),

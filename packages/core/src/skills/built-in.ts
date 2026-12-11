@@ -66,7 +66,9 @@ export function skillHandoff(skill: Skill, surface: Surface): string | undefined
   if (skill.name === "build-a-pipeline") {
     return "Run /build-a-pipeline in Dipper chat. If the source needs a key, enter it in the secure form in Dipper chat, never in a message.";
   }
-  if (["shopify-sales", "build-a-mart", "build-a-cube"].includes(skill.name)) {
+  // The developer profile offers the commands that draft and check models and cubes.
+  const models = surface.profile !== "developer";
+  if (models && ["shopify-sales", "build-a-mart", "build-a-cube"].includes(skill.name)) {
     return `Run /${skill.name} in Dipper chat, which drafts and checks the models and cubes.`;
   }
   if (surface.scope !== "write" && ["build-app", "set-up-dipper"].includes(skill.name)) {

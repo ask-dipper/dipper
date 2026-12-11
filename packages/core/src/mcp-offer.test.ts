@@ -1,12 +1,13 @@
-// The exact commands Claude, ChatGPT, and other MCP hosts can run (concept/external-mcp.md). A
-// command is offered unless it says `mcp: false`, so this list is what keeps a new command from
-// reaching a third party's model by default.
+// The exact commands Claude, ChatGPT, and other MCP hosts can run on each profile
+// (concept/external-mcp.md#profiles). A command is offered on both unless it says `mcp: false` or
+// `mcp: "developer"`, so these lists are what keep a new command from reaching a third party's
+// model by default.
 import { assert, describe, it } from "vitest";
 import { commands } from "./registry.ts";
 import { offers } from "./surface.ts";
 
 const DECIDE =
-  "A command's MCP offer changed. Decide whether Claude, ChatGPT, and other MCP hosts should run it. If not, give it `mcp: false`. If so, add its name to this list and, for a write, describe it on the consent page (packages/ui/src/consent-coverage.test.ts).";
+  'A command\'s MCP offer changed. Decide whether Claude, ChatGPT, and other MCP hosts should run it. If not, give it `mcp: false`. If only on the developer profile, give it `mcp: "developer"` and add its name to the developer list. If on both, add its name to the analyst list and, for a write, describe it on the consent page (packages/ui/src/consent-coverage.test.ts).';
 
 const READS = [
   "discover",
@@ -83,20 +84,170 @@ const WRITES = [
   "load.schedule",
 ];
 
-/** Every command the external MCP offers a connection that may write. */
-const offered = commands.filter((command) => offers({ name: "mcp", scope: "write" }, command));
+/** The reads the developer profile adds to the analyst profile's. */
+const DEVELOPER_READS = [
+  "draft.get",
+  "draft.list",
+  "draft.check.get",
+  "draft.preview",
+  "cube.join.preview",
+  "cube.get",
+  "mart.list",
+  "mart.get",
+  "mart.sql",
+  "lineage.get",
+  "cube.view.get",
+  "dbt.get",
+  "dbt.cleanup.list",
+  "term.preview",
+  "event.preview",
+  "skill.reference",
+  "skill.preview",
+  "hub.history",
+  "access.list",
+  "routine.list",
+  "routine.get",
+  "routine.runs",
+  "stack.get",
+  "toolkit.get",
+  "warehouse.get",
+  "warehouse.query",
+  "load.history.trim.status",
+  "load.cadence.preview",
+  "run.logs",
+  "dagster.job.list",
+  "dagster.sensor.list",
+  "dagster.asset.list",
+  "source.list",
+  "source.tables",
+  "source.declared",
+  "source.key.form",
+  "source.pipe.list",
+  "source.pipe.get",
+  "source.pipe.diagnose.get",
+];
+
+/** The writes the developer profile adds to the analyst profile's. */
+const DEVELOPER_WRITES = [
+  "draft.check",
+  "draft.publish",
+  "draft.discard",
+  "metric.draft",
+  "segment.draft",
+  "cube.remove",
+  "cube.join.add",
+  "cube.join.remove",
+  "cube.access.draft",
+  "cube.edit",
+  "dimension.draft",
+  "cube.change",
+  "model.rename",
+  "cube.draft",
+  "cube.view.draft",
+  "cube.view.remove",
+  "cube.view.edit",
+  "dbt.draft",
+  "dbt.edit",
+  "dbt.remove",
+  "dbt.cleanup",
+  "dbt.snapshot.draft",
+  "dbt.snapshot.remove",
+  "dbt.seed.draft",
+  "dbt.seed.edit",
+  "dbt.seed.remove",
+  "skill.publish",
+  "skill.remove",
+  "app.copy",
+  "hub.restore",
+  "access.edit",
+  "access.person.invite",
+  "theme.series.set",
+  "routine.create",
+  "routine.update",
+  "routine.pause",
+  "routine.resume",
+  "routine.remove",
+  "routine.run",
+  "routine.grant.revoke",
+  "home.mirror.refresh",
+  "load.history.extend",
+  "load.history.trim.preview",
+  "load.history.trim.apply",
+  "load.history.trim.rebuild",
+  "load.history.start",
+  "load.history.cancel",
+  "load.cadence.set",
+  "load.time.set",
+  "run.cancel",
+  "source.declare",
+  "source.key.remove",
+  "source.add",
+  "source.table.options",
+  "source.table.add",
+  "source.table.remove",
+  "source.table.data.remove",
+  "source.remove",
+  "source.data.remove",
+  "source.schedule.add",
+  "source.pipe.draft",
+  "source.pipe.test",
+  "source.pipe.diagnose",
+  "source.pipe.remove",
+];
+
+/** Never on any profile: a key typed into a tool call would pass through the host's AI model. */
+const NEVER = ["source.key.set", "token.create", "token.list", "token.revoke", "code.run"];
+
+const offeredOn = (profile: "analyst" | "developer" | undefined) =>
+  commands.filter((command) =>
+    offers({ name: "mcp", scope: "write", ...(profile === undefined ? {} : { profile }) }, command),
+  );
+
+const namesOf = (offered: typeof commands, reads: boolean): string[] =>
+  offered.filter(({ effects }) => (effects === "read") === reads).map(({ name }) => name);
 
 const sorted = (names: readonly string[]): string[] => names.toSorted();
 
-describe("the commands the external MCP offers", () => {
-  it("are exactly the pinned reads", () => {
-    const reads = offered.filter(({ effects }) => effects === "read").map(({ name }) => name);
-    assert.deepEqual(sorted(reads), sorted(READS), DECIDE);
+describe.each([undefined, "analyst"] as const)(
+  "the commands the external MCP offers the analyst profile (profile %s)",
+  (profile) => {
+    const offered = offeredOn(profile);
+
+    it("are exactly the pinned reads", () => {
+      assert.deepEqual(sorted(namesOf(offered, true)), sorted(READS), DECIDE);
+    });
+
+    it("are exactly the pinned writes", () => {
+      assert.deepEqual(sorted(namesOf(offered, false)), sorted(WRITES), DECIDE);
+    });
+  },
+);
+
+describe("the commands the external MCP offers the developer profile", () => {
+  const offered = offeredOn("developer");
+
+  it("are the analyst reads and exactly the pinned developer reads", () => {
+    assert.deepEqual(
+      sorted(namesOf(offered, true)),
+      sorted([...READS, ...DEVELOPER_READS]),
+      DECIDE,
+    );
   });
 
-  it("are exactly the pinned writes", () => {
-    const writes = offered.filter(({ effects }) => effects !== "read").map(({ name }) => name);
-    assert.deepEqual(sorted(writes), sorted(WRITES), DECIDE);
+  it("are the analyst writes and exactly the pinned developer writes", () => {
+    assert.deepEqual(
+      sorted(namesOf(offered, false)),
+      sorted([...WRITES, ...DEVELOPER_WRITES]),
+      DECIDE,
+    );
+  });
+
+  it("leave out key entry, tokens, and code runs", () => {
+    const names = new Set(offered.map(({ name }) => name));
+    assert.deepEqual(
+      NEVER.filter((name) => names.has(name)),
+      [],
+    );
   });
 
   it("include none that needs a web session, since refusal checks offers alone", () => {
@@ -105,6 +256,13 @@ describe("the commands the external MCP offers", () => {
       needSession.map(({ name }) => name),
       [],
       "A command that needs a signed-in web session must also say `mcp: false`.",
+    );
+  });
+
+  it("include no external command", () => {
+    assert.deepEqual(
+      offered.filter(({ effects }) => effects === "external"),
+      [],
     );
   });
 });

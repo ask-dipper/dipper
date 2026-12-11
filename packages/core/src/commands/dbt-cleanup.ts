@@ -74,7 +74,7 @@ export const dbtCleanupList = defineCommand({
   input: NOTHING,
   output: Type.Array(ModelName),
   effects: "read",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async (_input, context) => {
     const { repoDir } = context;
@@ -109,7 +109,7 @@ export const dbtCleanup = defineCommand({
   output: ModelCleanup,
   effects: "write",
   starts: "run",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async ({ model }, context) =>
     withWriteLock(

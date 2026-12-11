@@ -29,7 +29,7 @@ import { changeRepoFile } from "../change-repo.ts";
 const ACCESS_FILE = "access.yaml";
 
 /** Admins and developers change people and groups. */
-export const MANAGERS = { role: "developer", orAdmin: true, mcp: false } as const;
+export const MANAGERS = { role: "developer", orAdmin: true, mcp: "developer" } as const;
 
 export const COMMITS_ACCESS =
   "Commits access.yaml as you, and takes effect on the next request. Admins and developers only.";

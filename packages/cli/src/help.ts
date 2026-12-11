@@ -14,11 +14,15 @@ export const USAGE = `Usage:
   dipper --as <email> <command> [<JSON> | --input-file <path|->] [--json] [--wait]
   dipper help [--as <email>] [<namespace> | <command> | --all]
   dipper <command> --help
+  dipper mcp --as <email> [--profile analyst|developer] [--read-only]
   dipper validate
   dipper feedback-review [--days <days>]
   dipper --version`;
 
 const VALIDATE = "validate: Check a workspace repo's files.";
+
+const MCP =
+  "mcp: Serve Dipper's MCP tools over stdio to an agent on this machine, such as Claude Code or Cursor, as one person. The developer profile adds the data stack, modeling, automation, and access commands; --profile analyst offers what Claude and ChatGPT get, and --read-only changes nothing.";
 
 const REVIEW =
   "feedback-review: Print chat ratings and questions left unanswered from the stack's database. Covers 30 days unless --days is given.";
@@ -49,7 +53,7 @@ function index(): string {
   const groups = TASKS.map(
     ([id, title, start]) => `  ${title}: ${start}\n    ${namespacesOf(id).join(", ")}`,
   );
-  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${VALIDATE}\n\n${REVIEW}`;
+  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}`;
 }
 
 function heading({ name, effects, role }: Command): string {

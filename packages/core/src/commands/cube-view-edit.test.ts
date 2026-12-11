@@ -104,7 +104,8 @@ describe("cube.view.get and cube.view.edit", () => {
       });
     }
     const made = commands.filter(({ name }) => /^cube\.view\.(get|edit)$/.test(name));
-    expect(made.map(({ mcp }) => mcp)).toEqual([false, false]);
+    // Only an MCP connection on the developer profile is offered them.
+    expect(made.map(({ mcp }) => mcp)).toEqual(["developer", "developer"]);
   });
 
   it("read a view written by hand, which cube.view.draft sends here", async () => {

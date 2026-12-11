@@ -5,6 +5,7 @@
 // aren't commands a client's person runs, so neither is recorded. main.ts runs it on the process's
 // arguments; tests call it here, since starting a process for each test is slow.
 import { readFileSync } from "node:fs";
+import type { Readable, Writable } from "node:stream";
 import { parseArgs } from "node:util";
 import {
   commands,
@@ -23,8 +24,10 @@ import {
   type Config,
   type Context,
   type Envelope,
+  type McpProfile,
   type OpenStores,
 } from "@dipper/core";
+import { localMcp } from "@dipper/mcp-server";
 import { writeExportFile } from "./export-out.ts";
 import { help, USAGE } from "./help.ts";
 import { allSucceeded, pauseFor, waitOnRuns } from "./wait.ts";
@@ -37,6 +40,8 @@ export interface Io {
   readonly err: (text: string) => void;
   /** How --wait waits between reads of a run. Left out, it waits that long. */
   readonly pause?: (ms: number) => Promise<void>;
+  /** Where `dipper mcp` reads and writes JSON-RPC: the process's stdin and stdout. */
+  readonly streams?: { readonly input: Readable; readonly output: Writable };
 }
 
 async function showHelp(
@@ -232,6 +237,55 @@ async function run({ email, name, text, wait, out }: Call, io: Output): Promise<
   }
 }
 
+const MCP_USAGE =
+  "dipper mcp takes --as <email>, and optionally --profile analyst or developer and --read-only.";
+
+const isProfile = (name: string): name is McpProfile => name === "analyst" || name === "developer";
+
+/** What `dipper mcp` was asked for, or undefined when its arguments are wrong. */
+function mcpConnection({ values, positionals }: Arguments) {
+  const { as: email, profile = "developer" } = values;
+  const extra = positionals.length > 1 || values.wait === true || values.json === true;
+  if (email === undefined || extra || !isProfile(profile)) {
+    return undefined;
+  }
+  const scope: "read" | "write" = values["read-only"] === true ? "read" : "write";
+  return { email, profile, scope };
+}
+
+/**
+ * Serves Dipper's MCP tools over stdio as one person, until the host closes stdin
+ * (concept/external-mcp.md#local-mcp). Stdout carries only JSON-RPC, so everything else goes to
+ * stderr. It checks the person first, so a wrong email fails at once instead of on the first call.
+ */
+async function runMcp(args: Arguments, io: Io): Promise<number> {
+  const connection = mcpConnection(args);
+  if (connection === undefined || io.streams === undefined) {
+    io.err(`dipper: ${MCP_USAGE}`);
+    return 1;
+  }
+  const { email, profile, scope } = connection;
+  const say = (error: unknown) => {
+    io.err(`dipper: ${messageOf(error)}`);
+  };
+  let stores;
+  try {
+    const config = readConfig(io.env);
+    await contextFor(config, email, { name: "mcp", scope, profile });
+    stores = await openStores(config, io);
+    const mcp = localMcp(config, connection, { ...io.streams, stores, report: say, logError: say });
+    io.err(`dipper: MCP is serving ${email} on the ${profile} profile over stdio.`);
+    await mcp.closed;
+    await mcp.close();
+    return 0;
+  } catch (error) {
+    say(error);
+    return 1;
+  } finally {
+    await stores?.close();
+  }
+}
+
 /** The days a review covers, or undefined once it has said what is wrong. */
 function daysOf(io: Io, days: string): number | undefined {
   const count = Number(days);
@@ -344,6 +398,9 @@ function checkWorkspaceFlags(
   values: Arguments["values"],
   io: Output,
 ): number | undefined {
+  if (values.profile !== undefined || values["read-only"] === true) {
+    return argumentError(io, "--profile and --read-only are only for mcp.");
+  }
   if (values.out !== undefined && name !== "export.app") {
     return argumentError(io, "--out is only for export.app.");
   }
@@ -396,6 +453,8 @@ function parse(args: string[]) {
       json: { type: "boolean" },
       op: { type: "string" },
       out: { type: "string" },
+      profile: { type: "string" },
+      "read-only": { type: "boolean" },
       schema: { type: "boolean" },
       version: { type: "boolean" },
       wait: { type: "boolean" },
@@ -511,5 +570,5 @@ async function dispatch(args: Arguments, io: Output): Promise<number> {
   if (name === REVIEW) {
     return runReview(args, io);
   }
-  return runWorkspace(args, io);
+  return name === "mcp" ? runMcp(args, io) : runWorkspace(args, io);
 }
