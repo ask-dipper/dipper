@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.20
+
 - Claude Desktop and other MCP hosts can now use Dipper's `edit_app` tool without rejecting it for an oversized schema. `edit_app` now lists its ops by name and points to `command.describe` for each op's fields, shrinking its schema from ~123 KB to ~3.5 KB while keeping full validation when it runs. Upgrade step: none.
 
 ## 0.1.19
