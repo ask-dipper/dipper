@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- The chat now picks up by itself after it publishes a dbt model, snapshot, or seed. Dipper follows the build the publish starts, shows the wait, and carries on with the next step when the build ends, where a person used to have to write again. On the CLI, `draft.publish` takes `--wait`. Upgrade step: none.
+
 ## 0.1.18
 
 - The chat no longer expands to a full page on its own. Running a skill that builds something, a wide answer, New app, and Home's Build an app all leave it docked beside the page. The Expand button and G, J, then E still make it a full page when a person wants one. `skill.list` and `skill.get` now mark the skills that build something with `builds` in place of `fullPage`.

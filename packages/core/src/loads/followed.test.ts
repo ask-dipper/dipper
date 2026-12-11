@@ -27,11 +27,14 @@ function withRuns(run: OneRun | undefined) {
 }
 
 describe("startedRuns", () => {
-  it("reads the run, a drop, and a history load with its load from a command's result", () => {
+  it("reads the run, a drop, a build after a publish, and a history load with its load from a command's result", () => {
     expect(startedRuns({}, { run: { id: "a", status: "queued" } })).toEqual([
       { kind: "run", id: "a" },
     ]);
     expect(startedRuns({}, { model: "m", drop: { id: "d" } })).toEqual([{ kind: "run", id: "d" }]);
+    expect(
+      startedRuns({}, { model: "m", files: [], build: { id: "b", status: "queued" } }),
+    ).toEqual([{ kind: "run", id: "b" }]);
     expect(startedRuns({ load: "shopify_orders" }, { historyLoad: { id: "h" }, runs: 3 })).toEqual([
       { kind: "history", id: "h", load: "shopify_orders" },
     ]);
@@ -39,6 +42,7 @@ describe("startedRuns", () => {
 
   it("finds nothing where nothing started", () => {
     expect(startedRuns({}, { model: "m", dropProblem: "No Dagster." })).toEqual([]);
+    expect(startedRuns({}, { model: "m", buildProblem: "No Dagster." })).toEqual([]);
     expect(startedRuns({ load: "x" }, { alreadyLoaded: 4, runs: 0 })).toEqual([]);
     expect(startedRuns({}, "text")).toEqual([]);
   });
