@@ -45,7 +45,7 @@ export const skillPreview = defineCommand({
   }),
   effects: "read",
   ...SKILL_WRITERS,
-  mcp: false,
+  mcp: "developer",
   run: async ({ skill, text }, context) => {
     const file = skillFile(skill);
     const own = await readFile(join(context.repoDir, file), "utf8").catch(ifMissing(null));
@@ -64,7 +64,7 @@ export const skillPublish = defineCommand({
   output: Type.Object({ file: Type.String(), warnings: Warnings }),
   effects: "write",
   ...SKILL_WRITERS,
-  mcp: false,
+  mcp: "developer",
   run: async ({ skill, text }, context) => {
     const file = skillFile(skill);
     const saved = withEnding(text);
@@ -86,7 +86,7 @@ export const skillRemove = defineCommand({
   output: Type.Object({ file: Type.String() }),
   effects: "write",
   ...SKILL_WRITERS,
-  mcp: false,
+  mcp: "developer",
   run: async ({ skill }, context) => {
     const file = skillFile(skill);
     return {

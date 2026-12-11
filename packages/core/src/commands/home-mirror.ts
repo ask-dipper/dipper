@@ -28,7 +28,7 @@ export const homeMirrorRefresh = defineCommand({
   ...REFRESHERS,
   // The mirror belongs to the web app's Home, like the rest of home.*, so Claude and ChatGPT
   // don't refresh it. Dipper's own agent does when an admin or a developer asks.
-  mcp: false,
+  mcp: "developer",
   run: async (_input, context) => {
     if (context.homeMirror === undefined) {
       throw new CommandError(

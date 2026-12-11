@@ -19,7 +19,7 @@ import { LOOKUPS } from "../sources/table-lookup.ts";
 import { TableOption } from "../sources/table-option.ts";
 import { listedTables, listingOf } from "../sources/tables.ts";
 
-const FOR_DEVELOPERS = { role: "developer", mcp: false } as const;
+const FOR_DEVELOPERS = { role: "developer", mcp: "developer" } as const;
 
 const Source = Type.String({
   description: "The source's name in Pipelines' library, as source.list gives it.",

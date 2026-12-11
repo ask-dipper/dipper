@@ -68,7 +68,7 @@ export const eventPreview = defineCommand({
   output: Previewed,
   effects: "read",
   role: "editor",
-  mcp: false,
+  mcp: "developer",
   run: async (draft, context) => {
     await checkDraft(context, draft);
     return { result: place(context, draft, await readEvents(context.repoDir)) };

@@ -8,7 +8,7 @@ rules apply here too.
 - `src/command.ts` defines a command (`defineCommand`) and runs its checks: role, account flags,
   then input. `src/registry.ts` lists every command; a surface runs one only through
   `runCommand`. `src/surface.ts` holds the rules that differ by surface, such as which commands
-  external MCP offers.
+  each external MCP profile offers.
 - `src/commands/<group>.ts` holds the commands of one group, such as `loads.ts` for `load.*`. The
   work they call lives in a folder named for the thing it works on: `cube/` reads Cube, `dbt/`,
   `dagster/`, `pipes/`, `sources/`, `drafts/`, `apps/`, `repo/` (git and the repo lock), and so on.

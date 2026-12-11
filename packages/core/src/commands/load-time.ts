@@ -30,7 +30,7 @@ export const loadTimeSet = defineCommand({
   input: TimeInput,
   output: TimeSet,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async (input, context) => ({ result: await setTime(context, input) }),
 });

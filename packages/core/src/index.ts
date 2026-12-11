@@ -6,6 +6,7 @@ export {
   type Command,
   type Context,
   type Envelope,
+  type McpProfile,
   type Surface,
 } from "./command.ts";
 export { listPeople, parseAccess, type Access, type Person, type Role } from "./access/access.ts";

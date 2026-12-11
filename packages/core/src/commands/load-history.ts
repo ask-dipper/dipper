@@ -125,7 +125,7 @@ export const loadHistoryStart = defineCommand({
   effects: "write",
   starts: "run",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ load, from, to, reload = false }, context) => {
     const tags = {
       "dipper/started-by": context.person.email,
@@ -149,7 +149,7 @@ export const loadHistoryCancel = defineCommand({
   output: HistoryCanceled,
   effects: "write",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ id }, context) => ({
     result: { historyLoad: await historiesOf(context).cancel(id, context.signal) },
   }),

@@ -6,6 +6,7 @@ import {
   type Context,
   type Envelope,
   type Failure,
+  type McpProfile,
   type Surface,
 } from "./command.ts";
 import { hasRole, parseAccess } from "./access/access.ts";
@@ -28,14 +29,27 @@ export function unknownCommand(name: string, surface: Surface): Failure {
 }
 
 /**
+ * Whether an MCP connection on the profile is offered the command: the analyst profile only
+ * commands with no `mcp` flag, and the developer profile also those flagged for it
+ * (concept/external-mcp.md#profiles).
+ */
+function onProfile(profile: McpProfile, command: Command): boolean {
+  return command.mcp === undefined || (command.mcp === "developer" && profile === "developer");
+}
+
+/**
  * Whether the surface offers the command. The external MCP offers the read and write commands
- * with an MCP adapter (concept/external-mcp.md), and the in-app agent only commands with an agent
- * adapter (concept/commands.md).
+ * with an MCP adapter for the connection's profile (concept/external-mcp.md), and the in-app agent
+ * only commands with an agent adapter (concept/commands.md).
  */
 export function offers(surface: Surface, command: Command): boolean {
   switch (surface.name) {
     case "mcp":
-      return command.effects !== "external" && command.mcp !== false && command.chatOnly !== true;
+      return (
+        command.effects !== "external" &&
+        command.chatOnly !== true &&
+        onProfile(surface.profile ?? "analyst", command)
+      );
     case "chat":
       return command.agent !== false;
     case "sandbox":

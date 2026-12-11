@@ -140,7 +140,8 @@ describe("cube.get and cube.edit", () => {
       result: [{ name: "orders" }],
     });
     const made = commands.filter(({ name }) => name === "cube.get" || name === "cube.edit");
-    expect(made.map(({ mcp }) => mcp)).toEqual([false, false]);
+    // Only an MCP connection on the developer profile is offered them.
+    expect(made.map(({ mcp }) => mcp)).toEqual(["developer", "developer"]);
   });
 
   it("start a shared draft from the published file, and change it by the version read", async () => {

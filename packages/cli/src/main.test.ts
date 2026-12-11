@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { commandGroup, commandsOn } from "@dipper/core";
 import { describe, expect, test } from "vitest";
@@ -358,5 +359,82 @@ describe("the CLI away from a stack", () => {
     expect(JSON.parse(stdout)).toMatchObject({ ok: true });
     expect(stderr).toContain("dipper: usage and pins are off, without the database: ");
     expect(stderr).not.toContain("hunter2");
+  });
+});
+
+describe("dipper mcp", () => {
+  /** Runs `dipper mcp` over in-memory streams, sends the requests, and returns the replies. */
+  async function mcp(args: string[], requests: object[]) {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const [out, err]: [string[], string[]] = [[], []];
+    let replies = "";
+    output.on("data", (chunk: Buffer) => (replies += chunk.toString()));
+    const status = run(["mcp", ...args], {
+      env,
+      out: (text) => out.push(text),
+      err: (text) => err.push(text),
+      streams: { input, output },
+    });
+    for (const [index, request] of requests.entries()) {
+      input.write(`${JSON.stringify({ jsonrpc: "2.0", id: index + 1, ...request })}\n`);
+      // Each reply is one line, so wait for as many lines as requests sent.
+      await expect.poll(() => replies.split("\n").length - 1).toBe(index + 1);
+    }
+    input.end();
+    return { status: await status, replies, stdout: out.join(""), stderr: err.join("") };
+  }
+
+  const initialize = {
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "0" },
+    },
+  };
+  const describeAccess = {
+    method: "tools/call",
+    params: {
+      name: "run_read_command",
+      arguments: { command: "command.describe", input: { name: "access.list" } },
+    },
+  };
+
+  test("serves the developer profile over stdio and prints only JSON-RPC there", async () => {
+    const { status, replies, stdout, stderr } = await mcp(
+      ["--as", "dev@acme.com"],
+      [initialize, describeAccess],
+    );
+    expect(status).toBe(0);
+    expect(stdout).toBe("");
+    expect(stderr).toContain("developer profile");
+    const [, described] = replies.trim().split("\n");
+    expect(described).toContain("access.list");
+    expect(described).not.toContain('"isError":true');
+  });
+
+  test("offers the analyst profile only what Claude and ChatGPT get", async () => {
+    const { replies } = await mcp(
+      ["--as", "dev@acme.com", "--profile", "analyst"],
+      [initialize, describeAccess],
+    );
+    expect(replies.trim().split("\n")[1]).toContain('"isError":true');
+  });
+
+  test("refuses a person access.yaml doesn't list, before serving", async () => {
+    const { status, replies, stderr } = await mcp(["--as", "nobody@acme.com"], []);
+    expect(status).toBe(1);
+    expect(replies).toBe("");
+    expect(stderr).toContain("dipper:");
+  });
+
+  test("refuses a profile it doesn't have, and its flags on other commands", async () => {
+    const wrong = await mcp(["--as", "dev@acme.com", "--profile", "admin"], []);
+    expect(wrong.status).toBe(1);
+    expect(wrong.stderr).toContain("--profile analyst or developer");
+    const elsewhere = await dipper("--as", "dev@acme.com", "--read-only", "app.list");
+    expect(elsewhere.status).toBe(1);
+    expect(elsewhere.stderr).toContain("only for mcp");
   });
 });

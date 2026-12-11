@@ -10,6 +10,7 @@ import {
   version,
   type Config,
   type Context,
+  type McpProfile,
   type Stores,
   type Surface,
 } from "@dipper/core";
@@ -29,26 +30,39 @@ import { serverInstructions } from "./instructions.ts";
 import { toolResult, withQueryContext } from "./result.ts";
 import { Value } from "typebox/value";
 
-/** The commands the external MCP reaches, which the command layer decides. */
-const offered = commandsOn({ name: "mcp" });
-const readCommands = offered.filter(({ effects }) => effects === "read");
-const writeCommands = offered.filter(({ effects }) => effects === "write");
+/** The commands the external MCP reaches on a profile, which the command layer decides. */
+function offeredOn(profile: McpProfile) {
+  const offered = commandsOn({ name: "mcp", profile });
+  return {
+    read: offered.filter(({ effects }) => effects === "read"),
+    write: offered.filter(({ effects }) => effects === "write"),
+  };
+}
+
+const OFFERED = { analyst: offeredOn("analyst"), developer: offeredOn("developer") } as const;
+
+/** The commands the fixed tools run, which every profile offers. */
+const offered = [...OFFERED.analyst.read, ...OFFERED.analyst.write];
 
 /** Who a request acts as, whether their sign-in lets them change anything, and how they connected. */
 export interface McpPerson {
   readonly email: string;
   readonly scope: "read" | "write";
-  /** An app the person signed in to, a personal API token, or the person picked on this machine. */
-  readonly via: "app" | "token" | "picker";
+  /**
+   * An app the person signed in to, a personal API token, the person picked on this machine, or
+   * `dipper mcp` on this machine, which is "local".
+   */
+  readonly via: "app" | "token" | "picker" | "local";
 }
 
 /**
  * Whether the person sees the tools that change things. A personal token that only reads doesn't,
- * since its clients, such as Claude Code, read the list again on each connection. An app that only
- * reads still does, since ChatGPT keeps the list it saw when a workspace admin approved it.
+ * since its clients, such as Claude Code, read the list again on each connection, and neither does
+ * a read-only `dipper mcp`. An app that only reads still does, since ChatGPT keeps the list it saw
+ * when a workspace admin approved it.
  */
 function seesChanges(person: McpPerson | undefined): boolean {
-  return person?.via !== "token" || person.scope === "write";
+  return person?.scope === "write" || (person?.via !== "token" && person?.via !== "local");
 }
 
 /** What a tool does to Dipper, as hosts read it before they run it. */
@@ -158,48 +172,74 @@ export interface ToolServerOptions {
    * server builds its own.
    */
   readonly context?: (() => Promise<Opened>) | undefined;
+  /**
+   * Which commands the two run tools reach (concept/external-mcp.md#profiles). Left out, the
+   * analyst profile's. It must match the profile the context was built with.
+   */
+  readonly profile?: McpProfile | undefined;
 }
 
 /**
  * Builds the tools for one request, made as the person. `viewHtml` reads the view's HTML, which
- * the UI package builds. With `stores`, each call is recorded as a usage event.
+ * the UI package builds; without it, as on a local connection where the view may not be built, the
+ * tools answer with no view. With `stores`, each call is recorded as a usage event.
  */
 export function toolServer(
   config: Config,
   person: McpPerson | undefined,
-  viewHtml: () => Promise<string>,
-  { stores, report, logError, brandContext, context: shared }: ToolServerOptions = {},
+  viewHtml: (() => Promise<string>) | undefined,
+  options: ToolServerOptions = {},
 ): McpServer {
+  const { stores, report, logError, brandContext, context: shared, profile = "analyst" } = options;
   const instructions = serverInstructions(brandContext, person?.scope);
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  const context = shared ?? contextOnce({ config, person, stores, report });
+  const context = shared ?? contextOnce({ config, person, stores, report, profile });
   const run: Run = async (name, input) => runAs(context, name, input);
   const changes = seesChanges(person);
+  registerCommandTools(server, { run, logError }, { changes, viewHtml });
+  registerRunTool(server, run, "read", profile);
+  if (changes) {
+    registerRunTool(server, run, "write", profile);
+  }
+  return server;
+}
+
+/**
+ * Registers the fixed tools, each running one command. With `viewHtml`, the tools with a view draw
+ * their results in it; without, they answer with data alone.
+ */
+function registerCommandTools(
+  server: McpServer,
+  follow: Follow & { readonly run: Run },
+  { changes, viewHtml }: { changes: boolean; viewHtml: (() => Promise<string>) | undefined },
+): void {
   const tools = changes ? TOOLS : TOOLS.filter(({ does = "read" }) => does === "read");
   for (const { tool, command, hint, view, does = "read", adds, description, input } of tools) {
-    const options = {
+    const registration = {
       description: hint === undefined ? description : `${description} ${hint}`,
       inputSchema: jsonSchema(input),
       annotations: ANNOTATIONS[does],
     };
     const callback = async (args: unknown) => {
-      const called = await run(command, args);
-      return adds === undefined ? called : adds(called, args, { run, logError });
+      const called = await follow.run(command, args);
+      return adds === undefined ? called : adds(called, args, follow);
     };
-    if (view === true) {
-      registerAppTool(server, tool, { ...options, _meta: { ui: { resourceUri: VIEW } } }, callback);
+    if (view === true && viewHtml !== undefined) {
+      registerAppTool(
+        server,
+        tool,
+        { ...registration, _meta: { ui: { resourceUri: VIEW } } },
+        callback,
+      );
     } else {
-      server.registerTool(tool, options, callback);
+      server.registerTool(tool, registration, callback);
     }
   }
-  registerAppResource(server, "Dipper", VIEW, {}, async () => ({
-    contents: [{ uri: VIEW, mimeType: RESOURCE_MIME_TYPE, text: await viewHtml() }],
-  }));
-  registerRunTool(server, run, "read");
-  if (changes) {
-    registerRunTool(server, run, "write");
+  if (viewHtml !== undefined) {
+    registerAppResource(server, "Dipper", VIEW, {}, async () => ({
+      contents: [{ uri: VIEW, mimeType: RESOURCE_MIME_TYPE, text: await viewHtml() }],
+    }));
   }
-  return server;
 }
 
 /**
@@ -224,9 +264,15 @@ const RUN_DESCRIPTIONS = {
  * run_read_command and run_write_command: any command with an MCP adapter, by name. The read tool
  * runs only read commands, so hosts run it without asking; the write tool only write commands.
  */
-function registerRunTool(server: McpServer, run: Run, effects: "read" | "write"): void {
+function registerRunTool(
+  server: McpServer,
+  run: Run,
+  effects: "read" | "write",
+  profile: McpProfile,
+): void {
+  const { read, write } = OFFERED[profile];
   const [others, otherTool] =
-    effects === "read" ? [writeCommands, "run_write_command"] : [readCommands, "run_read_command"];
+    effects === "read" ? [write, "run_write_command"] : [read, "run_read_command"];
   const doing = effects === "read" ? "read" : "write";
   server.registerTool(
     `run_${effects}_command`,
@@ -273,6 +319,8 @@ export interface RequestSetup {
   readonly person: McpPerson | undefined;
   readonly stores: Stores | undefined;
   readonly report: ((error: unknown) => void) | undefined;
+  /** Left out, the analyst profile. */
+  readonly profile?: McpProfile | undefined;
 }
 
 /** The person's command context, or why there is none. */
@@ -283,12 +331,18 @@ export type Opened = { readonly context: Context } | { readonly error: string };
  * them. Any other failure, such as an access.yaml that is invalid, is thrown, so the host sees an
  * error instead of a refusal.
  */
-async function personContext({ config, person, stores, report }: RequestSetup): Promise<Opened> {
+export async function personContext({
+  config,
+  person,
+  stores,
+  report,
+  profile = "analyst",
+}: RequestSetup): Promise<Opened> {
   if (person === undefined) {
     return { error: NO_PERSON };
   }
   try {
-    const surface: Surface = { name: "mcp", scope: person.scope };
+    const surface: Surface = { name: "mcp", scope: person.scope, profile };
     return { context: await contextFor(config, person.email, surface, { report, stores }) };
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {

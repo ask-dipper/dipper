@@ -100,7 +100,7 @@ export const sourceDataRemove = defineCommand({
   }),
   effects: "write",
   starts: "run",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async ({ source, connection }, context) => {
     const dropping = await droppingOf(context, source, connection);

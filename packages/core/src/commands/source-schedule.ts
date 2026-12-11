@@ -36,7 +36,7 @@ export const sourceScheduleAdd = defineCommand({
   ),
   output: AddedSchedule,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async (input, context) => {
     const { placement } = await placementFor(context, input.source, input.connection);

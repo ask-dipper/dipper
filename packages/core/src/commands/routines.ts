@@ -47,7 +47,7 @@ export const routineList = defineCommand({
   ),
   output: Type.Array(RoutineView),
   effects: "read",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async ({ everyone = false, conversation }, context) => {
     if (everyone && !context.person.admin) {
@@ -72,7 +72,7 @@ export const routineGet = defineCommand({
   input: OneRoutine,
   output: RoutineView,
   effects: "read",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async ({ id }, context) => ({
     result: viewOfRoutine(context, await foundRoutine(context, id)),
@@ -86,7 +86,7 @@ export const routineCreate = defineCommand({
   input: RoutineCreateInput,
   output: RoutineView,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async (input, context) => ({
     result: viewOfRoutine(context, await createRoutine(context, input)),
@@ -99,7 +99,7 @@ export const routineUpdate = defineCommand({
   input: RoutineUpdateInput,
   output: RoutineView,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async (input, context) => ({
     result: viewOfRoutine(context, await updateRoutine(context, input)),
@@ -113,7 +113,7 @@ export const routinePause = defineCommand({
   input: OneRoutine,
   output: RoutineView,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async ({ id }, context) => ({
     result: viewOfRoutine(context, await pauseRoutine(context, id)),
@@ -126,7 +126,7 @@ export const routineResume = defineCommand({
   input: OneRoutine,
   output: RoutineView,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async ({ id }, context) => ({
     result: viewOfRoutine(context, await resumeRoutine(context, id)),
@@ -140,7 +140,7 @@ export const routineRemove = defineCommand({
   input: OneRoutine,
   output: RemovedRoutine,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async ({ id }, context) => ({ result: await removeRoutine(context, id) }),
 });
@@ -151,7 +151,7 @@ export const routineRun = defineCommand({
   input: OneRoutine,
   output: RoutineRunStarted,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async ({ id }, context) => ({ result: await runRoutineNow(context, id) }),
 });
@@ -172,7 +172,7 @@ export const routineRuns = defineCommand({
   ),
   output: Type.Array(RoutineRun),
   effects: "read",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async ({ id, limit = 100, query, from, to }, context) => {
     await ownedRoutine(context, id, "read its runs");
@@ -199,7 +199,7 @@ export const routineGrantRevoke = defineCommand({
   ),
   output: RoutineView,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "viewer",
   run: async ({ id, grantId }, context) => ({
     result: viewOfRoutine(context, await revokeRoutineGrant(context, id, grantId)),

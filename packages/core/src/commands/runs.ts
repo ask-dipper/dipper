@@ -148,7 +148,7 @@ const runCancel = defineCommand({
   output: RunCanceled,
   effects: "write",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ run: id }, context) => {
     const before = await readRun(context, id);
     if (runEnded(before)) {
@@ -189,7 +189,7 @@ const runLogs = defineCommand({
   output: Type.Object({ run: OneRun, ...RunLog.properties }),
   effects: "read",
   role: "developer",
-  mcp: false,
+  mcp: "developer",
   run: async ({ run: id, lines = LINES.usual }, context) => {
     const run = await readRun(context, id);
     const log = await runsOf(context).logs(id, lines, context.signal);

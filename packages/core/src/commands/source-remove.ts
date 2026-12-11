@@ -24,7 +24,7 @@ export const sourceRemove = defineCommand({
   ),
   output: RemovedSource,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async ({ source, connection }, context) => {
     const presets = await readLibrary(sourcesOf(context));

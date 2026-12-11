@@ -16,7 +16,7 @@ export const loadHistoryExtend = defineCommand({
   ),
   output: LoadHistory,
   effects: "write",
-  mcp: false,
+  mcp: "developer",
   role: "developer",
   run: async ({ load, from }, context) => {
     return { result: await extendHistory(context, load, from) };
