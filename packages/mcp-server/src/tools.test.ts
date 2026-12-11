@@ -83,6 +83,17 @@ describe("the table of command tools", () => {
       "The MCP tool list_apps names app.lsit, which the MCP server doesn't offer.",
     );
   });
+
+  it("keeps every fixed tool's input schema compact, listing edit_app's ops by name", () => {
+    for (const { tool, input } of commandTools()) {
+      expect(JSON.stringify(input).length, `${tool} input schema size`).toBeLessThan(16 * 1024);
+    }
+    const editApp = commandTools().find(({ tool }) => tool === "edit_app");
+    const serialized = JSON.stringify(editApp === undefined ? {} : editApp.input);
+    expect(serialized.length).toBeLessThan(5 * 1024);
+    expect(serialized).toContain("component.add");
+    expect(serialized).toContain("command.describe");
+  });
 });
 
 /** The schema as hosts read it. */

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Claude Desktop and other MCP hosts can now use Dipper's `edit_app` tool without rejecting it for an oversized schema. `edit_app` now lists its ops by name and points to `command.describe` for each op's fields, shrinking its schema from ~123 KB to ~3.5 KB while keeping full validation when it runs. Upgrade step: none.
+
 ## 0.1.19
 
 - A developer can now use Dipper from a coding agent on their own machine, such as Claude Code or Cursor. `pnpm --silent dipper mcp --as <email>` serves Dipper's MCP tools over stdio on a new developer profile, which adds the data stack, modeling, routine, and access commands to what Claude and ChatGPT get. `--profile analyst` offers exactly what they get, and `--read-only` changes nothing. `/mcp` is unchanged and still offers only the analyst commands. Entering a source's key, tokens, and code runs stay off every MCP connection. Upgrade step: none.

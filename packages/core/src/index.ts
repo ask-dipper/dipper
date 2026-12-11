@@ -83,6 +83,7 @@ export {
   commandGroup,
   commandSummary,
   describeCommand,
+  shortInput,
   type CliTaskId,
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
