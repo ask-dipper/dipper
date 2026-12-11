@@ -145,6 +145,23 @@ export function describeCommand(command: Command): {
 }
 
 /**
+ * The command's input JSON Schema, made short the way command.describe shows it: a list of ops by
+ * name (or with `op`, that op's whole schema), and any part another command describes as a pointer
+ * to it.
+ */
+export function shortInput(
+  all: readonly Command[],
+  command: Command,
+  op?: string,
+): Record<string, unknown> {
+  const inputOf = (name: string) => {
+    const other = all.find((each) => each.name === name);
+    return other === undefined ? undefined : draft2020(other.input);
+  };
+  return opsShown(command.name, pointersShown(draft2020(command.input), inputOf), op);
+}
+
+/**
  * The command's details as command.describe shows them: a list of ops by name, or with `op` that
  * op's whole schema, and a part another command describes as a pointer to it.
  */
@@ -153,13 +170,7 @@ function shortDescription(
   command: Command,
   op: string | undefined,
 ): ReturnType<typeof describeCommand> {
-  const details = describeCommand(command);
-  const inputOf = (name: string) => {
-    const other = all.find((each) => each.name === name);
-    return other === undefined ? undefined : draft2020(other.input);
-  };
-  const input = pointersShown(details.input, inputOf);
-  return { ...details, input: opsShown(command.name, input, op) };
+  return { ...metadata(command), input: shortInput(all, command, op) };
 }
 
 /** The commands this person may run from this surface. */
