@@ -245,25 +245,64 @@ function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewPr
   }
 }
 
-/** Follow a growing reply until the person scrolls away from the bottom. */
-function useFollowReply(view: ChatController["view"]) {
-  const ref = useRef<HTMLDivElement>(null);
-  const follows = useRef(true);
-  const { conversation } = view;
+/** Follow layout changes, including answers that finish drawing without a new chat event. */
+function ReplyScroller({
+  conversation,
+  children,
+}: {
+  readonly conversation: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const contents = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    follows.current = true;
-  }, [conversation]);
-  useLayoutEffect(() => {
-    if (follows.current && ref.current !== null) {
-      ref.current.scrollTo({ top: ref.current.scrollHeight });
+    const box = viewport.current;
+    const list = contents.current;
+    if (box === null || list === null) {
+      return;
     }
-  }, [view]);
-  const onScroll = ({ currentTarget }: { currentTarget: HTMLDivElement }): void => {
-    const { scrollHeight, clientHeight, scrollTop } = currentTarget;
-    // scrollTop can be fractional even when the other measurements are rounded.
-    follows.current = scrollHeight - clientHeight - scrollTop <= 2;
-  };
-  return { ref, onScroll };
+    // The last bottom we followed, or undefined while the person reads older messages.
+    let bottom: { top: number; height: number } | undefined = { top: 0, height: 0 };
+    const follow = (): void => {
+      if (bottom !== undefined) {
+        box.scrollTo({ top: box.scrollHeight });
+        bottom = { top: box.scrollTop, height: box.clientHeight };
+      }
+    };
+    const onScroll = (): void => {
+      const top = box.scrollTop;
+      // scrollTop can be fractional even when the other measurements are rounded.
+      const atEnd = (height: number) => box.scrollHeight - height - top <= 2;
+      // A late scroll event or the browser anchoring a row as Markdown loads can move
+      // us down. On resize the text may reflow at the old height before the box shrinks.
+      if (bottom !== undefined && (top >= bottom.top || atEnd(bottom.height))) {
+        return;
+      }
+      const height = box.clientHeight;
+      bottom = atEnd(height) ? { top, height } : undefined;
+    };
+    const observer = new ResizeObserver(follow);
+    observer.observe(box);
+    observer.observe(list);
+    box.addEventListener("scroll", onScroll);
+    return () => {
+      observer.disconnect();
+      box.removeEventListener("scroll", onScroll);
+    };
+  }, [conversation]);
+  return (
+    // relative keeps hidden screen-reader text inside the scroller, so it can't stretch the page.
+    // It scrolls up and down only: anything wider scrolls sideways in its own card. At either end,
+    // a scroll stops here instead of moving the page.
+    <div
+      ref={viewport}
+      className="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
+    >
+      <div ref={contents} className="flex flex-col gap-4">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 interface TranscriptProps {
@@ -336,7 +375,6 @@ const NO_STEPS: readonly NextStep[] = [];
 
 function Transcript({ api, chat, rows }: TranscriptProps) {
   const { view, current } = chat;
-  const scroll = useFollowReply(view);
   const rated = ratedRows(rows, view.running);
   const latest = [...rated.keys()].at(-1);
   const places = replyPlaces(rows);
@@ -363,13 +401,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
     />
   );
   return (
-    // relative keeps hidden screen-reader text inside the scroller, so it can't stretch the page.
-    // It scrolls up and down only: anything wider scrolls sideways in its own card. At either end,
-    // a scroll stops here instead of moving the page.
-    <div
-      {...scroll}
-      className="relative flex flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
-    >
+    <ReplyScroller conversation={view.conversation}>
       <RoutineTranscriptBlocks conversation={current} entries={entries} renderEntry={renderEntry} />
       {view.retrying === undefined ? null : (
         <ProgressLine text="The AI model is busy. Trying again…" />
@@ -393,7 +425,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
         />
       )}
       {view.stopped === "turn_limit" ? <ProblemLine message={STOPPED} /> : null}
-    </div>
+    </ReplyScroller>
   );
 }
 

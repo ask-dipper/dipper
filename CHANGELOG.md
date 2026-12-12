@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Chat keeps the newest answer in view as it loads, unless you scroll up to read earlier messages. Upgrade step: none.
 - Home finds its metrics faster. Search and chat respond faster as you type. A dotted capital İ no longer freezes suggestions. Upgrade step: none.
 - Apps and hubs fetch their contents while the page loads. Dipper loads the chat editor, charts, and tables as needed. Upgrade step: none.
 - Reports with many time buckets and comparisons spend less time filling gaps and formatting dates. Upgrade step: none.
