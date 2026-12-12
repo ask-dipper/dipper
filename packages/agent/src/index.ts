@@ -18,6 +18,7 @@ import { jevJudge } from "./hooks/judge.ts";
 import { openModels, openStorage } from "./setup.ts";
 
 export type { Agent } from "./agent.ts";
+export { Discovery, suggest } from "./sections/discovery.ts";
 export { jevJudge } from "./hooks/judge.ts";
 export { ConversationNotFound } from "./conversations/conversations.ts";
 export { SpeedRefused } from "./conversations/speed.ts";
@@ -87,13 +88,18 @@ export interface AgentOptions {
 const asksInstead = (): void => undefined;
 
 /**
- * The judge on TypeSafe's Jev, or none without TypeSafe's key, when every write asks. Its failures
- * go to the host when it listens, and never stop the process.
+ * The TypeSafe key enables write checks. Sharing opening requests needs a separate opt-in.
  */
-function judgeFor(config: Config, onError: AgentOptions["onError"] = asksInstead) {
-  return config.decisions === undefined
-    ? undefined
-    : jevJudge(typesafeDecider(config.decisions), onError);
+function decisionsFor({ decisions }: Config, onError: AgentOptions["onError"] = asksInstead) {
+  if (decisions === undefined) {
+    return {};
+  }
+  return {
+    judge: jevJudge(typesafeDecider(decisions), onError),
+    ...(decisions.discovery === true
+      ? { discovery: typesafeDecider(decisions, { timeoutMs: 1000 }) }
+      : {}),
+  };
 }
 
 /**
@@ -128,8 +134,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     // Read each time, as contextFor reads it, so a raised ceiling counts at once.
     clientOf: async () => readClientConfig(config.repoDir),
-    // With TypeSafe's key, a write the person's own message asked for runs without asking.
-    judge: judgeFor(config, options.onError),
+    ...decisionsFor(config, options.onError),
     ...rest,
   });
 }

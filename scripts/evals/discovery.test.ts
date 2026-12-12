@@ -71,6 +71,31 @@ it.each([
     expect(answer.instructions.match(/"input":/g)?.length ?? 0).toBe(count);
   },
 );
+it("skips oversized descriptions whole and still preloads a smaller match", async () => {
+  const context = await contextFor(acmeConfig(), "dev@acme.com", { name: "chat" });
+  const answer = await suggest("preload-three", ask, context, async ({ questions }) =>
+    Promise.resolve({
+      ok: true,
+      probabilities: Object.fromEntries(
+        Object.entries(questions).map(([key, q]) => [
+          key,
+          q.instructions.includes(" answer.show:")
+            ? 0.99
+            : q.instructions.includes(" app.list:")
+              ? 0.88
+              : 0,
+        ]),
+      ),
+    }),
+  );
+  expect(answer.instructions.length).toBeLessThanOrEqual(16_000);
+  expect(answer.report.picks.map((p) => [p.name, p.preloaded])).toEqual([
+    ["answer.show", false],
+    ["app.list", true],
+  ]);
+  expect(answer.instructions).toContain('"name":"app.list"');
+  expect(answer.instructions).not.toContain('"name":"answer.show"');
+});
 it("runs no discovery for the control and exactly one per experimental conversation", async () => {
   const plan = await prepare(
     await readFile("fixtures/experiments/jev-command-discovery.yaml", "utf8"),

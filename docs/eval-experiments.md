@@ -56,6 +56,8 @@ The comparison holds the chat model and thinking level fixed. It schedules 20 op
 
 Each non-control attempt asks Jev 1.14.0 once, using only the first Acme message and short descriptions of commands the actor can see. The two built-in commands and the two catalogue commands are excluded. Scores below 60% get no suggestion. A timeout after one second or other provider failure falls back to normal discovery. Dipper loads schemas locally through the same permission-checked `command.describe` path. The agent still sees the full allowed catalogue, and operation-specific lookups and safety rules still apply.
 
+The comparison and live chat share the ranking and description code. The suggestion block has a 16,000-character allowance; a description that won't fit is skipped, never cut. Experiments use the YAML variant, not the live chat opt-in (`DIPPER_JEV_DISCOVERY=1`).
+
 The dashboard compares top-one and top-three hits against the command required by each case (the initial history read for the confirmation case). Low-confidence abstentions count as misses; failed requests appear separately as fallbacks. These are ranking checks, not proof that the final answer was correct. First-tool and elapsed times include Jev and local preload time. Agent lookups and preloads are counted separately. Costs include an estimate at $0.042 per million reported Jev input tokens; missing usage leaves the combined cost unavailable. Prompt and tool schemas are not copied into the saved trace.
 
 ## Read saved results

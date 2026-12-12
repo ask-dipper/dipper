@@ -135,6 +135,7 @@ export interface AgentSetup {
   readonly thinking?: ThinkingLevel;
   /** An extra prompt section for controlled Acme experiments only. */
   readonly experimentInstructions?: string;
+  readonly discovery?: Runtime["discovery"];
   /** The developer's local Pi sign-in is available. */
   readonly localCodex?: boolean;
   /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
@@ -218,6 +219,7 @@ function runtimeOf(
     onCommand: setup.onCommand,
     experimentInstructions: setup.experimentInstructions,
     judge: setup.judge,
+    discovery: setup.discovery,
   };
 }
 

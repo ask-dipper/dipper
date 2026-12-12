@@ -127,7 +127,10 @@ export interface TestAgent {
   readonly faux: FauxProviderHandle;
 }
 
-export interface TestAgentOptions extends Pick<AgentSetup, "experimentInstructions" | "thinking"> {
+export interface TestAgentOptions extends Pick<
+  AgentSetup,
+  "experimentInstructions" | "thinking" | "discovery"
+> {
   readonly captureContext?: AgentSetup["contextOf"];
   readonly repoDir: string;
   readonly apiUrl: string;

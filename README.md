@@ -98,6 +98,12 @@ Use `app.edit` with one or more operations to change an app draft. Read back the
 another client, set `DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env`
 ([.env.example](.env.example)).
 
+To preload up to three relevant command descriptions on the first chat request, set
+`DIPPER_JEV_DISCOVERY=1` alongside `DIPPER_TYPESAFE_API_KEY` and restart the chat server. This
+sends TypeSafe the person's opening text and names and summaries of commands they can use.
+The key alone already enables [write checks](concept/commands.md); it does not enable discovery.
+Check the [privacy requirements](concept/privacy-and-retention.md#agreements) before enabling TypeSafe for a client.
+
 To use Dipper from a coding agent on this machine, such as Claude Code or Cursor, add a stdio MCP
 server that runs `pnpm --silent dipper mcp --as dev@acme.com` from this folder. It offers every
 command an agent can run, including the data stack's

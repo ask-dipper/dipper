@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Chat can now look up up to three relevant commands before answering your first message. Upgrade step: none. To opt in, set `DIPPER_JEV_DISCOVERY=1` alongside the TypeSafe key and restart the chat server. This shares opening text and permitted command summaries with TypeSafe.
+
 ## 0.1.27
 
 - Dipper’s `build-app` skill now guides chart choices and checks drafts for clear labels, comparisons, section dividers and layout before showing them to you. In chat, it also asks Dipper to inspect a screenshot after publishing. Upgrade step: none.

@@ -10,6 +10,9 @@ import {
 } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
+import { messageDataOf } from "../conversations/message-entry.ts";
+import { MOST_CHARACTERS } from "../hooks/judge.ts";
+import { suggest } from "./discovery.ts";
 import { clockText } from "../conversations/clock.ts";
 import { ClockDoc, PageDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
@@ -41,6 +44,19 @@ async function brandContext({ repoDir, person }: Context): Promise<string | unde
 
 type Render = (input: PromptInput, context: PiContext) => Promise<string | undefined>;
 
+// After a compaction the base sections can be new again. Only a lone first message
+// qualifies, and only its stored typed text, never the expanded prompt or attachments.
+async function openingText(runtime: Runtime, input: PromptInput, context: PiContext) {
+  const conversation = await runtime.harness().conversation(input.conversationId, context);
+  const page = await conversation?.entries({ order: "ascending" }, 2, undefined, context);
+  const first = page?.items[0];
+  if (!first || page.items.length !== 1) {
+    return "";
+  }
+  const text = messageDataOf(first)?.text ?? "";
+  return text.length > MOST_CHARACTERS ? "" : text.trim();
+}
+
 export function sections(runtime: Runtime): PromptSection[] {
   // One render of the prompt reads the owner once, for every section that needs them.
   const owners = new WeakMap<PromptInput, Promise<Context>>();
@@ -66,6 +82,22 @@ export function sections(runtime: Runtime): PromptSection[] {
   // The person's role, so the agent offers what they may do without looking it up first.
   const who: Render = async (input, context) =>
     personSection((await asOwner(input, context)).person);
+  const opening: Render = async (input, context) => {
+    if (!runtime.discovery || input.shown["rules"] !== undefined) {
+      return undefined;
+    }
+    const ask = await openingText(runtime, input, context);
+    if (ask === "") {
+      return undefined;
+    }
+    const { instructions } = await suggest(
+      "preload-three",
+      ask,
+      await asOwner(input, context),
+      runtime.discovery,
+    );
+    return instructions || undefined;
+  };
   const page: Render = async (input, context) => {
     const state = await input.read.snapshot(PageDoc, input.conversationId, context);
     return state === undefined || state.text === "" ? undefined : state.text;
@@ -87,6 +119,7 @@ export function sections(runtime: Runtime): PromptSection[] {
     ...(runtime.experimentInstructions === undefined
       ? []
       : [section("experiment", async () => Promise.resolve(runtime.experimentInstructions))]),
+    ...(runtime.discovery ? [section("opening-commands", opening)] : []),
     section("page", page),
     section("now", now),
   ];
