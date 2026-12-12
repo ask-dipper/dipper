@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: hosted sign-in and page addresses require HTTPS. Upgrade step: set `DIPPER_PUBLIC_URL` to the proxy’s HTTPS origin and keep `DIPPER_WEB_URL` on loopback. Use only a scheme, hostname and optional port.
 - Long conversations update faster as Dipper replies. Upgrade step: none.
 - Driver trees keep your zoom when a branch finishes loading and release old branch data when you change filters. Upgrade step: none.
 - Typing on the Apps page updates matching rows faster in workspaces with many apps and hubs. Upgrade step: none.

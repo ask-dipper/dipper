@@ -18,6 +18,40 @@ describe("readConfig", () => {
     });
   });
 
+  it.each(["DIPPER_WEB_URL", "DIPPER_PUBLIC_URL"])(
+    "keeps %s safe for sign-in links, tokens and page captures",
+    (name) => {
+      for (const url of [
+        "http://app.example.test",
+        "http://localhost.example.test",
+        "http://192.0.2.5:5173",
+        "https://name:private-fixture@app.example.test",
+        "https://app.example.test/redirect",
+        "https://app.example.test?token=private-fixture",
+        "https://app.example.test/#private-fixture",
+        "https://app.example.test\\private-fixture",
+        "file:///private-fixture",
+      ]) {
+        const read = () => readConfig({ ...ENV, [name]: url });
+        expect(read).toThrow(name);
+        expect(read).not.toThrow(/private-fixture/);
+      }
+    },
+  );
+
+  it("keeps local HTTP origins and normalizes the hosted HTTPS origin", () => {
+    for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
+      const local = `http://${host}:5173`;
+      const config = readConfig({
+        ...ENV,
+        DIPPER_WEB_URL: local,
+        DIPPER_PUBLIC_URL: "https://APP.example.test:443/",
+      });
+      expect(serverAddresses(config)).toEqual(["https://app.example.test", local]);
+      expect(pickerIsOn(config)).toBe(false);
+    }
+  });
+
   it("reads what warehouse.get says of the warehouse from Cube's own settings, by name only", () => {
     const env = {
       ...ENV,
