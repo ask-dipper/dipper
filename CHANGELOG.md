@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Statistics start faster by loading only the method each question needs. Upgrade step: none.
 - Each persistent stack gets a private sign-in database password. Upgrade step: [back up the database and restart the stack](docs/new-client.md#upgrade-the-sign-in-database) before starting the web app.
 
 ## 0.2.1
