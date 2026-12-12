@@ -14,9 +14,8 @@ import {
 } from "@dipper/core/browser";
 import { drawCombo } from "./combo.tsx";
 import type { Drawing } from "./drawing.ts";
-import { drawDriverTree } from "./driver-tree.tsx";
 import { drawKpi } from "./kpi.tsx";
-import { drawMarkdown, drawTable } from "./deferred.tsx";
+import { drawDriverTree, drawMarkdown, drawTable } from "./deferred.tsx";
 import { drawPlaceholder } from "./placeholder.tsx";
 import { drawSankey } from "./sankey.tsx";
 import { drawScatter } from "./scatter.tsx";
