@@ -1,11 +1,11 @@
 // Tests the Cube client against a fake Cube on this machine, so they run without Docker.
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolve as resolvePath } from "node:path";
 import { testContext } from "../test/context.ts";
 import type { CubeQuery, QueryInput } from "./schema.ts";
-import { loadMembers, loadQuery, type CubeConnection } from "./client.ts";
+import { load, loadMembers, loadQuery, type CubeConnection, type Facts } from "./client.ts";
 import { queryRows } from "../query/run.ts";
 
 const SECRET = "test-secret";
@@ -438,6 +438,30 @@ describe("loadMembers", () => {
     ]);
     expect(received[0]?.claims).toMatchObject({ groups: ["everyone", "finance"] });
   });
+});
+
+it("checks masking once per column for each load, preserving nulls and dropping extra fields", async () => {
+  const day = "orders.ordered_at.day";
+  const sales = "orders.net_revenue";
+  const stamp = "2026-11-01T00:00:00.000";
+  const data = [
+    { [day]: stamp, [sales]: "21.50", extra: "ignored" },
+    { [day]: null, [sales]: "0" },
+    { [day]: stamp },
+  ];
+  const reply = { status: 200, body: { ...loaded, data } };
+  replies = [reply, reply];
+  const personal = new Set(["orders.ordered_at"]);
+  const checks = vi.spyOn(personal, "has");
+  const facts: Facts = { personal, measures: new Map(), meta: { cubes: [] } };
+  expect((await load(cube, request, facts)).rows).toEqual([
+    { [day]: "[hidden]", [sales]: 21.5 },
+    { [day]: null, [sales]: 0 },
+    { [day]: "[hidden]", [sales]: null },
+  ]);
+  expect(checks).toHaveBeenCalledTimes(2);
+  const allowed = await load(cube, request, { ...facts, personal: new Set() });
+  expect(allowed.rows[0]).toEqual({ [day]: stamp, [sales]: 21.5 });
 });
 
 it("masks personal data without the pii scope, and refuses a sort by it before asking Cube", async () => {

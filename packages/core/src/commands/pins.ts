@@ -25,19 +25,29 @@ async function shown<T extends { readonly id: string }>(
   entries: readonly T[],
   context: Context,
 ): Promise<T[]> {
-  const listed = new Set((await listApps(context)).map(({ id }) => id));
+  const ids = new Set(entries.map(({ id }) => id));
+  const listed = new Set((await listApps(context, ids)).map(({ id }) => id));
   return entries.filter(({ id }) => listed.has(id));
 }
 
 /** The ids of the hubs the person sees on the Apps page. */
-async function listedHubs(context: Context): Promise<Set<string>> {
-  return new Set((await visibleHubs(context)).map(({ id }) => id));
+async function listedHubs(context: Context, ids: ReadonlySet<string>): Promise<Set<string>> {
+  return new Set((await visibleHubs(context, ids)).map(({ hub }) => hub.id));
 }
 
 /** The person's pins they can open now, apps and hubs, in the order they pinned them. */
 async function pinsShown(context: Context): Promise<PinnedApp[]> {
   const pins = await pinsOf(context).list(personOf(context));
-  const [apps, hubs] = await Promise.all([listApps(context), listedHubs(context)]);
+  const appIds = new Set<string>();
+  const hubIds = new Set<string>();
+  for (const { id } of pins) {
+    if (id.startsWith(HUB_PIN)) {
+      hubIds.add(id.slice(HUB_PIN.length));
+    } else {
+      appIds.add(id);
+    }
+  }
+  const [apps, hubs] = await Promise.all([listApps(context, appIds), listedHubs(context, hubIds)]);
   const listed = new Set(apps.map(({ id }) => id));
   return pins.flatMap((pin): PinnedApp[] => {
     if (!pin.id.startsWith(HUB_PIN)) {
@@ -58,7 +68,10 @@ interface Pinnable {
 
 const PINNABLE: Readonly<Record<Noun, Pinnable>> = {
   app: { prefix: "", listed: async (context, id) => (await shown([{ id }], context)).length > 0 },
-  hub: { prefix: HUB_PIN, listed: async (context, id) => (await listedHubs(context)).has(id) },
+  hub: {
+    prefix: HUB_PIN,
+    listed: async (context, id) => (await listedHubs(context, new Set([id]))).has(id),
+  },
 };
 
 /**

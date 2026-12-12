@@ -1,11 +1,12 @@
 // pin.add, pin.remove, pin.list, and app.recent over a copy of the fixture client.
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context, Surface } from "../command.ts";
 import { runCommand } from "../registry.ts";
+import * as files from "../repo/files.ts";
 import { testContext } from "../test/context.ts";
 import { fixtureRepo } from "./client-repo.ts";
 import type { OpenStores } from "../store-types.ts";
@@ -54,6 +55,30 @@ async function hide(app: string): Promise<() => Promise<void>> {
 const ok = (result: unknown) => ({ ok: true, result });
 
 describe("pins", () => {
+  it("reads only files for pins and recently opened apps that exist in the catalog", async () => {
+    const maya = contextAs("maya@acme.com");
+    const read = vi.spyOn(files, "repoText");
+    const catalog = () =>
+      read.mock.calls
+        .map(([, file]) => file)
+        .filter((file) => file.startsWith("apps/") || file.startsWith("hubs/"));
+    await expect(runCommand("pin.list", {}, maya)).resolves.toEqual(ok([]));
+    await expect(runCommand("app.recent", {}, maya)).resolves.toEqual(ok([]));
+    expect(catalog()).toEqual([]);
+
+    await runCommand("app.get", { app: "weekly-sales" }, maya);
+    await stores.settled();
+    await stores.pins.pin("maya@acme.com", "weekly-sales", now);
+    await stores.pins.pin("maya@acme.com", "gone", now);
+    for (const command of ["pin.list", "app.recent"]) {
+      read.mockClear();
+      await expect(runCommand(command, {}, maya)).resolves.toMatchObject(
+        ok([{ id: "weekly-sales" }]),
+      );
+      expect(catalog()).toEqual(["apps/weekly-sales/app.yaml"]);
+    }
+  });
+
   it("are each person's own, in the order they pinned", async () => {
     const maya = contextAs("maya@acme.com");
     await runCommand("pin.add", { app: "weekly-sales" }, maya);

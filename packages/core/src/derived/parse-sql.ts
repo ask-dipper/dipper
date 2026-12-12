@@ -1,18 +1,16 @@
 // DuckDB's own reading of a statement's shape, without running it. A new metric's SQL is checked
 // with it (metrics/expression.ts), and so is a developer's query of the warehouse
 // (warehouse/select.ts). The database is in memory, holds nothing, and only parses.
-import { DuckDBInstance } from "@duckdb/node-api";
+import { openDuckDB } from "../db/duckdb.ts";
+
+const PARSER = { enable_external_access: "false", threads: "1" };
 
 /** The one value DuckDB returns for a statement that reads nothing. */
 async function scalar(sql: string, value: string): Promise<unknown> {
-  const instance = await DuckDBInstance.create(":memory:", { enable_external_access: "false" });
-  const connection = await instance.connect();
-  try {
-    const reader = await connection.runAndReadAll(sql, [value]);
-    return reader.getRows()[0]?.[0];
-  } finally {
-    connection.closeSync();
-  }
+  using resources = new DisposableStack();
+  const connection = await openDuckDB(resources, ":memory:", PARSER);
+  const reader = await connection.runAndReadAll(sql, [value]);
+  return reader.getRows()[0]?.[0];
 }
 
 /**

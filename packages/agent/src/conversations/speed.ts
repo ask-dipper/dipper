@@ -24,19 +24,9 @@ import { InfoDoc } from "./docs.ts";
 import { checkThinkingLevel } from "./thinking.ts";
 import type { ConversationSummary, Speed } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
+import { SpeedRefused } from "../errors.ts";
 
 const context = BACKGROUND_CONTEXT;
-
-export class SpeedRefused extends Error {
-  constructor(speed: Speed, offered: readonly Speed[]) {
-    super(
-      offered.length === 0
-        ? "Only Developers can choose a faster speed, and only for local Codex chats."
-        : `This AI model doesn't offer the ${speed} speed (it offers: ${offered.join(", ")}).`,
-    );
-    this.name = "SpeedRefused";
-  }
-}
 
 function isCodex(model: Model<string> | undefined): model is Model<"openai-codex-responses"> {
   return model?.provider === "openai-codex" && hasApi(model, "openai-codex-responses");

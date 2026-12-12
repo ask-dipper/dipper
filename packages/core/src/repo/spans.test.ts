@@ -42,6 +42,35 @@ describe("kept spans", () => {
     vi.mocked(real.commitSpans).mockClear();
   });
 
+  it("checks the root and revision together and never uses a parent repo's history", async () => {
+    const repoDir = await tempRepo();
+    await commit(repoDir, "maya@acme.com", "2026-03-02T09:00:00Z", [NOTES]);
+    vi.mocked(real.revParseAtRoot).mockClear();
+    vi.mocked(real.headCommit).mockClear();
+    const spans = await keptSpans(repoDir, "apps");
+    expect(spans.has(NOTES)).toBe(true);
+    expect(real.revParseAtRoot).toHaveBeenCalledOnce();
+    expect(real.headCommit).not.toHaveBeenCalled();
+    await expect(keptSpans(join(repoDir, "apps"), "apps")).resolves.toEqual(new Map());
+    expect(real.commitSpans).toHaveBeenCalledOnce();
+  });
+
+  it("shares an in-flight walk of the same commit and retries after failure", async () => {
+    const repoDir = await tempRepo();
+    const head = await commit(repoDir, "maya@acme.com", "2026-03-02T09:00:00Z", [NOTES]);
+    vi.mocked(real.revParseAtRoot).mockResolvedValueOnce([head]).mockResolvedValueOnce([head]);
+    const error = new Error("git log failed");
+    vi.mocked(real.commitSpans).mockRejectedValueOnce(error);
+    const attempts = [keptSpans(repoDir, "apps"), keptSpans(repoDir, "apps")];
+    await expect(Promise.allSettled(attempts)).resolves.toEqual([
+      { status: "rejected", reason: error },
+      { status: "rejected", reason: error },
+    ]);
+    expect(real.commitSpans).toHaveBeenCalledOnce();
+    expect((await keptSpans(repoDir, "apps")).has(NOTES)).toBe(true);
+    expect(real.commitSpans).toHaveBeenCalledTimes(2);
+  });
+
   it("reads the history once, and again only once there is a new commit", async () => {
     const repoDir = await tempRepo();
     await commit(repoDir, "maya@acme.com", "2026-03-02T09:00:00Z", [NOTES, SALES]);

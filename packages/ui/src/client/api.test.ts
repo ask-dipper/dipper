@@ -33,6 +33,38 @@ const dataset: DatasetResult = {
 const theme: ThemeResult = { chart: { light: {}, dark: {} }, colors: {} };
 
 describe("api", () => {
+  it("shares identical breakdowns within a catalog, keeping different definitions separate", async () => {
+    const region = { name: "sales.region", title: "Region" };
+    const make = (name: string, dimension: object) => ({
+      name,
+      title: name,
+      icon: "chart-line",
+      aliases: [],
+      targets: [],
+      apps: [],
+      splitBy: [dimension],
+    });
+    const result = {
+      metrics: [
+        make("sales.net", region),
+        make("sales.gross", { ...region }),
+        make("sales.returns", { ...region, nuance: "Return address" }),
+      ],
+      can: { editWording: false, openCalculation: false, addMetric: false },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.resolve(Response.json({ ok: true, result }))),
+    );
+    const list = await pageApi.listMetrics();
+    expect(list).toEqual(result);
+    const [net, gross, returns] = list.metrics;
+    expect(gross?.splitBy).toBe(net?.splitBy);
+    expect(returns?.splitBy).not.toBe(net?.splitBy);
+    result.metrics.push(make("sales.tax", { ...region, title: null }));
+    await expect(pageApi.listMetrics()).rejects.toThrow(ApiError);
+  });
+
   it("combines the caller's cancellation with the request deadline", async () => {
     const controller = new AbortController();
     const fetch = vi.fn(async (_path: string, init?: RequestInit) => {
@@ -255,6 +287,19 @@ describe("a command's failure", () => {
     );
   };
 
+  it("checks every dataset cell on the web and in a host, even after a valid reply", async () => {
+    const invalid = {
+      ...dataset,
+      current: { ...dataset.current, rows: [...dataset.current.rows, { "orders.count": [] }] },
+    };
+    answer(200, { ok: true, result: dataset });
+    await expect(pageApi.runDataset("sales", "totals", {})).resolves.toEqual(dataset);
+    answer(200, { ok: true, result: invalid });
+    await expect(pageApi.runDataset("sales", "totals", {})).rejects.toThrow(ApiError);
+    const host = fakeHost({ run_dataset: invalid });
+    await expect(hostApi(host).runDataset("sales", "totals", {})).rejects.toThrow(ApiError);
+  });
+
   it("carries the command's error code, so the page can tell restricted from failed", async () => {
     const message = "You can't query orders.cogs. It is hidden from your groups.";
     answer(200, { ok: false, error: { code: "restricted", message } });
@@ -292,6 +337,13 @@ describe("a command's failure", () => {
     answer(401, { message: "Unauthorized" });
     await expect(pageApi.signOut()).rejects.toThrow("Dipper's server failed (401).");
     expect(reportSignedOut).not.toHaveBeenCalled();
+  });
+
+  it("only accepts an explicit sign-out confirmation", async () => {
+    answer(200, { success: false });
+    await expect(pageApi.signOut()).rejects.toThrow(ApiError);
+    answer(200, { success: true });
+    await expect(pageApi.signOut()).resolves.toBeUndefined();
   });
 });
 

@@ -11,20 +11,22 @@ import {
   typesafeDecider,
   type UsageLedger,
 } from "@dipper/core";
-import { startAgent, type Agent } from "./agent.ts";
+import type { Agent } from "./agent.ts";
 import agentPackage from "../package.json" with { type: "json" };
 import type { CommandRun, StepTracer, UsageAlert } from "./types.ts";
 import { jevJudge } from "./hooks/judge.ts";
-import { openModels, openStorage } from "./setup.ts";
 
 export type { Agent } from "./agent.ts";
 export { jevJudge } from "./hooks/judge.ts";
-export { ConversationNotFound } from "./conversations/conversations.ts";
-export { SpeedRefused } from "./conversations/speed.ts";
-export { ThinkingLevelRefused } from "./conversations/thinking.ts";
-export { FileRefused } from "./attachments/csv-files.ts";
-export { ImageRefused, ImagesNotSupported } from "./attachments/images.ts";
-export { UsageCeilingReached } from "./usage/spending.ts";
+export {
+  ConversationNotFound,
+  SpeedRefused,
+  ThinkingLevelRefused,
+  FileRefused,
+  ImagesNotSupported,
+  ImageRefused,
+  UsageCeilingReached,
+} from "./errors.ts";
 export type { HistoryItem, OpenQuestions } from "./browser.ts";
 export type { AgentEvent, CommandRun, UsageAlert, UsageTotals } from "./types.ts";
 
@@ -102,6 +104,10 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   if (model === undefined) {
     throw new Error("Name the agent's AI model in dipper.config.yaml as models.primary.");
   }
+  const [{ startAgent }, { openModels, openStorage }] = await Promise.all([
+    import("./agent.ts"),
+    import("./setup.ts"),
+  ]);
   const thinking = options.thinking ?? client.models?.thinking;
   const [storage, models] = await Promise.all([
     openStorage(config.dataDir),

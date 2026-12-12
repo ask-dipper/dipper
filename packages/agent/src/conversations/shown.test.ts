@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { calledOf } from "../chat/called.ts";
-import { shownOf } from "./shown.ts";
+import { chartTableOf, shownOf } from "./shown.ts";
 
 const labeled = (source: string, body: unknown, name = ""): string[] => [
   `<tool-result source="${source}"${name}>`,
@@ -86,6 +86,22 @@ it("keeps the first 500 rows", () => {
   expect(
     shownOf({ tool: "query.run" }, ran({ result: { ...query, rows } })).query?.rows,
   ).toHaveLength(500);
+});
+
+it("checks the entire query before saving its first 500 rows or reusing it for a chart", () => {
+  const rows = Array.from({ length: 500 }, (_, index) => ({ "sales.net_revenue": index }));
+  const blocks = ran({ result: { ...query, rows: [...rows, { bad: ["not a cell"] }] } });
+  expect(shownOf({ tool: "query.run" }, blocks)).toEqual({});
+  expect(chartTableOf("query.run", blocks)).toBeUndefined();
+});
+
+it("skips labels when parsing JSON and accepts a result after whitespace and an invalid block", () => {
+  const label = '<tool-result source="query.run" name="q3f9a1">';
+  const content = `  \n${JSON.stringify({ result: query })}`;
+  const parse = vi.spyOn(JSON, "parse");
+  const found = shownOf({ tool: "query.run" }, [label, "{broken", content, "</tool-result>"]);
+  expect(found.query?.rows).toEqual(query.rows);
+  expect(parse).not.toHaveBeenCalledWith(label);
 });
 
 it("keeps nothing of another command's result, an unnamed one, or one that isn't rows", () => {
