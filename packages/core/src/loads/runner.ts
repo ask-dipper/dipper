@@ -211,17 +211,20 @@ export interface ScheduleSwitch {
 }
 
 /** How a reload of the code location that holds a load went. */
-export type Reloaded = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+export type Reloaded =
+  { readonly ok: true; readonly load?: Load } | { readonly ok: false; readonly reason: string };
 
 /** Which code location to reload, and how to tell from its loads that the change took. */
 export interface ReloadUntil {
   readonly location: string;
+  /** When only one load can settle the change, read and return it without listing every job. */
+  readonly only?: string;
   readonly settled: (loads: readonly Load[]) => boolean;
 }
 
 /** Lists and starts the stack's loads, and switches their schedules. */
 export interface LoadRunner {
-  readonly list: (signal?: AbortSignal) => Promise<Load[]>;
+  readonly list: (signal?: AbortSignal, only?: string) => Promise<Load[]>;
   /**
    * Every code location Dagster has loaded, in its order, whether or not it holds a load yet. A
    * client's first source or pipe goes in a location that lists none until then.

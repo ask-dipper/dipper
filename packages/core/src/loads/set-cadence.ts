@@ -161,7 +161,7 @@ async function applied(
     const now = currentCron(loads);
     return now !== undefined && now !== cron;
   };
-  await changeLoadConfiguration(
+  return changeLoadConfiguration(
     context,
     (before) => {
       const hadOwn = hasSetting(before, setting);
@@ -188,7 +188,7 @@ async function applied(
           message: `Put back ${name} at ${words(from)}`,
           reload: async (runner) =>
             runner.reload(
-              { location, settled: (loads) => currentCron(loads) === cron },
+              { location, only: name, settled: (loads) => currentCron(loads) === cron },
               context.signal,
             ),
           restored: `Dipper put back ${from} in client.yaml.`,
@@ -196,8 +196,8 @@ async function applied(
       };
     },
     async (runner) => {
-      const outcome = await runner.reload({ location, settled: moved }, context.signal);
-      return outcome.ok ? { result: undefined } : outcome;
+      const outcome = await runner.reload({ location, only: name, settled: moved }, context.signal);
+      return outcome.ok ? { result: outcome.load } : outcome;
     },
     `Dagster couldn't load ${name} at ${to}`,
   );
@@ -233,9 +233,18 @@ export async function setCadence(
     return { change, load: await loadShown(context, found) };
   }
   const wasOn = found.schedules.some((each) => each.name === input.schedule && each.on);
-  await applied(context, { load: found, schedule: input.schedule, cron }, change, dropped);
+  const verified = await applied(
+    context,
+    { load: found, schedule: input.schedule, cron },
+    change,
+    dropped,
+  );
   const listed =
-    (await loadsOf(context).list(context.signal)).find((each) => each.name === input.load) ?? found;
+    verified ??
+    (await loadsOf(context).list(context.signal, input.load)).find(
+      (each) => each.name === input.load,
+    ) ??
+    found;
   const now =
     wasOn && !TIMED_CADENCES.includes(change.to) ? await enableNewAudits(context, listed) : listed;
   return { change, load: await loadShown(context, now) };

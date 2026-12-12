@@ -2,6 +2,7 @@
 // (Dagster 1.13.28, over a small made-up repository shaped like the pipelines toolkit's jobs).
 import { writeFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clientRepoWith, contextIn } from "../commands/client-repo.ts";
 import { runCommand } from "../registry.ts";
 import { pipelineDropJobs } from "../sources/library.ts";
 import { contractWithoutConnectors, setUp } from "../test/sources.ts";
@@ -413,6 +414,48 @@ describe("drops", () => {
 });
 
 describe("reload", () => {
+  it("changes cadence without reading all jobs' histories or fetching the verified load again", async () => {
+    const repo = await clientRepoWith(
+      "client.yaml",
+      "sources:\n  shop_orders:\n    schedule:\n      refresh: hourly\n",
+      true,
+    );
+    const context = contextIn(repo, "omar@acme.com", {
+      apiUrl: "http://127.0.0.1:1",
+      secret: "test",
+    });
+    const load = "shop_orders_load";
+    const schedule = "shop_orders_refresh_schedule";
+    const daily = structuredClone(listing);
+    for (const job of daily.data.repositoriesOrError.nodes.flatMap((node) => node.pipelines)) {
+      for (const entry of job.schedules) {
+        if (entry.name === schedule) {
+          entry.cronSchedule = "7 6 * * *";
+        }
+      }
+    }
+    dagster.replies.push(
+      ...jobReplies(listing, load),
+      { body: reloaded },
+      ...jobReplies(daily, load),
+    );
+    const result = await runCommand(
+      "load.cadence.set",
+      { load, schedule, cadence: "daily" },
+      { ...context, loads: dagsterLoads(dagster.url) },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      result: {
+        load: {
+          schedules: [{}, { name: schedule, cron: "7 6 * * *" }],
+        },
+      },
+    });
+    expect(dagster.received.filter(({ query }) => query.includes("query Loads"))).toHaveLength(0);
+    expect(dagster.received).toHaveLength(5);
+  });
+
   const hourly = (loads: readonly { name: string; schedules: { cron: string }[] }[]) =>
     loads.find((load) => load.name === "shop_orders_load")?.schedules.at(-1)?.cron === "7 * * * *";
   const reloading = async (location = "ingestion") =>
