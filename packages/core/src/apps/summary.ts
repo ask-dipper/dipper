@@ -6,22 +6,10 @@ import { hasRole } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { appFile, visibleApps } from "./files.ts";
-import { isGitRoot, type CommitSpan } from "../repo/git.ts";
-import { keptSpans } from "../repo/spans.ts";
+import { keptSpans, type Spans } from "../repo/spans.ts";
 import { lookOf, type App, type AppSummary } from "@dipper/contracts";
 import { appCan, type Shared } from "./permissions.ts";
 import { placedComponents } from "./tree.ts";
-
-/**
- * The first and last commits of the files under a path in the client repo, read in one go, or
- * undefined where the client repo isn't its own git repo.
- */
-export type Spans = ReadonlyMap<string, CommitSpan> | undefined;
-
-/** The spans of the files in the client repo's folder for apps or hubs. */
-export async function spansOf(repoDir: string, folder: "apps" | "hubs"): Promise<Spans> {
-  return (await isGitRoot(repoDir)) ? keptSpans(repoDir, folder) : undefined;
-}
 
 /**
  * When the app's or hub's file was made and last changed: its first commit, and its last commit
@@ -33,7 +21,7 @@ export async function fileTimes(
   file: string,
   spans: Spans,
 ): Promise<Pick<AppSummary, "createdAt" | "updatedAt" | "updatedBy">> {
-  const span = spans?.get(file);
+  const span = spans.get(file);
   if (span !== undefined) {
     return { createdAt: span.since, updatedAt: span.at, updatedBy: span.by };
   }
@@ -84,7 +72,7 @@ async function summaryOf(context: Context, app: App, spans: Spans): Promise<AppS
 
 /** One app's summary, as a change to its settings returns it. */
 export async function summarize(context: Context, app: App): Promise<AppSummary> {
-  return summaryOf(context, app, await spansOf(context.repoDir, "apps"));
+  return summaryOf(context, app, await keptSpans(context.repoDir, "apps"));
 }
 
 /**
@@ -113,7 +101,7 @@ async function summariesOf<T extends Shared, S>(
     throw new CommandError("forbidden", `Only editors see archived ${noun}.`);
   }
   // One read of the history for every file, not one git process for each.
-  const [items, spans] = await Promise.all([visible(context), spansOf(context.repoDir, noun)]);
+  const [items, spans] = await Promise.all([visible(context), keptSpans(context.repoDir, noun)]);
   return Promise.all(
     items
       .filter((item) => (item.archived !== undefined) === archived)
