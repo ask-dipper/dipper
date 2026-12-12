@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, unlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as yaml from "./parse.ts";
 import { KINDS } from "./commands/draft.ts";
 import { memoryStores } from "./stores.ts";
 import { runCommand } from "./registry.ts";
@@ -20,6 +21,66 @@ async function repoWith(clientConfig: string): Promise<string> {
 }
 
 describe("contextFor", () => {
+  it("parses unchanged settings and access once while giving each command its own copy", async () => {
+    const repoDir = await repoWith("week_start: sunday\nhome: { metrics: [orders.count] }\n");
+    await writeFile(join(repoDir, "client.yaml"), "reporting_time_zone: America/Denver\n");
+    const access =
+      "people:\n  - { email: Sam@acme.com, role: viewer, scopes: [pii] }\n  - { email: li@acme.com, role: editor }\n";
+    await writeFile(join(repoDir, "access.yaml"), access);
+    const parse = vi.spyOn(yaml, "parseYaml");
+    const read = async (name: string) =>
+      contextFor({ repoDir, cube }, `${name}@acme.com`, { name: "cli" });
+    const [sam, li] = await Promise.all([read("sam"), read("li")]);
+    expect(li.person).toMatchObject({ role: "editor", groups: ["everyone"] });
+    if (sam.homeMetrics === undefined) {
+      throw new Error("Expected the configured Home metrics.");
+    }
+    Object.assign(sam.person.groups, { 0: "changed" });
+    Object.assign(sam.homeMetrics, { 0: "changed" });
+    expect(await read("SAM")).toMatchObject({
+      person: { email: "Sam@acme.com", role: "viewer", groups: ["everyone", "pii"] },
+      homeMetrics: ["orders.count"],
+    });
+    expect(parse.mock.calls.map(([, , file]) => file).toSorted()).toEqual([
+      "access.yaml",
+      "client.yaml",
+      "dipper.config.yaml",
+    ]);
+  });
+
+  it("honors role changes at the same timestamp and refuses broken, revoked and missing access", async () => {
+    const repoDir = await repoWith("timezone: UTC\n");
+    const file = join(repoDir, "access.yaml");
+    const first = "people: [{ email: sam@acme.com, role: editor }]\n";
+    const stamp = new Date("2026-11-11T11:11:11Z");
+    const read = async () => contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" });
+    await writeFile(file, first);
+    await utimes(file, stamp, stamp);
+    expect((await read()).person.role).toBe("editor");
+    await writeFile(file, first.replace("editor", "viewer"));
+    await utimes(file, stamp, stamp);
+    expect((await read()).person.role).toBe("viewer");
+    await writeFile(file, "people: [");
+    await expect(read()).rejects.toThrow("access.yaml is invalid");
+    await writeFile(file, "people: []");
+    await expect(read()).rejects.toMatchObject({ code: "forbidden" });
+    await unlink(file);
+    await expect(read()).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("uses the current contents of both settings files, including removal of client.yaml", async () => {
+    const repoDir = await repoWith("week_start: monday\n");
+    const client = join(repoDir, "client.yaml");
+    await writeFile(client, "reporting_time_zone: UTC\n");
+    expect((await readClientConfig(repoDir)).timezone).toBe("UTC");
+    await writeFile(client, "reporting_time_zone: America/New_York\n");
+    expect((await readClientConfig(repoDir)).timezone).toBe("America/New_York");
+    await writeFile(join(repoDir, "dipper.config.yaml"), "week_start: sunday\n");
+    expect((await readClientConfig(repoDir)).weekStart).toBe("sunday");
+    await unlink(client);
+    await expect(readClientConfig(repoDir)).rejects.toThrow("Set timezone");
+  });
+
   it("reads the person and the client's settings from the client repo", async () => {
     const context = await contextFor({ repoDir: fixtureRepo, cube }, "maya@acme.com", {
       name: "cli",

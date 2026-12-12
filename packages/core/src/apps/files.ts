@@ -6,6 +6,7 @@ import type { Context } from "../command.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
+import { parsedFiles } from "../repo/parsed-files.ts";
 import { checkApp, type Checked } from "./check.ts";
 import { canSee, type Shared } from "./permissions.ts";
 import type { App, FoundApp } from "@dipper/contracts";
@@ -15,15 +16,22 @@ export function appFile(id: string): string {
   return join("apps", id, "app.yaml");
 }
 
-/** The ids of the folders under apps/ that hold an app.yaml, sorted. */
-export async function listAppIds(repoDir: string): Promise<string[]> {
+/** The folders under apps/ that hold an app.yaml. Narrow the directory entries before any file checks. */
+export async function listAppIds(repoDir: string, only?: ReadonlySet<string>): Promise<string[]> {
+  if (only?.size === 0) {
+    return [];
+  }
   const entries = await readdir(join(repoDir, "apps"), { withFileTypes: true }).catch(
     ifMissing([]),
   );
-  const ids = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const ids = entries
+    .filter((entry) => entry.isDirectory() && (only === undefined || only.has(entry.name)))
+    .map((entry) => entry.name);
   const present = await Promise.all(ids.map(async (id) => isFile(join(repoDir, appFile(id)))));
   return ids.filter((_, i) => present[i] === true).toSorted();
 }
+
+const checkedApps = parsedFiles<Checked>((checked) => checked.ok);
 
 /** Reads and checks an app file. Undefined when the app doesn't exist. */
 export async function readApp(
@@ -35,6 +43,10 @@ export async function readApp(
   if (text === undefined) {
     return undefined;
   }
+  return checkedApps([repoDir, id, weekStart], text, () => checkedFile(id, text, weekStart));
+}
+
+function checkedFile(id: string, text: string, weekStart: Weekday): Checked {
   const document = parseDocument(text);
   if (document.errors.length > 0) {
     return { ok: false, problems: document.errors.map((error) => error.message) };
@@ -53,8 +65,8 @@ export function folderProblems(id: string, app: App): string[] {
 }
 
 /** The apps the person can find by searching: the ones they see that aren't archived. */
-export async function listApps(context: Context): Promise<FoundApp[]> {
-  const apps = await visibleApps(context);
+export async function listApps(context: Context, only?: ReadonlySet<string>): Promise<FoundApp[]> {
+  const apps = await visibleApps(context, only);
   return apps
     .filter((app) => app.archived === undefined)
     .map(({ id, title, description }) =>
@@ -65,7 +77,7 @@ export async function listApps(context: Context): Promise<FoundApp[]> {
 /** How a person reaches one kind of thing, apps or hubs. */
 interface Lookups<T> {
   /** The ones the person can see, archived ones too. Ones with problems are left out until they pass. */
-  readonly visible: (context: Context) => Promise<T[]>;
+  readonly visible: (context: Context, only?: ReadonlySet<string>) => Promise<T[]>;
   /**
    * Finds one for the person, archived or not. A missing one, one hidden from the person, and one
    * with problems get the same answer, so hidden ones can't be found by guessing. `dipper
@@ -82,7 +94,7 @@ interface Lookups<T> {
 /** Reaches one kind of thing, by the ids in the repo and each one's file as it checks. */
 function lookups<T extends Shared>(
   noun: string,
-  listIds: (repoDir: string) => Promise<string[]>,
+  listIds: (repoDir: string, only?: ReadonlySet<string>) => Promise<string[]>,
   read: (context: Context, id: string) => Promise<T | undefined>,
 ): Lookups<T> {
   const find = async (context: Context, id: string): Promise<T> => {
@@ -93,8 +105,8 @@ function lookups<T extends Shared>(
     return item;
   };
   return {
-    visible: async (context) => {
-      const seen = (await listIds(context.repoDir)).map(async (id) =>
+    visible: async (context, only) => {
+      const seen = (await listIds(context.repoDir, only)).map(async (id) =>
         read(context, id).then((item): T[] =>
           item !== undefined && canSee(item, context.person) ? [item] : [],
         ),

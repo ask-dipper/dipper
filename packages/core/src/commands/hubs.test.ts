@@ -3,9 +3,11 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import { LiveHub } from "../hubs/schema.ts";
+import * as checks from "../hubs/check.ts";
+import * as files from "../repo/files.ts";
 import { headCommit } from "../repo/git.ts";
 import { validateHubs } from "../hubs/validate.ts";
 import { failed, logOf, NOW } from "./client-repo.ts";
@@ -18,6 +20,52 @@ const SALES_TAB = { app: "sales", title: "Weekly sales", inputs: { range: "range
 const ADS_TAB = { app: "ads", title: "Ads", inputs: { range: "period" }, unbound: [] };
 
 describe("hub.get and hub.list", () => {
+  it("reads each app once per command even when it appears in several hubs", async () => {
+    const { run, repoDir } = await hubsRepo(fake.cube);
+    await writeFile(join(repoDir, "hubs/second.yaml"), HUB.replace("id: revenue", "id: second"));
+    const read = vi.spyOn(files, "repoText");
+    for (const [command, input] of [
+      ["hub.get", { hub: "revenue" }],
+      ["hub.list", {}],
+      ["view.open", { page: "hub", hub: "revenue" }],
+    ] as const) {
+      read.mockClear();
+      await expect(run("omar@acme.com", command, input)).resolves.toMatchObject({ ok: true });
+      const tabs = read.mock.calls
+        .map(([, file]) => file)
+        .filter((file) => file.startsWith("apps/"));
+      expect(tabs.toSorted()).toEqual(["apps/ads/app.yaml", "apps/sales/app.yaml"]);
+    }
+    await expect(run("sam@acme.com", "hub.list", {})).resolves.toMatchObject({
+      result: [
+        { id: "revenue", apps: ["sales"] },
+        { id: "second", apps: ["sales"] },
+      ],
+    });
+    await run("li@acme.com", "app.set", { app: "sales", archived: true });
+    await expect(run("sam@acme.com", "hub.list", {})).resolves.toMatchObject({ result: [] });
+    await expect(run("ana@acme.com", "hub.list", {})).resolves.toMatchObject({
+      result: [
+        { id: "revenue", apps: ["ads"] },
+        { id: "second", apps: ["ads"] },
+      ],
+    });
+  });
+
+  it("reuses a checked hub across readers but checks current tabs and changed hub text", async () => {
+    const { run, repoDir } = await hubsRepo(fake.cube);
+    const check = vi.spyOn(checks, "checkHub");
+    const open = async (email: string) => run(email, "hub.get", { hub: "revenue" });
+    await expect(open("sam@acme.com")).resolves.toMatchObject({ result: { tabs: [SALES_TAB] } });
+    await expect(open("ana@acme.com")).resolves.toMatchObject({ result: { tabs: [ADS_TAB] } });
+    expect(check).toHaveBeenCalledOnce();
+    await writeFile(join(repoDir, "hubs/revenue.yaml"), HUB.replace("  - sales\n", ""));
+    await expect(open("sam@acme.com")).resolves.toEqual(
+      failed("not_found", "There is no hub revenue."),
+    );
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
   it("returns the tabs the person can open, each with the input a filter replaces", async () => {
     const { run } = await hubsRepo(fake.cube);
     await expect(run("omar@acme.com", "hub.get", { hub: "revenue" })).resolves.toMatchObject({

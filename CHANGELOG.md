@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Dipper opens apps, hubs, and pinned items faster in workspaces with many files. Upgrade step: none.
+
 ## 0.1.28
 
 - Editors can add notes and section headings, duplicate and delete cards, reset formatting, and change KPI dates, sparklines, targets and which direction is better. Undo restores changes. Editing hides downloads, alerts and Ask about this. Section headings now have a fixed height, so older layouts may tighten. Upgrade step: none.
