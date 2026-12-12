@@ -9,6 +9,13 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## Unreleased
 
 - Breaking: a client's web log, listener and server lock are private to the hosting account. Upgrade step: [check the data directory and existing web files](docs/new-client.md#keep-settings-files-private) before restarting.
+
+## 0.3.7
+
+- Customer clustering prepares categorical traits and compares candidate groups faster. Upgrade step: none.
+
+## 0.3.6
+
 - Customer clustering and driver analysis use less memory and prepare large samples faster. Upgrade step: none.
 
 ## 0.3.5

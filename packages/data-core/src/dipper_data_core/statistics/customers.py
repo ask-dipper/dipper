@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import pairwise_distances, silhouette_score
 
 from dipper_data_core.statistics.common import (
     MIN_GROUP,
@@ -20,34 +20,66 @@ from dipper_data_core.statistics.common import (
 from dipper_data_core.statistics.schema import Evidence
 
 if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
     from dipper_data_core.statistics.schema import Request, Result, Row
 
-MAX_GROUPS = 8
+MIN_GROUPS, MAX_GROUPS = 2, 8
 SILHOUETTE_SAMPLE = 2000
 DISTINCT = 0.5
 
 
 def _features(request: Request) -> tuple[list[str], Vector]:
-    names: list[str] = []
-    columns: list[Vector] = []
-    for trait in request.traits:
-        column = trait_values(request.rows, trait)
-        if isinstance(column, Categories):
-            for category in column.labels:
-                names.append(f"{trait}={category}")
-                columns.append(np.asarray([float(value == category) for value in column.values]))
-        else:
-            names.append(trait)
-            columns.append(column)
+    columns = [trait_values(request.rows, trait) for trait in request.traits]
     if not columns:
         msg = "Choose at least one customer trait."
         raise ValueError(msg)
-    return names, np.column_stack(columns)
+    width = sum(len(c.labels) if isinstance(c, Categories) else 1 for c in columns)
+    matrix = np.zeros((len(request.rows), width))
+    names: list[str] = []
+    for trait, column in zip(request.traits, columns, strict=True):
+        if isinstance(column, Categories):
+            # One write per customer, instead of scanning every value again for each label.
+            positions = {label: i for i, label in enumerate(column.labels, start=len(names))}
+            matrix[np.arange(len(request.rows)), [positions[v] for v in column.values]] = 1
+            names.extend(f"{trait}={label}" for label in column.labels)
+        else:
+            matrix[:, len(names)] = column
+            names.append(trait)
+    return names, matrix
 
 
 def _standardize(matrix: Vector) -> Vector:
     scale = matrix.std(axis=0)
-    return (matrix - matrix.mean(axis=0)) / np.where(scale == 0, 1.0, scale)
+    standardized = matrix - matrix.mean(axis=0)
+    standardized /= np.where(scale == 0, 1.0, scale)
+    return standardized
+
+
+def _maximum_groups(standardized: Vector) -> int:
+    # Eight distinct rows suffice. A uniform prefix tells us nothing about later customers.
+    if len(standardized) > SILHOUETTE_SAMPLE:
+        prefix = standardized[:SILHOUETTE_SAMPLE]
+        if len(np.unique(prefix, axis=0)) >= MAX_GROUPS:
+            return MAX_GROUPS
+    return min(MAX_GROUPS, len(np.unique(standardized, axis=0)))
+
+
+def _grouping(standardized: Vector) -> tuple[float, NDArray[np.int32] | None]:
+    maximum = _maximum_groups(standardized)
+    if maximum < MIN_GROUPS:
+        return -1.0, None
+    # Match silhouette_score's seeded permutation, even when the whole population fits.
+    # Only labels change between candidates. The sample's distances stay the same.
+    sample = np.random.RandomState(SEED).permutation(len(standardized))[:SILHOUETTE_SAMPLE]
+    distances = pairwise_distances(standardized[sample])
+    best_score, best_labels = -1.0, None
+    for k in range(MIN_GROUPS, maximum + 1):
+        labels = KMeans(n_clusters=k, random_state=SEED, n_init=10).fit_predict(standardized)
+        score = silhouette_score(distances, labels[sample], metric="precomputed")
+        if score > best_score:
+            best_score, best_labels = score, labels
+    return best_score, best_labels
 
 
 def _described(name: str, average: float, *, above: bool) -> str:
@@ -67,24 +99,11 @@ def cluster(request: Request) -> Result:
         "Standardized k-means selected by silhouette",
         "There aren't enough customers to find groups: it takes at least 60.",
     )
-    if len(request.rows) < 2 * MIN_GROUP:
+    if len(request.rows) < MIN_GROUPS * MIN_GROUP:
         return answer
     names, matrix = _features(request)
     standardized = _standardize(matrix)
-    maximum = min(MAX_GROUPS, len(np.unique(standardized, axis=0)))
-    best_score, best_labels = -1.0, None
-    for k in range(2, maximum + 1):
-        labels = KMeans(n_clusters=k, random_state=SEED, n_init=10).fit_predict(standardized)
-        score = float(
-            silhouette_score(
-                standardized,
-                labels,
-                sample_size=min(SILHOUETTE_SAMPLE, len(matrix)),
-                random_state=SEED,
-            )
-        )
-        if score > best_score:
-            best_score, best_labels = score, labels
+    best_score, best_labels = _grouping(standardized)
     if best_labels is None:
         answer.verdict = "These traits don't split customers into separate groups."
         return answer
