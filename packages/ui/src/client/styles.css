@@ -383,6 +383,27 @@
     }
   }
 
+  /* Grow bars from their initial SVG geometry. Each chart supplies its timing and final sizes. */
+  --animate-bar-in: bar-in both;
+  @keyframes bar-in {
+    to {
+      height: var(--bar-height);
+      width: var(--bar-width);
+      y: var(--bar-y);
+    }
+  }
+
+  /* The plot staggers one fade by x position, without a Motion component per point. */
+  --animate-scatter-in: scatter-in 350ms ease-out both;
+  @keyframes scatter-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
   /* A toast rises in, stays, and settles back out the same way (components/toast.tsx). */
   --animate-toast: toast 4s cubic-bezier(0.32, 0.72, 0, 1) both;
   @keyframes toast {

@@ -69,6 +69,19 @@ describe("sign-in with an emailed link", () => {
     expect(started.sent.size).toBe(0);
   });
 
+  it("records refused sign-in destinations without logging browser input", async () => {
+    const started = await start();
+    const lines = logLines();
+    const reply = await call(started.port, "/api/auth/sign-in/magic-link", {
+      email: "sam@acme.com",
+      callbackURL: "https://another.example/private-target",
+    });
+    expect(reply.status).toBe(403);
+    expect(lines).toContainEqual(expect.objectContaining({ event: "sign_in_diagnostic" }));
+    expect(JSON.stringify(lines)).not.toContain("private-target");
+    expect(JSON.stringify(lines)).not.toContain("sam@acme.com");
+  });
+
   it("returns to the metric a page's hash names", async () => {
     const started = await start();
     const back = "/metrics#sales.net_revenue";

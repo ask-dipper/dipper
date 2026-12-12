@@ -32,12 +32,36 @@ export function useFontRevision(): number {
 
 let measureContext: CanvasRenderingContext2D | null | undefined;
 
-/** Rendered width in px of a label (12px text-xs by default) in the container's font. */
-export function labelWidth(label: string, container: Element, font = "12px"): number {
-  measureContext ??= document.createElement("canvas").getContext("2d");
-  if (measureContext === null) {
-    return label.length * 0.6 * Number.parseFloat(font.split(" ").at(-1) ?? "12");
+/** Read the chart's font once per layout, including after a theme font loads. */
+function labelContext(container: Element | null): CanvasRenderingContext2D | null {
+  if (container === null) {
+    return null;
   }
-  measureContext.font = `${font} ${getComputedStyle(container).fontFamily}`;
-  return measureContext.measureText(label).width;
+  measureContext ??= document.createElement("canvas").getContext("2d");
+  if (measureContext !== null) {
+    measureContext.font = `12px ${getComputedStyle(container).fontFamily}`;
+  }
+  return measureContext;
+}
+
+/** Rendered width in px of a label (12px text-xs) in the container's font. */
+export function labelWidth(label: string, container: Element): number {
+  return labelContext(container)?.measureText(label).width ?? label.length * 0.6 * 12;
+}
+
+/** The widest label, stopping once extra width can no longer affect the axis. */
+export function widestLabel(
+  labels: readonly string[],
+  container: Element | null,
+  limit: number,
+): number {
+  const context = labelContext(container);
+  let widest = 0;
+  for (const label of labels) {
+    widest = Math.max(widest, context?.measureText(label).width ?? label.length * 0.6 * 12);
+    if (widest >= limit) {
+      break;
+    }
+  }
+  return widest;
 }

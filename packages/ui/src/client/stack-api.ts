@@ -36,7 +36,6 @@ import {
   LoadList,
   LoadStarted,
   LONGEST_TEXT,
-  MetricList,
   MetricPreviewResult,
   MetricWording,
   ModelCleanup,
@@ -133,10 +132,6 @@ export interface Holding extends Named {
   readonly groups?: readonly string[];
 }
 
-interface ListMetricsOptions {
-  readonly include_unlisted?: boolean;
-}
-
 /** How many rows the Models and Raw tables layers read: the most their commands give. */
 const ROWS_SHOWN = 50;
 
@@ -195,13 +190,6 @@ function dataCommands(run: Run) {
 
 function metricAndDraftCommands(run: Run) {
   return {
-    /** Every metric the person's groups can query, as the Metrics page and search show them. */
-    listMetrics: async (options?: ListMetricsOptions): Promise<MetricList> =>
-      run(
-        "metric.list",
-        options?.include_unlisted === true ? { include_unlisted: true } : {},
-        MetricList,
-      ),
     /** Saves a metric's title, description, aliases, icon, and whether it is unlisted, for a developer. */
     setMetricWording: async (
       wording: Omit<MetricWording, "file" | "warnings">,

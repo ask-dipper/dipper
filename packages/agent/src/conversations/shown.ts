@@ -19,6 +19,7 @@ import {
 } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import Type from "typebox";
+import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
 import {
   Plan,
@@ -71,6 +72,10 @@ export function resultIn<T>(
   is: (value: unknown) => value is T,
 ): { result: T; asOf: string | null } | undefined {
   for (const block of blocks) {
+    // Only an object can hold a result. The labels around every call are plain text.
+    if (!block.trimStart().startsWith("{")) {
+      continue;
+    }
     const value = parsedJson(block);
     if (Value.Check(Result, value) && is(value.result)) {
       return { result: value.result, asOf: value.asOf ?? null };
@@ -93,7 +98,9 @@ export function parsedJson(text: string): unknown {
 
 const isAnalysis = (value: unknown): value is AnalysisResult => Value.Check(AnalysisResult, value);
 const isAnswer = (value: unknown): value is Answer => Value.Check(Answer, value);
-const isQuery = (value: unknown): value is QueryResult => Value.Check(QueryResult, value);
+// Check all of the rows, including those past the display cap, once per read of the transcript.
+const queryRows = Compile(QueryResult);
+const isQuery = (value: unknown): value is QueryResult => queryRows.Check(value);
 const isPreview = (value: unknown): value is DraftPreview => Value.Check(DraftPreview, value);
 
 /** The command whose result the chat draws as a card, by the result's shape: a metric's or segment's numbers, or a cube's. */

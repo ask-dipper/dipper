@@ -24,7 +24,7 @@ import { postmark, postmarkMail, type Mail } from "./email.ts";
 import { invitesFor } from "./invites.ts";
 import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
 import { mcpChallenge, oauthPlugins, tokenReader, type OAuthOptions } from "./oauth.ts";
-import { reportError } from "./telemetry/log.ts";
+import { log, reportError } from "./telemetry/log.ts";
 
 type Method = "google" | "email";
 
@@ -208,6 +208,15 @@ function invitesOf(
   return sendMail === undefined ? undefined : invitesFor({ baseUrl, sendMail, hasAccount });
 }
 
+// Provider diagnostics can quote the entire callback URL, including private parameters.
+const authLogger: BetterAuthOptions["logger"] = {
+  log(level) {
+    if (level === "warn" || level === "error") {
+      log(level, "sign_in_diagnostic");
+    }
+  },
+};
+
 /** The ways to sign in that are set up. */
 function waysOf({ google, sendLink }: SignInOptions): Method[] {
   return [
@@ -252,6 +261,35 @@ function listedApiToken(
   };
 }
 
+// Google proves identity. Dipper never calls a Google API on the person's behalf. Better Auth
+// merges the returned fields into the account, so omitting them would still save the tokens.
+const identityOnly = {
+  before: async () =>
+    Promise.resolve({
+      data: {
+        accessToken: null,
+        refreshToken: null,
+        idToken: null,
+        accessTokenExpiresAt: null,
+        refreshTokenExpiresAt: null,
+      },
+    }),
+};
+
+/** Clear tokens saved by earlier releases without touching sessions, API keys or MCP grants. */
+async function forgetGoogleTokens(database: SignInOptions["database"]): Promise<void> {
+  const sql = `UPDATE "account"
+    SET "accessToken" = NULL, "refreshToken" = NULL, "idToken" = NULL,
+        "accessTokenExpiresAt" = NULL, "refreshTokenExpiresAt" = NULL
+    WHERE "providerId" = 'google'
+      AND ("accessToken" IS NOT NULL OR "refreshToken" IS NOT NULL OR "idToken" IS NOT NULL)`;
+  if ("exec" in database) {
+    database.exec(sql);
+  } else {
+    await database.query(sql);
+  }
+}
+
 /** Creates the sign-in tables the database lacks, and starts Better Auth. */
 export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const { baseUrl, google, sendLink, isListed, fetchClientFile } = options;
@@ -261,6 +299,9 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     basePath: "/api/auth",
     database: options.database,
     telemetry: { enabled: false },
+    // Hash at the adapter so links issued just before an upgrade still work until they expire.
+    verification: { storeIdentifier: "hashed" },
+    databaseHooks: { account: { create: identityOnly, update: identityOnly } },
     // Where a sign-in returns to must be a path on this site. Better Auth checks that, but skips
     // the check under a test runner unless told not to, and the tests should see what runs.
     advanced: { disableOriginCheck: false, ipAddress: { ipAddressHeaders: [AUTH_IP_HEADER] } },
@@ -277,10 +318,12 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     disabledPaths: ["/token", ...API_TOKEN_ROUTES],
     user: { validateUserInfo: checkPerson(isListed) },
     rateLimit: RATE_LIMIT,
+    logger: authLogger,
   } satisfies BetterAuthOptions;
   // Before Better Auth starts, since it checks the tables as it starts.
   const { runMigrations } = await getMigrations(authOptions);
   await runMigrations();
+  await forgetGoogleTokens(options.database);
   const auth = betterAuth(authOptions);
   // Someone removed from access.yaml stops counting as signed in, even with a session or a token.
   const listed = async (email: string | undefined) =>

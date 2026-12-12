@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
 import { memo, type ReactNode, useMemo } from "react";
 import { clipRevealTransition } from "./animation.ts";
 import { useSeriesFade } from "./series-fade.tsx";
@@ -124,14 +123,13 @@ function RevealingDots({
   return (
     <g>
       {points.map((point) => (
-        <motion.g
-          animate={{ opacity: 1 }}
-          initial={{ opacity: 0 }}
+        <g
+          className="animate-scatter-in"
           key={`${dataKey}-${String(point.index)}-${String(revealEpoch)}`}
-          transition={{ duration: 0.35, delay: point.revealDelay, ease: "easeOut" }}
+          style={{ opacity: 0, animationDelay: `${String(point.revealDelay * 1000)}ms` }}
         >
           <StaticDot cx={point.cx} cy={point.cy} style={style} />
-        </motion.g>
+        </g>
       ))}
     </g>
   );
