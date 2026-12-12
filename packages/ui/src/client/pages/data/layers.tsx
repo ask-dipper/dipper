@@ -21,6 +21,7 @@ import {
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api } from "../../api.ts";
 import { LOADING, orNone, useLoad, type Load } from "../../data/load.ts";
+import { Selection } from "../../components/selection.tsx";
 import { Link } from "../../navigation/router.tsx";
 import { NotHerePage } from "../../states/not-here.tsx";
 import { listedModels, type Around, type Listed } from "./model-view.ts";
@@ -180,14 +181,18 @@ function LayerTabs({
               href={href}
               aria-current={here ? "page" : undefined}
               className={cn(
-                "inline-flex h-8 items-center gap-2 rounded-full px-3 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
-                here
-                  ? "bg-selected text-foreground"
-                  : "text-fg-2 hover:bg-hover hover:text-foreground",
+                "relative inline-flex h-8 items-center gap-2 rounded-full px-3 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-[0.98]",
+                here ? "text-foreground" : "text-fg-2 hover:bg-hover hover:text-foreground",
               )}
             >
-              <Icon aria-hidden="true" className={cn("size-4", here ? "text-fg-2" : "text-fg-3")} />
-              {label}
+              {here ? (
+                <Selection group="data-layer-active" className="inset-0 rounded-full bg-selected" />
+              ) : null}
+              <Icon
+                aria-hidden="true"
+                className={cn("relative z-10 size-4", here ? "text-fg-2" : "text-fg-3")}
+              />
+              <span className="relative z-10">{label}</span>
             </Link>
           );
         })}

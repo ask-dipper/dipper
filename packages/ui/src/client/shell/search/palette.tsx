@@ -61,7 +61,7 @@ export function SearchPalette({
         aria-describedby={undefined}
         onCloseAutoFocus={onClosed}
         style={{ top }}
-        className="w-[600px] translate-y-0 gap-0 overflow-hidden rounded-2xl bg-popover p-0 shadow-pop sm:max-w-[600px]"
+        className="w-[600px] origin-top translate-y-0 gap-0 overflow-hidden rounded-2xl bg-popover p-0 shadow-pop data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-[600px]"
       >
         <DialogTitle className="sr-only">Search</DialogTitle>
         <PaletteBody search={search} onOpenChange={onOpenChange} {...list} />
@@ -154,20 +154,41 @@ function SearchBox({ query, onChange, prompt }: SearchBoxProps): ReactNode {
 }
 
 /** The ask row in its own group, drawn above the matches whatever its place in the list. */
-function Ask({ question, onPick }: { readonly question: string; readonly onPick: () => void }) {
+function Ask({
+  question,
+  onPick,
+  selected,
+}: {
+  readonly selected: boolean;
+  readonly question: string;
+  readonly onPick: () => void;
+}) {
   return (
     <CommandGroup className="order-first p-0">
-      <AskRow value={ASK} question={question} onPick={onPick} />
+      <AskRow selected={selected} value={ASK} question={question} onPick={onPick} />
     </CommandGroup>
   );
 }
 
 /** The matches, under their headings. */
-function Groups({ groups, onPick }: { groups: readonly Group[]; onPick: (row: Row) => void }) {
+function Groups({
+  groups,
+  onPick,
+  selected,
+}: {
+  readonly selected: string;
+  groups: readonly Group[];
+  onPick: (row: Row) => void;
+}) {
   return groups.map((group) => (
     <CommandGroup key={group.heading} heading={group.heading} className={HEADING}>
       {group.rows.map((row) => (
-        <SearchRow key={rowKey(row)} row={row} onPick={onPick} />
+        <SearchRow
+          selected={rowKey(row) === selected}
+          key={rowKey(row)}
+          row={row}
+          onPick={onPick}
+        />
       ))}
     </CommandGroup>
   ));
@@ -276,12 +297,16 @@ function SearchList({
         prompt={onAsk === undefined ? SEARCH_PROMPT : ASK_PROMPT}
       />
       <CommandList className="max-h-[420px] p-1.5 [&>[cmdk-list-sizer]]:flex [&>[cmdk-list-sizer]]:flex-col">
-        {asking && question === "" ? <Ask question={question} onPick={ask} /> : null}
+        {asking && question === "" ? (
+          <Ask selected={selected === ASK} question={question} onPick={ask} />
+        ) : null}
         {groups.length === 0 ? <NoMatch ready={ready} question={question} /> : null}
-        <Groups groups={groups} onPick={pick} />
+        <Groups selected={selected} groups={groups} onPick={pick} />
         {/* After the matches, so cmdk's own pick on each keystroke is the best match, yet drawn
             first, and one key up from the first match with loop. */}
-        {asking && question !== "" ? <Ask question={question} onPick={ask} /> : null}
+        {asking && question !== "" ? (
+          <Ask selected={selected === ASK} question={question} onPick={ask} />
+        ) : null}
       </CommandList>
       {problems.map((problem) => (
         <p key={problem} role="alert" className="border-t px-4 py-2 text-xs text-fg-3">

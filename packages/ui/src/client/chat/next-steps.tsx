@@ -71,7 +71,7 @@ export function NextSteps({ steps, onSend }: NextStepsProps): ReactNode {
           onClick={() => {
             onSend(sends);
           }}
-          className="flex h-7 items-center gap-1.5 rounded-full border bg-card px-2.5 text-[12.5px] font-medium text-fg-2 hover:bg-hover hover:text-foreground focus-visible:text-foreground"
+          className="flex h-7 items-center gap-1.5 rounded-full border bg-card px-2.5 text-[12.5px] font-medium text-fg-2 transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-foreground focus-visible:text-foreground motion-safe:active:scale-[0.97]"
         >
           <Icon aria-hidden="true" className="size-3.5" />
           {label}

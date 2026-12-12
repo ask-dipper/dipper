@@ -22,6 +22,7 @@ import {
 import type { ReactNode } from "react";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU_ITEM } from "../components/more-menu.tsx";
+import type { ShowToast } from "../components/toast.tsx";
 import { useAppMenu } from "./context.tsx";
 import type { DialogKind } from "./dialogs.tsx";
 import type { MenuApp, MenuCallbacks } from "./types.ts";
@@ -177,10 +178,10 @@ export function Item({
 }
 
 /** Copies a link and says whether it worked. */
-export function copyLink(link: string, notify: (text: string) => void): void {
+export function copyLink(link: string, notify: ShowToast): void {
   copyText(link).then(
     () => {
-      notify("Link copied");
+      notify("Link copied", { success: true });
     },
     () => {
       notify("Couldn't copy the link. Copy it from the address bar.");

@@ -283,16 +283,23 @@ function EntryRow({
   steps,
 }: EntryRenderProps): ReactNode {
   const { row } = entry;
+  // Decide on mount only: don't replay history, or restart with each streamed word.
+  const [arriving] = useState(
+    () => chat.view.running && (row.kind === "answer" || row.kind === "shown"),
+  );
+  const content = (
+    <RowView
+      row={row}
+      api={api}
+      newest={newest}
+      place={place}
+      onWithdraw={chat.withdraw}
+      onRunsEnded={chat.readAgain}
+    />
+  );
   return (
     <>
-      <RowView
-        row={row}
-        api={api}
-        newest={newest}
-        place={place}
-        onWithdraw={chat.withdraw}
-        onRunsEnded={chat.readAgain}
-      />
+      {arriving ? <div className="min-w-0 motion-safe:animate-row-in">{content}</div> : content}
       {answer === undefined || row.kind !== "answer" ? null : (
         <AnswerFeedback
           answer={answer}

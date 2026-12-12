@@ -15,8 +15,9 @@
 // The moves are loops of keyframes in styles.css ("The working bird"). The dips, the glances, and
 // the blinks each loop at a different length, so they drift against each other, and each bird
 // starts at a point in them picked by chance, so no two turns open with the same moves.
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
+import { EASE_CSS, MOVE_MS, useReducedMotion } from "../motion.ts";
 
 /** The mark's shapes on a 100 by 100 canvas. tab-icon.ts draws the same ones. */
 export const MARK = {
@@ -37,8 +38,14 @@ const PUPIL = "transform-view animate-bird-glance motion-reduce:animate-none";
 const EYE = "origin-[42px_50px] transform-view motion-reduce:animate-none";
 const BLINK = `${EYE} animate-bird-blink`;
 const WORK_BLINK = `${EYE} animate-bird-work-blink`;
+const HOVER_BLINK = `${EYE} motion-safe:group-hover/bird:animate-bird-hover-blink motion-safe:group-focus-visible/logo:animate-bird-hover-blink`;
 const RIPPLE_LOOK =
   "origin-[71px_94px] transform-view animate-bird-ripple fill-none stroke-water opacity-0 motion-reduce:hidden";
+
+/** Max pupil travel inside the 11.5px eye (5.2px pupil) so a crisp white rim stays visible. */
+const MAX_PUPIL = 4.2;
+/** Max subtle head tilt in degrees when following a nearby pointer. */
+const MAX_TILT = 8;
 
 interface BirdProps {
   /** Width and height in pixels: 32 in the top bar (the default), 48 as the chat avatar. */
@@ -49,7 +56,76 @@ interface BirdProps {
   readonly working?: boolean;
   /** Blinking now and then while it holds still, as the chat's idle birds do. */
   readonly blinks?: boolean;
+  /** Gently tracks a nearby pointer and blinks once on hover, as the top-bar bird does. */
+  readonly followsPointer?: boolean;
   readonly className?: string;
+}
+
+interface FollowRefs {
+  readonly svg: RefObject<SVGSVGElement | null>;
+  readonly head: RefObject<SVGGElement | null>;
+  readonly pupil: RefObject<SVGCircleElement | null>;
+}
+
+/** Tracks a nearby pointer with the pupil and a gentle head tilt, relaxing smoothly when far. */
+function useFollowPointer(active: boolean, size: number): FollowRefs {
+  const svg = useRef<SVGSVGElement>(null);
+  const head = useRef<SVGGElement>(null);
+  const pupil = useRef<SVGCircleElement>(null);
+  useEffect(() => {
+    const headEl = head.current;
+    const pupilEl = pupil.current;
+    if (!active || headEl === null || pupilEl === null) {
+      return undefined;
+    }
+    const relax = `transform ${String(MOVE_MS)}ms ${EASE_CSS}`;
+    let tracking = false;
+    const reset = (): void => {
+      if (!tracking) {
+        return;
+      }
+      tracking = false;
+      headEl.style.transition = relax;
+      pupilEl.style.transition = relax;
+      headEl.style.transform = "";
+      pupilEl.style.transform = "";
+    };
+    const radius = Math.max(240, size * 4.5);
+    const onMove = (event: PointerEvent): void => {
+      const box = svg.current?.getBoundingClientRect();
+      if (box === undefined) {
+        return;
+      }
+      const dx = event.clientX - (box.left + box.width * 0.42);
+      const dy = event.clientY - (box.top + box.height * 0.5);
+      const dist = Math.hypot(dx, dy);
+      if (event.pointerType === "touch" || dist > radius) {
+        reset();
+        return;
+      }
+      tracking = true;
+      const outer = 1 - Math.max(0, (dist - radius * 0.65) / (radius * 0.35));
+      const inner = Math.min(1, dist / Math.max(12, size * 0.35));
+      const strength = outer * inner;
+      const angle = Math.atan2(dy, dx);
+      headEl.style.transition = "transform 90ms ease-out";
+      pupilEl.style.transition = "transform 70ms ease-out";
+      headEl.style.transform = `rotate(${(Math.sin(angle) * MAX_TILT * strength).toFixed(2)}deg)`;
+      pupilEl.style.transform = `translate(${(Math.cos(angle) * MAX_PUPIL * strength).toFixed(2)}px, ${(Math.sin(angle) * MAX_PUPIL * strength).toFixed(2)}px)`;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", reset);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", reset);
+      window.removeEventListener("blur", reset);
+      reset();
+      headEl.style.transition = "";
+      pupilEl.style.transition = "";
+    };
+  }, [active, size]);
+  return { svg, head, pupil };
 }
 
 /** How long the loops take to line up again, in seconds: 12 for the dips, 17 and 7 beside them. */
@@ -61,23 +137,47 @@ function useStart(moving: boolean): { readonly animationDelay: string } | undefi
   return moving ? { animationDelay: `-${String(at)}s` } : undefined;
 }
 
-function eyeLook(working: boolean, blinks: boolean): string | undefined {
+function eyeLook(working: boolean, blinks: boolean, hoverBlink: boolean): string | undefined {
   if (working) {
     return WORK_BLINK;
   }
-  return blinks ? BLINK : undefined;
+  if (blinks) {
+    return BLINK;
+  }
+  return hoverBlink ? HOVER_BLINK : undefined;
+}
+
+function useBird(props: BirdProps) {
+  const {
+    size = 32,
+    title,
+    working = false,
+    blinks = false,
+    followsPointer = false,
+    className,
+  } = props;
+  const still = useReducedMotion();
+  const follow = followsPointer && !working && !still;
+  const name = title === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": title };
+  return { size, working, blinks, follow, name, className };
 }
 
 export function Bird(props: BirdProps): ReactNode {
-  const { size = 32, title, working = false, blinks = false, className } = props;
+  const { size, working, blinks, follow, name, className } = useBird(props);
+  const { svg, head, pupil } = useFollowPointer(follow, size);
   const start = useStart(working || blinks);
-  const name = title === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": title };
   return (
     <svg
+      ref={svg}
       width={size}
       height={size}
       viewBox="0 0 100 100"
-      className={cn("shrink-0", working && "overflow-visible", className)}
+      className={cn(
+        "shrink-0",
+        follow && "group/bird",
+        (working || follow) && "overflow-visible",
+        className,
+      )}
       {...name}
     >
       {working ? (
@@ -89,12 +189,17 @@ export function Bird(props: BirdProps): ReactNode {
           data-bird-ripple
         />
       ) : null}
-      <g className={working ? BODY : undefined} style={start}>
+      <g
+        ref={head}
+        className={working ? BODY : follow ? "origin-[42px_50px] transform-view" : undefined}
+        style={start}
+      >
         <polygon points={MARK.beak} className="fill-brand" />
         <circle {...MARK.center} r={MARK.head} className="fill-brand" />
-        <g className={eyeLook(working, blinks)} style={start} data-bird-eye>
+        <g className={eyeLook(working, blinks, follow)} style={start} data-bird-eye>
           <circle {...MARK.center} r={MARK.eye} className="fill-bird-eye" />
           <circle
+            ref={pupil}
             {...MARK.center}
             r={MARK.pupil}
             className={cn("fill-bird-pupil", working && PUPIL)}

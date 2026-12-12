@@ -1,25 +1,27 @@
 // A toast: one short line at the foot of the screen, such as "Published." or "Link copied", that
 // fades away by itself. The app page and the app "⋯" menu each show their own.
+import { CheckIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 /** How long a toast stays, unless it is told otherwise. */
 export const TOAST_MS = 4000;
 
-/** Shows a line for `ms` milliseconds. Showing another replaces it and starts the time again. */
-export type ShowToast = (text: string, ms?: number) => void;
+/** Only confirmed actions get a check; warnings and errors use the same toast. */
+export type ShowToast = (text: string, options?: { ms?: number; success?: boolean }) => void;
 
 interface Shown {
   readonly text: string;
   /** When it showed, so the same line shown twice counts as a new toast. */
   readonly at: number;
   readonly ms: number;
+  readonly success: boolean;
 }
 
 /** The toast to render once, anywhere in the page, and the function that shows a line in it. */
 export function useToast(): [ReactNode, ShowToast] {
   const [shown, setShown] = useState<Shown>();
-  const show = useCallback<ShowToast>((text, ms = TOAST_MS) => {
-    setShown({ text, at: Date.now(), ms });
+  const show = useCallback<ShowToast>((text, { ms = TOAST_MS, success = false } = {}) => {
+    setShown({ text, at: Date.now(), ms, success });
   }, []);
   useEffect(() => {
     if (shown === undefined) {
@@ -41,9 +43,10 @@ export function useToast(): [ReactNode, ShowToast] {
         // The fade (styles.css) runs for as long as the line stays, so it ends as the line goes.
         <span
           key={shown.at}
-          className="animate-toast rounded-full bg-foreground px-4 py-2 text-[13px] text-background shadow-pop motion-reduce:animate-none"
+          className="inline-flex animate-toast items-center gap-2 rounded-full bg-foreground px-4 py-2 text-[13px] text-background shadow-pop motion-reduce:animate-none"
           style={{ animationDuration: `${String(shown.ms)}ms` }}
         >
+          {shown.success ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
           {shown.text}
         </span>
       )}

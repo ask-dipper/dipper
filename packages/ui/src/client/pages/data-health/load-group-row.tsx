@@ -69,7 +69,7 @@ export function GroupRow({ group, open, toggle, clock, columns }: GroupRowProps)
           aria-expanded={open}
           onClick={toggle}
           className={cn(
-            "-ml-1.5 inline-flex max-w-full items-start gap-2.5 rounded-md px-1.5 py-0.5 text-left align-top font-medium text-foreground",
+            "-ml-1.5 inline-flex max-w-full items-start gap-2.5 rounded-md px-1.5 py-0.5 text-left align-top font-medium text-foreground transition-colors duration-150",
             "hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
           )}
         >
@@ -80,7 +80,10 @@ export function GroupRow({ group, open, toggle, clock, columns }: GroupRowProps)
               {loads.length} loads
               <ChevronDownIcon
                 aria-hidden
-                className={cn("size-3.5 shrink-0 transition-transform", open ? "rotate-180" : "")}
+                className={cn(
+                  "size-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-150",
+                  open ? "rotate-180" : "",
+                )}
               />
             </span>
           </span>

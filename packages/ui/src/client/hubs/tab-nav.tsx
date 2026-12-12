@@ -9,6 +9,7 @@ import {
   type LiveHub,
 } from "@dipper/core/browser";
 import type { ReactNode } from "react";
+import { Selection } from "../components/selection.tsx";
 import { Link, useSearch } from "../navigation/router.tsx";
 
 interface TabNavProps {
@@ -29,7 +30,8 @@ function tabPath(hub: TabNavProps["hub"], tab: HubTab, search: string): string {
   });
 }
 
-const TAB = "rounded-full px-3.5 py-1.5 text-[13px] font-medium";
+const TAB =
+  "relative isolate transition-colors duration-150 rounded-full px-3.5 py-1.5 text-[13px] font-medium";
 
 /** The tab links follow the current filters in the address. */
 export function TabNav({ hub, current }: TabNavProps): ReactNode {
@@ -46,10 +48,16 @@ export function TabNav({ hub, current }: TabNavProps): ReactNode {
             title={tab.description}
             className={`${TAB} ${
               open
-                ? "bg-primary text-primary-foreground"
+                ? "text-primary-foreground"
                 : "bg-hover text-fg-2 hover:bg-sunken hover:text-foreground"
             }`}
           >
+            {open ? (
+              <Selection
+                group={`hub-${hub.id}`}
+                className="inset-0 -z-10 rounded-full bg-primary"
+              />
+            ) : null}
             {tab.title}
           </Link>
         );

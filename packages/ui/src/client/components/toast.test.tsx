@@ -9,7 +9,7 @@ function Page({ ms }: { readonly ms?: number }) {
     <>
       <button
         onClick={() => {
-          show("Published.", ms);
+          show("Published.", ms === undefined ? { success: true } : { ms });
         }}
       >
         Show
@@ -42,6 +42,7 @@ describe("useToast", () => {
     render(<Page />);
     show();
     expect(screen.getByRole("status").textContent).toBe("Published.");
+    expect(screen.getByRole("status").querySelector("svg")).not.toBeNull();
     pass(TOAST_MS - 1);
     expect(screen.getByRole("status").textContent).toBe("Published.");
     pass(1);
@@ -63,6 +64,7 @@ describe("useToast", () => {
     render(<Page ms={8000} />);
     show();
     expect(screen.getByText("Published.").style.animationDuration).toBe("8000ms");
+    expect(screen.getByRole("status").querySelector("svg")).toBeNull();
     pass(TOAST_MS);
     expect(screen.getByRole("status").textContent).toBe("Published.");
     pass(8000 - TOAST_MS);
