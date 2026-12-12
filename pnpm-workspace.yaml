@@ -27,3 +27,9 @@ allowBuilds:
 saveExact: true
 engineStrict: true
 verifyDepsBeforeRun: error
+
+# Pi 1.4 pins these dependencies. Drop each override when the upstream pin moves.
+overrides:
+  cross-spawn@7.0.6: "7.1.2"
+  undici@8.10.2: "8.12.4"
+  "@earendil-works/pi-coding-agent@1.4.0>minimatch": "11.0.10"
