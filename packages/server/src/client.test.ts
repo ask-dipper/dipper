@@ -1,0 +1,96 @@
+import { once } from "node:events";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { brotliCompressSync, gzipSync } from "node:zlib";
+import express from "express";
+import { expect, it } from "vitest";
+import { call, portOf } from "../test/http-harness.ts";
+import { mountBuild } from "./client.ts";
+
+it("negotiates the built scripts and styles, including HEAD, identity and byte ranges", async () => {
+  await using dist = await mkdtempDisposable(join(tmpdir(), "dipper-client-"));
+  const js = "assets/app-8z_b-4Xg.js";
+  const css = "assets/index-Dm09NvgV.css";
+  const content = "/* Dipper */\n".repeat(200);
+  const br = brotliCompressSync(content);
+  const gzip = gzipSync(content);
+  for (const [folder, body] of [
+    ["", content],
+    [".br", br],
+    [".gzip", gzip],
+  ] as const) {
+    await mkdir(join(dist.path, folder, "assets"), { recursive: true });
+    for (const file of [js, css]) {
+      await writeFile(join(dist.path, folder, file), body);
+    }
+  }
+  const app = express();
+  mountBuild(app, dist.path);
+  await using server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const port = portOf(server);
+  for (const [path, accepts, coding, mime, bytes] of [
+    [js, "br, gzip", "br", "javascript", br.length],
+    [css, "br;q=0.2, gzip", "gzip", "text/css", gzip.length],
+    [js, "br;q=0, gzip;q=0", undefined, "javascript", content.length],
+  ] as const) {
+    const headers = { "accept-encoding": accepts };
+    const reply = await call(port, `/${path}?v=1`, { headers });
+    expect(reply.status).toBe(200);
+    expect(reply.headers["content-type"]).toContain(mime);
+    expect(reply.headers["content-encoding"]).toBe(coding);
+    expect(reply.headers["content-length"]).toBe(String(bytes));
+    expect(reply.headers["vary"]).toContain("Accept-Encoding");
+    expect(reply.headers["cache-control"]).toContain("immutable");
+    const head = await call(port, `/${path}`, { method: "HEAD", headers });
+    expect(head.headers["content-encoding"]).toBe(coding);
+    expect(head.headers["content-length"]).toBe(String(bytes));
+  }
+  const ranged = await call(port, `/${js}`, {
+    headers: { "accept-encoding": "br", range: "bytes=0-4" },
+  });
+  expect(ranged.status).toBe(206);
+  expect(ranged.headers["content-encoding"]).toBeUndefined();
+  expect(ranged.body).toBe(content.slice(0, 5));
+});
+
+it("reuses fingerprinted build files but revalidates pages, plain files and replies with cookies", async () => {
+  await using dist = await mkdtempDisposable(join(tmpdir(), "dipper-client-"));
+  await mkdir(join(dist.path, "assets"));
+  const built = [
+    "assets/app-8z_b-4Xg.js",
+    "assets/index-Dm09NvgV.css",
+    "assets/font-f0Dc81as.woff2",
+  ];
+  const plain = ["index.html", "view.html", "assets/plain.js", "other-8z_b-4Xg.js"];
+  for (const path of [...built, ...plain]) {
+    await writeFile(join(dist.path, path), path);
+  }
+  const app = express();
+  app.use((request, response, next) => {
+    if (request.query["as"] !== undefined) {
+      response.cookie("picker", "sam");
+    }
+    next();
+  });
+  mountBuild(app, dist.path);
+  await using server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const get = async (path: string) => call(portOf(server), `/${path}`);
+  for (const file of built) {
+    const reply = await get(file);
+    expect(reply.body).toBe(file);
+    expect(reply.headers["cache-control"]).toBe("private, max-age=31536000, immutable");
+    const fallback = await call(portOf(server), `/${file}`, {
+      headers: { "accept-encoding": "br, gzip" },
+    });
+    expect(fallback.headers["content-encoding"]).toBeUndefined();
+    expect(fallback.body).toBe(file);
+  }
+  for (const page of [...plain, "apps/sales", "assets/app-8z_b-4Xg.js?as=sam"]) {
+    const reply = await get(page);
+    expect(reply.status).toBe(200);
+    expect(reply.headers["cache-control"]).toContain("max-age=0");
+  }
+});
