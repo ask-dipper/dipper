@@ -131,6 +131,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
 | `pnpm e2e`        | Runs Dipper and Pipelines together on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
+| `pnpm eval:experiment` | Compare agent configurations on Acme ([guide](docs/eval-experiments.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
 | `pnpm storybook`  | To look at screens without the stack                                                       |
 

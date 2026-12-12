@@ -5,7 +5,7 @@ import type { WebReader } from "@dipper/core";
 import { dipperExtension } from "../extension.ts";
 import { sourceOf } from "../hooks/results.ts";
 import type { Agent } from "../agent.ts";
-import { testAgent } from "./fixtures.ts";
+import { testAgent, type TestAgentOptions } from "./fixtures.ts";
 import type { CommandRun } from "../types.ts";
 
 /** JSON, as a tool call's arguments. */
@@ -19,9 +19,13 @@ type ScriptJson =
 export type ScriptedReply =
   | string
   | { readonly tool: string; readonly args: Readonly<Record<string, ScriptJson>> }
+  | { readonly thinking: string; readonly text: string }
   | { readonly error: string };
 
-export interface ScriptedAgentOptions {
+export interface ScriptedAgentOptions extends Pick<
+  TestAgentOptions,
+  "tracer" | "thinking" | "experimentInstructions" | "captureContext"
+> {
   /** The client repo, such as fixtures/client. */
   readonly repoDir: string;
   /** Cube's API, such as a test Cube's. */
@@ -40,6 +44,12 @@ export interface ScriptedAgentOptions {
 function stepOf(reply: ScriptedReply) {
   if (typeof reply === "string") {
     return fauxAssistantMessage(reply);
+  }
+  if ("thinking" in reply) {
+    return fauxAssistantMessage([
+      { type: "thinking", thinking: reply.thinking },
+      { type: "text", text: reply.text },
+    ]);
   }
   if ("error" in reply) {
     return fauxAssistantMessage("", { stopReason: "error", errorMessage: reply.error });

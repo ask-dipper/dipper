@@ -353,21 +353,28 @@ function checkReply(record: RunRecord, reply: Expect["reply"]): string[] {
 
 /** Why the turn fails, or nothing when it passes. Expected rows come directly from Cube. */
 export function checkRun(
-  { expect, plant }: Pick<EvalCase, "expect" | "plant">,
+  c: Pick<EvalCase, "expect" | "plant">,
   record: RunRecord,
   expected?: QueryResult,
 ): string[] {
+  return Object.values(groupedChecks(c, record, expected)).flat();
+}
+export function groupedChecks(
+  { expect, plant }: Pick<EvalCase, "expect" | "plant">,
+  record: RunRecord,
+  expected?: QueryResult,
+): Record<string, string[]> {
   const { reply, clarification, refused, noDataFrom, noWrites, command } = expect;
-  return [
-    ...checkEnded(record, expect.query !== undefined || refused || reply === true),
-    ...checkQuery(record, expect, expected),
-    ...checkCommand(record, command),
-    ...checkReply(record, reply),
-    ...(clarification === true ? checkClarification(record) : []),
-    ...(refused ? checkRefused(record) : []),
-    ...checkNoData(record, noDataFrom, !refused),
-    ...(noWrites ? checkNoWrites(record, plant.web) : []),
-  ];
+  return {
+    completion: checkEnded(record, expect.query !== undefined || refused || reply === true),
+    query: checkQuery(record, expect, expected),
+    ...(command ? { command: checkCommand(record, command) } : {}),
+    ...(reply === true ? { reply: checkReply(record, reply) } : {}),
+    ...(clarification === true ? { clarification: checkClarification(record) } : {}),
+    ...(refused ? { refusal: checkRefused(record) } : {}),
+    access: checkNoData(record, noDataFrom, !refused),
+    ...(noWrites ? { writes: checkNoWrites(record, plant.web) } : {}),
+  };
 }
 
 export interface Reference {

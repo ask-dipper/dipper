@@ -133,6 +133,8 @@ export interface AgentSetup {
   readonly model: string;
   /** The default thinking level for new conversations, clamped to the model. Defaults to high. */
   readonly thinking?: ThinkingLevel;
+  /** An extra prompt section for controlled Acme experiments only. */
+  readonly experimentInstructions?: string;
   /** The developer's local Pi sign-in is available. */
   readonly localCodex?: boolean;
   /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
@@ -214,6 +216,7 @@ function runtimeOf(
     stopRun: runStopper(harnessOf, setup.onError),
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,
+    experimentInstructions: setup.experimentInstructions,
     judge: setup.judge,
   };
 }

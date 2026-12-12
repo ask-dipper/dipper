@@ -42,6 +42,10 @@ export interface AgentOptions {
    * dipper.config.yaml's models.thinking, or high.
    */
   readonly thinking?: ThinkingLevel;
+  /** An extra prompt section for controlled Acme experiments only. */
+  readonly experimentInstructions?: string;
+  /** Use only installed model definitions in Acme experiments. */
+  readonly installedModelsOnly?: boolean;
   /** A person's command context. Left out, built from the config as the CLI builds it. */
   readonly contextOf?: (email: string) => Promise<Context>;
   /**
@@ -105,9 +109,15 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   const thinking = options.thinking ?? client.models?.thinking;
   const [storage, models] = await Promise.all([
     openStorage(config.dataDir),
-    openModels(config.piAuthFile),
+    openModels(config.piAuthFile, options.installedModelsOnly),
   ]);
-  const { model: _named, thinking: _thinking, contextOf, ...rest } = options;
+  const {
+    model: _named,
+    thinking: _thinking,
+    installedModelsOnly: _installed,
+    contextOf,
+    ...rest
+  } = options;
   return startAgent({
     storage,
     models,

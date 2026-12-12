@@ -14,6 +14,7 @@ export interface GapReports {
 
 export interface Runtime {
   /** The context a command runs in for this person, from the in-app agent's surface. */
+  readonly experimentInstructions?: string | undefined;
   readonly contextOf: (email: string) => Promise<Context>;
   /** The open Harness. Throws before it opens. */
   readonly harness: () => Harness;

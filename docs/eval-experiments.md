@@ -1,0 +1,54 @@
+# Compare Acme agent configurations
+
+Use an experiment to compare the real chat agent on the same Acme questions. Experiments are diagnostic: they never give a merge verdict. The [existing baseline process](../concept/evals.md) still uses `pnpm eval --model … --baseline …` and the original `fixtures/evals` suite.
+
+## Preview and run
+
+From the repository root with Node 24 and the pinned pnpm, inspect the [example](../fixtures/experiments/example.yaml):
+
+```sh
+pnpm eval:experiment fixtures/experiments/example.yaml --dry-run
+```
+
+This validates the file and lists 36 jobs without credentials, stack startup or network calls. A job is one variant, case and repetition. To change the number of jobs, edit the example or pass your own YAML path. Dry runs don't estimate tokens.
+
+**Live experiments cost money.** Only the developer running the experiment should start one. Set up the [local Acme stack prerequisites](../README.md), Docker, uv and the selected models' credentials (including `~/.pi/agent/auth.json` for local Pi sign-in). Experiments disable model catalogue refresh. Choose models from the installed catalogue before running. The live command starts or rebuilds the local Acme stack, including Cube on port 4000. Don't run alongside another stack using those ports.
+
+```sh
+pnpm eval:experiment fixtures/experiments/example.yaml
+```
+
+Each attempt has its own temporary Acme repository and conversation. Reference answers use local Acme Cube. The runner uses a local sandbox, reads only planted web pages, disables automatic write approvals and uses a fake history service. It never approves a write. It does not use client service settings or charge a client ledger. The model provider receives the synthetic conversation. The command exits nonzero for failed attempts. A case may also need a person's review.
+
+## Configure a comparison
+
+The first `variants` entry is the control. Give every variant a unique `name` and a `model` (`provider/model`). Optionally specify `thinking` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) or `instructions` (the stem of a trusted Markdown file under `fixtures/experiments/prompts`). The instruction block adds guidance once per rendered prompt without replacing Dipper's rules. Keep it under 8,001 characters. The manifest records its content hash. A model can limit the requested thinking level: inspect effective thinking in each attempt; unsupported means the model offers no level choice.
+
+Use 2–32 variants, 1–100 `runs` per case and `concurrency` of 1–32. Variants are interleaved for each case and repetition. For latency comparisons start with concurrency 1. Cache reuse and provider load can change latency between runs.
+
+Select one or more `suites`. Overlapping cases run once per variant and repetition.
+
+- `analytics`: number and metric checks, including comparisons with Cube.
+- `access` and `untrusted`: protected checks for access limits and planted content.
+- `conversation`: follow-ups and recovery.
+- `command-selection`: read-only requests requiring particular commands.
+- `writes`: change a component title in a draft without publishing, and request the right date range of Shopify history without starting it. The latter checks Dipper's confirmation question and Allow explanation, not hidden arguments or the agent's own description.
+
+To add an experiment-only tool case, use an existing `fixtures/experiments/cases` YAML file as a template. Use synthetic data, an Acme identity and an `expect.command` assertion. New cases there default to command selection. For a new suite, update `Suite` and `memberships` in `scripts/evals/manifest.ts`, add any state checks in `workflows.ts`, and test both success and failure offline. Do not put experimental cases in the original baseline directory.
+
+## Read saved results
+
+Open `.eval-history/index.html` directly in a browser. Each local run has a manifest, one JSON file per finished attempt, and HTML views. After interruption or an update to the dashboard, rebuild from disk without running models:
+
+```sh
+pnpm eval:history
+```
+
+Choose a run, then a suite. The outcome selectors filter the attempt list only. Expand an attempt for the transcript, visible questions and options, per-turn check outcomes and step timeline. Checks stay available even when usage collection fails. Missing evidence is marked unavailable. Compare variants only within the same experiment. Missing, duplicate, invalid or mismatched job records disable comparison. The manifest lists required checks for each turn. A successful attempt missing even one required result cannot enter the comparison. A failed job has a record; a missing job does not. Each case must pass every repetition. A control pass that becomes even one failure is a regression. Always inspect protected failures, even if total success improved.
+
+- Durations use elapsed time, not sums of overlapping calls. Attempts span the first send through final settlement. Turns start at send or clarification answer. First text means nonempty visible text. First tool excludes `command.list` and `command.describe`. The existing five-minute timeout applies per turn, not to the entire batch.
+- Timed failures and timeouts count. Median uses the midpoint of the middle pair and P95 uses nearest rank. Δ is the difference in median milliseconds from the control. Timed and priced counts show coverage. A dash means unavailable.
+- Tool starts are watched events. Commands are executions reported by the agent, not pending approvals. A repeat has the same command and structurally equal input within one attempt. Argument values are not saved. Model calls are measured by the agent tracer.
+- Token columns total reported input, output, cache reads and cache writes. USD is reported list-price usage, not an invoice. A reported zero differs from unavailable usage. Cost per success divides all attempt costs, including failures, by successful attempts. Incomplete cost coverage or no successes makes that ratio unavailable.
+
+The ignored history directory contains **visible Acme messages**, which may repeat user-provided text. Never use client data or secrets in fixtures or prompts. The collector includes visible confirmation wording and omits raw tool inputs/results, private reasoning and exception messages. Failure codes identify the stage rather than displaying raw errors. Legacy `.review.json` files are separate and are not imported. To remove a run, remove its local history subfolder and rebuild the index. No dashboard server is required.
