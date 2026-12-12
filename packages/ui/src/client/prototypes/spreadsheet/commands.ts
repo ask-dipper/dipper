@@ -171,13 +171,20 @@ function execute(command: Command, ctx: RangeContext, plan: PlanProps): Reply {
   if ((cell && number === cell.value) || (!cell && page.sheet.notes[id] === command.value)) {
     return { command, body: `Already set to ${before}. No change needed.` };
   }
+  let outcome = "draft";
   if (driver) {
     plan.change(monthIndex(command.sheet, id), driver, number);
   } else {
-    ctx.save({ ...page.sheet, notes: { ...page.sheet.notes, [id]: command.value } });
+    outcome = ctx.save({ ...page.sheet, notes: { ...page.sheet.notes, [id]: command.value } });
   }
   ctx.pick(`${command.sheet}!${id}`);
-  return { command, body: `Changed ${before} to ${after} in the draft.` };
+  return {
+    command,
+    body:
+      outcome === "draft"
+        ? `Changed ${before} to ${after} in the draft.`
+        : `Changed ${before} to ${after}. Published automatically.`,
+  };
 }
 export function respond(input: string, ctx: RangeContext, plan: PlanProps): Reply {
   const command = parse(input, ctx);

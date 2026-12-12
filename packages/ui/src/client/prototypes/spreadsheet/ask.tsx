@@ -135,7 +135,8 @@ function Conversation({
           <div className="space-y-3">
             <p className="text-xs text-fg-3">Local preview · Sample replies</p>
             <p>
-              Ask about your selection or edit the draft. You can undo changes before publishing.
+              Independent edits publish automatically. Changes that affect other cells or apps go to
+              review.
             </p>
             <div className="space-y-1.5 text-chart-body text-fg-2">
               {["Explain this cell", "What uses this?", "Set January growth to 8%"].map(

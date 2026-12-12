@@ -52,7 +52,7 @@ interface SheetProps {
   sheets: SheetState[];
   activate: (name: string, ids?: string[]) => void;
   addSheet: () => void;
-  save: (next: SheetState) => void;
+  save: (next: SheetState) => "draft" | "published";
   inspected: boolean;
   inspect: (open: boolean) => void;
   selection: string[];
@@ -470,6 +470,7 @@ export function Spreadsheet({
               size="icon-sm"
               variant="ghost"
               aria-label="Bold"
+              title="Bold · Publishes automatically"
               aria-pressed={Boolean(sheet.formats[id]?.bold)}
               className="aria-pressed:bg-selected"
               onClick={() => {
@@ -482,6 +483,7 @@ export function Spreadsheet({
               size="icon-sm"
               variant="ghost"
               aria-label="Italic"
+              title="Italic · Publishes automatically"
               aria-pressed={Boolean(sheet.formats[id]?.italic)}
               className="aria-pressed:bg-selected"
               onClick={() => {

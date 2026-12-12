@@ -36,14 +36,6 @@ function rangeSummary(area: Area): string {
     area.published ? "Published" : "Private",
   ].join(" · ");
 }
-function formatting(sheet: SheetState | undefined, id: string) {
-  const style = sheet?.formats[id];
-  return (
-    [style?.bold === true ? "Bold" : "", style?.italic === true ? "Italic" : ""]
-      .filter(Boolean)
-      .join(", ") || "Regular"
-  );
-}
 function changes(base: Snapshot, draft: Snapshot): Change[] {
   const result: Change[] = [];
   function add(label: string, before: string, after: string) {
@@ -75,9 +67,6 @@ function changes(base: Snapshot, draft: Snapshot): Change[] {
     }
     for (const [id, value] of Object.entries(sheet.notes)) {
       add(`${sheet.name}!${id}`, old?.notes[id] ?? "", value);
-    }
-    for (const id of Object.keys(sheet.formats)) {
-      add(`${sheet.name}!${id}`, formatting(old, id), formatting(sheet, id));
     }
     const before = new Map(old?.ranges.map((area) => [area.id, rangeSummary(area)]));
     for (const area of sheet.ranges) {
@@ -127,8 +116,8 @@ export function Review({ base, draft, publish, discard }: ReviewProps): ReactNod
         >
           <DialogTitle>Review operating plan</DialogTitle>
           <DialogDescription>
-            Publishing updates the sample workbook in this session. Reloading restores the original
-            example.
+            These changes affect protected ranges, formulas or linked apps. Formatting and
+            independent edits are already saved in this sample workbook.
           </DialogDescription>
           <div className="max-h-[46dvh] divide-y overflow-auto text-sm">
             {edits.map(({ label, before, after }, index) => (

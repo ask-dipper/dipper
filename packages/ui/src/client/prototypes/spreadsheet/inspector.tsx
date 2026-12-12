@@ -42,7 +42,7 @@ export interface RangeContext {
   selected: string[];
   current: Area | undefined;
   pick: (ref: string) => void;
-  save: (next: SheetState) => void;
+  save: (next: SheetState) => "draft" | "published";
 }
 export function tone(type: string): string {
   if (type === "Connected") {

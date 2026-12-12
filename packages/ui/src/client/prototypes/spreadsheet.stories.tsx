@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Bird } from "../brand/bird.tsx";
+import { editSheet, type Revision } from "./spreadsheet/revisions.ts";
 import { Review, type Snapshot } from "./spreadsheet/draft.tsx";
 import { Spreadsheet } from "./spreadsheet/grid.tsx";
 import { address, model, type PlanProps } from "./spreadsheet/plan.ts";
@@ -90,14 +91,15 @@ function Switcher({ view, show }: { view: Variant; show: (next: Variant) => void
 function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?: boolean }) {
   const [framed, setFramed] = useState(inDipper);
   const [view, setView] = useState(() => initialView(first));
-  const [published, publish] = useState<Snapshot>(start);
-  const [history, setHistory] = useState<Snapshot[]>([]);
+  const [baseline, setBaseline] = useState<Snapshot>(start);
+  const [history, setHistory] = useState<Revision[]>([]);
   const [{ col, row }, setCell] = useState({ col: 3, row: 4 });
   const [active, setActive] = useState("Forecast");
   const [selections, selectCells] = useState<Record<string, string[]>>({});
   const [resetKey, reset] = useState(0);
   const [visible, toggle] = useState(true);
-  const current = history.at(-1) ?? published;
+  const revision = history.at(-1) ?? { published: baseline, draft: baseline };
+  const { published, draft: current } = revision;
   const sheet = current.sheets.find((s) => s.name === active) ?? current.sheets[0];
   if (!sheet) {
     throw new Error("Missing sample sheet");
@@ -111,8 +113,26 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
       selectCells((prev) => ({ ...prev, [name]: ids }));
     }
   }
-  function saveSheets(sheets: SheetState[]) {
-    setHistory((list) => [...list, { ...(list.at(-1) ?? published), sheets }]);
+  function change(update: (previous: Revision) => Revision) {
+    setHistory((list) => [
+      ...list,
+      update(list.at(-1) ?? { published: baseline, draft: baseline }),
+    ]);
+  }
+  function finish(snapshot: Snapshot) {
+    setBaseline(snapshot);
+    setHistory([]);
+  }
+  function save(next: SheetState) {
+    const entry = editSheet(revision, next);
+    change((prev) => (prev === revision ? entry : editSheet(prev, next)));
+    const live = entry.published.sheets.find((s) => s.name === next.name);
+    const old = current.sheets.find((s) => s.name === next.name);
+    return Object.entries(next.notes).some(
+      ([id, value]) => old?.notes[id] !== value && live?.notes[id] !== value,
+    )
+      ? "draft"
+      : "published";
   }
   const book = model(current.inputs, current.refreshed);
   function show(next: Variant) {
@@ -147,12 +167,11 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
       if (plan.locked(driver)) {
         return;
       }
-      setHistory((list) => {
-        const state = list.at(-1) ?? published;
+      change(({ draft: state, published: live }) => {
         const inputs = state.inputs.map((entry, i) =>
           i === c - 3 ? { ...entry, [driver]: value } : entry,
         );
-        return [...list, { ...state, inputs }];
+        return { published: live, draft: { ...state, inputs } };
       });
     },
   };
@@ -163,11 +182,10 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
         base={published}
         draft={current}
         publish={() => {
-          publish(current);
-          setHistory([]);
+          finish(current);
         }}
         discard={() => {
-          setHistory([]);
+          finish(published);
         }}
       />
       <Button
@@ -188,8 +206,7 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
         title="Reset sample"
         disabled={!history.length && published === start}
         onClick={() => {
-          publish(start);
-          setHistory([]);
+          finish(start);
           setActive("Forecast");
           selectCells({});
           reset((n) => n + 1);
@@ -206,7 +223,7 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
         title="Refresh sample actuals"
         disabled={current.refreshed}
         onClick={() => {
-          setHistory((list) => [...list, { ...(list.at(-1) ?? published), refreshed: true }]);
+          change((prev) => ({ ...prev, draft: { ...prev.draft, refreshed: true } }));
         }}
       >
         {current.refreshed ? <Database /> : <RefreshCw />}
@@ -261,7 +278,9 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
             activate={activate}
             addSheet={() => {
               const name = `Sheet${String(current.sheets.length - 3)}`;
-              saveSheets([...current.sheets, { name, ranges: [], notes: {}, formats: {} }]);
+              const empty: SheetState = { name, ranges: [], notes: {}, formats: {} };
+              const append = (state: Snapshot) => ({ ...state, sheets: [...state.sheets, empty] });
+              change((prev) => ({ published: append(prev.published), draft: append(prev.draft) }));
               activate(name, ["A1"]);
             }}
             inspected={view === "B"}
@@ -276,9 +295,7 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
             toggle={() => {
               toggle((v) => !v);
             }}
-            save={(next) => {
-              saveSheets(current.sheets.map((s) => (s.name === next.name ? next : s)));
-            }}
+            save={save}
           />
         )}
         {view === "C" && (
