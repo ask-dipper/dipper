@@ -3,6 +3,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMarkdown } from "./messages.tsx";
+import * as tags from "./answer-tags.ts";
 import { ApiError } from "../api.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
@@ -346,6 +347,30 @@ describe("the chat panel", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     });
+  });
+
+  it("streams new words without parsing completed answers again", async () => {
+    const tagged = vi.spyOn(tags, "tagged");
+    const chat = fakeChat(true, {
+      get: async () =>
+        Promise.resolve({
+          ...DETAIL,
+          history: [
+            { type: "person", text: "Last week?" },
+            { type: "agent", text: "Last week was quiet." },
+          ],
+        }),
+    });
+    await ask(chat, "This week?");
+    chat.open();
+    await screen.findByText("Last week was quiet.");
+    chat.play({ type: "run_start" });
+    chat.play({ type: "text", delta: "This week" });
+    tagged.mockClear();
+    chat.play({ type: "text", delta: " is busier." });
+    expect(screen.getByText("This week is busier.")).toBeTruthy();
+    expect(tagged).toHaveBeenCalledWith("This week is busier.");
+    expect(tagged).not.toHaveBeenCalledWith("Last week was quiet.");
   });
 
   it("answers a single question with one click", async () => {

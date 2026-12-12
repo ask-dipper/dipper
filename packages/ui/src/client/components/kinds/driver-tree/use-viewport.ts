@@ -157,38 +157,30 @@ function usePointerDrag(
  */
 function useAutoFit(
   containerRef: RefObject<HTMLDivElement | null>,
-  reserve: Reserve,
   fitToView: (animate: boolean) => boolean,
   movedRef: RefObject<boolean>,
 ): void {
-  const hasFittedRef = useRef("");
-  const fitKey = `${reserve.surface}:${String(reserve.top)}`;
-
   useLayoutEffect(() => {
-    const due = !movedRef.current || hasFittedRef.current !== fitKey;
-    if (due && fitToView(false)) {
-      hasFittedRef.current = fitKey;
-    }
-  }, [fitToView, fitKey, movedRef]);
-
-  useEffect(() => {
     const container = containerRef.current;
-    if (container === null || typeof ResizeObserver === "undefined") {
+    if (
+      container === null ||
+      movedRef.current ||
+      fitToView(false) ||
+      typeof ResizeObserver === "undefined"
+    ) {
       return undefined;
     }
-    let lastWidth = 0;
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width ?? 0;
-      if (lastWidth === 0 && width > 0 && hasFittedRef.current !== fitKey && fitToView(false)) {
-        hasFittedRef.current = fitKey;
+    // Only a hidden or as-yet unsized tree needs to wait for a first measurement.
+    const observer = new ResizeObserver(() => {
+      if (movedRef.current || fitToView(false)) {
+        observer.disconnect();
       }
-      lastWidth = width;
     });
     observer.observe(container);
     return () => {
       observer.disconnect();
     };
-  }, [containerRef, fitToView, fitKey]);
+  }, [containerRef, fitToView, movedRef]);
 }
 
 function useBranchAnchor(
@@ -247,7 +239,7 @@ export interface ViewportState {
 
 function useZoomActions({
   containerRef,
-  bounds,
+  bounds: { width, height },
   reserve,
   movedRef,
   setTransform,
@@ -263,15 +255,17 @@ function useZoomActions({
   const fitToView = useCallback(
     (animate: boolean): boolean => {
       const rect = containerRef.current?.getBoundingClientRect();
-      const next = rect === undefined ? undefined : fitTransform(rect, bounds, reserve);
+      const next = rect === undefined ? undefined : fitTransform(rect, { width, height }, reserve);
       if (next === undefined) {
         return false;
       }
+      // An explicit Fit or Expand all also follows branches whose data is still arriving.
+      movedRef.current = false;
       setAnimateTransform(animate);
       setTransform(next);
       return true;
     },
-    [bounds, containerRef, reserve, setAnimateTransform, setTransform],
+    [width, height, containerRef, reserve, movedRef, setAnimateTransform, setTransform],
   );
 
   const zoomBy = useCallback(
@@ -297,13 +291,11 @@ function useZoomActions({
         ? { ...prev, zoom: 1 }
         : {
             x: 24,
-            y:
-              reserve.top +
-              Math.max(16, Math.round((rect.height - reserve.top - bounds.height) / 2)),
+            y: reserve.top + Math.max(16, Math.round((rect.height - reserve.top - height) / 2)),
             zoom: 1,
           },
     );
-  }, [bounds.height, containerRef, movedRef, reserve.top, setAnimateTransform, setTransform]);
+  }, [height, containerRef, movedRef, reserve.top, setAnimateTransform, setTransform]);
 
   return { fitToView, zoomBy, resetZoomToOne };
 }
@@ -366,7 +358,7 @@ export function useTreeViewport(
     setAnimateTransform,
   });
 
-  useAutoFit(containerRef, reserve, fitToView, movedRef);
+  useAutoFit(containerRef, fitToView, movedRef);
   const captureAnchor = useBranchAnchor(layout, movedRef, setTransform, setAnimateTransform);
   useWheelPanZoom(containerRef, surface, setTransform, setAnimateTransform, onWheelActivity);
   usePointerDrag(dragRef, setTransform, setDragging);
