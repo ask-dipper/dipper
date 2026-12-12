@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- After Pipelines 6 switches the lake, set `DIPPER_CLIENT_DIR` to the client repo and run `stack/lake-reader.sh bucket s3://bucket/prefix/ /absolute/reader.json` or `stack/lake-reader.sh disk volume` from Dipper. Use the exact prefix or volume from Pipelines. Set a file-backed `DIPPER_READY_QUERY` first. Only run `lake-cutover finish` after the reader succeeds. On failure keep launches paused, correct the settings and repeat the reader step.
+
 ## 0.1.21
 
 - Extending a source's history, changing how often it loads, and turning a source on no longer fail with "Dagster didn't answer within 15 seconds" on a stack whose code location takes longer than that to reload. Dipper now waits up to a minute for the reload. Before, it gave up, put `client.yaml` back, and left Dagster briefly showing the new setting. Upgrade step: none.
