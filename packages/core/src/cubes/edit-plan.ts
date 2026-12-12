@@ -19,7 +19,7 @@ import { joinsNaming, usesOf } from "../model-uses.ts";
 import { readModel, type Located, type ModelCube, type ModelMember } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
-import { repoText } from "../repo/files.ts";
+import { mustStillBe, staleFile } from "../drafts/text-edit.ts";
 import { martsOrNone } from "./calendar-join.ts";
 import {
   changesOf,
@@ -33,7 +33,7 @@ import {
   type Diff,
   type Side,
 } from "./edit-diff.ts";
-import { hashOf, type CubeEditDraft } from "./edit-draft.ts";
+import type { CubeEditDraft } from "./edit-draft.ts";
 import { columnsOf } from "../model/reads.ts";
 
 /** The cube's keys that say what it reads and joins. */
@@ -393,14 +393,12 @@ export async function liveOf(
   context: Context,
   { cube: name, file, base }: CubeEditDraft,
 ): Promise<{ model: Located[]; live: Located }> {
-  const stale = hashOf((await repoText(context.repoDir, file)) ?? "") !== base;
-  const model = stale ? [] : await readModel(context.repoDir);
+  const reader = { name, readCommand: "cube.get" };
+  await mustStillBe(context.repoDir, { file, base }, reader);
+  const model = await readModel(context.repoDir);
   const live = model.find((each) => each.cube.name === name && each.file === file);
   if (live === undefined) {
-    throw new CommandError(
-      "conflict",
-      `${file} changed after the draft of ${name} started, so the draft no longer fits it. Discard the draft with draft.discard, read the cube again with cube.get, and make the changes again.`,
-    );
+    throw staleFile(file, reader);
   }
   return { model, live };
 }

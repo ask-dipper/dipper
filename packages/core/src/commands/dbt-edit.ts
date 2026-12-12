@@ -20,7 +20,7 @@ import { readSql } from "../dbt/sql.ts";
 import { DBT_DRAFTS } from "../dbt/stored.ts";
 import { Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
-import { hashOf, replaced } from "../drafts/text-edit.ts";
+import { hashOf, mustBeReadVersion, replaced } from "../drafts/text-edit.ts";
 import { saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { DbtDraftOutput, mustReachStaging } from "./dbt.ts";
@@ -109,15 +109,7 @@ async function startingFiles(
   version: number | undefined,
 ): Promise<{ readonly start: EditableModelFiles; readonly expected: number }> {
   const stored = await storeOf(DBT_DRAFTS.store(context)).get(model);
-  const expected = stored.draft === undefined ? 0 : stored.version;
-  if (version !== (stored.draft && stored.version)) {
-    throw new CommandError(
-      "conflict",
-      stored.draft === undefined
-        ? `There is no draft of ${model} at version ${String(version)}. Leave the version out to start one from the published files.`
-        : `The draft of ${model} is at version ${String(expected)}. Read it with dbt.get, then name that version, so nobody changes a draft they haven't seen.`,
-    );
-  }
+  const expected = mustBeReadVersion(stored, version, { name: model, readCommand: "dbt.get" });
   if (stored.draft !== undefined) {
     const start = await editableDraftFiles(context.repoDir, {
       version: stored.version,
