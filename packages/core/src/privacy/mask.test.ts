@@ -49,3 +49,39 @@ describe("maskContacts", () => {
     });
   });
 });
+
+it("finds adjacent and repeated addresses without reusing a previous match", () => {
+  const keep = new Set(["a@b.co"]);
+  expect(maskContacts("A@B.CO123@next.test", keep)).toBe("A@B.CO[email]");
+  expect(maskContacts("a@b.co@c.de and @host.test@other.test")).toBe("[email]@c.de and @[email]");
+  expect(maskContacts("a@b.co+12345678 c@example.org")).toBe("[email][phone] [email]");
+  expect(maskContacts("a@@b.co, x@y.z, éa@b.co, <a@c.co.uk>")).toBe(
+    "a@@b.co, x@y.z, é[email], <[email]>",
+  );
+});
+
+it("handles long identifiers with and without a trailing address and the shortest phone", () => {
+  const id = "x".repeat(10_000);
+  expect(maskContacts(id)).toBe(id);
+  expect(maskContacts(`${id}@invalid`)).toBe(`${id}@invalid`);
+  expect(maskContacts(`${id}@invalid ${id}@shop.example +12345678`)).toBe(
+    `${id}@invalid [email] [phone]`,
+  );
+});
+
+it("takes an independent snapshot of own string keys, including __proto__", () => {
+  const source = {
+    ["__proto__"]: { address: "sam@example.test" },
+    constructor: "555-123-4567",
+    data: [{ label: "unchanged" }],
+    [Symbol("private")]: "contact@example.test",
+  };
+  const snapshot = maskContacts(source);
+  source.data[0] = { label: "after@example.test" };
+  expect(snapshot).toStrictEqual({
+    ["__proto__"]: { address: "[email]" },
+    constructor: "[phone]",
+    data: [{ label: "unchanged" }],
+  });
+  expect(source).toMatchObject({ ["__proto__"]: { address: "sam@example.test" } });
+});
