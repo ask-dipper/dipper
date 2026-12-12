@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { decide, DEFAULT_FAILURES, type Outcome, type Situation } from "./decide.ts";
 import type { AlertRun } from "./schema.ts";
 

@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { COVERAGE_FILE, coverageCubeText } from "../cubes/coverage-file.ts";
 import { cubesIn } from "../model/model.ts";
@@ -85,13 +85,11 @@ describe("draft.publish of a cube", () => {
   it("adds the coverage cube in the same commit, for a client whose loads run in Pipelines", async () => {
     const repoDir = await pipelinesRepo();
     await publishRefunds(authorIn(fake, "omar@acme.com", repoDir));
-    await expect(coverageIn(repoDir)).resolves.toBe(
-      coverageCubeText({ table: "lake.marts.fct_refunds" }),
-    );
+    expect(await coverageIn(repoDir)).toBe(coverageCubeText({ table: "lake.marts.fct_refunds" }));
     expect((await logOf(repoDir))[0]).toBe(
       'omar@acme.com: Add cube "Refunds", with the coverage cube, with the calendar cube',
     );
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
   });
 
   it("adds none for a cube that names no sources", async () => {
@@ -124,10 +122,10 @@ describe("cube.change", () => {
     const repoDir = await pipelinesRepo();
     const who = authorIn(fake, "omar@acme.com", repoDir);
     cubeRuns(fake, "orders.count");
-    await expect(
-      runCommand("cube.change", { cube: "orders", sources: ["shopify.orders"] }, who),
-    ).resolves.toMatchObject({ ok: true, result: { sources: ["shopify.orders"] } });
-    await expect(coverageIn(repoDir)).resolves.toContain("sql_table: lake.pipelines.coverage\n");
+    expect(
+      await runCommand("cube.change", { cube: "orders", sources: ["shopify.orders"] }, who),
+    ).toMatchObject({ ok: true, result: { sources: ["shopify.orders"] } });
+    expect(await coverageIn(repoDir)).toContain("sql_table: lake.pipelines.coverage\n");
     expect((await logOf(repoDir))[0]).toBe(
       'omar@acme.com: Change cube "orders", with the coverage cube',
     );
@@ -143,7 +141,7 @@ describe("cube.change", () => {
     const setup = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];
     await git(repoDir, [...setup, "commit", "--quiet", "--message=Take coverage out"]);
     cubeRuns(fake, "orders.count");
-    await expect(runCommand("cube.change", change, who)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("cube.change", change, who)).toMatchObject({ ok: true });
     expect(existsSync(join(repoDir, COVERAGE_FILE))).toBe(true);
   });
 });

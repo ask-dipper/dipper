@@ -3,7 +3,8 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fixtureRepo } from "@dipper/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
+import { eventually } from "../../../scripts/test/eventually.ts";
 import { call } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
@@ -27,7 +28,7 @@ describe("the MCP endpoint on a client whose access.yaml is broken", () => {
     });
     expect(reply.status).toBe(500);
     // The line waits for the reply to close, which can come just after the reply is read.
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(errors).toHaveLength(1);
     });
     const failed = lines.filter(({ event }) => event === "mcp_failed");
@@ -63,7 +64,7 @@ describe("the MCP endpoint when sign-in can't read a token", () => {
       error: { code: -32603, message: "Dipper couldn't check who is calling. Try again." },
     });
     expect(reply.body).not.toContain("ECONNRESET");
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(lines.map(({ event, level }) => [event, level])).toContainEqual([
         "mcp_failed",
         "error",
@@ -116,7 +117,7 @@ describe("a request the MCP endpoint refuses", () => {
       await callMcp(port, {}, UNSUPPORTED_REVISION),
     ];
     expect(refused.map(({ status }) => status)).toEqual([415, 400]);
-    await vi.waitFor(() => {
+    await eventually(() => {
       const failed = lines.filter(({ event }) => event === "mcp_failed");
       expect(failed.map(({ level, fields }) => [level, fields["error"]])).toEqual([
         ["warn", "Error"],

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { loadAnswerParser, pointedIn, tagged, untagged } from "./answer-tags.ts";
 
 const SPAN = "See [the chart](component:by_week) and `[not a link](component:in_code)`.";

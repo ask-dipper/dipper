@@ -1,6 +1,6 @@
 // list_apps' hubs: listed with hub.list's own input, and a failure to list them said, not hidden.
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { withHubs } from "./hubs.ts";
 
 const APPS: CallToolResult = {
@@ -53,7 +53,7 @@ describe("list_apps' hubs", () => {
 
   it("leaves a failed app.list as it is, without listing hubs", async () => {
     const { calls, run } = fakeRun(HUBS);
-    await expect(withHubs(FAILED, {}, { run })).resolves.toBe(FAILED);
+    expect(await withHubs(FAILED, {}, { run })).toBe(FAILED);
     expect(calls).toEqual([]);
   });
 });

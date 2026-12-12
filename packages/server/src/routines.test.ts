@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import { memoryStores, type RoutineRunner } from "@dipper/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../scripts/test/eventually.ts";
+import { fakeTimers, restoreClock, currentClock } from "../../../scripts/test/clock.ts";
 import { fakeClock, settle } from "../test/clock-harness.ts";
 import { logLines, stopLogLines } from "../test/telemetry/log-harness.ts";
 import { routinePass, startRoutines } from "./routines.ts";
@@ -56,7 +58,7 @@ describe("startRoutines", () => {
   });
 
   it("aborts dispatch and caps the wait for a stalled pass on shutdown", async () => {
-    vi.useFakeTimers();
+    fakeTimers();
     try {
       const { clock, stopped } = minuteClock();
       const pending = Promise.withResolvers<number>();
@@ -67,11 +69,12 @@ describe("startRoutines", () => {
       const done = stop();
       expect(stopped).toHaveBeenCalledOnce();
       expect(pass.mock.calls[0]?.[1]?.aborted).toBe(true);
-      await vi.advanceTimersByTimeAsync(5_000);
-      await expect(done).resolves.toBeUndefined();
+      await currentClock().tickAsync(5_000);
+      const completion: Promise<unknown> = done;
+      expect(await completion).toBeUndefined();
       pending.resolve(0);
     } finally {
-      vi.useRealTimers();
+      restoreClock();
     }
   });
 
@@ -150,20 +153,20 @@ describe("routinePass", () => {
     const { clock, minute } = minuteClock();
     const stop = startRoutines(routinePass(config, stores, runner), { clock });
     try {
-      await vi.waitFor(() => {
+      await eventually(() => {
         expect(runner.start).toHaveBeenCalledTimes(2);
       });
       for (let minutes = 0; minutes < 11; minutes += 1) {
         await minute();
       }
-      await vi.waitFor(() => {
+      await eventually(() => {
         expect(lines.filter(({ event }) => event === "routine_scheduler_ran")).toHaveLength(2);
       });
       expect(runner.start).toHaveBeenCalledTimes(2);
       expect((await stores.routines.get("r1"))?.state).toBe("active");
       expect((await stores.routines.get("r2"))?.state).toBe("completed");
       first.resolve(result);
-      await vi.waitFor(async () => {
+      await eventually(async () => {
         const completed = await stores.routines.get("r1");
         expect(completed).toMatchObject({
           state: "completed",

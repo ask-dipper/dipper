@@ -7,7 +7,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import type { Message } from "@earendil-works/pi-ai";
 import { answerAfter, questionsIn, runs, toolTexts } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
@@ -65,14 +66,14 @@ it("adds a Brand group with its people and restricts an app to it, asking before
     text: "Add a new group for Brand that Sam and Priya should have, and restrict Weekly sales to only those with Brand permissions.",
   });
   await t.agent.idle(MAYA, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   // Reading who is in what runs unasked.
   expect(ended(t.events, "call-1")).toMatchObject({ ok: true });
   await t.agent.answer(MAYA, t.id, "write-call-2", [{ question: 0, picked: ["Allow"] }]);
   await t.agent.idle(MAYA, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(2);
   });
   await t.agent.answer(MAYA, t.id, "write-call-3", [{ question: 0, picked: ["Allow"] }]);

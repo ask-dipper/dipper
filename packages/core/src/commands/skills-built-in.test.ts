@@ -3,7 +3,7 @@
 // skill of the same name.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { clientRepo, contextIn, failed, supportContext } from "./client-repo.ts";
 
@@ -25,19 +25,16 @@ async function listed(repoDir: string, email: string): Promise<string[]> {
 describe("a client with no skills of its own", () => {
   it("lists the built-in skills, each only to people who may run it", async () => {
     const repoDir = await clientRepo(false);
-    const everyone = [
+    const everyone: [string, string, string] = [
       "dipper-101 (built-in)",
       "my-data (built-in)",
       "why-did-this-change (built-in)",
     ];
     // sam is a viewer, li an editor, nia a viewer and an admin. build-app is for people who may
     // draft apps, which an admin with the viewer role may not.
-    await expect(listed(repoDir, "sam@acme.com")).resolves.toEqual(everyone);
-    await expect(listed(repoDir, "li@acme.com")).resolves.toEqual([
-      "build-app (built-in)",
-      ...everyone,
-    ]);
-    await expect(listed(repoDir, "nia@acme.com")).resolves.toEqual([
+    expect(await listed(repoDir, "sam@acme.com")).toEqual(everyone);
+    expect(await listed(repoDir, "li@acme.com")).toEqual(["build-app (built-in)", ...everyone]);
+    expect(await listed(repoDir, "nia@acme.com")).toEqual([
       ...everyone.slice(0, 2),
       "set-up-dipper (built-in)",
       everyone[2],
@@ -50,48 +47,48 @@ describe("a client with no skills of its own", () => {
       const repoDir = await clientRepo(false);
       const developer = contextIn(repoDir, "omar@acme.com", cube);
       const viewer = contextIn(repoDir, "sam@acme.com", cube);
-      await expect(listed(repoDir, "omar@acme.com")).resolves.toContain(`${name} (built-in)`);
-      await expect(runCommand("skill.get", { name }, developer)).resolves.toMatchObject({
+      expect(await listed(repoDir, "omar@acme.com")).toContain(`${name} (built-in)`);
+      expect(await runCommand("skill.get", { name }, developer)).toMatchObject({
         ok: true,
         result: { name, kind: "built-in", file: `dipper:skills/${name}/SKILL.md` },
       });
-      await expect(
-        runCommand("skill.get", { name }, supportContext(repoDir, cube)),
-      ).resolves.toMatchObject({ ok: true });
-      await expect(runCommand("skill.get", { name }, viewer)).resolves.toEqual(
+      expect(await runCommand("skill.get", { name }, supportContext(repoDir, cube))).toMatchObject({
+        ok: true,
+      });
+      expect(await runCommand("skill.get", { name }, viewer)).toEqual(
         failed("not_found", `There is no skill named ${name}.`),
       );
-      await expect(
-        runCommand(
+      expect(
+        await runCommand(
           "skill.get",
           { name },
           { ...developer, surface: { name: "mcp", scope: "write" } },
         ),
-      ).resolves.toEqual(
+      ).toEqual(
         failed(
           "forbidden",
           `Run /${name} in Dipper chat, which drafts and checks the models and cubes.`,
         ),
       );
       // The developer profile has the commands the skill drafts and checks with.
-      await expect(
-        runCommand(
+      expect(
+        await runCommand(
           "skill.get",
           { name },
           { ...developer, surface: { name: "mcp", scope: "write", profile: "developer" } },
         ),
-      ).resolves.toMatchObject({ ok: true });
+      ).toMatchObject({ ok: true });
     },
   );
 
   it("lets a viewer admin run set-up-dipper but list, not save, events and terms", async () => {
     const repoDir = await clientRepo(false);
     const context = contextIn(repoDir, "nia@acme.com", cube);
-    await expect(
-      runCommand("skill.get", { name: "set-up-dipper" }, context),
-    ).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("skill.get", { name: "set-up-dipper" }, context)).toMatchObject({
+      ok: true,
+    });
     for (const group of ["event", "term"]) {
-      await expect(runCommand("command.list", { group }, context)).resolves.toMatchObject({
+      expect(await runCommand("command.list", { group }, context)).toMatchObject({
         ok: true,
         result: { commands: [{ name: `${group}.list` }] },
       });
@@ -102,11 +99,11 @@ describe("a client with no skills of its own", () => {
     const repoDir = await clientRepo(false);
     const get = async (name: string, email: string) =>
       runCommand("skill.get", { name }, contextIn(repoDir, email, cube));
-    await expect(get("my-data", "sam@acme.com")).resolves.toMatchObject({
+    expect(await get("my-data", "sam@acme.com")).toMatchObject({
       ok: true,
       result: { name: "my-data", kind: "built-in", file: "dipper:skills/my-data/SKILL.md" },
     });
-    await expect(get("set-up-dipper", "sam@acme.com")).resolves.toEqual(
+    expect(await get("set-up-dipper", "sam@acme.com")).toEqual(
       failed("not_found", "There is no skill named set-up-dipper."),
     );
   });
@@ -119,13 +116,17 @@ describe("dipper.config.yaml", () => {
       join(repoDir, "dipper.config.yaml"),
       "timezone: America/New_York\nskills: { off: [dipper-101] }\n",
     );
-    await expect(listed(repoDir, "sam@acme.com")).resolves.toEqual([
+    expect(await listed(repoDir, "sam@acme.com")).toEqual([
       "my-data (built-in)",
       "why-did-this-change (built-in)",
     ]);
-    await expect(
-      runCommand("skill.get", { name: "dipper-101" }, contextIn(repoDir, "sam@acme.com", cube)),
-    ).resolves.toEqual(failed("not_found", "There is no skill named dipper-101."));
+    expect(
+      await runCommand(
+        "skill.get",
+        { name: "dipper-101" },
+        contextIn(repoDir, "sam@acme.com", cube),
+      ),
+    ).toEqual(failed("not_found", "There is no skill named dipper-101."));
   });
 });
 
@@ -137,11 +138,11 @@ describe("a client skill with a built-in skill's name", () => {
       join(repoDir, "skills", "my-data", "SKILL.md"),
       "---\nname: my-data\ndescription: Acme's own tour of its data.\n---\n1. Show the areas.\n",
     );
-    await expect(listed(repoDir, "sam@acme.com")).resolves.toContain("my-data (client)");
-    await expect(listed(repoDir, "sam@acme.com")).resolves.not.toContain("my-data (built-in)");
-    await expect(
-      runCommand("skill.get", { name: "my-data" }, contextIn(repoDir, "sam@acme.com", cube)),
-    ).resolves.toMatchObject({
+    expect(await listed(repoDir, "sam@acme.com")).toContain("my-data (client)");
+    expect(await listed(repoDir, "sam@acme.com")).not.toContain("my-data (built-in)");
+    expect(
+      await runCommand("skill.get", { name: "my-data" }, contextIn(repoDir, "sam@acme.com", cube)),
+    ).toMatchObject({
       ok: true,
       result: {
         kind: "client",

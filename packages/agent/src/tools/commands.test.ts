@@ -3,7 +3,8 @@
 import { commands } from "@dipper/core";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import { Value } from "typebox/value";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
@@ -52,12 +53,12 @@ describe("the query tool", () => {
     const stop = await agent.watch(SAM, id, (event) => events.push(event));
     await agent.send(SAM, id, { text: "Net revenue on the web?" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.at(-1)).toMatchObject({ type: "run_end" });
     });
     await stop();
     await agent.close();
-    expect(events).toContainEqual(
+    expect(events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", tool: "query.run", ok: true }),
     );
   });

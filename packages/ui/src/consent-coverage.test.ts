@@ -1,7 +1,7 @@
 // The consent page (client/pages/auth/consent.tsx) tells a person what an app that asks to write
 // can change. This fails when the external MCP gains a write command the page doesn't describe.
 import { commandsOn } from "@dipper/core";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 
 /** The kinds of thing the page says a writing app can change or start: apps, hubs, events, terms, the brand context, loads, and alerts. */
 const DESCRIBED = new Set(["app", "hub", "event", "term", "context", "load", "alert"]);

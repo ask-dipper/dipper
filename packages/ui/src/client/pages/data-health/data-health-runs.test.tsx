@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 // The Data health page's Runs card: the timeline, a run's details, and Cancel.
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../../scripts/test/eventually.ts";
 import { withinHistory } from "@dipper/core/browser";
 import { ApiError, type Api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
@@ -124,7 +124,7 @@ test("groups active batches by history load without hiding regular runs or batch
   expect(within(dialog).getByText(range)).toBeDefined();
 
   fireEvent.keyDown(dialog, { key: "Escape" });
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(screen.queryByRole("dialog", { name: "Shopify orders run" })).toBeNull();
     expect(document.activeElement).toBe(batch);
   });
@@ -166,7 +166,7 @@ test("closes the run details when its bar disappears in a poll", async () => {
     runs: ACME_RUNS.runs.filter(({ job }) => !job.includes("products")),
   });
   act(reportWrote);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(runs().queryByRole("button", { name: /Shopify products, Failed/u })).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Shopify products run" })).toBeNull();
   });
@@ -185,7 +185,7 @@ test("lets an admin or a developer cancel a run in flight, once they confirm, an
   expect(cancelRun).not.toHaveBeenCalled();
   expect(details.getByText("It stops where it is.")).toBeDefined();
   fireEvent.click(details.getByRole("button", { name: "Cancel run" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(runHistory).toHaveBeenCalledTimes(2);
   });
   expect(cancelRun).toHaveBeenCalledWith("r-3");
@@ -206,7 +206,7 @@ test("reads the runs of the range the person picks", async () => {
   await runs().findByRole("table");
   expect(runHistory).toHaveBeenLastCalledWith("2026-11-17T14:20:00.000Z", expect.any(AbortSignal));
   fireEvent.click(runs().getByRole("radio", { name: "6 hours" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(runHistory).toHaveBeenLastCalledWith(
       "2026-11-18T08:20:00.000Z",
       expect.any(AbortSignal),
@@ -214,7 +214,7 @@ test("reads the runs of the range the person picks", async () => {
   });
   expect(await runs().findByText(/Every run of the last 6 hours/u)).toBeDefined();
   fireEvent.click(runs().getByRole("radio", { name: "3 hours" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(runHistory).toHaveBeenLastCalledWith(
       "2026-11-18T11:20:00.000Z",
       expect.any(AbortSignal),
@@ -246,7 +246,7 @@ test("zooms to the last hour and keeps that choice for the next visit", async ()
   const runHistory = vi.fn(async () => Promise.resolve(ACME_RUNS));
   const first = withRuns({ runHistory });
   fireEvent.click(await runs().findByRole("radio", { name: "1 hour" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(runHistory).toHaveBeenLastCalledWith(
       "2026-11-18T13:20:00.000Z",
       expect.any(AbortSignal),

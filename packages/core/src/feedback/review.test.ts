@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { reviewSince, reviewText } from "./review.ts";
 import type { Review } from "./feedback.ts";
 

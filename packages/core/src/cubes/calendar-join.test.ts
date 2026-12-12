@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runSqlOver } from "../derived/run-sql.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { cubesIn, type ModelCube } from "../model/model.ts";

@@ -1,5 +1,5 @@
 import type { App, HubTab } from "@dipper/core/browser";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { tabInputs, type Filters } from "./tab-inputs.ts";
 
 const APP: App = {

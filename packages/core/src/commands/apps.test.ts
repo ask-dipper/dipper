@@ -2,7 +2,7 @@
 import { fileURLToPath } from "node:url";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { AppSummary } from "@dipper/contracts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -101,7 +101,7 @@ describe("app commands", () => {
     expect(updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(Date.parse(createdAt)).toBeLessThanOrEqual(Date.parse(updatedAt));
-    await expect(runCommand("app.list", {}, contextAs("maya@acme.com"))).resolves.toMatchObject({
+    expect(await runCommand("app.list", {}, contextAs("maya@acme.com"))).toMatchObject({
       result: [
         { id: "customer-retention" },
         { id: "executive-overview" },
@@ -122,13 +122,15 @@ describe("app commands", () => {
     const reply = () => totals("6", "100");
     const input = { app: "weekly-sales", dataset: "orders" };
     fake.replies.push(coverage, reply, reply);
-    await expect(
-      runCommand("dataset.run", input, contextAs("sam@acme.com")),
-    ).resolves.toMatchObject({ ok: true, asOf: "2026-11-18T13:00:00Z" });
+    expect(await runCommand("dataset.run", input, contextAs("sam@acme.com"))).toMatchObject({
+      ok: true,
+      asOf: "2026-11-18T13:00:00Z",
+    });
     fake.replies.push(coverage, reply, reply);
-    await expect(
-      runCommand("export.dataset", input, contextAs("sam@acme.com")),
-    ).resolves.toMatchObject({ ok: true, asOf: "2026-11-18T13:00:00Z" });
+    expect(await runCommand("export.dataset", input, contextAs("sam@acme.com"))).toMatchObject({
+      ok: true,
+      asOf: "2026-11-18T13:00:00Z",
+    });
   });
 
   it("runs and exports a derived dataset, as complete as the cubes its upstream reads", async () => {
@@ -173,7 +175,7 @@ describe("app commands", () => {
       inputs: { range: { operator: "between", start: "2025-03-01", end: "2025-03-02" } },
     };
     fake.replies.push(coverage, margins);
-    await expect(runCommand("dataset.run", input, contextAs("maya@acme.com"))).resolves.toEqual({
+    expect(await runCommand("dataset.run", input, contextAs("maya@acme.com"))).toEqual({
       ok: true,
       // The older of the two sources' times.
       asOf: "2026-11-17T13:00:00Z",
@@ -204,7 +206,7 @@ describe("app commands", () => {
       },
     });
     fake.replies.push(coverage, margins);
-    await expect(runCommand("export.dataset", input, contextAs("maya@acme.com"))).resolves.toEqual({
+    expect(await runCommand("export.dataset", input, contextAs("maya@acme.com"))).toEqual({
       ok: true,
       asOf: "2026-11-17T13:00:00Z",
       result: {
@@ -219,7 +221,7 @@ describe("app commands", () => {
       JSON.stringify(query).includes("2026-09-21") ? totals("8", "100") : totals("6", "90");
     fake.replies.push(reply, reply);
     const input = { app: "weekly-sales", dataset: "orders" };
-    await expect(runCommand("dataset.run", input, contextAs("sam@acme.com"))).resolves.toEqual({
+    expect(await runCommand("dataset.run", input, contextAs("sam@acme.com"))).toEqual({
       ok: true,
       asOf: null,
       result: {
@@ -251,14 +253,14 @@ describe("app commands", () => {
       dataset: "revenue_weekly",
       inputs: { range: { operator: "in_current", unit: "year" }, channel: "web" },
     };
-    await expect(
-      runCommand("dataset.run", input, contextAs("sam@acme.com")),
-    ).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("dataset.run", input, contextAs("sam@acme.com"))).toMatchObject({
+      ok: true,
+    });
     // The defaults compare with the previous period, so Cube answers twice.
     fake.replies.push(revenue("1"), revenue("1"));
-    await expect(
-      runCommand("dataset.run", { ...input, inputs: {} }, contextAs("sam@acme.com")),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("dataset.run", { ...input, inputs: {} }, contextAs("sam@acme.com")),
+    ).toMatchObject({ ok: true });
     expect(fake.queries).toEqual([
       {
         measures: ["sales.net_revenue"],
@@ -302,7 +304,7 @@ describe("app commands", () => {
 
   it("refuses a dataset on an app the caller can't see", async () => {
     const input = { app: "margins", dataset: "totals" };
-    await expect(runCommand("dataset.run", input, contextAs("sam@acme.com"))).resolves.toEqual({
+    expect(await runCommand("dataset.run", input, contextAs("sam@acme.com"))).toEqual({
       ok: false,
       error: { code: "not_found", message: "There is no app margins." },
     });
@@ -314,7 +316,7 @@ describe("app commands", () => {
       JSON.stringify(query).includes("2026-09-21") ? totals("8", "100") : totals("6", "90");
     fake.replies.push(reply, reply);
     const input = { app: "weekly-sales", dataset: "orders" };
-    await expect(runCommand("export.dataset", input, contextAs("sam@acme.com"))).resolves.toEqual({
+    expect(await runCommand("export.dataset", input, contextAs("sam@acme.com"))).toEqual({
       ok: true,
       asOf: null,
       result: {

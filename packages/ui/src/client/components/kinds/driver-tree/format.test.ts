@@ -1,5 +1,5 @@
 import type { Column, NumberFormat, ResolvedDriverNode } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
   cardImpact,
   edgePillContent,
@@ -172,7 +172,7 @@ describe("driver-tree formatting", () => {
       },
     });
     // A directional driver has no arithmetic to its parent, so its pill carries no amount.
-    const noAmount = { label: "~", sentiment: "neutral", emphasized: false };
+    const noAmount = { label: "~", sentiment: "neutral", emphasized: false } as const;
     expect(edgePillContent(aovParent, relatedChild)).toEqual(noAmount);
     expect(edgePillContent(aovParent, relatedChild, { root: aovParent })).toEqual(noAmount);
   });

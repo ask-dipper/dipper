@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 // The chat as a page reaches it: Home's recent conversations and ask box open the panel.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
+import { mocked } from "../../../../../scripts/test/stubs.ts";
 import { ApiError } from "../api.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { loadMarkdown } from "./messages.tsx";
@@ -23,8 +23,8 @@ describe("the chat from a page", () => {
   it("opens one of the person's conversations in the panel", async () => {
     const chat = fakeChat();
     const earlier = { ...DETAIL, id: "c9", title: "How did last week compare?" };
-    vi.mocked(chat.api.list).mockResolvedValue([earlier]);
-    vi.mocked(chat.api.get).mockResolvedValue({
+    mocked(chat.api.list).mockResolvedValue([earlier]);
+    mocked(chat.api.get).mockResolvedValue({
       ...earlier,
       history: [
         { type: "person", text: "How did last week compare?" },
@@ -48,7 +48,7 @@ describe("the chat from a page", () => {
   it("tells the page when the conversations didn't load, and loads them again", async () => {
     const chat = fakeChat();
     const earlier = { ...DETAIL, id: "c9", title: "How did last week compare?" };
-    vi.mocked(chat.api.list)
+    mocked(chat.api.list)
       .mockRejectedValueOnce(new ApiError("Can't reach Dipper's server."))
       .mockResolvedValue([earlier]);
     show(chat);
@@ -163,7 +163,7 @@ describe("the chat from a page", () => {
   it("replaces a pending page question and sends only to the new conversation", async () => {
     const chat = fakeChat();
     const pending = Promise.withResolvers<typeof DETAIL>();
-    vi.mocked(chat.api.create)
+    mocked(chat.api.create)
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce({ ...DETAIL, id: "c2" });
     show(chat);
@@ -188,7 +188,7 @@ describe("the chat from a page", () => {
 
   it("asks a question from the page in a new conversation", async () => {
     const chat = fakeChat();
-    vi.mocked(chat.api.list).mockResolvedValue([{ ...DETAIL, id: "old", title: "Old chat" }]);
+    mocked(chat.api.list).mockResolvedValue([{ ...DETAIL, id: "old", title: "Old chat" }]);
     show(chat);
     fireEvent.click(await screen.findByRole("button", { name: "Open Old chat" }));
     expect(chat.api.watch).toHaveBeenCalledWith("old", expect.anything());

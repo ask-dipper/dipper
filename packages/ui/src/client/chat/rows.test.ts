@@ -1,5 +1,5 @@
 // The rows the chat draws for a conversation's history and the run in progress.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { keyedRows, ratedRows, replyPlaces, rowsOf } from "./rows.ts";
 import { EMPTY_VIEW } from "./state.ts";
 

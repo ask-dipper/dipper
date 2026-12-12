@@ -2,7 +2,8 @@
 // agent-action), on the faux AI model.
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
@@ -86,11 +87,11 @@ describe("ask beside other calls", () => {
       { question: 0, picked: ["Gross sales"] },
       { question: 1, picked: ["Wholesale"] },
     ];
-    await expect(agent.answer(SAM, id, "call-1", revenue)).resolves.toEqual({ ok: true });
+    expect(await agent.answer(SAM, id, "call-1", revenue)).toEqual({ ok: true });
     await agent.idle(SAM, id);
     expect(faux.state.callCount).toBe(1);
     const allow = [{ question: 0, picked: ["Allow"] }];
-    await expect(agent.answer(SAM, id, "host-call-2", allow)).resolves.toEqual({ ok: true });
+    expect(await agent.answer(SAM, id, "host-call-2", allow)).toEqual({ ok: true });
     await agent.idle(SAM, id);
     expect(faux.state.callCount).toBe(2);
     expect(seen).toEqual(["Revenue: Gross sales. Channels: Wholesale. Web page: Allow."]);
@@ -121,17 +122,15 @@ describe("ask", () => {
     ]);
     await agent.send(SAM, id, { text: "How did revenue do?" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.find((event) => event.type === "questions")).toMatchObject({
         id: "call-1",
         questions: QUESTIONS.questions,
       });
     });
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({ questions: [{ id: "call-1" }] });
+    expect(await agent.get(SAM, id)).toMatchObject({ questions: [{ id: "call-1" }] });
 
-    await expect(
-      agent.answer(SAM, id, "call-1", [{ question: 0, picked: ["Nope"] }]),
-    ).resolves.toEqual({
+    expect(await agent.answer(SAM, id, "call-1", [{ question: 0, picked: ["Nope"] }])).toEqual({
       ok: false,
       message: "Revenue has no option called Nope.",
     });
@@ -139,18 +138,18 @@ describe("ask", () => {
       { question: 0, picked: ["Net revenue (Recommended)"] },
       { question: 1, picked: ["Online store"], other: "Amazon" },
     ];
-    await expect(agent.answer(SAM, id, "call-1", answers)).resolves.toEqual({ ok: true });
-    await expect(agent.answer(SAM, id, "call-1", answers)).resolves.toEqual({
+    expect(await agent.answer(SAM, id, "call-1", answers)).toEqual({ ok: true });
+    expect(await agent.answer(SAM, id, "call-1", answers)).toEqual({
       ok: false,
       message: "Already answered by sam@acme.com.",
       closed: true,
     });
     await agent.idle(SAM, id);
     expect(seen).toEqual(["Revenue: Net revenue (Recommended). Channels: Online store, Amazon."]);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events).toContainEqual({ type: "questions_closed", id: "call-1", by: SAM });
     });
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({ questions: [] });
+    expect(await agent.get(SAM, id)).toMatchObject({ questions: [] });
     await stop();
     await agent.close();
   });
@@ -180,12 +179,12 @@ describe("ask", () => {
     await agent.send(SAM, id, { text: "Net, all channels." });
     await agent.idle(SAM, id);
     expect(seen).toEqual(["Net, all channels."]);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events).toContainEqual({ type: "questions_closed", id: "call-1", by: SAM });
     });
-    await expect(
-      agent.answer(SAM, id, "call-1", [{ question: 0, picked: ["Gross sales"] }]),
-    ).resolves.toEqual({
+    expect(
+      await agent.answer(SAM, id, "call-1", [{ question: 0, picked: ["Gross sales"] }]),
+    ).toEqual({
       ok: false,
       message: "Already answered by sam@acme.com.",
       closed: true,
@@ -209,8 +208,8 @@ describe("ask", () => {
     ]);
     await agent.send(SAM, id, { text: "Revenue?" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "tool_end", tool: "ask", ok: false }),
       );
     });
@@ -235,7 +234,7 @@ describe("view.open", () => {
     ]);
     await agent.send(SAM, id, { text: "Is there an app with weekly sales?" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.filter((event) => event.type === "open")).toEqual([
         {
           type: "open",
@@ -260,7 +259,7 @@ describe("view.set", () => {
     ]);
     await agent.send(SAM, id, { text: "Make the accent color ocean" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.filter((event) => event.type === "accent")).toEqual([
         { type: "accent", accent: "ocean" },
       ]);
@@ -277,7 +276,7 @@ describe("view.set", () => {
     ]);
     await agent.send(SAM, id, { text: "Switch to dark mode" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.filter((event) => event.type === "mode")).toEqual([
         { type: "mode", mode: "dark" },
       ]);
@@ -298,7 +297,7 @@ describe("view.set", () => {
     ]);
     await agent.send(SAM, id, { text: "Dark mode with a grape accent" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.filter((event) => event.type === "mode" || event.type === "accent")).toEqual([
         { type: "mode", mode: "dark" },
         { type: "accent", accent: "grape" },

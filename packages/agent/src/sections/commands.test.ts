@@ -1,7 +1,7 @@
 // The commands sections (concept/agent-runtime.md#how-the-agent-sees-commands): the name of each
 // command the person may run, so the AI model picks from names it can see.
 import { commands, commandSummary } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sharedRepoAndCube, systemText } from "../test/fixture-hooks.ts";
 import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
 

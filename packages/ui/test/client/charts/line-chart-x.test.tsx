@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { render, waitFor } from "@testing-library/react";
 import { curveLinear } from "@visx/curve";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { reduceMotion } from "../components/reduced-motion.ts";
 import { sizeCharts } from "../components/sized-observer.ts";
 import { LineChart, Grid, Line, XAxis, type XKind } from "@dipper/charts";

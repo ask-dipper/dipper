@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import express from "express";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "bun:test";
 import { answerError } from "../errors.ts";
 import { call, portOf } from "../../test/http-harness.ts";
 import { closeServers, startTestServer } from "../../test/server-harness.ts";

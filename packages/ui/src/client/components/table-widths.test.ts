@@ -1,5 +1,5 @@
 import type { Column } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { clampWidth, mayWrap, widthsOf, withCellPart, wrapsOf } from "./table-widths.ts";
 
 const body: Column = { name: "reviews.body", title: "Body", type: "string" };

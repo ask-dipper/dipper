@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { Metric, SkillSummary } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "bun:test";
 import { appSummary, fakeApi, hubSummary } from "../../../../test/client/fake-api.ts";
 import { SearchPalette } from "./palette.tsx";
 import { PinsProvider } from "./pins.ts";

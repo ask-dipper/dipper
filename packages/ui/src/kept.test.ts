@@ -5,7 +5,7 @@
 // no command the agent can run and gives no reason.
 import { readdirSync, readFileSync } from "node:fs";
 import { commandsOn } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { KEPT } from "./client/browser/stored.ts";
 
 const PACKAGE = new URL("..", import.meta.url).pathname;

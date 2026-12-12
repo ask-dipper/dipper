@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { existingDbtModels } from "../sources/raw-read.ts";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import * as sources from "../sources/raw-read.ts";
 import type { Context } from "../command.ts";
 import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";
@@ -14,8 +14,6 @@ import { commitFile, git } from "../repo/git.ts";
 import { lockFileFor } from "../repo/lock.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import { contextIn } from "./client-repo.ts";
-
-vi.mock("../sources/raw-read.ts", { spy: true });
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const OMAR = "omar@acme.com";
@@ -200,12 +198,10 @@ describe("draft.publish of a dbt model", () => {
     expect(await drafts.list()).toHaveLength(1);
 
     const checked = await checkDraft();
-    await expect(runCommand("draft.publish", PUBLISH, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", PUBLISH, as(OMAR))).toMatchObject({
       ok: true,
     });
-    await expect(
-      git(repoDir, ["diff", "--exit-code", checked, "HEAD", "--", SQL, YAML]),
-    ).resolves.toBe("");
+    expect(await git(repoDir, ["diff", "--exit-code", checked, "HEAD", "--", SQL, YAML])).toBe("");
   });
 
   it("commits the draft as the person, removes it with its check's branch and scratch, and starts dbt_build", async () => {
@@ -214,9 +210,9 @@ describe("draft.publish of a dbt model", () => {
     await writeFile(join(repoDir, "README.md"), "Client repo\n");
     await commitFile(repoDir, "README.md", { author: OMAR, message: "Add a README" });
 
-    await expect(
-      runCommand("draft.publish", { kind: "dbt", name: "fct_refunds", version: 1 }, as(OMAR)),
-    ).resolves.toEqual({
+    expect(
+      await runCommand("draft.publish", { kind: "dbt", name: "fct_refunds", version: 1 }, as(OMAR)),
+    ).toEqual({
       ok: true,
       result: {
         model: "fct_refunds",
@@ -250,7 +246,7 @@ describe("draft.publish of a dbt model", () => {
       },
       undefined,
     );
-    await expect(runCommand("draft.list", { kind: "dbt" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "dbt" }, as(OMAR))).toEqual({
       ok: true,
       result: [],
     });
@@ -291,9 +287,9 @@ describe("draft.publish of a dbt model", () => {
 
   it("refuses a version the person didn't see", async () => {
     checks.latest.mockResolvedValue(passed(1));
-    await expect(
-      runCommand("draft.publish", { kind: "dbt", name: "fct_refunds", version: 2 }, as(OMAR)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(
+      await runCommand("draft.publish", { kind: "dbt", name: "fct_refunds", version: 2 }, as(OMAR)),
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
   });
 
   it("refuses an uncommitted local file even when it matches the check", async () => {
@@ -316,9 +312,9 @@ describe("draft.publish of a dbt model", () => {
     loads.start.mockRejectedValue(
       new CommandError("not_found", "There is no load named dbt_build."),
     );
-    await expect(
-      runCommand("draft.publish", { kind: "dbt", name: "fct_refunds", version: 1 }, as(OMAR)),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("draft.publish", { kind: "dbt", name: "fct_refunds", version: 1 }, as(OMAR)),
+    ).toMatchObject({
       ok: true,
       result: {
         buildProblem:
@@ -345,7 +341,7 @@ describe("draft.publish of a dbt model", () => {
       return update(name, expected, next);
     });
 
-    await expect(runCommand("draft.publish", PUBLISH, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", PUBLISH, as(OMAR))).toMatchObject({
       ok: true,
     });
     expect(held).toEqual([true]);
@@ -362,10 +358,10 @@ describe("draft.publish of a dbt model", () => {
       return update(name, expected, next);
     });
 
-    await expect(runCommand("draft.publish", PUBLISH, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", PUBLISH, as(OMAR))).toMatchObject({
       ok: true,
     });
-    await expect(saved).resolves.toMatchObject({ ok: true, result: { version: 3 } });
+    expect(await saved).toMatchObject({ ok: true, result: { version: 3 } });
     expect(await drafts.get(REFUNDS.model)).toMatchObject({
       version: 3,
       draft: { definition: { description: again.description } },
@@ -391,13 +387,13 @@ describe("draft.publish of a dbt model", () => {
   });
 
   it("refuses an admin who isn't a developer", async () => {
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "draft.publish",
         { kind: "dbt", name: "fct_refunds", version: 1 },
         as("maya@acme.com"),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 });
 
@@ -408,7 +404,7 @@ describe("dbt.remove", () => {
       join(repoDir, "transform", "models", "fct_refunds.sql"),
       "select 1 as refund_id\n",
     );
-    await expect(runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR))).toEqual({
       ok: false,
       error: {
         code: "conflict",
@@ -424,7 +420,7 @@ describe("dbt.remove", () => {
   it("refuses while a snapshot's YAML watches it, naming the snapshot", async () => {
     await addSnapshot();
     const head = await git(repoDir, ["rev-parse", "HEAD"]);
-    await expect(runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR))).toEqual({
       ok: false,
       error: {
         code: "conflict",
@@ -488,7 +484,7 @@ describe("dbt.remove", () => {
       committed.push(await git(repoDir, ["log", "-1", "--format=%s"]));
       return { id: "d-1", status: "queued" };
     });
-    await expect(runCommand("dbt.remove", { model: "fct_events" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("dbt.remove", { model: "fct_events" }, as(OMAR))).toEqual({
       ok: true,
       result: {
         model: "fct_events",
@@ -515,7 +511,7 @@ describe("dbt.remove", () => {
       "select 1 as event_id\n",
     );
     await commitFile(repoDir, "transform/models/fct_events.sql", { author: OMAR, message: "Add" });
-    await expect(runCommand("dbt.remove", { model: "fct_events" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("dbt.remove", { model: "fct_events" }, as(OMAR))).toEqual({
       ok: true,
       result: {
         model: "fct_events",
@@ -525,7 +521,7 @@ describe("dbt.remove", () => {
     });
     const removed = await git(repoDir, ["rev-parse", "HEAD"]);
     drop.mockResolvedValue({ id: "d-2", status: "queued" });
-    await expect(runCommand("dbt.cleanup", { model: "fct_events" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("dbt.cleanup", { model: "fct_events" }, as(OMAR))).toEqual({
       ok: true,
       result: { model: "fct_events", drop: { id: "d-2", status: "queued" } },
     });
@@ -550,18 +546,18 @@ describe("dbt.remove", () => {
       expect((await runCommand("dbt.remove", { model }, as(OMAR))).ok).toBe(true);
     }
     await writeFile(join(repoDir, "transform/models/fct_restored.sql"), "select 1 as event_id\n");
-    vi.mocked(existingDbtModels).mockResolvedValueOnce(["fct_leftover"]);
-    await expect(runCommand("dbt.cleanup.list", {}, as(OMAR))).resolves.toEqual({
+    const existing = vi.spyOn(sources, "existingDbtModels").mockResolvedValueOnce(["fct_leftover"]);
+    expect(await runCommand("dbt.cleanup.list", {}, as(OMAR))).toEqual({
       ok: true,
       result: ["fct_leftover"],
     });
-    expect(vi.mocked(existingDbtModels).mock.lastCall?.[1]).toEqual(["fct_gone", "fct_leftover"]);
+    expect(existing.mock.lastCall?.[1]).toEqual(["fct_gone", "fct_leftover"]);
   });
 
   it("refuses cleanup for a viewer", async () => {
-    await expect(
-      runCommand("dbt.cleanup", { model: "fct_events" }, as("sam@acme.com")),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("dbt.cleanup", { model: "fct_events" }, as("sam@acme.com")),
+    ).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -569,9 +565,7 @@ describe("dbt.remove", () => {
   });
 
   it("does not clean up tables that never had a committed model", async () => {
-    await expect(
-      runCommand("dbt.cleanup", { model: "fct_nothing" }, as(OMAR)),
-    ).resolves.toMatchObject({
+    expect(await runCommand("dbt.cleanup", { model: "fct_nothing" }, as(OMAR))).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
@@ -601,7 +595,7 @@ describe("dbt.remove", () => {
     expect((await runCommand("dbt.remove", { model: "fct_refunds" }, as(OMAR))).ok).toBe(true);
     drop.mockClear();
     await addSnapshot();
-    await expect(runCommand("dbt.cleanup", { model: "fct_refunds" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("dbt.cleanup", { model: "fct_refunds" }, as(OMAR))).toEqual({
       ok: false,
       error: {
         code: "conflict",
@@ -609,8 +603,8 @@ describe("dbt.remove", () => {
           "fct_refunds is read by the snapshots refund_history, so its table stays. Change those first.",
       },
     });
-    vi.mocked(existingDbtModels).mockResolvedValueOnce(["fct_refunds"]);
-    await expect(runCommand("dbt.cleanup.list", {}, as(OMAR))).resolves.toEqual({
+    vi.spyOn(sources, "existingDbtModels").mockResolvedValueOnce(["fct_refunds"]);
+    expect(await runCommand("dbt.cleanup.list", {}, as(OMAR))).toEqual({
       ok: true,
       result: [],
     });
@@ -623,7 +617,7 @@ describe("dbt.remove", () => {
       "{% set x = 1 %}\n{{ config(materialized='incremental') }}\nselect {{ x }} as event_id\n",
     );
     await commitFile(repoDir, "transform/models/fct_events.sql", { author: OMAR, message: "Add" });
-    await expect(runCommand("dbt.remove", { model: "fct_events" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("dbt.remove", { model: "fct_events" }, as(OMAR))).toEqual({
       ok: true,
       result: {
         model: "fct_events",
@@ -634,9 +628,7 @@ describe("dbt.remove", () => {
   });
 
   it("says when the project has no such model", async () => {
-    await expect(
-      runCommand("dbt.remove", { model: "fct_nothing" }, as(OMAR)),
-    ).resolves.toMatchObject({
+    expect(await runCommand("dbt.remove", { model: "fct_nothing" }, as(OMAR))).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });

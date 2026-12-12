@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { contextIn } from "../commands/client-repo.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { checkSpacing, completeRows } from "./periods.ts";

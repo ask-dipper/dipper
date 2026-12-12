@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { commands } from "../registry.ts";
@@ -33,7 +33,7 @@ async function calling(run: RunSide, names: readonly string[], done: Record<stri
 describe("code.run", () => {
   it("is for the in-app agent alone, and says so where there is no sandbox", async () => {
     expect(codeRun).toMatchObject({ effects: "write", role: "viewer", mcp: false, chatOnly: true });
-    await expect(codeRun?.execute({ code: "print(1)" }, chat())).resolves.toEqual({
+    expect(await codeRun?.execute({ code: "print(1)" }, chat())).toEqual({
       ok: false,
       error: { code: "not_set_up", message: "Code runs aren't set up here." },
     });
@@ -72,7 +72,7 @@ describe("code.run", () => {
       await run.read();
       run.write(doneLine({ printed: "step 1\n", error: "ZeroDivisionError: division by zero" }));
     });
-    await expect(codeRun?.execute({ code: "1/0" }, chat({ sandbox }))).resolves.toEqual({
+    expect(await codeRun?.execute({ code: "1/0" }, chat({ sandbox }))).toEqual({
       ok: false,
       error: {
         code: "invalid_input",

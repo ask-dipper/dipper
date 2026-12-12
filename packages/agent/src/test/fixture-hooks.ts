@@ -1,9 +1,9 @@
 // For this package's tests: one Acme repo and one test Cube that every test in a file shares. It is
 // kept out of fixtures.ts because scripted.ts gives that file to other packages' tests through
-// @dipper/agent/testing, and Vitest's hooks are this package's own.
+// @dipper/agent/testing, and Bun's test hooks are this package's own.
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { afterAll, beforeAll, onTestFinished } from "vitest";
+import { afterAll, beforeAll, onTestFinished } from "bun:test";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import {
   testAgent,

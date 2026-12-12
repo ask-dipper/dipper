@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { MetricPreviewResult } from "@dipper/core/browser";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { MetricPreviewCard } from "./metric-preview.tsx";
 import { rowsOf } from "./rows.ts";
 import { chatReducer, EMPTY_VIEW } from "./state.ts";

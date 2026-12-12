@@ -1,17 +1,17 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { brandContextWarnings, readBrandContext } from "./brand-context.ts";
 
 describe("readBrandContext", () => {
   it("reads context.md, and finds none in a repo without it or with a blank one", async () => {
     const repoDir = await mkdtemp(join(tmpdir(), "dipper-context-"));
-    await expect(readBrandContext(repoDir)).resolves.toBeUndefined();
+    expect(await readBrandContext(repoDir)).toBeUndefined();
     await writeFile(join(repoDir, "context.md"), "  \n");
-    await expect(readBrandContext(repoDir)).resolves.toBeUndefined();
+    expect(await readBrandContext(repoDir)).toBeUndefined();
     await writeFile(join(repoDir, "context.md"), "Acme sells outdoor apparel.\n");
-    await expect(readBrandContext(repoDir)).resolves.toBe("Acme sells outdoor apparel.\n");
+    expect(await readBrandContext(repoDir)).toBe("Acme sells outdoor apparel.\n");
   });
 });
 

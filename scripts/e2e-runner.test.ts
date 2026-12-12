@@ -1,10 +1,12 @@
 // The launcher must not forward the operator's client or warehouse settings to either stack.
+import { NODE } from "./test/node.ts";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "bun:test";
+import { rejectionOf } from "./test/rejection.ts";
 
 const run = promisify(execFile);
 const script = join(import.meta.dirname, "../stack/e2e.sh");
@@ -49,7 +51,7 @@ async function launch(...args: string[]) {
   return run("/bin/bash", [script, ...args], {
     timeout: 10_000,
     env: {
-      PATH: [join(folder, "bin"), dirname(process.execPath), "/usr/bin", "/bin"].join(":"),
+      PATH: [join(folder, "bin"), dirname(NODE), "/usr/bin", "/bin"].join(":"),
       HOME: folder,
       TMPDIR: folder,
       DIPPER_E2E_PIPELINES_DIR: join(folder, "pipelines"),
@@ -72,14 +74,16 @@ it("runs on local DuckLake without settings and tears down only its projects", a
 });
 
 it("rejects a warehouse override before starting any service", async () => {
-  await expect(launch("--marts", "EXTERNAL.MARTS")).rejects.toThrow(
+  expect((await rejectionOf(launch("--marts", "EXTERNAL.MARTS"))).message).toMatch(
     /Unknown end-to-end argument: --marts/u,
   );
-  await expect(readFile(join(folder, "trace"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await rejectionOf(readFile(join(folder, "trace"), "utf8"))).toMatchObject({
+    code: "ENOENT",
+  });
 });
 
 it("rejects a Docker context that does not use a local socket", async () => {
   await writeFile(join(folder, "docker-endpoint"), "tcp://test.invalid:2376\n");
-  await expect(launch()).rejects.toThrow(/needs a local Docker socket/u);
+  expect((await rejectionOf(launch())).message).toMatch(/needs a local Docker socket/u);
   expect(await readFile(join(folder, "trace"), "utf8")).not.toContain(" up ");
 });

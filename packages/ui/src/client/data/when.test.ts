@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { dayOf, sinceText } from "./when.ts";
 
 // Friday, November 6, 2026, at 9:30 in the morning in New York.

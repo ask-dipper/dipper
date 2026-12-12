@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { NewToken, TokenInfo } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../../scripts/test/eventually.ts";
 import { pickChoice } from "../../../../test/client/pick-choice.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { ApiError } from "../../api.ts";
@@ -62,13 +62,13 @@ test("reconciles a new token when the server lists it and later revokes it", asy
   const { token: _secret, ...info } = MADE;
   listTokens.mockResolvedValue([SCRIPT, { ...info, lastUsedAt: SCRIPT.createdAt }]);
   act(reportWrote);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(screen.getAllByRole("button", { name: "Revoke Claude Code" })).toHaveLength(1);
     expect(screen.getByText(MADE.name).closest("tr")?.textContent).not.toContain("Never");
   });
   listTokens.mockResolvedValue([SCRIPT]);
   act(reportWrote);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(screen.queryByText(MADE.name)).toBeNull();
   });
 });
@@ -106,7 +106,7 @@ test("revokes a token only once the person confirms", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Revoke Nightly script" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, revoke" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(screen.queryByText("Nightly script")).toBeNull();
   });
   expect(revokeToken).toHaveBeenCalledWith("t1");

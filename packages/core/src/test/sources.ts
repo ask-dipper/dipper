@@ -4,7 +4,7 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { vi } from "vitest";
+import { vi } from "bun:test";
 import type { Context } from "../command.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import type { runCommand } from "../registry.ts";

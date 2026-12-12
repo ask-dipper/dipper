@@ -2,14 +2,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { contextFor, runCommand, startFakeCube } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { answerAfter, calls, questionsIn, runs } from "../test/fixtures.ts";
 import { openChat } from "../test/fixture-hooks.ts";
 
 // Each test opens a chat, drafts through it, and publishes, which takes about a second here and
 // two to four times that in CI's release run, where every core runs tests with coverage on. That
 // tipped one past the default 5 seconds, so these get room the wait can't use up.
-vi.setConfig({ testTimeout: 20_000 });
+setDefaultTimeout(20_000);
 
 let cube: Awaited<ReturnType<typeof startFakeCube>>;
 beforeAll(async () => {
@@ -65,7 +66,7 @@ it("shows both metrics in one approval and publishes neither before Allow", asyn
   ]);
   await t.agent.send(DEV, t.id, { text: "Add both order metrics together." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   const [asked] = questionsIn(t.events);
@@ -77,7 +78,7 @@ it("shows both metrics in one approval and publishes neither before Allow", asyn
   );
   const file = join(t.repoDir, "model", "cubes", "orders.yml");
   const model = async () => readFile(file, "utf8");
-  await expect(model()).resolves.not.toMatch(/big_orders|small_orders/);
+  expect(await model()).not.toMatch(/big_orders|small_orders/);
   await t.agent.answer(DEV, t.id, "write-batch", [{ question: 0, picked: ["Allow"] }]);
   await t.agent.idle(DEV, t.id);
   const result = (seen.at(-1) ?? []).findLast(({ role }) => role === "user");
@@ -88,8 +89,8 @@ it("shows both metrics in one approval and publishes neither before Allow", asyn
   expect(question?.options[0]?.description).toContain(
     "Dipper publishes them together in one commit, or none of them if any can't run.",
   );
-  await expect(model()).resolves.toContain("big_orders");
-  await expect(model()).resolves.toContain("small_orders");
+  expect(await model()).toContain("big_orders");
+  expect(await model()).toContain("small_orders");
 });
 
 const dimension = {
@@ -117,7 +118,7 @@ it("includes the dimension warning in a mixed batch and publishes none when decl
   ]);
   await t.agent.send(DEV, t.id, { text: "Add big orders and fix the order date together." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   const [approval] = questionsIn(t.events);
@@ -141,7 +142,7 @@ it("does not ask to publish a batch containing a draft that has changed", async 
   ]);
   await t.agent.send(DEV, t.id, { text: "Publish both reviewed order metrics." });
   await t.agent.idle(DEV, t.id);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({
       type: "tool_end",
       callId: "stale",
@@ -180,7 +181,7 @@ it("asks once about 13 reviewed drafts", async () => {
   expect(prepared.every(({ ok }) => ok)).toBe(true);
   await t.agent.send(DEV, t.id, { text: "Publish all thirteen reviewed metrics." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   expect(questionsIn(t.events)[0]?.questions[0]?.question).toBe("Publish these 13 metrics?");

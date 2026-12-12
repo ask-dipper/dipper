@@ -2,7 +2,7 @@
 // admins' description of the business, which the AI model reads as background.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sharedRepoAndCube, systemText } from "../test/fixture-hooks.ts";
 
 const shared = sharedRepoAndCube(async (repoDir) => {

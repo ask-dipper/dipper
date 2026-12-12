@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { AlertRun, AlertView } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../../scripts/test/eventually.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { fakeApi, CALENDAR } from "../../../../test/client/fake-api.ts";
@@ -158,7 +158,7 @@ test("asks before removing an alert, and says why one couldn't be removed", asyn
   expect((await screen.findByRole("alert")).textContent).toBe("The database is down.");
   fireEvent.click(screen.getByRole("button", { name: "Remove ROAS under 2" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(screen.queryByText("ROAS under 2")).toBeNull();
   });
   expect(screen.getByText("Net revenue above 50k")).toBeDefined();

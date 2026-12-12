@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { AnalysisResult } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { AnalysisCard } from "./analysis.tsx";
 import { ActivityLine } from "./messages.tsx";
 import { rowsOf } from "./rows.ts";

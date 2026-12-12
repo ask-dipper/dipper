@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { cp, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { callJson } from "../test/http-harness.ts";
 import {
   closeServers,
@@ -60,7 +60,7 @@ const forbidden = { ok: false, error: { code: "forbidden" } };
 describe("the picker on this machine", () => {
   it("runs a write command as the picked person, who commits it", async () => {
     const input = { app: "weekly-sales", title: "Sales by week" };
-    await expect(run("app.set", "maya@acme.com", input)).resolves.toMatchObject({
+    expect(await run("app.set", "maya@acme.com", input)).toMatchObject({
       body: { ok: true, result: { title: "Sales by week", updatedBy: "maya@acme.com" } },
     });
     expect(git(["log", "-1", "--format=%ae: %s"])).toBe(
@@ -69,10 +69,10 @@ describe("the picker on this machine", () => {
   });
 
   it("never reaches tokens, which only someone signed in manages", async () => {
-    await expect(
-      run("token.create", "maya@acme.com", { name: "Script", days: 7 }),
-    ).resolves.toMatchObject({ body: forbidden });
-    await expect(run("token.list", "maya@acme.com", {})).resolves.toMatchObject({
+    expect(await run("token.create", "maya@acme.com", { name: "Script", days: 7 })).toMatchObject({
+      body: forbidden,
+    });
+    expect(await run("token.list", "maya@acme.com", {})).toMatchObject({
       body: forbidden,
     });
   });

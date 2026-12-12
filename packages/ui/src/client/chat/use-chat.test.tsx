@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "bun:test";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../scripts/test/clock.ts";
 import { openAppStore } from "../data/open-app.ts";
 import type { ChatApi, Watcher } from "./chat-api.ts";
 import { useConversationFeedback } from "./feedback-tools.ts";
@@ -27,9 +27,9 @@ it("does not create two conversations for two sends before the view updates", as
 });
 
 it("clears the first-send timeout when the stream opens", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  fakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
-    vi.useRealTimers();
+    restoreClock();
   });
   const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
   const send = vi.fn<ChatApi["send"]>().mockResolvedValue(undefined);
@@ -40,13 +40,13 @@ it("clears the first-send timeout when the stream opens", async () => {
     result.current.send({ text: "First" });
     await Promise.resolve();
   });
-  expect(vi.getTimerCount()).toBe(1);
+  expect(currentClock().countTimers()).toBe(1);
   await act(async () => {
     watch.mock.lastCall?.[1].onOpen();
     await Promise.resolve();
   });
   expect(send).toHaveBeenCalledOnce();
-  expect(vi.getTimerCount()).toBe(0);
+  expect(currentClock().countTimers()).toBe(0);
 });
 
 it("does not settle an old conversation's questions in the newly selected chat", async () => {

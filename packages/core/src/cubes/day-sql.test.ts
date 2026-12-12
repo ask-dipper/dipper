@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runSqlOver } from "../derived/run-sql.ts";
 import { isDateOnly, timeSqlOf } from "./day-sql.ts";
 

@@ -1,7 +1,9 @@
 import type { Speed } from "@dipper/agent/browser";
 import type { RoutineGrant, RoutineView } from "@dipper/core/browser";
 
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../scripts/test/clock.ts";
 import { DETAIL, fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { ApiError } from "../api.ts";
 import type { ChatApi, Watcher } from "./chat-api.ts";
@@ -71,9 +73,9 @@ describe("ChatSession (plain Node)", () => {
   });
 
   it("clears the first-send timeout once the stream opens and reuses requestId on retry", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     onTestFinished(() => {
-      vi.useRealTimers();
+      restoreClock();
     });
     const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
     const send = vi
@@ -87,12 +89,12 @@ describe("ChatSession (plain Node)", () => {
 
     session.send({ text: "First" });
     await flush();
-    expect(vi.getTimerCount()).toBe(1);
+    expect(currentClock().countTimers()).toBe(1);
 
     watch.mock.lastCall?.[1].onOpen();
     await flush();
     expect(send).toHaveBeenCalledOnce();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(currentClock().countTimers()).toBe(0);
     expect(session.getSnapshot().view.problem).toBe("Network down");
 
     const firstRequestId = send.mock.calls[0]?.[1].requestId;
@@ -150,7 +152,7 @@ describe("ChatSession (plain Node)", () => {
     await flush();
     expect(session.getSnapshot().view.history).toEqual(newer.history);
     expect(session.getSnapshot().view.problem).toMatch(/reconnecting/i);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watch).toHaveBeenCalledTimes(2);
     });
     const reopening = Promise.withResolvers<typeof DETAIL>();

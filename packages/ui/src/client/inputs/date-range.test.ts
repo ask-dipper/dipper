@@ -1,5 +1,5 @@
 import type { DateRangeValue } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { localDateOf, dayOf, formOf, gridCells, ruleOf, toggled, withUnit } from "./date-range.ts";
 
 const last8: DateRangeValue = {

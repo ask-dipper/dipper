@@ -1,5 +1,5 @@
 import type { Block } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { landing } from "@dipper/core/browser";
 import type { Edges } from "./gestures.ts";
 import { nudged as asked, sized } from "./keys.ts";

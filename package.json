@@ -7,6 +7,13 @@
   "engines": {
     "node": ">=24.11"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "bun",
+      "version": "1.4.5",
+      "onFail": "download"
+    }
+  },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks && pnpm setup:duckdb",
     "setup:duckdb": "uv run --locked python -c \"import duckdb; [duckdb.install_extension(e) for e in ('ducklake', 'postgres', 'httpfs')]\"",
@@ -29,6 +36,7 @@
     "demo": "bash scripts/demo.sh",
     "stack": "stack/client.sh stack/up.sh",
     "e2e": "stack/e2e.sh",
+    "test": "CI=1 bun test --parallel=3",
     "test:stack": "scripts/queue.sh bash stack/test.sh",
     "check": "scripts/queue.sh node scripts/checks/last-pass.ts pnpm run --no-bail --workspace-concurrency=1 \"/^check:/\"",
     "check-fast": "node scripts/checks/fast.ts",
@@ -57,9 +65,15 @@
     "@dipper/server": "workspace:*",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@oxlint/plugins": "1.94.0",
+    "@sinonjs/fake-timers": "15.5.0",
+    "@types/istanbul-lib-coverage": "2.0.6",
+    "@types/istanbul-lib-instrument": "1.7.8",
     "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "5.0.5",
+    "bun-types": "1.4.5",
     "dependency-cruiser": "18.7.0",
+    "eslint-plugin-jest": "29.17.2",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
     "knip": "6.44.0",
     "oxlint": "1.94.0",
     "oxlint-tsgolint": "7.0.2008",
@@ -69,7 +83,6 @@
     "remark-validate-links": "13.1.0",
     "tsgo": "npm:typescript@7.0.2",
     "typebox": "1.4.3",
-    "typescript": "6.0.3",
-    "vitest": "5.0.5"
+    "typescript": "6.0.3"
   }
 }

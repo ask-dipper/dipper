@@ -3,7 +3,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { duckdbMirror } from "./home-mirror.ts";
 import { daysKey, memoryMirror, type HomeMirror, type MirroredTile } from "../home/mirror/store.ts";
 
@@ -66,7 +67,7 @@ describe("the Home mirror", () => {
   });
 
   it("keeps tiles in memory", async () => {
-    await expect(play(memoryMirror())).resolves.toEqual(PLAYED);
+    expect(await play(memoryMirror())).toEqual(PLAYED);
   });
 
   it("uses one thread for tile lookups and releases both handles if setup fails", async () => {
@@ -74,7 +75,7 @@ describe("the Home mirror", () => {
     const disconnect = vi.spyOn(DuckDBConnection.prototype, "closeSync");
     const close = vi.spyOn(DuckDBInstance.prototype, "closeSync");
     vi.spyOn(DuckDBConnection.prototype, "run").mockRejectedValueOnce(new Error("No space"));
-    await expect(duckdbMirror(":memory:")).rejects.toThrow("No space");
+    expect((await rejectionOf(duckdbMirror(":memory:"))).message).toMatch("No space");
     expect(disconnect).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();
     expect(open).toHaveBeenCalledWith(":memory:", expect.objectContaining({ threads: "1" }));
@@ -83,11 +84,11 @@ describe("the Home mirror", () => {
   it("keeps tiles in a DuckDB file, as memory does, and across a restart", async () => {
     const path = join(await mkdtemp(join(tmpdir(), "dipper-mirror-")), "home-mirror.duckdb");
     const mirror = await duckdbMirror(path);
-    await expect(play(mirror)).resolves.toEqual(PLAYED);
+    expect(await play(mirror)).toEqual(PLAYED);
     mirror.close();
     const reopened = await duckdbMirror(path);
-    await expect(reopened.get(REVENUE)).resolves.toEqual(tile(2));
-    await expect(reopened.refreshedAt()).resolves.toBe("2026-11-18T06:00:00.000Z");
+    expect(await reopened.get(REVENUE)).toEqual(tile(2));
+    expect(await reopened.refreshedAt()).toBe("2026-11-18T06:00:00.000Z");
     reopened.close();
   });
 });

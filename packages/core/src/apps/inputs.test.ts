@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { CommandError } from "../errors.ts";
 import { inputValues } from "./inputs.ts";
 import type { App } from "@dipper/contracts";
@@ -62,7 +62,7 @@ describe("inputValues", () => {
       channel: "online",
       region: "West",
       floor: null,
-    };
+    } as const;
     expect(inputValues(APP, provided, "monday")).toEqual(provided);
   });
 

@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { AppOp, ComboComponent, Component, SeriesComponent } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { resultOf } from "../../../../stories/sample.ts";
 import { SamplePage } from "../../../../stories/sample-page.tsx";
 import { ComponentForm } from "./form.tsx";

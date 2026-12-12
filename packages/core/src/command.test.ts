@@ -1,5 +1,6 @@
 import Type from "typebox";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { findPerson } from "./access/access.ts";
 import { defineCommand, type Context } from "./command.ts";
 import { CommandError } from "./errors.ts";
@@ -33,7 +34,7 @@ function echo(role: "viewer" | "editor", run: Run) {
 describe("defineCommand", () => {
   it("runs the command and wraps its result", async () => {
     const run = vi.fn<Run>().mockResolvedValue("hi");
-    await expect(echo("viewer", run).execute({ text: "hi" }, context)).resolves.toEqual({
+    expect(await echo("viewer", run).execute({ text: "hi" }, context)).toEqual({
       ok: true,
       result: "hi",
     });
@@ -42,7 +43,7 @@ describe("defineCommand", () => {
 
   it("refuses a caller below the command's role before checking input", async () => {
     const run = vi.fn<Run>();
-    await expect(echo("editor", run).execute("not even an object", context)).resolves.toEqual({
+    expect(await echo("editor", run).execute("not even an object", context)).toEqual({
       ok: false,
       error: { code: "forbidden", message: "test.echo needs the editor role or higher." },
     });
@@ -65,7 +66,7 @@ describe("defineCommand", () => {
 
   it("turns an expected failure into a failure envelope", async () => {
     const run = vi.fn<Run>().mockRejectedValue(new CommandError("upstream", "Down."));
-    await expect(echo("viewer", run).execute({ text: "hi" }, context)).resolves.toEqual({
+    expect(await echo("viewer", run).execute({ text: "hi" }, context)).toEqual({
       ok: false,
       error: { code: "upstream", message: "Down." },
     });
@@ -73,7 +74,9 @@ describe("defineCommand", () => {
 
   it("lets an unexpected error through, so a bug isn't reported as a failed request", async () => {
     const run = vi.fn<Run>().mockRejectedValue(new Error("Bug."));
-    await expect(echo("viewer", run).execute({ text: "hi" }, context)).rejects.toThrow("Bug.");
+    expect(
+      (await rejectionOf(echo("viewer", run).execute({ text: "hi" }, context))).message,
+    ).toMatch("Bug.");
   });
 });
 
@@ -94,11 +97,11 @@ describe("a command only a support account may run", () => {
 
   it("runs for a support account and refuses anyone else", async () => {
     const run = vi.fn<Run>().mockResolvedValue("hi");
-    await expect(only("viewer", run).execute({ text: "hi" }, support)).resolves.toEqual({
+    expect(await only("viewer", run).execute({ text: "hi" }, support)).toEqual({
       ok: true,
       result: "hi",
     });
-    await expect(only("viewer", run).execute({ text: "hi" }, context)).resolves.toEqual({
+    expect(await only("viewer", run).execute({ text: "hi" }, context)).toEqual({
       ok: false,
       error: { code: "forbidden", message: "test.support is for Dipper's support account." },
     });
@@ -107,7 +110,7 @@ describe("a command only a support account may run", () => {
 
   it("still needs the command's role", async () => {
     const run = vi.fn<Run>();
-    await expect(only("editor", run).execute({ text: "hi" }, support)).resolves.toEqual({
+    expect(await only("editor", run).execute({ text: "hi" }, support)).toEqual({
       ok: false,
       error: { code: "forbidden", message: "test.support needs the editor role or higher." },
     });

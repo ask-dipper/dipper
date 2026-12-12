@@ -2,14 +2,15 @@
 // starts it to the token /mcp reads. The app's client file is served without the network.
 import { createHash } from "node:crypto";
 import { exportJWK, generateKeyPair, SignJWT, type JSONWebKeySet } from "jose";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, setSystemTime } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import type { Reply } from "../test/http-harness.ts";
 import { tokenReader } from "./oauth.ts";
 import { call, closeServers, signInAs, start, type Started } from "../test/sign-in-harness.ts";
 
 afterEach(() => {
   closeServers();
-  vi.useRealTimers();
+  setSystemTime();
 });
 
 const ISSUER = "https://dipper.example";
@@ -29,7 +30,7 @@ async function signedToken(kid: string) {
 
 describe("signing key cache", () => {
   it("shares one pending load and reuses the resolver until the keys expire", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    setSystemTime(Date.now());
     const signed = await signedToken("active");
     const firstLoad = Promise.withResolvers<JSONWebKeySet>();
     const keys = vi
@@ -48,16 +49,16 @@ describe("signing key cache", () => {
         via: "app",
       })),
     );
-    await expect(read(signed.bearer)).resolves.toBeDefined();
+    expect(await read(signed.bearer)).toBeDefined();
     expect(keys).toHaveBeenCalledTimes(1);
 
-    vi.setSystemTime(Date.now() + 10 * 60_000);
-    await expect(read(signed.bearer)).resolves.toBeDefined();
+    setSystemTime(Date.now() + 10 * 60_000);
+    expect(await read(signed.bearer)).toBeDefined();
     expect(keys).toHaveBeenCalledTimes(2);
   });
 
   it("picks up rotated keys on a miss and limits repeated misses", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    setSystemTime(Date.now());
     const active = await signedToken("active");
     const rotated = await signedToken("rotated");
     const unknown = await signedToken("unknown");
@@ -66,8 +67,8 @@ describe("signing key cache", () => {
       .mockResolvedValueOnce({ keys: [active.key] })
       .mockResolvedValue({ keys: [active.key, rotated.key] });
     const read = tokenReader(ISSUER, keys);
-    await expect(read(active.bearer)).resolves.toBeDefined();
-    vi.setSystemTime(Date.now() + 31_000);
+    expect(await read(active.bearer)).toBeDefined();
+    setSystemTime(Date.now() + 31_000);
 
     const results = await Promise.all([read(rotated.bearer), read(rotated.bearer)]);
     for (const result of results) {
@@ -75,17 +76,19 @@ describe("signing key cache", () => {
     }
     expect(keys).toHaveBeenCalledTimes(2);
 
-    await expect(read(unknown.bearer)).resolves.toBeUndefined();
-    vi.setSystemTime(Date.now() + 31_000);
+    expect(await read(unknown.bearer)).toBeUndefined();
+    setSystemTime(Date.now() + 31_000);
     const { bearer: other } = await signedToken("different-unknown");
-    await expect(
-      Promise.all([read(unknown.bearer), read(other), read(unknown.bearer)]),
-    ).resolves.toEqual([undefined, undefined, undefined]);
+    expect(await Promise.all([read(unknown.bearer), read(other), read(unknown.bearer)])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
     expect(keys).toHaveBeenCalledTimes(3);
   });
 
   it("retries failed loads without letting unknown keys flood a failing refresh", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    setSystemTime(Date.now());
     const active = await signedToken("active");
     const rotated = await signedToken("rotated");
     const keys = vi
@@ -95,17 +98,17 @@ describe("signing key cache", () => {
       .mockRejectedValueOnce(new Error("Refresh failed"))
       .mockResolvedValue({ keys: [active.key, rotated.key] });
     const read = tokenReader(ISSUER, keys);
-    await expect(read(active.bearer)).rejects.toThrow("Initial load failed");
-    await expect(read(active.bearer)).resolves.toBeDefined();
+    expect((await rejectionOf(read(active.bearer))).message).toMatch("Initial load failed");
+    expect(await read(active.bearer)).toBeDefined();
 
-    vi.setSystemTime(Date.now() + 31_000);
-    await expect(read(rotated.bearer)).rejects.toThrow("Refresh failed");
-    await expect(read(rotated.bearer)).resolves.toBeUndefined();
-    await expect(read(active.bearer)).resolves.toBeDefined();
+    setSystemTime(Date.now() + 31_000);
+    expect((await rejectionOf(read(rotated.bearer))).message).toMatch("Refresh failed");
+    expect(await read(rotated.bearer)).toBeUndefined();
+    expect(await read(active.bearer)).toBeDefined();
     expect(keys).toHaveBeenCalledTimes(3);
 
-    vi.setSystemTime(Date.now() + 31_000);
-    await expect(read(rotated.bearer)).resolves.toBeDefined();
+    setSystemTime(Date.now() + 31_000);
+    expect(await read(rotated.bearer)).toBeDefined();
     expect(keys).toHaveBeenCalledTimes(4);
   });
 });
@@ -232,7 +235,7 @@ describe("an MCP client signing in as a person", () => {
   it("asks once to allow the app, and then gives it a token /mcp reads as the person", async () => {
     const started = await startWithApp();
     const { cookie, token } = await connect(started);
-    await expect(started.signIn.mcpPersonOf(`Bearer ${token}`)).resolves.toEqual({
+    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
       email: "sam@acme.com",
       scope: "read",
       via: "app",
@@ -246,14 +249,14 @@ describe("an MCP client signing in as a person", () => {
     const asked = "read write offline_access";
     const writer = await startWithApp();
     const { token } = await connect(writer, { asked });
-    await expect(writer.signIn.mcpPersonOf(`Bearer ${token}`)).resolves.toEqual({
+    expect(await writer.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
       email: "sam@acme.com",
       scope: "write",
       via: "app",
     });
     const reader = await startWithApp();
     const narrowed = await connect(reader, { asked, granted: "read offline_access" });
-    await expect(reader.signIn.mcpPersonOf(`Bearer ${narrowed.token}`)).resolves.toEqual({
+    expect(await reader.signIn.mcpPersonOf(`Bearer ${narrowed.token}`)).toEqual({
       email: "sam@acme.com",
       scope: "read",
       via: "app",
@@ -288,7 +291,7 @@ describe("an MCP client signing in as a person", () => {
     const reply = await call(started.port, "/api/auth/oauth2/token", form.toString());
     expect(reply.status).toBe(200);
     const token = field(JSON.parse(reply.body), "access_token");
-    await expect(started.signIn.mcpPersonOf(`Bearer ${token}`)).resolves.toEqual({
+    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
       email: "sam@acme.com",
       scope: "read",
       via: "app",
@@ -298,13 +301,13 @@ describe("an MCP client signing in as a person", () => {
   it("stops reading the token once access.yaml no longer lists the person", async () => {
     const started = await startWithApp();
     const { token } = await connect(started);
-    await expect(started.signIn.mcpPersonOf(`Bearer ${token}`)).resolves.toEqual({
+    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
       email: "sam@acme.com",
       scope: "read",
       via: "app",
     });
     started.listed.delete("sam@acme.com");
-    await expect(started.signIn.mcpPersonOf(`Bearer ${token}`)).resolves.toBeUndefined();
+    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
   });
 
   it("reads no one from a missing, malformed, or altered token, or a session cookie", async () => {
@@ -320,7 +323,7 @@ describe("an MCP client signing in as a person", () => {
       `Bearer ${String(header)}.${forged}.${String(signature)}`,
       `Bearer ${cookie}`,
     ]) {
-      await expect(started.signIn.mcpPersonOf(authorization)).resolves.toBeUndefined();
+      expect(await started.signIn.mcpPersonOf(authorization)).toBeUndefined();
     }
   });
 

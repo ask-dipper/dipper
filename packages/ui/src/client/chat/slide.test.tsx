@@ -1,11 +1,11 @@
-// @vitest-environment happy-dom
 // The chat panel slides in from the right and back out (slide.tsx), in the shell.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 const toggle = (): void => {
@@ -69,7 +69,9 @@ describe("the chat panel's slide", () => {
     toggle();
     expect(panel()).toBe(first);
     expect(strip().inert).toBe(false);
-    expect(screen.getByRole("complementary", { name: "Ask Dipper" })).toBe(first);
+    expect(screen.getByRole("complementary", { name: "Ask Dipper" })).toBe<HTMLElement | null>(
+      first,
+    );
     await waitFor(() => {
       expect(strip().className).not.toContain("overflow-x-clip");
     });

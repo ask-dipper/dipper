@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { evaluateFormula, parseFormula, shapleyImpacts } from "./driver-tree-formula.ts";
 
 function parsed(text: string) {

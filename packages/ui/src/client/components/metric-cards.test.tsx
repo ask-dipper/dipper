@@ -1,16 +1,16 @@
-// @vitest-environment happy-dom
 // A metric's name in an app opens the same card as in the chat (concept/chat.md#metric-definitions):
 // on a KPI's title and a table's header, on hover, with no underline.
 import type { App, DatasetResult, Metric } from "@dipper/core/browser";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { MetricsProvider, metricsByName } from "./metric-card.tsx";
 import { fakeApi, THEME } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";
 
 beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
 });
 
 const ORDERS: Metric = {

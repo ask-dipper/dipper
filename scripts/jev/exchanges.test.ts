@@ -1,7 +1,7 @@
 // The calibration exchanges are readable, cover both outcomes, and only use commands a judge may
 // let run unasked, so a wrong answer from Jev on one of them is one that would matter in the chat.
 import { AUTO_ALLOW_POLICY } from "@dipper/core";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { readExchanges } from "./exchanges.ts";
 
 it("holds made-up exchanges of both kinds, each on a command a judge may allow", async () => {

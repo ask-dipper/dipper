@@ -4,7 +4,9 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { testAgent, testCube } from "../test/fixtures.ts";
 import { ConversationNotFound } from "../conversations/conversations.ts";
@@ -26,9 +28,7 @@ describe("conversations", () => {
     const text = "How was [revenue](metric:sales.net_revenue) in [By week](component:by_week)?";
     await agent.send(SAM, id, { text });
     await agent.idle(SAM, id);
-    await expect(agent.list(SAM)).resolves.toMatchObject([
-      { title: "How was revenue in By week?" },
-    ]);
+    expect(await agent.list(SAM)).toMatchObject([{ title: "How was revenue in By week?" }]);
     await agent.close();
   });
 
@@ -41,7 +41,7 @@ describe("conversations", () => {
     const { id } = await agent.create(SAM);
     await agent.send("Sam@Acme.com", id, { text: "What sold best last week?\nAnd why?" });
     await agent.idle(SAM, id);
-    await expect(agent.list(SAM)).resolves.toMatchObject([
+    expect(await agent.list(SAM)).toMatchObject([
       {
         id,
         title: "What sold best last week?",
@@ -49,11 +49,13 @@ describe("conversations", () => {
         updatedAt: "2026-11-18T14:00:00.000Z",
       },
     ]);
-    await expect(agent.list(SAM)).resolves.toHaveLength(1);
-    await expect(agent.list(MAYA)).resolves.toEqual([]);
-    await expect(agent.get(MAYA, id)).resolves.toBeUndefined();
-    await expect(agent.send(MAYA, id, { text: "Hi" })).rejects.toThrow(ConversationNotFound);
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({
+    expect(await agent.list(SAM)).toHaveLength(1);
+    expect(await agent.list(MAYA)).toEqual([]);
+    expect(await agent.get(MAYA, id)).toBeUndefined();
+    expect(await rejectionOf(agent.send(MAYA, id, { text: "Hi" }))).toBeInstanceOf(
+      ConversationNotFound,
+    );
+    expect(await agent.get(SAM, id)).toMatchObject({
       history: [
         { type: "person", text: "What sold best last week?\nAnd why?" },
         { type: "agent", text: "Hello." },
@@ -76,10 +78,10 @@ describe("conversations", () => {
     await first.agent.close();
 
     const second = await testAgent({ repoDir: shared.repoDir, apiUrl: shared.cube.apiUrl, file });
-    await expect(second.agent.list(SAM)).resolves.toEqual([
+    expect(await second.agent.list(SAM)).toEqual<unknown>([
       expect.objectContaining({ id, title: "How was revenue?" }),
     ]);
-    await expect(second.agent.get(SAM, id)).resolves.toMatchObject({
+    expect(await second.agent.get(SAM, id)).toMatchObject({
       history: [
         { type: "person", text: "How was revenue?" },
         { type: "agent", text: "Net revenue was flat." },
@@ -97,11 +99,11 @@ describe("conversations", () => {
     const { id } = await agent.create(SAM);
     await agent.send(SAM, id, { text: "Hello" });
     await agent.idle(SAM, id);
-    await expect(agent.remove(MAYA, id)).resolves.toBe(false);
-    await expect(agent.remove(SAM, id)).resolves.toBe(true);
-    await expect(agent.list(SAM)).resolves.toEqual([]);
-    await expect(agent.get(SAM, id)).resolves.toBeUndefined();
-    await expect(agent.remove(SAM, id)).resolves.toBe(false);
+    expect(await agent.remove(MAYA, id)).toBe(false);
+    expect(await agent.remove(SAM, id)).toBe(true);
+    expect(await agent.list(SAM)).toEqual([]);
+    expect(await agent.get(SAM, id)).toBeUndefined();
+    expect(await agent.remove(SAM, id)).toBe(false);
     await agent.close();
   });
 });
@@ -120,11 +122,11 @@ describe("abort", () => {
     });
     const { id } = await agent.create(SAM);
     await agent.send(SAM, id, { text: "Revenue?" });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(held.queries).toHaveLength(1);
     });
     await agent.abort(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(held.cancelled.count).toBe(1);
     });
     await agent.close();
@@ -152,7 +154,7 @@ describe("the runaway guard", () => {
     const stop = await agent.watch(SAM, id, (event) => events.push(event));
     await agent.send(SAM, id, { text: "Keep going" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.at(-1)).toMatchObject({ type: "run_end", stopped: "turn_limit" });
     });
     await stop();
@@ -179,7 +181,7 @@ describe("the runaway guard", () => {
     const stop = await agent.watch(SAM, id, (event) => events.push(event));
     await agent.send(SAM, id, { text: "Keep going" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.at(-1)).toMatchObject({ type: "run_end", stopped: "turn_limit" });
     });
     await stop();

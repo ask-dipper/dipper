@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // A pipe's draft as a row of its own in Loads on the Data health page
 // (concept/interface.md#drafts-in-the-app).
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { ApiError, type Api } from "../../api.ts";
 import { CALENDAR, fakeApi } from "../../../../test/client/fake-api.ts";
 import { HEALTH_NOW, sampleLoads } from "../../../../stories/sample-health.ts";

@@ -6,7 +6,7 @@
 //   there would ignore the theme like any other. ALLOWED lists its few exceptions.
 // - Tests are left out, since they name made-up colors to check that tokens pass through.
 // - client/styles.css may write colors, but only as the value of a --theme-* token.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readStyleSource as read, styleSources } from "../test/client/style-sources.ts";
 
 const TOKENS = "ui/src/client/styles.css";

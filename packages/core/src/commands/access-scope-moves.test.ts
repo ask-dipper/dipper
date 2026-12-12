@@ -2,7 +2,7 @@
 // as the person, and refuse a removal while a cube's access policy names the scope.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runAccess } from "../test/access-op.ts";
@@ -47,9 +47,9 @@ async function withProfitability(): Promise<string> {
 describe("scope.rename", () => {
   it("renames the scope where people and groups hold it, in one commit", async () => {
     const repoDir = await withProfitability();
-    await expect(
-      asMaya(repoDir, "scope.rename", { scope: "profitability", to: "margin_view" }),
-    ).resolves.toEqual({ ok: true, result: { scope: "margin_view", files: ["access.yaml"] } });
+    expect(
+      await asMaya(repoDir, "scope.rename", { scope: "profitability", to: "margin_view" }),
+    ).toEqual({ ok: true, result: { scope: "margin_view", files: ["access.yaml"] } });
     expect((await logOf(repoDir))[0]).toBe(
       "maya@acme.com: Rename scope profitability to margin_view",
     );
@@ -80,24 +80,22 @@ describe("scope.rename", () => {
 
   it("refuses a built-in scope, and a name a group or a scope has", async () => {
     const repoDir = await withProfitability();
-    await expect(
-      asMaya(repoDir, "scope.rename", { scope: "pii", to: "personal" }),
-    ).resolves.toEqual(
+    expect(await asMaya(repoDir, "scope.rename", { scope: "pii", to: "personal" })).toEqual(
       failed("invalid_input", "pii is a built-in scope. It can't be renamed or removed."),
     );
-    await expect(
-      asMaya(repoDir, "scope.rename", { scope: "profitability", to: "finance" }),
-    ).resolves.toEqual(failed("conflict", "access.yaml already has the group finance."));
-    await expect(
-      asMaya(repoDir, "scope.rename", { scope: "profitability", to: "lake" }),
-    ).resolves.toEqual(failed("invalid_input", "lake is a built-in name. Pick another."));
+    expect(
+      await asMaya(repoDir, "scope.rename", { scope: "profitability", to: "finance" }),
+    ).toEqual(failed("conflict", "access.yaml already has the group finance."));
+    expect(await asMaya(repoDir, "scope.rename", { scope: "profitability", to: "lake" })).toEqual(
+      failed("invalid_input", "lake is a built-in name. Pick another."),
+    );
   });
 });
 
 describe("scope.remove", () => {
   it("takes the scope from everyone who holds it and from access.yaml, in one commit", async () => {
     const repoDir = await withProfitability();
-    await expect(asMaya(repoDir, "scope.remove", { scope: "profitability" })).resolves.toEqual({
+    expect(await asMaya(repoDir, "scope.remove", { scope: "profitability" })).toEqual({
       ok: true,
       result: { scope: "profitability", files: ["access.yaml"] },
     });
@@ -118,7 +116,7 @@ describe("scope.remove", () => {
       ),
     );
     const log = await logOf(repoDir);
-    await expect(asMaya(repoDir, "scope.remove", { scope: "profitability" })).resolves.toEqual(
+    expect(await asMaya(repoDir, "scope.remove", { scope: "profitability" })).toEqual(
       failed(
         "conflict",
         "An access policy in model/cubes/margins.yml names profitability. Take profitability out of it first, so no values show or hide by accident.",
@@ -130,10 +128,10 @@ describe("scope.remove", () => {
 
   it("refuses a built-in scope and one access.yaml lacks", async () => {
     const repoDir = await withProfitability();
-    await expect(asMaya(repoDir, "scope.remove", { scope: "lake" })).resolves.toEqual(
+    expect(await asMaya(repoDir, "scope.remove", { scope: "lake" })).toEqual(
       failed("invalid_input", "lake is a built-in scope. It can't be renamed or removed."),
     );
-    await expect(asMaya(repoDir, "scope.remove", { scope: "wholesale" })).resolves.toEqual(
+    expect(await asMaya(repoDir, "scope.remove", { scope: "wholesale" })).toEqual(
       failed("not_found", "access.yaml has no scope wholesale."),
     );
   });

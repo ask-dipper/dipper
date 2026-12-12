@@ -4,7 +4,7 @@
 // `pnpm test:stack` starts the stack first. Each test puts the cube file back and commits that.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { commitFile, git } from "../repo/git.ts";
@@ -61,11 +61,11 @@ describe("draft.publish of a metric against Cube", () => {
   it("adds a metric that Cube then answers for", async () => {
     before = await fileNow();
     await draft(BIG);
-    await expect(run("dev@acme.com", "draft.publish", METRIC_DRAFT)).resolves.toMatchObject({
+    expect(await run("dev@acme.com", "draft.publish", METRIC_DRAFT)).toMatchObject({
       ok: true,
       result: { name: "orders.stack_test_big_orders", visibleTo: ["everyone"] },
     });
-    await expect(lastCommit()).resolves.toBe('Add metric "Stack test big orders"');
+    expect(await lastCommit()).toBe('Add metric "Stack test big orders"');
     const asked = { measures: ["orders.stack_test_big_orders", "orders.count"] };
     const answer = await run("sam@acme.com", "query.run", asked);
     const rows = JSON.stringify(answer.ok ? answer.result : answer.error);
@@ -83,11 +83,11 @@ describe("draft.publish of a metric against Cube", () => {
       sql: "{CUBE}.net_revenue_amount",
       format: "currency",
     });
-    await expect(run("dev@acme.com", "draft.publish", METRIC_DRAFT)).resolves.toMatchObject({
+    expect(await run("dev@acme.com", "draft.publish", METRIC_DRAFT)).toMatchObject({
       ok: true,
       result: { changes: true },
     });
-    await expect(lastCommit()).resolves.toBe('Change metric "Stack test big orders"');
+    expect(await lastCommit()).toBe('Change metric "Stack test big orders"');
     const asked = { measures: ["orders.stack_test_big_orders"] };
     const answer = await run("sam@acme.com", "query.run", asked);
     expect(JSON.stringify(answer.ok ? answer.result : answer.error)).toMatch(
@@ -105,8 +105,8 @@ describe("draft.publish of a metric against Cube", () => {
     expect(published.ok ? "" : published.error.message).toContain(
       "Cube couldn't run orders.stack_test_big_orders, so nothing was published.",
     );
-    await expect(fileNow()).resolves.toBe(before);
-    await expect(lastCommit()).resolves.toBe(commit);
+    expect(await fileNow()).toBe(before);
+    expect(await lastCommit()).toBe(commit);
     const answer = await run("sam@acme.com", "query.run", { measures: ["orders.count"] });
     expect(answer.ok).toBe(true);
   });
@@ -123,8 +123,8 @@ describe("draft.preview of a metric against Cube", () => {
     // One row for the last 30 completed days, and one for each of the last 12 completed months.
     expect(text).toMatch(/"orders\.stack_test_big_orders":\d+,"orders\.count":\d+/);
     expect(text.match(/"orders\.ordered_at\.month":/g)).toHaveLength(12);
-    await expect(fileNow()).resolves.toBe(before);
-    await expect(lastCommit()).resolves.toBe(commit);
+    expect(await fileNow()).toBe(before);
+    expect(await lastCommit()).toBe(commit);
     const live = await run("sam@acme.com", "query.run", {
       measures: ["orders.stack_test_big_orders"],
     });
@@ -149,10 +149,10 @@ describe("a segment against Cube", () => {
     const shown = JSON.stringify(preview.ok ? preview.result : preview.error);
     // Some of the last 30 days' orders are big, and not all of them.
     expect(shown).toMatch(/"share":0\.\d+/);
-    await expect(fileNow()).resolves.toBe(before);
+    expect(await fileNow()).toBe(before);
     const published = await run("dev@acme.com", "draft.publish", SEGMENT_DRAFT);
     expect(published.ok).toBe(true);
-    await expect(lastCommit()).resolves.toBe('Add segment "Stack test big"');
+    expect(await lastCommit()).toBe('Add segment "Stack test big"');
     const asked = { measures: ["orders.count"], segments: ["orders.stack_test_big"] };
     const answer = await run("sam@acme.com", "query.run", asked);
     expect(JSON.stringify(answer.ok ? answer.result : answer.error)).toMatch(/"orders\.count":\d+/);
@@ -166,7 +166,7 @@ describe("a segment against Cube", () => {
     expect(published.ok ? "" : published.error.message).toContain(
       "Cube couldn't run orders.stack_test_big, so nothing was published.",
     );
-    await expect(fileNow()).resolves.toBe(before);
-    await expect(lastCommit()).resolves.toBe(commit);
+    expect(await fileNow()).toBe(before);
+    expect(await lastCommit()).toBe(commit);
   });
 });

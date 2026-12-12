@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { displayFor, personalMembers, refuseProbes } from "./personal.ts";
 
 const model = {

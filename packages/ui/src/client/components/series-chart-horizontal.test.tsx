@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { Event } from "@dipper/core/browser";
 import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { ChartData } from "../data/series.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";

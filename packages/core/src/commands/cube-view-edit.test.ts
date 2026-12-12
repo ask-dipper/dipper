@@ -2,7 +2,8 @@
 // (concept/metrics.md#managing-cube-views), over a made-up client repo and a fake Cube.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { changesWhoSees } from "../auto-allow.ts";
 import type { Context, Envelope } from "../command.ts";
 import { git } from "../repo/git.ts";
@@ -98,7 +99,7 @@ describe("cube.view.get and cube.view.edit", () => {
       ["cube.view.edit", { ...NAMED, edits: [{ old: "a", new: "b" }] }],
       ["draft.preview", KIND],
     ] as const) {
-      await expect(runCommand(name, input, li)).resolves.toMatchObject({
+      expect(await runCommand(name, input, li)).toMatchObject({
         ok: false,
         error: { code: "forbidden" },
       });
@@ -110,7 +111,7 @@ describe("cube.view.get and cube.view.edit", () => {
 
   it("read a view written by hand, which cube.view.draft sends here", async () => {
     const { who } = await omar();
-    await expect(runCommand("cube.view.get", NAMED, who)).resolves.toEqual({
+    expect(await runCommand("cube.view.get", NAMED, who)).toEqual({
       ok: true,
       result: { view: "orders_overview", file: FILE, text: VIEW, managed: false },
     });
@@ -134,7 +135,7 @@ describe("cube.view.get and cube.view.edit", () => {
 
   it("draft, preview, and publish a change, and keep the rest of the file", async () => {
     const { repoDir, who } = await omar();
-    await expect(edit(who, RETITLE)).resolves.toEqual({
+    expect(await edit(who, RETITLE)).toEqual({
       ok: true,
       result: {
         name: "orders_overview",
@@ -146,14 +147,14 @@ describe("cube.view.get and cube.view.edit", () => {
       },
     });
     expect(await readFile(join(repoDir, FILE), "utf8")).toBe(VIEW);
-    await expect(runCommand("cube.view.get", NAMED, who)).resolves.toMatchObject({
+    expect(await runCommand("cube.view.get", NAMED, who)).toMatchObject({
       result: { draft: { version: 1, text: VIEW.replace(...(RETITLE[0] ?? ["", ""])) } },
     });
     expect(text(await edit(who, RETITLE))).toContain(
       "conflict: The draft of orders_overview is at",
     );
     cubeAnswers(2);
-    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.preview", KIND, who)).toMatchObject({
       ok: true,
       result: { changes: ["Changes the view's own title."], version: 1 },
     });
@@ -163,7 +164,7 @@ describe("cube.view.get and cube.view.edit", () => {
       { measures: [COGS.name], limit: 1 },
     ]);
     cubeAnswers(2);
-    await expect(runCommand("draft.publish", { ...KIND, version: 1 }, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", { ...KIND, version: 1 }, who)).toMatchObject({
       ok: true,
       result: { file: FILE },
     });
@@ -207,7 +208,7 @@ describe("cube.view.get and cube.view.edit", () => {
     expect(text(refused)).toContain(
       "conflict: orders_overview.cogs can't be removed: it is used by the app costs.",
     );
-    await expect(runCommand("draft.get", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.get", KIND, who)).toMatchObject({
       result: { version: 1 },
     });
   });
@@ -238,11 +239,11 @@ describe("cube.view.remove", () => {
   it("removes a view written by hand that has its file to itself", async () => {
     const { repoDir, who } = await omar();
     fake.members.set("finance", []);
-    await expect(runCommand("cube.view.remove", NAMED, who)).resolves.toEqual({
+    expect(await runCommand("cube.view.remove", NAMED, who)).toEqual({
       ok: true,
       result: { name: "orders_overview", file: FILE },
     });
-    await expect(readFile(join(repoDir, FILE), "utf8")).rejects.toThrow();
+    expect(await rejectionOf(readFile(join(repoDir, FILE), "utf8"))).toBeInstanceOf(Error);
     expect((await logOf(repoDir))[0]).toBe('omar@acme.com: Remove Cube view "Orders overview"');
   });
 

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { matchScore } from "./score.ts";
 
 test("matches a title by its words, whatever the case", () => {

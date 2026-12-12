@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect } from "bun:test";
 import { stringify } from "yaml";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
@@ -43,9 +43,13 @@ it("checks a derived Sankey over Acme and opens it in chat from its saved app", 
     ok: true,
     result: { components: [{ id: "flow", state: "drawn" }] },
   });
-  await expect(
-    runCommand("answer.from_app", { app: "sales", component: "flow", line: "Basket paths" }, ctx),
-  ).resolves.toMatchObject({
+  expect(
+    await runCommand(
+      "answer.from_app",
+      { app: "sales", component: "flow", line: "Basket paths" },
+      ctx,
+    ),
+  ).toMatchObject({
     ok: true,
     result: {
       app: { layout: { fill: { type: "sankey", unit: "observations" } } },

@@ -1,5 +1,5 @@
 // app.add_answer: a chat answer's dataset and component copied into an app's draft, or a new app's.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { fileIn } from "./client-repo.ts";
 import { draftsRepo, SALES, type DraftsRepo } from "../test/drafts-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -92,7 +92,7 @@ describe("app.add_answer", () => {
       },
     });
     // Nothing is published until someone publishes.
-    await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
+    expect(await fileIn(repo.repoDir)).toBe(SALES);
   });
 
   it("copies the segments an answer's query used, so the app counts the same rows", async () => {
@@ -175,17 +175,17 @@ describe("app.add_answer", () => {
   });
 
   it("is for editors who can edit the app, and takes an app or a title, not both", async () => {
-    await expect(
-      repo.run("sam@acme.com", "app.add_answer", { app: "sales", answer }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
-    await expect(repo.run(LI, "app.add_answer", { answer })).resolves.toMatchObject({
+    expect(
+      await repo.run("sam@acme.com", "app.add_answer", { app: "sales", answer }),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await repo.run(LI, "app.add_answer", { answer })).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
-    await expect(
-      repo.run(LI, "app.add_answer", { app: "sales", title: "New", answer }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
-    await expect(repo.run(LI, "app.add_answer", { app: "nope", answer })).resolves.toMatchObject({
+    expect(
+      await repo.run(LI, "app.add_answer", { app: "sales", title: "New", answer }),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await repo.run(LI, "app.add_answer", { app: "nope", answer })).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });

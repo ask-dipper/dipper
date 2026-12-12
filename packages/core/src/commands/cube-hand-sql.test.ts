@@ -3,7 +3,7 @@
 // that mart's columns, over a made-up client repo with a small dbt project and a fake Cube.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Envelope } from "../command.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
@@ -54,7 +54,7 @@ const ORDERED = { cube: "orders", column: "ordered_at", title: "Ordered at", typ
 describe("dimension.draft on a cube with SQL written by hand", () => {
   it("is refused while the cube names no mart, and says how to name one", async () => {
     const { who } = await omar(handOrders());
-    await expect(runCommand("dimension.draft", ORDERED, who)).resolves.toEqual(
+    expect(await runCommand("dimension.draft", ORDERED, who)).toEqual(
       failed(
         "invalid_file",
         "The orders cube reads SQL of its own, so Dipper can't tell what columns it has. Name the dbt mart whose columns its SQL returns with cube.change and mart first.",
@@ -89,9 +89,9 @@ describe("cube.change of the mart of a cube with SQL written by hand", () => {
   it("names the mart in the cube's meta and leaves its SQL, once Cube runs every metric", async () => {
     const { who, orders } = await omar(handOrders());
     cubeAnswers(fake, "finance", { "orders.count": 4, "orders.cogs": 12 });
-    await expect(
-      runCommand("cube.change", { cube: "orders", mart: "fct_orders" }, who),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("cube.change", { cube: "orders", mart: "fct_orders" }, who),
+    ).toMatchObject({ ok: true });
     const changed = await orders();
     expect(changed).toContain(`    ${HAND}\n`);
     expect(changed).toContain("mart: fct_orders");
@@ -103,7 +103,7 @@ describe("cube.change of the mart of a cube with SQL written by hand", () => {
     const moved = await runCommand("cube.change", { cube: "orders", mart: "fct_events" }, who);
     expect(text(moved)).toContain("fct_events has no column cost");
     const table = { cube: "orders", mart: "fct_orders", table: "lake.marts.fct_orders" };
-    await expect(runCommand("cube.change", table, who)).resolves.toEqual(
+    expect(await runCommand("cube.change", table, who)).toEqual(
       failed(
         "invalid_input",
         "The orders cube reads SQL of its own, not a table, so give it a mart and no table.",

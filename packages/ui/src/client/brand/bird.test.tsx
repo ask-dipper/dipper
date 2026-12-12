@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test } from "bun:test";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { Bird } from "./bird.tsx";
 

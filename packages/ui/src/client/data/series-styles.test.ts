@@ -1,6 +1,6 @@
 // Series styles (concept/apps.md#series-styles): the colors and strokes a chart sets by hand.
 import type { DatasetResult } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { comboData } from "./combo.ts";
 import { scatterData } from "./scatter.ts";
 import { chartData } from "./series.ts";

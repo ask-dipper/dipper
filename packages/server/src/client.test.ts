@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import express from "express";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { call, portOf } from "../test/http-harness.ts";
 import { mountBuild } from "./client.ts";
 

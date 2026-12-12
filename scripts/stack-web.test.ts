@@ -1,12 +1,14 @@
 // What `pnpm web` and `pnpm web:chat` run, on Acme and on made-up clients in temporary folders.
 // Stand-in pnpm and node commands log what `stack/web.sh` runs through `stack/client.sh`, so no
 // web server starts.
+import { NODE } from "./test/node.ts";
 import { execFileSync, spawn } from "node:child_process";
 import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { eventually } from "./test/eventually.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const WEB = join(ROOT, "stack/web.sh");
@@ -92,8 +94,8 @@ const webEnv = (env: Readonly<Record<string, string>> = {}): Record<string, stri
 async function keepServing(args: readonly string[]): Promise<ReturnType<typeof spawn>> {
   await writeFile(join(home, "hold"), "");
   const server = spawn(WEB, args, { cwd: ROOT, env: webEnv(), stdio: "ignore" });
-  await vi.waitFor(async () => {
-    expect(await ranLog()).toContainEqual(expect.stringMatching(/^node /u));
+  await eventually(async () => {
+    expect(await ranLog()).toContainEqual<unknown>(expect.stringMatching(/^node /u));
   });
   await rm(join(home, "hold"));
   return server;
@@ -140,7 +142,7 @@ describe("stack/web.sh", () => {
     await writeFile(join(dist, "assets/app.js"), "app");
     await writeFile(join(dist, "view.html"), "MCP");
     execFileSync(join(checkout, "stack/web.sh"), ["--built"], { env: webEnv() });
-    expect(await ranLog()).toEqual([
+    expect(await ranLog()).toEqual<unknown>([
       expect.stringMatching(/^node args=packages\/server\/src\/main\.ts\|/u),
     ]);
   });
@@ -286,7 +288,7 @@ describe("stack/web.sh", () => {
   it("refuses a second web server while one from a release before packages/server runs", async () => {
     // Its command line names the server's old folder, which is how the lock knows it.
     const old = spawn(
-      process.execPath,
+      NODE,
       ["-e", "setInterval(() => {}, 1000)", "packages/ui/src/server/main.ts"],
       { stdio: "ignore" },
     );
@@ -322,7 +324,9 @@ describe("stack/web.sh", () => {
     } finally {
       await stop(other);
     }
-    expect(await ranLog()).toContainEqual(expect.stringContaining(`client=${sampleShop}|`));
+    expect(await ranLog()).toContainEqual<unknown>(
+      expect.stringContaining(`client=${sampleShop}|`),
+    );
   });
 
   it("waits as long as DIPPER_STACK_WAIT_SECONDS says for the client's Postgres", async () => {
@@ -343,7 +347,7 @@ describe("stack/web.sh", () => {
     } finally {
       postgres.close();
     }
-    expect(await ranLog()).toContainEqual(expect.stringContaining(`client=${gamma}|`));
+    expect(await ranLog()).toContainEqual<unknown>(expect.stringContaining(`client=${gamma}|`));
   });
 
   it("starts one of two servers started at once for a client whose lock is stale", async () => {
@@ -365,10 +369,13 @@ describe("stack/web.sh", () => {
       return () => text;
     });
     try {
-      await vi.waitFor(async () => {
-        expect(await ranLog()).toContainEqual(expect.stringMatching(/^node /u));
-        expect(said.map((text) => text()).join("")).toMatch(/already runs|is starting/u);
-      }, 5000);
+      await eventually(
+        async () => {
+          expect(await ranLog()).toContainEqual<unknown>(expect.stringMatching(/^node /u));
+          expect(said.map((text) => text()).join("")).toMatch(/already runs|is starting/u);
+        },
+        { timeout: 5000 },
+      );
       expect((await ranLog()).filter((line) => line.startsWith("node "))).toHaveLength(1);
     } finally {
       await Promise.all(servers.map(stop));
@@ -385,7 +392,7 @@ describe("stack/web.sh", () => {
       stdio: "ignore",
     });
     try {
-      await vi.waitFor(async () => {
+      await eventually(async () => {
         expect(await readFile(join(home, ".dipper/clients/gamma/web.lock"), "utf8")).toContain(
           `pid=`,
         );

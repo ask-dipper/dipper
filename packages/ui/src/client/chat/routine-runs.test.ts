@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { displayBlocks, paginateBlocks } from "./routine-runs.ts";
 import { keyedRows, ratedRows, rowsOf } from "./rows.ts";
 import { EMPTY_VIEW } from "./state.ts";

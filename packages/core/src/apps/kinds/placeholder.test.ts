@@ -1,5 +1,5 @@
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parse } from "yaml";
 import { checkApp } from "../check.ts";
 import {
@@ -39,7 +39,7 @@ describe("a sketch's placeholders", () => {
     const kinds = [kpi, series, combo, scatter, sankey, table].flatMap(({ types }) =>
       Object.keys(types),
     );
-    expect([...STANDS_IN_FOR].sort()).toEqual(kinds.sort());
+    expect([...STANDS_IN_FOR].sort()).toEqual<string[]>(kinds.sort());
     const note = { id: "n", type: "markdown", placeholder: {} };
     expect(Value.Check(Component, note)).toBe(false);
   });

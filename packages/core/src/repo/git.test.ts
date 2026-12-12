@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { gitEnv } from "../config.ts";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import * as config from "../config.ts";
 import { commitFile, commitSpans, fileAt, git, isGitRoot } from "./git.ts";
 
 /** A temporary git repo with one file, not yet committed. */
@@ -43,34 +44,32 @@ async function spanOf(repoDir: string) {
 }
 
 describe("git in the client repo", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("runs without the variables a git hook sets", () => {
-    expect(gitEnv({ PATH: "/bin", GIT_DIR: "/elsewhere/.git", GIT_INDEX_FILE: "index" })).toEqual({
+    expect(
+      config.gitEnv({ PATH: "/bin", GIT_DIR: "/elsewhere/.git", GIT_INDEX_FILE: "index" }),
+    ).toEqual({
       PATH: "/bin",
     });
   });
 
   it("knows a repo's root from a folder inside one, and from no repo", async () => {
     const repoDir = await tempRepo();
-    await expect(isGitRoot(repoDir)).resolves.toBe(true);
-    await expect(isGitRoot(join(repoDir, "apps"))).resolves.toBe(false);
-    await expect(isGitRoot(await mkdtemp(join(tmpdir(), "dipper-git-")))).resolves.toBe(false);
-    await expect(isGitRoot(join(repoDir, "missing"))).resolves.toBe(false);
+    expect(await isGitRoot(repoDir)).toBe(true);
+    expect(await isGitRoot(join(repoDir, "apps"))).toBe(false);
+    expect(await isGitRoot(await mkdtemp(join(tmpdir(), "dipper-git-")))).toBe(false);
+    expect(await isGitRoot(join(repoDir, "missing"))).toBe(false);
   });
 
   it("commits one file as the person, and leaves other changes alone", async () => {
     const repoDir = await tempRepo();
     await writeFile(join(repoDir, "other.txt"), "staged");
     await git(repoDir, ["add", "other.txt"]);
-    await expect(spanOf(repoDir)).resolves.toBeUndefined();
+    expect(await spanOf(repoDir)).toBeUndefined();
     await commitFile(repoDir, FILE, { author: "maya@acme.com", message: 'Archive app "Notes"' });
-    await expect(git(repoDir, ["log", "--format=%an <%ae> %cn: %s", "--name-only"])).resolves.toBe(
+    expect(await git(repoDir, ["log", "--format=%an <%ae> %cn: %s", "--name-only"])).toBe(
       'maya@acme.com <maya@acme.com> Dipper: Archive app "Notes"\n\napps/notes/app.yaml\n',
     );
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("A  other.txt\n");
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("A  other.txt\n");
     const last = await spanOf(repoDir);
     expect(last?.by).toBe("maya@acme.com");
     expect(last?.at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/);
@@ -92,7 +91,7 @@ describe("git in the client repo", () => {
     await commit("maya@acme.com", "2026-03-02T09:00:00Z", [FILE, other]);
     await commit("sam@acme.com", "2026-05-04T10:30:00Z", [FILE]);
     await commit("ana@acme.com", "2026-06-01T08:00:00Z", ["README.md"]);
-    await expect(commitSpans(repoDir, "apps")).resolves.toEqual(
+    expect(await commitSpans(repoDir, "apps")).toEqual(
       new Map([
         [
           FILE,
@@ -123,27 +122,29 @@ describe("git in the client repo", () => {
     const text = "x".repeat(2_000_000);
     await writeFile(join(repoDir, FILE), text);
     await commitFile(repoDir, FILE, { author: "maya@acme.com", message: "Big" });
-    await expect(fileAt(repoDir, "HEAD", FILE)).resolves.toBe(text);
-    await expect(fileAt(repoDir, "HEAD", "apps/missing.yaml")).resolves.toBeUndefined();
+    expect(await fileAt(repoDir, "HEAD", FILE)).toBe(text);
+    expect(await fileAt(repoDir, "HEAD", "apps/missing.yaml")).toBeUndefined();
   });
 
   it("gives up on git that runs too long, with an error that says so", async () => {
     const wait = ["-c", "alias.wait=!sleep 5", "wait"];
     const slow = git(await tempRepo(), wait, {}, { timeoutMs: 200 });
-    await expect(slow).rejects.toMatchObject({ code: "upstream", message: /didn't finish/ });
+    const error = await rejectionOf(slow);
+    expect(error).toMatchObject({ code: "upstream" });
+    expect(error.message).toContain("didn't finish");
   });
 
   it("fails, instead of answering no, when git isn't installed", async () => {
     const repoDir = await tempRepo();
-    vi.stubEnv("PATH", join(repoDir, "no-git-here"));
+    vi.spyOn(config, "gitEnv").mockReturnValue({ PATH: join(repoDir, "no-git-here") });
     const notSetUp = { code: "not_set_up" };
-    await expect(isGitRoot(repoDir)).rejects.toMatchObject(notSetUp);
-    await expect(fileAt(repoDir, "HEAD", FILE)).rejects.toMatchObject(notSetUp);
-    await expect(commitSpans(repoDir, "apps")).rejects.toMatchObject(notSetUp);
+    expect(await rejectionOf(isGitRoot(repoDir))).toMatchObject(notSetUp);
+    expect(await rejectionOf(fileAt(repoDir, "HEAD", FILE))).toMatchObject(notSetUp);
+    expect(await rejectionOf(commitSpans(repoDir, "apps"))).toMatchObject(notSetUp);
   });
 
   it("has no spans in a repo with no commits", async () => {
-    await expect(commitSpans(await tempRepo(), "apps")).resolves.toEqual(new Map());
+    expect(await commitSpans(await tempRepo(), "apps")).toEqual(new Map());
   });
 
   it("tries again while someone's own git holds the index, and gives up after a few tries", async () => {
@@ -159,7 +160,7 @@ describe("git in the client repo", () => {
       }
     });
     expect(waits).toHaveLength(2);
-    await expect(spanOf(repoDir)).resolves.toMatchObject({ by: "maya@acme.com" });
+    expect(await spanOf(repoDir)).toMatchObject({ by: "maya@acme.com" });
     await writeFile(join(repoDir, FILE), "id: notes\ntitle: Notes\n");
     await writeFile(indexLock, "");
     waits.length = 0;
@@ -167,7 +168,7 @@ describe("git in the client repo", () => {
       waits.push(ms);
       return Promise.resolve();
     });
-    await expect(tries).rejects.toThrow("index.lock");
+    expect((await rejectionOf(tries)).message).toMatch("index.lock");
     expect(waits).toEqual([200, 400]);
   });
 
@@ -179,7 +180,7 @@ describe("git in the client repo", () => {
       waits.push(ms);
       return Promise.resolve();
     });
-    await expect(missing).rejects.toThrow();
+    expect(await rejectionOf(missing)).toBeInstanceOf(Error);
     expect(waits).toEqual([]);
   });
 });

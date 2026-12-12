@@ -1,9 +1,10 @@
-// @vitest-environment happy-dom
 // The chat panel's width handle (concept/chat.md): dragging it and the arrow keys on it set the
 // width, the browser remembers it, and a drag doesn't redraw the panel until it ends.
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, useRef, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
+import * as kept from "../browser/stored.ts";
 import { WIDTH_KEY } from "./width-math.ts";
 import { WidthHandle, useWidth } from "./width.tsx";
 
@@ -34,13 +35,13 @@ const aria = (name: string): number => Number(handle().getAttribute(name));
 
 /** Makes the window `width` pixels wide and tells the page, as a browser does. */
 function resizeWindow(width: number): void {
-  vi.stubGlobal("innerWidth", width);
+  stubGlobal("innerWidth", width);
   fireEvent(window, new Event("resize"));
 }
 
 beforeEach(() => {
   window.localStorage.clear();
-  vi.stubGlobal("innerWidth", 1600);
+  stubGlobal("innerWidth", 1600);
   draws = 0;
 });
 
@@ -88,7 +89,7 @@ describe("the chat width handle", () => {
 
   it("follows a drag without redrawing the panel, and remembers the width once, when it ends", () => {
     render(<Panel />);
-    const store = vi.spyOn(window.localStorage, "setItem");
+    const store = vi.spyOn(kept, "writeKept");
     const drawn = draws;
     fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 });
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 1150 });
@@ -104,8 +105,8 @@ describe("the chat width handle", () => {
     expect(panelWidth()).toBe("500px");
     expect(aria("aria-valuenow")).toBe(500);
     expect(handle().hasAttribute("data-dragging")).toBe(false);
-    expect(store).toHaveBeenCalledTimes(1);
-    expect(store).toHaveBeenCalledWith(WIDTH_KEY, "500");
+    expect(store).toHaveBeenCalledExactlyOnceWith(WIDTH_KEY, "500");
+    expect(stored()).toBe("500");
     expect(draws).toBe(drawn + 1);
 
     // The drag is over: the pointer no longer moves the edge.

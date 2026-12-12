@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { failed } from "./client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
@@ -39,7 +39,7 @@ const edit = async (...ops: unknown[]) => repo.run("li@acme.com", "app.edit", { 
 
 /** The app file publish wrote. */
 async function published(): Promise<unknown> {
-  await expect(repo.run("li@acme.com", "app.publish", { app: "idea" })).resolves.toMatchObject({
+  expect(await repo.run("li@acme.com", "app.publish", { app: "idea" })).toMatchObject({
     ok: true,
   });
   return parse(await readFile(join(repo.repoDir, "apps", "idea", "app.yaml"), "utf8"));
@@ -48,7 +48,7 @@ async function published(): Promise<unknown> {
 describe("sketching an app", () => {
   it("publishes a sketch with its callouts, each saying who wrote it", async () => {
     await edit(ghost("a"), note("c1", "a", "Dipper"), note("c2", undefined, "omar@acme.com"));
-    await expect(published()).resolves.toMatchObject({
+    expect(await published()).toMatchObject({
       sketch: true,
       callouts: [
         { id: "c1", on: "a", text: "Note c1", by: "Dipper" },
@@ -74,7 +74,7 @@ describe("sketching an app", () => {
   it("drops a removed component's callouts", async () => {
     await edit(ghost("a"), note("c1", "a"));
     await edit({ op: "component.remove", id: "a" });
-    await expect(published()).resolves.not.toHaveProperty("callouts");
+    expect(await published()).not.toHaveProperty("callouts");
   });
 
   it("changes and removes a callout by its id", async () => {
@@ -87,17 +87,17 @@ describe("sketching an app", () => {
       },
       { op: "callout.remove", callout: "c2" },
     );
-    await expect(published()).resolves.toMatchObject({
+    expect(await published()).toMatchObject({
       callouts: [{ id: "c1", text: "Wholesale includes the pilot.", by: "li@acme.com" }],
     });
   });
 
   it("refuses a callout it doesn't have, or an id already taken", async () => {
     await edit(note("c1"));
-    await expect(edit({ op: "callout.remove", callout: "nope" })).resolves.toEqual(
+    expect(await edit({ op: "callout.remove", callout: "nope" })).toEqual(
       failed("invalid_input", "There is no callout nope."),
     );
-    await expect(edit(note("c1"))).resolves.toEqual(
+    expect(await edit(note("c1"))).toEqual(
       failed("invalid_input", "A callout already has the id c1."),
     );
   });

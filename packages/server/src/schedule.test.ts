@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { fakeClock, settle } from "../test/clock-harness.ts";
 import { startEvery } from "./schedule.ts";
 

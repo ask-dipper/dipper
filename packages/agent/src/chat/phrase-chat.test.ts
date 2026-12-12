@@ -3,7 +3,8 @@
 // model as it was sent.
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import type { Message } from "@earendil-works/pi-ai";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { answerAfter, testAgent } from "../test/fixtures.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import type { AgentEvent, CommandRun } from "../types.ts";
@@ -32,7 +33,7 @@ async function chat(responses: FauxResponseStep[] = [fauxAssistantMessage("From 
     const before = ends();
     await agent.send(SAM, id, { text, ...(requestId === undefined ? {} : { requestId }) });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(ends()).toBeGreaterThan(before);
     });
   };
@@ -60,7 +61,7 @@ describe("a phrase in a conversation", () => {
       "text",
       "run_end",
     ]);
-    expect(told.events).toContainEqual(
+    expect(told.events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", tool: "view.set", ok: true }),
     );
     expect(told.events).toContainEqual({ type: "mode", mode: "dark" });
@@ -73,7 +74,7 @@ describe("a phrase in a conversation", () => {
     const { type: _result, callId: _id, ...read } = result ?? { type: "missing" };
     expect(live).toEqual(read);
     // The history holds the turn as it holds the AI model's: the message, the step, the reply.
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({
+    expect(await agent.get(SAM, id)).toMatchObject({
       history: [
         { type: "person", text: "Dark mode.", requestId: "dark-mode-send" },
         { type: "tool", tool: "view.set" },

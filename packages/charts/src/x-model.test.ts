@@ -1,5 +1,5 @@
 import { scaleLinear } from "@visx/scale";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
   bands,
   bucketTimeX,
@@ -38,7 +38,7 @@ it("labels quarterly categories by quarter and distinguishes dates in different 
       dates.map((date) => ({ date })),
       "date",
     );
-    expect(dates.map((date) => formatter.format(date))).toEqual(expected);
+    expect(dates.map((date) => formatter.format(date))).toEqual([...expected]);
   }
 });
 

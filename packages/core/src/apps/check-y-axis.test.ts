@@ -1,5 +1,5 @@
 import { YAxis } from "@dipper/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parse } from "yaml";
 import { checkApp } from "./check.ts";
 

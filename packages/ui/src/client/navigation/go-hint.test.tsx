@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
 import type { ReactNode } from "react";
 import { Choice } from "../inputs/fields.tsx";
 import { useGoHint } from "./go-hint.tsx";
@@ -137,7 +137,7 @@ test("typing higher into a choice selects it without going Home", async () => {
   }
   expect(onGo).not.toHaveBeenCalled();
   const option = screen.getByRole("option", { name: "Higher is better" });
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(document.activeElement).toBe(option);
   });
   fireEvent.keyDown(option, { key: "Enter" });

@@ -1,5 +1,5 @@
 import { getEventListeners } from "node:events";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { pause } from "./waiting.ts";
 
 it("releases the abort listener after every polling delay", async () => {

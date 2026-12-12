@@ -1,7 +1,8 @@
 // The Dagster client against a fake Dagster that answers with replies recorded from a real one
 // (Dagster 1.13.28, over a small made-up repository shaped like the pipelines toolkit's jobs).
 import { writeFile } from "node:fs/promises";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepoWith, contextIn } from "../commands/client-repo.ts";
 import { runCommand } from "../registry.ts";
 import { pipelineDropJobs } from "../sources/library.ts";
@@ -60,7 +61,7 @@ describe("locations", () => {
     dagster.replies.push({
       body: { data: { repositoriesOrError: { __typename: "PythonError", message: "boom" } } },
     });
-    await expect(dagsterLoads(dagster.url).locations()).rejects.toThrow(
+    expect((await rejectionOf(dagsterLoads(dagster.url).locations())).message).toMatch(
       "Dagster couldn't list its code locations.",
     );
   });
@@ -152,23 +153,23 @@ describe("list", () => {
 
   it("leaves out google_sheets_tabs, which lists a spreadsheet's tabs and loads nothing", async () => {
     dagster.replies.push({ body: dropListing("google_sheets_tabs") });
-    await expect(dagsterLoads(dagster.url).list()).resolves.toEqual([]);
+    expect(await dagsterLoads(dagster.url).list()).toEqual([]);
   });
 
   it("leaves out dbt_check, which only draft.check starts", async () => {
     dagster.replies.push({ body: listingCheck });
     const loads = dagsterLoads(dagster.url);
-    await expect(loads.list()).resolves.toEqual([]);
-    await expect(loads.start({ load: "dbt_check", settings: {}, tags })).rejects.toThrow(
-      "There is no load named dbt_check.",
-    );
+    expect(await loads.list()).toEqual([]);
+    expect(
+      (await rejectionOf(loads.start({ load: "dbt_check", settings: {}, tags }))).message,
+    ).toMatch("There is no load named dbt_check.");
   });
 
   it.each([...NON_LOAD_JOB_NAMES])(
     "leaves out %s, which only the command that owns it starts",
     async (job) => {
       dagster.replies.push({ body: dropListing(job) });
-      await expect(dagsterLoads(dagster.url).list()).resolves.toEqual([]);
+      expect(await dagsterLoads(dagster.url).list()).toEqual([]);
     },
   );
 
@@ -176,9 +177,17 @@ describe("list", () => {
     expect(NON_LOAD_JOB_NAMES.has("google_sheets_tab_drop")).toBe(true);
     dagster.replies.push({ body: dropListing("google_sheets_tab_drop") });
     const loads = dagsterLoads(dagster.url);
-    await expect(
-      loads.start({ load: "google_sheets_tab_drop", settings: { tab: "catalog.targets" }, tags }),
-    ).rejects.toThrow("There is no load named google_sheets_tab_drop.");
+    expect(
+      (
+        await rejectionOf(
+          loads.start({
+            load: "google_sheets_tab_drop",
+            settings: { tab: "catalog.targets" },
+            tags,
+          }),
+        )
+      ).message,
+    ).toMatch("There is no load named google_sheets_tab_drop.");
   });
 
   it("excludes a drop job listed only in the client's Pipelines contract", async () => {
@@ -194,13 +203,11 @@ describe("list", () => {
     );
     const loads = dagsterLoads(dagster.url, async () => pipelineDropJobs(sources));
     dagster.replies.push({ body: dropListing(job) });
-    await expect(runCommand("load.list", {}, { ...context, loads })).resolves.toMatchObject({
+    expect(await runCommand("load.list", {}, { ...context, loads })).toMatchObject({
       ok: true,
       result: { loads: [] },
     });
-    await expect(
-      runCommand("load.start", { load: job }, { ...context, loads }),
-    ).resolves.toMatchObject({
+    expect(await runCommand("load.start", { load: job }, { ...context, loads })).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
@@ -355,7 +362,7 @@ describe("list", () => {
     ["CANCELING", "running"],
     ["FAILURE", "failed"],
     ["CANCELED", "canceled"],
-  ])("reads Dagster's %s as %s", async (status, expected) => {
+  ] as const)("reads Dagster's %s as %s", async (status, expected) => {
     const text = JSON.stringify(listing).replace('"status":"SUCCESS"', `"status":"${status}"`);
     dagster.replies.push({ body: JSON.parse(text) });
     const [, orders] = await dagsterLoads(dagster.url).list();
@@ -406,9 +413,9 @@ describe("drops", () => {
 
   it("says Dagster has no such job, before starting anything", async () => {
     dagster.replies.push(...jobReplies(listingCheck, "dbt_check"));
-    await expect(
-      dagsterDrops(dagster.url).start(DROPS.modelTable, "fct_old", tags),
-    ).rejects.toMatchObject({ code: "not_set_up" });
+    expect(
+      await rejectionOf(dagsterDrops(dagster.url).start(DROPS.modelTable, "fct_old", tags)),
+    ).toMatchObject({ code: "not_set_up" });
     expect(dagster.received).toHaveLength(1);
   });
 });
@@ -463,7 +470,7 @@ describe("reload", () => {
 
   it("reloads the code location by name, then checks its loads show the change", async () => {
     dagster.replies.push({ body: reloaded }, { body: listing });
-    await expect(reloading()).resolves.toEqual({ ok: true });
+    expect(await reloading()).toEqual({ ok: true });
     expect(dagster.received[0]?.query).toContain("reloadRepositoryLocation");
     expect(dagster.received[0]?.variables).toEqual({ location: "ingestion" });
     expect(dagster.received).toHaveLength(2);
@@ -481,7 +488,9 @@ describe("reload", () => {
     const timeout = AbortSignal.timeout.bind(AbortSignal);
     const limits = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(20));
     dagster.replies.push("silent");
-    await expect(reloading()).rejects.toThrow("Dagster didn't answer within 60 seconds.");
+    expect((await rejectionOf(reloading())).message).toMatch(
+      "Dagster didn't answer within 60 seconds.",
+    );
     limits.mockRestore();
   });
 
@@ -490,7 +499,7 @@ describe("reload", () => {
       JSON.stringify(listing).replace('"7 * * * *"', '"7 6 * * *"'),
     );
     dagster.replies.push({ body: reloaded }, { body: before });
-    await expect(reloading()).resolves.toEqual({
+    expect(await reloading()).toEqual({
       ok: false,
       reason:
         "Its code location reloaded with the schedule as it was, so it may not read client.yaml again on a reload.",
@@ -499,7 +508,7 @@ describe("reload", () => {
 
   it("gives the error the definitions raised when they don't load, without the stack", async () => {
     dagster.replies.push({ body: reloadFailed });
-    await expect(reloading()).resolves.toEqual({
+    expect(await reloading()).toEqual({
       ok: false,
       reason:
         "ValueError: client.yaml: sources.shop_orders.schedule.refresh: every_minute is not a cadence",
@@ -509,7 +518,7 @@ describe("reload", () => {
 
   it("gives Dagster's reason when it can't reload the location", async () => {
     dagster.replies.push({ body: reloadMissing });
-    await expect(reloading("defs.py")).resolves.toEqual({
+    expect(await reloading("defs.py")).toEqual({
       ok: false,
       reason: "Location defs.py does not exist.",
     });
@@ -518,7 +527,7 @@ describe("reload", () => {
 
 describe("failures", () => {
   it("reports a Dagster that isn't running", async () => {
-    await expect(dagsterLoads("http://127.0.0.1:1").list()).rejects.toMatchObject({
+    expect(await rejectionOf(dagsterLoads("http://127.0.0.1:1").list())).toMatchObject({
       code: "upstream",
       message: "Can't reach Dagster at http://127.0.0.1:1.",
     });
@@ -527,7 +536,7 @@ describe("failures", () => {
   it("stops waiting when the caller does", async () => {
     dagster.replies.push("silent");
     const listed = dagsterLoads(dagster.url).list(AbortSignal.timeout(20));
-    await expect(listed).rejects.toMatchObject({
+    expect(await rejectionOf(listed)).toMatchObject({
       code: "upstream",
       message: "The caller stopped waiting, so Dipper stopped asking Dagster.",
     });
@@ -544,7 +553,7 @@ describe("failures", () => {
     ],
   ])("reports %s", async (_what, reply, message) => {
     dagster.replies.push(reply);
-    await expect(dagsterLoads(dagster.url).list()).rejects.toMatchObject({
+    expect(await rejectionOf(dagsterLoads(dagster.url).list())).toMatchObject({
       code: "upstream",
       message,
     });

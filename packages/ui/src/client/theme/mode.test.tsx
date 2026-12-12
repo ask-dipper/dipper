@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { MODE_KEY, MODES, showHostMode, startMode, useDark, useMode } from "./mode.ts";
 
 const system = window.matchMedia("(prefers-color-scheme: dark)");
@@ -24,7 +24,7 @@ function start(): void {
 
 beforeEach(() => {
   systemDark = false;
-  vi.spyOn(system, "matches", "get").mockImplementation(() => systemDark);
+  spyOnGetter(system, "matches").mockImplementation(() => systemDark);
   vi.spyOn(window, "matchMedia").mockReturnValue(system);
 });
 

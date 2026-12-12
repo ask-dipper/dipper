@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // How the chat panel recovers: a send that failed, a stream that closed, and charts that need to
 // hear of an event the agent changed, and a / menu that needs to hear of a skill it published.
 import { fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter, mocked } from "../../../../../scripts/test/stubs.ts";
 import { ApiError } from "../api.ts";
 import { useDraftChanges, useEventsChanges, useWrites } from "../data/change-signal.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
@@ -15,7 +15,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 afterEach(() => {
@@ -25,7 +25,7 @@ afterEach(() => {
 describe("the chat panel", () => {
   it("sends a message that failed again under the same ID, so it is never posted twice", async () => {
     const chat = fakeChat();
-    vi.mocked(chat.api.send)
+    mocked(chat.api.send)
       .mockRejectedValueOnce(new ApiError("Dipper didn't answer within 30 seconds."))
       .mockRejectedValueOnce(new ApiError("Dipper didn't answer within 30 seconds."));
     await ask(chat, "Revenue?");
@@ -38,7 +38,7 @@ describe("the chat panel", () => {
     await waitFor(() => {
       expect(chat.sent).toHaveLength(1);
     });
-    const sent = vi.mocked(chat.api.send).mock.calls.map(([, message]) => message.requestId);
+    const sent = mocked(chat.api.send).mock.calls.map(([, message]) => message.requestId);
     expect(new Set(sent).size).toBe(1);
   });
 
@@ -49,14 +49,14 @@ describe("the chat panel", () => {
       { type: "tool", callId: "data", tool: "query.run" },
       { type: "tool_result", callId: "data", ok: true },
     ];
-    vi.mocked(chat.api.get).mockResolvedValue({ ...DETAIL, history });
+    mocked(chat.api.get).mockResolvedValue({ ...DETAIL, history });
     await ask(chat, "And recently?");
     chat.open();
     const name = "View activity · 1 step";
     const activity = await screen.findByRole("button", { name });
     fireEvent.click(activity);
     expect(activity.getAttribute("aria-expanded")).toBe("true");
-    vi.mocked(chat.api.get).mockResolvedValue({
+    mocked(chat.api.get).mockResolvedValue({
       ...DETAIL,
       history: [{ type: "dipper", text: "The data is ready." }, ...history],
     });
@@ -70,7 +70,7 @@ describe("the chat panel", () => {
     const chat = fakeChat();
     await ask(chat, "Revenue?");
     chat.open();
-    vi.mocked(chat.api.get).mockRejectedValueOnce(new ApiError("Sign in first."));
+    mocked(chat.api.get).mockRejectedValueOnce(new ApiError("Sign in first."));
     chat.drop(true);
     expect((await screen.findByRole("alert")).textContent).toContain("Sign in first.");
   });

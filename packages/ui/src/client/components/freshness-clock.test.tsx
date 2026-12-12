@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { KpiSingle } from "./kpi-single.tsx";
 import { AsOfTime } from "./as-of-time.tsx";
 
@@ -12,7 +12,7 @@ it("refreshes elapsed time only while visible and catches both labels up after m
   const at = "2026-01-02T07:58:00Z",
     timezone = "America/Los_Angeles";
   vi.useFakeTimers({ now: new Date(at) });
-  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const visibility = spyOnGetter(document, "visibilityState").mockReturnValue("visible");
   render(
     <>
       <KpiSingle column={{ name: "last", title: "Last", type: "time" }} cell={at} ago={timezone} />

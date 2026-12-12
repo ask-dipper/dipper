@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { loadTheme, validateTheme } from "./load.ts";
 import { PALETTES } from "./palette.ts";
 
@@ -24,7 +25,7 @@ const THEME = "./themes/acme.yaml";
 
 describe("validateTheme", () => {
   it("finds nothing wrong with the fixture client", async () => {
-    await expect(validateTheme(fixtureRepo, THEME)).resolves.toEqual([
+    expect(await validateTheme(fixtureRepo, THEME)).toEqual([
       { file: "themes/acme.yaml", problems: [] },
       { file: "colors.yaml", problems: [] },
     ]);
@@ -32,12 +33,12 @@ describe("validateTheme", () => {
 
   it("checks nothing in a repo with no theme and no colors.yaml", async () => {
     const repoDir = await repoWith({});
-    await expect(validateTheme(repoDir, undefined)).resolves.toEqual([]);
+    expect(await validateTheme(repoDir, undefined)).toEqual([]);
   });
 
   it("reports a missing theme file", async () => {
     const repoDir = await repoWith({});
-    await expect(validateTheme(repoDir, THEME)).resolves.toEqual([
+    expect(await validateTheme(repoDir, THEME)).toEqual([
       {
         file: "themes/acme.yaml",
         problems: ["dipper.config.yaml names this theme file, but it doesn't exist."],
@@ -74,15 +75,19 @@ describe("validateTheme", () => {
 describe("loadTheme", () => {
   it("uses the dipper palette when the repo sets no theme", async () => {
     const repoDir = await repoWith({});
-    await expect(loadTheme(repoDir, undefined)).resolves.toEqual({
-      palette: PALETTES.get("dipper"),
+    const palette = PALETTES.get("dipper");
+    if (palette === undefined) {
+      throw new Error("Missing the default palette.");
+    }
+    expect(await loadTheme(repoDir, undefined)).toEqual({
+      palette,
       slotMap: {},
     });
   });
 
   it("throws, naming each problem, when the theme is invalid", async () => {
     const repoDir = await repoWith({ "themes/acme.yaml": "palette: ocean\n" });
-    await expect(loadTheme(repoDir, THEME)).rejects.toThrow(
+    expect((await rejectionOf(loadTheme(repoDir, THEME))).message).toMatch(
       "themes/acme.yaml: There is no palette named ocean. Named palettes: dipper.",
     );
   });

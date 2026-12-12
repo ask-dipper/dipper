@@ -4,9 +4,14 @@ const config: KnipConfig = {
   workspaces: {
     // Cube loads fixtures/client/cube.js.
     // `pnpm agent:ask`, `pnpm jev:calibrate`, and `pnpm web` start theirs through stack/client.sh,
-    // where knip can't see them.
+    // where knip can't see them. The coverage runner passes its preload to Bun on the command line.
     ".": {
-      entry: ["fixtures/client/cube.js", "scripts/agent-ask.ts", "scripts/jev/main.ts"],
+      entry: [
+        "fixtures/client/cube.js",
+        "scripts/agent-ask.ts",
+        "scripts/jev/main.ts",
+        "scripts/test/coverage.ts",
+      ],
       // Cube loads the file's default export itself.
       includeEntryExports: false,
     },

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { redacted } from "./redact.ts";
 
 // Shaped like a Shopify token and made up. Joined here so the file holds nothing key-shaped.

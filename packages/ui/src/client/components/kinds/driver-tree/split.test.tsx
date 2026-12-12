@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../../../scripts/test/stubs.ts";
 import type { Api } from "../../../api.ts";
 import { fakeApi, THEME } from "../../../../../test/client/fake-api.ts";
 import { AppView } from "../../../app-view/app-view.tsx";
@@ -12,8 +12,8 @@ const DAY = "orders.ordered_at.day";
 
 beforeEach(() => {
   cleanup();
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(700);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1100);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(700);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(1100);
 });
 
 function scalarResult(current: number, previous?: number): DatasetResult {

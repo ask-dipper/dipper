@@ -1,5 +1,5 @@
 import type { DatasetResult } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { chartData as buildChartData, hasTimeAxis } from "./series.ts";
 
 function chartData(...args: Parameters<typeof buildChartData>) {

@@ -1,7 +1,7 @@
 // cube.remove (concept/metrics.md#removing-a-cube), over a made-up client repo and a fake Cube.
 import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
@@ -54,12 +54,12 @@ describe("cube.remove", () => {
   it("removes a cube nothing uses with its file, once Cube runs the model without it", async () => {
     const { repoDir, who } = await omar();
     cubeRuns(fake, "orders.count");
-    await expect(runCommand("cube.remove", { cube: "visits" }, who)).resolves.toEqual({
+    expect(await runCommand("cube.remove", { cube: "visits" }, who)).toEqual({
       ok: true,
       result: { name: "visits", title: "visits", file: "model/cubes/visits.yml" },
     });
-    await expect(isThere(fileOf(repoDir, "visits"))).resolves.toBe(false);
-    await expect(logOf(repoDir)).resolves.toContain('omar@acme.com: Remove cube "visits"');
+    expect(await isThere(fileOf(repoDir, "visits"))).toBe(false);
+    expect(await logOf(repoDir)).toContain('omar@acme.com: Remove cube "visits"');
     // Cube ran a metric of another cube, from a draft that holds the file with no cube in it.
     expect(fake.queries).toHaveLength(1);
     expect(JSON.stringify(fake.queries[0])).toContain("orders.count");
@@ -74,21 +74,21 @@ describe("cube.remove", () => {
     const removed = await runCommand("cube.remove", { cube: "pages" }, who);
     expect(removed).toMatchObject({ ok: true, result: { name: "pages", title: "Landing pages" } });
     // The comment above it is the cube's own, so it goes too.
-    await expect(readFile(fileOf(repoDir, "visits"), "utf8")).resolves.toBe(visits);
+    expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toBe(visits);
   });
 
   it("refuses a cube in use, and names what uses it", async () => {
     const { repoDir, who } = await omar();
     const remove = async (cube: string): Promise<string> =>
       text(await runCommand("cube.remove", { cube }, who));
-    await expect(remove("orders")).resolves.toBe(
+    expect(await remove("orders")).toBe(
       "orders is used by the app sales. A cube can be removed only while nothing uses it, so nothing that reads it breaks. Take it out of those first.",
     );
-    await expect(remove("products")).resolves.toBe(
+    expect(await remove("products")).toBe(
       "products is used by the cube orders, which joins it. A cube can be removed only while nothing uses it, so nothing that reads it breaks. Take it out of those first.",
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    await expect(isThere(fileOf(repoDir, "products"))).resolves.toBe(true);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await isThere(fileOf(repoDir, "products"))).toBe(true);
     expect(fake.queries).toHaveLength(0);
   });
 
@@ -100,7 +100,7 @@ describe("cube.remove", () => {
     expect(text(refused)).toContain(
       "visits is used by the draft of the metric visits.big_orders, the draft of who sees it.",
     );
-    await expect(isThere(fileOf(repoDir, "visits"))).resolves.toBe(true);
+    expect(await isThere(fileOf(repoDir, "visits"))).toBe(true);
   });
 
   it("removes nothing when Cube can't run the model without it", async () => {
@@ -110,7 +110,7 @@ describe("cube.remove", () => {
     expect(text(failed)).toContain(
       "Cube couldn't run the model without visits, so nothing was removed.",
     );
-    await expect(isThere(fileOf(repoDir, "visits"))).resolves.toBe(true);
+    expect(await isThere(fileOf(repoDir, "visits"))).toBe(true);
   });
 
   it("is for the people who may change the model, and says when there is no such cube", async () => {
@@ -135,6 +135,6 @@ describe("cube.remove", () => {
     const refused = await runCommand("cube.remove", { cube: "wholesale" }, who);
     expect(refused).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(text(refused)).toContain("wholesale is used by the app sales.");
-    await expect(isThere(fileOf(repoDir, "wholesale"))).resolves.toBe(true);
+    expect(await isThere(fileOf(repoDir, "wholesale"))).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
 // that reads another dbt mart beside its own, and the commands that then read its columns.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
@@ -393,13 +393,13 @@ describe("cube.change with lookups", () => {
     // Cube ran the cube's metric from the changed file before it was written.
     expect(JSON.stringify(fake.queries)).toContain("lines.amount");
     // The cube is on its lookup mart too.
-    await expect(runCommand("mart.get", { mart: "dim_items" }, who)).resolves.toMatchObject({
+    expect(await runCommand("mart.get", { mart: "dim_items" }, who)).toMatchObject({
       ok: true,
       result: { cubes: ["items", "lines"] },
     });
     cubeRuns();
     expect((await runCommand("cube.change", { cube: "lines", lookups: [] }, who)).ok).toBe(true);
-    await expect(linesIn(repoDir)).resolves.toBe(LINES_CUBE);
+    expect(await linesIn(repoDir)).toBe(LINES_CUBE);
   });
 
   it("takes a dimension and a metric on a lookup column", async () => {
@@ -412,7 +412,7 @@ describe("cube.change with lookups", () => {
       title: "Item family",
       type: "string",
     };
-    await expect(runCommand("dimension.draft", dimension, who)).resolves.toMatchObject({
+    expect(await runCommand("dimension.draft", dimension, who)).toMatchObject({
       ok: true,
       result: { name: "lines.item_family" },
     });
@@ -425,7 +425,7 @@ describe("cube.change with lookups", () => {
       format: "number",
       better: "higher",
     };
-    await expect(runCommand("metric.draft", metric, who)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("metric.draft", metric, who)).toMatchObject({ ok: true });
   });
 
   it("refuses to take away a lookup column a member reads", async () => {
@@ -440,6 +440,6 @@ describe("cube.change with lookups", () => {
     await writeFile(file, read);
     const refused = await runCommand("cube.change", { cube: "lines", lookups: [] }, who);
     expect(message(refused)).toContain("lines.item_family reads item_family");
-    await expect(linesIn(repoDir)).resolves.toBe(read);
+    expect(await linesIn(repoDir)).toBe(read);
   });
 });

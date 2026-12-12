@@ -1,9 +1,10 @@
+import { NODE } from "../test/node.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { checkPush } from "./pre-push.ts";
 
 const SCRIPT = fileURLToPath(new URL("./pre-push.ts", import.meta.url));
@@ -23,7 +24,7 @@ function commit(message: string): string {
 }
 
 function push(input: string) {
-  return spawnSync(process.execPath, [SCRIPT], {
+  return spawnSync(NODE, [SCRIPT], {
     cwd: repo,
     env: { PATH: `${repo}/.git/bin:/usr/bin:/bin` },
     input,

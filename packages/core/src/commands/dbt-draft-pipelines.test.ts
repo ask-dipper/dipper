@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { dagsterChecks } from "../dagster/client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
@@ -177,14 +177,14 @@ describe("dbt.draft on a client Pipelines builds", () => {
       "select order_id as shopify_order_id from {{ source('staging', 'stg_shop__orders') }}";
     const refused = await runCommand("dbt.draft", { ...ORDERS, sql }, context);
     expect(JSON.stringify(refused)).toContain("{{ ref('stg_shop__orders') }}");
-    await expect(runCommand("draft.list", { kind: "dbt" }, context)).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "dbt" }, context)).toEqual({
       ok: true,
       result: [],
     });
     const reffed = "select order_id as shopify_order_id from {{ ref('stg_shop__orders') }}";
-    await expect(
-      runCommand("dbt.draft", { ...ORDERS, sql: reffed }, context),
-    ).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("dbt.draft", { ...ORDERS, sql: reffed }, context)).toMatchObject({
+      ok: true,
+    });
   });
 
   it("takes the owner dbt_project.yml sets for the model's folder", async () => {
@@ -262,7 +262,7 @@ describe("Pipelines' rules check on dbt.draft", () => {
     expect(rules?.fix).toContain(
       "model.acme.fct_returns.refund_id: declare boolean config.meta.pii",
     );
-    await expect(runCommand("draft.list", { kind: "dbt" }, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "dbt" }, context)).toMatchObject({
       result: [{ kind: "dbt", name: BARE.model, version: 1 }],
     });
   });
@@ -315,7 +315,7 @@ describe("Pipelines' rules check on dbt.draft", () => {
   });
 
   it("runs no rules check for a client Pipelines doesn't build", async () => {
-    await expect(runCommand("dbt.draft", BARE, withDagster())).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("dbt.draft", BARE, withDagster())).toMatchObject({ ok: true });
     expect(dagster.received).toEqual([]);
   });
 });

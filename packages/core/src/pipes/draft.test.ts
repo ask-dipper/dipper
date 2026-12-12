@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parse } from "yaml";
 import { HELPDESK, HELPDESK_CODE, HELPDESK_PYTHON } from "../test/pipes.ts";
 import { pipeCodeFile, pipeProblems, pipeText, secretsOf } from "./draft.ts";

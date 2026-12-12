@@ -1,7 +1,7 @@
 // The alert commands, over alerts in memory and a fake Cube on this machine.
 import { resolve } from "node:path";
 import { Value } from "typebox/value";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Person } from "../access/access.ts";
 import { Alert, MAX_ACTIVE } from "../alerts/schema.ts";
 import { memoryAlerts, type AlertStore } from "../alerts/store.ts";
@@ -174,11 +174,11 @@ describe("an alert as the commands return it", () => {
   it("has its schedule in words and its next run, in the client's time zone", async () => {
     const id = await made();
     // Wednesday at 9:00 AM in New York, so the next weekday at 9:00 AM is Thursday.
-    await expect(done("alert.get", { id }, as(SAM))).resolves.toMatchObject({
+    expect(await done("alert.get", { id }, as(SAM))).toMatchObject({
       scheduleInWords: "Weekdays at 9:00 AM",
       nextRunAt: "2026-11-19T14:00:00.000Z",
     });
-    await expect(done("alert.pause", { id }, as(SAM))).resolves.toMatchObject({
+    expect(await done("alert.pause", { id }, as(SAM))).toMatchObject({
       nextRunAt: null,
     });
   });
@@ -186,7 +186,7 @@ describe("an alert as the commands return it", () => {
   it("says when the quiet period moves the next run", async () => {
     const id = await made(as(SAM), { ...settings, schedule: "0 5 * * *" });
     const quiet = { alertSettings: { quiet: { start: "22:00", end: "06:00" } } };
-    await expect(done("alert.get", { id }, { ...as(SAM), ...quiet })).resolves.toMatchObject({
+    expect(await done("alert.get", { id }, { ...as(SAM), ...quiet })).toMatchObject({
       scheduleInWords: "Daily at 5:00 AM",
       nextRunAt: "2026-11-19T11:00:00.000Z",
     });
@@ -201,7 +201,7 @@ describe("alert.from_dataset", () => {
       { name: "sales.happened_at", kind: "dimension", type: "time" },
     ]);
     const input = { app: "weekly-sales", dataset: "totals", inputs: { channel: "web" } };
-    await expect(done("alert.from_dataset", input, as(SAM))).resolves.toEqual({
+    expect(await done("alert.from_dataset", input, as(SAM))).toEqual({
       query: {
         measures: ["sales.net_revenue"],
         filters: [{ member: "sales.sales_channel", operator: "equals", values: ["web"] }],
@@ -234,7 +234,7 @@ describe("an alert's owner", () => {
     cube.replies.push(reply({ web: 1 }));
     const options = { expireAfterSending: true };
     const sql = "SELECT true AS triggered";
-    await expect(done("alert.update", { id, sql, options }, as(SAM))).resolves.toMatchObject({
+    expect(await done("alert.update", { id, sql, options }, as(SAM))).toMatchObject({
       sql,
       options,
       name: "Renamed",
@@ -264,12 +264,12 @@ describe("an alert's owner", () => {
   it("previews its check on current data, and a check not yet made", async () => {
     const id = await made();
     cube.replies.push(reply({ web: 40_000, pos: 20_000 }), reply({ web: 10 }));
-    await expect(done("alert.preview", { id }, as(SAM))).resolves.toMatchObject({
+    expect(await done("alert.preview", { id }, as(SAM))).toMatchObject({
       triggered: true,
       row: { value: 60_000, threshold: 50_000, triggered: true },
     });
     const { query, sql } = settings;
-    await expect(done("alert.preview", { query, sql }, as(SAM))).resolves.toMatchObject({
+    expect(await done("alert.preview", { query, sql }, as(SAM))).toMatchObject({
       triggered: false,
       row: { value: 10 },
     });
@@ -281,8 +281,8 @@ describe("an alert's owner", () => {
 
   it("pauses, resumes, lists, reads its runs, and removes", async () => {
     const id = await made();
-    await expect(done("alert.pause", { id }, as(SAM))).resolves.toMatchObject({ state: "paused" });
-    await expect(done("alert.resume", { id }, as(SAM))).resolves.toMatchObject({ state: "active" });
+    expect(await done("alert.pause", { id }, as(SAM))).toMatchObject({ state: "paused" });
+    expect(await done("alert.resume", { id }, as(SAM))).toMatchObject({ state: "active" });
     const run = {
       at: "2026-11-18T15:00:00.000Z",
       row: { triggered: true },
@@ -291,13 +291,11 @@ describe("an alert's owner", () => {
       sent: true,
     };
     await alerts.addRun(id, { ...run, outcome: "true" });
-    await expect(done("alert.runs", { id }, as(SAM))).resolves.toEqual([
-      { ...run, outcome: "true" },
-    ]);
-    await expect(done("alert.list", {}, as(SAM))).resolves.toMatchObject([
+    expect(await done("alert.runs", { id }, as(SAM))).toEqual([{ ...run, outcome: "true" }]);
+    expect(await done("alert.list", {}, as(SAM))).toMatchObject([
       { id, lastRun: { at: run.at, outcome: "true" } },
     ]);
-    await expect(done("alert.remove", { id }, as(SAM))).resolves.toEqual({ id });
+    expect(await done("alert.remove", { id }, as(SAM))).toEqual({ id });
     expect(await alerts.list()).toEqual([]);
   });
 });
@@ -305,7 +303,7 @@ describe("an alert's owner", () => {
 describe("someone else's alert", () => {
   it("doesn't exist for another person, on any command", async () => {
     const id = await made();
-    await expect(done("alert.list", {}, as(LI))).resolves.toEqual([]);
+    expect(await done("alert.list", {}, as(LI))).toEqual([]);
     for (const name of ["get", "update", "pause", "resume", "remove", "preview", "runs"]) {
       const result = await runCommand(`alert.${name}`, { id }, as(LI));
       expect({ name, ...result }).toMatchObject({ ok: false, error: { code: "not_found" } });
@@ -317,14 +315,14 @@ describe("someone else's alert", () => {
 
   it("can be seen, paused, and removed by an admin, who can't change it or read its results", async () => {
     const id = await made();
-    await expect(done("alert.list", { everyone: true }, as(MAYA))).resolves.toMatchObject([{ id }]);
-    await expect(done("alert.get", { id }, as(MAYA))).resolves.toMatchObject({ id });
+    expect(await done("alert.list", { everyone: true }, as(MAYA))).toMatchObject([{ id }]);
+    expect(await done("alert.get", { id }, as(MAYA))).toMatchObject({ id });
     for (const name of ["update", "resume", "preview", "runs"]) {
       const result = await runCommand(`alert.${name}`, { id }, as(MAYA));
       expect({ name, ...result }).toMatchObject({ ok: false, error: { code: "forbidden" } });
     }
     expect(cube.queries).toHaveLength(1);
-    await expect(done("alert.pause", { id }, as(MAYA))).resolves.toMatchObject({ state: "paused" });
-    await expect(done("alert.remove", { id }, as(MAYA))).resolves.toEqual({ id });
+    expect(await done("alert.pause", { id }, as(MAYA))).toMatchObject({ state: "paused" });
+    expect(await done("alert.remove", { id }, as(MAYA))).toEqual({ id });
   });
 });

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { readTestStack, type Config } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { loadMembers } from "../cube/client.ts";
@@ -71,15 +71,13 @@ describe("weeks that start on Sunday, against Cube", () => {
   );
 
   it("passes dipper validate", async () => {
-    await expect(validateRepo(config)).resolves.toEqual([
-      { file: "apps/orders/app.yaml", problems: [] },
-    ]);
+    expect(await validateRepo(config)).toEqual([{ file: "apps/orders/app.yaml", problems: [] }]);
   });
 
   it("buckets by weeks that start on Sunday, under Cube's usual column name", async () => {
     const context = await contextFor(config, "sam@acme.com", { name: "cli" });
     const input = { app: "orders", dataset: "weekly" };
-    await expect(runCommand("dataset.run", input, context)).resolves.toMatchObject({
+    expect(await runCommand("dataset.run", input, context)).toMatchObject({
       ok: true,
       result: {
         columns: [

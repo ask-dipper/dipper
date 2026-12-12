@@ -1,5 +1,6 @@
 // A download's pages, against a fake Cube on this machine.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { startDownload, type OpenedQuery } from "./download.ts";
 import type { LoadRequest } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
@@ -68,7 +69,7 @@ describe("startDownload", () => {
     const opened = await startDownload(100, 2)(fake.cube, byChannel);
     expect(opened.complete).toBe(false);
     expect(fake.queries).toHaveLength(1);
-    await expect(everyRow(opened)).resolves.toEqual([1, 2, 3, 4, 5]);
+    expect(await everyRow(opened)).toEqual([1, 2, 3, 4, 5]);
     const order = [
       ["orders.net_revenue", "desc"],
       ["orders.channel", "asc"],
@@ -85,7 +86,7 @@ describe("startDownload", () => {
     fake.replies.push(page(1, 1, 1));
     const opened = await startDownload(100, 2)(fake.cube, byChannel);
     expect(opened.complete).toBe(true);
-    await expect(everyRow(opened)).resolves.toEqual([1]);
+    expect(await everyRow(opened)).toEqual([1]);
     expect(fake.queries).toHaveLength(1);
   });
 
@@ -93,7 +94,7 @@ describe("startDownload", () => {
     fake.replies.push(page(1, 2, 1_000), page(3, 1));
     const query = { ...byChannel.query, limit: 3 };
     const opened = await startDownload(3, 2)(fake.cube, { ...byChannel, query });
-    await expect(everyRow(opened)).resolves.toHaveLength(3);
+    expect(await everyRow(opened)).toHaveLength(3);
     expect(fake.queries).toMatchObject([
       { limit: 2, offset: 0 },
       { limit: 1, offset: 2 },
@@ -103,8 +104,8 @@ describe("startDownload", () => {
   it("refuses a download past its most rows before reading past the first page", async () => {
     const open = startDownload(3, 2);
     fake.replies.push(page(1, 2, 2), page(3, 2, 2));
-    await expect(open(fake.cube, byChannel)).resolves.toMatchObject({ complete: false });
-    await expect(open(fake.cube, byChannel)).rejects.toMatchObject({
+    expect(await open(fake.cube, byChannel)).toMatchObject({ complete: false });
+    expect(await rejectionOf(open(fake.cube, byChannel))).toMatchObject({
       code: "invalid_input",
       message: "The download has more than 3 rows. Narrow the filters and try again.",
     });
@@ -113,7 +114,7 @@ describe("startDownload", () => {
 
   it("fails when Cube doesn't say how many rows there are", async () => {
     fake.replies.push(page(1, 2));
-    await expect(startDownload(100, 2)(fake.cube, byChannel)).rejects.toMatchObject({
+    expect(await rejectionOf(startDownload(100, 2)(fake.cube, byChannel))).toMatchObject({
       code: "upstream",
       message: "Cube didn't say how many rows the download has.",
     });
@@ -122,7 +123,7 @@ describe("startDownload", () => {
   it("fails once the download runs past its time limit, and asks Cube for no more pages", async () => {
     fake.replies.push(page(1, 2, 5), { ...page(3, 2), delayMs: 500 }, page(5, 1));
     const opened = await startDownload(100, 2, 100)(fake.cube, byChannel);
-    await expect(everyRow(opened)).rejects.toMatchObject({
+    expect(await rejectionOf(everyRow(opened))).toMatchObject({
       code: "upstream",
       message: "The download took longer than 0.1 seconds. Narrow the filters and try again.",
     });
@@ -136,7 +137,7 @@ describe("startDownload", () => {
       caller.abort();
     }, 100);
     const opened = await startDownload(100, 2)(fake.cube, { ...byChannel, signal: caller.signal });
-    await expect(everyRow(opened)).rejects.toMatchObject({
+    expect(await rejectionOf(everyRow(opened))).toMatchObject({
       code: "upstream",
       message: "The caller stopped waiting, so Dipper stopped asking Cube.",
     });
@@ -155,7 +156,7 @@ it.each([false, true])("refuses paged personal data with explicit sort %s", asyn
       ...(explicit ? { order: [["orders.private_channel", "asc"]] } : {}),
     },
   };
-  await expect(startDownload(100, 2)(fake.cube, personal)).rejects.toMatchObject({
+  expect(await rejectionOf(startDownload(100, 2)(fake.cube, personal))).toMatchObject({
     code: "restricted",
     message: explicit
       ? "You can't filter or sort by orders.private_channel. It is personal data, which only people with the pii scope see."

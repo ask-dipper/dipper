@@ -1,7 +1,8 @@
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { readConfig } from "../config.ts";
 import { converse } from "./converse.ts";
 import { dockerArgs, dockerSandbox } from "./docker.ts";
@@ -117,13 +118,17 @@ describe("code runs in Docker", () => {
     try {
       const { docker, logFile } = await fakeDockerFailingKill(dir);
       const sandbox = dockerSandbox({ image: "dipper-sandbox:local", runtime: "runsc" }, docker);
-      await expect(
-        converse(sandbox, {
-          code: "pass",
-          call: async () => Promise.resolve({ ok: true, result: {} }),
-          limits: { ms: 100, calls: 1, bytesIn: 1024, bytesOut: 1024 },
-        }),
-      ).rejects.toThrow("The run stopped: it took longer than 0.1 seconds.");
+      expect(
+        (
+          await rejectionOf(
+            converse(sandbox, {
+              code: "pass",
+              call: async () => Promise.resolve({ ok: true, result: {} }),
+              limits: { ms: 100, calls: 1, bytesIn: 1024, bytesOut: 1024 },
+            }),
+          )
+        ).message,
+      ).toMatch("The run stopped: it took longer than 0.1 seconds.");
       let lines: string[] = [];
       await waitUntil(async () => {
         lines = (await readFile(logFile, "utf8")).trim().split("\n");

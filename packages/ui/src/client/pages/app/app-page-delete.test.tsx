@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { App } from "@dipper/core/browser";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "bun:test";
 import { draftView, liveApp } from "../../../../test/client/fake-api.ts";
 import {
   menuOf,

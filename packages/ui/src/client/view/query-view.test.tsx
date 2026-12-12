@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test } from "bun:test";
 import { showHostMode } from "../theme/mode.ts";
 import { QueryView } from "./query-view.tsx";
 

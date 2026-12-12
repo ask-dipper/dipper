@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { painter, type Painted } from "./table-paint.ts";
 
 const name = { name: "product", title: "Product", type: "string" as const };

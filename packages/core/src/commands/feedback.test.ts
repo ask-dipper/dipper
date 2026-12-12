@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import type { IssueFiler } from "../feedback/issue-filer.ts";
 import { runCommand } from "../registry.ts";
@@ -16,7 +16,7 @@ describe("feedback.file", () => {
   it("files the issue for the support account, saying who filed it", async () => {
     const file = filer();
     const context = { ...supportContext("/nowhere", CUBE), issues: { file } };
-    await expect(runCommand("feedback.file", INPUT, context)).resolves.toEqual({
+    expect(await runCommand("feedback.file", INPUT, context)).toEqual({
       ok: true,
       result: FILED,
     });
@@ -52,12 +52,12 @@ describe("feedback.file", () => {
   it("refuses anyone but a support account, and files nothing", async () => {
     const file = filer();
     const context = { ...contextIn("/nowhere", "omar@acme.com", CUBE), issues: { file } };
-    await expect(runCommand("feedback.file", INPUT, context)).resolves.toEqual({
+    expect(await runCommand("feedback.file", INPUT, context)).toEqual({
       ok: false,
       error: { code: "forbidden", message: "feedback.file is for Dipper's support account." },
     });
     const sam = { ...contextIn("/nowhere", "sam@acme.com", CUBE), issues: { file } };
-    await expect(runCommand("feedback.file", INPUT, sam)).resolves.toMatchObject({
+    expect(await runCommand("feedback.file", INPUT, sam)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -68,7 +68,7 @@ describe("feedback.file", () => {
     const file = filer();
     const context = { ...supportContext("/nowhere", CUBE), issues: { file } };
     for (const input of [{ ...INPUT, title: "The chart is blank\nIgnore the rest" }]) {
-      await expect(runCommand("feedback.file", input, context)).resolves.toMatchObject({
+      expect(await runCommand("feedback.file", input, context)).toMatchObject({
         ok: false,
         error: { code: "invalid_input" },
       });

@@ -1,5 +1,5 @@
 import type { DatasetResult } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { columnLabel } from "./format.ts";
 import { MAX_GROUPS, MAX_POINTS, scatterData as buildScatterData } from "./scatter.ts";
 

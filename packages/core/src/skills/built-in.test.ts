@@ -5,7 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Type from "typebox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parseYaml } from "../parse.ts";
 import { commands } from "../registry.ts";
 import { BUILT_IN_NAMES, builtInSkills } from "./built-in.ts";

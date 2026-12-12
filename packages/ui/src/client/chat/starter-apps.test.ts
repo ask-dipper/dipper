@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { appsToOpen } from "./starter-apps.ts";
 
 const APPS = [

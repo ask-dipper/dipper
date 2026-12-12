@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const NATIVE =

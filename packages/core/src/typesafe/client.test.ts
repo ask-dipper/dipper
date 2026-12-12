@@ -1,7 +1,7 @@
 // The TypeSafe client against a local server standing in for TypeSafe: what it sends, what it reads
 // back, and that every failure comes back as a reason instead of an error.
 import { createServer, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { typesafeDecider, type YesNo } from "./client.ts";
 
 const SETTINGS = { key: "ts-test-key", model: "jev-1.14.0" };
@@ -91,21 +91,21 @@ describe("the TypeSafe client", () => {
     ["a reply that isn't JSON", 200, "<html>", "malformed"],
     ["a refused key", 401, "{}", "http"],
     ["an outage", 503, "{}", "http"],
-  ])("gives no decision on %s", async (_name, status, body, reason) => {
+  ] as const)("gives no decision on %s", async (_name, status, body, reason) => {
     const { url } = await typesafe(status, body);
-    await expect(
-      typesafeDecider(SETTINGS, { url })({ state: STATE, questions: QUESTIONS }),
-    ).resolves.toEqual({ ok: false, reason });
+    expect(
+      await typesafeDecider(SETTINGS, { url })({ state: STATE, questions: QUESTIONS }),
+    ).toEqual({ ok: false, reason });
   });
 
   it("gives no decision when TypeSafe is too slow or can't be reached", async () => {
     const { url } = await typesafe(200, answers({ asked: 1, target: 1 }), 300);
     const asked = { state: STATE, questions: QUESTIONS };
-    await expect(typesafeDecider(SETTINGS, { url, timeoutMs: 20 })(asked)).resolves.toEqual({
+    expect(await typesafeDecider(SETTINGS, { url, timeoutMs: 20 })(asked)).toEqual({
       ok: false,
       reason: "timeout",
     });
-    await expect(typesafeDecider(SETTINGS, { url: "http://127.0.0.1:1" })(asked)).resolves.toEqual({
+    expect(await typesafeDecider(SETTINGS, { url: "http://127.0.0.1:1" })(asked)).toEqual({
       ok: false,
       reason: "network",
     });

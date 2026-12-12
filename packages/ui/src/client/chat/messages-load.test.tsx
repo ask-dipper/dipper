@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // The Markdown renderer loads with the first answer, not with the page (messages.tsx).
 import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { AgentAnswer } from "./messages.tsx";
 
 test("an answer shows plain text while the renderer loads, then draws its Markdown", async () => {

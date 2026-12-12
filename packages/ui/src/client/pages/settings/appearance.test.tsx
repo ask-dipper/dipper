@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test } from "bun:test";
 import { ACCENT_KEY } from "../../theme/accent.ts";
 import { MODE_KEY, showHostMode } from "../../theme/mode.ts";
 import { AppearanceSection } from "./appearance.tsx";

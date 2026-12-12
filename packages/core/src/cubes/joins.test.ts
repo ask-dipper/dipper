@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { joinsOf } from "./joins.ts";
 
 test("reads Cube's older names for a relationship, and leaves out what it can't read", () => {

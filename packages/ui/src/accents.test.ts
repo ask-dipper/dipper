@@ -3,7 +3,7 @@
 // from client/styles.css and checks the contrast of each pair the interface uses.
 import { readdirSync, readFileSync } from "node:fs";
 import { contrastRatio as contrast } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ACCENTS } from "./client/theme/accent.ts";
 
 const css = readFileSync(new URL("client/styles.css", import.meta.url), "utf8").replaceAll(

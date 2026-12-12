@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // A chart's legend leaves series out of the chart and puts them back, shows one alone, and fades
 // the others while one is pointed at. No axis changes as it does.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { ComboData } from "../data/combo.ts";
 import type { ScatterData } from "../data/scatter.ts";
 import type { ChartData } from "../data/series.ts";

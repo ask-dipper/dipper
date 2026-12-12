@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { runCommand } from "../registry.ts";
 import { testContext } from "../test/context.ts";
@@ -69,9 +69,9 @@ describe("theme.series.set", () => {
   it("creates colors.yaml, commits the mapping once, and ignores a repeat", async () => {
     const repo = await clientRepo(true);
     const admin = contextIn(repo, "maya@acme.com", context.cube);
-    await expect(paint(admin, email)).resolves.toEqual({ ok: true, result: { changed: true } });
-    await expect(paint(admin, email)).resolves.toEqual({ ok: true, result: { changed: false } });
-    await expect(readFile(join(repo, "colors.yaml"), "utf8")).resolves.toBe(
+    expect(await paint(admin, email)).toEqual({ ok: true, result: { changed: true } });
+    expect(await paint(admin, email)).toEqual({ ok: true, result: { changed: false } });
+    expect(await readFile(join(repo, "colors.yaml"), "utf8")).toBe(
       "sales.sales_channel:\n  Email: 3\n",
     );
     expect((await loadTheme(repo, undefined)).slotMap).toEqual({ [dimension]: { Email: 3 } });
@@ -87,17 +87,17 @@ describe("theme.series.set", () => {
     const repo = await clientRepoWith("colors.yaml", before, false);
     const admin = contextIn(repo, "maya@acme.com", context.cube);
     const file = join(repo, "colors.yaml");
-    await expect(paint(admin, email)).resolves.toMatchObject({
+    expect(await paint(admin, email)).toMatchObject({
       ok: false,
       error: { code: "conflict" },
     });
-    await expect(readFile(file, "utf8")).resolves.toBe(before);
-    await expect(paint(admin, { dimension, value: "Web", slot: null })).resolves.toMatchObject({
+    expect(await readFile(file, "utf8")).toBe(before);
+    expect(await paint(admin, { dimension, value: "Web", slot: null })).toMatchObject({
       ok: true,
       result: { changed: true },
     });
-    await expect(paint(admin, email)).resolves.toMatchObject({ ok: true });
-    await expect(readFile(file, "utf8")).resolves.toBe(
+    expect(await paint(admin, email)).toMatchObject({ ok: true });
+    expect(await readFile(file, "utf8")).toBe(
       "# Channels\nsales.sales_channel:\n  Store: 2\n  Email: 3\npaid_ads.platform:\n  Google: 3\n",
     );
   });
@@ -107,14 +107,14 @@ describe("theme.series.set", () => {
     const repo = await clientRepoWith("colors.yaml", before, false);
     const editor = contextIn(repo, "li@acme.com", context.cube);
     const admin = contextIn(repo, "maya@acme.com", context.cube);
-    await expect(paint(editor, email)).resolves.toMatchObject({
+    expect(await paint(editor, email)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
-    await expect(paint(admin, email)).resolves.toMatchObject({
+    expect(await paint(admin, email)).toMatchObject({
       ok: false,
       error: { code: "invalid_file" },
     });
-    await expect(readFile(join(repo, "colors.yaml"), "utf8")).resolves.toBe(before);
+    expect(await readFile(join(repo, "colors.yaml"), "utf8")).toBe(before);
   });
 });

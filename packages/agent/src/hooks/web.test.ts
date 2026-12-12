@@ -1,7 +1,8 @@
 // web.read asks the person before the first read from each new host in a conversation
 // (concept/agent-runtime.md#untrusted-content).
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
@@ -36,8 +37,8 @@ describe("web.read", () => {
     await agent.send(SAM, id, { text: "What does the news say?" });
     await agent.idle(SAM, id);
     expect(read).not.toHaveBeenCalled();
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({
           type: "questions",
           id: "host-call-1",
@@ -49,14 +50,14 @@ describe("web.read", () => {
         }),
       );
     });
-    await expect(
-      agent.answer(SAM, id, "host-call-1", [{ question: 0, picked: ["Allow"] }]),
-    ).resolves.toEqual({ ok: true });
+    expect(
+      await agent.answer(SAM, id, "host-call-1", [{ question: 0, picked: ["Allow"] }]),
+    ).toEqual({ ok: true });
     await agent.idle(SAM, id);
     expect(read).toHaveBeenCalledTimes(1);
     expect(read).toHaveBeenCalledWith("https://news.example/spring", expect.any(AbortSignal));
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "host-call-3" }),
       );
     });
@@ -82,7 +83,7 @@ describe("web.read", () => {
     const stop = await agent.watch(SAM, id, (event) => events.push(event));
     await agent.send(SAM, id, { text: "What does the news say?" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.at(-1)).toMatchObject({ type: "run_end" });
     });
     await stop();
