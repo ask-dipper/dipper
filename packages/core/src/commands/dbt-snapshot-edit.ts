@@ -17,7 +17,7 @@ const checkCols = SnapshotDraft.properties.checkCols;
 
 export const dbtSnapshotGet = defineCommand({
   name: "dbt.snapshot.get",
-  description: `Read an existing SQL snapshot and its open draft before changing the columns it compares with dbt.snapshot.edit. ${ONLY}`,
+  description: `Reads an existing SQL snapshot and its open draft before changing the columns it compares with dbt.snapshot.edit. ${ONLY}`,
   input: Type.Object({ snapshot: SnapshotName }, { additionalProperties: false }),
   output: Type.Object({
     snapshot: SnapshotName,
@@ -46,7 +46,7 @@ export const dbtSnapshotGet = defineCommand({
 
 export const dbtSnapshotEdit = defineCommand({
   name: "dbt.snapshot.edit",
-  description: `Draft a replacement list of comparison columns for an existing SQL snapshot in its own file with a literal check_cols list. Read it with dbt.snapshot.get first. Keeps its key, strategy and query. Check, preview and publish as kind dbt.snapshot. ${ONLY}`,
+  description: `Drafts a replacement list of comparison columns for an existing SQL snapshot in its own file with a literal check_cols list. Read it with dbt.snapshot.get first. Keeps its key, strategy and query. Check, preview and publish as kind dbt.snapshot. ${ONLY}`,
   input: Type.Object(
     { snapshot: SnapshotName, checkCols, version: ReadVersion },
     { additionalProperties: false },
