@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replyOf } from "./dipper.ts";
+import { dipper, replyOf } from "./dipper.ts";
 
 describe("reading what the CLI printed", () => {
   it("returns a passed command's result", () => {
@@ -23,4 +23,14 @@ describe("reading what the CLI printed", () => {
     expect(replyOf("", "")).toMatchObject({ message: "It printed nothing." });
     expect(replyOf(JSON.stringify({ odd: true }), "")).toMatchObject({ code: "no_envelope" });
   });
+});
+
+it("never sends a source key through the CLI or a non-fixture sign-in", async () => {
+  const answer = await dipper({
+    as: "anyone@example.invalid",
+    command: "source.key.set",
+    input: { source: "fixture", values: { token: "synthetic-form-value" } },
+  });
+  expect(answer).toMatchObject({ ok: false, code: "fixture_only" });
+  expect(JSON.stringify(answer)).not.toContain("synthetic-form-value");
 });

@@ -28,6 +28,7 @@ import {
   KeptDimensionDraft,
   KeptModelDraft,
   KeptPipeDraft,
+  type KeyForm,
   KeySet,
   LineageGraph,
   ListedDraft,
@@ -330,11 +331,12 @@ function healthCommands(run: Run) {
     setSourceKey: async (
       source: string,
       values: Readonly<Record<string, string>>,
+      confirmed: Pick<KeyForm, "file" | "hosts">,
       connection?: string,
     ): Promise<KeySet> =>
       run(
         "source.key.set",
-        { source, values, ...(connection === undefined ? {} : { connection }) },
+        { source, values, confirmed, ...(connection === undefined ? {} : { connection }) },
         KeySet,
       ),
     /** A pipe's draft: what it loads, the hosts it reaches, and whether it runs its own Python. */
