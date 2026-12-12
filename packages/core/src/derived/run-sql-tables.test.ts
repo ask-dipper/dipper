@@ -412,3 +412,26 @@ describe("runSqlOver several tables", () => {
     expect(error.code).toBe("invalid_input");
   });
 });
+
+it("appends numeric and text vectors between buffered rows in order, including nulls and dates", async () => {
+  const fields = new Map<string, Float64Array | (string | null)[]>([
+    [revenue.name, new Float64Array([-3.75, Number.NaN])],
+    [week.name, ["2026-11-16T00:00:00.000", null]],
+    [channel.name, ['=A1,"🌙"', null]],
+  ]);
+  async function* pages() {
+    yield await Promise.resolve({ ...revenueWeekly, rows: revenueWeekly.rows.slice(0, 1) });
+    yield { columns: [revenue, week, channel], rows: { length: 2, fields }, truncated: false };
+    yield { ...revenueWeekly, rows: revenueWeekly.rows.slice(2) };
+  }
+  const result = await runSql(
+    { columns: revenueWeekly.columns, pages: pages() },
+    "SELECT sales_channel AS channel, day(sales_ordered_at_week) AS d, sales_net_revenue AS amount FROM result",
+  );
+  expect(result.rows).toEqual([
+    { channel: "web", d: 2, amount: 1200 },
+    { channel: '=A1,"🌙"', d: 16, amount: -3.75 },
+    { channel: null, d: null, amount: null },
+    { channel: "pos", d: 2, amount: 300 },
+  ]);
+});

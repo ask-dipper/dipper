@@ -5,6 +5,7 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { openDuckDB } from "../db/duckdb.ts";
 import { CommandError } from "../errors.ts";
 import { checkSqlColumns, type PagedQuery } from "../cube/all-rows.ts";
+import type { SqlPage } from "../cube/column-page.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
 import type { SqlParameters } from "./parameters.ts";
 import { loadTables, type LoadedTable, type SqlTable } from "./tables.ts";
@@ -70,14 +71,14 @@ export async function runSql(input: QueryResult | PagedQuery, sql: string): Prom
 }
 
 /** The SELECT starts only after the final page passes the same checks as the first. */
-async function* completePages(input: PagedQuery): AsyncGenerator<QueryResult["rows"]> {
+async function* completePages(input: PagedQuery): AsyncGenerator<SqlPage["rows"]> {
   for await (const page of input.pages) {
     checkSqlColumns(input.columns, page);
     yield complete(page).rows;
   }
 }
 
-function complete(input: QueryResult): QueryResult {
+function complete<T extends SqlPage>(input: T): T {
   if (input.truncated) {
     throw new CommandError(
       "invalid_input",

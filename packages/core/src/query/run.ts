@@ -3,6 +3,7 @@
 import type { Context } from "../command.ts";
 import { runSql } from "../derived/run-sql.ts";
 import { CommandError } from "../errors.ts";
+import type { SqlPage } from "../cube/column-page.ts";
 import { loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
 import { loadQuery, membersOf, type CubeConnection, type LoadRequest } from "../cube/client.ts";
 import { coverageOf } from "./coverage.ts";
@@ -86,7 +87,7 @@ interface LoadedRange {
   readonly result: QueryResult;
 }
 
-function rangeColumns(input: QueryResult | PagedQuery | undefined): QueryResult["columns"] {
+function rangeColumns(input: Pick<QueryResult, "columns"> | undefined): QueryResult["columns"] {
   return [{ name: RANGE_COLUMN, title: "Date range", type: "string" }, ...(input?.columns ?? [])];
 }
 
@@ -128,7 +129,16 @@ async function compared(
 }
 
 /** These rows belong to this read. DuckDB takes the order from columns, not object keys. */
-function labelled(label: string, page: QueryResult): QueryResult {
+function labelled(label: string, page: SqlPage): SqlPage {
+  if (!Array.isArray(page.rows)) {
+    const { length } = page.rows;
+    const fields = new Map(page.rows.fields);
+    fields.set(
+      RANGE_COLUMN,
+      Array.from({ length }, () => label),
+    );
+    return { ...page, columns: rangeColumns(page), rows: { length, fields } };
+  }
   for (const row of page.rows) {
     row[RANGE_COLUMN] = label;
   }
@@ -139,7 +149,7 @@ async function* inOrder(
   first: QueryResult | PagedQuery,
   label: string,
   others: Promise<LoadedRange[]>,
-): AsyncGenerator<QueryResult> {
+): AsyncGenerator<SqlPage> {
   for await (const page of "pages" in first ? first.pages : [first]) {
     yield labelled(label, page);
   }

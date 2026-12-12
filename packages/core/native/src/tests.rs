@@ -87,3 +87,36 @@ fn chunks_end_at_row_boundaries_even_with_large_multibyte_cells() {
         ]
     );
 }
+
+#[test]
+fn sql_reads_nulls_unmodified_and_keeps_text_as_data() {
+    let input = r#"{"annotation":{},"data":[
+        {"sum":"-1.25","sku":"=A1,\"🌙\"\n","unused":"x"},
+        {"sum":null,"sku":null,"unused":"y"}
+    ]}"#;
+    let batch = read_columns(input.as_bytes(), &columns()).unwrap();
+    assert_eq!(batch.count, 2);
+    let [Values::Text(sku), Values::Numbers(sum), Values::Numbers(avg)] = &batch.fields[..] else {
+        panic!("wrong column order")
+    };
+    assert_eq!(sku, r#"["=A1,\"🌙\"\n",null]"#);
+    assert_eq!(sum[0], -1.25);
+    assert!(sum[1].is_nan());
+    assert!(avg.iter().all(|n| n.is_nan()));
+}
+
+#[test]
+fn sql_returns_no_partial_columns_when_the_response_needs_the_normal_reader() {
+    for bad in [
+        r#"{"sum":"1e500"}"#,
+        r#"{"sum":" "}"#,
+        r#"{"sum":true}"#,
+        r#"{"avg":"4"}"#,
+    ] {
+        let input = format!(r#"{{"annotation":{{}},"data":[{{"sum":"1"}},{bad}]}}"#);
+        assert!(
+            read_columns(input.as_bytes(), &columns()).is_none(),
+            "{bad}"
+        );
+    }
+}

@@ -2,6 +2,7 @@
 // the boundary once per string, so short and text-heavy inputs use the row appender.
 import { DuckDBDataChunk, DuckDBVector, type DuckDBAppender } from "@duckdb/node-api";
 import { setImmediate as yieldToServer } from "node:timers/promises";
+import { cellAt, type ColumnBatch, type SqlPage } from "../cube/column-page.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import type { Flat } from "./columns.ts";
 
@@ -43,8 +44,11 @@ function fill(
 export async function appendRows(
   appender: DuckDBAppender,
   columns: readonly Flat[],
-  rows: Rows,
+  rows: SqlPage["rows"],
 ): Promise<void> {
+  if (!Array.isArray(rows)) {
+    return appendColumns(appender, columns, rows);
+  }
   const fields = columns.map(field);
   const strings = fields.filter(({ type }) => type === "string").length;
   const chunk =
@@ -101,5 +105,39 @@ function append(appender: DuckDBAppender, value: string | number | boolean | nul
     appender.appendBoolean(value);
   } else {
     appender.appendVarchar(value);
+  }
+}
+
+/** A checked Cube batch already has the target types. Names, not annotation positions,
+ * determine which vector gets each column. Flush earlier scalar rows before any chunks. */
+async function appendColumns(
+  appender: DuckDBAppender,
+  columns: readonly Flat[],
+  batch: ColumnBatch,
+): Promise<void> {
+  const fields = columns.map(({ column }) => {
+    const values = batch.fields.get(column.name);
+    if (values === undefined || values.length !== batch.length) {
+      throw new Error("Missing or incomplete Cube column for SQL.");
+    }
+    return values;
+  });
+  const chunk = DuckDBDataChunk.create(fields.map((_, i) => appender.columnType(i)));
+  appender.flushSync();
+  for (let start = 0; start < batch.length; start += SIZE) {
+    if (start > 0 && start % (SIZE * 4) === 0) {
+      await yieldToServer();
+    }
+    chunk.reset();
+    const count = Math.min(SIZE, batch.length - start);
+    chunk.rowCount = count;
+    for (const [index, values] of fields.entries()) {
+      const vector = chunk.getColumnVector(index);
+      for (let i = 0; i < count; i += 1) {
+        vector.setItem(i, cellAt(values, start + i));
+      }
+      vector.flush();
+    }
+    appender.appendDataChunk(chunk);
   }
 }

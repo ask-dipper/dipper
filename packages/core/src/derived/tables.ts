@@ -1,11 +1,12 @@
 // Loads results into a DuckDB connection as named tables, before the SQL runs.
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
+import type { SqlPage } from "../cube/column-page.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
 import { quotedName as quoted } from "../warehouse/sql-text.ts";
 import { flattened, type Flat } from "./columns.ts";
 
-type TableRows = QueryResult["rows"] | AsyncIterable<QueryResult["rows"]>;
+type TableRows = QueryResult["rows"] | AsyncIterable<SqlPage["rows"]>;
 
 /** Rows the SQL can read, under the name it reads them by. */
 export interface SqlTable {
