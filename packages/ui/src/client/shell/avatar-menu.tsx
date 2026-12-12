@@ -10,7 +10,7 @@ import {
   SunIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,7 +27,8 @@ import { canBrowseData } from "../data/person.ts";
 import { Avatar } from "../components/avatar.tsx";
 import { errorMessage } from "../data/load.ts";
 import { MODES, useMode, type Mode } from "../theme/mode.ts";
-import { forgetCookie } from "../browser/stored.ts";
+import { finishSignOut } from "../browser/session.ts";
+import { useAction } from "../data/action.ts";
 import { PAGE_ICONS } from "../navigation/pages.ts";
 import { Link } from "../navigation/router.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
@@ -114,25 +115,21 @@ interface AvatarMenuProps {
 }
 
 function useSignOut(api: AvatarMenuProps["api"]) {
-  const [problem, setProblem] = useState<string>();
+  const { busy, problem, run } = useAction({
+    message: (error) => `Couldn’t sign out. ${errorMessage(error)}`,
+  });
   const signOut = (): void => {
-    setProblem(undefined);
-    void api.signOut().then(
-      () => {
-        forgetCookie("dipper_as");
-        window.location.assign("/");
-      },
-      (error: unknown) => {
-        setProblem(`Couldn’t sign out. ${errorMessage(error)}`);
-      },
-    );
+    run(async () => {
+      await api.signOut();
+      finishSignOut();
+    });
   };
-  return { signOut, problem };
+  return { signOut, busy, problem };
 }
 
 export function AvatarMenu({ session, api }: AvatarMenuProps): ReactNode {
   const { current, signedIn, name, image } = session;
-  const { signOut, problem } = useSignOut(api);
+  const { signOut, busy, problem } = useSignOut(api);
   return (
     <>
       <DropdownMenu>
@@ -164,7 +161,7 @@ export function AvatarMenu({ session, api }: AvatarMenuProps): ReactNode {
           {signedIn ? (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className={MENU_ITEM} onSelect={signOut}>
+              <DropdownMenuItem className={MENU_ITEM} disabled={busy} onSelect={signOut}>
                 <LogOutIcon />
                 Sign out
               </DropdownMenuItem>

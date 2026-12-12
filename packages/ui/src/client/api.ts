@@ -363,7 +363,7 @@ export const api = {
     return parsed(AuthRedirect, await auth("sign-in/social", body)).url;
   },
   signOut: async (): Promise<void> => {
-    await auth("sign-out", {});
+    parsed(Type.Object({ success: Type.Literal(true) }), await auth("sign-out", {}));
   },
   /** Renames the person who signed in. */
   updateName: async (name: string): Promise<void> => {
