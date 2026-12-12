@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { Column, QueryResult } from "../cube/schema.ts";
 import type { Resolved, CubeDataset } from "@dipper/contracts";
-import { fillBuckets, zeroEmptySums } from "./buckets.ts";
+import { fillBuckets, zeroEmptySums, type BucketCalendar } from "./buckets.ts";
+import { renameWeekColumn } from "./weeks.ts";
 
 const WEEKLY: CubeDataset = {
   measures: ["orders.count"],
@@ -50,6 +51,18 @@ const within = (start: string, end: string): Resolved => ({ match: "in", spans: 
 const THREE_WEEKS = within("2026-02-22", "2026-03-15");
 
 describe("zeroEmptySums", () => {
+  it("keeps a complete result and copies only rows with a missing count or sum", () => {
+    const data = counts("day", { "2026-02-23": 3, "2026-02-24": 0 });
+    expect(zeroEmptySums(data)).toBe(data);
+    const missing = { "orders.ordered_at.day": "2026-02-25T00:00:00.000" };
+    data.rows.push(missing);
+    const changed = zeroEmptySums(data);
+    expect(changed.rows[0]).toBe(data.rows[0]);
+    expect(changed.rows[1]).toBe(data.rows[1]);
+    expect(changed.rows[2]).toEqual({ ...missing, "orders.count": 0 });
+    expect(data.rows[2]).not.toHaveProperty(["orders.count"]);
+  });
+
   it("gives counts and sums Cube answers null 0, and leaves other measures and values alone", () => {
     const columns: Column[] = [
       { name: "orders.channel", title: "Channel", type: "string" },
@@ -77,7 +90,66 @@ describe("zeroEmptySums", () => {
   });
 });
 
+it("keeps daily rows as they are even when weeks start on Sunday", () => {
+  const data = counts("day", { "2026-02-23": 3 });
+  expect(renameWeekColumn(data, "orders.ordered_at", "sunday")).toBe(data);
+});
+
 describe("fillBuckets", () => {
+  it("reuses a complete ordered series and leaves the original alone when it needs sorting", () => {
+    const sorted = counts("day", { "2026-02-23": 3, "2026-02-24": 5 });
+    const reversed = { ...sorted, rows: sorted.rows.toReversed() };
+    const calendar: BucketCalendar = { weekStart: "monday" };
+    expect(fillBuckets(DAILY, null, sorted, calendar)).toBe(sorted);
+    expect(fillBuckets(DAILY, null, reversed, calendar)).toEqual(sorted);
+    expect(reversed.rows[0]).toBe(sorted.rows[1]);
+  });
+
+  it("keeps a single dimension's number, text, boolean and missing values distinct", () => {
+    const column = "orders.ordered_at.day";
+    const values = [null, "null", 0, "0", false, "false"];
+    const rows = values.map((value) => ({
+      channel: value,
+      [column]: "2026-02-23T00:00:00.000",
+      "orders.count": 3,
+    }));
+    const data = { ...counts("day", {}), rows };
+    const filled = fillBuckets(
+      { ...DAILY, dimensions: ["channel"] },
+      within("2026-02-23", "2026-02-25"),
+      data,
+      { weekStart: "monday" },
+    );
+    expect(filled.rows.slice(rows.length).map((row) => row["channel"])).toEqual(values);
+  });
+
+  it("keeps nulls, numbers, and text distinct when filling by several dimensions", () => {
+    const day = "orders.ordered_at.day";
+    const dataset = { ...DAILY, dimensions: ["a", "b"] };
+    const date = "2026-02-23T00:00:00.000";
+    const combinations = [
+      { a: null, b: "x" },
+      { a: "null", b: "x" },
+      { a: 1, b: "x" },
+      { a: "1", b: "x" },
+      { a: "1,x", b: "y" },
+      { a: "1", b: "x,y" },
+    ];
+    const rows = combinations.map((pair) => ({ ...pair, [day]: date, "orders.count": 1 }));
+    const data = { ...counts("day", {}), rows };
+    const filled = fillBuckets(dataset, within("2026-02-23", "2026-02-25"), data, {
+      weekStart: "monday",
+    });
+    expect(filled.rows).toEqual([
+      ...rows,
+      ...combinations.map((pair) => ({
+        ...pair,
+        [day]: "2026-02-24T00:00:00.000",
+        "orders.count": 0,
+      })),
+    ]);
+  });
+
   it("fills every Monday week a span touches, past both ends of the data", () => {
     const result = fillBuckets(WEEKLY, THREE_WEEKS, counts("week", { "2026-02-23": 3 }), {
       weekStart: "monday",
