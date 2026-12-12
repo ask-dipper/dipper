@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { dipper, replyOf } from "./dipper.ts";
 
 describe("reading what the CLI printed", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { memoryUsage } from "./memory.ts";
 import { playScenario } from "./scenario.ts";
 
@@ -7,6 +7,10 @@ import { playScenario } from "./scenario.ts";
  * to the daily totals only it keeps (SCENARIO_TOTALS).
  */
 const ANSWERS = {
+  firstNight: undefined,
+  rerun: undefined,
+  caughtUp: undefined,
+  totalsOfOneDay: undefined,
   openedBefore: [
     { id: "weekly-sales", openedAt: "2026-11-17T09:30:00.000Z" },
     { id: "margins", openedAt: "2026-08-20T08:00:00.000Z" },
@@ -28,7 +32,7 @@ const ANSWERS = {
 describe("usage in memory", () => {
   it("answers the scenario", async () => {
     const usage = memoryUsage();
-    await expect(playScenario(usage)).resolves.toEqual(ANSWERS);
+    expect(await playScenario(usage)).toEqual(ANSWERS);
     // The last rollup, on 2026-11-20, dropped the events of the days before 2026-08-22, as the
     // stack test finds in Postgres.
     expect(usage.events()).toHaveLength(13);

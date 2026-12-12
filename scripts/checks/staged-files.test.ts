@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { stagedProblems } from "./staged-files.ts";
 
 test("rejects data files outside fixtures/", () => {

@@ -11,14 +11,11 @@ import {
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { gunzipSync } from "node:zlib";
-import {
-  contextFor,
-  downloadDataset,
-  fixtureRepo,
-  startFakeCube,
-  type Context,
-} from "@dipper/core";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import * as core from "@dipper/core";
+import { contextFor, fixtureRepo, startFakeCube, type Context } from "@dipper/core";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
+import { eventually } from "../../../scripts/test/eventually.ts";
 import { call, callJson, portOf } from "../test/http-harness.ts";
 import { startServer } from "./server.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
@@ -34,17 +31,6 @@ const MEMBERS = [
   { name: "sales.sales_channel", kind: "dimension" },
   { name: "sales.happened_at", kind: "dimension" },
 ] as const;
-// Paging through Cube is core's, tested there with small pages (apps/export.test.ts). A failure
-// after the first line comes from this stand-in, so no test here sends a 50,000-row page.
-vi.mock(import("@dipper/core"), async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    contextFor: vi.fn(actual.contextFor),
-    downloadDataset: vi.fn(actual.downloadDataset),
-  };
-});
-
 /** Calls for each /load the fake Cube receives. Unless a test answers it, it never answers. */
 let onLoad: (response: ServerResponse) => void;
 
@@ -175,14 +161,14 @@ describe("dataset downloads", () => {
       await next.promise;
       throw new Error("Next page failed.");
     }
-    vi.mocked(downloadDataset).mockResolvedValueOnce({
+    vi.spyOn(core, "downloadDataset").mockResolvedValueOnce({
       ok: true,
       download: { filename: "sales.csv", pieces: broken(), asOf: null },
     });
     const reply = await rawReply("/api/downloads/dataset", byChannel, "gzip");
     const reading = buffer(reply);
     next.resolve(undefined);
-    await expect(reading).rejects.toThrow(/aborted/);
+    expect((await rejectionOf(reading)).message).toMatch(/aborted/);
     expect(reply.headers["content-encoding"]).toBe("gzip");
   });
 
@@ -222,11 +208,13 @@ describe("dataset downloads", () => {
       yield "Channel,Net revenue,Refunds\r\n";
       await Promise.reject(new Error("Cube broke."));
     }
-    vi.mocked(downloadDataset).mockResolvedValueOnce({
+    vi.spyOn(core, "downloadDataset").mockResolvedValueOnce({
       ok: true,
       download: { filename: "sales.csv", pieces: brokenAfterHeader(), asOf: null },
     });
-    await expect(send("/api/downloads/dataset", byChannel)).rejects.toThrow(/aborted/);
+    expect((await rejectionOf(send("/api/downloads/dataset", byChannel))).message).toMatch(
+      /aborted/,
+    );
   });
 
   it("stop asking Cube once the browser gives up", async () => {
@@ -247,7 +235,7 @@ describe("dataset downloads", () => {
         resolve(false);
       }, 2_000);
     });
-    await expect(Promise.race([closed, waited])).resolves.toBe(true);
+    expect(await Promise.race([closed, waited])).toBe(true);
   });
 });
 
@@ -402,7 +390,7 @@ it("restores a refused schedule change even after the browser disconnects", asyn
   const { port, server } = await startTestServer({}, config);
   const context = await contextFor(config, "dev@acme.com", { name: "web", via: "picker" });
   const { entered, reply, loads, reload } = scheduleRunner();
-  vi.mocked(contextFor).mockResolvedValueOnce({ ...context, loads });
+  vi.spyOn(core, "contextFor").mockResolvedValueOnce({ ...context, loads });
   const closed = new Promise<void>((resolve) => {
     server.once("request", (_request, response) => {
       response.once("close", resolve);
@@ -429,10 +417,10 @@ it("restores a refused schedule change even after the browser disconnects", asyn
     browser.destroy();
     await closed;
     reply.resolve({ ok: false, reason: "Dagster refused the new time" });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(reload).toHaveBeenCalledTimes(2);
     });
-    await expect(readFile(file, "utf8")).resolves.toBe(CLIENT_YAML);
+    expect(await readFile(file, "utf8")).toBe(CLIENT_YAML);
   } finally {
     browser.destroy();
     reply.resolve({ ok: true });
@@ -444,7 +432,7 @@ describe("a person's context", () => {
     const repoDir = await fixtureRepo();
     const { port } = await startTestServer({}, testConfig({ repoDir }));
     for (const path of ["/api/commands/app.list", "/api/downloads/dataset"]) {
-      await expect(callJson(port, path, { as: "eve@acme.com", body: {} })).resolves.toEqual({
+      expect(await callJson(port, path, { as: "eve@acme.com", body: {} })).toEqual({
         status: 200,
         body: {
           ok: false,

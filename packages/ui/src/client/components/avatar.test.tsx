@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { Avatar, initialsOf } from "./avatar.tsx";
 
 test.each([

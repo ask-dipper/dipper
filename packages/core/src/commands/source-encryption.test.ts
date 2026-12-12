@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { chmod, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { ENCRYPTION, expectEncrypted } from "../test/source-encryption.ts";

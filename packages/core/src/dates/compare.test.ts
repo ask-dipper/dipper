@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Weekday } from "./calendar.ts";
 import { inputDates, resolveComparison } from "./compare.ts";
 import type { Compare, DateRangeValue } from "./expression.ts";

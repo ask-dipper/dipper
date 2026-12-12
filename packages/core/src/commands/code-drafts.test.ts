@@ -1,6 +1,6 @@
 // A code run edits drafts, and keeps a change that would ask the person first for one question
 // after the run (concept/sandbox.md).
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { callLine, doneLine, fakeSandbox, type RunSide } from "../sandbox/fake.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
@@ -39,9 +39,10 @@ describe("code.run and drafts", () => {
     const ran = await codeRun([["app.edit", resize]]);
     expect(ran).toMatchObject({ ok: true, result: { calls: [{ command: "app.edit", ok: true }] } });
     expect(ran.ok ? JSON.stringify(ran.result) : "").not.toContain("asks");
-    await expect(
-      repo.run("omar@acme.com", "app.draft.get", { app: "sales" }),
-    ).resolves.toMatchObject({ ok: true, result: { changed: ["orders"] } });
+    expect(await repo.run("omar@acme.com", "app.draft.get", { app: "sales" })).toMatchObject({
+      ok: true,
+      result: { changed: ["orders"] },
+    });
   });
 
   it("keeps a change that would ask first, unrun, and lists it", async () => {
@@ -62,9 +63,10 @@ describe("code.run and drafts", () => {
     });
     expect(ran.ok ? JSON.stringify(ran.result) : "").toContain('\\"asked\\":true');
     // Nothing was published: the draft is still there.
-    await expect(
-      repo.run("omar@acme.com", "app.draft.get", { app: "sales" }),
-    ).resolves.toMatchObject({ ok: true, result: { changed: ["orders"] } });
+    expect(await repo.run("omar@acme.com", "app.draft.get", { app: "sales" })).toMatchObject({
+      ok: true,
+      result: { changed: ["orders"] },
+    });
   });
 
   it("refuses inside the run a change it couldn't ask about", async () => {

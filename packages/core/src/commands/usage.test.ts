@@ -1,6 +1,6 @@
 // usage.status over the fixture client's people and a ledger in memory.
 import { fileURLToPath } from "node:url";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Caps, Context } from "../command.ts";

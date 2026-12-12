@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import type { ReactNode } from "react";
 import type { Session } from "../api.ts";
 import { NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
@@ -68,11 +68,9 @@ function show(path = "/", session = SAM) {
 
 const pages = () => within(screen.getByRole("navigation", { name: "Pages" }));
 const onMac = (mac: boolean) =>
-  vi
-    .spyOn(window.navigator, "userAgent", "get")
-    .mockReturnValue(
-      mac ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" : "Mozilla/5.0 (X11; Linux x86_64)",
-    );
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue(
+    mac ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" : "Mozilla/5.0 (X11; Linux x86_64)",
+  );
 
 beforeEach(() => {
   onMac(true);
@@ -244,8 +242,8 @@ test("a letter goes nowhere without G just before it, held with ⌘, or while ty
   stays();
   const early = new KeyboardEvent("keydown", { key: "g", bubbles: true });
   const late = new KeyboardEvent("keydown", { key: "a", bubbles: true });
-  vi.spyOn(early, "timeStamp", "get").mockReturnValue(1000);
-  vi.spyOn(late, "timeStamp", "get").mockReturnValue(3000);
+  spyOnGetter(early, "timeStamp").mockReturnValue(1000);
+  spyOnGetter(late, "timeStamp").mockReturnValue(3000);
   fireEvent(document.body, early);
   fireEvent(document.body, late);
   stays();

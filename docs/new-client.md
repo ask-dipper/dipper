@@ -230,6 +230,13 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
 
 ### Run the live web app as a service
 
+Run the CLI and web app under the same dedicated account. Keep `DIPPER_DATA_DIR` on an
+encrypted volume and encrypt backups. Dipper stores conversations, chat attachments and draft
+content there. It restricts their own folders to the account (mode `0700`) and their files to
+`0600` on creation or access, including when reopening an existing conversation database.
+Keep other users from writing to the parent directory. Cube needs its separate `cube-drafts`
+mount. Do not grant it access to the entire data directory.
+
 The web app on port 5173 is for the person hosting the client. The one its people sign in to, such
 as behind Tailscale with Google sign-in, runs as a systemd `--user` service on the client's Linux
 machine, and `pnpm client:restart` keeps it on the pinned release too:

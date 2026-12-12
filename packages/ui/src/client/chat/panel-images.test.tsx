@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // Images in the chat panel (concept/chat.md#images): a pasted image goes with the message, shows
 // in the person's bubble, and is sent again with the message when its send failed.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { spyOnGetter, stubGlobal, mocked } from "../../../../../scripts/test/stubs.ts";
 import { ApiError } from "../api.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { fakeChat, show, type FakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
@@ -12,9 +12,9 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
   // happy-dom draws nothing. A small image goes as it is, once the browser has measured it.
-  vi.stubGlobal("createImageBitmap", async () =>
+  stubGlobal("createImageBitmap", async () =>
     Promise.resolve({ width: 10, height: 10, close: () => undefined }),
   );
 });
@@ -73,7 +73,7 @@ describe("images in the chat panel", () => {
 
   it("sends the image again with a message that failed, under the same ID", async () => {
     const chat = chatThat(true);
-    vi.mocked(chat.api.send).mockRejectedValueOnce(new ApiError("Dipper didn't answer."));
+    mocked(chat.api.send).mockRejectedValueOnce(new ApiError("Dipper didn't answer."));
     const box = await pasteInPanel(chat);
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => {
@@ -84,7 +84,7 @@ describe("images in the chat panel", () => {
     await waitFor(() => {
       expect(chat.sent).toHaveLength(1);
     });
-    const calls = vi.mocked(chat.api.send).mock.calls.map(([, message]) => message);
+    const calls = mocked(chat.api.send).mock.calls.map(([, message]) => message);
     expect(calls).toHaveLength(2);
     expect(calls[1]).toMatchObject({ text: "", images: [{ mimeType: "image/png" }] });
     expect(calls[1]?.requestId).toBe(calls[0]?.requestId);

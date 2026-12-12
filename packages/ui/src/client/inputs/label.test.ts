@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { inputLabel } from "./label.ts";
 
 it("uses the label the app's file gives", () => {

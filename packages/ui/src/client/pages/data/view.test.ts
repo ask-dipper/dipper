@@ -1,5 +1,5 @@
 import type { CubeList, ListedCube } from "@dipper/core/browser";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { ACME_CUBES, ORDERS } from "../../../../stories/sample-data.ts";
 import {
   defaultFilters,

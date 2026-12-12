@@ -1,16 +1,16 @@
-// @vitest-environment happy-dom
 // A KPI's sparkline (concept/apps.md#components): its own dataset split by date with
 // `sparkline: true`, or a dataset it names, drawn under the number, which stays the dataset's own.
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../../scripts/test/stubs.ts";
 import type { Api } from "../../api.ts";
 import { fakeApi, THEME } from "../../../../test/client/fake-api.ts";
 import { AppView } from "../../app-view/app-view.tsx";
 
 beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
 });
 
 const RATE = "orders.conversion_rate";

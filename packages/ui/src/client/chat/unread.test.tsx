@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 // The unread dot: on the top bar's chat button and in the Recent list until the reply is on screen.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { mocked } from "../../../../../scripts/test/stubs.ts";
 import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 import { withoutShown } from "./unread.tsx";
@@ -11,7 +11,7 @@ const REPLIED = { ...DETAIL, id: "c9", title: "How did last week compare?", unre
 describe("the unread dot", () => {
   it("shows on the chat button while a reply waits, and not when none does", async () => {
     const chat = fakeChat();
-    vi.mocked(chat.api.list).mockResolvedValue([REPLIED]);
+    mocked(chat.api.list).mockResolvedValue([REPLIED]);
     show(chat);
     await screen.findByRole("button", { name: "Open How did last week compare?" });
     await waitFor(() => {
@@ -20,7 +20,7 @@ describe("the unread dot", () => {
     expect(chat.api.read).not.toHaveBeenCalled();
     cleanup();
     const quiet = fakeChat();
-    vi.mocked(quiet.api.list).mockResolvedValue([{ ...REPLIED, unread: false }]);
+    mocked(quiet.api.list).mockResolvedValue([{ ...REPLIED, unread: false }]);
     show(quiet);
     await screen.findByRole("button", { name: "Open How did last week compare?" });
     expect(screen.queryByText("Unread reply")).toBeNull();
@@ -28,10 +28,10 @@ describe("the unread dot", () => {
 
   it("marks the reply read once its conversation is on screen in the panel", async () => {
     const chat = fakeChat();
-    vi.mocked(chat.api.list).mockResolvedValue([REPLIED]);
-    vi.mocked(chat.api.get).mockResolvedValue(REPLIED);
-    vi.mocked(chat.api.read).mockImplementation(async () => {
-      vi.mocked(chat.api.list).mockResolvedValue([{ ...REPLIED, unread: false }]);
+    mocked(chat.api.list).mockResolvedValue([REPLIED]);
+    mocked(chat.api.get).mockResolvedValue(REPLIED);
+    mocked(chat.api.read).mockImplementation(async () => {
+      mocked(chat.api.list).mockResolvedValue([{ ...REPLIED, unread: false }]);
       return Promise.resolve();
     });
     show(chat);

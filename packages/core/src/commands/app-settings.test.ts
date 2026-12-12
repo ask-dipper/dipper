@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../repo/git.ts";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { ACCESS, clientRepo, failed, fileIn, logOf, SALES } from "./client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -23,11 +23,11 @@ describe("app.set with an icon and a color", () => {
     const repoDir = await clientRepo(true);
     const li = contextAs("li@acme.com", repoDir);
     const look = { app: "sales", icon: "shopping-cart", color: "teal" };
-    await expect(runCommand("app.set", look, li)).resolves.toMatchObject({
+    expect(await runCommand("app.set", look, li)).toMatchObject({
       ok: true,
       result: { id: "sales", icon: "shopping-cart", color: "teal" },
     });
-    await expect(fileIn(repoDir)).resolves.toContain("icon: shopping-cart\ncolor: teal\n");
+    expect(await fileIn(repoDir)).toContain("icon: shopping-cart\ncolor: teal\n");
     expect((await logOf(repoDir))[0]).toBe('li@acme.com: Set the icon of app "Weekly sales"');
     const icon = await runCommand("app.set", { app: "sales", icon: "tag" }, li);
     expect(icon).toMatchObject({ ok: true, result: { icon: "tag", color: "teal" } });
@@ -39,13 +39,13 @@ describe("app.set with an icon and a color", () => {
   it("takes only an icon and a color from the lists", async () => {
     const repoDir = await clientRepo(false);
     const li = contextAs("li@acme.com", repoDir);
-    await expect(
-      runCommand("app.set", { app: "sales", icon: "unicorn" }, li),
-    ).resolves.toMatchObject({ error: { code: "invalid_input" } });
-    await expect(
-      runCommand("app.set", { app: "sales", color: "#ff0000" }, li),
-    ).resolves.toMatchObject({ error: { code: "invalid_input" } });
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
+    expect(await runCommand("app.set", { app: "sales", icon: "unicorn" }, li)).toMatchObject({
+      error: { code: "invalid_input" },
+    });
+    expect(await runCommand("app.set", { app: "sales", color: "#ff0000" }, li)).toMatchObject({
+      error: { code: "invalid_input" },
+    });
+    expect(await fileIn(repoDir)).toBe(SALES);
   });
 });
 
@@ -58,14 +58,14 @@ describe("app.set with a title", () => {
       ok: true,
       result: { id: "sales", title: "Sales by week", updatedBy: "omar@acme.com" },
     });
-    await expect(fileIn(repoDir)).resolves.toBe(
+    expect(await fileIn(repoDir)).toBe(
       SALES.replace("title: Weekly sales", "title: Sales by week"),
     );
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await logOf(repoDir)).toEqual([
       'omar@acme.com: Rename app "Weekly sales" to "Sales by week"',
       "setup@acme.com: Start",
     ]);
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
   });
 
   it("only writes the file where the client repo has no history of its own", async () => {
@@ -74,7 +74,7 @@ describe("app.set with a title", () => {
     const renamed = await runCommand("app.set", input, contextAs("li@acme.com", repoDir));
     expect(renamed).toMatchObject({ ok: true, result: { title: "Sales by week" } });
     expect(renamed).not.toHaveProperty("result.updatedBy");
-    await expect(fileIn(repoDir)).resolves.toContain("title: Sales by week\n");
+    expect(await fileIn(repoDir)).toContain("title: Sales by week\n");
   });
 
   it("never commits to a repo the client repo is only a folder of", async () => {
@@ -85,27 +85,28 @@ describe("app.set with a title", () => {
     await writeFile(join(repoDir, "access.yaml"), ACCESS);
     await writeFile(join(repoDir, "apps", "sales", "app.yaml"), SALES);
     const input = { app: "sales", title: "Sales by week" };
-    await expect(
-      runCommand("app.set", input, contextAs("li@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(fileIn(repoDir)).resolves.toContain("title: Sales by week\n");
-    await expect(git(outer, ["status", "--porcelain"])).resolves.toBe("?? client/\n");
+    expect(await runCommand("app.set", input, contextAs("li@acme.com", repoDir))).toMatchObject({
+      ok: true,
+    });
+    expect(await fileIn(repoDir)).toContain("title: Sales by week\n");
+    expect(await git(outer, ["status", "--porcelain"])).toBe("?? client/\n");
   });
 
   it("commits nothing when the title is already that", async () => {
     const repoDir = await clientRepo(true);
     const input = { app: "sales", title: "Weekly sales" };
-    await expect(
-      runCommand("app.set", input, contextAs("li@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: { updatedBy: "Setup" } });
-    await expect(logOf(repoDir)).resolves.toEqual(["setup@acme.com: Start"]);
+    expect(await runCommand("app.set", input, contextAs("li@acme.com", repoDir))).toMatchObject({
+      ok: true,
+      result: { updatedBy: "Setup" },
+    });
+    expect(await logOf(repoDir)).toEqual(["setup@acme.com: Start"]);
   });
 
   it("changes several settings in one commit, and archives only on its own", async () => {
     const repoDir = await clientRepo(true);
     const li = contextAs("li@acme.com", repoDir);
     const both = { app: "sales", title: "Sales by week", icon: "tag" };
-    await expect(runCommand("app.set", both, li)).resolves.toMatchObject({
+    expect(await runCommand("app.set", both, li)).toMatchObject({
       ok: true,
       result: { title: "Sales by week", icon: "tag" },
     });
@@ -120,7 +121,7 @@ describe("app.set with a title", () => {
       [{ groups: ["finance"] }, "Give visibility with groups."],
       [{}, "Name a setting to change."],
     ] as const) {
-      await expect(runCommand("app.set", { app: "sales", ...input }, li)).resolves.toEqual(
+      expect(await runCommand("app.set", { app: "sales", ...input }, li)).toEqual(
         failed("invalid_input", message),
       );
     }
@@ -129,16 +130,16 @@ describe("app.set with a title", () => {
   it("is for editors who can see the app", async () => {
     const repoDir = await clientRepo(false);
     const input = { app: "sales", title: "Sales by week" };
-    await expect(runCommand("app.set", input, contextAs("sam@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("app.set", input, contextAs("sam@acme.com", repoDir))).toEqual(
       failed("forbidden", "app.set needs the editor role or higher, an admin."),
     );
-    await expect(runCommand("app.set", input, contextAs("ana@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("app.set", input, contextAs("ana@acme.com", repoDir))).toEqual(
       failed("not_found", "There is no app sales."),
     );
-    await expect(
-      runCommand("app.set", { app: "sales", title: " " }, contextAs("li@acme.com", repoDir)),
-    ).resolves.toMatchObject({ error: { code: "invalid_input" } });
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
+    expect(
+      await runCommand("app.set", { app: "sales", title: " " }, contextAs("li@acme.com", repoDir)),
+    ).toMatchObject({ error: { code: "invalid_input" } });
+    expect(await fileIn(repoDir)).toBe(SALES);
   });
 });
 
@@ -148,19 +149,19 @@ describe("app.set with a description", () => {
     const editor = contextAs("li@acme.com", repoDir);
     const app = "sales";
     const description = "Weekly net sales and returns.";
-    await expect(runCommand("app.set", { app, description }, editor)).resolves.toMatchObject({
+    expect(await runCommand("app.set", { app, description }, editor)).toMatchObject({
       ok: true,
       result: { title: "Weekly sales", description },
     });
-    await expect(fileIn(repoDir)).resolves.toContain(`description: ${description}\n`);
+    expect(await fileIn(repoDir)).toContain(`description: ${description}\n`);
     expect((await logOf(repoDir))[0]).toBe(
       'li@acme.com: Change the description of app "Weekly sales"',
     );
 
     const updated = "Net sales and returns by channel.";
-    await expect(
-      runCommand("app.set", { app, title: "Sales by channel", description: updated }, editor),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("app.set", { app, title: "Sales by channel", description: updated }, editor),
+    ).toMatchObject({
       ok: true,
       result: { title: "Sales by channel", description: updated },
     });
@@ -174,10 +175,11 @@ describe("app.set with a description", () => {
   it("uses the same permissions as renaming", async () => {
     const repoDir = await clientRepo(false);
     const input = { app: "sales", description: "Weekly net sales and returns." };
-    await expect(
-      runCommand("app.set", input, contextAs("sam@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
+    expect(await runCommand("app.set", input, contextAs("sam@acme.com", repoDir))).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await fileIn(repoDir)).toBe(SALES);
   });
 });
 
@@ -186,16 +188,14 @@ describe("app.set with visibility", () => {
     const repoDir = await clientRepo(true);
     fake.members.set("marketing", [{ name: "orders.cogs", kind: "measure" }]);
     const input = { app: "sales", visibility: "restricted", groups: ["finance", "marketing"] };
-    await expect(
-      runCommand("app.set", input, contextAs("li@acme.com", repoDir)),
-    ).resolves.toMatchObject({
+    expect(await runCommand("app.set", input, contextAs("li@acme.com", repoDir))).toMatchObject({
       ok: true,
       result: { visibility: "restricted", groups: ["finance", "marketing"] },
     });
-    await expect(fileIn(repoDir)).resolves.toBe(
+    expect(await fileIn(repoDir)).toBe(
       SALES.replace("groups: [finance]", "groups: [finance, marketing]"),
     );
-    await expect(logOf(repoDir)).resolves.toContain(
+    expect(await logOf(repoDir)).toContain(
       'li@acme.com: Share app "Weekly sales" with finance, marketing',
     );
   });
@@ -237,38 +237,48 @@ describe("app.set with visibility", () => {
   it("refuses access wider than the app's datasets allow, as dipper validate does", async () => {
     const repoDir = await clientRepo(false);
     const li = contextAs("li@acme.com", repoDir);
-    await expect(
-      runCommand("app.set", { app: "sales", visibility: "workspace" }, li),
-    ).resolves.toEqual(
+    expect(await runCommand("app.set", { app: "sales", visibility: "workspace" }, li)).toEqual(
       failed(
         "invalid_input",
         "Everyone who can sign in sees the app, but the everyone group can't see orders.cogs. Make it restricted with access: { visibility: restricted, groups: [...] }.",
       ),
     );
-    await expect(
-      runCommand("app.set", { app: "sales", visibility: "restricted", groups: ["marketing"] }, li),
-    ).resolves.toEqual(
+    expect(
+      await runCommand(
+        "app.set",
+        { app: "sales", visibility: "restricted", groups: ["marketing"] },
+        li,
+      ),
+    ).toEqual(
       failed("invalid_input", "The app is shared with marketing, which can't see orders.cogs."),
     );
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
+    expect(await fileIn(repoDir)).toBe(SALES);
   });
 
   it("refuses groups access.yaml doesn't have, and groups on a workspace app", async () => {
     const repoDir = await clientRepo(false);
     const li = contextAs("li@acme.com", repoDir);
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "app.set",
         { app: "sales", visibility: "restricted", groups: ["finance", "ops"] },
         li,
       ),
-    ).resolves.toEqual(failed("invalid_input", "access.yaml has no group ops."));
-    await expect(
-      runCommand("app.set", { app: "sales", visibility: "workspace", groups: ["finance"] }, li),
-    ).resolves.toMatchObject({ error: { code: "invalid_input" } });
-    await expect(
-      runCommand("app.set", { app: "sales", visibility: "restricted", groups: ["everyone"] }, li),
-    ).resolves.toMatchObject({ error: { code: "invalid_input" } });
+    ).toEqual(failed("invalid_input", "access.yaml has no group ops."));
+    expect(
+      await runCommand(
+        "app.set",
+        { app: "sales", visibility: "workspace", groups: ["finance"] },
+        li,
+      ),
+    ).toMatchObject({ error: { code: "invalid_input" } });
+    expect(
+      await runCommand(
+        "app.set",
+        { app: "sales", visibility: "restricted", groups: ["everyone"] },
+        li,
+      ),
+    ).toMatchObject({ error: { code: "invalid_input" } });
   });
 
   it("makes an app workspace, or leaves it to its owner and admins", async () => {
@@ -278,15 +288,15 @@ describe("app.set with visibility", () => {
       { name: "orders.cogs", kind: "measure" },
     ]);
     const li = contextAs("li@acme.com", repoDir);
-    await expect(
-      runCommand("app.set", { app: "sales", visibility: "workspace" }, li),
-    ).resolves.toMatchObject({ ok: true, result: { visibility: "workspace", groups: [] } });
-    await expect(fileIn(repoDir)).resolves.toContain("\naccess: { visibility: workspace }\n");
-    await expect(
-      runCommand("app.set", { app: "sales", visibility: "restricted" }, li),
-    ).resolves.toMatchObject({ ok: true, result: { visibility: "restricted", groups: [] } });
-    await expect(fileIn(repoDir)).resolves.toContain("\naccess: { visibility: restricted }\n");
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(
+      await runCommand("app.set", { app: "sales", visibility: "workspace" }, li),
+    ).toMatchObject({ ok: true, result: { visibility: "workspace", groups: [] } });
+    expect(await fileIn(repoDir)).toContain("\naccess: { visibility: workspace }\n");
+    expect(
+      await runCommand("app.set", { app: "sales", visibility: "restricted" }, li),
+    ).toMatchObject({ ok: true, result: { visibility: "restricted", groups: [] } });
+    expect(await fileIn(repoDir)).toContain("\naccess: { visibility: restricted }\n");
+    expect(await logOf(repoDir)).toEqual([
       'li@acme.com: Restrict app "Weekly sales" to its owner and admins',
       'li@acme.com: Share app "Weekly sales" with the workspace',
       "setup@acme.com: Start",
@@ -298,70 +308,79 @@ describe("app.set with an owner", () => {
   it("lets an admin hand the app to a person in access.yaml", async () => {
     const repoDir = await clientRepo(true);
     const maya = contextAs("maya@acme.com", repoDir);
-    await expect(
-      runCommand("app.set", { app: "sales", owner: "Omar@acme.com" }, maya),
-    ).resolves.toMatchObject({ ok: true, result: { owner: "omar@acme.com" } });
-    await expect(fileIn(repoDir)).resolves.toBe(SALES.replace("li@acme.com", "omar@acme.com"));
-    await expect(logOf(repoDir)).resolves.toContain(
+    expect(
+      await runCommand("app.set", { app: "sales", owner: "Omar@acme.com" }, maya),
+    ).toMatchObject({ ok: true, result: { owner: "omar@acme.com" } });
+    expect(await fileIn(repoDir)).toBe(SALES.replace("li@acme.com", "omar@acme.com"));
+    expect(await logOf(repoDir)).toContain(
       'maya@acme.com: Set owner of app "Weekly sales" to omar@acme.com',
     );
-    await expect(
-      runCommand("app.set", { app: "sales", owner: "eve@else.com" }, maya),
-    ).resolves.toEqual(failed("invalid_input", "eve@else.com isn't listed in access.yaml."));
+    expect(await runCommand("app.set", { app: "sales", owner: "eve@else.com" }, maya)).toEqual(
+      failed("invalid_input", "eve@else.com isn't listed in access.yaml."),
+    );
   });
 
   it("gives a starter app, which has none, an owner", async () => {
     const repoDir = await clientRepo(false, SALES.replace("owner: li@acme.com\n", ""));
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "app.set",
         { app: "sales", owner: "li@acme.com" },
         contextAs("maya@acme.com", repoDir),
       ),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
+    ).toMatchObject({ ok: true });
+    expect(await fileIn(repoDir)).toBe(SALES);
   });
 
   it("is for admins only, even on their own app", async () => {
     const repoDir = await clientRepo(false);
     const input = { app: "sales", owner: "omar@acme.com" };
     for (const email of ["li@acme.com", "omar@acme.com"]) {
-      await expect(runCommand("app.set", input, contextAs(email, repoDir))).resolves.toEqual(
+      expect(await runCommand("app.set", input, contextAs(email, repoDir))).toEqual(
         failed("forbidden", "Only admins change an app's owner."),
       );
     }
-    await expect(
-      runCommand("app.set", input, contextAs("sam@acme.com", repoDir)),
-    ).resolves.toMatchObject({ error: { code: "forbidden" } });
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
+    expect(await runCommand("app.set", input, contextAs("sam@acme.com", repoDir))).toMatchObject({
+      error: { code: "forbidden" },
+    });
+    expect(await fileIn(repoDir)).toBe(SALES);
   });
 
   it("lets an admin with the viewer role set the owner", async () => {
     const repoDir = await clientRepo(false);
     const input = { app: "sales", owner: "omar@acme.com" };
-    await expect(
-      runCommand("app.set", input, contextAs("nia@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: { owner: "omar@acme.com" } });
+    expect(await runCommand("app.set", input, contextAs("nia@acme.com", repoDir))).toMatchObject({
+      ok: true,
+      result: { owner: "omar@acme.com" },
+    });
   });
 });
 
 describe("app.set with locked", () => {
   it("lets the owner lock and an admin unlock", async () => {
     const repoDir = await clientRepo(true);
-    await expect(
-      runCommand("app.set", { app: "sales", locked: true }, contextAs("li@acme.com", repoDir)),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand(
+        "app.set",
+        { app: "sales", locked: true },
+        contextAs("li@acme.com", repoDir),
+      ),
+    ).toMatchObject({
       ok: true,
       result: { locked: true, can: { edit: true, lock: true } },
     });
-    await expect(fileIn(repoDir)).resolves.toBe(
+    expect(await fileIn(repoDir)).toBe(
       SALES.replace("li@acme.com\n", "li@acme.com\nlocked: true\n"),
     );
-    await expect(
-      runCommand("app.set", { app: "sales", locked: false }, contextAs("maya@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: { locked: false } });
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(
+      await runCommand(
+        "app.set",
+        { app: "sales", locked: false },
+        contextAs("maya@acme.com", repoDir),
+      ),
+    ).toMatchObject({ ok: true, result: { locked: false } });
+    expect(await fileIn(repoDir)).toBe(SALES);
+    expect(await logOf(repoDir)).toEqual([
       'maya@acme.com: Unlock app "Weekly sales"',
       'li@acme.com: Lock app "Weekly sales"',
       "setup@acme.com: Start",
@@ -372,27 +391,23 @@ describe("app.set with locked", () => {
     const repoDir = await clientRepo(false);
     const refused = failed("forbidden", "Only an app's owner and admins lock or unlock it.");
     for (const locked of [true, false]) {
-      await expect(
-        runCommand("app.set", { app: "sales", locked }, contextAs("omar@acme.com", repoDir)),
-      ).resolves.toEqual(refused);
-      await expect(
-        runCommand("app.set", { app: "sales", locked }, contextAs("sam@acme.com", repoDir)),
-      ).resolves.toEqual(failed("forbidden", "app.set needs the editor role or higher, an admin."));
+      expect(
+        await runCommand("app.set", { app: "sales", locked }, contextAs("omar@acme.com", repoDir)),
+      ).toEqual(refused);
+      expect(
+        await runCommand("app.set", { app: "sales", locked }, contextAs("sam@acme.com", repoDir)),
+      ).toEqual(failed("forbidden", "app.set needs the editor role or higher, an admin."));
     }
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
+    expect(await fileIn(repoDir)).toBe(SALES);
   });
 
   it("lets an admin with the viewer role lock and unlock", async () => {
     const repoDir = await clientRepo(false);
     const asNia = contextAs("nia@acme.com", repoDir);
-    await expect(
-      runCommand("app.set", { app: "sales", locked: true }, asNia),
-    ).resolves.toMatchObject({
+    expect(await runCommand("app.set", { app: "sales", locked: true }, asNia)).toMatchObject({
       result: { locked: true },
     });
-    await expect(
-      runCommand("app.set", { app: "sales", locked: false }, asNia),
-    ).resolves.toMatchObject({
+    expect(await runCommand("app.set", { app: "sales", locked: false }, asNia)).toMatchObject({
       result: { locked: false },
     });
   });

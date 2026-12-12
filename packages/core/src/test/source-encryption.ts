@@ -3,7 +3,7 @@ import { generateKeyPairSync, type KeyObject } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { compactDecrypt } from "jose";
-import { expect } from "vitest";
+import { expect } from "bun:test";
 
 export const ENCRYPTION = {
   format: "compact-jwe-v1",

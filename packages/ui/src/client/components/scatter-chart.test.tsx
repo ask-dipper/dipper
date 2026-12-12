@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { formatTick } from "../data/format.ts";
 import type { ScatterData } from "../data/scatter.ts";
 import { ScatterChart, tooltipRows } from "./scatter-chart.tsx";

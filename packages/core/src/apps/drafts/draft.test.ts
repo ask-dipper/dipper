@@ -2,7 +2,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { contextIn } from "../../commands/client-repo.ts";
 import { createAppDraft, memoryAppDrafts, rewriteAppDrafts } from "./draft.ts";
 
@@ -23,15 +23,15 @@ describe("rewriteAppDrafts", () => {
       },
     }));
     expect(changed).toEqual(["sales"]);
-    await expect(drafts.get("sales")).resolves.toMatchObject({
+    expect(await drafts.get("sales")).toMatchObject({
       version: 2,
       draft: { base: { text: "id: sales\ntitle: Sales\nmetric: orders.net_rev\n" } },
     });
-    await expect(drafts.get("ops")).resolves.toMatchObject({ version: 1 });
+    expect(await drafts.get("ops")).toMatchObject({ version: 1 });
 
     // An invalid rewrite (wrong schema shape) is ignored without corrupting the stored draft.
     const invalid = await rewriteAppDrafts(context, () => ({ broken: true }));
     expect(invalid).toEqual([]);
-    await expect(drafts.get("sales")).resolves.toMatchObject({ version: 2 });
+    expect(await drafts.get("sales")).toMatchObject({ version: 2 });
   });
 });

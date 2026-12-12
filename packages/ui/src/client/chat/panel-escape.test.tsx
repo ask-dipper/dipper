@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // Escape in the chat panel: it closes what is open over the panel first, then hands the keyboard
 // to the page, with the panel left open.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 import { loadAskBox } from "./ask-box-lazy.tsx";
@@ -11,7 +11,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 describe("Escape in the chat panel", () => {

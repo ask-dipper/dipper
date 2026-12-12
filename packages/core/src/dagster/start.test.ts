@@ -1,6 +1,7 @@
 // Starting a load and switching its schedules, each of which finds the one job by name and reads
 // it alone, against a fake Dagster answering with replies recorded from Dagster 1.13.28.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { dagsterLoads } from "./client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "./fake.ts";
 import jobMissing from "./fixtures/job-missing.json" with { type: "json" };
@@ -69,14 +70,16 @@ describe("start", () => {
 
   it("refuses a schedule the load doesn't have, and asks Dagster to start nothing", async () => {
     dagster.replies.push(...jobReplies(scheduleRuns, "shopify_orders_dlt_load"));
-    await expect(
-      dagsterLoads(dagster.url).start({
-        load: "shopify_orders_dlt_load",
-        settings: {},
-        tags,
-        schedule: "nope",
-      }),
-    ).rejects.toMatchObject({
+    expect(
+      await rejectionOf(
+        dagsterLoads(dagster.url).start({
+          load: "shopify_orders_dlt_load",
+          settings: {},
+          tags,
+          schedule: "nope",
+        }),
+      ),
+    ).toMatchObject({
       code: "not_found",
       message:
         "shopify_orders_dlt_load has no schedule named nope. Its schedules are shopify_orders_dlt_lookback_schedule, shopify_orders_dlt_refresh_schedule.",
@@ -88,9 +91,11 @@ describe("start", () => {
     dagster.replies.push(...jobReplies(listing, "shop_orders_load"), {
       body: { data: { launchRun: { __typename: "UnauthorizedError" } } },
     });
-    await expect(
-      dagsterLoads(dagster.url).start({ load: "shop_orders_load", settings: {}, tags }),
-    ).rejects.toMatchObject({ code: "forbidden" });
+    expect(
+      await rejectionOf(
+        dagsterLoads(dagster.url).start({ load: "shop_orders_load", settings: {}, tags }),
+      ),
+    ).toMatchObject({ code: "forbidden" });
   });
 
   it("says so when the schedule would start no run now", async () => {
@@ -105,14 +110,16 @@ describe("start", () => {
     dagster.replies.push(...jobReplies(scheduleRuns, "shopify_orders_dlt_load"), {
       body: skipped,
     });
-    await expect(
-      dagsterLoads(dagster.url).start({
-        load: "shopify_orders_dlt_load",
-        settings: {},
-        tags,
-        schedule: "shopify_orders_dlt_refresh_schedule",
-      }),
-    ).rejects.toMatchObject({
+    expect(
+      await rejectionOf(
+        dagsterLoads(dagster.url).start({
+          load: "shopify_orders_dlt_load",
+          settings: {},
+          tags,
+          schedule: "shopify_orders_dlt_refresh_schedule",
+        }),
+      ),
+    ).toMatchObject({
       code: "conflict",
       message: "shopify_orders_dlt_refresh_schedule would start no run now: Nothing new to read",
     });
@@ -168,7 +175,7 @@ describe("start", () => {
       settings: {},
       tags,
     });
-    await expect(starting).rejects.toMatchObject({
+    expect(await rejectionOf(starting)).toMatchObject({
       code: "not_found",
       message: "There is no load named shop_orders_history.",
     });
@@ -186,7 +193,7 @@ describe("start", () => {
   ])("refuses %s before it asks Dagster to start", async (_what, settings, message) => {
     dagster.replies.push(...jobReplies(listing, "shop_orders_load"));
     const starting = dagsterLoads(dagster.url).start({ load: "shop_orders_load", settings, tags });
-    await expect(starting).rejects.toMatchObject({ code: "invalid_input", message });
+    expect(await rejectionOf(starting)).toMatchObject({ code: "invalid_input", message });
     expect(dagster.received).toHaveLength(2);
   });
 
@@ -197,7 +204,7 @@ describe("start", () => {
       settings: { start: "2026-11-01" },
       tags,
     });
-    await expect(starting).rejects.toMatchObject({
+    expect(await rejectionOf(starting)).toMatchObject({
       code: "invalid_input",
       message: "mail_profiles_load takes no settings.",
     });
@@ -210,7 +217,7 @@ describe("start", () => {
       settings: { workers: 2 },
       tags,
     });
-    await expect(starting).rejects.toMatchObject({
+    expect(await rejectionOf(starting)).toMatchObject({
       code: "invalid_input",
       message: "Dagster refused the settings of shop_orders_load: workers.",
     });
@@ -224,7 +231,7 @@ describe("start", () => {
       settings: {},
       tags,
     });
-    await expect(starting).rejects.toMatchObject({
+    expect(await rejectionOf(starting)).toMatchObject({
       code: "not_found",
       message: "There is no load named mail_profiles_load.",
     });
@@ -238,7 +245,7 @@ describe("start", () => {
       settings: {},
       tags,
     });
-    await expect(starting).rejects.toMatchObject({
+    expect(await rejectionOf(starting)).toMatchObject({
       code: "not_found",
       message: "There is no load named mail_profiles_load.",
     });
@@ -253,10 +260,13 @@ describe("switchSchedule", () => {
     dagster.replies.push({ body: listing });
     const loads = dagsterLoads(dagster.url);
     const current = (await loads.list()).find(({ name }) => name === change.load);
+    if (current === undefined) {
+      throw new Error("Expected the current load in the listing.");
+    }
     dagster.replies.push(...jobReplies(listing, change.load));
     const before = dagster.received.length;
     expect(await loads.switchSchedule(change)).toEqual(current);
-    expect(dagster.received.slice(before).map(({ query }) => query)).toEqual([
+    expect(dagster.received.slice(before).map(({ query }) => query)).toEqual<unknown>([
       expect.stringContaining("query Names"),
       expect.stringContaining("query Job"),
     ]);
@@ -321,7 +331,7 @@ describe("switchSchedule", () => {
       schedule: "mail_profiles_refresh_schedule",
       on: true,
     });
-    await expect(switching).rejects.toMatchObject({
+    expect(await rejectionOf(switching)).toMatchObject({
       code: "not_found",
       message:
         "shop_orders_load has no schedule named mail_profiles_refresh_schedule. Its schedules are shop_orders_lookback_schedule, shop_orders_refresh_schedule.",
@@ -336,7 +346,7 @@ describe("switchSchedule", () => {
       schedule: "shop_orders_refresh_schedule",
       on: true,
     });
-    await expect(switching).rejects.toMatchObject({
+    expect(await rejectionOf(switching)).toMatchObject({
       code: "not_found",
       message: "There is no load named shop_orders_history.",
     });
@@ -349,7 +359,7 @@ describe("switchSchedule", () => {
       schedule: "shop_orders_refresh_schedule",
       on: false,
     });
-    await expect(switching).rejects.toMatchObject({
+    expect(await rejectionOf(switching)).toMatchObject({
       code: "not_found",
       message: "shop_orders_load has no schedule named shop_orders_refresh_schedule.",
     });

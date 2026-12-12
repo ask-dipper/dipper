@@ -4,7 +4,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { memoryStores } from "@dipper/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { repoDir, testConfig } from "../test/server-harness.ts";
 import { addLogSink, type LogLine } from "./telemetry/log.ts";
@@ -58,7 +59,10 @@ describe("the chat's agent", () => {
       memoryStores(() => undefined),
     );
     const { web } = await contextOf("sam@acme.com");
-    await expect(web?.read("http://127.0.0.1/")).rejects.toThrow(
+    if (web === undefined) {
+      throw new Error("Missing the configured web reader.");
+    }
+    expect((await rejectionOf(web.read("http://127.0.0.1/"))).message).toMatch(
       "Dipper's outbound proxy isn't running, so it can't read web pages.",
     );
   });

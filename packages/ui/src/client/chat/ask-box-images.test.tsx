@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // Images in the ask box (concept/chat.md#images): pasting or dropping one adds it above the text,
 // and it is sent with the message, or alone.
 import { ChatCatalogProvider, EMPTY_CATALOG } from "./chat-catalog.ts";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { AskBox } from "./ask-box.tsx";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import type { Shrink } from "./shrink-image.ts";

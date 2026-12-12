@@ -6,7 +6,8 @@ import { join } from "node:path";
 import type { Context } from "@dipper/core";
 import type { JsonObject } from "@earendil-works/pi-ai";
 import type { Message } from "@earendil-works/pi-ai";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { answerAfter, calls, questionsIn, runs, toolTexts } from "../test/fixtures.ts";
 import { openChat, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 
@@ -98,7 +99,7 @@ async function fourSchedules() {
   at.repoDir = chat.repoDir;
   await chat.agent.send(DEV, chat.id, { text: "Set the daily loads to midnight." });
   await chat.agent.idle(DEV, chat.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(chat.events)).toHaveLength(1);
   });
   return { ...chat, seen };
@@ -144,7 +145,7 @@ it("asks once about a mix of changes, in the order given", async () => {
   ]);
   await t.agent.send(DEV, t.id, { text: "Tidy these up." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   expect(questionsIn(t.events)[0]?.questions[0]?.question).toBe("Make these 4 changes?");
@@ -176,7 +177,7 @@ async function refused(together: JsonObject[]) {
   );
   await t.agent.send(DEV, t.id, { text: "Go ahead." });
   await t.agent.idle(DEV, t.id);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "no", ok: false }),
   );
   expect(questionsIn(t.events)).toHaveLength(0);
@@ -284,7 +285,7 @@ it("says on each line what its own question would, and once what every line shar
   ]);
   await t.agent.send(DEV, t.id, { text: "Load both." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   const allowing = questionsIn(t.events)[0]?.questions[0]?.options[0]?.description ?? "";
@@ -313,7 +314,7 @@ it("refuses a set whose rules the agent hasn't read, as Dipper's own words, then
   expect(first).toContain('<set-rules set="apps">');
   // A block inside a tool result is data, which the agent's rules tell it not to follow.
   expect(first).not.toContain("<tool-result");
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   expect(questionsIn(t.events)[0]?.id).toBe("write-again");

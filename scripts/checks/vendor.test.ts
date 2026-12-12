@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { compareVendor, countLines, scanVendorFiles, tightenBudgets } from "./vendor.ts";
 
 describe("countLines", () => {
@@ -38,7 +38,7 @@ describe("scanVendorFiles and compareVendor", () => {
       ["packages/ui/src/vendor/bklit/chart.tsx", "packages/ui/src/vendor/bklit/README.md"],
       () => "a\nb\n",
     );
-    expect(compareVendor(scan, {})).toEqual([
+    expect(compareVendor(scan, {})).toEqual<unknown>([
       expect.stringContaining(
         "packages/ui/src/vendor/bklit/ has 1 files (2 lines), but vendor-budget.json allows 0 files (0 lines).",
       ),
@@ -50,7 +50,7 @@ describe("scanVendorFiles and compareVendor", () => {
       ["packages/ui/src/vendor/shadcn/button.tsx", "packages/ui/src/vendor/shadcn/README.md"],
       () => "a\n",
     );
-    expect(compareVendor(scan, { shadcn: { files: 2, lines: 10 } })).toEqual([
+    expect(compareVendor(scan, { shadcn: { files: 2, lines: 10 } })).toEqual<unknown>([
       expect.stringContaining("Run `pnpm fix` to ratchet vendor-budget.json down."),
     ]);
   });

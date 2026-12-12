@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { formatDateTime, formatSingle, formatStamp } from "@dipper/contracts";
 
 it("keeps the comma between a date and its time even when the locale adds 'at'", () => {

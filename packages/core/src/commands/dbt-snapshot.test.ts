@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";
@@ -356,12 +357,12 @@ describe("dbt.snapshot.remove", () => {
     expect(await git(repoDir, ["log", "-1", "--format=%ae %s"])).toBe(
       `${OMAR} Remove dbt snapshot ${NAME}\n`,
     );
-    await expect(readFile(join(repoDir, FILE), "utf8")).rejects.toThrow();
+    expect(await rejectionOf(readFile(join(repoDir, FILE), "utf8"))).toBeInstanceOf(Error);
     expect(drop).toHaveBeenCalledWith(DROPS.modelTable, NAME, expect.anything(), undefined);
   });
 
   it("says, when the warehouse can't be read, that the history exists nowhere else", async () => {
-    await expect(snapshotRemoveSummary(as(OMAR), NAME)).resolves.toBe(
+    expect(await snapshotRemoveSummary(as(OMAR), NAME)).toBe(
       `Dipper couldn't read ${NAME}'s history or count its rows. Its history exists nowhere else, so removing it deletes it for good.`,
     );
   });
@@ -384,23 +385,23 @@ select * from {{ ref('dim_items') }}
 
   it("keeps the query and history key through check and publish", async () => {
     const who = as(OMAR);
-    await expect(runCommand("dbt.snapshot.get", { snapshot: NAME }, who)).resolves.toMatchObject({
+    expect(await runCommand("dbt.snapshot.get", { snapshot: NAME }, who)).toMatchObject({
       ok: true,
       result: { file, text: original },
     });
-    await expect(runCommand("dbt.snapshot.edit", edit, who)).resolves.toMatchObject({
+    expect(await runCommand("dbt.snapshot.edit", edit, who)).toMatchObject({
       ok: true,
       result: { version: 1 },
     });
-    await expect(runCommand("dbt.snapshot.get", { snapshot: NAME }, who)).resolves.toMatchObject({
+    expect(await runCommand("dbt.snapshot.get", { snapshot: NAME }, who)).toMatchObject({
       ok: true,
       result: { draft: { version: 1, checkCols: edit.checkCols } },
     });
     expect(await readFile(join(repoDir, file), "utf8")).toBe(original);
-    await expect(runCommand("draft.check", target, who)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("draft.check", target, who)).toMatchObject({ ok: true });
     const checked = (await git(repoDir, ["rev-parse", `dipper/dbt-check/${NAME}`])).trim();
     checks.latest.mockResolvedValue(passed(1, checked));
-    await expect(runCommand("draft.publish", target, who)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("draft.publish", target, who)).toMatchObject({ ok: true });
     expect(await readFile(join(repoDir, file), "utf8")).toBe(
       original.replace("['category']", JSON.stringify(edit.checkCols)),
     );
@@ -410,17 +411,18 @@ select * from {{ ref('dim_items') }}
     const who = as(OMAR);
     expect(messageOf(await draft())).toContain("dbt.snapshot.edit");
     await runCommand("dbt.snapshot.edit", edit, who);
-    await expect(runCommand("dbt.snapshot.edit", edit, who)).resolves.toMatchObject({
+    expect(await runCommand("dbt.snapshot.edit", edit, who)).toMatchObject({
       ok: false,
       error: { code: "conflict" },
     });
     await writeFile(join(repoDir, file), `${original}\n`);
-    await expect(
-      runCommand("dbt.snapshot.edit", { ...edit, version: 1 }, who),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-    await expect(
-      runCommand("draft.preview", { kind: target.kind, name: NAME }, who),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await runCommand("dbt.snapshot.edit", { ...edit, version: 1 }, who)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(await runCommand("draft.preview", { kind: target.kind, name: NAME }, who)).toMatchObject(
+      { ok: false, error: { code: "conflict" } },
+    );
   });
 
   it("refuses to replace an open SQL draft after its declaration is renamed", async () => {
@@ -431,7 +433,7 @@ select * from {{ ref('dim_items') }}
 
   it("refuses a second declaration in model YAML", async () => {
     await writeFile(join(repoDir, "transform/models/other.yml"), EXPECTED);
-    await expect(runCommand("dbt.snapshot.edit", edit, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("dbt.snapshot.edit", edit, as(OMAR))).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
@@ -443,7 +445,7 @@ select * from {{ ref('dim_items') }}
       `${original}\n${original.replace(NAME, "another")}`,
     ]) {
       await writeFile(join(repoDir, file), source);
-      await expect(runCommand("dbt.snapshot.edit", edit, as(OMAR))).resolves.toMatchObject({
+      expect(await runCommand("dbt.snapshot.edit", edit, as(OMAR))).toMatchObject({
         ok: false,
         error: { code: "invalid_input" },
       });

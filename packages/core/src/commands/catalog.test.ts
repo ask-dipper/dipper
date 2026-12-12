@@ -2,7 +2,7 @@
 // to what the person's surface and role allow.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Surface } from "../command.ts";
 import { commands, listCommands, listGroups, runCommand } from "../registry.ts";
 import { COMMAND_GROUPS, commandGroup, describeCommand } from "./catalog.ts";
@@ -28,9 +28,7 @@ describe("command.list", () => {
   });
 
   it("names a group that doesn't exist or has nothing for the person", async () => {
-    await expect(
-      runCommand("command.list", { group: "token" }, as("sam@acme.com")),
-    ).resolves.toEqual({
+    expect(await runCommand("command.list", { group: "token" }, as("sam@acme.com"))).toEqual({
       ok: false,
       error: { code: "not_found", message: "There is no command group named token." },
     });
@@ -65,13 +63,14 @@ describe("a command only a support account may run", () => {
     for (const surface of [CHAT, { name: "cli" } as const]) {
       const sam = as("sam@acme.com", surface);
       expect(listGroups(sam).map(({ group }) => group)).not.toContain("feedback");
-      await expect(runCommand("command.list", { group: "feedback" }, sam)).resolves.toMatchObject({
+      expect(await runCommand("command.list", { group: "feedback" }, sam)).toMatchObject({
         ok: false,
         error: { code: "not_found" },
       });
-      await expect(
-        runCommand("command.describe", { name: "feedback.file" }, sam),
-      ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+      expect(await runCommand("command.describe", { name: "feedback.file" }, sam)).toMatchObject({
+        ok: false,
+        error: { code: "not_found" },
+      });
     }
   });
 
@@ -81,9 +80,7 @@ describe("a command only a support account may run", () => {
         group: "feedback",
         about: "File an issue with the Dipper team about a problem in Dipper.",
       });
-      await expect(
-        runCommand("command.list", { group: "feedback" }, support(surface)),
-      ).resolves.toEqual({
+      expect(await runCommand("command.list", { group: "feedback" }, support(surface))).toEqual({
         ok: true,
         result: {
           commands: [
@@ -94,9 +91,9 @@ describe("a command only a support account may run", () => {
           ],
         },
       });
-      await expect(
-        runCommand("command.describe", { name: "feedback.file" }, support(surface)),
-      ).resolves.toMatchObject({
+      expect(
+        await runCommand("command.describe", { name: "feedback.file" }, support(surface)),
+      ).toMatchObject({
         ok: true,
         result: { name: "feedback.file", effects: "external" },
       });
@@ -119,7 +116,7 @@ describe("the catalog for context.publish", () => {
     const listed = await runCommand("command.list", { group }, admin);
     expect(listed).toMatchObject({ ok: true });
     expect(JSON.stringify(listed)).toContain(`"name":"${name}"`);
-    await expect(runCommand("command.describe", { name }, admin)).resolves.toMatchObject({
+    expect(await runCommand("command.describe", { name }, admin)).toMatchObject({
       ok: true,
       result: { name, effects: "write", role: "viewer" },
     });
@@ -136,7 +133,7 @@ describe("the catalog for context.publish", () => {
     const listed = await runCommand("command.list", { group }, context);
     expect(listed).toMatchObject({ ok: true });
     expect(JSON.stringify(listed)).not.toContain(`"name":"${name}"`);
-    await expect(runCommand("command.describe", { name }, context)).resolves.toMatchObject({
+    expect(await runCommand("command.describe", { name }, context)).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
@@ -145,7 +142,9 @@ describe("the catalog for context.publish", () => {
 
 describe("the home page's commands", () => {
   it("let the in-app agent read and choose the person's Home, and not read a tile", () => {
-    expect(names("sam@acme.com")).toEqual(expect.arrayContaining(["home.metric.list", "home.set"]));
+    expect(names("sam@acme.com")).toEqual<unknown>(
+      expect.arrayContaining(["home.metric.list", "home.set"]),
+    );
     expect(names("sam@acme.com")).not.toContain("home.metric.run");
     expect(names("sam@acme.com", { name: "cli" })).toContain("home.metric.run");
   });
@@ -178,21 +177,21 @@ describe("the catalog on an MCP connection that only reads", () => {
 
   it("describes no write command", async () => {
     for (const name of ["app.set", "term.publish", "load.start"]) {
-      await expect(
-        runCommand("command.describe", { name }, readOnly("omar@acme.com")),
-      ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+      expect(
+        await runCommand("command.describe", { name }, readOnly("omar@acme.com")),
+      ).toMatchObject({ ok: false, error: { code: "not_found" } });
     }
-    await expect(
-      runCommand("command.describe", { name: "app.list" }, readOnly("omar@acme.com")),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("command.describe", { name: "app.list" }, readOnly("omar@acme.com")),
+    ).toMatchObject({ ok: true });
   });
 });
 
 describe("command.describe", () => {
   it("gives one command's description, effects, role, and input schema", async () => {
-    await expect(
-      runCommand("command.describe", { name: "app.set" }, as("li@acme.com")),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("command.describe", { name: "app.set" }, as("li@acme.com")),
+    ).toMatchObject({
       ok: true,
       result: {
         name: "app.set",
@@ -228,9 +227,9 @@ describe("command.describe", () => {
   });
 
   it("refuses a command the person can't run", async () => {
-    await expect(
-      runCommand("command.describe", { name: "app.set" }, as("sam@acme.com")),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await runCommand("command.describe", { name: "app.set" }, as("sam@acme.com")),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 });
 
@@ -271,7 +270,7 @@ describe("command.describe for a command that takes a list of ops", () => {
     async ({ name, some }) => {
       const { ops } = await describeOps({ name });
       const listed = Value.Parse(Listed, ops.items).anyOf;
-      expect(listed.map(({ properties }) => properties.op.const)).toEqual(
+      expect(listed.map(({ properties }) => properties.op.const)).toEqual<unknown>(
         expect.arrayContaining(some),
       );
       for (const { description } of listed) {
@@ -315,9 +314,9 @@ describe("command.describe for a command that takes a list of ops", () => {
   });
 
   it("refuses an op for a command that takes none", async () => {
-    await expect(
-      runCommand("command.describe", { name: "app.set", op: "x" }, as("omar@acme.com")),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("command.describe", { name: "app.set", op: "x" }, as("omar@acme.com")),
+    ).toMatchObject({
       ok: false,
       error: { code: "invalid_input", message: "app.set takes no ops." },
     });

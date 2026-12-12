@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { metricsToAsk, startersFor, type Where } from "./starters.ts";
 
 const HOME: Where = { apps: [], metrics: [], skills: [], editor: false, dark: false, roll: 0 };

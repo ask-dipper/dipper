@@ -1,7 +1,8 @@
 // The judge: what it sends the decision model, and that only a clear yes to every question lets a
 // write run without asking.
 import { typesafeDecider, type Decided, type Decider } from "@dipper/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { stubGlobal, restoreStubs } from "../../../../scripts/test/stubs.ts";
 import { CLEAR_YES, jevJudge, MOST_CHARACTERS, QUESTIONS, type Judged } from "./judge.ts";
 
 const JUDGED: Judged = {
@@ -23,7 +24,7 @@ function judging(decided: Decided) {
 describe("the judge of a write", () => {
   it("sends the person's message, the agent's before it, and the call, and allows a clear yes", async () => {
     const t = judging({ ok: true, probabilities: YES });
-    await expect(t.judge(JUDGED)).resolves.toEqual({ allow: true, probabilities: YES });
+    expect(await t.judge(JUDGED)).toEqual({ allow: true, probabilities: YES });
     expect(t.decide).toHaveBeenCalledWith(
       {
         state: {
@@ -44,21 +45,21 @@ describe("the judge of a write", () => {
   it.each(Object.keys(QUESTIONS))("asks when %s falls short of a clear yes", async (key) => {
     const probabilities = { ...YES, [key]: CLEAR_YES - 0.01 };
     const t = judging({ ok: true, probabilities });
-    await expect(t.judge(JUDGED)).resolves.toEqual({ allow: false, probabilities });
+    expect(await t.judge(JUDGED)).toEqual({ allow: false, probabilities });
   });
 
   it("asks, and reports it, when the model gives no decision", async () => {
     const t = judging({ ok: false, reason: "timeout" });
-    await expect(t.judge(JUDGED)).resolves.toEqual({ allow: false });
+    expect(await t.judge(JUDGED)).toEqual({ allow: false });
     expect(t.report).toHaveBeenCalledOnce();
   });
 
   it("asks without calling the model when there is too much to read", async () => {
     const t = judging({ ok: true, probabilities: YES });
     const long = "x".repeat(MOST_CHARACTERS + 1);
-    await expect(t.judge({ ...JUDGED, person: long })).resolves.toEqual({ allow: false });
-    await expect(t.judge({ ...JUDGED, agentBefore: long })).resolves.toEqual({ allow: false });
-    await expect(t.judge({ ...JUDGED, input: { metric: long } })).resolves.toEqual({
+    expect(await t.judge({ ...JUDGED, person: long })).toEqual({ allow: false });
+    expect(await t.judge({ ...JUDGED, agentBefore: long })).toEqual({ allow: false });
+    expect(await t.judge({ ...JUDGED, input: { metric: long } })).toEqual({
       allow: false,
     });
     expect(t.decide).not.toHaveBeenCalled();
@@ -69,7 +70,7 @@ describe("the judge on TypeSafe", () => {
   const KEY = "ts-made-up-key";
 
   afterEach(() => {
-    vi.unstubAllGlobals();
+    restoreStubs();
   });
 
   const text = (body: unknown) => (typeof body === "string" ? body : "");
@@ -93,7 +94,7 @@ describe("the judge on TypeSafe", () => {
       });
       return Promise.race([reply(), aborted]);
     });
-    vi.stubGlobal("fetch", fetched);
+    stubGlobal("fetch", fetched);
     const report = vi.fn<(error: unknown) => void>();
     const decide = typesafeDecider({ key: KEY, model: "jev-1.14.0" }, { timeoutMs });
     return { fetched, report, judge: jevJudge(decide, report) };
@@ -106,7 +107,7 @@ describe("the judge on TypeSafe", () => {
 
   it("allows a clear yes to all three", async () => {
     const t = onTypesafe(replying(noul(YES)));
-    await expect(t.judge(JUDGED)).resolves.toEqual({ allow: true, probabilities: YES });
+    expect(await t.judge(JUDGED)).toEqual({ allow: true, probabilities: YES });
   });
 
   it.each([
@@ -116,13 +117,13 @@ describe("the judge on TypeSafe", () => {
     ["a missing answer", replying(noul({ asked: 0.99, target: 0.99 }))],
   ])("asks on %s", async (_name, reply) => {
     const t = onTypesafe(reply);
-    await expect(t.judge(JUDGED)).resolves.toMatchObject({ allow: false });
+    expect(await t.judge(JUDGED)).toMatchObject({ allow: false });
   });
 
   it("asks on a timeout", async () => {
     const never = async () => Promise.race<Response>([]);
     const t = onTypesafe(never, 20);
-    await expect(t.judge(JUDGED)).resolves.toEqual({ allow: false });
+    expect(await t.judge(JUDGED)).toEqual({ allow: false });
     expect(t.report).toHaveBeenCalledOnce();
   });
 

@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import type { AlertMessage } from "@dipper/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { channelsOf, emailChannel, startAlerts } from "./alerts.ts";
 import { fakeClock, settle } from "../test/clock-harness.ts";
 import type { Mail } from "./email.ts";
@@ -115,7 +116,7 @@ describe("the email channel", () => {
 
   it("rejects when the email can't be sent, so the run isn't recorded as sent", async () => {
     const channel = emailChannel(async () => Promise.reject(new Error("no")), config);
-    await expect(channel(message)).rejects.toThrow("no");
+    expect((await rejectionOf(channel(message))).message).toMatch("no");
   });
 
   it("is there only where Postmark's token is set", () => {

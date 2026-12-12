@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 import type { DatasetResult, LiveApp, ThemeResult } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { onTestFinished } from "vitest";
+import { describe, expect, it, vi, setSystemTime } from "bun:test";
+import { spyOnGetter, stubGlobal } from "../../../../../scripts/test/stubs.ts";
+import { onTestFinished } from "bun:test";
 import { ToolView, viewIn, type ViewHost } from "./view.tsx";
 
 /** Gives every observed element a frame's width, which happy-dom doesn't measure. */
@@ -109,7 +109,7 @@ describe("the view", () => {
   });
 
   it("lays an app out at laptop width, shrunk to fit a narrower frame", async () => {
-    vi.stubGlobal("ResizeObserver", frameOf(720));
+    stubGlobal("ResizeObserver", frameOf(720));
     render(<ToolView reply={reply(app)} host={fakeHost()} />);
     const title = await screen.findByRole("heading", { name: "Sales" });
     const page = title.closest<HTMLElement>("[style*='zoom']");
@@ -118,7 +118,7 @@ describe("the view", () => {
   });
 
   it("draws an app at full size in a frame as wide as a laptop's", async () => {
-    vi.stubGlobal("ResizeObserver", frameOf(1200));
+    stubGlobal("ResizeObserver", frameOf(1200));
     render(<ToolView reply={reply(app)} host={fakeHost()} />);
     const title = await screen.findByRole("heading", { name: "Sales" });
     expect(title.closest("[style*='zoom']")).toBeNull();
@@ -146,7 +146,7 @@ describe("the view", () => {
       { [channel.name]: "wholesale", [count.name]: 5 },
     ];
     // happy-dom lays nothing out, so give the table's scroller a size to draw rows in.
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
     const host = fakeHost();
     render(
       <ToolView reply={reply({ columns: [channel, count], rows, truncated: false })} host={host} />,
@@ -251,7 +251,7 @@ describe("the view", () => {
   });
 
   it("says how complete a query's data is, beside its rows", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-10T15:00:00.000Z") });
+    setSystemTime(new Date("2026-11-10T15:00:00.000Z"));
     try {
       const result = { columns: [count], rows: [{ [count.name]: 12 }], truncated: false };
       render(<ToolView reply={reply(result, SIX_AM)} host={fakeHost()} />);
@@ -264,7 +264,7 @@ describe("the view", () => {
       expect(await screen.findByText("12")).toBeDefined();
       expect(screen.queryByText(/As of/)).toBeNull();
     } finally {
-      vi.useRealTimers();
+      setSystemTime();
     }
   });
 
@@ -331,9 +331,9 @@ describe("the view when the host doesn't answer", () => {
     ["2026-01-01", "Jan 1"],
     ["2026-01-01T06:30:00Z", "Dec 31, 2025"],
   ])("dates an archived app in the client's zone: %s", async (at, expected) => {
-    vi.setSystemTime(new Date("2026-01-02T12:00:00Z"));
+    setSystemTime(new Date("2026-01-02T12:00:00Z"));
     onTestFinished(() => {
-      vi.useRealTimers();
+      setSystemTime();
     });
     const archived = {
       id: "old-sales",

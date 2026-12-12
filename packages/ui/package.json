@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@dipper/server": "workspace:*",
+    "@happy-dom/global-registrator": "21.0.4",
     "@storybook/react-vite": "10.6.5",
     "@tailwindcss/vite": "4.3.3",
     "@testing-library/dom": "10.4.2",
@@ -54,7 +55,6 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
-    "happy-dom": "21.0.4",
     "storybook": "10.6.5",
     "tailwindcss": "4.3.3",
     "vite": "8.3.5",

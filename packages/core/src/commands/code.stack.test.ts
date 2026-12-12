@@ -1,5 +1,5 @@
 // Runs code.run in this test stack's sandbox image against its live Cube.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { commands } from "../registry.ts";

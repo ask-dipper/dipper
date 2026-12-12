@@ -1,6 +1,6 @@
 // The rules name only the draft kinds draft.preview shows: it refuses a dimension or a pipe draft
 // (packages/core/src/commands/draft.ts), so the agent mustn't be sent there for one.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { rules } from "./rules.ts";
 
 describe("draft rules", () => {

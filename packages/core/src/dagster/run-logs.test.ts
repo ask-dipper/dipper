@@ -1,6 +1,6 @@
 // A run's log against a fake Dagster that answers with replies recorded from a real one
 // (Dagster 1.13.28): a run whose step logged a request and a retry, then failed.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { dagsterRuns } from "./client.ts";
 import { startFakeDagster, type FakeDagster } from "./fake.ts";
 import logs from "./fixtures/runs-logs.json" with { type: "json" };
@@ -83,6 +83,6 @@ describe("logs", () => {
 
   it("answers nothing for a run Dagster doesn't have", async () => {
     dagster.replies.push({ body: logsMissing });
-    await expect(dagsterRuns(dagster.url).logs("nope", 5)).resolves.toBeUndefined();
+    expect(await dagsterRuns(dagster.url).logs("nope", 5)).toBeUndefined();
   });
 });

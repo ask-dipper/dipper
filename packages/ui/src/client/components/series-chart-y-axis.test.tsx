@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // A chart's y_axis: fixed ends, and a scale shared with the page's other charts, so a chart with
 // values ten times another's draws ten times as tall.
 import type { AxisEnds, SeriesType, YAxis } from "@dipper/core/browser";
 import { render } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { ChartData } from "../data/series.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { SharedScalesProvider } from "./shared-scales.tsx";

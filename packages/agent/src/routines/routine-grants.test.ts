@@ -1,5 +1,5 @@
 // Which standing permission an answer on a routine's card saves (concept/routines.md).
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { grantChosen } from "./routine-grants.ts";
 
 const pending = (command: string, target: string) => ({

@@ -4,7 +4,7 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Message } from "@earendil-works/pi-ai";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, calls, testAgent } from "../test/fixtures.ts";
 import { messageText } from "../conversations/shown.ts";
@@ -157,7 +157,7 @@ describe("skills in a conversation", () => {
     expect(detail).toMatchObject({
       questions: [{ kind: "write", questions: [{ question: "Publish the skill trend-check?" }] }],
     });
-    await expect(readdir(join(shared.repoDir, "skills"))).resolves.not.toContain("trend-check");
+    expect(await readdir(join(shared.repoDir, "skills"))).not.toContain("trend-check");
   });
 
   it("breaks up a closing tag inside a skill's steps", async () => {

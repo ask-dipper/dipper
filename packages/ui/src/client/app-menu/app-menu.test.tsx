@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { AppCan, AppSummary } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -217,6 +216,9 @@ describe("Icon and color", () => {
     expect(colors.getAllByRole("radio").filter((radio) => radio.tabIndex === 0)).toEqual([empty]);
     fireEvent.keyDown(empty, { key: "ArrowLeft" });
     const last = colors.getAllByRole("radio").at(-1);
+    if (last === undefined) {
+      throw new Error("Missing the last color.");
+    }
     await waitFor(() => {
       expect(document.activeElement).toBe(last);
       expect(colors.getByRole("radio", { checked: true })).toBe(last);

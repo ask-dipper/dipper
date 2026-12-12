@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { App } from "@dipper/core/browser";
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { useInputs } from "./use-inputs.ts";
 
 const app: App = {

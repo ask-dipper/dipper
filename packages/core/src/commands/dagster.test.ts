@@ -1,5 +1,5 @@
 // dagster.job.list, dagster.sensor.list, and dagster.asset.list: what Dagster lists, for developers.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { dagsterReads } from "../dagster/client.ts";
 import { startFakeDagster, type FakeDagster } from "../dagster/fake.ts";

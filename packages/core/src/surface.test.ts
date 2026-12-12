@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import type { Context, Surface } from "./command.ts";
@@ -59,8 +59,10 @@ const TOKEN: Surface = { name: "web", via: "token" };
 const RENDER: Surface = { name: "web", via: "render" };
 const CHAT: Surface = { name: "chat" };
 
-const forbidden = (message: string) => ({ ok: false, error: { code: "forbidden", message } });
-const unknown = (message: string) => ({ ok: false, error: { code: "unknown_command", message } });
+const forbidden = (message: string) =>
+  ({ ok: false, error: { code: "forbidden", message } }) as const;
+const unknown = (message: string) =>
+  ({ ok: false, error: { code: "unknown_command", message } }) as const;
 
 const NOT_SIGNED_IN = "Only someone signed in to Dipper's web app can see or change tokens.";
 const SIGN_IN = "Sign in to Dipper to change anything.";
@@ -75,10 +77,10 @@ describe("on the web", () => {
         ...contextIn(await clientRepo(false), "li@acme.com", CUBE),
         surface,
       });
-    await expect(asLi(TOKEN)).resolves.toEqual(forbidden(SIGN_IN));
-    await expect(asLi(RENDER)).resolves.toEqual(forbidden(SIGN_IN));
+    expect(await asLi(TOKEN)).toEqual(forbidden(SIGN_IN));
+    expect(await asLi(RENDER)).toEqual(forbidden(SIGN_IN));
     for (const surface of [SESSION, PICKER]) {
-      await expect(asLi(surface)).resolves.toMatchObject({
+      expect(await asLi(surface)).toMatchObject({
         ok: true,
         result: { title: "Sales by week" },
       });
@@ -91,20 +93,18 @@ describe("on the web", () => {
       ...contextIn(repo, email, CUBE),
       surface: PICKER,
     });
-    await expect(
-      runCommand("app.set", input, picked(await clientRepo(false), "sam@acme.com")),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(
+      await runCommand("app.set", input, picked(await clientRepo(false), "sam@acme.com")),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
     const locked = await clientRepo(false, SALES.replace("owner:", "locked: true\nowner:"));
-    await expect(runCommand("app.set", input, picked(locked, "omar@acme.com"))).resolves.toEqual(
-      LOCKED,
-    );
-    await expect(
-      runCommand("app.set", input, picked(locked, "li@acme.com")),
-    ).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("app.set", input, picked(locked, "omar@acme.com"))).toEqual(LOCKED);
+    expect(await runCommand("app.set", input, picked(locked, "li@acme.com"))).toMatchObject({
+      ok: true,
+    });
   });
 
   it("names a command it doesn't have", async () => {
-    await expect(runCommand("nope", {}, contextAs("sam@acme.com", SESSION))).resolves.toEqual(
+    expect(await runCommand("nope", {}, contextAs("sam@acme.com", SESSION))).toEqual(
       unknown("The web API has no command named nope."),
     );
   });
@@ -114,12 +114,12 @@ describe("an external command", () => {
   const input = { title: "The chart is blank", body: "Weekly sales drew nothing." };
 
   it("is refused for a personal or render token, which only read", async () => {
-    await expect(
-      runCommand("feedback.file", input, contextAs("support@dipper.dev", TOKEN)),
-    ).resolves.toEqual(forbidden(SIGN_IN));
-    await expect(
-      runCommand("feedback.file", input, contextAs("support@dipper.dev", RENDER)),
-    ).resolves.toEqual(forbidden(SIGN_IN));
+    expect(
+      await runCommand("feedback.file", input, contextAs("support@dipper.dev", TOKEN)),
+    ).toEqual(forbidden(SIGN_IN));
+    expect(
+      await runCommand("feedback.file", input, contextAs("support@dipper.dev", RENDER)),
+    ).toEqual(forbidden(SIGN_IN));
   });
 });
 
@@ -128,21 +128,22 @@ describe("the token store", () => {
     const input = { name: "Script", days: 7 };
     const create = async (surface: Surface) =>
       runCommand("token.create", input, contextAs("sam@acme.com", surface));
-    await expect(create(PICKER)).resolves.toEqual(forbidden(NOT_SIGNED_IN));
-    await expect(create(TOKEN)).resolves.toEqual(forbidden(SIGN_IN));
-    await expect(create(RENDER)).resolves.toEqual(forbidden(SIGN_IN));
-    await expect(create(SESSION)).resolves.toMatchObject({
+    expect(await create(PICKER)).toEqual(forbidden(NOT_SIGNED_IN));
+    expect(await create(TOKEN)).toEqual(forbidden(SIGN_IN));
+    expect(await create(RENDER)).toEqual(forbidden(SIGN_IN));
+    expect(await create(SESSION)).toMatchObject({
       ok: true,
       result: { owner: "sam@acme.com" },
     });
     for (const surface of [CLI, PICKER, TOKEN, RENDER]) {
-      await expect(
-        runCommand("token.list", {}, contextAs("sam@acme.com", surface)),
-      ).resolves.toEqual(forbidden(NOT_SIGNED_IN));
+      expect(await runCommand("token.list", {}, contextAs("sam@acme.com", surface))).toEqual(
+        forbidden(NOT_SIGNED_IN),
+      );
     }
-    await expect(runCommand("token.list", {}, contextAs("sam@acme.com", SESSION))).resolves.toEqual(
-      { ok: true, result: [] },
-    );
+    expect(await runCommand("token.list", {}, contextAs("sam@acme.com", SESSION))).toEqual({
+      ok: true,
+      result: [],
+    });
   });
 });
 
@@ -150,16 +151,16 @@ describe("the external MCP", () => {
   it("reaches only commands with an MCP adapter", async () => {
     const sam = contextAs("sam@acme.com", MCP);
     for (const name of ["nope", "token.create", "token.list", "export.app", "export.dataset"]) {
-      await expect(runCommand(name, {}, sam)).resolves.toEqual(
+      expect(await runCommand(name, {}, sam)).toEqual(
         unknown(`The MCP server has no command named ${name}.`),
       );
     }
-    await expect(runCommand("calendar.get", {}, sam)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("calendar.get", {}, sam)).toMatchObject({ ok: true });
   });
 
   it("refuses the streamed dataset download too", async () => {
     const input = { app: "weekly-sales", dataset: "by_channel" };
-    await expect(downloadDataset(input, contextAs("sam@acme.com", MCP))).resolves.toEqual(
+    expect(await downloadDataset(input, contextAs("sam@acme.com", MCP))).toEqual(
       unknown("The MCP server has no command named export.dataset."),
     );
   });
@@ -192,17 +193,17 @@ describe("the in-app agent", () => {
       "export.dataset",
       "access.get",
     ]) {
-      await expect(runCommand(name, {}, sam)).resolves.toEqual(
+      expect(await runCommand(name, {}, sam)).toEqual(
         unknown(`There is no command named ${name}. command.list lists them.`),
       );
     }
-    await expect(runCommand("calendar.get", {}, sam)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("calendar.get", {}, sam)).toMatchObject({ ok: true });
   });
 });
 
 describe("the CLI", () => {
   it("names a command it doesn't have and points to its help", async () => {
-    await expect(runCommand("nope", {}, contextAs("sam@acme.com", CLI))).resolves.toEqual(
+    expect(await runCommand("nope", {}, contextAs("sam@acme.com", CLI))).toEqual(
       unknown("There is no command named nope. Run dipper --help."),
     );
   });
@@ -210,9 +211,9 @@ describe("the CLI", () => {
 
 describe("the streamed dataset download", () => {
   it("runs the command's own checks", async () => {
-    await expect(
-      downloadDataset({ app: "weekly-sales" }, contextAs("sam@acme.com", SESSION)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await downloadDataset({ app: "weekly-sales" }, contextAs("sam@acme.com", SESSION)),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });
 

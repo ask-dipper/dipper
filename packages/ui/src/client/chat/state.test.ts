@@ -1,5 +1,5 @@
 // A conversation's view built from its history and the agent's events.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { chatReducer, EMPTY_VIEW, type ChatAction, type ChatView } from "./state.ts";
 import { eventOf, type StreamEvent, type HistoryItem } from "@dipper/agent/browser";
 
@@ -405,7 +405,10 @@ describe("a message sent while the agent works", () => {
 describe("eventOf", () => {
   it("reads known events and skips others", () => {
     expect(eventOf({ type: "text", delta: "Hi" })).toEqual({ type: "text", delta: "Hi" });
-    expect(eventOf({ type: "run_end", usage: { costUsd: 0 } })).toEqual({
+    expect(eventOf({ type: "run_end", usage: { costUsd: 0 } })).toEqual<{
+      type: string;
+      usage: { costUsd: number };
+    }>({
       type: "run_end",
       usage: { costUsd: 0 },
     });

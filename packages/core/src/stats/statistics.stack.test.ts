@@ -1,6 +1,6 @@
 // End to end: the registry reads Acme's Cube and the private Python service returns Analysis.
 import { Value } from "typebox/value";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";

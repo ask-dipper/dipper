@@ -1,6 +1,7 @@
-// @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
+import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
 import { sampleSession } from "../../../stories/sample.ts";
 import { clearSignedOut, reportSignedOut } from "../states/sign-in-ended.ts";
 import { finishSignOut, useBrowserSession } from "./session.ts";
@@ -15,7 +16,7 @@ afterEach(() => {
     clearSignedOut();
   });
   document.body.hidden = false;
-  session.mockReset();
+  session.mockReset().mockResolvedValue(signedIn);
   window.history.replaceState(null, "", "/");
 });
 
@@ -28,7 +29,7 @@ test("a link opened in a new tab signs the waiting tab in on its own page", asyn
   renderHook(() => {
     useBrowserSession(api, signedIn);
   });
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(reload).toHaveBeenCalledOnce();
   });
   expect(window.location.search).toBe("?region=West");
@@ -41,7 +42,7 @@ test("a new sign-in also resumes a tab whose session ended", async () => {
     useBrowserSession(api, signedIn);
   });
   window.dispatchEvent(new Event("focus"));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(reload).toHaveBeenCalledOnce();
   });
 });
@@ -55,14 +56,14 @@ test("a confirmed sign-out sends both open tabs back to the start", async () => 
     useBrowserSession(api, signedIn);
   });
   finishSignOut();
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(replace).toHaveBeenCalledTimes(2);
   });
   expect(replace).toHaveBeenCalledWith("/");
 });
 
 test("checks for an account change on focus even without cross-tab messaging", async () => {
-  vi.stubGlobal("BroadcastChannel", undefined);
+  stubGlobal("BroadcastChannel", undefined);
   const reload = vi.spyOn(window.location, "reload").mockReturnValue();
   const { unmount } = renderHook(() => {
     useBrowserSession(api, signedIn);
@@ -71,12 +72,12 @@ test("checks for an account change on focus even without cross-tab messaging", a
     .mockResolvedValueOnce(signedIn)
     .mockResolvedValueOnce(sampleSession({ current: "maya@acme.com" }));
   window.dispatchEvent(new Event("focus"));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(session).toHaveBeenCalledOnce();
   });
   expect(reload).not.toHaveBeenCalled();
   window.dispatchEvent(new Event("focus"));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(reload).toHaveBeenCalledOnce();
   });
   unmount();

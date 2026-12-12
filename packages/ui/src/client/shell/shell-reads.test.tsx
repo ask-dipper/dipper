@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // What the shell reads as it opens: each list once, shared by everything that shows it.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import type { Session } from "../api.ts";
 import { fakeChatApi, NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
@@ -21,14 +20,50 @@ const SAM: Session = {
   admins: [],
 };
 
-const ROUTES: readonly Route[] = [{ path: "/", page: () => <main>Home page</main> }];
+const ROUTES: readonly Route[] = [
+  { path: "/", page: () => <main>Home page</main> },
+  { path: "/apps/:id", page: () => <main>Sales</main> },
+];
 
-function show(chat: ChatApi) {
-  window.history.replaceState(null, "", "/");
+function show(chat: ChatApi, path = "/") {
+  window.history.replaceState(null, "", path);
   const listApps = vi.fn(async () => Promise.resolve([]));
   render(<Shell session={SAM} api={fakeApi({ listApps })} routes={ROUTES} chat={chat} />);
   return listApps;
 }
+
+test("an app reads its metric cards immediately and waits for the ask box to read its menus", async () => {
+  const base = fakeChatApi({});
+  const metrics = vi.fn(async () => Promise.resolve([]));
+  const skills = vi.fn(async () => Promise.resolve([]));
+  const places = vi.fn(async () => Promise.resolve({ apps: [], hubs: [] }));
+  show({ ...base, metrics, skills, places }, "/apps/sales");
+  const ask = await screen.findByRole("button", { name: "Ask" });
+  await waitFor(() => {
+    expect(metrics).toHaveBeenCalledOnce();
+  });
+  expect(skills).not.toHaveBeenCalled();
+  expect(places).not.toHaveBeenCalled();
+  fireEvent.click(ask);
+  await waitFor(() => {
+    expect(skills).toHaveBeenCalledOnce();
+    expect(places).toHaveBeenCalledOnce();
+  });
+  fireEvent.click(ask);
+  fireEvent.click(ask);
+  expect(skills).toHaveBeenCalledOnce();
+  expect(places).toHaveBeenCalledOnce();
+});
+
+test("Home reads skills for its ask box but needs no extra app or hub list", async () => {
+  const skills = vi.fn(async () => Promise.resolve([]));
+  const places = vi.fn(async () => Promise.resolve({ apps: [], hubs: [] }));
+  show(fakeChatApi({ skills, places }));
+  await waitFor(() => {
+    expect(skills).toHaveBeenCalledOnce();
+  });
+  expect(places).not.toHaveBeenCalled();
+});
 
 test("the chat's starters name the apps its @ menu read, without reading app.list again", async () => {
   const places = vi.fn(async () =>
@@ -50,4 +85,18 @@ test("without the chat, the shell reads no apps", async () => {
     expect(screen.getByRole("main").textContent).toBe("Home page");
   });
   expect(listApps).not.toHaveBeenCalled();
+});
+
+test("the chat waits for its first opening to read chart colors and the calendar", async () => {
+  const look = vi.fn(fakeChatApi({}).look);
+  show(fakeChatApi({ look }));
+  const ask = await screen.findByRole("button", { name: "Ask" });
+  expect(look).not.toHaveBeenCalled();
+  fireEvent.click(ask);
+  await waitFor(() => {
+    expect(look).toHaveBeenCalledTimes(1);
+  });
+  fireEvent.click(ask);
+  fireEvent.click(ask);
+  expect(look).toHaveBeenCalledTimes(1);
 });

@@ -1,5 +1,6 @@
 import { DuckDBAppender, DuckDBConnection, DuckDBIntegerVector } from "@duckdb/node-api";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { failure } from "../test/command-error.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
 import { runSql, runSqlOver, TIME_LIMIT_MS, type SqlTable } from "./run-sql.ts";
@@ -86,12 +87,16 @@ describe("runSqlOver several tables", () => {
     vi.spyOn(DuckDBAppender.prototype, "appendVarchar").mockImplementationOnce(() => {
       throw new Error("Write failed");
     });
-    await expect(
-      runSqlOver({
-        tables: [{ name: "spend", result: spendByChannel }],
-        sql: "SELECT * FROM spend",
-      }),
-    ).rejects.toThrow("Write failed");
+    expect(
+      (
+        await rejectionOf(
+          runSqlOver({
+            tables: [{ name: "spend", result: spendByChannel }],
+            sql: "SELECT * FROM spend",
+          }),
+        )
+      ).message,
+    ).toMatch("Write failed");
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -105,7 +110,9 @@ describe("runSqlOver several tables", () => {
       await Promise.reject(new Error("Next page unavailable"));
     }
     const input = { columns: revenueWeekly.columns, pages: pages() };
-    await expect(runSql(input, "SELECT * FROM result")).rejects.toThrow("Next page unavailable");
+    expect((await rejectionOf(runSql(input, "SELECT * FROM result"))).message).toMatch(
+      "Next page unavailable",
+    );
     expect(close).toHaveBeenCalledOnce();
     expect(prepare).not.toHaveBeenCalled();
   });
@@ -132,7 +139,7 @@ describe("runSqlOver several tables", () => {
         columns: revenueWeekly.columns,
         pages: pagesOf({ ...revenueWeekly, columns }),
       };
-      await expect(runSql(input, "SELECT * FROM result")).rejects.toMatchObject({
+      expect(await rejectionOf(runSql(input, "SELECT * FROM result"))).toMatchObject({
         code: "upstream",
       });
     },

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { compare, countSuppressions } from "./suppressions.ts";
 
 describe("countSuppressions", () => {
@@ -43,7 +43,7 @@ describe("compare", () => {
   });
 
   test("fails when a file has more suppressions than allowed", () => {
-    expect(compare(new Map([["a.ts", 1]]), {})).toEqual([
+    expect(compare(new Map([["a.ts", 1]]), {})).toEqual<unknown>([
       expect.stringContaining("a.ts switches a check off 1 times, but suppressions.json allows 0."),
     ]);
   });

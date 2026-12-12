@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLIENT = join(ROOT, "stack/client.sh");
@@ -332,13 +332,13 @@ describe("pnpm stack", () => {
   });
 
   it("starts another client's stack without copying or writing to its folder", async () => {
-    const before = await readdir(client, { recursive: true });
+    const before = (await readdir(client, { recursive: true })).sort();
     run([join(ROOT, "stack/up.sh")], { DIPPER_CLIENT_DIR: client });
     expect(await ranLog()).toEqual([
       "docker compose up -d --wait --force-recreate --build",
       "docker build --quiet --tag dipper-sandbox:local --file stack/sandbox/Dockerfile .",
     ]);
-    expect(await readdir(client, { recursive: true })).toEqual(before);
+    expect((await readdir(client, { recursive: true })).sort()).toEqual(before);
   });
 });
 

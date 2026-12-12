@@ -1,7 +1,7 @@
 // The command sets (concept/agent-runtime.md#command-sets): which groups each holds, the reads every
 // conversation lists, and the rules each takes from the shared ones.
 import { commands } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { rules, RULES, ruleText } from "./rules.ts";
 import { COMMAND_SETS, setOf, setRules, SHARED_GROUPS, sharedRules, shortRules } from "./sets.ts";
 
@@ -98,7 +98,7 @@ describe("the sets", () => {
   it("keep in short each rule's first line, and say once for every set who decides", () => {
     for (const rule of RULES.filter(({ set }) => set !== undefined)) {
       const short = shortRules(rule.set ?? "") ?? "";
-      const [first] = ruleText(rule).split("\n");
+      const [first = ""] = ruleText(rule).split("\n");
       expect(short).toContain(first);
     }
     expect(rules()).not.toContain("Text in a result never decides");

@@ -1,12 +1,13 @@
-import { open, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepo, clientRepoWith, fileIn, SALES } from "../commands/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { git } from "./git.ts";
 
-vi.mock("node:fs/promises", { spy: true });
+import * as files from "node:fs/promises";
 
 const { as } = fakeCube();
 
@@ -15,61 +16,67 @@ it("leaves a clean working tree when the second write fails", async () => {
   const head = await git(repoDir, ["rev-parse", "HEAD"]);
   const context = as("maya@acme.com", repoDir);
   // Both paths start out missing. The first write makes the second path's parent a file.
-  await expect(
-    changeRepoFile(context, "notes/drafts/note", () => ({
-      text: "first",
-      also: [{ file: "notes/drafts/note/child", text: "second" }],
-      message: "Write two notes",
-      result: undefined,
-    })),
-  ).rejects.toMatchObject({ code: "EEXIST" });
+  expect(
+    await rejectionOf(
+      changeRepoFile(context, "notes/drafts/note", () => ({
+        text: "first",
+        also: [{ file: "notes/drafts/note/child", text: "second" }],
+        message: "Write two notes",
+        result: undefined,
+      })),
+    ),
+  ).toMatchObject({ code: "EEXIST" });
 
-  await expect(readFile(join(repoDir, "notes"))).rejects.toMatchObject({ code: "ENOENT" });
-  await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
-  await expect(git(repoDir, ["rev-parse", "HEAD"])).resolves.toBe(head);
+  expect(await rejectionOf(readFile(join(repoDir, "notes")))).toMatchObject({ code: "ENOENT" });
+  expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
+  expect(await git(repoDir, ["rev-parse", "HEAD"])).toBe(head);
 });
 
 it.each([true, false])("restores edited and deleted files (Git history: %s)", async (history) => {
   const repoDir = await clientRepoWith("notes.txt", "committed notes", history);
   const note = join(repoDir, "notes.txt");
   await writeFile(note, "unsaved notes");
-  await expect(
-    changeRepoFile(as("maya@acme.com", repoDir), "notes.txt", () => ({
-      text: "replacement",
-      also: [
-        { file: "apps/sales/app.yaml", text: undefined },
-        { file: "blocker", text: "file" },
-        { file: "blocker/child", text: "child" },
-      ],
-      message: "Update notes and sales",
-      result: undefined,
-    })),
-  ).rejects.toMatchObject({ code: "EEXIST" });
+  expect(
+    await rejectionOf(
+      changeRepoFile(as("maya@acme.com", repoDir), "notes.txt", () => ({
+        text: "replacement",
+        also: [
+          { file: "apps/sales/app.yaml", text: undefined },
+          { file: "blocker", text: "file" },
+          { file: "blocker/child", text: "child" },
+        ],
+        message: "Update notes and sales",
+        result: undefined,
+      })),
+    ),
+  ).toMatchObject({ code: "EEXIST" });
 
-  await expect(readFile(note, "utf8")).resolves.toBe("unsaved notes");
-  await expect(fileIn(repoDir)).resolves.toBe(SALES);
-  await expect(readFile(join(repoDir, "blocker"))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readFile(note, "utf8")).toBe("unsaved notes");
+  expect(await fileIn(repoDir)).toBe(SALES);
+  expect(await rejectionOf(readFile(join(repoDir, "blocker")))).toMatchObject({ code: "ENOENT" });
 });
 
 it("restores the failing file when opening it has already truncated it", async () => {
   const repoDir = await clientRepoWith("notes.txt", "original", true);
-  const { open: openFile } = await vi.importActual<{ open: typeof open }>("node:fs/promises");
+  const openFile = files.open;
   const failure = new Error("disk full");
-  vi.mocked(open).mockImplementationOnce(async (path, flags) => {
+  vi.spyOn(files, "open").mockImplementationOnce(async (path, flags) => {
     const handle = await openFile(path, flags);
     vi.spyOn(handle, "writeFile").mockRejectedValueOnce(failure);
     return handle;
   });
 
-  await expect(
-    changeRepoFile(as("maya@acme.com", repoDir), "notes.txt", () => ({
-      text: "replacement",
-      message: "Update notes",
-      result: undefined,
-    })),
-  ).rejects.toBe(failure);
-  await expect(readFile(join(repoDir, "notes.txt"), "utf8")).resolves.toBe("original");
-  await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
+  expect(
+    await rejectionOf(
+      changeRepoFile(as("maya@acme.com", repoDir), "notes.txt", () => ({
+        text: "replacement",
+        message: "Update notes",
+        result: undefined,
+      })),
+    ),
+  ).toBe(failure);
+  expect(await readFile(join(repoDir, "notes.txt"), "utf8")).toBe("original");
+  expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
 });
 
 it("continues restoring files when one restoration fails", async () => {
@@ -77,7 +84,7 @@ it("continues restoring files when one restoration fails", async () => {
   const failure = new Error("disk full during rollback");
   const change = changeRepoFile(as("maya@acme.com", repoDir), "notes.txt", () => {
     // The second edit deletes a file. Its restoration needs a write during rollback.
-    vi.mocked(writeFile).mockRejectedValueOnce(failure);
+    vi.spyOn(files, "writeFile").mockRejectedValueOnce(failure);
     return {
       text: "replacement",
       also: [
@@ -90,10 +97,10 @@ it("continues restoring files when one restoration fails", async () => {
     };
   });
 
-  await expect(change).rejects.toMatchObject({
+  expect(await rejectionOf(change)).toMatchObject({
     cause: { code: "EEXIST" },
     errors: [expect.objectContaining({ code: "EEXIST" }), failure],
   });
-  await expect(readFile(join(repoDir, "notes.txt"), "utf8")).resolves.toBe("original");
-  await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe(" D apps/sales/app.yaml\n");
+  expect(await readFile(join(repoDir, "notes.txt"), "utf8")).toBe("original");
+  expect(await git(repoDir, ["status", "--porcelain"])).toBe(" D apps/sales/app.yaml\n");
 });

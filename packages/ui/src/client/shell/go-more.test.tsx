@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 // G then B goes back to the last app opened, and G then ↑ or ↓ goes to the page's top or bottom.
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import type { Session } from "../api.ts";
 import { NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
@@ -68,7 +68,7 @@ test("with no app left in this tab, G then B opens the last app opened that isn'
 
 test("G then ↑ or ↓ goes to the top or the bottom of the page", () => {
   const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
-  vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(4000);
+  spyOnGetter(document.documentElement, "scrollHeight").mockReturnValue(4000);
   show("/");
   press("ArrowDown");
   expect(scrollTo).toHaveBeenLastCalledWith({ top: 4000, behavior: "smooth" });
@@ -79,9 +79,9 @@ test("G then ↑ or ↓ goes to the top or the bottom of the page", () => {
 test("G then ↑ or ↓ scrolls without animation when the computer requests reduced motion", () => {
   const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
   const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-  vi.spyOn(query, "matches", "get").mockReturnValue(true);
+  spyOnGetter(query, "matches").mockReturnValue(true);
   vi.spyOn(window, "matchMedia").mockReturnValue(query);
-  vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(4000);
+  spyOnGetter(document.documentElement, "scrollHeight").mockReturnValue(4000);
   show("/");
   press("ArrowDown");
   expect(scrollTo).toHaveBeenLastCalledWith({ top: 4000, behavior: "instant" });

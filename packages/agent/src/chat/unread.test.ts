@@ -1,6 +1,7 @@
 // Replies that haven't been read (concept/chat.md#conversations), on the faux AI model.
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { testAgent } from "../test/fixtures.ts";
 
@@ -20,7 +21,7 @@ it("marks a conversation unread once the agent replies, until its owner reads it
   const listed = async () => (await agent.list(SAM)).map((each) => each.unread);
 
   await agent.send(SAM, id, { text: "One?" });
-  await vi.waitFor(async () => {
+  await eventually(async () => {
     expect(await listed()).toEqual([true]);
   });
   expect(await agent.get(SAM, id)).toMatchObject({ unread: true });
@@ -33,7 +34,7 @@ it("marks a conversation unread once the agent replies, until its owner reads it
   expect(await agent.get(SAM, id)).toMatchObject({ unread: false });
 
   await agent.send(SAM, id, { text: "Two?" });
-  await vi.waitFor(async () => {
+  await eventually(async () => {
     expect(await listed()).toEqual([true]);
   });
   await agent.close();

@@ -3,7 +3,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { startFakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -87,7 +87,7 @@ describe("cube.access.draft", () => {
     );
     // A draft changes nothing.
     expect(text(drafted)).not.toContain("Publishing shows");
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("shows a new group what every group sees now, and no member only some see", async () => {
@@ -143,13 +143,13 @@ describe("cube.access.draft", () => {
     const { who } = await omar();
     const draft = async (groups: string[]): Promise<string> =>
       text(await runCommand("cube.access.draft", { cube: "orders", groups }, who));
-    await expect(draft(["everyone", "finance", "marketing"])).resolves.toBe(
+    expect(await draft(["everyone", "finance", "marketing"])).toBe(
       "everyone holds every person, so marketing sees orders through it already. Name everyone without marketing, or leave everyone out to show the cube to fewer people.",
     );
-    await expect(draft(["finance", "everyone"])).resolves.toBe(
+    expect(await draft(["finance", "everyone"])).toBe(
       "orders is already for everyone and finance, so there is nothing to change.",
     );
-    await expect(draft(["finance", "ops"])).resolves.toBe("access.yaml has no group ops.");
+    expect(await draft(["finance", "ops"])).toBe("access.yaml has no group ops.");
   });
 
   it("refuses a cube that extends another, whose policy Dipper can't read", async () => {
@@ -192,7 +192,7 @@ describe("draft.publish of who sees a cube", () => {
     );
     expect(result).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(text(result)).toContain("View order_summary: everyone can't query orders.count");
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("writes the policy alone, once Cube runs the cube, and commits as the person", async () => {
@@ -205,13 +205,13 @@ describe("draft.publish of who sees a cube", () => {
       who,
     );
     expect(published).toMatchObject({ ok: true, result: { groups: ["finance"] } });
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       ORDERS.replace(
         POLICY,
         '    access_policy:\n      - group: finance\n        member_level: { includes: "*" }\n',
       ),
     );
-    await expect(logOf(repoDir)).resolves.toContain('omar@acme.com: Change who sees cube "orders"');
+    expect(await logOf(repoDir)).toContain('omar@acme.com: Change who sees cube "orders"');
     const again = await runCommand("draft.get", { kind: "cube.access", name: "orders" }, who);
     expect(text(again)).toContain("There is no draft of orders.");
   });
@@ -249,12 +249,12 @@ describe("draft.publish of who sees a cube", () => {
           }),
         );
         expect(revised).toMatchObject({ ok: true, result: { version: 2 } });
-        await expect(publishing).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-        await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-        await expect(logOf(repoDir)).resolves.toEqual(before);
-        await expect(
-          runCommand("draft.get", { kind: "cube.access", name: named.cube }, who),
-        ).resolves.toMatchObject({
+        expect(await publishing).toMatchObject({ ok: false, error: { code: "conflict" } });
+        expect(await ordersIn(repoDir)).toBe(ORDERS);
+        expect(await logOf(repoDir)).toEqual(before);
+        expect(
+          await runCommand("draft.get", { kind: "cube.access", name: named.cube }, who),
+        ).toMatchObject({
           ok: true,
           result: { version: 2, definition: { groups: ["marketing"] } },
         });
@@ -287,7 +287,7 @@ describe("draft.publish of who sees a cube", () => {
       who,
     );
     expect(text(failed)).toContain("Cube couldn't run orders, so nothing was published.");
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("is for admins too, who add no cube", async () => {
@@ -295,23 +295,23 @@ describe("draft.publish of who sees a cube", () => {
     // Nia is an admin with the viewer role.
     const nia = { ...who, ...authorIn(fake, "nia@acme.com", repoDir) };
     const change = { cube: "orders", groups: ["finance"] };
-    await expect(runCommand("cube.access.draft", change, nia)).resolves.toMatchObject({
+    expect(await runCommand("cube.access.draft", change, nia)).toMatchObject({
       ok: true,
       result: { loses: ["everyone"], version: 1 },
     });
-    await expect(
-      runCommand("draft.preview", { kind: "cube.access", name: "orders" }, nia),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(runCommand("cube.draft", { mart: "fct_orders" }, nia)).resolves.toMatchObject({
+    expect(
+      await runCommand("draft.preview", { kind: "cube.access", name: "orders" }, nia),
+    ).toMatchObject({ ok: true });
+    expect(await runCommand("cube.draft", { mart: "fct_orders" }, nia)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
     // draft.list shows her only the kinds she may see, and the others are refused by name.
-    await expect(runCommand("draft.list", {}, nia)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", {}, nia)).toMatchObject({
       ok: true,
       result: [{ kind: "cube.access", name: "orders", version: 1 }],
     });
-    await expect(runCommand("draft.list", { kind: "metric" }, nia)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "metric" }, nia)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });

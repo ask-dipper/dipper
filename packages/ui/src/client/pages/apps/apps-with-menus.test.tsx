@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { appSummary, fakeApi } from "../../../../test/client/fake-api.ts";
 import { sampleSession } from "../../../../stories/sample.ts";
 import { AppsWithMenus } from "./apps-with-menus.tsx";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { scatterOverlays } from "./scatter-overlays.ts";
 import type { ScatterData } from "./scatter.ts";
 

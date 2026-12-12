@@ -1,5 +1,5 @@
 // A draft against the published file: what it publishes, and when the published file drifted.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parseDocument } from "yaml";
 import type { AppOp, App } from "@dipper/contracts";
 import {

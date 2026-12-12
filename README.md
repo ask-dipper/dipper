@@ -55,6 +55,7 @@ them, in `packages/core`, and every way in runs the same list:
 ## Run it
 
 You need Node 24, the pnpm version in `package.json`, uv, and Docker.
+`pnpm install` also installs the pinned Bun runtime for TypeScript tests.
 
 ```sh
 pnpm install
@@ -107,8 +108,12 @@ The external MCP view builds as a standalone `packages/ui/dist/view.html`. Both 
 `pnpm --filter @dipper/ui build` build it before serving. During development, run
 `pnpm --filter @dipper/ui build:mcp` and restart the web server to pick up later changes to the view.
 
-When you set `DIPPER_PUBLIC_URL`, put the web server behind a proxy on the same machine. The
-proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
+For hosted sign-in, put the web server behind a proxy on the same machine. Set
+`DIPPER_PUBLIC_URL` to its HTTPS origin, such as `https://dipper.example`, and
+`DIPPER_WEB_URL` to the listener, such as `http://127.0.0.1:5173`. Use HTTP only for loopback.
+Both addresses take just a scheme, host and optional port.
+
+The proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
 to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted
 forwarded address it counts by the connecting socket's IP.
 
@@ -127,12 +132,19 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 
 | Command           | When                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------ |
+| `pnpm test packages/core/src/commands/loads.test.ts` | Run one test file with Bun. Add `-t "name"` to select tests by name |
 | `pnpm check-fast` | After any change. Formatting, docs, and the quick checks                                   |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
 | `pnpm e2e`        | Runs Dipper and Pipelines together on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
 | `pnpm storybook`  | To look at screens without the stack                                                       |
+
+Use `pnpm test <path>` for focused runs. It starts Bun with file isolation, at most three
+workers, and CI mode so a focused test (`.only`) or missing snapshot fails the run. Name a
+browser test `*.test.tsx` to give it a fresh happy-dom window. Other unit tests use `*.test.ts`.
+Tests run offline in New York time. CI combines three Istanbul reports before checking
+coverage, including files the tests never import.
 
 ## Read more
 

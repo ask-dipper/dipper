@@ -2,7 +2,7 @@
 // (compose.yaml). `pnpm test:stack` starts the stack first.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
@@ -26,7 +26,7 @@ describe("app commands against Cube", () => {
       dataset: "totals",
       inputs: { range: { ...MARCH_1, compare: "previous_period" } },
     };
-    await expect(run("sam@acme.com", "dataset.run", input)).resolves.toEqual({
+    expect(await run("sam@acme.com", "dataset.run", input)).toEqual<unknown>({
       ok: true,
       asOf: AS_OF,
       result: {
@@ -66,7 +66,7 @@ describe("app commands against Cube", () => {
         channel: "pos",
       },
     };
-    await expect(run("sam@acme.com", "dataset.run", input)).resolves.toMatchObject({
+    expect(await run("sam@acme.com", "dataset.run", input)).toMatchObject({
       result: { current: { rows: [{ "sales.net_revenue": 2156 }] } },
     });
   });
@@ -78,7 +78,7 @@ describe("app commands against Cube", () => {
       inputs: { range: { operator: "between", start: "2025-03-01", end: "2025-03-02" } },
     };
     // Saturday and Sunday fall in the Monday week of February 24.
-    await expect(run("sam@acme.com", "dataset.run", input)).resolves.toMatchObject({
+    expect(await run("sam@acme.com", "dataset.run", input)).toMatchObject({
       result: {
         current: {
           rows: [
@@ -91,7 +91,7 @@ describe("app commands against Cube", () => {
 
   it("shows an app limited to a group only to its members", async () => {
     const input = { app: "margins", dataset: "totals", inputs: { range: MARCH_1 } };
-    await expect(run("maya@acme.com", "dataset.run", input)).resolves.toMatchObject({
+    expect(await run("maya@acme.com", "dataset.run", input)).toMatchObject({
       result: {
         current: {
           rows: [
@@ -104,7 +104,7 @@ describe("app commands against Cube", () => {
         },
       },
     });
-    await expect(run("sam@acme.com", "dataset.run", input)).resolves.toMatchObject({
+    expect(await run("sam@acme.com", "dataset.run", input)).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
@@ -112,7 +112,7 @@ describe("app commands against Cube", () => {
 
   it("works out a derived dataset from the dataset declared above it", async () => {
     const input = { app: "margins", dataset: "margin_by_day", inputs: { range: MARCH_1 } };
-    await expect(run("maya@acme.com", "dataset.run", input)).resolves.toMatchObject({
+    expect(await run("maya@acme.com", "dataset.run", input)).toMatchObject({
       result: {
         current: {
           rows: [
@@ -125,7 +125,7 @@ describe("app commands against Cube", () => {
         },
       },
     });
-    await expect(run("sam@acme.com", "dataset.run", input)).resolves.toMatchObject({
+    expect(await run("sam@acme.com", "dataset.run", input)).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
@@ -135,7 +135,7 @@ describe("app commands against Cube", () => {
     const range = { operator: "between", start: "2025-03-02", end: "2025-03-02" };
     const compared = { ...range, compare: "previous_period" };
     const input = { app: "margins", dataset: "margin_by_day", inputs: { range: compared } };
-    await expect(run("maya@acme.com", "dataset.run", input)).resolves.toMatchObject({
+    expect(await run("maya@acme.com", "dataset.run", input)).toMatchObject({
       result: {
         comparison: {
           compare: "previous_period",
@@ -152,7 +152,7 @@ describe("app commands against Cube", () => {
     });
     // Totals has no compare of its own, so a component that reads it gets the one period.
     const totals = { ...input, dataset: "totals" };
-    await expect(run("maya@acme.com", "dataset.run", totals)).resolves.toMatchObject({
+    expect(await run("maya@acme.com", "dataset.run", totals)).toMatchObject({
       result: { comparison: null },
     });
   });
@@ -163,7 +163,7 @@ describe("app commands against Cube", () => {
       dataset: "by_channel",
       inputs: { range: { operator: "between", start: "2025-03-01", end: "2025-03-02" } },
     };
-    await expect(run("sam@acme.com", "export.dataset", input)).resolves.toMatchObject({
+    expect(await run("sam@acme.com", "export.dataset", input)).toMatchObject({
       result: {
         filename: "weekly-sales-by_channel.csv",
         csv: "Sales Sales channel,Sales Net revenue,Sales Refunds\r\nweb,2436.5,333.75\r\npos,47,6\r\n",

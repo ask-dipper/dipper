@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // The ask box while typing: words that name one metric are tagged, a word that names several opens
 // "Did you mean", and what is sent holds a tag for each.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { ACME_METRICS } from "../../../stories/sample-metrics.ts";
 import { AskBox } from "./ask-box.tsx";
 import {
@@ -116,7 +115,7 @@ describe("the ask box", () => {
     typeIn(box, "What was revenue");
     const menu = screen.getByRole("listbox", { name: "Did you mean, for revenue" });
     const options = within(menu).getAllByRole("option");
-    expect(options.map((option) => option.textContent).toSorted()).toEqual([
+    expect(options.map((option) => option.textContent).toSorted()).toEqual<unknown>([
       expect.stringMatching(/^Gross revenue./),
       expect.stringMatching(/^Net revenue./),
     ]);

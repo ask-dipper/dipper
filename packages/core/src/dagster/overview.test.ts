@@ -1,7 +1,7 @@
 // Everything Dagster lists, against a fake Dagster that answers with replies recorded from a real
 // one (Dagster 1.13.25): a pipe's load with a stopped schedule, a build that a sensor starts after
 // it and that failed, and a sensor that skipped.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { dagsterReads } from "./client.ts";
 import { startFakeDagster, type FakeDagster } from "./fake.ts";
 import assets from "./fixtures/overview-assets.json" with { type: "json" };
@@ -91,7 +91,7 @@ describe("jobs", () => {
 describe("assets", () => {
   it("lists every asset with what it was last built from and what that run reported", async () => {
     dagster.replies.push({ body: assets });
-    await expect(dagsterReads(dagster.url).assets()).resolves.toEqual([
+    expect(await dagsterReads(dagster.url).assets()).toEqual([
       {
         key: "fct_tickets",
         group: "marts",

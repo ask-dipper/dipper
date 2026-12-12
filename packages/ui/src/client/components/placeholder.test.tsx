@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { App, Component } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { PageChatProvider, type PageChat } from "../page-chat.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { ReadyProvider } from "../data/ready.tsx";

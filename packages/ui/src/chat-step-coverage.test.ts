@@ -1,7 +1,7 @@
 // Catch new chat commands and tools that would otherwise show their internal names.
 import { registeredChatSteps } from "@dipper/agent/testing";
 import { commandsOn } from "@dipper/core";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { hasStepWords } from "./client/chat/steps.ts";
 
 test("every chat command and registered tool has a plain-words label", () => {

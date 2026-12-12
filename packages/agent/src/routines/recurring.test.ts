@@ -13,7 +13,8 @@ import {
 } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { messageText } from "../conversations/shown.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, calls, questionsIn, runs, testAgent, testRepo } from "../test/fixtures.ts";
@@ -174,13 +175,13 @@ describe("recurring routines", () => {
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
     await run1.settled;
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(questionsIn(events)).toHaveLength(1);
     });
     const q1 = questionsIn(events)[0];
-    await expect(
-      agent.answer(SAM, id, q1?.id ?? "", [{ question: 0, picked: ["Allow"] }]),
-    ).resolves.toEqual({ ok: true });
+    expect(await agent.answer(SAM, id, q1?.id ?? "", [{ question: 0, picked: ["Allow"] }])).toEqual(
+      { ok: true },
+    );
     await agent.idle(SAM, id);
 
     const r1Tools = seen[0]?.filter((m) => m.role === "toolResult").map(textOf) ?? [];
@@ -193,13 +194,13 @@ describe("recurring routines", () => {
       at: new Date("2026-11-20T14:00:00.000Z"),
     });
     await run2.settled;
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(questionsIn(events)).toHaveLength(2);
     });
     const q2 = questionsIn(events)[1];
-    await expect(
-      agent.answer(SAM, id, q2?.id ?? "", [{ question: 0, picked: ["Don't allow"] }]),
-    ).resolves.toEqual({ ok: true });
+    expect(
+      await agent.answer(SAM, id, q2?.id ?? "", [{ question: 0, picked: ["Don't allow"] }]),
+    ).toEqual({ ok: true });
     await agent.idle(SAM, id);
 
     const r2Tools = seen[1]?.filter((m) => m.role === "toolResult").map(textOf) ?? [];
@@ -248,7 +249,7 @@ describe("recurring routines", () => {
       },
       expect.objectContaining({ type: "agent", text: "Checked all apps." }),
     ]);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(ledger.runs().length).toBeGreaterThanOrEqual(1);
     });
 
@@ -344,7 +345,7 @@ describe("recurring routines", () => {
     const stop = await agent.watch(DEV, id, (e) => events.push(e));
     closeAfterTest(stop);
     await agent.send(DEV, id, { text: "Start shopify load" });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(questionsIn(events)).toHaveLength(1);
     });
     const asked = questionsIn(events)[0];
@@ -416,11 +417,11 @@ describe("recurring routines", () => {
       },
     });
 
-    await expect(runDueRoutines(schedulerArgs())).resolves.toBe(1);
+    expect(await runDueRoutines(schedulerArgs())).toBe(1);
     expect((await routines.get("r-fail"))?.state).toBe("active");
 
     now = new Date("2026-11-19T14:00:00.000Z");
-    await expect(runDueRoutines(schedulerArgs())).resolves.toBe(1);
+    expect(await runDueRoutines(schedulerArgs())).toBe(1);
     const paused = await routines.get("r-fail");
     expect(paused?.state).toBe("paused");
     expect(paused?.pausedReason).toContain("Failed 2 times in a row");

@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import { Suspense } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
+import { stubGlobal, restoreStubs } from "../../../../../../scripts/test/stubs.ts";
 import { sampleSession } from "../../../../stories/sample.ts";
 import { matchRoute } from "../../navigation/router.tsx";
 import { appRoutes } from "../../routes.tsx";
@@ -22,12 +22,12 @@ function openDemo() {
 
 afterEach(() => {
   window.localStorage.clear();
-  vi.unstubAllGlobals();
+  restoreStubs();
 });
 
 test("Acme's Data health demo inspects and retries a sample failure without calling the server", async () => {
   const fetch = vi.fn().mockRejectedValue(new Error("The demo must not call the server."));
-  vi.stubGlobal("fetch", fetch);
+  stubGlobal("fetch", fetch);
   window.localStorage.setItem("dipper.runs-range", "1h");
   const page = openDemo();
   await act(async () => {

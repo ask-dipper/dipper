@@ -4,7 +4,7 @@ import { ENCRYPTION, prepareSettings } from "../test/source-encryption.ts";
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { dagsterPipeChecks } from "../dagster/client.ts";
 import { startFakeDagster, type FakeDagster } from "../dagster/fake.ts";

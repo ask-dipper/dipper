@@ -2,7 +2,7 @@
 // repos with a dbt project and a fake Cube.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
@@ -49,7 +49,7 @@ describe("a dimension's pii flag", () => {
       who,
     );
     expect(published.ok).toBe(true);
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       ORDERS.replace(
         "      - name: email\n",
         "      - name: email\n        title: Customer email\n",

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { agentsProblems } from "./agents-md.ts";
 
 const known = new Set(["eslint.config.js", "pnpm check"]);

@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../../scripts/test/eventually.ts";
 import { ApiError } from "../../api.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import type { PeopleCommands } from "../../stack-api.ts";
@@ -65,7 +65,7 @@ test("changes a role, the admin flag, and a group in place, and reads the list a
   expect(changePerson).toHaveBeenCalledWith("sam@acme.com", { role: "editor" });
   fireEvent.click(screen.getByRole("checkbox", { name: /^Admin/ }));
   expect(changePerson).toHaveBeenCalledWith("sam@acme.com", { admin: true });
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(listAccess.mock.calls.length).toBeGreaterThan(1);
   });
 });
@@ -106,7 +106,7 @@ test("adds and invites a person only once while the invite is pending", async ()
   fireEvent.change(email, { target: { value: "sam@acme.com" } });
   fireEvent.submit(form);
   fireEvent.submit(form);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(invitePerson).toHaveBeenCalledOnce();
   });
   fireEvent.change(email, { target: { value: "another@acme.com" } });
@@ -154,7 +154,7 @@ test("arrow keys move through the roles without saving one, and Space saves the 
   const editor = screen.getByRole("radio", { name: /^Editor/ });
   viewer.focus();
   fireEvent.keyDown(viewer, { key: "ArrowDown" });
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(document.activeElement).toBe(editor);
   });
   fireEvent.keyUp(editor, { key: "ArrowDown" });
@@ -185,7 +185,7 @@ test("changes everyone ticked at once: one command each for a group and a role",
   fireEvent.click(within(bar).getByRole("button", { name: "Set role" }));
   fireEvent.click(await screen.findByRole("button", { name: "editor" }));
   // Maya is the one looking, and nobody changes their own role.
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(changePeopleRole).toHaveBeenCalledExactlyOnceWith(["sam@acme.com"], "editor");
     expect(changePerson).not.toHaveBeenCalled();
   });
@@ -207,7 +207,7 @@ test("invites a person as it adds them, and sends the invite again to someone wh
     target: { value: "ana@acme.com" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Add and invite" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(invitePerson).toHaveBeenCalledWith("ana@acme.com");
   });
 });

@@ -3,7 +3,7 @@
 // value as its own type. `pnpm test:stack` starts the stack first.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Envelope } from "../command.ts";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
@@ -33,11 +33,11 @@ describe("warehouse.query against Cube", () => {
   });
 
   it("keeps each value's type, a long whole number as its digits, and says when rows were left out", async () => {
-    await expect(
-      query(
+    expect(
+      await query(
         "select 1.5::double as d, 12345678901234567890::hugeint as big, null as none, [1, 2] as list",
       ),
-    ).resolves.toEqual({
+    ).toEqual({
       ok: true,
       result: {
         rows: [{ d: 1.5, big: "12345678901234567890", none: null, list: [1, 2] }],

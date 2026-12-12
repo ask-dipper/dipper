@@ -4,10 +4,10 @@ import { motion } from "motion/react";
 import { memo, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
-import { BAND_LABEL_GAP, bandLabelStep } from "./band-slots.ts";
 import { useChart, useChartStable, usePortalContainer } from "./chart-context.tsx";
-import { labelWidth, useFontRevision } from "./label-measure.ts";
-import { distinctKeys, type CategoryX } from "./x-model.ts";
+import { useFontRevision } from "./label-measure.ts";
+import { buildBandTicks } from "./x-axis-ticks.ts";
+import { distinctKeys } from "./x-model.ts";
 
 export interface BarXAxisProps {
   /** Width of the date ticker box for fade calculation. Default: 50 */
@@ -74,47 +74,6 @@ function BarXAxisLabel({
   );
 }
 
-interface PositionedBarLabel {
-  readonly label: string;
-  readonly x: number;
-  readonly maxWidth: number;
-}
-
-function computeBarXLabels(options: {
-  readonly data: readonly Record<string, unknown>[];
-  readonly x: CategoryX;
-  readonly marginLeft: number;
-  readonly marginRight: number;
-  readonly innerWidth: number;
-  readonly maxLabels: number;
-  readonly labelSlot: number | undefined;
-  readonly container: HTMLDivElement;
-}): PositionedBarLabel[] {
-  const { data, x, marginLeft, marginRight, innerWidth, maxLabels, labelSlot, container } = options;
-  const allLabels = data.map((d) => {
-    const label = x.key(d);
-    return { label, x: x.at(d) + marginLeft, width: labelWidth(label, container) };
-  });
-  const stepWidth = x.scale.step();
-  const widest = Math.max(0, ...allLabels.map((item) => item.width));
-  const step = bandLabelStep({
-    count: allLabels.length,
-    maxLabels,
-    step: stepWidth,
-    widest,
-    minSlot: labelSlot,
-  });
-  const slot = Math.min(step * stepWidth, innerWidth) - BAND_LABEL_GAP;
-  const chartWidth = innerWidth + marginLeft + marginRight;
-  return allLabels
-    .filter((_, i) => i % step === 0)
-    .map((item) => ({
-      label: item.label,
-      x: item.x,
-      maxWidth: Math.max(0, Math.min(slot, 2 * Math.min(item.x, chartWidth - item.x))),
-    }));
-}
-
 export function BarXAxis(props: BarXAxisProps): ReactNode {
   const { containerRef, x } = useChartStable();
   const container = usePortalContainer(containerRef);
@@ -128,34 +87,25 @@ function useBarXLabels(
   props: Pick<BarXAxisProps, "labelSlot" | "maxLabels">,
   container: HTMLDivElement,
 ) {
-  const { margin, x, data, innerWidth } = useChartStable();
+  const { margin, x, data, xLabels, innerWidth } = useChartStable();
   const fontRevision = useFontRevision();
   const { maxLabels = 12, labelSlot } = props;
   return useMemo(() => {
     if (x.kind !== "category" || x.scale.bandwidth() <= 0 || fontRevision < 0) {
       return [];
     }
-    return computeBarXLabels({
+    return buildBandTicks({
       data,
-      x,
-      marginLeft: margin.left,
-      marginRight: margin.right,
+      labels: xLabels,
+      at: x.at,
+      band: x.scale.step(),
+      margin,
       innerWidth,
       maxLabels,
       labelSlot,
       container,
     });
-  }, [
-    x,
-    data,
-    margin.left,
-    margin.right,
-    maxLabels,
-    labelSlot,
-    innerWidth,
-    container,
-    fontRevision,
-  ]);
+  }, [x, xLabels, data, margin, maxLabels, labelSlot, innerWidth, container, fontRevision]);
 }
 
 const BarXAxisInner = memo(function BarXAxisInnerImpl(

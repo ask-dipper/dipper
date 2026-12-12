@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { CALENDAR_FILE, calendarCubeText } from "../cubes/calendar-file.ts";
 import { git } from "../repo/git.ts";
@@ -59,9 +59,9 @@ async function undated(): Promise<{ repoDir: string; who: Context }> {
 async function dated(): Promise<{ repoDir: string; who: Context }> {
   const made = await undated();
   cubeRuns();
-  await expect(
-    runCommand("cube.change", { cube: "orders", date: "ordered_at" }, made.who),
-  ).resolves.toMatchObject({ ok: true });
+  expect(
+    await runCommand("cube.change", { cube: "orders", date: "ordered_at" }, made.who),
+  ).toMatchObject({ ok: true });
   fake.queries.length = 0;
   return made;
 }
@@ -74,9 +74,7 @@ describe("cube.change with a date", () => {
     const { repoDir, who } = await undated();
     expect(existsSync(join(repoDir, CALENDAR_FILE))).toBe(false);
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", date: "ordered_at" }, who),
-    ).resolves.toEqual({
+    expect(await runCommand("cube.change", { cube: "orders", date: "ordered_at" }, who)).toEqual({
       ok: true,
       result: {
         name: "orders",
@@ -88,11 +86,11 @@ describe("cube.change with a date", () => {
     const orders = await ordersIn(repoDir);
     expect(orders).toContain(`      - name: calendar\n        sql: ${JOIN_SQL}\n`);
     expect(orders).not.toContain("{calendar.date_key}");
-    await expect(calendarIn(repoDir)).resolves.toBe(CALENDAR_TEXT);
+    expect(await calendarIn(repoDir)).toBe(CALENDAR_TEXT);
     expect((await logOf(repoDir))[0]).toBe(
       'omar@acme.com: Change cube "orders", with the calendar cube',
     );
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
     // Cube ran the cube across the join before anything was written.
     expect(JSON.stringify(fake.queries)).toContain("calendar.is_weekend");
   });
@@ -101,11 +99,11 @@ describe("cube.change with a date", () => {
     const { repoDir, who } = await dated();
     const before = await ordersIn(repoDir);
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", title: "Orders", date: "ordered_at" }, who),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("cube.change", { cube: "orders", title: "Orders", date: "ordered_at" }, who),
+    ).toMatchObject({ ok: true });
     expect((await logOf(repoDir))[0]).toBe('omar@acme.com: Change cube "Orders"');
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       before.replace("  - name: orders\n", "  - name: orders\n    title: Orders\n"),
     );
   });
@@ -118,9 +116,9 @@ describe("cube.change with a date", () => {
     await writeFile(join(repoDir, "model", "cubes", "orders.yml"), stale);
     await commitAll(repoDir, "Break the join");
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", date: "ordered_at" }, who),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("cube.change", { cube: "orders", date: "ordered_at" }, who),
+    ).toMatchObject({ ok: true });
     const repaired = await ordersIn(repoDir);
     expect(repaired).toContain(JOIN_SQL);
     expect(repaired).not.toContain("{calendar.date_key}");
@@ -134,13 +132,13 @@ describe("cube.change with a date", () => {
     );
     await commitAll(repoDir, "Date by hand");
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", date: "ordered_at" }, who),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("cube.change", { cube: "orders", date: "ordered_at" }, who),
+    ).toMatchObject({
       ok: true,
       result: { calendar: "Joined to the calendar cube on ordered_at." },
     });
-    await expect(ordersIn(repoDir)).resolves.toContain(JOIN_SQL);
+    expect(await ordersIn(repoDir)).toContain(JOIN_SQL);
   });
 
   it("writes no join for a cube with no key, and says why", async () => {
@@ -152,9 +150,9 @@ describe("cube.change with a date", () => {
     await writeFile(join(repoDir, "model", "cubes", "orders.yml"), keyless);
     await commitAll(repoDir, "Take the key off");
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", date: "ordered_at" }, who),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("cube.change", { cube: "orders", date: "ordered_at" }, who),
+    ).toMatchObject({
       ok: true,
       result: {
         date: "ordered_at",
@@ -162,7 +160,7 @@ describe("cube.change with a date", () => {
           "orders has no key, which Cube needs on a cube with a join, so Dipper wrote no join to the calendar cube. Give it a key with cube.change and primary_key, then give its date again.",
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(`${keyless}    meta:\n      date: ordered_at\n`);
+    expect(await ordersIn(repoDir)).toBe(`${keyless}    meta:\n      date: ordered_at\n`);
     expect(existsSync(join(repoDir, CALENDAR_FILE))).toBe(false);
     expect(JSON.stringify(fake.queries)).not.toContain("calendar.");
   });
@@ -170,13 +168,13 @@ describe("cube.change with a date", () => {
   it("takes the join off with the date", async () => {
     const { repoDir, who } = await dated();
     cubeRuns();
-    await expect(runCommand("cube.change", { cube: "orders", date: null }, who)).resolves.toEqual({
+    expect(await runCommand("cube.change", { cube: "orders", date: null }, who)).toEqual({
       ok: true,
       result: { name: "orders", file: "model/cubes/orders.yml" },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(DATED);
+    expect(await ordersIn(repoDir)).toBe(DATED);
     // The calendar cube stays for the next cube.
-    await expect(calendarIn(repoDir)).resolves.toBe(CALENDAR_TEXT);
+    expect(await calendarIn(repoDir)).toBe(CALENDAR_TEXT);
   });
 
   it("lets an app's calendar join change dates but not disappear", async () => {
@@ -199,16 +197,14 @@ describe("cube.change with a date", () => {
     const removal = await runCommand("cube.change", { cube: "orders", date: null }, who);
     expect(removal).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(!removal.ok && removal.error.message).toContain("the app sales");
-    await expect(ordersIn(repoDir)).resolves.toBe(before);
+    expect(await ordersIn(repoDir)).toBe(before);
     fake.members
       .get("everyone")
       ?.push({ name: "orders.shipped_at", kind: "dimension", type: "time" });
-    await expect(
-      runCommand("cube.change", { cube: "orders", date: "shipped_at" }, who),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(ordersIn(repoDir)).resolves.toContain(
-      JOIN_SQL.replace("ordered_at", "shipped_at"),
-    );
+    expect(
+      await runCommand("cube.change", { cube: "orders", date: "shipped_at" }, who),
+    ).toMatchObject({ ok: true });
+    expect(await ordersIn(repoDir)).toContain(JOIN_SQL.replace("ordered_at", "shipped_at"));
   });
 
   it("keeps the date and the join while a view reads the cube through the calendar", async () => {
@@ -228,9 +224,7 @@ describe("cube.change with a date", () => {
     await commitAll(repoDir, "Add a view");
     const before = await ordersIn(repoDir);
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", date: null }, who),
-    ).resolves.toMatchObject({
+    expect(await runCommand("cube.change", { cube: "orders", date: null }, who)).toMatchObject({
       ok: false,
       error: {
         code: "conflict",
@@ -238,7 +232,7 @@ describe("cube.change with a date", () => {
           "View orders_by_weekday: orders no longer joins calendar as many-to-one or one-to-one. Fix the affected views before making this change.",
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(before);
+    expect(await ordersIn(repoDir)).toBe(before);
   });
 });
 
@@ -246,16 +240,16 @@ describe("draft.publish of a cube with a date", () => {
   it("writes the join into the cube's file, and the calendar cube beside it", async () => {
     const repoDir = await repoWithMarts();
     const omar = authorIn(fake, "omar@acme.com", repoDir);
-    await expect(runCommand("cube.draft", REFUNDS, omar)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("cube.draft", REFUNDS, omar)).toMatchObject({ ok: true });
     cubeAnswers(fake, "finance", { "refunds.refund_count": 12, "refunds.refunded_amount": 340.5 });
-    await expect(
-      runCommand("draft.publish", { kind: "cube", name: "refunds" }, omar),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("draft.publish", { kind: "cube", name: "refunds" }, omar),
+    ).toMatchObject({ ok: true });
     const refunds = await readFile(join(repoDir, "model", "cubes", "refunds.yml"), "utf8");
     expect(refunds).toContain("{CUBE}.refunded_at::TIMESTAMPTZ) AS DATE)");
     expect(refunds).toContain("{calendar}.date_key");
-    await expect(calendarIn(repoDir)).resolves.toBe(CALENDAR_TEXT);
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
+    expect(await calendarIn(repoDir)).toBe(CALENDAR_TEXT);
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
   });
 });
 
@@ -266,21 +260,22 @@ describe("cube.join.add and cube.join.remove", () => {
   it("leave the join to the calendar to the cube's date", async () => {
     const { repoDir, who } = await dated();
     const before = await ordersIn(repoDir);
-    await expect(
-      runCommand("cube.join.remove", { cube: "orders", to: "calendar" }, who),
-    ).resolves.toEqual({ ok: false, error: { code: "conflict", message: REFUSAL } });
+    expect(await runCommand("cube.join.remove", { cube: "orders", to: "calendar" }, who)).toEqual({
+      ok: false,
+      error: { code: "conflict", message: REFUSAL },
+    });
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", date: null }, who),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(
-      runCommand(
+    expect(await runCommand("cube.change", { cube: "orders", date: null }, who)).toMatchObject({
+      ok: true,
+    });
+    expect(
+      await runCommand(
         "cube.join.add",
         { cube: "orders", to: "calendar", column: "ordered_at", to_column: "date_key" },
         who,
       ),
-    ).resolves.toEqual({ ok: false, error: { code: "conflict", message: REFUSAL } });
+    ).toEqual({ ok: false, error: { code: "conflict", message: REFUSAL } });
     expect(before).toContain("name: calendar");
-    await expect(ordersIn(repoDir)).resolves.toBe(DATED);
+    expect(await ordersIn(repoDir)).toBe(DATED);
   });
 });

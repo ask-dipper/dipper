@@ -2,7 +2,9 @@
 // step it is on, and until then the person can take it back (concept/chat.md#a-run-in-progress).
 import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, calls, testAgent } from "../test/fixtures.ts";
 import { ConversationNotFound } from "../conversations/conversations.ts";
@@ -57,7 +59,7 @@ async function working(responses: FauxResponseStep[], held: ReturnType<typeof he
   await held.started;
   const ended = async () => {
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.at(-1)).toMatchObject({ type: "run_end" });
     });
     await stop();
@@ -83,7 +85,7 @@ describe("a message sent while the agent works", () => {
     const modelInput = JSON.stringify(seen.at(-1));
     expect(modelInput).toContain("By month, not week.");
     expect(modelInput).not.toContain('"requestId"');
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({
+    expect(await agent.get(SAM, id)).toMatchObject({
       history: [
         { type: "person", text: "Revenue by week?", requestId: "r1" },
         { type: "tool", callId: "call-1" },
@@ -99,14 +101,14 @@ describe("a message sent while the agent works", () => {
     const held = heldAnswer();
     const { agent, id, events, ended } = await working([], held);
     await agent.send(SAM, id, { text: "By month, not week.", requestId: "r2" });
-    await expect(agent.withdraw(MAYA, id, "r2")).rejects.toThrow(ConversationNotFound);
-    await expect(agent.withdraw(SAM, id, "r2")).resolves.toBe("withdrawn");
-    await expect(agent.withdraw(SAM, id, "r1")).resolves.toBe("read");
-    await expect(agent.withdraw(SAM, id, "nothing")).resolves.toBe("missing");
+    expect(await rejectionOf(agent.withdraw(MAYA, id, "r2"))).toBeInstanceOf(ConversationNotFound);
+    expect(await agent.withdraw(SAM, id, "r2")).toBe("withdrawn");
+    expect(await agent.withdraw(SAM, id, "r1")).toBe("read");
+    expect(await agent.withdraw(SAM, id, "nothing")).toBe("missing");
     held.go();
     await ended();
     expect(events).toContainEqual({ type: "withdrawn", requestId: "r2" });
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({
+    expect(await agent.get(SAM, id)).toMatchObject({
       history: [
         { type: "person", text: "Revenue by week?" },
         { type: "agent", text: "First." },

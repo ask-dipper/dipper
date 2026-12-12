@@ -3,7 +3,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { contextIn } from "../commands/client-repo.ts";
 import { withWriteLock } from "../repo/lock.ts";
@@ -39,7 +39,7 @@ describe("clearPublished", () => {
       clearPublished(drafts, context, { name: "orders.margin", version }, held),
     );
     expect(cleared).toBe(true);
-    await expect(store.get("orders.margin")).resolves.toEqual({ version: 2, draft: undefined });
+    expect(await store.get("orders.margin")).toEqual({ version: 2, draft: undefined });
   });
 
   it("waits for the repo write lock when called without a held token", async () => {
@@ -52,12 +52,9 @@ describe("clearPublished", () => {
     await withWriteLock(repoDir, async () => {
       clearing = clearPublished(drafts, context, { name: "orders.margin", version });
       await new Promise((resolve) => setTimeout(resolve, 60));
-      await expect(store.get("orders.margin")).resolves.toHaveProperty(
-        "draft.name",
-        "orders.margin",
-      );
+      expect(await store.get("orders.margin")).toHaveProperty("draft.name", "orders.margin");
     });
-    await expect(clearing).resolves.toBe(true);
-    await expect(store.get("orders.margin")).resolves.toEqual({ version: 2, draft: undefined });
+    expect(await clearing).toBe(true);
+    expect(await store.get("orders.margin")).toEqual({ version: 2, draft: undefined });
   });
 });

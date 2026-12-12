@@ -2,7 +2,8 @@ import { ENCRYPTION, prepareSettings } from "../test/source-encryption.ts";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import { dagsterPipeChecks } from "../dagster/client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
@@ -113,7 +114,7 @@ describe("source.pipe.draft", () => {
 
   it("never sets a key through a draft whose file the library came to read", async () => {
     const named = { ...HELPDESK, pipe: "bigquery_vendor" };
-    await expect(runCommand("source.pipe.draft", named, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("source.pipe.draft", named, as(OMAR))).toMatchObject({
       ok: true,
     });
     const withBigquery = await setUp();
@@ -126,7 +127,7 @@ describe("source.pipe.draft", () => {
     const set = await runCommand("source.key.set", input, library);
     expect(set).toMatchObject({ ok: false, error: { code: "not_found" } });
     const file = join(withBigquery.settingsDir, "bigquery_vendor.json");
-    await expect(stat(file)).rejects.toThrow(/ENOENT/u);
+    expect((await rejectionOf(stat(file))).message).toMatch(/ENOENT/u);
   });
 
   it("never checks or publishes a draft whose file the library came to read", async () => {
@@ -142,7 +143,7 @@ describe("source.pipe.draft", () => {
   });
 
   it("is for developers, not editors", async () => {
-    await expect(runCommand("source.pipe.draft", HELPDESK, as(LI))).resolves.toMatchObject({
+    expect(await runCommand("source.pipe.draft", HELPDESK, as(LI))).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -152,9 +153,7 @@ describe("source.pipe.draft", () => {
 describe("the pipe's key", () => {
   it("draws its form from the draft, bound to the draft's hosts", async () => {
     await runCommand("source.pipe.draft", HELPDESK, as(OMAR));
-    await expect(
-      runCommand("source.key.form", { source: "helpdesk" }, as(OMAR)),
-    ).resolves.toMatchObject({
+    expect(await runCommand("source.key.form", { source: "helpdesk" }, as(OMAR))).toMatchObject({
       ok: true,
       result: {
         file: "helpdesk.json",
@@ -163,7 +162,7 @@ describe("the pipe's key", () => {
         key: { set: false },
       },
     });
-    await expect(runCommand("source.key.set", KEY, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("source.key.set", KEY, as(OMAR))).toMatchObject({
       ok: true,
       result: { key: { set: true, hosts: ["api.helpdesk.example"] } },
     });
@@ -250,9 +249,9 @@ describe("draft.check.get", () => {
 
   it("returns no check for a draft nobody has checked", async () => {
     dagster.replies.push({ body: checkNone });
-    await expect(
-      runCommand("draft.check.get", { kind: "source.pipe", name: "helpdesk" }, as(OMAR)),
-    ).resolves.toEqual({ ok: true, result: { version: 1 } });
+    expect(
+      await runCommand("draft.check.get", { kind: "source.pipe", name: "helpdesk" }, as(OMAR)),
+    ).toEqual({ ok: true, result: { version: 1 } });
   });
 });
 
@@ -263,13 +262,13 @@ describe("draft.publish of a pipe", () => {
   });
 
   it("is for developers, so an admin without the role is refused", async () => {
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "draft.publish",
         { kind: "source.pipe", name: "helpdesk", version: 1, pii: PII },
         as(MAYA),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
   it("refuses a version no check has loaded", async () => {
@@ -292,22 +291,22 @@ describe("draft.publish of a pipe", () => {
     });
 
     it("commits the checked pipe as the developer", async () => {
-      await expect(
-        runCommand(
+      expect(
+        await runCommand(
           "draft.publish",
           { kind: "source.pipe", name: "helpdesk", version: 1, pii: PII },
           as(OMAR),
         ),
-      ).resolves.toMatchObject({
+      ).toMatchObject({
         ok: true,
         result: { file: "pipes/helpdesk.yaml", hosts: ["api.helpdesk.example"] },
       });
       expect(await git(repoDir, ["log", "-1", "--skip=1", "--format=%ae %s"])).toBe(
         `${OMAR} Add pipe helpdesk\n`,
       );
-      await expect(
-        git(repoDir, ["diff", "--exit-code", checked, "HEAD", "--", "pipes/helpdesk.yaml"]),
-      ).resolves.toBe("");
+      expect(
+        await git(repoDir, ["diff", "--exit-code", checked, "HEAD", "--", "pipes/helpdesk.yaml"]),
+      ).toBe("");
       expect(await drafts.list()).toEqual([]);
     });
   });

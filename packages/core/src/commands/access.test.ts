@@ -1,6 +1,6 @@
 // access.get: what the settings menu's dialogs offer. Editors get the groups an app can name;
 // admins also get the people who could own it.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { startFakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, contextIn, failed } from "./client-repo.ts";
@@ -23,14 +23,14 @@ async function accessAs(email: string) {
 
 describe("access.get", () => {
   it("gives an editor the groups an app can name, each with its description, and no people", async () => {
-    await expect(accessAs("li@acme.com")).resolves.toEqual({
+    expect(await accessAs("li@acme.com")).toEqual({
       ok: true,
       result: { groups: GROUPS },
     });
   });
 
   it("also gives an admin every person, in the file's order", async () => {
-    await expect(accessAs("maya@acme.com")).resolves.toEqual({
+    expect(await accessAs("maya@acme.com")).toEqual({
       ok: true,
       result: {
         groups: GROUPS,
@@ -53,7 +53,7 @@ describe("access.get", () => {
   });
 
   it("refuses a viewer, who changes no app's settings", async () => {
-    await expect(accessAs("sam@acme.com")).resolves.toEqual(
+    expect(await accessAs("sam@acme.com")).toEqual(
       failed("forbidden", "access.get needs the editor role or higher, an admin."),
     );
   });

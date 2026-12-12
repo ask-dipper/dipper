@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { TooltipRow } from "@dipper/charts";
 import type { ChartSeries } from "../data/series.ts";
 import { stackRows, tooltipRows } from "./series-tooltip.ts";

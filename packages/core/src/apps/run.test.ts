@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
@@ -108,7 +109,7 @@ describe("runDataset", () => {
     });
     // The two loads run at once, so they can arrive in either order.
     expect(dateRanges()).toHaveLength(2);
-    expect(dateRanges()).toEqual(
+    expect(dateRanges()).toEqual<unknown>(
       expect.arrayContaining([
         [{ dimension: "orders.ordered_at", dateRange: ["2026-11-01", "2026-11-17"] }],
         [{ dimension: "orders.ordered_at", dateRange: ["2026-10-01", "2026-10-17"] }],
@@ -393,12 +394,14 @@ describe("runDataset", () => {
   });
 
   it("answers not_found for a dataset the app doesn't have", async () => {
-    await expect(
-      runDataset(contextAt("2026-11-18T09:00-05:00"), {
-        app: APP,
-        dataset: "toString",
-        inputs: {},
-      }),
-    ).rejects.toMatchObject({ code: "not_found", message: "App sales has no dataset toString." });
+    expect(
+      await rejectionOf(
+        runDataset(contextAt("2026-11-18T09:00-05:00"), {
+          app: APP,
+          dataset: "toString",
+          inputs: {},
+        }),
+      ),
+    ).toMatchObject({ code: "not_found", message: "App sales has no dataset toString." });
   });
 });

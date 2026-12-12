@@ -1,5 +1,5 @@
 // How far each component glides (concept/apps.md#layout): from its old box to its new one, by id.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { deltas, type Box } from "./glide.ts";
 
 const box = (left: number, top: number, width = 300, height = 144): Box => ({

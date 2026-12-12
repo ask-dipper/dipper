@@ -1,7 +1,8 @@
 // The page context: the page the person is on reaches the AI model on every page, not only on an
 // app, and only when it changes, so a second message on the same page doesn't send it again.
 import type { Message } from "@earendil-works/pi-ai";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, testAgent } from "../test/fixtures.ts";
 import type { PageContext } from "../browser.ts";
@@ -28,7 +29,7 @@ async function conversation(pages: readonly PageContext[]): Promise<Message[][]>
   for (const [index, page] of pages.entries()) {
     await agent.send(SAM, id, { text: `Question ${String(index + 1)}`, page });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(events.filter(({ type }) => type === "run_end")).toHaveLength(index + 1);
     });
   }

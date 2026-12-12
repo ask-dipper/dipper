@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { App } from "@dipper/contracts";
 import { inputsFromSearch, inputsToSearch } from "./url.ts";
 

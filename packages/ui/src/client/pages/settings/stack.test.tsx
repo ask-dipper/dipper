@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { StackInfo } from "@dipper/core/browser";
 import { render, screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { MAYA, sampleSession } from "../../../../stories/sample.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { SettingsPage } from "./settings.tsx";

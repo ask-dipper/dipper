@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import express from "express";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "bun:test";
 import { answerError } from "../errors.ts";
 import { call, portOf } from "../../test/http-harness.ts";
 import { closeServers, startTestServer } from "../../test/server-harness.ts";
@@ -80,6 +80,11 @@ describe("the web server", () => {
     const lines = stderrLines();
     const reply = await call(portOf(crashing), "/crash/42?channel=Wholesale");
     expect(reply.status).toBe(500);
+    expect(reply.headers["content-type"]).toContain("application/json");
+    expect(reply.body).not.toContain("jo@shop.com");
+    expect(reply.body).not.toContain("No orders");
+    expect(reply.body).not.toMatch(/:\d+:\d+\)/u);
+    expect(JSON.parse(reply.body)).toMatchObject({ ok: false, error: { code: "upstream" } });
     expect(lines).toHaveLength(1);
     const line: unknown = JSON.parse(lines[0] ?? "");
     expect(line).toMatchObject({

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { UsageEvent } from "./events.ts";
 import { memoryUsage } from "./memory.ts";
 import { dayOf } from "./rollup.ts";

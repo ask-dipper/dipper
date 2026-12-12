@@ -1,11 +1,11 @@
-// @vitest-environment happy-dom
 // A series chart's draw-in (DESIGN.md, "Motion"): a line is uncovered from the left and bars grow
 // from the axis, once on a page, and not at all with reduced motion on.
 import { render, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
 import type { ChartData } from "../data/series.ts";
-import { DrawnProvider } from "./draw-in.tsx";
+import { DrawnProvider, REVEAL_MS } from "./draw-in.tsx";
 import { SeriesChart } from "./series-chart.tsx";
 import { holdMotion } from "../../../test/client/components/held-motion.ts";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
@@ -63,6 +63,31 @@ describe("a series chart's draw-in", () => {
   it("grows bars from the axis", async () => {
     const { container } = render(<SeriesChart kind="bar" data={data} />);
     expect(await drawnBars(container)).toEqual([0, 0, 0]);
+  });
+
+  it("lets the browser grow the bars in order, within one draw-in", async () => {
+    stubGlobal("CSS", { ...CSS, supports: () => true });
+    const { container } = render(<SeriesChart kind="bar" data={data} />);
+    expect(await drawnBars(container)).toEqual([0, 0, 0]);
+    const marks = [...container.querySelectorAll<SVGRectElement>("rect.animate-bar-in")];
+    expect(marks).toHaveLength(3);
+    const delays = marks.map(({ style }) => Number.parseFloat(style.animationDelay));
+    expect(delays[0]).toBe(0);
+    expect(delays[1]).toBeGreaterThan(0);
+    expect(delays[2]).toBeGreaterThan(delays[1] ?? 0);
+    for (const { style } of marks) {
+      const end =
+        Number.parseFloat(style.animationDuration) + Number.parseFloat(style.animationDelay);
+      expect(end).toBeLessThanOrEqual(REVEAL_MS);
+      expect(Number.parseFloat(style.getPropertyValue("--bar-height"))).toBeGreaterThan(0);
+    }
+  });
+
+  it("still animates bars when the browser cannot animate SVG geometry with CSS", async () => {
+    stubGlobal("CSS", { ...CSS, supports: () => false });
+    const { container } = render(<SeriesChart kind="bar" data={data} />);
+    expect(await drawnBars(container)).toEqual([0, 0, 0]);
+    expect(container.querySelector(".animate-bar-in")).toBeNull();
   });
 
   it("draws a line and bars whole with reduced motion on", async () => {

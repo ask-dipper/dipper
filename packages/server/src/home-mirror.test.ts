@@ -1,7 +1,7 @@
-import { access, mkdir, mkdtemp } from "node:fs/promises";
+import { stat, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { fakeClock, settle } from "../test/clock-harness.ts";
 import { openHomeMirror, startHomeMirror } from "./home-mirror.ts";
 
@@ -27,16 +27,16 @@ describe("openHomeMirror", () => {
     const dataDir = await mkdtemp(join(tmpdir(), "dipper-data-"));
     const mirror = await openHomeMirror({ repoDir: "/nowhere", cube, dataDir });
     expect(mirror).toBeDefined();
-    await expect(access(join(dataDir, "home-mirror.duckdb"))).resolves.toBeUndefined();
+    expect((await stat(join(dataDir, "home-mirror.duckdb"))).isFile()).toBe(true);
     mirror?.close();
     // A folder in the file's place can't be opened either.
     await mkdir(join(dataDir, "other", "home-mirror.duckdb"), { recursive: true });
-    await expect(
-      openHomeMirror({ repoDir: "/nowhere", cube, dataDir: join(dataDir, "other") }),
-    ).resolves.toBeUndefined();
+    expect(
+      await openHomeMirror({ repoDir: "/nowhere", cube, dataDir: join(dataDir, "other") }),
+    ).toBeUndefined();
   });
 
   it("keeps no mirror for a server with no data folder", async () => {
-    await expect(openHomeMirror({ repoDir: "/nowhere", cube })).resolves.toBeUndefined();
+    expect(await openHomeMirror({ repoDir: "/nowhere", cube })).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 // The release check.yml cuts after a push to main passes: what the next version is, how the
 // changelog moves under it, and what the GitHub release says.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { versionProblems } from "./checks/changelog.ts";
 import { cut, entries, nextVersion, notes, pending } from "./release.ts";
 

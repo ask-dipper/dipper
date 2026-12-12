@@ -1,12 +1,11 @@
-// @vitest-environment happy-dom
 // History: the app's published versions, and Restore, which puts one into the draft.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi, setSystemTime } from "bun:test";
 import type { Api } from "../api.ts";
 import { appSummary, draftView, failing, fakeApi } from "../../../test/client/fake-api.ts";
 import { HistoryDialog } from "./history-dialog.tsx";
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => setSystemTime());
 
 const SALES = appSummary("sales", "Weekly sales");
 const VERSIONS = [
@@ -48,7 +47,7 @@ function show(commands: Partial<Api>) {
 
 test("lists each version with who published it and when, and restores one into the draft", async () => {
   const restoreVersion = vi.fn(async () => Promise.resolve(RESTORED));
-  vi.setSystemTime(new Date("2026-01-02T12:00:00Z"));
+  setSystemTime(new Date("2026-01-02T12:00:00Z"));
   const { callbacks, notify, onClose } = show({
     restoreVersion,
     calendar: async () => Promise.resolve({ timezone: "America/Los_Angeles", weekStart: "monday" }),

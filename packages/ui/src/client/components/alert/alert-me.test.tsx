@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { App } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { ApiError, type AppApi } from "../../api.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { PageProvider } from "../../page.ts";

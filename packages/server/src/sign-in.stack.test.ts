@@ -2,7 +2,7 @@
 import { createServer, type Server } from "node:http";
 import { readTestStack } from "@dipper/core";
 import { Pool } from "pg";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "bun:test";
 import { call, portOf } from "../test/http-harness.ts";
 import { cookiesOf } from "../test/sign-in-harness.ts";
 import { startSignIn, type SignIn } from "./sign-in.ts";
@@ -23,10 +23,15 @@ afterAll(async () => {
   await Promise.all([...pools, admin].map(async (pool) => pool.end()));
 });
 
-/** Starts sign-in over the test database, as each start of the web server does. */
-async function start(sent: Map<string, string>): Promise<SignIn> {
+function testPool(): Pool {
   const pool = new Pool({ connectionString: ADMIN_URL.replace(/\/dipper$/, `/${DATABASE}`) });
   pools.push(pool);
+  return pool;
+}
+
+/** Starts sign-in over the test database, as each start of the web server does. */
+async function start(sent: Map<string, string>): Promise<SignIn> {
+  const pool = testPool();
   return startSignIn({
     secret: "a-test-secret-that-is-at-least-32-characters",
     baseUrl: "http://127.0.0.1",
@@ -54,12 +59,27 @@ it("creates its tables, keeps sessions across a restart, and starts again over t
   const port = await serve(await start(sent));
   await call(port, "/api/auth/sign-in/magic-link", { body: { email: "sam@acme.com" } });
   const link = new URL(sent.get("sam@acme.com") ?? "http://x");
+  const pool = testPool();
+  const pending = await pool.query<{ hidden: boolean }>(
+    "SELECT strpos(identifier, $1) = 0 AS hidden FROM verification",
+    [link.searchParams.get("token")],
+  );
+  expect(pending.rows).toEqual([{ hidden: true }]);
   const cookie = cookiesOf(await call(port, link.pathname + link.search));
+  // An account row as an earlier release would have saved it.
+  await pool.query(`INSERT INTO account
+    (id, "accountId", "providerId", "userId", "accessToken", "refreshToken", "idToken", "createdAt", "updatedAt")
+    SELECT 'test-account', 'google-subject', 'google', id, 'old', 'old', 'old', now(), now()
+    FROM "user" WHERE email = 'sam@acme.com'`);
 
   const keys = (await call(port, "/api/auth/jwks")).body;
 
   const restarted = await start(new Map());
-  await expect(restarted.emailOf({ cookie })).resolves.toBe("sam@acme.com");
+  expect(await restarted.emailOf({ cookie })).toBe("sam@acme.com");
+  const saved = await pool.query<{ cleared: boolean }>(`SELECT
+    "accessToken" IS NULL AND "refreshToken" IS NULL AND "idToken" IS NULL AS cleared
+    FROM account WHERE "accountId" = 'google-subject'`);
+  expect(saved.rows).toEqual([{ cleared: true }]);
   // An app's token stays good across a restart only if the keys that sign it do.
   const restartedPort = await serve(restarted);
   expect(JSON.parse((await call(restartedPort, "/api/auth/jwks")).body)).toEqual(JSON.parse(keys));
@@ -68,12 +88,11 @@ it("creates its tables, keeps sessions across a restart, and starts again over t
 
 it("creates the tables MCP clients sign in with", async () => {
   await start(new Map());
-  const pool = new Pool({ connectionString: ADMIN_URL.replace(/\/dipper$/, `/${DATABASE}`) });
-  pools.push(pool);
+  const pool = testPool();
   const { rows } = await pool.query<{ table_name: string }>(
     "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
   );
-  expect(rows.map((row) => row.table_name)).toEqual(
+  expect(rows.map((row) => row.table_name)).toEqual<unknown>(
     expect.arrayContaining([
       "jwks",
       "oauthClient",
@@ -94,7 +113,7 @@ it("keeps personal tokens, which read as their owner and list with when they wer
   await call(port, link.pathname + link.search);
 
   const made = await signIn.tokens.create("sam@acme.com", "Script", 7);
-  await expect(signIn.tokenEmailOf(`Bearer ${made.token}`)).resolves.toBe("sam@acme.com");
+  expect(await signIn.tokenEmailOf(`Bearer ${made.token}`)).toBe("sam@acme.com");
   const [listed] = await signIn.tokens.list("sam@acme.com");
   expect(listed?.id).toBe(made.id);
   expect(Date.parse(listed?.lastUsedAt ?? "")).toBeGreaterThanOrEqual(Date.parse(made.createdAt));

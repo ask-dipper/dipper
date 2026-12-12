@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { authorIn, ordersIn, resetCube } from "../test/metric-repo.ts";
@@ -108,16 +108,16 @@ it.each(cases)(
       ok: true,
       result: { name: full, changes: true, visibleTo: ["finance"], version: 1 },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
 
     fake.members.get("finance")?.push({ name: full, kind });
     fake.replies.push({
       annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
       data: [],
     });
-    await expect(
-      runCommand("draft.publish", { kind: noun, name: full, version: 1 }, context),
-    ).resolves.toMatchObject({ ok: true, result: { name: full, visibleTo: ["finance"] } });
+    expect(
+      await runCommand("draft.publish", { kind: noun, name: full, version: 1 }, context),
+    ).toMatchObject({ ok: true, result: { name: full, visibleTo: ["finance"] } });
     const expected = ORDERS.replace(`title: Original ${noun}`, `title: ${title}`);
     expect(sortExclusions(await ordersIn(repoDir))).toBe(sortExclusions(expected));
   },

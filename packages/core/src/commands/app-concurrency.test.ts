@@ -2,7 +2,7 @@
 // app and the CLI. Each one reads the file the one before it left, and commits on its own.
 import { chmod, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, failed, fileIn, LOCKED, logOf, SALES } from "./client-repo.ts";
@@ -49,8 +49,8 @@ async function changesIn(repoDir: string): Promise<Record<string, string>> {
 
 /** Nothing Dipper's lock leaves behind, and nothing left to commit. */
 async function expectClean(repoDir: string): Promise<void> {
-  await expect(git(repoDir, ["status", "--porcelain", "--ignored"])).resolves.toBe("");
-  await expect(readdir(join(repoDir, ".git"))).resolves.not.toContainEqual(
+  expect(await git(repoDir, ["status", "--porcelain", "--ignored"])).toBe("");
+  expect(await readdir(join(repoDir, ".git"))).not.toContainEqual(
     expect.stringContaining("dipper-write"),
   );
 }
@@ -61,8 +61,8 @@ describe("changes to apps at the same time", () => {
     const [renamed, locked] = await renameWhileLocking(repoDir);
     expect(renamed).toMatchObject({ ok: true });
     expect(locked).toMatchObject({ ok: true });
-    await expect(fileIn(repoDir)).resolves.toBe(RENAMED_AND_LOCKED);
-    await expect(changesIn(repoDir)).resolves.toEqual({
+    expect(await fileIn(repoDir)).toBe(RENAMED_AND_LOCKED);
+    expect(await changesIn(repoDir)).toEqual({
       // The rename arrived first, so the lock's message names the title it left.
       'li@acme.com: Lock app "Sales by week"': "1\t0\tapps/sales/app.yaml",
       'omar@acme.com: Rename app "Weekly sales" to "Sales by week"': "1\t1\tapps/sales/app.yaml",
@@ -92,7 +92,7 @@ describe("changes to apps at the same time", () => {
       ),
     );
     expect(changes).toMatchObject([{ ok: true }, { ok: true }]);
-    await expect(changesIn(repoDir)).resolves.toEqual({
+    expect(await changesIn(repoDir)).toEqual({
       'li@acme.com: Lock app "Costs"': "1\t0\tapps/costs/app.yaml",
       'li@acme.com: Lock app "Weekly sales"': "1\t0\tapps/sales/app.yaml",
       "setup@acme.com: Costs": "",
@@ -114,10 +114,10 @@ describe("changes to apps at the same time", () => {
         "Git couldn't commit the change to apps/sales/app.yaml, so Dipper undid it.",
       ),
     );
-    await expect(fileIn(repoDir)).resolves.toBe(
+    expect(await fileIn(repoDir)).toBe(
       SALES.replace("title: Weekly sales", "title: Sales by week"),
     );
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await logOf(repoDir)).toEqual([
       'omar@acme.com: Rename app "Weekly sales" to "Sales by week"',
       "setup@acme.com: Start",
     ]);
@@ -138,6 +138,6 @@ describe("who may change an app, decided on the file as it is when the change ru
     ]);
     expect(locked).toMatchObject({ ok: true });
     expect(renamed).toEqual(LOCKED);
-    await expect(fileIn(repoDir)).resolves.toContain("title: Weekly sales");
+    expect(await fileIn(repoDir)).toContain("title: Weekly sales");
   });
 });

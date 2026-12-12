@@ -1,7 +1,8 @@
 // publish_cube_drafts across kinds: a cube's draft and a join to it asked about in one question,
 // and the calls kept for the person's answer in the order given.
 import type { Message } from "@earendil-works/pi-ai";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { answerAfter, calls, questionsIn, runs } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 
@@ -42,7 +43,7 @@ it("asks once about a cube's draft and a join, and makes neither when declined",
     text: "Publish the catalog cube and join orders to coverage.",
   });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   const [asked] = questionsIn(t.events);
@@ -63,7 +64,7 @@ it("refuses the same join listed twice", async () => {
   ]);
   await t.agent.send(DEV, t.id, { text: "Join orders to coverage." });
   await t.agent.idle(DEV, t.id);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "twice", ok: false }),
   );
   expect(questionsIn(t.events)).toHaveLength(0);
@@ -80,7 +81,7 @@ it("refuses an edit of a cube's file, which is asked about on its own", async ()
   ]);
   await t.agent.send(DEV, t.id, { text: "Publish the edit and the join." });
   await t.agent.idle(DEV, t.id);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "edit", ok: false }),
   );
   expect(questionsIn(t.events)).toHaveLength(0);
@@ -101,7 +102,7 @@ it("does not ask about a dbt model with no draft", async () => {
   ]);
   await t.agent.send(DEV, t.id, { text: "Publish both dbt drafts." });
   await t.agent.idle(DEV, t.id);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "missing", ok: false }),
   );
   expect(questionsIn(t.events)).toHaveLength(0);

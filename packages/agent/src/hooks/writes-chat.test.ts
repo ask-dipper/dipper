@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { answerAfter, calls, toolTexts } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 import type { AgentEvent } from "../types.ts";
@@ -21,8 +22,8 @@ async function started(email: string, responses: FauxResponseStep[]) {
   const appFile = join(chat.repoDir, "apps", "weekly-sales", "app.yaml");
   const title = async () => /title: (.*)/.exec(await readFile(appFile, "utf8"))?.[1];
   const asked = async (questionsId: string) => {
-    await vi.waitFor(() => {
-      expect(chat.events).toContainEqual(
+    await eventually(() => {
+      expect(chat.events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: questionsId }),
       );
     });
@@ -66,7 +67,7 @@ describe("writes the person must allow", () => {
     await t.agent.send(MAYA, t.id, { text: "Rename weekly sales to Weekly revenue." });
     await t.agent.idle(MAYA, t.id);
     await t.asked("write-call-1");
-    expect(t.events).toContainEqual(
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({
         type: "questions",
         id: "write-call-1",
@@ -86,10 +87,10 @@ describe("writes the person must allow", () => {
         ],
       }),
     );
-    await expect(t.agent.get(MAYA, t.id)).resolves.toMatchObject({
+    expect(await t.agent.get(MAYA, t.id)).toMatchObject({
       questions: [{ id: "write-call-1", kind: "write" }],
     });
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(await t.title()).toBe("Weekly sales");
   });
 
   it("names the thing by its id when it has no title to show, with the rest of the input", async () => {
@@ -129,11 +130,11 @@ describe("writes the person must allow", () => {
     await t.agent.send(MAYA, t.id, { text: "Rename weekly sales to Weekly revenue." });
     await t.agent.idle(MAYA, t.id);
     await t.asked("write-call-1");
-    await expect(
-      t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]),
-    ).resolves.toEqual({ ok: true });
+    expect(
+      await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]),
+    ).toEqual({ ok: true });
     // Dipper ran it by the time the answer is in, before the AI model's next turn.
-    await expect(t.title()).resolves.toBe("Weekly revenue");
+    expect(await t.title()).toBe("Weekly revenue");
     await t.agent.idle(MAYA, t.id);
     const messages = seen.at(-1) ?? [];
     const answer = JSON.stringify(messages.findLast((message) => message.role === "user"));
@@ -173,7 +174,7 @@ describe("writes the person must allow", () => {
     const allow = async () =>
       t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
     const outcomes = await Promise.all([allow(), allow()]);
-    await expect(allow()).resolves.toMatchObject({ ok: false, closed: true });
+    expect(await allow()).toMatchObject({ ok: false, closed: true });
     await t.agent.idle(MAYA, t.id);
     expect(outcomes.filter(({ ok }) => ok)).toHaveLength(1);
     // A second run of event.publish would fail, since the event is already there.
@@ -212,10 +213,10 @@ describe("writes the person must allow", () => {
     await t.agent.send(MAYA, t.id, { text: "Never mind." });
     await t.agent.idle(MAYA, t.id);
     // The question closed with the message, so an Allow that arrives late runs nothing.
-    await expect(
-      t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]),
-    ).resolves.toMatchObject({ ok: false, closed: true });
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(
+      await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]),
+    ).toMatchObject({ ok: false, closed: true });
+    expect(await t.title()).toBe("Weekly sales");
   });
 
   it("tells the AI model when the allowed call fails, without running it again", async () => {
@@ -228,13 +229,13 @@ describe("writes the person must allow", () => {
     await t.agent.send(MAYA, t.id, { text: "Put the old version back." });
     await t.agent.idle(MAYA, t.id);
     await t.asked("write-call-1");
-    await expect(
-      t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]),
-    ).resolves.toEqual({ ok: true });
+    expect(
+      await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]),
+    ).toEqual({ ok: true });
     await t.agent.idle(MAYA, t.id);
     const answer = JSON.stringify((seen.at(-1) ?? []).findLast(({ role }) => role === "user"));
     expect(answer).toContain("Dipper ran that exact call once, and it failed.");
-    expect(t.events).toContainEqual(
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", callId: "write-call-1", ok: false }),
     );
   });
@@ -249,8 +250,8 @@ describe("writes the person must allow", () => {
     expect(result).toContain('<tool-result source="app.edit">');
     expect(result).toContain("Revenue");
     // The chat hears that the command changed something, so the open app reads its draft again.
-    await vi.waitFor(() => {
-      expect(t.events).toContainEqual(
+    await eventually(() => {
+      expect(t.events).toContainEqual<unknown>(
         expect.objectContaining({ type: "tool_end", tool: "app.edit", ok: true, wrote: true }),
       );
     });
@@ -264,7 +265,7 @@ describe("writes the person must allow", () => {
     await t.agent.send(MAYA, t.id, { text: "Put the old version back." });
     await t.agent.idle(MAYA, t.id);
     await t.asked("write-call-1");
-    expect(t.events).toContainEqual(
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({
         id: "write-call-1",
         questions: [
@@ -300,9 +301,9 @@ describe("writes the person must allow", () => {
     const answer = JSON.stringify((seen.at(-1) ?? []).findLast(({ role }) => role === "user"));
     expect(answer).toContain("Dipper ran that exact call once, and it failed.");
     expect(answer).toContain("invalid_input: The draft can't be published");
-    await expect(
-      readFile(join(t.repoDir, "apps", "weekly-sales", "app.yaml"), "utf8"),
-    ).resolves.toBe(before);
+    expect(await readFile(join(t.repoDir, "apps", "weekly-sales", "app.yaml"), "utf8")).toBe(
+      before,
+    );
   });
 
   it("refuses a publish that doesn't name the draft's version, without asking", async () => {
@@ -369,7 +370,7 @@ describe("writes the person must allow", () => {
     await t.asked("write-call-1");
     await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Don't allow"] }]);
     await t.agent.idle(MAYA, t.id);
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(await t.title()).toBe("Weekly sales");
     const user = (seen.at(-1) ?? []).findLast((message) => message.role === "user");
     expect(JSON.stringify(user)).toContain(
       'The person didn\'t allow app.set with {\\"app\\":\\"weekly-sales\\",\\"title\\":\\"Weekly revenue\\"}. Don\'t run it or try another way.',

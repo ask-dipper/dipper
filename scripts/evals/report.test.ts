@@ -1,5 +1,5 @@
 // The eval report: which cases pass, what blocks a change, and how it reads in a pull request.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { blocks, passed, regressions, toMarkdown, type Report } from "./report.ts";
 
 type Case = Report["cases"][number];

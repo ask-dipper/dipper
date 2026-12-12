@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { quotedName, textLiteral } from "./sql-text.ts";
 
 describe("SQL names and text", () => {

@@ -1,6 +1,7 @@
 // All Postgres-backed stores tested together against their own database on this run's Postgres.
 import { Pool } from "pg";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
@@ -46,7 +47,7 @@ function connect() {
 }
 
 it("doesn't make tables for a command, and won't open where the web server made none", async () => {
-  await expect(postgresStores(DATABASE_URL, fail)).rejects.toThrow(/does not exist/);
+  expect((await rejectionOf(postgresStores(DATABASE_URL, fail))).message).toMatch(/does not exist/);
   const { rows } = await connect().query(
     `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
   );
@@ -144,7 +145,7 @@ it("records through the log without the caller waiting, and reads the opened app
     ok: true,
   });
   await stores.settled();
-  await expect(stores.usage.opened("pat@acme.com", "2026-11-01T00:00:00.000Z")).resolves.toEqual([
+  expect(await stores.usage.opened("pat@acme.com", "2026-11-01T00:00:00.000Z")).toEqual([
     { id: "weekly-sales", openedAt: "2026-11-18T09:00:00.000Z" },
   ]);
 });
@@ -152,7 +153,7 @@ it("records through the log without the caller waiting, and reads the opened app
 it("keeps the usage ledger as memory does, with no column for what was said", async () => {
   const sql = connect();
   await sql.query("TRUNCATE usage_ledger");
-  await expect(playLedger(sqlLedger(sql))).resolves.toEqual(LEDGER_ANSWERS);
+  expect(await playLedger(sqlLedger(sql))).toEqual(LEDGER_ANSWERS);
   const { rows } = await sql.query(
     `SELECT column_name FROM information_schema.columns
      WHERE table_schema = 'public' AND table_name = 'usage_ledger' ORDER BY ordinal_position`,
@@ -203,7 +204,9 @@ it("books records from two processes one after another, so each crossing is seen
     inOrder.slice(0, -1).map(({ after }) => after),
   );
   expect(inOrder.at(-1)?.after).toBe(156);
-  await expect(one.book([row(1), { ...row(1), month: "2026-10" }])).rejects.toThrow(/one month/);
+  expect((await rejectionOf(one.book([row(1), { ...row(1), month: "2026-10" }]))).message).toMatch(
+    /one month/,
+  );
 });
 
 /** Two people rate answers, and one changes their mind. Returns what each then reads back. */
@@ -263,10 +266,10 @@ it("keeps feedback as memory does, pointing at the conversation without its word
 
 it("keeps alerts and their runs as memory does", async () => {
   const sql = connect();
-  await expect(playAlerts(sqlAlerts(sql))).resolves.toEqual(ALERT_ANSWERS);
+  expect(await playAlerts(sqlAlerts(sql))).toEqual(ALERT_ANSWERS);
 });
 
 it("keeps routines and their runs as memory does", async () => {
   const sql = connect();
-  await expect(playRoutines(sqlRoutines(sql))).resolves.toEqual(ROUTINE_ANSWERS);
+  expect(await playRoutines(sqlRoutines(sql))).toEqual(ROUTINE_ANSWERS);
 });

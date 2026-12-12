@@ -2,6 +2,7 @@
 // covered, with its width set by dragging its edge. Expand turns it into a full-page view of the
 // same conversation. The look is prototypes/look-and-feel/src/chat/ChatPanel.tsx.
 import {
+  memo,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -34,7 +35,6 @@ import { useExpand, useStillPage } from "./expand.ts";
 import { ChatHeader } from "./header.tsx";
 import { PendingFollowUpList } from "./pending-follow-up.tsx";
 import { ActiveRoutineHeader } from "./routine-header.tsx";
-import type { TranscriptEntry } from "./routine-runs.ts";
 import { DateDivider, RoutineTranscriptBlocks } from "./routine-transcript.tsx";
 import {
   AgentAnswer,
@@ -48,7 +48,15 @@ import {
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { QuestionsForm } from "./questions.tsx";
-import { historyRows, keyedRows, ratedRows, replyPlaces, rowsOf, type Row } from "./rows.ts";
+import {
+  historyRows,
+  keyedRows,
+  ratedRows,
+  replyPlaces,
+  rowsOf,
+  type Row,
+  type TranscriptEntry,
+} from "./rows.ts";
 import type { ChatController } from "./use-chat.ts";
 import { WaitingLine } from "./waiting.tsx";
 import { useDocks, WidthHandle, useWidth } from "./width.tsx";
@@ -271,43 +279,29 @@ function liveReply(row: Row, view: ChatController["view"]): boolean {
   );
 }
 
-interface EntryRenderProps {
-  readonly api: CardApi;
-  readonly chat: ChatController;
-  readonly entry: TranscriptEntry;
-  readonly fresh: boolean;
-  readonly newest: boolean;
+interface EntryRenderProps extends RowViewProps {
+  readonly animate: boolean;
+  readonly send: ChatController["send"];
   readonly revealOnHover: boolean;
   readonly answer: number | undefined;
-  readonly place: number | undefined;
   /** What the person can do next with the newest reply. None under any other row. */
   readonly steps: readonly NextStep[];
 }
 
-function EntryRow({
-  fresh,
-  api,
-  chat,
-  entry,
-  newest,
+// Pass only this row and its controls. The chat changes on every word, but saved rows keep
+// their identity, so they needn't parse and draw their answers again.
+const EntryRow = memo(function EntryRow({
+  animate,
+  send,
   revealOnHover,
   answer,
-  place,
   steps,
+  ...props
 }: EntryRenderProps): ReactNode {
-  const { row } = entry;
+  const { row, newest } = props;
   // Decide on mount only: don't replay history, or restart with each streamed word.
-  const [arriving] = useState(() => fresh && liveReply(row, chat.view));
-  const content = (
-    <RowView
-      row={row}
-      api={api}
-      newest={newest}
-      place={place}
-      onWithdraw={chat.withdraw}
-      onRunsEnded={chat.readAgain}
-    />
-  );
+  const [arriving] = useState(animate);
+  const content = <RowView {...props} />;
   return (
     <>
       {arriving ? <div className="min-w-0 motion-safe:animate-row-in">{content}</div> : content}
@@ -323,13 +317,13 @@ function EntryRow({
         <NextSteps
           steps={steps}
           onSend={(text) => {
-            chat.send({ text });
+            send({ text });
           }}
         />
       )}
     </>
   );
-}
+});
 
 const NO_STEPS: readonly NextStep[] = [];
 
@@ -344,17 +338,16 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
     () => nextStepsOf(rows, { running: view.running, writesSkills }),
     [rows, view.running, writesSkills],
   );
-  const entries = useMemo(
-    () => keyedRows(rows, current).map((item, index) => ({ ...item, index })),
-    [rows, current],
-  );
+  const entries = useMemo(() => keyedRows(rows, current), [rows, current]);
   const [initial] = useState(() => new Set(entries.map((entry) => entry.key)));
   const renderEntry = (entry: TranscriptEntry, quiet: boolean): ReactNode => (
     <EntryRow
-      entry={entry}
-      fresh={!quiet && !initial.has(entry.key)}
+      row={entry.row}
+      animate={!quiet && !initial.has(entry.key) && liveReply(entry.row, view)}
       api={api}
-      chat={chat}
+      send={chat.send}
+      onWithdraw={chat.withdraw}
+      onRunsEnded={chat.readAgain}
       newest={!quiet && entry.index === rows.length - 1}
       revealOnHover={quiet || entry.index !== latest}
       answer={rated.get(entry.index)}

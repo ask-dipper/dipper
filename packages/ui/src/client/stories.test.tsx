@@ -1,21 +1,41 @@
-// @vitest-environment happy-dom
 // Renders every story in light and in dark mode, so `pnpm check` fails when a screen no longer
-// draws. Stories follow the rules of tests: offline, in New York time (vitest.config.ts).
+// draws. Like the other tests, stories run offline in New York time.
+import { globSync } from "node:fs";
 import {
   composeStory,
   setProjectAnnotations,
   type Meta,
   type StoryObj,
 } from "@storybook/react-vite";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import main from "../../.storybook/main.ts";
 import preview from "../../.storybook/preview.tsx";
 
 /** A story file: its default export describes the component, and every other export is a story. */
 type StoryFile = Readonly<Record<string, StoryObj>> & { readonly default: Meta };
 
+function isStoryFile(file: unknown): file is StoryFile {
+  return (
+    typeof file === "object" &&
+    file !== null &&
+    "default" in file &&
+    Object.values(file).every(
+      (value: unknown) =>
+        value !== null && (typeof value === "object" || typeof value === "function"),
+    )
+  );
+}
+
 // The same files as the `stories` pattern in .storybook/main.ts.
-const files = import.meta.glob<StoryFile>("./**/*.stories.tsx", { eager: true });
+const files: Record<string, StoryFile> = {};
+for (const path of globSync("**/*.stories.tsx", { cwd: import.meta.dirname }).sort()) {
+  const name = `./${path}`;
+  const story: unknown = await import(name);
+  if (!isStoryFile(story)) {
+    throw new TypeError(`Expected story metadata and named stories in ${name}.`);
+  }
+  files[name] = story;
+}
 
 const annotations = setProjectAnnotations([preview]);
 beforeAll(async () => {

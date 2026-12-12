@@ -1,7 +1,7 @@
 // Every command that asks first is classified for the chat's auto-allow (concept/commands.md), so
 // a new one can never skip the person's Allow by being left out.
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { asksFirst } from "./asks.ts";
 import { AUTO_ALLOW_POLICY, mayAutoAllow } from "./auto-allow.ts";
 import { commands } from "./registry.ts";

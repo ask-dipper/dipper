@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:net";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "bun:test";
 import { onFreePort, webPort } from "./free-port.ts";
 import { portOf } from "../test/http-harness.ts";
 

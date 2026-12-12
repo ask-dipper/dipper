@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { failure } from "../test/command-error.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { runSqlOver, type SqlParameters, type SqlTable } from "./run-sql.ts";

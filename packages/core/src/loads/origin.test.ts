@@ -1,6 +1,6 @@
 import { copyFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Load } from "./runner.ts";
 import { runCommand } from "../registry.ts";
 import { contractWithoutConnectors, contractWithSheets, setUp } from "../test/sources.ts";
@@ -31,7 +31,7 @@ async function listed(contract?: object): Promise<unknown> {
 
 describe("load.list", () => {
   it("names no connector where the contract names none", async () => {
-    await expect(listed(contractWithoutConnectors())).resolves.toEqual({
+    expect(await listed(contractWithoutConnectors())).toEqual({
       loads: [
         { ...ORDERS, origin: "library" },
         { ...KLAVIYO, origin: "library" },

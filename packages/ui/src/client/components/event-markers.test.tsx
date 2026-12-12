@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // Event markers on line and bar charts over time.
 import type { Event } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "bun:test";
 import type { ChartData } from "../data/series.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { sizeCharts } from "../../../test/client/components/sized-observer.ts";

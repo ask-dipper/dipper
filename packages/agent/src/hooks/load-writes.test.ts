@@ -3,7 +3,8 @@
 // of the other load and source changes alone.
 import type { JsonObject } from "@earendil-works/pi-ai";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { calls } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 
@@ -21,8 +22,8 @@ async function askedFor(
   try {
     await agent.send(DEV, id, { text: "Go ahead." });
     await agent.idle(DEV, id);
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-call-1" }),
       );
     });

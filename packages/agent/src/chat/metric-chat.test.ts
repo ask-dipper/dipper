@@ -3,7 +3,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { questionsIn, runs } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 
@@ -36,10 +37,10 @@ it("drafts unasked, refuses a publish that names no version, and asks before one
   ]);
   await t.agent.send(DEV, t.id, { text: "Add a metric for orders over $200 and publish it." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questions(t.events)).toHaveLength(1);
   });
-  expect(questions(t.events)).toEqual([
+  expect(questions(t.events)).toEqual<unknown>([
     expect.objectContaining({
       id: "write-call-3",
       kind: "write",
@@ -79,10 +80,10 @@ it("asks before a segment is published, saying which rows it keeps", async () =>
   ]);
   await t.agent.send(DEV, t.id, { text: "Save orders over $200 as a segment and publish it." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questions(t.events)).toHaveLength(1);
   });
-  expect(questions(t.events)).toEqual([
+  expect(questions(t.events)).toEqual<unknown>([
     expect.objectContaining({
       id: "write-call-3",
       questions: [
@@ -122,13 +123,13 @@ it("retitles a metric with a draft under its own name, and asks before publishin
   ]);
   await t.agent.send(DEV, t.id, { text: 'Call the Orders metric "Placed orders" instead.' });
   await t.agent.idle(DEV, t.id);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-1", ok: true }),
   );
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questions(t.events)).toHaveLength(1);
   });
-  expect(questions(t.events)).toEqual([
+  expect(questions(t.events)).toEqual<unknown>([
     expect.objectContaining({
       id: "write-call-2",
       questions: [expect.objectContaining({ question: "Publish the metric orders.count?" })],
@@ -141,7 +142,7 @@ it("doesn't let someone who can't add metrics draft one", async () => {
   await t.agent.send(SAM, t.id, { text: "Add a metric for orders over $200." });
   await t.agent.idle(SAM, t.id);
   expect(questions(t.events)).toEqual([]);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-1", ok: false }),
   );
 });

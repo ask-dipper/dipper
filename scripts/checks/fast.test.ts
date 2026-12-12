@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { fastChecks } from "./fast.ts";
 
 const HEAVY = ["check:lint", "check:types", "check:test", "check:py-test"];

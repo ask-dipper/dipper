@@ -5,7 +5,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { questionsIn, runs } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 
@@ -46,15 +47,15 @@ it("reads the mart and drafts unasked, refuses a publish with no version, and as
   ]);
   await t.agent.send(DEV, t.id, { text: "Add a catalog cube for marketing and publish it." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questions(t.events)).toHaveLength(1);
   });
   for (const callId of ["call-1", "call-2"]) {
-    expect(t.events).toContainEqual(
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", callId, ok: true }),
     );
   }
-  expect(questions(t.events)).toEqual([
+  expect(questions(t.events)).toEqual<unknown>([
     expect.objectContaining({
       id: "write-call-4",
       kind: "write",
@@ -87,7 +88,7 @@ it("doesn't let someone who can't add cubes read a mart or draft one", async () 
   await t.agent.idle(PRIYA, t.id);
   expect(questions(t.events)).toEqual([]);
   for (const callId of ["call-1", "call-2"]) {
-    expect(t.events).toContainEqual(
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", callId, ok: false }),
     );
   }
@@ -99,10 +100,10 @@ it("asks before it changes a cube's icon, and changes nothing until the person a
   ]);
   await t.agent.send(DEV, t.id, { text: "Give the orders cube a warehouse icon." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questions(t.events)).toHaveLength(1);
   });
-  expect(questions(t.events)).toEqual([
+  expect(questions(t.events)).toEqual<unknown>([
     expect.objectContaining({
       id: "write-call-1",
       kind: "write",
@@ -120,7 +121,7 @@ it("asks before it changes a cube's icon, and changes nothing until the person a
       ],
     }),
   ]);
-  await expect(
-    readFile(join(t.repoDir, "model", "cubes", "orders.yml"), "utf8"),
-  ).resolves.not.toContain("warehouse");
+  expect(await readFile(join(t.repoDir, "model", "cubes", "orders.yml"), "utf8")).not.toContain(
+    "warehouse",
+  );
 });

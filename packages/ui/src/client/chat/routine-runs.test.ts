@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { displayBlocks, paginateBlocks } from "./routine-runs.ts";
 import { keyedRows, ratedRows, rowsOf } from "./rows.ts";
 import { EMPTY_VIEW } from "./state.ts";
@@ -30,7 +30,7 @@ describe("displayBlocks and paginateBlocks", () => {
         { type: "dipper", text: "Dec 6 · 9:00 AM — paused: Skipped for 7 days." },
       ],
     });
-    const entries = keyedRows(rows, "c-r").map((entry, index) => ({ ...entry, index }));
+    const entries = keyedRows(rows, "c-r");
     const blocks = displayBlocks(entries);
     expect(blocks.map((block) => block.kind)).toEqual(["quiet", "row", "row", "quiet", "row"]);
 
@@ -69,7 +69,7 @@ describe("displayBlocks and paginateBlocks", () => {
       { type: "agent" as const, text: `Reply ${String(i + 1)}` },
     ]).flat();
     const rows = rowsOf({ ...EMPTY_VIEW, conversation: "c-long", history });
-    const entries = keyedRows(rows, "c-long").map((entry, index) => ({ ...entry, index }));
+    const entries = keyedRows(rows, "c-long");
     const blocks = displayBlocks(entries);
     // 4 quiet runs (1 block each) + 3 full runs (divider + answer = 2 blocks each) = 10 blocks.
     expect(blocks).toHaveLength(10);

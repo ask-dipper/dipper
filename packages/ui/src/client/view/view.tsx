@@ -12,6 +12,7 @@ import {
 import { App as McpApp } from "@modelcontextprotocol/ext-apps";
 import { useCallback, useMemo, useState, type ReactNode, type RefCallback } from "react";
 import { createRoot } from "react-dom/client";
+import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
 import type { AppApi, Inputs } from "../api.ts";
 import { hostApi, toolAnswer, type Host } from "../host-api.ts";
@@ -97,6 +98,8 @@ function plainCalendar(): { readonly weekStart: Weekday; readonly timezone: stri
   return { weekStart: "monday", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 }
 
+const queryResponse = Compile(QueryResult);
+
 /** Draws a tool's reply: an app from get_app, or a query's rows. */
 export function ToolView({ reply, host }: { reply: unknown; host: ViewHost }): ReactNode {
   const api = useMemo(() => hostApi(host), [host]);
@@ -118,7 +121,7 @@ export function ToolView({ reply, host }: { reply: unknown; host: ViewHost }): R
           const props = { app: result, theme, weekStart, timezone, api, host };
           return <AppInChat key={result.id} {...props} />;
         }
-        if (Value.Check(QueryResult, result)) {
+        if (queryResponse.Check(result)) {
           return <QueryView {...{ result, theme, asOf, timezone, queryContext }} />;
         }
         if (Value.Check(ArchivedApp, result)) {

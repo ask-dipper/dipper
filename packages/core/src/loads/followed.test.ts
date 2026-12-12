@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { contextIn } from "../commands/client-repo.ts";
 import { followedNow, notFoundNow, startedRuns } from "./followed.ts";
 import type { LoadHistories } from "./history.ts";

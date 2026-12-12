@@ -1,11 +1,12 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
+  "files": ["scripts/test/matchers.d.ts"],
   "compilerOptions": {
     "target": "es2024",
     "lib": ["es2024"],
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "types": ["node"],
+    "types": ["node", "bun-types/test", "bun-types/bun", "bun-types/bun.ns"],
 
     // Node runs the TypeScript source directly (type stripping), so there is no build step.
     "noEmit": true,

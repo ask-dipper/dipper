@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { behindUtc } from "./day-check.ts";
 
 describe("behindUtc", () => {

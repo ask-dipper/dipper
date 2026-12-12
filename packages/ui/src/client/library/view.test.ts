@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { hrefOf, orderOf, sorted, viewOf, type LibraryView } from "./view.ts";
 
 const ALL: LibraryView = { place: { kind: "all" }, filter: "all", query: "" };

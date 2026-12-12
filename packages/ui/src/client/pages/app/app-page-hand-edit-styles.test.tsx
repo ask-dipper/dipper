@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
 // A chart's series styles in its Edit menu (concept/apps.md#series-styles): an editor picks each
 // series' color from the theme's eight and draws a line dashed or dotted, each change one
 // component.update op.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "bun:test";
+import type { Api } from "../../api.ts";
 import { AppPage } from "./app-page.tsx";
 import {
   menuOf,
@@ -29,7 +29,7 @@ async function stylesOf(
   return { editApp, runDataset, part };
 }
 
-const update = (set: Readonly<Record<string, unknown>>) => [
+const update = (set: Readonly<Record<string, unknown>>): Parameters<Api["editApp"]> => [
   "sales",
   { op: "component.update", id: "trend", set },
 ];

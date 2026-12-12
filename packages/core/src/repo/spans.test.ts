@@ -1,11 +1,10 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { mocked } from "../../../../scripts/test/stubs.ts";
 import * as real from "./git.ts";
 import { keptSpans } from "./spans.ts";
-
-vi.mock("./git.ts", { spy: true });
 
 /** A temporary git repo with no commits. */
 async function tempRepo(): Promise<string> {
@@ -33,36 +32,36 @@ async function commit(repoDir: string, author: string, date: string, files: read
 /** What one walk of the whole history reads, which kept spans must always match. */
 async function walked(repoDir: string) {
   const spans = await real.commitSpans(repoDir, "apps");
-  vi.mocked(real.commitSpans).mockClear();
+  mocked(real.commitSpans).mockClear();
   return spans;
 }
 
 describe("kept spans", () => {
   beforeEach(() => {
-    vi.mocked(real.commitSpans).mockClear();
+    vi.spyOn(real, "commitSpans");
   });
 
   it("checks the root and revision together and never uses a parent repo's history", async () => {
     const repoDir = await tempRepo();
     await commit(repoDir, "maya@acme.com", "2026-03-02T09:00:00Z", [NOTES]);
-    vi.mocked(real.revParseAtRoot).mockClear();
-    vi.mocked(real.headCommit).mockClear();
+    vi.spyOn(real, "revParseAtRoot");
+    vi.spyOn(real, "headCommit");
     const spans = await keptSpans(repoDir, "apps");
     expect(spans.has(NOTES)).toBe(true);
     expect(real.revParseAtRoot).toHaveBeenCalledOnce();
     expect(real.headCommit).not.toHaveBeenCalled();
-    await expect(keptSpans(join(repoDir, "apps"), "apps")).resolves.toEqual(new Map());
+    expect(await keptSpans(join(repoDir, "apps"), "apps")).toEqual(new Map());
     expect(real.commitSpans).toHaveBeenCalledOnce();
   });
 
   it("shares an in-flight walk of the same commit and retries after failure", async () => {
     const repoDir = await tempRepo();
     const head = await commit(repoDir, "maya@acme.com", "2026-03-02T09:00:00Z", [NOTES]);
-    vi.mocked(real.revParseAtRoot).mockResolvedValueOnce([head]).mockResolvedValueOnce([head]);
+    vi.spyOn(real, "revParseAtRoot").mockResolvedValueOnce([head]).mockResolvedValueOnce([head]);
     const error = new Error("git log failed");
-    vi.mocked(real.commitSpans).mockRejectedValueOnce(error);
+    mocked(real.commitSpans).mockRejectedValueOnce(error);
     const attempts = [keptSpans(repoDir, "apps"), keptSpans(repoDir, "apps")];
-    await expect(Promise.allSettled(attempts)).resolves.toEqual([
+    expect(await Promise.allSettled(attempts)).toEqual([
       { status: "rejected", reason: error },
       { status: "rejected", reason: error },
     ]);
@@ -75,7 +74,7 @@ describe("kept spans", () => {
     const repoDir = await tempRepo();
     await commit(repoDir, "maya@acme.com", "2026-03-02T09:00:00Z", [NOTES, SALES]);
     const first = await keptSpans(repoDir, "apps");
-    await expect(keptSpans(repoDir, "apps")).resolves.toEqual(first);
+    expect(await keptSpans(repoDir, "apps")).toEqual(first);
     expect(real.commitSpans).toHaveBeenCalledTimes(1);
     expect(first).toEqual(await walked(repoDir));
   });
@@ -85,7 +84,7 @@ describe("kept spans", () => {
     const before = await commit(repoDir, "maya@acme.com", "2026-03-02T09:00:00Z", [NOTES]);
     await keptSpans(repoDir, "apps");
     const after = await commit(repoDir, "sam@acme.com", "2026-05-04T10:30:00Z", [NOTES, SALES]);
-    vi.mocked(real.commitSpans).mockClear();
+    mocked(real.commitSpans).mockClear();
     const spans = await keptSpans(repoDir, "apps");
     expect(real.commitSpans).toHaveBeenCalledExactlyOnceWith(
       repoDir,
@@ -107,7 +106,7 @@ describe("kept spans", () => {
     await keptSpans(repoDir, "apps");
     await real.git(repoDir, ["checkout", "--quiet", "-b", "other", "HEAD~1"]);
     const head = await commit(repoDir, "ana@acme.com", "2026-06-01T08:00:00Z", [NOTES]);
-    vi.mocked(real.commitSpans).mockClear();
+    mocked(real.commitSpans).mockClear();
     const spans = await keptSpans(repoDir, "apps");
     expect(real.commitSpans).toHaveBeenCalledExactlyOnceWith(repoDir, "apps", head);
     expect(spans.has(SALES)).toBe(false);
@@ -115,6 +114,6 @@ describe("kept spans", () => {
   });
 
   it("has none in a repo with no commits", async () => {
-    await expect(keptSpans(await tempRepo(), "apps")).resolves.toEqual(new Map());
+    expect(await keptSpans(await tempRepo(), "apps")).toEqual(new Map());
   });
 });

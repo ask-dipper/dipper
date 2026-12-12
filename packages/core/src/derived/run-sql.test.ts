@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { failure } from "../test/command-error.ts";
-import type { QueryResult } from "../cube/schema.ts";
+import type { Column, QueryResult } from "../cube/schema.ts";
 import { runSql } from "./run-sql.ts";
 
-const weeks: QueryResult = {
+const weeks: QueryResult & { columns: [Column, Column, Column] } = {
   columns: [
     { name: "sales.channel", title: "Sales Channel", type: "string" },
     { name: "sales.ordered_at.week", title: "Sales Order date", type: "time" },

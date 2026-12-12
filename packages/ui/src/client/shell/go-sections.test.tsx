@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // G then L goes to Alerts, G then D then a letter to a layer of Data, and G then S then a letter to
 // a section of Settings, for those who may open it.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import type { Session } from "../api.ts";
 import { NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
@@ -164,8 +163,7 @@ test("the shortcuts list names each new key the person can use", async () => {
 });
 
 test("the shortcuts list leaves out the layers for an admin, and admin sections for a viewer", async () => {
-  const [cubes, , , , ...settingsAndAlerts] = NEW_ROWS;
-  expect(await newRows(ADMIN)).toEqual([cubes, ...settingsAndAlerts]);
+  expect(await newRows(ADMIN)).toEqual([...NEW_ROWS.slice(0, 1), ...NEW_ROWS.slice(4)]);
 });
 
 test("a viewer's shortcuts list has only Alerts and Appearance of the new keys", async () => {

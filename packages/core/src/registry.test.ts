@@ -1,5 +1,5 @@
 // Rules every command in the registry keeps, so its name tells the agent what it does.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { commandSummary } from "./commands/catalog.ts";
 import { metricDraft } from "./commands/metric-drafts.ts";
 import { segmentDraft } from "./commands/segment-commands.ts";

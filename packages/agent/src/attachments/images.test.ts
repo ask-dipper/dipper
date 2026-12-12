@@ -3,7 +3,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Message } from "@earendil-works/pi-ai";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import type { Agent } from "../agent.ts";
 import type { Attachment } from "../browser.ts";
@@ -130,7 +131,7 @@ describe("images the agent refuses", () => {
 
   it("refuses an image for an AI model that can't read one, and keeps nothing", async () => {
     const { agent, id, sent } = await send({ text: "Look", images: [PNG] }, { textOnly: true });
-    await expect(sent).rejects.toBeInstanceOf(ImagesNotSupported);
+    expect(await rejectionOf(sent)).toBeInstanceOf(ImagesNotSupported);
     expect((await agent.get(SAM, id))?.history).toEqual([]);
     await agent.close();
   });
@@ -141,7 +142,7 @@ describe("images the agent refuses", () => {
     ["more than four images", [PNG, PNG, PNG, PNG, PNG]],
   ])("refuses %s", async (_what, images) => {
     const { agent, id, sent } = await send({ text: "Look", images });
-    await expect(sent).rejects.toBeInstanceOf(ImageRefused);
+    expect(await rejectionOf(sent)).toBeInstanceOf(ImageRefused);
     expect((await agent.get(SAM, id))?.history).toEqual([]);
     await agent.close();
   });
@@ -151,8 +152,7 @@ describe("reading an image back", () => {
   it("reads only the entry its reference names, however long the conversation", async () => {
     const entries = vi.fn(async () => Promise.resolve({ items: [] }));
     expect(await imageOf({ entries }, "4812.0")).toBeUndefined();
-    expect(entries).toHaveBeenCalledOnce();
-    expect(entries).toHaveBeenCalledWith(
+    expect(entries).toHaveBeenCalledExactlyOnceWith(
       { minEntryId: 4812, maxEntryId: 4812 },
       1,
       undefined,

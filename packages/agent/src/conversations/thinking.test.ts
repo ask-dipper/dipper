@@ -3,7 +3,8 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
 import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { startAgent } from "../agent.ts";
 import { ThinkingLevelRefused } from "./thinking.ts";
 
@@ -54,7 +55,7 @@ it("defaults new conversations to high thinking and sends that reasoning level t
     expect(info?.default).toBe("high");
     expect(info?.levels).toContain("high");
     const { id } = await agent.create(SAM);
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({
+    expect(await agent.get(SAM, id)).toMatchObject({
       thinking: "high",
       thinkingLevels: info?.levels,
     });
@@ -72,17 +73,17 @@ it("uses a configured default thinking level and lets any person change a conver
     expect(agent.thinking()?.default).toBe("low");
     const first = await agent.create(MAYA);
     const second = await agent.create(MAYA, { thinking: "medium" });
-    await expect(agent.get(MAYA, first.id)).resolves.toMatchObject({ thinking: "low" });
-    await expect(agent.get(MAYA, second.id)).resolves.toMatchObject({ thinking: "medium" });
+    expect(await agent.get(MAYA, first.id)).toMatchObject({ thinking: "low" });
+    expect(await agent.get(MAYA, second.id)).toMatchObject({ thinking: "medium" });
     await agent.send(MAYA, second.id, { text: "How were sales yesterday?" });
     await agent.idle(MAYA, second.id);
     expect(calls.mock.calls[0]?.[2]).toMatchObject({ reasoning: "medium" });
     await agent.setThinking(MAYA, second.id, "off");
-    await expect(agent.get(MAYA, second.id)).resolves.toMatchObject({ thinking: "off" });
+    expect(await agent.get(MAYA, second.id)).toMatchObject({ thinking: "off" });
     await agent.send(MAYA, second.id, { text: "And last week?" });
     await agent.idle(MAYA, second.id);
     expect(calls.mock.calls[1]?.[2]?.reasoning).toBeUndefined();
-    await expect(agent.setThinking(SAM, second.id, "high")).rejects.toThrow(
+    expect((await rejectionOf(agent.setThinking(SAM, second.id, "high"))).message).toMatch(
       "There is no conversation",
     );
   } finally {
@@ -98,8 +99,12 @@ it("hides thinking choices and refuses non-off levels for a non-reasoning model"
     const detail = await agent.get(SAM, id);
     expect(detail?.thinking).toBeUndefined();
     expect(detail?.thinkingLevels).toBeUndefined();
-    await expect(agent.create(SAM, { thinking: "high" })).rejects.toThrow(ThinkingLevelRefused);
-    await expect(agent.setThinking(SAM, id, "high")).rejects.toThrow(ThinkingLevelRefused);
+    expect(await rejectionOf(agent.create(SAM, { thinking: "high" }))).toBeInstanceOf(
+      ThinkingLevelRefused,
+    );
+    expect(await rejectionOf(agent.setThinking(SAM, id, "high"))).toBeInstanceOf(
+      ThinkingLevelRefused,
+    );
   } finally {
     await agent.close();
   }

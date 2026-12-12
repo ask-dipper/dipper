@@ -2,7 +2,7 @@
 // block, and a source with named connections, such as BigQuery.
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Load } from "../loads/runner.ts";
 import { expectEncrypted } from "../test/source-encryption.ts";
 import { runCommand } from "../registry.ts";

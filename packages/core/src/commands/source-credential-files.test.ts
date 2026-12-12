@@ -1,7 +1,8 @@
 // Credential storage rules for the same web form developers use with the Pipelines library.
 import { chmod, link, mkdir, readFile, rename, stat, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { runCommand } from "../registry.ts";
 import { keyStatus, removeKey } from "../sources/keys.ts";
 import { sourcesOf } from "../sources/setup.ts";
@@ -45,8 +46,8 @@ describe("a source credential and its note", () => {
     }
     await symlink(outside, directory);
     expect(await runCommand("source.key.set", KEY, context)).toMatchObject(refused);
-    await expect(stat(join(outside, FILE))).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(stat(join(settingsDir, FILE))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await rejectionOf(stat(join(outside, FILE)))).toMatchObject({ code: "ENOENT" });
+    expect(await rejectionOf(stat(join(settingsDir, FILE)))).toMatchObject({ code: "ENOENT" });
   });
 
   it.each(["key", "note"])("refuses a linked %s file before saving", async (part) => {
@@ -59,7 +60,7 @@ describe("a source credential and its note", () => {
     expect(await runCommand("source.key.set", KEY, context)).toMatchObject(refused);
     expect(await readFile(outside, "utf8")).toBe("untouched");
     const unchanged = part === "key" ? notes : settingsDir;
-    await expect(stat(join(unchanged, FILE))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await rejectionOf(stat(join(unchanged, FILE)))).toMatchObject({ code: "ENOENT" });
   });
 
   it("refuses linked notes on lookup and removal, preserving the original key", async () => {
@@ -67,7 +68,7 @@ describe("a source credential and its note", () => {
     const file = join(settingsDir, FILE);
     await writeFile(file, "original", { mode: 0o600 });
     await symlink(dirname(settingsDir), join(settingsDir, ".dipper"));
-    await expect(keyStatus(settingsDir, FILE)).rejects.toMatchObject(refused.error);
+    expect(await rejectionOf(keyStatus(settingsDir, FILE))).toMatchObject(refused.error);
     expect(await runCommand("source.key.remove", { source: "klaviyo" }, context)).toMatchObject(
       refused,
     );
@@ -80,7 +81,7 @@ describe("a source credential and its note", () => {
     await mkdir(notes, { recursive: true, mode: 0o700 });
     await writeFile(join(settingsDir, FILE), "original", { mode: 0o600 });
     await link(join(settingsDir, FILE), join(notes, FILE));
-    await expect(keyStatus(settingsDir, FILE)).rejects.toMatchObject(refused.error);
+    expect(await rejectionOf(keyStatus(settingsDir, FILE))).toMatchObject(refused.error);
   });
 
   it("leaves an unsafe notes directory for its owner to fix", async () => {
@@ -89,14 +90,14 @@ describe("a source credential and its note", () => {
     await mkdir(notes, { recursive: true });
     await chmod(notes, 0o755);
     expect(await runCommand("source.key.set", KEY, context)).toMatchObject(refused);
-    await expect(stat(join(settingsDir, FILE))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await rejectionOf(stat(join(settingsDir, FILE)))).toMatchObject({ code: "ENOENT" });
   });
 
   it("refuses writable shared directories without group inheritance", async () => {
     const { context, settingsDir } = await setUp();
     await chmod(settingsDir, 0o770);
     expect(await runCommand("source.key.set", KEY, context)).toMatchObject(refused);
-    await expect(stat(join(settingsDir, FILE))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await rejectionOf(stat(join(settingsDir, FILE)))).toMatchObject({ code: "ENOENT" });
   });
 
   it("keeps settings outside the client checkout, including through a directory alias", async () => {
@@ -105,12 +106,18 @@ describe("a source credential and its note", () => {
     await symlink(repoDir, settingsDir);
     const sources = { ...sourcesOf(context), settingsDir: join(settingsDir, "nested") };
     expect(await runCommand("source.key.set", KEY, { ...context, sources })).toMatchObject(refused);
-    await expect(stat(join(repoDir, "nested", FILE))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await rejectionOf(stat(join(repoDir, "nested", FILE)))).toMatchObject({
+      code: "ENOENT",
+    });
   });
 
   it("accepts only a settings filename for a lookup or removal", async () => {
     const { settingsDir } = await setUp();
-    await expect(keyStatus(settingsDir, "../elsewhere.json")).rejects.toMatchObject(refused.error);
-    await expect(removeKey(settingsDir, "../elsewhere.json")).rejects.toMatchObject(refused.error);
+    expect(await rejectionOf(keyStatus(settingsDir, "../elsewhere.json"))).toMatchObject(
+      refused.error,
+    );
+    expect(await rejectionOf(removeKey(settingsDir, "../elsewhere.json"))).toMatchObject(
+      refused.error,
+    );
   });
 });

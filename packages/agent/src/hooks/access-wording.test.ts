@@ -1,5 +1,5 @@
 // What Dipper asks before a change to access.yaml, in its own words.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { wordingOf as accessWording } from "./wordings.ts";
 
 const COMMITS = "Dipper commits the change to access.yaml as you. Takes effect straight away.";
