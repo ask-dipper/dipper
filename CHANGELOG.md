@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.26
+
 - Select a dated point on a published line chart and choose “Ask Dipper about this” to attach the value, dates and filters to a chat question. Upgrade step: none.
 
 ## 0.1.25
