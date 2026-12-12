@@ -241,22 +241,15 @@ function withAuthAddress(
 }
 
 /**
- * The owner of a personal token, while access.yaml lists them. A token of someone it no longer
- * lists, such as after a hand edit took them off, is deleted with every other token of theirs the
- * first time one is used, so listing the address again never brings it back. A command that takes
- * someone off deletes their tokens at once (packages/core/src/commands/access-tokens.ts).
+ * A command that changes membership revokes the person's sign-ins immediately. For a hand
+ * edit, do the same when first refusing an unlisted identity, across all of their browsers.
  */
-function listedApiToken(
-  readApiToken: (authorization: string | undefined) => Promise<string | undefined>,
-  isListed: (email: string) => Promise<boolean>,
-  tokens: TokenStore,
-): (authorization: string | undefined) => Promise<string | undefined> {
-  return async (authorization) => {
-    const owner = await readApiToken(authorization);
-    if (owner === undefined || (await isListed(owner))) {
-      return owner;
+function listedIdentity(isListed: (email: string) => Promise<boolean>, tokens: TokenStore) {
+  return async (email: string | undefined) => {
+    if (email === undefined || (await isListed(email))) {
+      return email;
     }
-    await tokens.revokeAll(owner);
+    await tokens.revokeAll(email);
     return undefined;
   };
 }
@@ -325,12 +318,12 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   await runMigrations();
   await forgetGoogleTokens(options.database);
   const auth = betterAuth(authOptions);
-  // Someone removed from access.yaml stops counting as signed in, even with a session or a token.
-  const listed = async (email: string | undefined) =>
-    email !== undefined && (await isListed(email)) ? email : undefined;
   const readToken = tokenReader(baseUrl, async () => auth.api.getJwks());
   const tokens = tokenStore(auth, isListed);
-  const readApiToken = listedApiToken(apiTokenReader(auth), isListed, tokens);
+  const listed = listedIdentity(isListed, tokens);
+  const apiToken = apiTokenReader(auth);
+  const readApiToken = async (authorization: string | undefined) =>
+    listed(await apiToken(authorization));
   const profileOf = async (headers: IncomingHttpHeaders): Promise<Profile | undefined> => {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(headers) });
     const email = await listed(session?.user.email);
