@@ -12,7 +12,7 @@ import type { Context } from "../command.ts";
 import { loadMeta, type CubeConnection, type Meta } from "../cube/client.ts";
 import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
-import { hashOf } from "../drafts/text-edit.ts";
+import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { usesOf, usesOfCube } from "../model-uses.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
@@ -102,14 +102,7 @@ export async function liveViewFile(
   context: Context,
   { view, file, base }: ViewEditDraft,
 ): Promise<string> {
-  const text = await repoText(context.repoDir, file);
-  if (text === undefined || hashOf(text) !== base) {
-    throw new CommandError(
-      "conflict",
-      `${file} changed after the draft of ${view} started, so the draft no longer fits it. Discard the draft with draft.discard, read the view again with cube.view.get, and make the changes again.`,
-    );
-  }
-  return text;
+  return mustStillBe(context.repoDir, { file, base }, { name: view, readCommand: "cube.view.get" });
 }
 
 function seenIn(meta: Meta, views: ReadonlySet<string>): Seen {

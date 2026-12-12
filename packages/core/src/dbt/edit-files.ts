@@ -3,13 +3,12 @@
 import { readFile } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import { parseDocument, YAMLMap, YAMLSeq } from "yaml";
-import { hashOf } from "../drafts/text-edit.ts";
+import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import type { Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { martsIn, projectFiles, readMarts } from "../marts/dbt.ts";
 import { layerOf, readLayerFolders } from "../marts/layer.ts";
 import type { ModelColumn } from "../marts/results.ts";
-import { repoText } from "../repo/files.ts";
 import type { StoredDbtDraft } from "./draft.ts";
 import { isDbtEditDraft, type DbtEditDraft } from "./edit-draft.ts";
 import { draftFiles, withEntry, type DraftFiles } from "./files.ts";
@@ -122,22 +121,7 @@ export async function mustBeFreshFile(
   file: string,
   base: string | undefined,
 ): Promise<void> {
-  const now = await repoText(repoDir, file);
-  if (base === undefined) {
-    if (now !== undefined) {
-      throw new CommandError(
-        "conflict",
-        `${file} was added on main since this draft started. Read the model again with dbt.get and redo the edit, or discard the draft.`,
-      );
-    }
-    return;
-  }
-  if (now === undefined || hashOf(now) !== base) {
-    throw new CommandError(
-      "conflict",
-      `${file} changed on main since this draft started. Read the model again with dbt.get and redo the edit, or discard the draft.`,
-    );
-  }
+  await mustStillBe(repoDir, { file, base }, { name: file, readCommand: "dbt.get" });
 }
 
 /** Parsed JSON snapshots of every model entry in a YAML file, keyed by model name. */

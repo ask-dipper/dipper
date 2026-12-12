@@ -1,5 +1,7 @@
 // Shared hashing and exact-match text replacement for file-based drafts (cube.edit, dbt.edit).
 import { createHash } from "node:crypto";
+import type { Stored } from "./store.ts";
+import { repoText } from "../repo/files.ts";
 import { CommandError } from "../errors.ts";
 import type { Replacement } from "./replacement.ts";
 
@@ -34,4 +36,67 @@ export function replaced(
     }
     return now.replace(old, () => next);
   }, text);
+}
+
+interface Reader {
+  readonly name: string;
+  readonly readCommand: string;
+}
+
+/** A caller starts without a version or continues the exact draft they read. */
+export function mustBeReadVersion(
+  stored: Stored<unknown>,
+  version: number | undefined,
+  { name, readCommand }: Reader,
+): number {
+  const current = stored.draft === undefined ? undefined : stored.version;
+  if (version !== current) {
+    throw new CommandError(
+      "conflict",
+      current === undefined
+        ? `There is no draft of ${name} at version ${String(version)}. Leave the version out to start one from the published file.`
+        : `The draft of ${name} is at version ${String(current)}. Read it with ${readCommand}, then name that version, so nobody changes a draft they haven't seen.`,
+    );
+  }
+  return current ?? 0;
+}
+
+interface BaseFile {
+  readonly file: string;
+  readonly base: string | undefined;
+}
+
+export function staleFile(
+  file: string,
+  { name, readCommand }: Reader,
+  added = false,
+): CommandError {
+  const change = added ? "was added on main" : "changed";
+  return new CommandError(
+    "conflict",
+    `${file} ${change} after the draft of ${name} started, so the draft no longer fits it. Discard the draft with draft.discard, read again with ${readCommand}, and make the changes again.`,
+  );
+}
+
+/** An absent base means the file must still be absent. */
+export function mustStillBe(
+  repoDir: string,
+  target: BaseFile & { base: string },
+  reader: Reader,
+): Promise<string>;
+export function mustStillBe(
+  repoDir: string,
+  target: BaseFile,
+  reader: Reader,
+): Promise<string | undefined>;
+export async function mustStillBe(
+  repoDir: string,
+  { file, base }: BaseFile,
+  reader: Reader,
+): Promise<string | undefined> {
+  const text = await repoText(repoDir, file);
+  if ((text === undefined ? undefined : hashOf(text)) !== base) {
+    throw staleFile(file, reader, base === undefined);
+  }
+  return text;
 }
