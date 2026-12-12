@@ -108,8 +108,12 @@ The external MCP view builds as a standalone `packages/ui/dist/view.html`. Both 
 `pnpm --filter @dipper/ui build` build it before serving. During development, run
 `pnpm --filter @dipper/ui build:mcp` and restart the web server to pick up later changes to the view.
 
-When you set `DIPPER_PUBLIC_URL`, put the web server behind a proxy on the same machine. The
-proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
+For hosted sign-in, put the web server behind a proxy on the same machine. Set
+`DIPPER_PUBLIC_URL` to its HTTPS origin, such as `https://dipper.example`, and
+`DIPPER_WEB_URL` to the listener, such as `http://127.0.0.1:5173`. Use HTTP only for loopback.
+Both addresses take just a scheme, host and optional port.
+
+The proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
 to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted
 forwarded address it counts by the connecting socket's IP.
 
