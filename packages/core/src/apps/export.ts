@@ -7,6 +7,7 @@ import { ROW_LIMIT } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { startDownload, type OpenedQuery } from "../cube/download.ts";
 import { csvChunks, csvHeader, type Period } from "./csv.ts";
+import { csvReader, type CsvPage } from "./native-csv.ts";
 import type { ResolvedValue } from "./query.ts";
 import { type DatasetResult, isDerived, type CubeDataset } from "@dipper/contracts";
 import {
@@ -18,7 +19,7 @@ import {
   type DatasetRequest,
 } from "./run.ts";
 
-interface Opened extends Omit<OpenedQuery, "first"> {
+interface Opened extends Omit<OpenedQuery<CsvPage>, "first"> {
   readonly period: Period;
   readonly inputs: Readonly<Record<string, ResolvedValue>>;
   /** Held until this period starts, so every period is checked before sending any CSV. */
@@ -53,7 +54,9 @@ export async function openDatasetCsv(
     periods.map(async ({ period, inputs }) => ({
       period,
       inputs,
-      ...(await open(context.cube, loadRequest(context, dataset, inputs))),
+      ...(await open(context.cube, loadRequest(context, dataset, inputs), (columns) =>
+        csvReader(columns, period),
+      )),
     })),
   );
   return csvPieces(context, dataset, opened);
@@ -82,8 +85,12 @@ async function* csvPieces(
     // Don't pin another 50,000 rows for the rest of a long download.
     source.first = undefined;
     for await (const page of source.rest) {
-      const later = read(page, false);
-      yield* csvChunks(later.columns, later.rows, period);
+      if ("chunks" in page) {
+        yield* page.chunks;
+      } else {
+        const later = read(page, false);
+        yield* csvChunks(later.columns, later.rows, period);
+      }
     }
   }
 }

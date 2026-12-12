@@ -36,20 +36,16 @@ function writeLine(line: LogLine): void {
   (line.level === "info" ? process.stdout : process.stderr).write(`${text}\n`);
 }
 
-/**
- * Where a line goes. With a line that reports a failure (reportError), a sink also gets what was
- * thrown, such as for a backend that keeps its stack trace. The container's output writes only
- * the line, never what was thrown, whose message may quote a person's data.
- */
-export type LogSink = (line: LogLine, error?: unknown) => void;
+/** Every destination receives the same structured line. No exception object leaves the caller. */
+export type LogSink = (line: LogLine) => void;
 
 /** Where lines go. The container's output is always first. */
 const sinks: LogSink[] = [writeLine];
 
 /** Also sends every later line to `sink`. Returns how to stop. */
 export function addLogSink(sink: LogSink): () => void {
-  const entry: LogSink = (...args) => {
-    sink(...args);
+  const entry: LogSink = (line) => {
+    sink(line);
   };
   sinks.push(entry);
   return () => {
@@ -60,8 +56,8 @@ export function addLogSink(sink: LogSink): () => void {
   };
 }
 
-/** Hands the line to every sink, with what was thrown when it reports a failure. */
-function emit(level: Level, event: string, fields: Fields, ...error: [] | [unknown]): void {
+/** Logs that `event` happened, with fields that hold no one's data. */
+export function log(level: Level, event: string, fields: Fields = {}): void {
   const id = requests.getStore();
   const line = {
     level,
@@ -69,28 +65,33 @@ function emit(level: Level, event: string, fields: Fields, ...error: [] | [unkno
     fields: { ...(id === undefined ? {} : { request_id: id }), ...fields },
   };
   for (const sink of sinks) {
-    sink(line, ...error);
+    sink(line);
   }
 }
 
-/** Logs that `event` happened, such as web_server_started, with fields that hold no one's data. */
-export function log(level: Level, event: string, fields: Fields = {}): void {
-  emit(level, event, fields);
-}
-
-/**
- * Reports a failure, such as request_crashed: logged by the error's class, never its message, and
- * handed whole to the sinks that keep errors. At warn for a failure the caller caused.
- */
+/** Report the error class alone. Messages, stack traces, causes and request bodies stay out. */
 export function reportError(
   event: string,
   error: unknown,
   level: Exclude<Level, "info"> = "error",
 ): void {
-  emit(level, event, { error: errorName(error) }, error);
+  log(level, event, { error: errorName(error) });
 }
 
-/** An error's class, such as TypeError, which says what went wrong without quoting any data. */
+const CLASSES = [
+  TypeError,
+  RangeError,
+  ReferenceError,
+  SyntaxError,
+  URIError,
+  EvalError,
+  AggregateError,
+];
+
+/** Error.name can hold arbitrary text. Only use the names of known constructors. */
 export function errorName(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
+  if (!(error instanceof Error)) {
+    return typeof error;
+  }
+  return CLASSES.find((type) => error instanceof type)?.name ?? "Error";
 }

@@ -16,13 +16,17 @@ type Row = QueryResult["rows"][number];
 /** Aggregations that are 0 over no rows. Other measures, such as an average, have no value. */
 const ZERO_WHEN_EMPTY = new Set(["count", "countDistinct", "countDistinctApprox", "sum"]);
 
+export function zeroWhenEmpty(aggType: string | undefined): boolean {
+  return ZERO_WHEN_EMPTY.has(aggType ?? "");
+}
+
 /** The most rows filling may make, as for any dataset, so a span of centuries stays usable. */
 const MAX_ROWS = 50_000;
 
 /** Counts and sums Cube answers null for, as over no rows, as 0, the same as in a filled bucket. */
 export function zeroEmptySums(result: QueryResult): QueryResult {
   const names = result.columns
-    .filter(({ aggType }) => ZERO_WHEN_EMPTY.has(aggType ?? ""))
+    .filter(({ aggType }) => zeroWhenEmpty(aggType))
     .map(({ name }) => name);
   if (names.length === 0) {
     return result;
@@ -274,10 +278,7 @@ function missingRows(
     return undefined;
   }
   const empty = Object.fromEntries(
-    result.columns.map(({ name, aggType }) => [
-      name,
-      ZERO_WHEN_EMPTY.has(aggType ?? "") ? 0 : null,
-    ]),
+    result.columns.map(({ name, aggType }) => [name, zeroWhenEmpty(aggType) ? 0 : null]),
   );
   const rows: Row[] = [];
   for (const start of starts) {
