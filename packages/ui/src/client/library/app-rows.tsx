@@ -5,7 +5,7 @@
 import { counted } from "../data/format.ts";
 import { pathOf, type AppSummary, type HubSummary } from "@dipper/core/browser";
 import { LayersIcon, PinIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Link } from "../navigation/router.tsx";
 import { MoreMenu } from "../components/more-menu.tsx";
@@ -130,7 +130,10 @@ function Name({ item, context }: RowProps): ReactNode {
   );
 }
 
-function Row({ item, context }: RowProps): ReactNode {
+// Filtering builds new Item wrappers around the same summaries. Pass their fields
+// separately so a row and its menu can stay put as the person types or reorders.
+const Row = memo(function Row(item: Item & { readonly context: RowContext }): ReactNode {
+  const { context } = item;
   const summary = summaryOf(item);
   const menus = context.menu !== undefined || context.hubMenu !== undefined;
   const menu = menuOf(item, context);
@@ -169,7 +172,7 @@ function Row({ item, context }: RowProps): ReactNode {
       {menu === undefined ? null : <MenuButton title={summary.title}>{menu}</MenuButton>}
     </li>
   );
-}
+});
 
 /** The list's card, which the archive shares. */
 export function RowsCard({ children }: { children: ReactNode }): ReactNode {
@@ -185,7 +188,7 @@ export function ItemRows(props: { items: readonly Item[]; context: RowContext })
   return (
     <RowsCard>
       {props.items.map((item) => (
-        <Row key={keyOf(item)} item={item} context={props.context} />
+        <Row key={keyOf(item)} {...item} context={props.context} />
       ))}
     </RowsCard>
   );
