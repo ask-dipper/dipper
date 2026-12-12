@@ -1,6 +1,7 @@
 // An alert's schedule in words (concept/alerts.md#schedule), such as "Weekdays at 9:00 AM", so
 // every surface shows what a cron expression means. A schedule the words don't cover is shown as
 // written.
+import { formatDateTime } from "@dipper/contracts";
 import { listed } from "../listed.ts";
 import { clockTime } from "./clock.ts";
 import { parseCron, type Cron } from "./cron.ts";
@@ -93,14 +94,15 @@ export function formatScheduledTime(iso: string, timezone: string): string {
   if (Number.isNaN(at.getTime())) {
     return iso;
   }
-  return new Intl.DateTimeFormat("en-US", {
+  const format = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     month: "short",
     day: "numeric",
     year: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  }).format(at);
+  });
+  return formatDateTime(format, at);
 }
 
 /** Formats a recurring routine's run divider, such as "Thursday, Nov 19 · 9:00 AM". */

@@ -1,4 +1,4 @@
-// A dataset's rows as CSV (RFC 4180), written a page at a time, straight from Cube with no browser.
+// A dataset's rows as CSV (RFC 4180), for a download from Cube or a chat answer in the browser.
 import type { Column } from "../cube/schema.ts";
 
 type Cell = string | number | boolean | null;
@@ -12,21 +12,51 @@ export type Period = "current" | "comparison" | undefined;
  * each row is from: current or comparison.
  */
 export function csvHeader(columns: readonly Column[], compared: boolean): string {
-  const titles = columns.map((column) => column.title);
+  const titles = columns.map((column) => field(column.title));
   return line(compared ? ["period", ...titles] : titles);
 }
 
-/** The rows' lines, with the period first when there is a comparison. */
-export function csvRows(columns: readonly Column[], rows: readonly Row[], period: Period): string {
+/** Write about 64K characters at a time, always ending on a whole row. */
+const CHUNK_LENGTH = 64 * 1024;
+
+export function* csvChunks(
+  columns: readonly Column[],
+  rows: readonly Row[],
+  period: Period,
+): Generator<string> {
   const names = columns.map((column) => column.name);
-  const cells = (row: Row): Cell[] => names.map((name) => row[name] ?? null);
-  return rows
-    .map((row) => line(period === undefined ? cells(row) : [period, ...cells(row)]))
-    .join("");
+  const fields: string[] = period === undefined ? [] : [period];
+  const first = fields.length;
+  const lines: string[] = [];
+  let length = 0;
+  for (const row of rows) {
+    let i = first;
+    for (const name of names) {
+      fields[i] = field(row[name] ?? null);
+      i += 1;
+    }
+    const text = line(fields);
+    lines.push(text);
+    length += text.length;
+    if (length >= CHUNK_LENGTH) {
+      const chunk = lines.join("");
+      lines.length = 0;
+      length = 0;
+      yield chunk;
+    }
+  }
+  if (lines.length > 0) {
+    yield lines.join("");
+  }
 }
 
-function line(cells: readonly Cell[]): string {
-  return `${cells.map(field).join(",")}\r\n`;
+/** A chat answer's rows, already on the page, as a single string for the browser. */
+export function csvRows(columns: readonly Column[], rows: readonly Row[], period: Period): string {
+  return [...csvChunks(columns, rows, period)].join("");
+}
+
+function line(fields: readonly string[]): string {
+  return `${fields.join(",")}\r\n`;
 }
 
 /**

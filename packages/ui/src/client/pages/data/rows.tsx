@@ -2,7 +2,13 @@
 // dimensions and then what the row adds to each metric. A heading
 // opens what its column means and sorts by it. Personal data a person's groups can't see shows as [hidden], and its
 // column can't be sorted.
-import type { Column, CubeColumn, ListedCube, QueryResult } from "@dipper/core/browser";
+import {
+  formatDateTime,
+  type Column,
+  type CubeColumn,
+  type ListedCube,
+  type QueryResult,
+} from "@dipper/core/browser";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
@@ -34,7 +40,7 @@ function cellText(value: Cell | undefined, column: Column): string {
     return formatCell(value, column);
   }
   const moment = new Date(`${value.slice(0, 19)}Z`);
-  return Number.isNaN(moment.getTime()) ? value : MOMENT.format(moment);
+  return Number.isNaN(moment.getTime()) ? value : formatDateTime(MOMENT, moment);
 }
 
 const HEAD =

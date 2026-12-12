@@ -114,26 +114,26 @@ test("shows each mode with its icon first, as the pages have, and a check on the
   }
 });
 
-test("Sign out signs out, forgets the person picked, and goes to the start", async () => {
-  const assign = vi.spyOn(window.location, "assign").mockReturnValue();
+test("Sign out forgets the person picked and replaces the current history entry", async () => {
+  const replace = vi.spyOn(window.location, "replace").mockReturnValue();
   const signOut = vi.fn(async () => Promise.resolve());
   document.cookie = "dipper_as=sam.lee@acme.com; path=/";
   await open(SAM, fakeApi({ signOut }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
   expect(signOut).toHaveBeenCalledOnce();
   await vi.waitFor(() => {
-    expect(assign).toHaveBeenCalledWith("/");
+    expect(replace).toHaveBeenCalledWith("/");
   });
   expect(document.cookie).not.toContain("dipper_as");
 });
 
 test("reports a sign-out failure without claiming that the session ended", async () => {
-  const assign = vi.spyOn(window.location, "assign").mockReturnValue();
+  const replace = vi.spyOn(window.location, "replace").mockReturnValue();
   const signOut = vi.fn(async () => Promise.reject(new Error("offline")));
   await open(SAM, fakeApi({ signOut }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t sign out");
-  expect(assign).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
 });
 
 test("someone who didn't sign in, on a developer's machine, has no Sign out", async () => {
