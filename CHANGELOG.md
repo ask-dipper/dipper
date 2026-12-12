@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Changing filters in an app uses less memory. Charts finish drawing without redrawing each time another card loads. Upgrade step: none.
 - Large tables, metric lists, and charts in chat open faster. The browser also uses less memory for metrics with the same breakdowns. Upgrade step: none.
 - Dipper opens apps, hubs, and pinned items faster in workspaces with many files. Upgrade step: none.
 - The CLI and local MCP server start faster and use less memory. Dipper also starts faster when chat is off. Upgrade step: none.
