@@ -4,6 +4,7 @@
 import type { Component } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { useReportDrawn } from "../../data/ready.tsx";
+import { DeleteComponent } from "../edit/delete-component.tsx";
 import { TitleBox } from "../edit/title-box.tsx";
 import { update, useEdit } from "../../data/app-edit.ts";
 import type { Drawing } from "./drawing.ts";
@@ -33,14 +34,17 @@ function SectionView({ component }: SectionProps): ReactNode {
         {edit === undefined ? (
           <h2 className={`${HEADING} wrap-anywhere`}>{title}</h2>
         ) : (
-          <h2 className="flex min-w-0">
-            <TitleBox
-              title={title}
-              label="Section title"
-              className={BOX}
-              onRename={async (next) => edit(update(id, { title: next }))}
-            />
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="flex min-w-0 flex-1">
+              <TitleBox
+                title={title}
+                label="Section title"
+                className={BOX}
+                onRename={async (next) => edit(update(id, { title: next }))}
+              />
+            </h2>
+            <DeleteComponent component={component} edit={edit} />
+          </div>
         )}
       </div>
     </section>

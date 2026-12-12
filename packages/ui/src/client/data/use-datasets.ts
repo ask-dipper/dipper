@@ -62,6 +62,9 @@ function datasetKeys(app: App, inputs: Inputs): Map<string, string> {
   const datasets = app.datasets ?? {};
   for (const { component } of placedComponents(app)) {
     for (const name of readsOf(component)) {
+      if (keys.has(name)) {
+        continue;
+      }
       const { dataset } = readOf(name);
       if (Object.hasOwn(datasets, dataset)) {
         keys.set(name, `${name}:${datasetInputsKey(datasets, [dataset], inputs)}`);
@@ -73,6 +76,28 @@ function datasetKeys(app: App, inputs: Inputs): Map<string, string> {
 
 type Reads = ReadonlyMap<string, string>;
 type Results = ReadonlyMap<string, Load<DatasetAnswer>>;
+
+/**
+ * A grid tile needs only its own reads. Keep the same map as other tiles load. Include
+ * collapsed branches too, since another tile might already have read their datasets.
+ */
+export function tileDatasets(component: Component): (all: Results) => Results {
+  const names = driverTree.is(component) ? driverTreeDatasets(component) : readsOf(component);
+  let selected: Results = new Map();
+  return (all) => {
+    if (names.some((name) => selected.get(name) !== all.get(name))) {
+      const next = new Map<string, Load<DatasetAnswer>>();
+      for (const name of names) {
+        const load = all.get(name);
+        if (load !== undefined) {
+          next.set(name, load);
+        }
+      }
+      selected = next;
+    }
+    return selected;
+  };
+}
 
 interface Source {
   readonly appId: string;
@@ -87,37 +112,96 @@ interface Cache {
   api: AppApi;
 }
 
-/** Cancels obsolete requests and keeps up to 64 inactive results for reuse. */
-function prune(cache: Cache): boolean {
-  const active = new Set(cache.active.values());
-  let removed = false;
-  for (const [key, reading] of cache.reads) {
-    if (!active.has(key)) {
-      cache.reads.delete(key);
-      cache.results.delete(key);
-      reading.abort();
-      removed = true;
+// Allow many small KPIs, but only a few full tables. A short table can still hold long strings.
+const MAX_INACTIVE_RESULTS = 64;
+const MAX_INACTIVE_CELLS = 200_000;
+const MAX_INACTIVE_CHARS = 2_000_000;
+
+function characters(rows: readonly Record<string, unknown>[]): number {
+  let count = 0;
+  for (const row of rows) {
+    for (const value of Object.values(row)) {
+      if (typeof value === "string") {
+        count += value.length;
+      }
+    }
+    if (count > MAX_INACTIVE_CHARS) {
+      break;
     }
   }
-  const older = [...cache.results.keys()].filter((key) => !active.has(key));
-  const evicted = older.slice(0, Math.max(0, older.length - 64));
-  for (const key of evicted) {
-    cache.results.delete(key);
+  return count;
+}
+
+// Measure a result only when it first leaves the page. Don't keep it alive to remember its size.
+const sizes = new WeakMap<DatasetAnswer, { cells: number; chars: number }>();
+
+function sizeOf(answer: DatasetAnswer) {
+  const known = sizes.get(answer);
+  if (known !== undefined) {
+    return known;
   }
-  return removed || evicted.length > 0;
+  const { columns, current, comparison, note, totals } = answer;
+  const cells =
+    Math.max(1, columns.length) * (current.rows.length + (comparison?.rows.length ?? 0));
+  // A table that already exceeds the cell limit doesn't need a scan.
+  if (cells > MAX_INACTIVE_CELLS) {
+    return { cells, chars: 0 };
+  }
+  const chars =
+    characters(current.rows) +
+    characters(comparison?.rows ?? []) +
+    characters(columns) +
+    (note?.length ?? 0) +
+    (totals === undefined ? 0 : characters([totals]));
+  const size = { cells, chars };
+  sizes.set(answer, size);
+  return size;
+}
+
+/** Keep recent successes that fit, leaving all the page's current reads alone. */
+function prune(cache: Cache): boolean {
+  const active = new Set(cache.active.values());
+  let slots = MAX_INACTIVE_RESULTS;
+  let cells = MAX_INACTIVE_CELLS;
+  let chars = MAX_INACTIVE_CHARS;
+  let removed = false;
+  for (const [key, result] of [...cache.results].reverse()) {
+    if (active.has(key)) {
+      continue;
+    }
+    if (result.state === "loaded" && slots > 0) {
+      const size = sizeOf(result.value);
+      if (size.cells <= cells && size.chars <= chars) {
+        slots -= 1;
+        cells -= size.cells;
+        chars -= size.chars;
+        continue;
+      }
+    }
+    const reading = cache.reads.get(key);
+    cache.reads.delete(key);
+    cache.results.delete(key);
+    reading?.abort();
+    removed = true;
+  }
+  return removed;
 }
 
 function runReads(cache: Cache, keys: Reads, inputs: Inputs, publish: () => void): void {
-  function run(name: string, key: string): void {
+  function run(name: string, key: string): boolean {
     const previous = cache.results.get(key);
-    if (previous?.state === "loaded" || previous?.state === "loading") {
-      return;
+    if (previous?.state === "loading") {
+      return false;
+    }
+    // Reusing a filter combination moves it to the recent end of the map.
+    cache.results.delete(key);
+    if (previous?.state === "loaded") {
+      cache.results.set(key, previous);
+      return false;
     }
     const reading = new AbortController();
     cache.reads.set(key, reading);
-    cache.results.delete(key);
     cache.results.set(key, LOADING);
-    publish();
     const {
       api,
       source: { appId },
@@ -133,24 +217,27 @@ function runReads(cache: Cache, keys: Reads, inputs: Inputs, publish: () => void
       }
       cache.reads.delete(key);
       const retry = () => {
-        if (cache.active.get(name) === key) {
-          run(name, key);
+        if (cache.active.get(name) === key && run(name, key)) {
+          publish();
         }
       };
       cache.results.set(key, result.state === "failed" ? { ...result, retry } : result);
       publish();
     });
+    return true;
   }
 
   const before = cache.active;
   cache.active = keys;
-  if (prune(cache)) {
-    publish();
-  }
+  let changed = prune(cache);
   for (const [name, key] of keys) {
-    if (before.get(name) !== key) {
-      run(name, key);
+    if (before.get(name) !== key && run(name, key)) {
+      changed = true;
     }
+  }
+  // One snapshot for the whole batch, then publish each result as it arrives.
+  if (changed) {
+    publish();
   }
 }
 

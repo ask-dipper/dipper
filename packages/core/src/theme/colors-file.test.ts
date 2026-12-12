@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parseColorsFile } from "./colors-file.ts";
 
 /** The problems found in a colors.yaml, joined, or "" if it's valid. */

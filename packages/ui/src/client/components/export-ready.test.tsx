@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { App } from "@dipper/core/browser";
 import { render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { DETAIL, fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";
@@ -9,19 +9,29 @@ import { AnswerPage } from "../chat/answer-page.tsx";
 import { PLAIN_LOOK } from "../chat/answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
-const gate = vi.hoisted(() => Promise.withResolvers<boolean>());
-vi.mock(import("./kinds/table.tsx"), async (original) => {
-  await gate.promise;
-  return original();
-});
-vi.mock(import("./kinds/markdown.tsx"), async (original) => {
-  await gate.promise;
-  return original();
-});
+import { use } from "react";
+import { TableView } from "./kinds/table.tsx";
+import { MarkdownView } from "./kinds/markdown.tsx";
+
+const gate = Promise.withResolvers<boolean>();
+const Table = TableView;
+const Markdown = MarkdownView;
+await vi.mock("./kinds/table.tsx", () => ({
+  TableView(props: Parameters<typeof Table>[0]) {
+    use(gate.promise);
+    return <Table {...props} />;
+  },
+}));
+await vi.mock("./kinds/markdown.tsx", () => ({
+  MarkdownView(props: Parameters<typeof Markdown>[0]) {
+    use(gate.promise);
+    return <Markdown {...props} />;
+  },
+}));
 
 it("waits to export an app and a saved answer until their renderers have drawn", async () => {
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
   const app: App = {
     id: "notes",
     title: "Notes",
@@ -61,4 +71,32 @@ it("waits to export an app and a saved answer until their renderers have drawn",
     expect(screen.getByRole("heading", { name: "Exported note" })).toBeDefined();
     expect(screen.getByRole("table").textContent).toContain("Portland");
   });
+});
+
+it("loads the driver tree renderer on its first tree and waits for it to draw", async () => {
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
+  const field = "orders.count";
+  const app: App = {
+    id: "counts",
+    title: "Orders",
+    datasets: { counts: { measures: [field] } },
+    layout: { fill: { id: "tree", type: "driver_tree", root: { dataset: "counts", field } } },
+  };
+  const api = fakeApi({
+    runDataset: async () =>
+      Promise.resolve({
+        columns: [{ name: field, type: "number", title: "Orders" }],
+        current: { rows: [{ [field]: 412 }], dates: null, truncated: false },
+        comparison: null,
+        note: null,
+      }),
+  });
+  const { container } = render(<AppView app={app} {...PLAIN_LOOK} api={api} />);
+  expect(container.querySelector('[data-component="tree"][aria-busy="true"]')).not.toBeNull();
+  expect(container.querySelector("[data-ready]")).toBeNull();
+  await waitFor(() => {
+    expect(container.querySelector("[data-ready]")).not.toBeNull();
+  });
+  expect(container.querySelector('[data-slot="driver-node-card"]')?.textContent).toContain("412");
 });

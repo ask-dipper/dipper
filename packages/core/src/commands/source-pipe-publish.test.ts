@@ -1,9 +1,10 @@
 // draft.publish of a pipe turns the published pipe's load on: it lists the pipe in client.yaml and has
 // Dagster load it (pipes/turn-on.ts).
+import { ENCRYPTION, prepareSettings } from "../test/source-encryption.ts";
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { dagsterPipeChecks } from "../dagster/client.ts";
 import { startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
@@ -22,7 +23,7 @@ const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const CONTRACT = {
   client_yaml: { cadences: ["daily"], lanes: {}, settings: { sources: ["klaviyo"] } },
   startable_jobs: { by_source: {} },
-  secrets_folder: { files: { klaviyo: "klaviyo.json" }, forms: {} },
+  secrets_folder: { encryption: ENCRYPTION, files: { klaviyo: "klaviyo.json" }, forms: {} },
 };
 const CLIENT_YAML = "version: 1\n# What the brand loads.\nsources:\n  klaviyo:\n";
 const OMAR = "omar@acme.com"; // a developer
@@ -94,6 +95,7 @@ beforeEach(async () => {
   const folder = await mkdtemp(join(tmpdir(), "dipper-pipe-publish-"));
   const contract = join(folder, "contract.json");
   await writeFile(contract, JSON.stringify(CONTRACT));
+  await prepareSettings(join(folder, "settings"));
   dagster = await startFakeDagster();
   drafts = memoryDrafts<PipeDraftBody>();
   const as = (email: string): Omit<Context, "loads"> => ({
@@ -104,7 +106,11 @@ beforeEach(async () => {
     sources: { contract, settingsDir: join(folder, "settings") },
   });
   await runCommand("source.pipe.draft", HELPDESK, as(OMAR));
-  const key = { source: "helpdesk", values: { api_token: "secret-token" } };
+  const key = {
+    source: "helpdesk",
+    confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+    values: { api_token: "secret-token" },
+  };
   await runCommand("source.key.set", key, as(OMAR));
   checked = await checkHelpdesk(dagster, as(OMAR));
   dagster.replies.push(passedPipeCheck(checked));

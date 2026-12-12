@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { QueryResult } from "../cube/schema.ts";
@@ -61,11 +61,11 @@ describe("draft.publish of a cube against Cube", () => {
   it("adds a cube that Cube then answers for", async () => {
     const drafted = await run("dev@acme.com", "cube.draft", CATALOG);
     expect(drafted).toMatchObject({ ok: true, result: { key: { column: "shopify_variant_id" } } });
-    await expect(run("dev@acme.com", "draft.publish", CUBE_DRAFT)).resolves.toMatchObject({
+    expect(await run("dev@acme.com", "draft.publish", CUBE_DRAFT)).toMatchObject({
       ok: true,
       result: { name: "stack_test_catalog", file: FILE },
     });
-    await expect(lastCommit()).resolves.toBe('Add cube "Stack test catalog"');
+    expect(await lastCommit()).toBe('Add cube "Stack test catalog"');
     const answer = await run("sam@acme.com", "query.run", {
       measures: [VARIANTS],
       dimensions: ["stack_test_catalog.product_type"],
@@ -83,7 +83,7 @@ describe("draft.publish of a cube against Cube", () => {
       /^product_type isn't different on every row of dim_products: its \d+ rows hold \d+ values\./,
     );
     expect(existsSync(join(REPO, FILE))).toBe(false);
-    await expect(lastCommit()).resolves.toBe(commit);
+    expect(await lastCommit()).toBe(commit);
     const answer = await run("sam@acme.com", "query.run", { measures: ["products.count"] });
     expect(answer.ok).toBe(true);
   });
@@ -93,12 +93,12 @@ describe("cube.remove against Cube", () => {
   it("removes a cube with its file, once Cube runs the model with the file empty", async () => {
     await run("dev@acme.com", "cube.draft", CATALOG);
     await run("dev@acme.com", "draft.publish", CUBE_DRAFT);
-    await expect(run("dev@acme.com", "cube.remove", CUBE)).resolves.toMatchObject({
+    expect(await run("dev@acme.com", "cube.remove", CUBE)).toMatchObject({
       ok: true,
       result: { name: "stack_test_catalog", file: FILE },
     });
     expect(existsSync(join(REPO, FILE))).toBe(false);
-    await expect(lastCommit()).resolves.toBe('Remove cube "Stack test catalog"');
+    expect(await lastCommit()).toBe('Remove cube "Stack test catalog"');
     const answer = await run("sam@acme.com", "query.run", { measures: ["products.count"] });
     expect(answer.ok).toBe(true);
   });
@@ -114,21 +114,21 @@ describe("cube.join against Cube", () => {
 
   it("previews the join dbt names, adds it once Cube crosses it, and removes it again", async () => {
     const commit = await lastCommit();
-    await expect(run("dev@acme.com", "cube.join.preview", JOIN)).resolves.toMatchObject({
+    expect(await run("dev@acme.com", "cube.join.preview", JOIN)).toMatchObject({
       ok: true,
       result: {
         sql: "{CUBE}.shopify_order_id = {orders}.shopify_order_id",
         key: { column: "shopify_order_id", tested: true },
       },
     });
-    await expect(lastCommit()).resolves.toBe(commit);
-    await expect(run("dev@acme.com", "cube.join.add", JOIN)).resolves.toMatchObject({ ok: true });
-    await expect(lastCommit()).resolves.toBe("Join sales to orders");
-    await expect(run("dev@acme.com", "cube.join.remove", JOIN)).resolves.toMatchObject({
+    expect(await lastCommit()).toBe(commit);
+    expect(await run("dev@acme.com", "cube.join.add", JOIN)).toMatchObject({ ok: true });
+    expect(await lastCommit()).toBe("Join sales to orders");
+    expect(await run("dev@acme.com", "cube.join.remove", JOIN)).toMatchObject({
       ok: true,
       result: { file: "model/cubes/sales.yml" },
     });
-    await expect(lastCommit()).resolves.toBe("Remove the join from sales to orders");
+    expect(await lastCommit()).toBe("Remove the join from sales to orders");
   });
 });
 
@@ -201,16 +201,16 @@ describe("cube.join on a composite key against Cube", () => {
         },
       ],
     });
-    await expect(
-      run("dev@acme.com", "cube.join.add", {
+    expect(
+      await run("dev@acme.com", "cube.join.add", {
         cube: SERVICES,
         to: REGIONS,
         column: "region_code",
         to_column: "region_code",
       }),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(
-      run("dev@acme.com", "cube.view.draft", {
+    ).toMatchObject({ ok: true });
+    expect(
+      await run("dev@acme.com", "cube.view.draft", {
         name: VIEW,
         title: "Shipments by region",
         description: "Shipment amount by service region.",
@@ -220,7 +220,7 @@ describe("cube.join on a composite key against Cube", () => {
           { path: `${SHIPMENTS}.${SERVICES}.${REGIONS}`, fields: [{ name: "region_name" }] },
         ],
       }),
-    ).resolves.toMatchObject({ ok: true });
+    ).toMatchObject({ ok: true });
     const published = await run("dev@acme.com", "draft.publish", {
       kind: "cube.view",
       name: VIEW,
@@ -231,13 +231,13 @@ describe("cube.join on a composite key against Cube", () => {
     }
     const total = `${VIEW}.total`;
     const region = `${VIEW}.region_name`;
-    await expect(
-      run("sam@acme.com", "query.run", {
+    expect(
+      await run("sam@acme.com", "query.run", {
         measures: [total],
         dimensions: [region],
         order: [[total, "desc"]],
       }),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: {
         rows: [
@@ -314,7 +314,7 @@ describe("cube.join on a composite key against Cube", () => {
       expect(result).toMatchObject({ ok: false, error: { code: "conflict" } });
       expect(result.ok ? "" : result.error.message).toContain("same warehouse type");
     }
-    await expect(lastCommit()).resolves.toBe(commit);
+    expect(await lastCommit()).toBe(commit);
     const refused = await run("dev@acme.com", "cube.join.add", { ...JOIN, ...PAIRS[0] });
     expect(refused).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(refused.ok ? "" : refused.error.message).toContain("its 5 rows hold 3 values");
@@ -329,17 +329,17 @@ describe("cube.join on a composite key against Cube", () => {
       ok: true,
       result: { key: { column: "region_code, service_code", tested: false, rows: 5, values: 5 } },
     });
-    await expect(lastCommit()).resolves.toBe(commit);
-    await expect(
-      run("dev@acme.com", "cube.join.add", { ...JOIN, columns: PAIRS }),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(
-      run("sam@acme.com", "query.run", {
+    expect(await lastCommit()).toBe(commit);
+    expect(await run("dev@acme.com", "cube.join.add", { ...JOIN, columns: PAIRS })).toMatchObject({
+      ok: true,
+    });
+    expect(
+      await run("sam@acme.com", "query.run", {
         measures: [AMOUNT],
         dimensions: [SERVICE],
         order: [[AMOUNT, "desc"]],
       }),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: {
         rows: [
@@ -382,7 +382,7 @@ describe("a managed view against Cube", () => {
         { path: "sales.products", fields: [{ name: "product_type" }] },
       ],
     };
-    await expect(run("dev@acme.com", "cube.view.draft", definition)).resolves.toMatchObject({
+    expect(await run("dev@acme.com", "cube.view.draft", definition)).toMatchObject({
       ok: true,
     });
     const preview = await run("dev@acme.com", "draft.preview", {
@@ -394,9 +394,13 @@ describe("a managed view against Cube", () => {
     }
     expect(preview.result).toMatchObject({ version: 1, changes: false, groups: ["finance"] });
     expect(existsSync(join(REPO, viewFile))).toBe(false);
-    await expect(
-      run("dev@acme.com", "draft.publish", { kind: "cube.view", name: named.view, version: 1 }),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await run("dev@acme.com", "draft.publish", {
+        kind: "cube.view",
+        name: named.view,
+        version: 1,
+      }),
+    ).toMatchObject({ ok: true });
     const actual = await run("maya@acme.com", "query.run", view);
     const source = await run("maya@acme.com", "query.run", {
       measures: ["sales.net_revenue"],
@@ -412,13 +416,13 @@ describe("a managed view against Cube", () => {
     expect(source.result.rows.length).toBeGreaterThan(0);
     expect(source.asOf).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(actual.asOf).toBe(source.asOf);
-    expect(actual.result.rows).toEqual(
+    expect(actual.result.rows).toEqual<Record<string, unknown>[]>(
       source.result.rows.map((row) => ({
         "stack_test_sales.revenue": row["sales.net_revenue"],
         "stack_test_sales.product_type": row["products.product_type"],
       })),
     );
-    await expect(run("sam@acme.com", "query.run", view)).resolves.toMatchObject({ ok: false });
+    expect(await run("sam@acme.com", "query.run", view)).toMatchObject({ ok: false });
     const allowedDiscovery = await run("maya@acme.com", "discover", { text: "net revenue" });
     expect(JSON.stringify(allowedDiscovery)).toContain("stack_test_sales.revenue");
     const discover = await run("sam@acme.com", "discover", { text: "net revenue" });
@@ -430,20 +434,21 @@ describe("a managed view against Cube", () => {
       "View stack_test_sales: sales no longer joins products as many-to-one",
     );
     const title = "Sales by product";
-    await expect(
-      run("dev@acme.com", "cube.view.draft", { ...definition, title }),
-    ).resolves.toMatchObject({ ok: true, result: { changes: true } });
-    await expect(
-      run("dev@acme.com", "draft.publish", { kind: "cube.view", name: named.view }),
-    ).resolves.toMatchObject({
+    expect(await run("dev@acme.com", "cube.view.draft", { ...definition, title })).toMatchObject({
+      ok: true,
+      result: { changes: true },
+    });
+    expect(
+      await run("dev@acme.com", "draft.publish", { kind: "cube.view", name: named.view }),
+    ).toMatchObject({
       ok: true,
       result: { title, changes: true },
     });
-    await expect(run("dev@acme.com", "cube.view.remove", named)).resolves.toMatchObject({
+    expect(await run("dev@acme.com", "cube.view.remove", named)).toMatchObject({
       ok: true,
     });
     expect(existsSync(join(REPO, viewFile))).toBe(false);
-    await expect(run("maya@acme.com", "query.run", view)).resolves.toMatchObject({ ok: false });
+    expect(await run("maya@acme.com", "query.run", view)).toMatchObject({ ok: false });
   }, 90_000);
 });
 
@@ -471,7 +476,7 @@ describe("draft.preview of a cube against Cube", () => {
     const text = JSON.stringify(preview.ok ? preview.result : preview.error);
     expect(text).toMatch(/"stack_test_catalog\.stack_test_variants":\d+/);
     expect(existsSync(join(REPO, FILE))).toBe(false);
-    await expect(lastCommit()).resolves.toBe(commit);
+    expect(await lastCommit()).toBe(commit);
     const live = await run("sam@acme.com", "query.run", { measures: [VARIANTS] });
     expect(live.ok).toBe(false);
   });

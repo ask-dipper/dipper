@@ -3,7 +3,7 @@
 // or a run still needs the source.
 import { mkdir, unlink, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ifMissing } from "../repo/files.ts";
 import type { Load } from "../loads/runner.ts";
 import { git } from "../repo/git.ts";
@@ -83,7 +83,7 @@ describe("source.remove", () => {
 
   it("is for developers", async () => {
     const { context } = await setUp("sam@acme.com");
-    await expect(runCommand("source.remove", ORDERS, context)).resolves.toMatchObject({
+    expect(await runCommand("source.remove", ORDERS, context)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -369,7 +369,18 @@ describe("source.remove of a named connection", () => {
     const { context, clientYaml } = await setUp("omar@acme.com", undefined, VENDOR);
     const key = { service_account: '{"type":"service_account"}' };
     const connection = { source: "bigquery", connection: "vendor" };
-    await runCommand("source.key.set", { ...connection, values: key }, context);
+    await runCommand(
+      "source.key.set",
+      {
+        ...connection,
+        confirmed: {
+          file: "bigquery_vendor.json",
+          hosts: ["bigquery.googleapis.com", "oauth2.googleapis.com"],
+        },
+        values: key,
+      },
+      context,
+    );
     const settings = {
       project: "vendor-project",
       dataset: "exports",

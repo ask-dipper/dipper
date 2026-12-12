@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import impeccable, { type Events } from "../.pi/extensions/impeccable.ts";
 
 type Host = Parameters<typeof impeccable>[0];

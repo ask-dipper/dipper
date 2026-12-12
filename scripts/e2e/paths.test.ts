@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Call, Dipper, Reply } from "./dipper.ts";
 import { petstorePath } from "./petstore.ts";
 import { at, listAt, textAt } from "./read.ts";
@@ -151,6 +151,9 @@ describe("the Petstore path", () => {
     ]);
     const by = (key: string) => calls.find((each) => keyOf(each) === key);
     expect(by("source.pipe.draft")?.as).toBe("dev@e2e.test");
+    expect(by("source.key.set")?.input).toMatchObject({
+      confirmed: { file: "e2e_petstore.json", hosts: ["petstore.e2e.test"] },
+    });
     expect(by("draft.publish source.pipe")?.as).toBe("dev@e2e.test");
     expect(by("draft.publish source.pipe")?.input).toMatchObject({ pii: { pets: [] } });
     expect(by("dbt.draft")?.input).toMatchObject({

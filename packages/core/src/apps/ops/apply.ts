@@ -5,16 +5,29 @@ import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
-import { TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
+import { smallestSize, TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
 import { docPath } from "../tree.ts";
 import { dropCalloutsOn, editCallout, isCalloutOp } from "./callouts.ts";
 import { editDriverTree, isDriverTreeOp } from "./driver-tree.ts";
-import { add, addFill, findComponent, move, resize, take } from "./layout.ts";
+import { normalizeSections, add, addFill, findComponent, move, resize, take } from "./layout.ts";
 
 /** The document with the op applied, and the app it then holds. Throws when it has problems. */
-function applied(document: Document, op: AppOp, weekStart: Weekday): { doc: Document; app: App } {
+function applied(
+  document: Document,
+  op: AppOp,
+  weekStart: Weekday,
+  fixedSections: boolean,
+): { doc: Document; app: App } {
   const doc = document.clone();
-  edit(doc, op);
+  if (fixedSections) {
+    normalizeSections(doc, op);
+  }
+  const fixedHeading =
+    fixedSections &&
+    op.op === "component.add" &&
+    op.fill !== true &&
+    op.component.type === "section";
+  edit(doc, fixedHeading ? { ...op, at: { ...op.at, h: smallestSize("section").h } } : op);
   keepFormat(doc);
   const checked = checkApp(doc.toJS(), weekStart);
   if (!checked.ok) {
@@ -31,7 +44,17 @@ function applied(document: Document, op: AppOp, weekStart: Weekday): { doc: Docu
  * Refuses a change that would leave a component too small to draw (sizes.ts).
  */
 export function applyOp(document: Document, op: AppOp, weekStart: Weekday): Document {
-  const { doc, app } = applied(document, op, weekStart);
+  const { doc, app } = applied(document, op, weekStart, true);
+  if (
+    op.op === "layout.resize" &&
+    op.h !== undefined &&
+    componentNode(doc, op.id).get("type") === "section"
+  ) {
+    throw new CommandError(
+      "invalid_input",
+      "A section has a fixed height. Move it with layout.move instead.",
+    );
+  }
   const before = checkApp(document.toJS(), weekStart);
   const small = before.ok ? shrunkTooFar(before.app.layout, app.layout) : [];
   if (small.length > 0) {
@@ -44,8 +67,13 @@ export function applyOp(document: Document, op: AppOp, weekStart: Weekday): Docu
  * Applies a change a draft already holds. It was accepted when it was made, so a size it left
  * too small doesn't stop the draft from opening: the draft says so instead (drafts/view.ts).
  */
-export function reapplyOp(document: Document, op: AppOp, weekStart: Weekday): Document {
-  return applied(document, op, weekStart).doc;
+export function reapplyOp(
+  document: Document,
+  op: AppOp,
+  weekStart: Weekday,
+  fixedSections: boolean,
+): Document {
+  return applied(document, op, weekStart, fixedSections).doc;
 }
 
 type EntryOp = Extract<AppOp, { op: `dataset.${string}` | `input.${string}` }>;

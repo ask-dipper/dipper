@@ -1,7 +1,7 @@
 // The only module that reads environment variables (oxlint.config.ts). Every setting a command
 // needs is required: a missing one fails at startup instead of falling back to a default meant for
 // another place. DIPPER_WEB_URL is optional, since only export.app and the web server use it.
-// DIPPER_PUBLIC_URL is optional too, and only scripts/tunnel.sh sets it (concept/external-mcp.md).
+// DIPPER_PUBLIC_URL is the optional HTTPS origin a hosting proxy or tunnel serves.
 // Sign-in is optional too: with no DIPPER_AUTH_SECRET, the web server on this machine uses the
 // picker alone. With it, usage events and pins live in the sign-in database too. DIPPER_CLIENT
 // and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
@@ -10,17 +10,23 @@
 // So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. So is
 // DIPPER_TYPESAFE_API_KEY: without it the chat asks before every write, as it always did. And so is
 // DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
-// without it code.run and the stats.* commands run nothing; with it, DIPPER_SANDBOX_RUNTIME (such
-// as runsc for gVisor) is required unless DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 opts out for local dev.
+// code runs need it and DIPPER_SANDBOX_RUNTIME (such as runsc for gVisor). The opt-out
+// DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 only applies in local development.
 // The DIPPER_PIPELINES_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR pair is optional as well: without it
 // source.* says sources aren't set up. DIPPER_PIPELINES_CHANGELOG is optional too: without it
 // toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
-import type { SandboxConfig } from "./sandbox/docker.ts";
 import type { SourceSetup } from "./sources/library.ts";
+import { databaseConnection } from "./stack-database.ts";
 import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
+
+/** Where code runs: the image with Python and Dipper's module, and the runtime to run it under. */
+export interface SandboxConfig {
+  readonly image: string;
+  readonly runtime?: string | undefined;
+}
 
 /** Sign-in for the web app, through Better Auth (concept/hosting.md). */
 export interface AuthConfig {
@@ -142,15 +148,59 @@ const NAMES = ["DIPPER_REPO", "DIPPER_CUBE_URL", "DIPPER_CUBE_SECRET"] as const;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/**
- * The environment git runs in: this process's, without the GIT_ variables. A git hook sets them
- * for its own repo, and they would point Dipper's git at that repo instead of the client repo.
- */
-export function gitEnv(env: Env = process.env): Env {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("GIT_")));
+// Tools inherit ordinary OS settings. Do not send application or warehouse credentials to
+// Chromium, Docker, or the client repo's git hooks. GIT_* would also select the wrong repo.
+const SYSTEM_ENV = new Set([
+  "PATH",
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "LANG",
+  "LANGUAGE",
+  "LC_ALL",
+  "LC_CTYPE",
+  "LC_MESSAGES",
+  "TZ",
+  "TERM",
+  "XDG_RUNTIME_DIR",
+  "XDG_CACHE_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "SYSTEMROOT",
+  "USERPROFILE",
+  "PATHEXT",
+  "COMSPEC",
+  "WINDIR",
+]);
+
+const DOCKER_ENV = new Set([
+  "DOCKER_HOST",
+  "DOCKER_CONTEXT",
+  "DOCKER_CONFIG",
+  "DOCKER_API_VERSION",
+  "DOCKER_TLS",
+  "DOCKER_TLS_VERIFY",
+  "DOCKER_CERT_PATH",
+  "DOCKER_DEFAULT_PLATFORM",
+  "SSH_AUTH_SOCK",
+]);
+
+/** The host Docker client may need its configured socket or certificates to reach the daemon. */
+export function toolEnv(tool: "git" | "chromium" | "docker", env: Env = process.env): Env {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([name]) => SYSTEM_ENV.has(name.toUpperCase()) || (tool === "docker" && DOCKER_ENV.has(name)),
+    ),
+  );
 }
 
-export function readConfig(env: Env = process.env): Config {
+function requiredConnection(env: Env) {
   const missing = NAMES.filter((name) => (env[name] ?? "") === "");
   if (missing.length > 0) {
     throw new Error(
@@ -158,6 +208,16 @@ export function readConfig(env: Env = process.env): Config {
     );
   }
   const [repoDir = "", apiUrl = "", secret = ""] = NAMES.map((name) => env[name]);
+  return { repoDir, apiUrl, secret };
+}
+
+export function readConfig(env: Env = process.env, { development = true } = {}): Config {
+  const { repoDir, apiUrl, secret } = requiredConnection(env);
+  const origins = {
+    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", browserOrigin),
+    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", browserOrigin),
+  };
+  const local = development && localOrigins(origins);
   const warehouse = warehouseSettings(env);
   const dagster = optionalUrl(env, "DIPPER_DAGSTER_URL", "dagsterUrl");
   const sampleDataHealth =
@@ -170,11 +230,10 @@ export function readConfig(env: Env = process.env): Config {
       secret,
       ...(cubeSql === undefined ? {} : { warehouse: cubeSql }),
     },
-    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl"),
-    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl"),
+    ...origins,
     ...authSettings(env),
     ...deploymentSettings(env),
-    ...agentSettings(env),
+    ...agentSettings(env, local),
     ...optionalUrl(env, "DIPPER_OUTBOUND_PROXY_URL", "outboundProxyUrl"),
     ...dagster,
     ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
@@ -182,7 +241,7 @@ export function readConfig(env: Env = process.env): Config {
     ...decisionSettings(env),
     ...sourceSettings(env),
     ...changelogSettings(env),
-    ...sandboxSettings(env),
+    ...sandboxSettings(env, local),
     warehouse,
   };
 }
@@ -190,8 +249,18 @@ export function readConfig(env: Env = process.env): Config {
 /** An image name or runtime, never one docker could read as an option. */
 const DOCKER_NAME = /^[\w][\w./:@-]*$/;
 
-/** Where code runs, left out when DIPPER_SANDBOX_IMAGE is unset. */
-function sandboxSettings(env: Env): Pick<Config, "sandbox"> {
+// Docker's ordinary Linux runtimes share the host kernel. Operators must configure an
+// isolated runtime on the sandbox daemon. A name alone cannot verify its installation.
+const HOST_KERNEL_RUNTIMES = new Set([
+  "",
+  "runc",
+  "default",
+  "io.containerd.runc.v1",
+  "io.containerd.runc.v2",
+]);
+
+/** A hosted stack without an isolated runtime can still serve requests that need no sandbox. */
+function sandboxSettings(env: Env, local: boolean): Pick<Config, "sandbox"> {
   const image = env["DIPPER_SANDBOX_IMAGE"] ?? "";
   if (image === "") {
     return {};
@@ -200,6 +269,9 @@ function sandboxSettings(env: Env): Pick<Config, "sandbox"> {
     throw new Error(`DIPPER_SANDBOX_IMAGE isn't a Docker name: ${image}`);
   }
   const runtime = env["DIPPER_SANDBOX_RUNTIME"] ?? "";
+  if (!local && HOST_KERNEL_RUNTIMES.has(runtime)) {
+    return {};
+  }
   if (runtime !== "") {
     if (!DOCKER_NAME.test(runtime)) {
       throw new Error(`DIPPER_SANDBOX_RUNTIME isn't a Docker name: ${runtime}`);
@@ -236,14 +308,24 @@ function deploymentSettings(env: Env): Pick<Config, "client" | "release"> {
   };
 }
 
+/** A private CLI can have no web address. A public address rules out local development defaults. */
+function localOrigins({ webUrl, publicUrl }: Pick<Config, "webUrl" | "publicUrl">): boolean {
+  return (
+    publicUrl === undefined && (webUrl === undefined || LOCAL_HOSTS.has(new URL(webUrl).hostname))
+  );
+}
+
 /** The in-app agent's settings, each left out when unset. */
-function agentSettings(env: Env): Pick<Config, "dataDir" | "piAuthFile" | "ultrafast"> {
+function agentSettings(
+  env: Env,
+  personal: boolean,
+): Pick<Config, "dataDir" | "piAuthFile" | "ultrafast"> {
   const dataDir = env["DIPPER_DATA_DIR"] ?? "";
   const piAuthFile = env["DIPPER_PI_AUTH_FILE"] ?? "";
   return {
     ...(dataDir === "" ? {} : { dataDir }),
-    ...(piAuthFile === "" ? {} : { piAuthFile }),
-    ...(env["DIPPER_ULTRAFAST"] === "1" ? { ultrafast: true } : {}),
+    ...(personal && piAuthFile !== "" ? { piAuthFile } : {}),
+    ...(personal && env["DIPPER_ULTRAFAST"] === "1" ? { ultrafast: true } : {}),
   };
 }
 
@@ -268,7 +350,7 @@ function authSettings(env: Env): Pick<Config, "auth"> {
   return {
     auth: {
       secret,
-      databaseUrl,
+      databaseUrl: databaseConnection(databaseUrl, env["DIPPER_AUTH_DATABASE_PASSWORD_FILE"]),
       ...(google === undefined ? {} : { google: { clientId: google[0], clientSecret: google[1] } }),
       ...(email === undefined ? {} : { email: { postmarkToken: email[0], from: email[1] } }),
     },
@@ -336,17 +418,37 @@ function httpUrl(name: string, url: string): string {
   return url.replace(/\/+$/, "");
 }
 
+/** These origins carry sign-in links and tokens. Only the loopback listener can use HTTP. */
+function browserOrigin(name: string, value: string): string {
+  const url = URL.parse(value);
+  if (
+    url === null ||
+    !/^https?:\/\/[^/?#@\\\s]+\/*$/iu.test(value) ||
+    (url.protocol !== "https:" && !LOCAL_HOSTS.has(url.hostname))
+  ) {
+    throw new Error(
+      `${name} must be an HTTPS origin without credentials, a path, a query or a fragment. Only loopback can use HTTP.`,
+    );
+  }
+  return url.origin;
+}
+
 /** The setting as an http or https URL under the key, or nothing when it is unset. */
-function optionalUrl<K extends string>(env: Env, name: string, key: K): Partial<Record<K, string>> {
+function optionalUrl<K extends string>(
+  env: Env,
+  name: string,
+  key: K,
+  parse = httpUrl,
+): Partial<Record<K, string>> {
   const url = env[name] ?? "";
   const set: Partial<Record<K, string>> = {};
   if (url !== "") {
-    set[key] = httpUrl(name, url);
+    set[key] = parse(name, url);
   }
   return set;
 }
 
-/** The disposable Acme that stack/test.sh prepared for this Vitest run. */
+/** The disposable Acme that stack/test.sh prepared for this test run. */
 export function readTestStack(env: Env = process.env): Config & {
   databaseUrl: string;
   outboundProxyUrl: string;

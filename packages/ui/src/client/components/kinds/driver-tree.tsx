@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { datasetInputsKey } from "../../data/dataset-key.ts";
 import { useReportDrawn } from "../../data/ready.tsx";
 import { usePage } from "../../page.ts";
-import { usePageChat } from "../../page-chat.ts";
+import { useReadingChat } from "../../page-chat.ts";
 import { CardMenu } from "../edit/menu.tsx";
 import { Frame } from "../frame.tsx";
 import {
@@ -28,7 +28,6 @@ import { nodeTitle } from "./driver-tree/format.ts";
 import { buildDriverNodeSelections } from "./driver-tree/node-selection.ts";
 import { useTreeData } from "./driver-tree/use-tree-data.ts";
 import { useTreeSplits } from "./driver-tree/use-tree-splits.ts";
-import type { Drawing } from "./drawing.ts";
 
 function toggleSetId(set: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(set);
@@ -166,7 +165,7 @@ function useDriverNodeAsk(
   origins: ReadonlyMap<string, DriverNodeOrigin>,
 ) {
   const page = usePage();
-  const askAboutNode = usePageChat()?.askAboutNode;
+  const askAboutNode = useReadingChat()?.askAboutNode;
   const selections = useMemo(
     () =>
       askAboutNode === undefined || page.changed !== undefined
@@ -277,7 +276,11 @@ function useDriverTreeModel(component: DriverTreeComponent) {
   };
 }
 
-function DriverTreeView({ component }: { readonly component: DriverTreeComponent }): ReactNode {
+export function DriverTreeView({
+  component,
+}: {
+  readonly component: DriverTreeComponent;
+}): ReactNode {
   const m = useDriverTreeModel(component);
   const allExpanded = m.allExpandable.size > 0 && m.expandedIds.size >= m.allExpandable.size;
   const collapseBase = new Set([m.rootId, ...m.splitControl.splits.keys()]);
@@ -310,10 +313,4 @@ function DriverTreeView({ component }: { readonly component: DriverTreeComponent
   ) : (
     <EmbeddedTree id={component.id} title={title} canvasProps={canvasProps} />
   );
-}
-
-export function drawDriverTree(component: DriverTreeComponent): Drawing {
-  return {
-    view: <DriverTreeView component={component} />,
-  };
 }

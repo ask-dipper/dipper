@@ -6,14 +6,18 @@ import {
   type DriverNodeOrigin,
   type DriverTreeComponent,
 } from "@dipper/core/browser";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ApiError } from "../../../api.ts";
 import type { Load } from "../../../data/load.ts";
+import { store, type Store } from "../../../data/store.ts";
 import { usePage } from "../../../page.ts";
 
-interface LazyResultState {
+type States = ReadonlyMap<string, DriverDatasetState>;
+
+interface LazyResults {
   readonly requestKey: string;
-  readonly state: DriverDatasetState;
+  readonly branches: Store<States>;
+  readonly sparklines: Store<States>;
 }
 
 interface LazyTracker {
@@ -50,35 +54,25 @@ function mapPageDataset(entry: Load<DatasetResult> | undefined): DriverDatasetSt
 function combineDatasetStates(
   needed: readonly string[],
   pageDatasets: ReadonlyMap<string, Load<DatasetResult>>,
-  lazyMap: ReadonlyMap<string, LazyResultState>,
-  requestKey: string,
+  lazyMap: States,
 ): Map<string, DriverDatasetState> {
   const combined = new Map<string, DriverDatasetState>();
   for (const name of needed) {
-    const lazy = lazyMap.get(name);
-    if (lazy !== undefined && lazy.requestKey === requestKey) {
-      combined.set(name, lazy.state);
-    } else {
-      combined.set(name, mapPageDataset(pageDatasets.get(name)));
-    }
+    combined.set(name, lazyMap.get(name) ?? mapPageDataset(pageDatasets.get(name)));
   }
   return combined;
 }
 
-function activeSparklines(
-  sparkMap: ReadonlyMap<string, LazyResultState>,
-  requestKey: string,
-): Map<string, DriverDatasetState> {
-  const active = new Map<string, DriverDatasetState>();
-  for (const [name, entry] of sparkMap) {
-    if (entry.requestKey === requestKey) {
-      active.set(name, entry.state);
-    }
-  }
-  return active;
+/** Branches and hover series belong to one set of filters. Drop both when those inputs change. */
+function lazyResults(requestKey: string): LazyResults {
+  return {
+    requestKey,
+    branches: store<States>(new Map()),
+    sparklines: store<States>(new Map()),
+  };
 }
 
-function useTrackerReset(trackerRef: React.RefObject<LazyTracker>, requestKey: string): void {
+function useTrackerReset(trackerRef: React.RefObject<LazyTracker>, reads: LazyResults): void {
   useEffect(() => {
     // Each setup owns its requests. A remount can start another setup for the same key.
     const controller = new AbortController();
@@ -86,20 +80,11 @@ function useTrackerReset(trackerRef: React.RefObject<LazyTracker>, requestKey: s
     return () => {
       controller.abort();
     };
-  }, [requestKey, trackerRef]);
+  }, [reads, trackerRef]);
 }
 
-function updateLazyEntry(
-  setter: React.Dispatch<React.SetStateAction<ReadonlyMap<string, LazyResultState>>>,
-  dataset: string,
-  requestKey: string,
-  state: DriverDatasetState,
-): void {
-  setter((prev) => {
-    const next = new Map(prev);
-    next.set(dataset, { requestKey, state });
-    return next;
-  });
+function updateLazyEntry(results: Store<States>, dataset: string, state: DriverDatasetState): void {
+  results.set(new Map(results.get()).set(dataset, state));
 }
 
 function sparklineTarget(dataset: string, isSparkline: boolean, origin?: DriverNodeOrigin) {
@@ -110,26 +95,14 @@ function sparklineTarget(dataset: string, isSparkline: boolean, origin?: DriverN
   return { dataset: origin.dataset, slice };
 }
 
-function useLazyFetchRunner({
-  trackerRef,
-  keyRef,
-  setLazyMap,
-  setSparkMap,
-}: {
-  readonly trackerRef: React.RefObject<LazyTracker>;
-  readonly keyRef: React.RefObject<string>;
-  readonly setLazyMap: React.Dispatch<React.SetStateAction<ReadonlyMap<string, LazyResultState>>>;
-  readonly setSparkMap: React.Dispatch<React.SetStateAction<ReadonlyMap<string, LazyResultState>>>;
-}): (dataset: string, isSparkline: boolean, origin?: DriverNodeOrigin) => void {
+function useLazyFetchRunner(trackerRef: React.RefObject<LazyTracker>, reads: LazyResults) {
   const { api, app, inputs } = usePage();
   return useCallback(
     (dataset: string, isSparkline: boolean, origin?: DriverNodeOrigin) => {
-      const targetKey = keyRef.current;
       const signal = trackerRef.current.controller?.signal;
-      const isCurrent = (): boolean => keyRef.current === targetKey && signal?.aborted !== true;
-      const setter = isSparkline ? setSparkMap : setLazyMap;
+      const results = isSparkline ? reads.sparklines : reads.branches;
       const target = sparklineTarget(dataset, isSparkline, origin);
-      updateLazyEntry(setter, dataset, targetKey, { status: "loading" });
+      updateLazyEntry(results, dataset, { status: "loading" });
       void api
         .runDataset(app.id, target.dataset, inputs, {
           ...(isSparkline ? { sparkline: true } : {}),
@@ -138,18 +111,18 @@ function useLazyFetchRunner({
         })
         .then(
           (result) => {
-            if (isCurrent()) {
-              updateLazyEntry(setter, dataset, targetKey, { status: "ready", result });
+            if (signal?.aborted !== true) {
+              updateLazyEntry(results, dataset, { status: "ready", result });
             }
           },
           (error: unknown) => {
-            if (isCurrent()) {
-              updateLazyEntry(setter, dataset, targetKey, errorState(error));
+            if (signal?.aborted !== true) {
+              updateLazyEntry(results, dataset, errorState(error));
             }
           },
         );
     },
-    [api, app.id, inputs, keyRef, setLazyMap, setSparkMap, trackerRef],
+    [api, app.id, inputs, reads, trackerRef],
   );
 }
 
@@ -203,23 +176,22 @@ export function useTreeData(
     () => driverTreeDatasets(component, expandedIds),
     [component, expandedIds],
   );
-  const [lazyMap, setLazyMap] = useState<ReadonlyMap<string, LazyResultState>>(() => new Map());
-  const [sparkMap, setSparkMap] = useState<ReadonlyMap<string, LazyResultState>>(() => new Map());
+  const reads = useMemo(() => lazyResults(requestKey), [requestKey]);
+  const lazyMap = reads.branches.use();
+  const sparklines = reads.sparklines.use();
   const trackerRef = useRef<LazyTracker>({
     names: new Set(),
     spark: new Set(),
     controller: null,
   });
-  const keyRef = useRef(requestKey);
   const pageDatasetsRef = useRef(page.datasets);
-  useTrackerReset(trackerRef, requestKey);
+  useTrackerReset(trackerRef, reads);
 
   useEffect(() => {
-    keyRef.current = requestKey;
     pageDatasetsRef.current = page.datasets;
-  }, [page.datasets, requestKey]);
+  }, [page.datasets]);
 
-  const runLazy = useLazyFetchRunner({ trackerRef, keyRef, setLazyMap, setSparkMap });
+  const runLazy = useLazyFetchRunner(trackerRef, reads);
 
   useEffect(() => {
     for (const name of needed) {
@@ -228,13 +200,12 @@ export function useTreeData(
         runLazy(name, false);
       }
     }
-  }, [needed, requestKey, runLazy]);
+  }, [needed, runLazy]);
 
   const datasetStates = useMemo(
-    () => combineDatasetStates(needed, page.datasets, lazyMap, requestKey),
-    [lazyMap, needed, page.datasets, requestKey],
+    () => combineDatasetStates(needed, page.datasets, lazyMap),
+    [lazyMap, needed, page.datasets],
   );
-  const sparklines = useMemo(() => activeSparklines(sparkMap, requestKey), [requestKey, sparkMap]);
   const { retryDataset, requestSparkline } = useTreeActions(trackerRef, pageDatasetsRef, runLazy);
 
   return {

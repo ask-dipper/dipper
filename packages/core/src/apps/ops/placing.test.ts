@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { placedBy } from "./placing.ts";
 
 const a = { id: "a", x: 0, y: 0, w: 4, h: 8 };

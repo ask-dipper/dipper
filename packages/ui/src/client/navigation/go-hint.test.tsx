@@ -1,7 +1,8 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
 import type { ReactNode } from "react";
+import { Choice } from "../inputs/fields.tsx";
 import { useGoHint } from "./go-hint.tsx";
 import { GO_MS } from "./go-keys.ts";
 import { useGlobalKeys } from "./keys.ts";
@@ -110,6 +111,37 @@ test("clears a pending hint when the shortcut callbacks change", () => {
   expect(hint()).toBeNull();
   press("a");
   expect(next).not.toHaveBeenCalled();
+});
+
+test("typing higher into a choice selects it without going Home", async () => {
+  const onGo = vi.fn();
+  const change = vi.fn();
+  render(
+    <>
+      <Keys data onGo={onGo} />
+      <Choice
+        label="Better result"
+        value="lower"
+        options={[
+          { value: "lower", label: "Lower is better" },
+          { value: "higher", label: "Higher is better" },
+        ]}
+        onChange={change}
+      />
+    </>,
+  );
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+  const list = screen.getByRole("listbox");
+  for (const key of "higher") {
+    fireEvent.keyDown(list, { key });
+  }
+  expect(onGo).not.toHaveBeenCalled();
+  const option = screen.getByRole("option", { name: "Higher is better" });
+  await eventually(() => {
+    expect(document.activeElement).toBe(option);
+  });
+  fireEvent.keyDown(option, { key: "Enter" });
+  expect(change).toHaveBeenCalledWith("higher");
 });
 
 test("G typed into a field shows nothing", () => {

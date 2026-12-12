@@ -4,7 +4,8 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { vi } from "vitest";
+import { vi } from "bun:test";
+import { ENCRYPTION, prepareSettings } from "./source-encryption.ts";
 import type { Context } from "../command.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import type { runCommand } from "../registry.ts";
@@ -153,6 +154,7 @@ const CONTRACT = {
     },
   },
   secrets_folder: {
+    encryption: ENCRYPTION,
     files: {
       bigquery: "bigquery_<connection>.json",
       impact_radius: "impact_radius.json",
@@ -468,6 +470,12 @@ export function contractWithoutConnectors(): object {
   return { ...CONTRACT, client_yaml: clientYaml };
 }
 
+/** A client can still have an older toolkit pinned while preparing the upgrade. */
+export async function withEncryption(encryption: unknown): Promise<string> {
+  const secrets = { ...CONTRACT.secrets_folder, encryption };
+  return (await contractFile({ ...CONTRACT, secrets_folder: secrets })).file;
+}
+
 export async function setUp(
   email = "omar@acme.com",
   reloaded?: Parameters<typeof runner>[0],
@@ -476,6 +484,7 @@ export async function setUp(
   const repoDir = await clientRepoWith("client.yaml", CLIENT_YAML, true);
   const { folder, file: contract } = await contractFile(CONTRACT);
   const settingsDir = join(folder, "settings");
+  await prepareSettings(settingsDir);
   const loads = runner(reloaded, added);
   const context: Context = {
     ...contextIn(repoDir, email, CUBE),
@@ -487,7 +496,11 @@ export async function setUp(
   return { repoDir, settingsDir, loads, context, clientYaml };
 }
 
-export const KEY = { source: "klaviyo", values: { api_key: "pk_live_secret" } };
+export const KEY = {
+  source: "klaviyo",
+  confirmed: { file: "klaviyo.json", hosts: ["a.klaviyo.com"] },
+  values: { api_key: "pk_live_secret" },
+};
 
 /** A failed command's message, or "" for one that succeeded. */
 export function messageOf(result: Awaited<ReturnType<typeof runCommand>>): string {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { folderFiles } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import type { CsvFile } from "../browser.ts";
 import { FileRefused } from "./csv-files.ts";

@@ -1,18 +1,18 @@
-// @vitest-environment happy-dom
 // The line the chat ends on while Dipper waits on a run the agent started
 // (concept/chat.md#a-followed-run): each run by name with how it stands, and nothing once they end.
 import type { HistoryLoad, LoadHistory, OneRun } from "@dipper/core/browser";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
+import { fakeTimers, restoreClock } from "../../../../../scripts/test/clock.ts";
 import { WaitingLine, WaitingMark } from "./waiting.tsx";
 
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-11-18T14:20:00.000Z") });
+  fakeTimers({ shouldAdvanceTime: true, now: new Date("2026-11-18T14:20:00.000Z") });
 });
 
 afterEach(() => {
   cleanup();
-  vi.useRealTimers();
+  restoreClock();
 });
 
 const RUN = [{ kind: "run" as const, id: "run-1" }];

@@ -1,5 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { formatSingle, formatStamp } from "@dipper/contracts";
+import { describe, expect, it } from "bun:test";
+import { formatDateTime, formatSingle, formatStamp } from "@dipper/contracts";
+
+it("keeps the comma between a date and its time even when the locale adds 'at'", () => {
+  const format = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "UTC",
+  });
+  expect(formatDateTime(format, new Date("2026-11-22T10:29:00Z"))).toBe(
+    "November 22, 2026, 10:29 AM",
+  );
+});
 
 describe("formatStamp", () => {
   it("writes a date and time with its clock, on the clock it is written in", () => {

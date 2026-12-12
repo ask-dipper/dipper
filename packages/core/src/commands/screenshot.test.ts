@@ -1,6 +1,6 @@
 // view.screenshot's checks and what it returns, with a stand-in for Chromium. render.stack.test.ts
 // drives the real one.
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
@@ -47,7 +47,7 @@ async function shoot(input: unknown, surface: Context["surface"] = { name: "chat
 describe("view.screenshot", () => {
   it("captures the app as the person sees it, as a JPEG, with their input values", async () => {
     const inputs = { channel: "web" };
-    await expect(shoot({ app: "weekly-sales", inputs })).resolves.toEqual({
+    expect(await shoot({ app: "weekly-sales", inputs })).toEqual({
       ok: true,
       result: {
         app: "weekly-sales",
@@ -62,7 +62,7 @@ describe("view.screenshot", () => {
   });
 
   it("captures one component", async () => {
-    await expect(shoot({ app: "weekly-sales", component: "rev" })).resolves.toMatchObject({
+    expect(await shoot({ app: "weekly-sales", component: "rev" })).toMatchObject({
       ok: true,
       result: { app: "weekly-sales", component: "rev", inputs: {} },
     });
@@ -72,23 +72,24 @@ describe("view.screenshot", () => {
   });
 
   it("refuses a missing app, a missing component, and bad input values before capturing", async () => {
-    await expect(shoot({ app: "margins" })).resolves.toEqual({
+    expect(await shoot({ app: "margins" })).toEqual({
       ok: false,
       error: { code: "not_found", message: "There is no app margins." },
     });
-    await expect(shoot({ app: "weekly-sales", component: "nope" })).resolves.toEqual({
+    expect(await shoot({ app: "weekly-sales", component: "nope" })).toEqual({
       ok: false,
       error: { code: "not_found", message: "App weekly-sales has no component nope." },
     });
-    await expect(
-      shoot({ app: "weekly-sales", inputs: { channel: "retail" } }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await shoot({ app: "weekly-sales", inputs: { channel: "retail" } })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
     expect(captures).toEqual([]);
   });
 
   it("refuses a picture too large to send to the AI model", async () => {
     bytes = Buffer.alloc(MAX_SCREENSHOT_BYTES + 1);
-    await expect(shoot({ app: "weekly-sales" })).resolves.toEqual({
+    expect(await shoot({ app: "weekly-sales" })).toEqual({
       ok: false,
       error: {
         code: "invalid_input",
@@ -101,7 +102,7 @@ describe("view.screenshot", () => {
     const context = await contextFor({ repoDir, cube: fake.cube }, "sam@acme.com", {
       name: "chat",
     });
-    await expect(runCommand("view.screenshot", { app: "weekly-sales" }, context)).resolves.toEqual({
+    expect(await runCommand("view.screenshot", { app: "weekly-sales" }, context)).toEqual({
       ok: false,
       error: {
         code: "upstream",
@@ -124,8 +125,8 @@ describe("view.screenshot", () => {
       "sam@acme.com",
       { name: "chat" },
     );
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "view.screenshot",
         { app: "weekly-sales", inputs: { channel: "web" } },
         {
@@ -136,7 +137,7 @@ describe("view.screenshot", () => {
           },
         },
       ),
-    ).resolves.toMatchObject({ ok: true, result: { app: "weekly-sales", mimeType: "image/jpeg" } });
+    ).toMatchObject({ ok: true, result: { app: "weekly-sales", mimeType: "image/jpeg" } });
     expect(captures).toHaveLength(1);
     expect(captures[0]?.url).toBe(`${WEB}/apps/weekly-sales?channel=web`);
     expect(captures[0]?.renderToken).toBeDefined();
@@ -147,7 +148,7 @@ describe("view.screenshot", () => {
   });
 
   it("is left out of the external MCP", async () => {
-    await expect(shoot({ app: "weekly-sales" }, { name: "mcp" })).resolves.toMatchObject({
+    expect(await shoot({ app: "weekly-sales" }, { name: "mcp" })).toMatchObject({
       ok: false,
       error: { code: "unknown_command" },
     });

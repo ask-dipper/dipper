@@ -141,7 +141,7 @@ export const sourceKeyForm = defineCommand({
       ...(connection === undefined ? {} : { connection }),
       file: placement.file,
       sources: sharing,
-      hosts: hostsOf(form.hosts),
+      hosts: hostsOf(form),
       fields: form.fields,
       key,
     };

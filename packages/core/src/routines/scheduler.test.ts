@@ -1,6 +1,6 @@
 // One pass of the routine scheduler, over routines in memory and a fake RoutineRunner.
 import { resolve } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { Person } from "../access/access.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { testContext } from "../test/context.ts";
@@ -130,10 +130,10 @@ describe("runDueRoutines", () => {
     };
     const inFlight = new Map<string, Promise<void>>();
     try {
-      await expect(runDueRoutines(parts(), inFlight)).resolves.toBe(2);
+      expect(await runDueRoutines(parts(), inFlight)).toBe(2);
       expect(startedIds).toHaveLength(2);
       expect((await store.get("r1"))?.state).toBe("active");
-      await expect(runDueRoutines(parts(), inFlight)).resolves.toBe(0);
+      expect(await runDueRoutines(parts(), inFlight)).toBe(0);
       expect(startedIds).toHaveLength(2);
     } finally {
       first.resolve({
@@ -150,21 +150,21 @@ describe("runDueRoutines", () => {
 
   it("skips future one-offs, runs due ones once, and completes them", async () => {
     await seed({ runAt: "2026-11-18T14:01:00.000Z" });
-    await expect(runDueRoutines(parts())).resolves.toBe(0);
+    expect(await runDueRoutines(parts())).toBe(0);
 
     now = new Date("2026-11-18T14:01:00.000Z");
-    await expect(runDueRoutines(parts())).resolves.toBe(1);
+    expect(await runDueRoutines(parts())).toBe(1);
     expect(startedIds).toEqual(["routine:r1:once:2026-11-18T14:01:00.000Z"]);
     const after = await store.get("r1");
     expect(after?.state).toBe("completed");
     expect(after?.spendUsd).toBe(0.02);
 
-    await expect(runDueRoutines(parts())).resolves.toBe(0);
+    expect(await runDueRoutines(parts())).toBe(0);
   });
 
   it("sets conversation immediately for new-conversation one-offs", async () => {
     await seed({ conversation: null });
-    await expect(runDueRoutines(parts())).resolves.toBe(1);
+    expect(await runDueRoutines(parts())).toBe(1);
     const after = await store.get("r1");
     expect(after?.conversation).toBe("conv-new");
     expect(after?.state).toBe("completed");
@@ -173,7 +173,7 @@ describe("runDueRoutines", () => {
   it("pauses expired or invalid one-offs without running them", async () => {
     await seed({ id: "expired", runAt: "2026-11-01T14:00:00.000Z" });
     await seed({ id: "invalid", runAt: null });
-    await expect(runDueRoutines(parts())).resolves.toBe(0);
+    expect(await runDueRoutines(parts())).toBe(0);
     expect((await store.get("expired"))?.pausedReason).toContain("7 days");
     expect((await store.get("invalid"))?.state).toBe("paused");
   });
@@ -193,25 +193,25 @@ describe("runDueRoutines", () => {
           costUsd: null,
         }),
       });
-    await expect(runDueRoutines(parts())).resolves.toBe(1);
+    expect(await runDueRoutines(parts())).toBe(1);
     const paused = await store.get("r1");
     expect(paused?.state).toBe("paused");
     expect(paused?.pausedReason).toBe("Monthly AI ceiling reached.");
-    await expect(runDueRoutines(parts())).resolves.toBe(0);
+    expect(await runDueRoutines(parts())).toBe(0);
   });
 
   it("pauses when the owner leaves access.yaml, and keeps concurrent owner edits", async () => {
     await seed({ id: "gone-owner" });
     listed.clear();
-    await expect(runDueRoutines(parts())).resolves.toBe(0);
+    expect(await runDueRoutines(parts())).toBe(0);
     expect((await store.get("gone-owner"))?.pausedReason).toContain("access.yaml");
 
     listed.add(SAM);
     const made = await seed({ id: "edited" });
     const base = parts();
     let edited = false;
-    await expect(
-      runDueRoutines({
+    expect(
+      await runDueRoutines({
         ...base,
         contextOf: async (owner) => {
           if (!edited) {
@@ -221,7 +221,7 @@ describe("runDueRoutines", () => {
           return base.contextOf(owner);
         },
       }),
-    ).resolves.toBe(1);
+    ).toBe(1);
     const kept = await store.get("edited");
     expect(kept?.name).toBe("Owner renamed");
     expect(kept?.state).toBe("active");
@@ -236,9 +236,9 @@ describe("runDueRoutines", () => {
       createdAt: "2026-11-18T13:00:00.000Z",
       updatedAt: "2026-11-18T13:00:00.000Z",
     });
-    await expect(runDueRoutines(parts())).resolves.toBe(1);
+    expect(await runDueRoutines(parts())).toBe(1);
     expect(startedIds).toEqual(["routine:rec:2026-11-18T14:00:00.000Z"]);
-    await expect(runDueRoutines(parts())).resolves.toBe(0);
+    expect(await runDueRoutines(parts())).toBe(0);
 
     // Next day at 9:00 AM, fatal failure pauses it.
     now = new Date("2026-11-19T14:00:00.000Z");
@@ -256,7 +256,7 @@ describe("runDueRoutines", () => {
           fatal: true,
         }),
       });
-    await expect(runDueRoutines(parts())).resolves.toBe(1);
+    expect(await runDueRoutines(parts())).toBe(1);
     expect((await store.get("rec"))?.state).toBe("paused");
   });
 
@@ -295,7 +295,7 @@ describe("runDueRoutines", () => {
         }),
       };
     };
-    await expect(runDueRoutines(parts())).resolves.toBe(1);
+    expect(await runDueRoutines(parts())).toBe(1);
     expect(reported).toHaveLength(1);
     expect(await store.runs(made.id, { limit: 10 })).toEqual([]);
     expect((await store.get("ok"))?.state).toBe("completed");
@@ -326,7 +326,7 @@ describe("runDueRoutines", () => {
       });
     };
 
-    await expect(runDueRoutines(parts())).resolves.toBe(1);
+    expect(await runDueRoutines(parts())).toBe(1);
     expect(seenPrevious[0]).toBeUndefined();
     expect((await store.get("rolling"))?.state).toBe("active");
     expect((await store.get("rolling"))?.lastRun?.outcome).toBe("quiet");
@@ -347,7 +347,7 @@ describe("runDueRoutines", () => {
         }),
       });
     };
-    await expect(runDueRoutines(parts())).resolves.toBe(1);
+    expect(await runDueRoutines(parts())).toBe(1);
     expect(seenPrevious[1]).toMatchObject({ outcome: "quiet", summary: "All apps healthy." });
     expect((await store.get("rolling"))?.state).toBe("active");
   });
@@ -379,7 +379,7 @@ describe("runDueRoutines", () => {
       ["20", "paused"],
     ] as const) {
       now = new Date(`2026-11-18T${hour}:00:00.000Z`);
-      await expect(runDueRoutines(parts())).resolves.toBe(1);
+      expect(await runDueRoutines(parts())).toBe(1);
       expect((await store.get("intraday"))?.state).toBe(expectedState);
     }
     expect(postedNotes).toHaveLength(1);
@@ -439,7 +439,7 @@ describe("runDueRoutines", () => {
         }),
       });
     };
-    await expect(runDueRoutines(parts())).resolves.toBe(2);
+    expect(await runDueRoutines(parts())).toBe(2);
     expect((await store.get("waiting"))?.state).toBe("paused");
     expect(postedNotes.some((n) => n.routineId === "waiting")).toBe(true);
     expect((await store.get("ceiling"))?.state).toBe("active");

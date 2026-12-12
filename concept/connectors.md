@@ -1,6 +1,6 @@
 # Connectors
 
-[Pipelines](https://github.com/ask-dipper/pipelines) owns connectors, loading, and staging. Dipper does not carry connector code or credentials. Client reporting models read the staging relations listed in the toolkit's published contract. For an example that needs no source connection, see [Acme](client-zero.md#client-zero). The [Marketplace](marketplace.md#connectors), once built, shows every tool and source to everyone, with why each source loads.
+This page describes sources managed through [Pipelines](https://github.com/ask-dipper/pipelines). A [client-run stack](data-stack.md#who-runs-the-stack) can keep its own connectors without registering them here. For managed sources, Pipelines owns connectors, loading, and staging. Dipper does not carry connector code or credentials. Client reporting models read the staging relations listed in the toolkit's published contract. For an example that needs no source connection, see [Acme](client-zero.md#client-zero). The [Marketplace](marketplace.md#connectors), once built, shows every tool and source to everyone, with why each source loads.
 
 ## Adding an API source
 

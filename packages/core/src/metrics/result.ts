@@ -124,9 +124,6 @@ export type MetricWording = Static<typeof MetricWording>;
 /** How many metrics Home shows at most. */
 export const HOME_METRICS = 8;
 
-/** A metric with the date it is counted by. */
-export type DatedMetric = Metric & { readonly date: string };
-
 /**
  * Whether a metric can be on Home: its cube names the date it is counted by, it isn't another
  * metric's target, and it isn't unlisted. home.set, home.metric.run, and the picker on Home all
@@ -147,6 +144,9 @@ export const HomeMetric = Type.Object({
   better: Metric.properties.better,
 });
 export type HomeMetric = Static<typeof HomeMetric>;
+
+/** A Home metric with the date it is counted by. */
+export type DatedMetric = HomeMetric & { readonly date: string };
 
 /** How many weeks or months before the current one Home's tiles can cover at most. */
 export const HOME_RANGE_MAX = 12;

@@ -1,7 +1,9 @@
 import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
+import { expectEncrypted } from "../test/source-encryption.ts";
 import { runCommand } from "../registry.ts";
 import { logOf } from "./client-repo.ts";
 import { KEY, messageOf, setUp } from "../test/sources.ts";
@@ -79,7 +81,7 @@ describe("source.list", () => {
 
   it("is for admins and developers", async () => {
     const { context } = await setUp("sam@acme.com");
-    await expect(runCommand("source.list", {}, context)).resolves.toMatchObject({
+    expect(await runCommand("source.list", {}, context)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -88,7 +90,7 @@ describe("source.list", () => {
   it("says sources aren't set up without the library", async () => {
     const { context } = await setUp();
     const { sources: _left, ...without } = context;
-    await expect(runCommand("source.list", {}, without)).resolves.toMatchObject({
+    expect(await runCommand("source.list", {}, without)).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },
     });
@@ -114,9 +116,9 @@ describe("source.key.form", () => {
 
   it("refuses a file an operator writes by hand", async () => {
     const { context } = await setUp();
-    await expect(
-      runCommand("source.key.form", { source: "impact_radius" }, context),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await runCommand("source.key.form", { source: "impact_radius" }, context)).toMatchObject(
+      { ok: false, error: { code: "invalid_input" } },
+    );
   });
 });
 
@@ -127,7 +129,7 @@ describe("source.key.set", () => {
     expect(set).toMatchObject({ ok: true, result: { key: { set: true }, reloaded: false } });
     expect(JSON.stringify(set)).not.toContain("pk_live_secret");
     const file = join(settingsDir, "klaviyo.json");
-    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ api_key: "pk_live_secret" });
+    await expectEncrypted(file, { api_key: "pk_live_secret" });
     expect((await stat(file)).mode & 0o777).toBe(0o600);
   });
 
@@ -138,18 +140,21 @@ describe("source.key.set", () => {
       first: {
         source: "bigquery",
         connection: "vendor",
+        confirmed: {
+          file: "bigquery_vendor.json",
+          hosts: ["bigquery.googleapis.com", "oauth2.googleapis.com"],
+        },
         values: { service_account: '{"type":"service_account","private_key":"first"}' },
       },
       next: { service_account: '{"type":"service_account","private_key":"replacement"}' },
     },
   ])("shares $file with Dagster on save and replacement", async ({ file, first, next }) => {
     const { context, settingsDir } = await setUp();
-    await mkdir(settingsDir);
     await chmod(settingsDir, 0o2750);
     const folder = await stat(settingsDir);
     const path = join(settingsDir, file);
 
-    await expect(runCommand("source.key.set", first, context)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("source.key.set", first, context)).toMatchObject({ ok: true });
     const initial = await stat(path);
     expect(initial.mode & 0o777).toBe(0o640);
     expect(initial.gid).toBe(folder.gid);
@@ -168,11 +173,10 @@ describe("source.key.set", () => {
     "refuses to save a key in a misconfigured shared folder (mode %i)",
     async (mode) => {
       const { context, settingsDir } = await setUp();
-      await mkdir(settingsDir);
       await chmod(settingsDir, mode);
       const saved = await runCommand("source.key.set", KEY, context);
       expect(messageOf(saved)).toContain("must have mode 2750");
-      await expect(stat(join(settingsDir, "klaviyo.json"))).rejects.toMatchObject({
+      expect(await rejectionOf(stat(join(settingsDir, "klaviyo.json")))).toMatchObject({
         code: "ENOENT",
       });
     },
@@ -180,7 +184,7 @@ describe("source.key.set", () => {
 
   it("leaves an existing group-readable key alone until its folder opts into sharing", async () => {
     const { context, settingsDir } = await setUp();
-    await mkdir(settingsDir, { mode: 0o750 });
+    await chmod(settingsDir, 0o750);
     const file = join(settingsDir, "klaviyo.json");
     await writeFile(file, '{"api_key":"pk_original"}');
     await chmod(file, 0o640);
@@ -191,7 +195,7 @@ describe("source.key.set", () => {
 
   it("names the field that is wrong, never its value", async () => {
     const { context } = await setUp();
-    const wrong = { source: "klaviyo", values: { api_key: "sk_wrong" } };
+    const wrong = { ...KEY, values: { api_key: "sk_wrong" } };
     const set = await runCommand("source.key.set", wrong, context);
     expect(set).toEqual({
       ok: false,
@@ -205,7 +209,7 @@ describe("source.key.set", () => {
   it("is never run from the chat", async () => {
     const { context } = await setUp();
     const chat: Context = { ...context, surface: { name: "chat" } };
-    await expect(runCommand("source.key.set", KEY, chat)).resolves.toMatchObject({
+    expect(await runCommand("source.key.set", KEY, chat)).toMatchObject({
       ok: false,
     });
   });
@@ -213,7 +217,15 @@ describe("source.key.set", () => {
   it("has Dagster load a source client.yaml already turns on", async () => {
     const { context, loads } = await setUp();
     const values = { shop_domain: "acme.myshopify.com", access_token: "shpat_token" };
-    const set = await runCommand("source.key.set", { source: "shopify_orders", values }, context);
+    const set = await runCommand(
+      "source.key.set",
+      {
+        source: "shopify_orders",
+        confirmed: { file: "shopify.json", hosts: [values.shop_domain] },
+        values,
+      },
+      context,
+    );
     expect(set).toMatchObject({
       ok: true,
       result: { key: { hosts: ["acme.myshopify.com"] }, reloaded: true },
@@ -241,6 +253,10 @@ describe("source.key.set", () => {
     const input = {
       source: "bigquery",
       connection: "vendor",
+      confirmed: {
+        file: "bigquery_vendor.json",
+        hosts: ["bigquery.googleapis.com", "oauth2.googleapis.com"],
+      },
       values: { service_account: account },
     };
     const set = await runCommand("source.key.set", input, context);
@@ -276,13 +292,21 @@ describe("source.key.remove", () => {
     expect(refused).toMatchObject({ ok: false, error: { code: "forbidden" } });
     const removed = await runCommand("source.key.remove", input, { ...context, surface });
     expect(removed).toEqual({ ok: true, result: { source: "klaviyo", key: { set: false } } });
-    await expect(stat(join(settingsDir, "klaviyo.json"))).rejects.toThrow(/ENOENT/u);
+    expect((await rejectionOf(stat(join(settingsDir, "klaviyo.json")))).message).toMatch(/ENOENT/u);
   });
 
   it("refuses while client.yaml turns on a source that reads the key", async () => {
     const { context, settingsDir } = await setUp();
     const values = { shop_domain: "acme.myshopify.com", access_token: "shpat_token" };
-    await runCommand("source.key.set", { source: "shopify_orders", values }, context);
+    await runCommand(
+      "source.key.set",
+      {
+        source: "shopify_orders",
+        confirmed: { file: "shopify.json", hosts: [values.shop_domain] },
+        values,
+      },
+      context,
+    );
     const removed = await runCommand("source.key.remove", { source: "shopify_orders" }, context);
     expect(removed).toEqual({
       ok: false,
@@ -292,7 +316,7 @@ describe("source.key.remove", () => {
           "shopify.json stays: client.yaml turns on shopify_orders, which reads it, and Dagster refuses to load the client while a source it turns on has no key. source.remove turns it off first.",
       },
     });
-    expect(JSON.parse(await readFile(join(settingsDir, "shopify.json"), "utf8"))).toEqual(values);
+    await expectEncrypted(join(settingsDir, "shopify.json"), values);
   });
 
   it("removes the key a client's own pipe left once its draft and its file are gone", async () => {
@@ -301,13 +325,23 @@ describe("source.key.remove", () => {
     await writeFile(join(settingsDir, "helpdesk.json"), '{"token": "t"}');
     const input = { source: "helpdesk" };
     const missing = { ok: false, error: { code: "not_found" } };
-    await expect(runCommand("source.key.form", input, context)).resolves.toMatchObject(missing);
-    await expect(
-      runCommand("source.key.set", { ...input, values: { token: "replacement" } }, context),
-    ).resolves.toMatchObject(missing);
+    expect(await runCommand("source.key.form", input, context)).toMatchObject(missing);
+    expect(
+      await runCommand(
+        "source.key.set",
+        {
+          ...input,
+          confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+          values: { token: "replacement" },
+        },
+        context,
+      ),
+    ).toMatchObject(missing);
     const removed = await runCommand("source.key.remove", input, context);
     expect(removed).toEqual({ ok: true, result: { source: "helpdesk", key: { set: false } } });
-    await expect(stat(join(settingsDir, "helpdesk.json"))).rejects.toThrow(/ENOENT/u);
+    expect((await rejectionOf(stat(join(settingsDir, "helpdesk.json")))).message).toMatch(
+      /ENOENT/u,
+    );
     const again = await runCommand("source.key.remove", { source: "helpdesk" }, context);
     expect(again).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
@@ -322,7 +356,7 @@ describe("source.key.remove", () => {
     );
     const removed = await runCommand("source.key.remove", { source: "bigquery_vendor" }, context);
     expect(removed).toMatchObject({ ok: false, error: { code: "not_found" } });
-    await expect(stat(join(settingsDir, "bigquery_vendor.json"))).resolves.toBeDefined();
+    expect(await stat(join(settingsDir, "bigquery_vendor.json"))).toBeDefined();
   });
 
   it("refuses while client.yaml lists a pipe whose file is the connection's key", async () => {
@@ -338,7 +372,7 @@ describe("source.key.remove", () => {
     expect(messageOf(removed)).toBe(
       "bigquery_vendor.json stays: client.yaml lists the pipe bigquery_vendor, which reads it. source.pipe.remove unpublishes it first.",
     );
-    await expect(stat(join(settingsDir, "bigquery_vendor.json"))).resolves.toBeDefined();
+    expect(await stat(join(settingsDir, "bigquery_vendor.json"))).toBeDefined();
   });
 
   it("refuses while client.yaml lists the pipe that reads the key", async () => {
@@ -350,7 +384,7 @@ describe("source.key.remove", () => {
     expect(messageOf(removed)).toBe(
       "helpdesk.json stays: client.yaml lists the pipe helpdesk, which reads it. source.pipe.remove unpublishes it first.",
     );
-    await expect(stat(join(settingsDir, "helpdesk.json"))).resolves.toBeDefined();
+    expect(await stat(join(settingsDir, "helpdesk.json"))).toBeDefined();
   });
 });
 
@@ -420,7 +454,15 @@ describe("source.add", () => {
     const fast = await runCommand("source.add", { source: "klaviyo", cadence: "hourly" }, context);
     expect(fast).toMatchObject({ ok: false, error: { code: "invalid_input" } });
     const values = { shop_domain: "acme.myshopify.com", access_token: "shpat_token" };
-    await runCommand("source.key.set", { source: "shopify_orders", values }, context);
+    await runCommand(
+      "source.key.set",
+      {
+        source: "shopify_orders",
+        confirmed: { file: "shopify.json", hosts: [values.shop_domain] },
+        values,
+      },
+      context,
+    );
     const again = await runCommand("source.add", { source: "shopify_orders" }, context);
     expect(again).toMatchObject({ ok: false, error: { code: "conflict" } });
   });

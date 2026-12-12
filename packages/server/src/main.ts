@@ -26,7 +26,6 @@ import { chatAgentOptions } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
-import { signInFor } from "./sign-in.ts";
 import { log } from "./telemetry/log.ts";
 import { openStores, startNightly } from "./usage.ts";
 
@@ -66,7 +65,16 @@ async function openChat(settings: Config, kept: Stores, tokens: TokenStore | und
       });
 }
 
-const settings = readConfig();
+/** A local server using the person picker needs none of the sign-in providers. */
+async function openSignIn(config: Config) {
+  if (config.auth === undefined) {
+    return undefined;
+  }
+  const { signInFor } = await import("./sign-in.ts");
+  return signInFor(config, config.auth);
+}
+
+const settings = readConfig(undefined, { development: values.dev });
 const config =
   values.dev && !values["fixed-port"] && settings.webUrl !== undefined
     ? { ...settings, webUrl: await onFreePort(settings.webUrl) }
@@ -78,7 +86,7 @@ await runUntilShutdown(async (resources, shutdown) => {
   }
   const stores = { ...(await openStores(config)), homeMirror };
   resources.defer(stores.close);
-  const signIn = config.auth === undefined ? undefined : await signInFor(config, config.auth);
+  const signIn = await openSignIn(config);
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }

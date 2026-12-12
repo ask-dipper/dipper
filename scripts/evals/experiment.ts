@@ -11,9 +11,8 @@ import { historyRoot, rebuild } from "./history.ts";
 import { pooled } from "./main.ts";
 import { prepare, type Prepared } from "./manifest.ts";
 
-export function stackEnvironment(): Record<string, string> {
+export function stackEnvironment(home = homedir()): Record<string, string> {
   const bin = process.execPath.slice(0, process.execPath.lastIndexOf("/"));
-  const home = homedir();
   return {
     HOME: home,
     PATH: `${ROOT}/node_modules/.bin:${bin}:${home}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`,

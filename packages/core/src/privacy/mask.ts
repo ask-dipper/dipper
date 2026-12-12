@@ -2,7 +2,8 @@
 // (concept/privacy-and-retention.md#what-reaches-a-model): any string that looks like an email
 // address or a phone number is masked, even in a column no flag caught.
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+const LOCAL_CHAR = /[A-Za-z0-9._%+-]/;
+const DOMAIN = /@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 
 /**
  * A number with a leading +, or a 3-3-4 number with separators, such as (555) 123-4567. Dates,
@@ -26,6 +27,52 @@ type Kept = ReadonlySet<string>;
 const NONE: Kept = new Set();
 
 /**
+ * Search from each @. Starting a greedy address match at every character of a long
+ * identifier made a failed search quadratic. Don't reuse text from an earlier address,
+ * even if it was one of the workspace emails we kept.
+ */
+function maskEmails(text: string, keep: Kept): string {
+  let end = 0;
+  let masked = "";
+  for (const match of text.matchAll(DOMAIN)) {
+    let start = match.index;
+    while (start > end && LOCAL_CHAR.test(text.charAt(start - 1))) {
+      start -= 1;
+    }
+    if (start === match.index) {
+      continue;
+    }
+    masked += text.slice(end, start);
+    end = match.index + match[0].length;
+    const email = text.slice(start, end);
+    masked += keep.size > 0 && keep.has(email.toLowerCase()) ? email : EMAIL_MASK;
+  }
+  return end === 0 ? text : masked + text.slice(end);
+}
+
+/** Keep a detached snapshot of the result. A later change to the original must
+ * never add unmasked text to the copy a model reads. */
+function maskObject(value: object, keep: Kept): Record<string, unknown> {
+  const copy: Record<string, unknown> = {};
+  const entries: [string, unknown][] = Object.entries(value);
+  for (const [key, item] of entries) {
+    const masked = maskContacts(item, keep);
+    if (key === "__proto__") {
+      // SQL aliases may have this name. Assigning it would change the prototype.
+      Object.defineProperty(copy, key, {
+        value: masked,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    } else {
+      copy[key] = masked;
+    }
+  }
+  return copy;
+}
+
+/**
  * Returns the value with every email address and phone number in its strings masked. An email in
  * `keep`, which holds lowercase addresses, stays as written.
  */
@@ -33,17 +80,15 @@ export function maskContacts(value: string, keep?: Kept): string;
 export function maskContacts(value: unknown, keep?: Kept): unknown;
 export function maskContacts(value: unknown, keep: Kept = NONE): unknown {
   if (typeof value === "string") {
-    return value
-      .replace(EMAIL, (email) => (keep.has(email.toLowerCase()) ? email : EMAIL_MASK))
-      .replace(PHONE, PHONE_MASK);
+    const text = value.includes("@") ? maskEmails(value, keep) : value;
+    // The shortest match is a plus followed by eight digits.
+    return text.length < 9 ? text : text.replace(PHONE, PHONE_MASK);
   }
   if (Array.isArray(value)) {
     return value.map((item: unknown) => maskContacts(item, keep));
   }
   if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, maskContacts(item, keep)]),
-    );
+    return maskObject(value, keep);
   }
   return value;
 }

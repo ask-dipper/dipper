@@ -7,7 +7,7 @@ import { contextFor, readTestStack, runCommand, type Config } from "@dipper/core
 import { DatasetResult, SplitDimensionsResult } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { portOf } from "../test/http-harness.ts";
 import { startServer } from "./server.ts";
 
@@ -176,7 +176,7 @@ describe("driver_tree against live Cube and Chromium", () => {
     if (!envelope.ok || !Value.Check(AppCheck, envelope.result)) {
       throw new Error(`app.check failed: ${JSON.stringify(envelope)}`);
     }
-    expect(envelope.result.components).toEqual([
+    expect(envelope.result.components).toEqual<unknown>([
       expect.objectContaining({ id: "rev_tree", type: "driver_tree", state: "drawn" }),
     ]);
   });
@@ -206,7 +206,7 @@ describe("driver_tree against live Cube and Chromium", () => {
       throw new Error(`dataset.dimensions failed: ${JSON.stringify(dimsEnvelope)}`);
     }
     const names = dimsEnvelope.result.dimensions.map((d) => d.name);
-    expect(names).toEqual(
+    expect(names).toEqual<unknown>(
       expect.arrayContaining(["sales.sales_channel", "sales.product", "products.product_type"]),
     );
     expect(names).not.toContain("sales.happened_at");

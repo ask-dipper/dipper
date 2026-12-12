@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // The states every tile shares (concept/interface.md#shared-states): each loads, fails, and comes
 // back empty or restricted on its own, and tells a headless export when it has drawn.
 import type { App, Component, DatasetResult } from "@dipper/core/browser";
 import { fireEvent, render, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { Api } from "../api.ts";
 import {
   FAILED_MESSAGE,
@@ -14,13 +13,13 @@ import {
 } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";
 
-import type * as Markdown from "./markdown.tsx";
+import * as Markdown from "./markdown.tsx";
 
 /** Whether a note throws while drawing. */
-const crash = vi.hoisted(() => ({ on: false }));
+const crash = { on: false };
 
-vi.mock("./markdown.tsx", async (original) => ({
-  ...(await original<typeof Markdown>()),
+await vi.mock("./markdown.tsx", () => ({
+  ...Markdown,
   MarkdownText: ({ text }: { text: string }) => {
     if (crash.on) {
       throw new Error("A component crashed while drawing.");

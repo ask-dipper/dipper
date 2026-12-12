@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { withLabels } from "@dipper/contracts";
 
 const share = { name: "share", title: "share", type: "number" as const };

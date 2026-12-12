@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // A message that runs a skill shows the skill by its title, not its /name
 // (concept/skills.md#how-they-run).
 import { ChatCatalogProvider, EMPTY_CATALOG } from "./chat-catalog.ts";
 import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { PersonBubble } from "./messages.tsx";
 
 const SKILLS = [

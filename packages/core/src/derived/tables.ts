@@ -1,14 +1,17 @@
 // Loads results into a DuckDB connection as named tables, before the SQL runs.
-import type { DuckDBAppender, DuckDBConnection } from "@duckdb/node-api";
+import type { DuckDBConnection } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
+import type { SqlPage } from "../cube/column-page.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
 import { quotedName as quoted } from "../warehouse/sql-text.ts";
 import { flattened, type Flat } from "./columns.ts";
 
+type TableRows = QueryResult["rows"] | AsyncIterable<SqlPage["rows"]>;
+
 /** Rows the SQL can read, under the name it reads them by. */
 export interface SqlTable {
   readonly name: string;
-  readonly result: QueryResult;
+  readonly result: Omit<QueryResult, "rows"> & { readonly rows: TableRows };
 }
 
 export interface LoadedTable {
@@ -54,38 +57,63 @@ function checkedTables(tables: readonly SqlTable[]): LoadedTable[] {
   });
 }
 
+function needsCast({ columns }: LoadedTable): boolean {
+  return columns.some(({ column }) => column.type === "time");
+}
+
 export async function loadTables(
   connection: DuckDBConnection,
   tables: readonly SqlTable[],
 ): Promise<LoadedTable[]> {
   const loaded = checkedTables(tables);
-  await connection.run(`CREATE SCHEMA ${STAGING}`);
+  const staging = loaded.some(needsCast);
+  if (staging) {
+    await connection.run(`CREATE SCHEMA ${STAGING}`);
+  }
   for (const [index, table] of loaded.entries()) {
     await load(connection, table, tables[index]?.result.rows ?? []);
   }
-  await connection.run(`DROP SCHEMA ${STAGING}`);
+  if (staging) {
+    await connection.run(`DROP SCHEMA ${STAGING}`);
+  }
   return loaded;
 }
 
 async function load(
   connection: DuckDBConnection,
-  { name, columns }: LoadedTable,
-  rows: QueryResult["rows"],
+  table: LoadedTable,
+  rows: TableRows,
 ): Promise<void> {
+  const { name, columns } = table;
   // DuckDB has no table without columns, so a result without any has no table.
   if (columns.length === 0) {
+    if (!Array.isArray(rows)) {
+      throw new CommandError("upstream", "Cube returned rows for SQL without any columns.");
+    }
     return;
   }
-  const staged = columns.map(({ flat, column }) => `${quoted(flat)} ${INPUT_TYPES[column.type]}`);
-  await connection.run(`CREATE TABLE ${STAGING}.rows (${staged.join(", ")})`);
-  const appender = await connection.createAppender("rows", STAGING);
-  for (const row of rows) {
-    for (const { column } of columns) {
-      append(appender, row[column.name] ?? null);
+  // Leave rows in place unless DuckDB needs to read a timestamp from text.
+  const staged = needsCast(table);
+  const schema = staged ? STAGING : "main";
+  const target = staged ? "rows" : name;
+  const types = columns.map(({ flat, column }) => `${quoted(flat)} ${INPUT_TYPES[column.type]}`);
+  await connection.run(`CREATE TABLE ${schema}.${quoted(target)} (${types.join(", ")})`);
+  const { appendRows } = await import("./append.ts");
+  const appender = await connection.createAppender(target, schema);
+  try {
+    if (Array.isArray(rows)) {
+      await appendRows(appender, columns, rows);
+    } else {
+      for await (const page of rows) {
+        await appendRows(appender, columns, page);
+      }
     }
-    appender.endRow();
+  } finally {
+    appender.closeSync();
   }
-  appender.closeSync();
+  if (!staged) {
+    return;
+  }
   const cast = columns.map(({ flat, column }) =>
     column.type === "time" ? `CAST(${quoted(flat)} AS TIMESTAMP) AS ${quoted(flat)}` : quoted(flat),
   );
@@ -93,16 +121,4 @@ async function load(
     `CREATE TABLE main.${quoted(name)} AS SELECT ${cast.join(", ")} FROM ${STAGING}.rows`,
   );
   await connection.run(`DROP TABLE ${STAGING}.rows`);
-}
-
-function append(appender: DuckDBAppender, value: string | number | boolean | null): void {
-  if (value === null) {
-    appender.appendNull();
-  } else if (typeof value === "number") {
-    appender.appendDouble(value);
-  } else if (typeof value === "boolean") {
-    appender.appendBoolean(value);
-  } else {
-    appender.appendVarchar(value);
-  }
 }

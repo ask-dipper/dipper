@@ -3,7 +3,7 @@
 import type { Agent } from "@dipper/agent";
 import { scriptedAgent } from "@dipper/agent/testing";
 import { RENDER_COOKIE, signRenderToken, verifyRenderToken, type Capture } from "@dipper/core";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "bun:test";
 import { callJson } from "../test/http-harness.ts";
 import {
   closeServers,
@@ -74,7 +74,7 @@ async function png(origin: string, path: string, as: string) {
 it("draws an answer's PNG from its own page, as the conversation's owner", async () => {
   const captures: Capture[] = [];
   const { origin, id } = await start(captures);
-  await expect(png(origin, `${id}/answers/a1`, SAM)).resolves.toEqual({
+  expect(await png(origin, `${id}/answers/a1`, SAM)).toEqual({
     status: 200,
     body: {
       ok: true,
@@ -97,8 +97,8 @@ it("draws an answer's PNG from its own page, as the conversation's owner", async
 it("finds no answer for someone else, or for a call that showed none", async () => {
   const captures: Capture[] = [];
   const { origin, id } = await start(captures);
-  await expect(png(origin, `${id}/answers/a1`, MAYA)).resolves.toMatchObject({ status: 404 });
-  await expect(png(origin, `${id}/answers/a2`, SAM)).resolves.toMatchObject({ status: 404 });
+  expect(await png(origin, `${id}/answers/a1`, MAYA)).toMatchObject({ status: 404 });
+  expect(await png(origin, `${id}/answers/a2`, SAM)).toMatchObject({ status: 404 });
   expect(captures).toEqual([]);
 });
 

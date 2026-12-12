@@ -39,8 +39,8 @@ export interface TokenStore {
   /** Deletes the token if it exists and, given an owner, is theirs. Says whether it did. */
   readonly revoke: (id: string, owner?: string) => Promise<boolean>;
   /**
-   * Deletes every token the person with this email owns, when access.yaml stops or starts listing
-   * them, so adding the address back never brings an old token back. Says how many it deleted.
+   * Ends sessions, revokes app grants and deletes API tokens when access.yaml stops or starts
+   * listing the person. Returns the number of API tokens removed.
    */
   readonly revokeAll: (owner: string) => Promise<number>;
 }

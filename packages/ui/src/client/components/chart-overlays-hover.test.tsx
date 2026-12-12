@@ -1,10 +1,9 @@
-// @vitest-environment happy-dom
 // The overlays a chart draws over its marks read only what holds still while the pointer moves,
 // so hovering a chart doesn't redraw them.
 import { scaleBand, scaleLinear, scaleTime } from "@visx/scale";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, useState, type ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
   ChartProvider,
   type ChartContextValue,

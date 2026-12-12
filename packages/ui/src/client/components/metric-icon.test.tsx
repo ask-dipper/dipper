@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render, waitFor } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { MetricIcon } from "./metric-icon.tsx";
 
 const shown = (container: HTMLElement): string | null | undefined =>

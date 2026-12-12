@@ -1,5 +1,6 @@
 // A download's pages, against a fake Cube on this machine.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { startDownload, type OpenedQuery } from "./download.ts";
 import type { LoadRequest } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
@@ -68,7 +69,7 @@ describe("startDownload", () => {
     const opened = await startDownload(100, 2)(fake.cube, byChannel);
     expect(opened.complete).toBe(false);
     expect(fake.queries).toHaveLength(1);
-    await expect(everyRow(opened)).resolves.toEqual([1, 2, 3, 4, 5]);
+    expect(await everyRow(opened)).toEqual([1, 2, 3, 4, 5]);
     const order = [
       ["orders.net_revenue", "desc"],
       ["orders.channel", "asc"],
@@ -85,7 +86,7 @@ describe("startDownload", () => {
     fake.replies.push(page(1, 1, 1));
     const opened = await startDownload(100, 2)(fake.cube, byChannel);
     expect(opened.complete).toBe(true);
-    await expect(everyRow(opened)).resolves.toEqual([1]);
+    expect(await everyRow(opened)).toEqual([1]);
     expect(fake.queries).toHaveLength(1);
   });
 
@@ -93,7 +94,7 @@ describe("startDownload", () => {
     fake.replies.push(page(1, 2, 1_000), page(3, 1));
     const query = { ...byChannel.query, limit: 3 };
     const opened = await startDownload(3, 2)(fake.cube, { ...byChannel, query });
-    await expect(everyRow(opened)).resolves.toHaveLength(3);
+    expect(await everyRow(opened)).toHaveLength(3);
     expect(fake.queries).toMatchObject([
       { limit: 2, offset: 0 },
       { limit: 1, offset: 2 },
@@ -103,8 +104,8 @@ describe("startDownload", () => {
   it("refuses a download past its most rows before reading past the first page", async () => {
     const open = startDownload(3, 2);
     fake.replies.push(page(1, 2, 2), page(3, 2, 2));
-    await expect(open(fake.cube, byChannel)).resolves.toMatchObject({ complete: false });
-    await expect(open(fake.cube, byChannel)).rejects.toMatchObject({
+    expect(await open(fake.cube, byChannel)).toMatchObject({ complete: false });
+    expect(await rejectionOf(open(fake.cube, byChannel))).toMatchObject({
       code: "invalid_input",
       message: "The download has more than 3 rows. Narrow the filters and try again.",
     });
@@ -113,7 +114,7 @@ describe("startDownload", () => {
 
   it("fails when Cube doesn't say how many rows there are", async () => {
     fake.replies.push(page(1, 2));
-    await expect(startDownload(100, 2)(fake.cube, byChannel)).rejects.toMatchObject({
+    expect(await rejectionOf(startDownload(100, 2)(fake.cube, byChannel))).toMatchObject({
       code: "upstream",
       message: "Cube didn't say how many rows the download has.",
     });
@@ -122,7 +123,7 @@ describe("startDownload", () => {
   it("fails once the download runs past its time limit, and asks Cube for no more pages", async () => {
     fake.replies.push(page(1, 2, 5), { ...page(3, 2), delayMs: 500 }, page(5, 1));
     const opened = await startDownload(100, 2, 100)(fake.cube, byChannel);
-    await expect(everyRow(opened)).rejects.toMatchObject({
+    expect(await rejectionOf(everyRow(opened))).toMatchObject({
       code: "upstream",
       message: "The download took longer than 0.1 seconds. Narrow the filters and try again.",
     });
@@ -136,7 +137,7 @@ describe("startDownload", () => {
       caller.abort();
     }, 100);
     const opened = await startDownload(100, 2)(fake.cube, { ...byChannel, signal: caller.signal });
-    await expect(everyRow(opened)).rejects.toMatchObject({
+    expect(await rejectionOf(everyRow(opened))).toMatchObject({
       code: "upstream",
       message: "The caller stopped waiting, so Dipper stopped asking Cube.",
     });
@@ -155,11 +156,120 @@ it.each([false, true])("refuses paged personal data with explicit sort %s", asyn
       ...(explicit ? { order: [["orders.private_channel", "asc"]] } : {}),
     },
   };
-  await expect(startDownload(100, 2)(fake.cube, personal)).rejects.toMatchObject({
+  expect(await rejectionOf(startDownload(100, 2)(fake.cube, personal))).toMatchObject({
     code: "restricted",
     message: explicit
       ? "You can't filter or sort by orders.private_channel. It is personal data, which only people with the pii scope see."
       : "Rows grouped by personal data can't be downloaded or paged for SQL without the pii scope.",
   });
   expect(fake.queries).toEqual([]);
+});
+
+describe("reading later pages directly", () => {
+  it("accepts a matching page and falls back on the same bytes if its annotation changes", async () => {
+    const changed = {
+      ...page(5, 1),
+      annotation: {
+        measures: { "orders.net_revenue": { title: "Net Revenue", type: "string" } },
+        dimensions: {},
+        timeDimensions: {},
+      },
+    };
+    fake.replies.push(page(1, 2, 5), page(3, 2), changed);
+    const seen: number[] = [];
+    const opened = await startDownload(100, 2)(
+      fake.cube,
+      byChannel,
+      () => async (bytes: Buffer) => {
+        seen.push(bytes.length);
+        const body: unknown = JSON.parse(bytes.toString());
+        if (typeof body !== "object" || body === null || !("annotation" in body)) {
+          throw new Error("Expected an annotated page");
+        }
+        return Promise.resolve({ annotation: body.annotation, page: { count: 2, text: "3,4" } });
+      },
+    );
+    const rest = [];
+    for await (const later of opened.rest) {
+      rest.push(later);
+    }
+    expect(rest).toMatchObject([
+      { count: 2, text: "3,4" },
+      { rows: [{ "orders.net_revenue": "5" }] },
+    ]);
+    expect(seen).toHaveLength(2);
+    expect(fake.queries).toHaveLength(3);
+  });
+
+  it("keeps personal values out of the direct reader", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.net_revenue", kind: "measure", meta: { pii: true } },
+    ]);
+    const request = { ...byChannel, query: { measures: ["orders.net_revenue"] } };
+    fake.replies.push(page(1, 2, 3), page(3, 1));
+    const opened = await startDownload(100, 2)(fake.cube, request, () => () => {
+      throw new Error("A direct reader cannot mask values");
+    });
+    expect(await everyRow(opened)).toEqual(["[hidden]", "[hidden]", "[hidden]"]);
+  });
+});
+
+describe("reading the first page directly", () => {
+  const { annotation } = page(1, 2);
+  const header = async () => Promise.resolve({ annotation, total: 5 });
+  const prepare = () => async () =>
+    Promise.resolve({ annotation, page: { count: 2, text: "1,2" } });
+
+  it("checks the columns and counts the total before any rows are sent", async () => {
+    fake.replies.push(page(1, 2, 5), page(1, 2, 5));
+    const open = startDownload(9, 2);
+    const opened = await open(fake.cube, byChannel, prepare, header);
+    expect(opened.first).toMatchObject({
+      count: 2,
+      text: "1,2",
+      columns: [{ name: "orders.ordered_at.day" }, { name: "orders.net_revenue", aggType: "sum" }],
+      total: 5,
+    });
+    expect(opened.complete).toBe(false);
+    expect(await rejectionOf(open(fake.cube, byChannel, prepare, header))).toMatchObject({
+      code: "invalid_input",
+    });
+    expect(fake.queries).toHaveLength(2);
+  });
+
+  it("falls back on the same bytes if the reader returns a different annotation", async () => {
+    fake.replies.push(page(1, 2, 5));
+    const changed = { measures: {}, dimensions: {}, timeDimensions: {} };
+    const opened = await startDownload(9, 2)(
+      fake.cube,
+      byChannel,
+      () => async () => Promise.resolve({ annotation: changed, page: { count: 0 } }),
+      header,
+    );
+    expect(opened.first).toMatchObject({
+      rows: [{ "orders.net_revenue": 1 }, { "orders.net_revenue": 2 }],
+    });
+    expect(fake.queries).toHaveLength(1);
+  });
+
+  it("keeps a personal measure out of the first page reader", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.net_revenue", kind: "measure", meta: { pii: true } },
+    ]);
+    const request = { ...byChannel, query: { measures: ["orders.net_revenue"] } };
+    fake.replies.push(page(1, 2, 5));
+    const opened = await startDownload(9, 2)(
+      fake.cube,
+      request,
+      () => () => {
+        throw new Error("The reader cannot mask values");
+      },
+      () => {
+        throw new Error("A personal measure must skip header inspection");
+      },
+    );
+    expect(opened.first).toMatchObject({
+      rows: [{ "orders.net_revenue": "[hidden]" }, { "orders.net_revenue": "[hidden]" }],
+    });
+  });
 });

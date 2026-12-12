@@ -1,5 +1,28 @@
-import { expect, test } from "vitest";
+import * as cmdk from "cmdk";
+import { expect, test, vi } from "bun:test";
 import { matchScore } from "./score.ts";
+
+test("retries only the missing letter and skips impossible corrections", () => {
+  const filter = vi.spyOn(cmdk, "defaultFilter");
+  expect(matchScore("Net revenue", "Turnovxr", ["turnover"])).toBeGreaterThan(0);
+  expect(filter.mock.calls.map(([, query]) => query)).toEqual(["Turnovxr", "Turnovr"]);
+  filter.mockClear();
+  expect(matchScore("Net revenue", "Turnovxx", ["turnover"])).toBe(0);
+  expect(filter).toHaveBeenCalledTimes(1);
+});
+
+test("keeps cmdk's punctuation, repeated letters, and Unicode matching", () => {
+  expect(matchScore("New York", "new-york")).toBeGreaterThan(0);
+  expect(matchScore("Orders", "orrders")).toBeGreaterThan(0);
+  expect(matchScore("Café", "cafés")).toBeGreaterThan(0);
+});
+
+test("a repeated letter after a dotted capital I cannot send cmdk into unbounded recursion", () => {
+  expect(matchScore("İstanbul", "İstanbull")).toBeGreaterThan(0);
+  expect(matchScore("İstanbul", "İstanbul")).toBe(1);
+  expect(matchScore("İade", "İz")).toBe(0);
+  expect(matchScore("City", "İstanbull", ["İstanbul"])).toBeGreaterThan(0);
+});
 
 test("matches a title by its words, whatever the case", () => {
   expect(matchScore("Net revenue", "revenue")).toBeGreaterThan(0);

@@ -5,7 +5,7 @@ import type { Meta } from "../cube/client.ts";
 import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { shortName, type ViewReach } from "../cube/view-reach.ts";
 import type { ModelReach } from "../model/view-reach.ts";
-import { phraseOf } from "./match-names.ts";
+import { catalogKeys } from "./match-names.ts";
 import { DEFAULT_METRIC_ICON, type Metric } from "./result.ts";
 
 function dimensionsForMeasure(
@@ -36,18 +36,43 @@ export function metricsOf(meta: Meta, apps: readonly App[], reach?: ModelReach):
       const allowed = dimensionsForMeasure(cube.dimensions, measure.name, view);
       const splitBy = view?.isMultiFact === true ? allowed.map(toSplit) : defaultSplit;
       const date = view?.isMultiFact === true ? dateOf(cube, allowed) : defaultDate;
-      const { aliases = [], icon = DEFAULT_METRIC_ICON, ...wording } = wordingOf(measure.meta);
       return {
-        ...listed(measure),
-        icon,
-        aliases,
-        ...wording,
-        ...(date === undefined ? {} : { date }),
+        ...describe(measure, date),
         targets: (targets.get(measure.name) ?? []).map(listed),
         apps: readers.get(measure.name) ?? [],
         splitBy,
       };
     });
+  });
+}
+
+type Description = Omit<Metric, "targets" | "apps" | "splitBy">;
+
+function describe(measure: MetaMember, date: string | undefined): Description {
+  const { aliases = [], icon = DEFAULT_METRIC_ICON, ...wording } = wordingOf(measure.meta);
+  return {
+    ...listed(measure),
+    icon,
+    aliases,
+    ...wording,
+    ...(date === undefined ? {} : { date }),
+  };
+}
+
+/** Home needs only the named measures and their dates, without the catalog's breakdowns. */
+export function metricDescriptions(meta: Meta, names?: readonly string[]): Description[] {
+  const only = names === undefined ? undefined : new Set(names);
+  if (only?.size === 0) {
+    return [];
+  }
+  return meta.cubes.flatMap((cube) => {
+    const measures =
+      only === undefined ? cube.measures : cube.measures.filter(({ name }) => only.has(name));
+    if (measures.length === 0) {
+      return [];
+    }
+    const date = dateOf(cube, cube.dimensions);
+    return measures.map((measure) => describe(measure, date));
   });
 }
 
@@ -57,15 +82,21 @@ export function metricsOf(meta: Meta, apps: readonly App[], reach?: ModelReach):
  */
 export function withSharedTitles(metrics: readonly Metric[]): Metric[] {
   const listedOnes = metrics.filter((metric) => metric.unlisted !== true);
-  const byTitle = Map.groupBy(listedOnes, (metric) => phraseOf(metric.title));
-  return metrics.map((metric) => {
-    const others = (byTitle.get(phraseOf(metric.title)) ?? [])
-      .map(({ name }) => name)
-      .filter((name) => name !== metric.name);
-    return metric.unlisted === true || others.length === 0
-      ? metric
-      : { ...metric, sharesTitleWith: others };
-  });
+  const keys = catalogKeys();
+  const byTitle = Map.groupBy(listedOnes, (metric) => keys(metric.title).join(" "));
+  const shared = new Map<Metric, Metric>();
+  for (const group of byTitle.values()) {
+    if (group.length > 1) {
+      const names = group.map(({ name }) => name);
+      for (const metric of group) {
+        const others = names.filter((name) => name !== metric.name);
+        if (others.length > 0) {
+          shared.set(metric, { ...metric, sharesTitleWith: others });
+        }
+      }
+    }
+  }
+  return metrics.map((metric) => shared.get(metric) ?? metric);
 }
 
 /** The time dimension the cube's meta names as its date, when among the given dimensions. */
@@ -94,7 +125,9 @@ function readersOf(apps: readonly App[]): Map<string, Metric["apps"]> {
   const readers = new Map<string, Metric["apps"]>();
   for (const { id, title, datasets = {} } of apps) {
     for (const member of new Set(Object.values(datasets).flatMap(datasetMembers))) {
-      readers.set(member, [...(readers.get(member) ?? []), { id, title }]);
+      const list = readers.get(member) ?? [];
+      list.push({ id, title });
+      readers.set(member, list);
     }
   }
   return readers;

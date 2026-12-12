@@ -1,11 +1,13 @@
 // SQL over rows (concept/datasets.md#derived-datasets, #queries): one SELECT, in its own in-memory
 // DuckDB that can't read or write files, reach the network, or change its settings. The SQL sees
 // only the tables it is given, so the metrics' definitions stay in Cube.
-import { DuckDBInstance, StatementType, type DuckDBConnection } from "@duckdb/node-api";
+import type { DuckDBConnection } from "@duckdb/node-api";
+import { openDuckDB } from "../db/duckdb.ts";
 import { CommandError } from "../errors.ts";
+import { checkSqlColumns, type PagedQuery } from "../cube/all-rows.ts";
+import type { SqlPage } from "../cube/column-page.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
-import { bindParameters, type SqlParameters } from "./parameters.ts";
-import { readResult } from "./read.ts";
+import type { SqlParameters } from "./parameters.ts";
 import { loadTables, type LoadedTable, type SqlTable } from "./tables.ts";
 import { typedNulls } from "./typed-nulls.ts";
 
@@ -53,26 +55,37 @@ export interface SqlRun {
  * result with two columns of one name or with more text than a result holds.
  */
 export async function runSqlOver(run: SqlRun): Promise<QueryResult> {
-  const instance = await DuckDBInstance.create(":memory:", LOCKED_DOWN);
-  const connection = await instance.connect();
-  try {
-    const tables = await loadTables(connection, run.tables);
-    return await select(connection, tables, run);
-  } finally {
-    connection.closeSync();
-    instance.closeSync();
-  }
+  using resources = new DisposableStack();
+  const connection = await openDuckDB(resources, ":memory:", LOCKED_DOWN);
+  const tables = await loadTables(connection, run.tables);
+  return await select(connection, tables, run);
 }
 
 /** Runs one SELECT over a query's rows, as the table `result`. */
-export async function runSql(input: QueryResult, sql: string): Promise<QueryResult> {
+export async function runSql(input: QueryResult | PagedQuery, sql: string): Promise<QueryResult> {
+  const result =
+    "pages" in input
+      ? { columns: input.columns, rows: completePages(input), truncated: false }
+      : complete(input);
+  return runSqlOver({ sql, tables: [{ name: "result", result }] });
+}
+
+/** The SELECT starts only after the final page passes the same checks as the first. */
+async function* completePages(input: PagedQuery): AsyncGenerator<SqlPage["rows"]> {
+  for await (const page of input.pages) {
+    checkSqlColumns(input.columns, page);
+    yield complete(page).rows;
+  }
+}
+
+function complete<T extends SqlPage>(input: T): T {
   if (input.truncated) {
     throw new CommandError(
       "invalid_input",
       `The query has more than ${SQL_ROW_LIMIT.toLocaleString("en-US")} rows, so SQL over them would leave some out. Narrow the query, or group it more coarsely.`,
     );
   }
-  return await runSqlOver({ sql, tables: [{ name: "result", result: input }] });
+  return input;
 }
 
 async function select(
@@ -80,6 +93,9 @@ async function select(
   tables: readonly LoadedTable[],
   { sql, parameters = {}, timeLimitMs = TIME_LIMIT_MS, timeLeftMs = timeLimitMs }: SqlRun,
 ): Promise<QueryResult> {
+  const { StatementType } = await import("@duckdb/node-api");
+  const { bindParameters } = await import("./parameters.ts");
+  const { readResult } = await import("./read.ts");
   const stop = setTimeout(() => {
     connection.interrupt();
   }, timeLeftMs);

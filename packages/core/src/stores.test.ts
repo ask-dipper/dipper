@@ -1,6 +1,7 @@
 // Opening the stores over a database: only the web server changes tables, at its start. The CLI
 // opens them on every command, so it only checks the database isn't behind.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { CHANGES } from "./db/changes.ts";
 import { sqlStores } from "./stores.ts";
 
@@ -40,7 +41,7 @@ describe("stores over a database", () => {
   it("reject when the version is missing, as when the database can't be reached", async () => {
     const missing = new Error('relation "schema_version" does not exist');
     const { sql, statements, closed } = fakeDatabase(() => missing);
-    await expect(sqlStores(sql, ignore)).rejects.toBe(missing);
+    expect(await rejectionOf(sqlStores(sql, ignore))).toBe(missing);
     expect(statements.join("\n")).not.toMatch(/\bCREATE\b/i);
     expect(closed()).toBe(true);
   });

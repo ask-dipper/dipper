@@ -3,7 +3,8 @@
 // before draft.publish (kind 'dbt'), even when the judge would allow it.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { questionsIn, runs } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 
@@ -29,13 +30,13 @@ it("drafts with dbt.get and dbt.edit unasked, and asks before draft.publish (kin
   ]);
   await t.agent.send(DEV, t.id, { text: "Add a comment to quantity in fct_sales and publish." });
   await t.agent.idle(DEV, t.id);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-1", ok: true }),
   );
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-2", ok: true }),
   );
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   const [asked] = questionsIn(t.events);
@@ -56,7 +57,7 @@ it("doesn't let someone who isn't a developer edit a dbt model's files", async (
   await t.agent.send(PRIYA, t.id, { text: "Add a comment to fct_sales." });
   await t.agent.idle(PRIYA, t.id);
   expect(questionsIn(t.events)).toEqual([]);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-1", ok: false }),
   );
 });

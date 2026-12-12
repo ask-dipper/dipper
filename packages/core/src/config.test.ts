@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { pickerIsOn, readConfig, readTestStack, serverAddresses } from "./config.ts";
+import { chmod, link, mkdtempDisposable, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "bun:test";
+import { pickerIsOn, readConfig, readTestStack, serverAddresses, toolEnv } from "./config.ts";
 
 const ENV = {
   DIPPER_REPO: "fixtures/client",
@@ -16,6 +19,40 @@ describe("readConfig", () => {
       webUrl: "http://127.0.0.1:5173",
       warehouse: { kind: "duckdb" },
     });
+  });
+
+  it.each(["DIPPER_WEB_URL", "DIPPER_PUBLIC_URL"])(
+    "keeps %s safe for sign-in links, tokens and page captures",
+    (name) => {
+      for (const url of [
+        "http://app.example.test",
+        "http://localhost.example.test",
+        "http://192.0.2.5:5173",
+        "https://name:private-fixture@app.example.test",
+        "https://app.example.test/redirect",
+        "https://app.example.test?token=private-fixture",
+        "https://app.example.test/#private-fixture",
+        "https://app.example.test\\private-fixture",
+        "file:///private-fixture",
+      ]) {
+        const read = () => readConfig({ ...ENV, [name]: url });
+        expect(read).toThrow(name);
+        expect(read).not.toThrow(/private-fixture/);
+      }
+    },
+  );
+
+  it("keeps local HTTP origins and normalizes the hosted HTTPS origin", () => {
+    for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
+      const local = `http://${host}:5173`;
+      const config = readConfig({
+        ...ENV,
+        DIPPER_WEB_URL: local,
+        DIPPER_PUBLIC_URL: "https://APP.example.test:443/",
+      });
+      expect(serverAddresses(config)).toEqual(["https://app.example.test", local]);
+      expect(pickerIsOn(config)).toBe(false);
+    }
   });
 
   it("reads what warehouse.get says of the warehouse from Cube's own settings, by name only", () => {
@@ -109,6 +146,21 @@ describe("readConfig", () => {
     expect(readConfig(ENV)).not.toHaveProperty("piAuthFile");
   });
 
+  it("does not use a personal Pi account for a public or remote server", () => {
+    const local = { ...ENV, DIPPER_PI_AUTH_FILE: "/local/pi.json", DIPPER_ULTRAFAST: "1" };
+    for (const address of [
+      { DIPPER_PUBLIC_URL: "https://app.example.test" },
+      { DIPPER_WEB_URL: "https://app.example.test" },
+    ]) {
+      const settings = readConfig({ ...local, ...address });
+      expect(settings.piAuthFile).toBeUndefined();
+      expect(settings.ultrafast).toBeUndefined();
+    }
+    expect(readConfig(local).piAuthFile).toBe("/local/pi.json");
+    expect(readConfig(local, { development: false }).piAuthFile).toBeUndefined();
+    expect(readConfig({ ...local, DIPPER_WEB_URL: "" }).piAuthFile).toBe("/local/pi.json");
+  });
+
   it("offers Ultrafast only when DIPPER_ULTRAFAST is 1", () => {
     expect(readConfig({ ...ENV, DIPPER_ULTRAFAST: "1" })).toMatchObject({ ultrafast: true });
     expect(readConfig({ ...ENV, DIPPER_ULTRAFAST: "0" })).not.toHaveProperty("ultrafast");
@@ -133,6 +185,41 @@ describe("readConfig", () => {
         google: { clientId: "google-id", clientSecret: "google-secret" },
         email: { postmarkToken: "postmark-token", from: "Dipper <sign-in@dipper.example>" },
       });
+    });
+
+    it("reads the managed Postgres password only for the stack's own database", async () => {
+      await using folder = await mkdtempDisposable(join(tmpdir(), "dipper-auth-db-"));
+      const file = join(folder.path, "password");
+      const url = "postgres://dipper@127.0.0.1:5435/dipper";
+      const env = {
+        ...AUTH,
+        DIPPER_AUTH_DATABASE_URL: url,
+        DIPPER_AUTH_DATABASE_PASSWORD_FILE: file,
+      };
+      expect(() => readConfig(env)).toThrow("pnpm stack");
+      const value = "a".repeat(64);
+      await writeFile(file, `${value}\n`, { mode: 0o600 });
+      expect(readConfig(env).auth?.databaseUrl).toBe(
+        `postgres://dipper:${value}@127.0.0.1:5435/dipper`,
+      );
+      expect(() =>
+        readConfig({ ...env, DIPPER_AUTH_DATABASE_URL: "postgres://dipper@elsewhere:5435/dipper" }),
+      ).toThrow("local");
+      expect(() =>
+        readConfig({ ...env, DIPPER_AUTH_DATABASE_URL: `${url}?host=elsewhere` }),
+      ).toThrow("local");
+      await symlink(file, `${file}.link`);
+      expect(() =>
+        readConfig({ ...env, DIPPER_AUTH_DATABASE_PASSWORD_FILE: `${file}.link` }),
+      ).toThrow("pnpm stack");
+      await chmod(file, 0o644);
+      expect(() => readConfig(env)).toThrow("pnpm stack");
+      await chmod(file, 0o600);
+      await writeFile(file, "bad\n");
+      expect(() => readConfig(env)).toThrow("pnpm stack");
+      await writeFile(file, `${value}\n`);
+      await link(file, `${file}.hard`);
+      expect(() => readConfig(env)).toThrow("pnpm stack");
     });
 
     it("is off when no secret is set, so this machine uses the picker alone", () => {
@@ -270,4 +357,28 @@ describe("readTestStack", () => {
   it("requires the isolated runner even when a demo repo is configured", () => {
     expect(() => readTestStack({ DIPPER_REPO: "/demo" })).toThrow("pnpm test:stack");
   });
+});
+
+it("gives Docker alone its connection settings and no tool the server's credentials", () => {
+  const base = { PATH: "/bin", HOME: "/home/test", TMPDIR: "/tmp", TZ: "America/New_York" };
+  const docker = {
+    DOCKER_CONTEXT: "test",
+    DOCKER_CONFIG: "/home/test/.docker",
+    DOCKER_TLS_VERIFY: "1",
+    DOCKER_CERT_PATH: "/certs",
+  };
+  const env = {
+    ...base,
+    ...docker,
+    DIPPER_AUTH_DATABASE_URL: "private",
+    SECRET: "private",
+    DIPPER_CUBE_SECRET: "private",
+    CUBEJS_DB_PASS: "private",
+    GITHUB_TOKEN: "private",
+    GIT_DIR: "/another/repo",
+    DOCKER_AUTH_CONFIG: "private",
+  };
+  expect(toolEnv("docker", env)).toEqual({ ...base, ...docker });
+  expect(toolEnv("chromium", env)).toEqual(base);
+  expect(toolEnv("git", env)).toEqual(base);
 });

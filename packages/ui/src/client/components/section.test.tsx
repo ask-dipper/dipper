@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { Component } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { ReadyProvider } from "../data/ready.tsx";
 import { EditProvider } from "../data/app-edit.ts";
 import { ComponentView } from "./kinds/component.tsx";

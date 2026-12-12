@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { PinnedApp, RecentApp } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, expect, test, vi } from "bun:test";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { typeIn } from "../../../../test/client/chat/ask-box-fixtures.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
@@ -14,6 +14,7 @@ import {
 } from "../../../../test/client/fake-api.ts";
 import { HomePage } from "./home.tsx";
 import { nameOf } from "../../data/person.ts";
+import { reportWrote } from "../../data/change-signal.ts";
 import { dateLine, greeting } from "./home-words.ts";
 import { loadAskBox } from "../../chat/ask-box-lazy.tsx";
 
@@ -60,6 +61,26 @@ const links = (name: string): string[] =>
     .queryAllByRole("link")
     .map((link) => link.getAttribute("href") ?? "");
 
+test("reads pins and recent apps once on first load and again on return and after writes", async () => {
+  const listPins = vi.fn(async () => Promise.resolve([pin("weekly-sales")]));
+  const recentApps = vi.fn(async () => Promise.resolve([]));
+  const api = homeApi({ listPins, recentApps });
+  const first = render(<HomePage api={api} now={NOW} />);
+  await screen.findByRole("link", { name: /Weekly sales/ });
+  expect(listPins).toHaveBeenCalledOnce();
+  expect(recentApps).toHaveBeenCalledOnce();
+  first.unmount();
+  render(<HomePage api={api} now={NOW} />);
+  await waitFor(() => {
+    expect(listPins).toHaveBeenCalledTimes(2);
+  });
+  act(reportWrote);
+  await waitFor(() => {
+    expect(listPins).toHaveBeenCalledTimes(3);
+    expect(recentApps).toHaveBeenCalledTimes(3);
+  });
+});
+
 test("greets by the time of day and shows the date, in the client's time zone", async () => {
   render(<HomePage api={homeApi()} now={NOW} />);
   expect(await screen.findByRole("heading", { level: 1, name: "Good afternoon" })).toBeDefined();
@@ -81,21 +102,21 @@ test.each([
 });
 
 test("updates the sky while Home stays open, independently of the workspace greeting", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   try {
-    vi.setSystemTime(new Date("2026-11-10T11:59:00-05:00"));
+    currentClock().setSystemTime(new Date("2026-11-10T11:59:00-05:00"));
     render(<HomePage api={homeApi()} />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
+      await currentClock().tickAsync(0);
     });
     const page = screen.getByRole("heading", { name: "Good evening" }).closest("[data-sky]");
     expect(page?.getAttribute("data-sky")).toBe("morning");
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000);
+      await currentClock().tickAsync(60_000);
     });
     expect(page?.getAttribute("data-sky")).toBe("noon");
   } finally {
-    vi.useRealTimers();
+    restoreClock();
   }
 });
 
@@ -312,6 +333,23 @@ test("the ask box sends the question to the chat", () => {
   expect(chat.ask).toHaveBeenCalledWith({ text: "Which products drive returns?" });
 });
 
+test("Home's @ menu uses the apps and hubs already read for its cards", async () => {
+  const listApps = vi.fn(async () => Promise.resolve(APPS));
+  const listHubs = vi.fn(async () => Promise.resolve([hubSummary("sales", "Sales")]));
+  render(
+    <PageChatProvider value={pageChat([])}>
+      <HomePage api={homeApi({ listApps, listHubs })} now={NOW} />
+    </PageChatProvider>,
+  );
+  await screen.findByRole("region", { name: "Recently opened" });
+  typeIn(screen.getByRole("textbox", { name: /^Ask about sales/ }), "Open @sales");
+  const menu = within(screen.getByRole("listbox", { name: "Things to mention" }));
+  expect(menu.getByRole("option", { name: /Weekly sales/ })).toBeDefined();
+  expect(menu.getByRole("option", { name: /Sales.*Hub/ })).toBeDefined();
+  expect(listApps).toHaveBeenCalledOnce();
+  expect(listHubs).toHaveBeenCalledOnce();
+});
+
 test("lists the five conversations changed last, newest first, and opens one in the chat", async () => {
   const chat = pageChat([
     talk("c1", "Returns by product", "2026-11-09T04:30:00.000Z"),
@@ -420,11 +458,20 @@ test("pins and recent apps wear their own icon and color, and a plain one withou
     const tile = within(section(name)).getByRole("link", { name: link }).querySelector("span");
     return [tile?.getAttribute("data-color"), tile?.querySelector("svg")?.getAttribute("class")];
   };
-  expect(look("Pinned apps", /Sales/)).toEqual(["sky", expect.stringContaining("shopping-cart")]);
-  expect(look("Pinned apps", /Returns/)).toEqual(["honey", expect.stringContaining("repeat")]);
-  expect(look("Pinned apps", /Daily pulse/)).toEqual([
+  expect(look("Pinned apps", /Sales/)).toEqual<unknown>([
+    "sky",
+    expect.stringContaining("shopping-cart"),
+  ]);
+  expect(look("Pinned apps", /Returns/)).toEqual<unknown>([
+    "honey",
+    expect.stringContaining("repeat"),
+  ]);
+  expect(look("Pinned apps", /Daily pulse/)).toEqual<unknown>([
     null,
     expect.stringContaining("layout-dashboard"),
   ]);
-  expect(look("Recently opened", /Returns/)).toEqual(["honey", expect.stringContaining("repeat")]);
+  expect(look("Recently opened", /Returns/)).toEqual<unknown>([
+    "honey",
+    expect.stringContaining("repeat"),
+  ]);
 });

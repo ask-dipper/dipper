@@ -99,6 +99,8 @@ export {
 } from "@dipper/contracts";
 export { COLORS, ICONS, lookOf, type Color, type Icon, type Look } from "@dipper/contracts";
 export { AppOp } from "@dipper/contracts";
+export { unbucketable } from "./apps/sparkline.ts";
+export { standardSections } from "./apps/ops/sections.ts";
 export { placedBy, type Placing } from "./apps/ops/placing.ts";
 export {
   COLUMNS,
@@ -155,6 +157,7 @@ export {
   addDays,
   CalendarResult,
   daysBetween,
+  formatterIn,
   startOf,
   todayIn,
   Unit,
@@ -164,7 +167,13 @@ export { inputDates } from "./dates/compare.ts";
 export { clockIn, minutesOf } from "./dates/grain.ts";
 export { type Compare, DateRangeValue } from "./dates/expression.ts";
 export { periodOf } from "@dipper/contracts";
-export { phraseOf, spansIn, type Named } from "./metrics/match-names.ts";
+export {
+  indexNames,
+  phraseOf,
+  spansIn,
+  type Named,
+  type NameIndex,
+} from "./metrics/match-names.ts";
 export {
   canBeOnHome,
   DEFAULT_METRIC_ICON,
@@ -261,7 +270,7 @@ export {
 export { CleanedTables } from "./sources/tables-result.ts";
 export { LONGEST_TEXT, RawTables, type RawTable } from "./sources/raw-result.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
-export { KeyForm, KeySet, KeyStatus } from "./sources/schemas.ts";
+export { KeyForm, KeySet, KeyStatus, publicHostField } from "./sources/schemas.ts";
 export {
   ACCENTS,
   AccentSet,
@@ -289,6 +298,7 @@ export { CodeResult } from "./sandbox/protocol.ts";
 export {
   decimalsOf,
   formatCell,
+  formatDateTime,
   formatDay,
   formatSingle,
   formatNumber,

@@ -28,6 +28,7 @@ import {
   KeptDimensionDraft,
   KeptModelDraft,
   KeptPipeDraft,
+  type KeyForm,
   KeySet,
   LineageGraph,
   ListedDraft,
@@ -35,7 +36,6 @@ import {
   LoadList,
   LoadStarted,
   LONGEST_TEXT,
-  MetricList,
   MetricPreviewResult,
   MetricWording,
   ModelCleanup,
@@ -132,10 +132,6 @@ export interface Holding extends Named {
   readonly groups?: readonly string[];
 }
 
-interface ListMetricsOptions {
-  readonly include_unlisted?: boolean;
-}
-
 /** How many rows the Models and Raw tables layers read: the most their commands give. */
 const ROWS_SHOWN = 50;
 
@@ -194,13 +190,6 @@ function dataCommands(run: Run) {
 
 function metricAndDraftCommands(run: Run) {
   return {
-    /** Every metric the person's groups can query, as the Metrics page and search show them. */
-    listMetrics: async (options?: ListMetricsOptions): Promise<MetricList> =>
-      run(
-        "metric.list",
-        options?.include_unlisted === true ? { include_unlisted: true } : {},
-        MetricList,
-      ),
     /** Saves a metric's title, description, aliases, icon, and whether it is unlisted, for a developer. */
     setMetricWording: async (
       wording: Omit<MetricWording, "file" | "warnings">,
@@ -342,11 +331,12 @@ function healthCommands(run: Run) {
     setSourceKey: async (
       source: string,
       values: Readonly<Record<string, string>>,
+      confirmed: Pick<KeyForm, "file" | "hosts">,
       connection?: string,
     ): Promise<KeySet> =>
       run(
         "source.key.set",
-        { source, values, ...(connection === undefined ? {} : { connection }) },
+        { source, values, confirmed, ...(connection === undefined ? {} : { connection }) },
         KeySet,
       ),
     /** A pipe's draft: what it loads, the hosts it reaches, and whether it runs its own Python. */

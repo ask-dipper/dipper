@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import type { App, DatasetResult, DriverTreeComponent } from "@dipper/core/browser";
 import {
   act,
@@ -9,7 +8,8 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../../scripts/test/stubs.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { fakeApi, THEME } from "../../../../test/client/fake-api.ts";
 import { AppView } from "../../app-view/app-view.tsx";
@@ -23,8 +23,8 @@ const DAY = "orders.ordered_at.day";
 
 beforeEach(() => {
   cleanup();
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(700);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1100);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(700);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(1100);
 });
 
 function scalarResult(current: number, previous?: number): DatasetResult {
@@ -146,6 +146,43 @@ function onCards(text: string): HTMLElement[] {
 }
 
 describe("DriverTree component", () => {
+  it("drops hover results with the old filter and reads them only on the next hover", async () => {
+    const runDataset = vi.fn<Api["runDataset"]>().mockResolvedValue(SPARKLINE_RESULT);
+    const page = pageOf(treeApp(), { rev: scalarResult(142000) }, { runDataset });
+    const component: DriverTreeComponent = {
+      id: "rev_tree",
+      type: "driver_tree",
+      root: { dataset: "rev", field: REV, sparkline: true },
+    };
+    const expanded = new Set<string>();
+    const { result, rerender } = renderHook(
+      (key: string) => useTreeData(component, expanded, key),
+      {
+        initialProps: "week",
+        wrapper: ({ children }) => <PageProvider value={page}>{children}</PageProvider>,
+      },
+    );
+    act(() => {
+      result.current.requestSparkline("rev");
+      result.current.requestSparkline("rev");
+    });
+    await waitFor(() => {
+      expect(result.current.sparklines.get("rev")?.status).toBe("ready");
+    });
+    rerender("month");
+    expect(result.current.sparklines.size).toBe(0);
+    rerender("week");
+    expect(result.current.sparklines.size).toBe(0);
+    expect(runDataset).toHaveBeenCalledOnce();
+    act(() => {
+      result.current.requestSparkline("rev");
+    });
+    await waitFor(() => {
+      expect(result.current.sparklines.get("rev")?.status).toBe("ready");
+    });
+    expect(runDataset).toHaveBeenCalledTimes(2);
+  });
+
   it("restarts a lazy read after effect cleanup and ignores the cancelled reply", async () => {
     const cancelled = Promise.withResolvers<DatasetResult>();
     const current = scalarResult(142000);
@@ -220,6 +257,10 @@ describe("DriverTree component", () => {
   });
 
   it("lazily fetches collapsed children on expand, adds synthetic Other, and keeps zoom", async () => {
+    // With a zero-size viewport the automatic fit never runs, even when a branch finishes loading.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 1100, 700),
+    );
     const runDataset = vi.fn<Api["runDataset"]>(async (_app, dataset) => {
       if (dataset === "rev") {
         return Promise.resolve(scalarResult(142000, 127800));

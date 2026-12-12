@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { sankeyLayout } from "./sankey-layout.ts";
 const stages = ["First", "Second", "Third"];
 const links = [

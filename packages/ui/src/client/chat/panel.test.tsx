@@ -1,8 +1,9 @@
-// @vitest-environment happy-dom
 // The chat panel in the shell, over a fake chat API that the test plays the agent's events into.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter, mocked } from "../../../../../scripts/test/stubs.ts";
 import { loadMarkdown } from "./messages.tsx";
+import * as tags from "./answer-tags.ts";
 import { ApiError } from "../api.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
@@ -15,7 +16,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 afterEach(() => {
@@ -181,7 +182,7 @@ describe("the chat panel", () => {
   it("cancels a first message while its conversation is being created", async () => {
     const chat = fakeChat();
     const created = Promise.withResolvers<typeof DETAIL>();
-    vi.mocked(chat.api.create).mockReturnValueOnce(created.promise);
+    mocked(chat.api.create).mockReturnValueOnce(created.promise);
     show(chat);
     await screen.findByRole("button", { name: "Ask" });
     fireEvent.keyDown(window, { key: "j", metaKey: true });
@@ -321,6 +322,45 @@ describe("the chat panel", () => {
     expect(arrival()).toBeNull();
   });
 
+  it("keeps the editor in place while the first visual answer loads", async () => {
+    const chat = fakeChat();
+    await ask(chat, "Orders?");
+    chat.open();
+    await waitFor(() => {
+      expect(chat.sent).toHaveLength(1);
+    });
+    const editor = screen.getByRole("textbox");
+    const call = { tool: "answer.show", callId: "show" };
+    const line = "Orders yesterday";
+    const field = "orders.count";
+    chat.play({ type: "run_start" });
+    chat.play({ type: "tool_start", ...call });
+    chat.play({
+      type: "tool_end",
+      ...call,
+      ok: true,
+      answer: {
+        line,
+        app: {
+          id: "answer",
+          title: line,
+          layout: { fill: { type: "kpi", id: "orders", dataset: "answer", field } },
+        },
+        result: {
+          columns: [{ name: field, title: "Orders", type: "number" }],
+          current: { dates: null, rows: [{ [field]: 42 }], truncated: false },
+          comparison: null,
+          note: null,
+        },
+        asOf: null,
+      },
+    });
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    const card = await screen.findByRole("region", { name: line });
+    expect(card.textContent).toContain("42");
+    expect(screen.getByRole("textbox")).toBe(editor);
+  });
+
   it("streams the answer, shows the command running, and folds it in when done", async () => {
     const chat = fakeChat();
     await ask(chat, "Revenue?");
@@ -346,6 +386,30 @@ describe("the chat panel", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     });
+  });
+
+  it("streams new words without parsing completed answers again", async () => {
+    const tagged = vi.spyOn(tags, "tagged");
+    const chat = fakeChat(true, {
+      get: async () =>
+        Promise.resolve({
+          ...DETAIL,
+          history: [
+            { type: "person", text: "Last week?" },
+            { type: "agent", text: "Last week was quiet." },
+          ],
+        }),
+    });
+    await ask(chat, "This week?");
+    chat.open();
+    await screen.findByText("Last week was quiet.");
+    chat.play({ type: "run_start" });
+    chat.play({ type: "text", delta: "This week" });
+    tagged.mockClear();
+    chat.play({ type: "text", delta: " is busier." });
+    expect(screen.getByText("This week is busier.")).toBeTruthy();
+    expect(tagged).toHaveBeenCalledWith("This week is busier.");
+    expect(tagged).not.toHaveBeenCalledWith("Last week was quiet.");
   });
 
   it("answers a single question with one click", async () => {
@@ -393,7 +457,7 @@ describe("the chat panel", () => {
   it("keeps the run going when the server says the questions were already answered", async () => {
     const chat = fakeChat();
     const already = new ApiError("Already answered by sam@acme.com.", { code: "conflict" });
-    vi.mocked(chat.api.answer).mockRejectedValue(already);
+    mocked(chat.api.answer).mockRejectedValue(already);
     await ask(chat, "Rename weekly sales.");
     chat.open();
     chat.play({ type: "run_start" });
@@ -410,7 +474,7 @@ describe("the chat panel", () => {
   it("shows why the server refused an answer it couldn't read, and takes another", async () => {
     const chat = fakeChat();
     const unread = new ApiError("Question 1 has no such option.", { code: "invalid_input" });
-    vi.mocked(chat.api.answer).mockRejectedValueOnce(unread);
+    mocked(chat.api.answer).mockRejectedValueOnce(unread);
     await ask(chat, "Rename weekly sales.");
     chat.open();
     await act(async () => Promise.resolve());
@@ -441,7 +505,7 @@ describe("the chat panel", () => {
   it("shows why a message was refused once the month's AI spend reached the ceiling", async () => {
     const ceiling = "This month's AI use has reached its ceiling.";
     const chat = fakeChat();
-    vi.mocked(chat.api.send).mockRejectedValue(new ApiError(ceiling, { code: "forbidden" }));
+    mocked(chat.api.send).mockRejectedValue(new ApiError(ceiling, { code: "forbidden" }));
     await ask(chat, "What was net revenue last week?");
     chat.open();
     expect(await screen.findByText(ceiling, { exact: false })).toBeTruthy();
@@ -592,7 +656,7 @@ describe("the chat panel", () => {
   it("doesn't offer to resend a request when the reply to a permission choice fails", async () => {
     const chat = fakeChat();
     const choice = Promise.withResolvers<undefined>();
-    vi.mocked(chat.api.answer).mockReturnValueOnce(choice.promise);
+    mocked(chat.api.answer).mockReturnValueOnce(choice.promise);
     await ask(chat, "Rename weekly sales.");
     chat.open();
     await act(async () => Promise.resolve());
@@ -618,7 +682,7 @@ describe("the chat panel", () => {
       expect(chat.sent).toHaveLength(1);
     });
     const question = { header: "Revenue", question: "Which revenue?", options: [] };
-    vi.mocked(chat.api.get).mockResolvedValue({
+    mocked(chat.api.get).mockResolvedValue({
       ...DETAIL,
       history: [
         { type: "person", text: "Revenue?", requestId: chat.sent[0]?.requestId ?? "" },

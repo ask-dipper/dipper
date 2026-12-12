@@ -4,7 +4,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { questionsIn, runs } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 
@@ -34,11 +35,11 @@ it("reads and drafts unasked, refuses a publish with no version, and asks before
   ]);
   await t.agent.send(DEV, t.id, { text: "Read the order date as a timestamp and publish it." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   for (const callId of ["call-1", "call-2"]) {
-    expect(t.events).toContainEqual(
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", callId, ok: true }),
     );
   }
@@ -68,7 +69,7 @@ it("doesn't let someone who can't change the model read or draft a dimension", a
   await t.agent.idle(PRIYA, t.id);
   expect(questionsIn(t.events)).toEqual([]);
   for (const callId of ["call-1", "call-2"]) {
-    expect(t.events).toContainEqual(
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", callId, ok: false }),
     );
   }

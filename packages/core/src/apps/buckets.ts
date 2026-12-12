@@ -1,9 +1,9 @@
 // Adds the time buckets Cube leaves out because no rows fall in them, so charts, tables, and
 // exports show every bucket, and a comparison lines up with the current period bucket by bucket.
 // Counts and sums over no rows are 0 everywhere, as in a total for a period with no orders.
-import type { Column, QueryResult } from "../cube/schema.ts";
+import type { QueryResult } from "../cube/schema.ts";
 import { addUnits, startOf, type Unit, type Weekday } from "../dates/calendar.ts";
-import { addMinutes, isSubDay, minutesOf, type SubDay } from "../dates/grain.ts";
+import { addMinutes, isSubDay, minutesOf, type Grain, type SubDay } from "../dates/grain.ts";
 import {
   periodOf,
   type DatePeriod as Period,
@@ -16,19 +16,38 @@ type Row = QueryResult["rows"][number];
 /** Aggregations that are 0 over no rows. Other measures, such as an average, have no value. */
 const ZERO_WHEN_EMPTY = new Set(["count", "countDistinct", "countDistinctApprox", "sum"]);
 
+export function zeroWhenEmpty(aggType: string | undefined): boolean {
+  return ZERO_WHEN_EMPTY.has(aggType ?? "");
+}
+
 /** The most rows filling may make, as for any dataset, so a span of centuries stays usable. */
 const MAX_ROWS = 50_000;
 
 /** Counts and sums Cube answers null for, as over no rows, as 0, the same as in a filled bucket. */
 export function zeroEmptySums(result: QueryResult): QueryResult {
   const names = result.columns
-    .filter(({ aggType }) => ZERO_WHEN_EMPTY.has(aggType ?? ""))
+    .filter(({ aggType }) => zeroWhenEmpty(aggType))
     .map(({ name }) => name);
-  const zeroed = (row: Row): Row => ({
-    ...row,
-    ...Object.fromEntries(names.map((name) => [name, row[name] ?? 0])),
+  if (names.length === 0) {
+    return result;
+  }
+  // SQL can read a million rows. Only copy a row, and the array holding it, on the first change.
+  let rows: Row[] | undefined;
+  result.rows.forEach((row, index) => {
+    let changed: Row | undefined;
+    for (const name of names) {
+      const value = row[name];
+      if (value === null || value === undefined) {
+        changed ??= { ...row };
+        changed[name] = 0;
+      }
+    }
+    if (changed !== undefined) {
+      rows ??= result.rows.slice();
+      rows[index] = changed;
+    }
   });
-  return { ...result, rows: result.rows.map(zeroed) };
+  return rows === undefined ? result : { ...result, rows };
 }
 
 /** The client's week start, and its clock time now, as Cube writes a bucket. */
@@ -59,18 +78,61 @@ export function fillBuckets(
   const grain = time.granularity;
   const column = `${time.dimension}.${grain}`;
   const startOfBucket = isSubDay(grain) ? minuteOf : dayOf;
-  const seen = result.rows.flatMap((row) => startOfBucket(row[column]) ?? []).toSorted();
+  const seen = needsBounds(periods, grain)
+    ? boundsOf(result.rows, column, startOfBucket)
+    : { first: undefined, last: undefined };
   const starts = isSubDay(grain)
     ? bucketTimes(periods, seen, grain, calendar.clock)
     : bucketDays(periods, seen, grain, calendar.weekStart);
-  const missing = missingRows(result, { column, starts, startOfBucket }, dataset.dimensions ?? []);
-  if (missing === undefined) {
+  return withMissingRows(result, { column, starts, startOfBucket }, dataset.dimensions ?? []);
+}
+
+/** Put empty buckets in date order with Cube's rows, preserving the order within each bucket. */
+function withMissingRows(
+  result: QueryResult,
+  buckets: Missing,
+  dimensions: readonly string[],
+): QueryResult {
+  const missing = missingRows(result, buckets, dimensions);
+  if (missing === undefined || (missing.length === 0 && inOrder(result.rows, buckets))) {
     return result;
   }
-  const rows = [...result.rows, ...missing].toSorted((a, b) =>
-    compareStarts(startOfBucket(a[column]), startOfBucket(b[column])),
-  );
+  const { startOfBucket, column } = buckets;
+  const rows = result.rows
+    .concat(missing)
+    .sort((a, b) => compareStarts(startOfBucket(a[column]), startOfBucket(b[column])));
   return { ...result, rows };
+}
+
+interface Bounds {
+  readonly first: string | undefined;
+  readonly last: string | undefined;
+}
+
+/** Only an open range or the cutoff at the clock depends on the ends of Cube's buckets. */
+function needsBounds(periods: readonly Period[], grain: Grain): boolean {
+  return isSubDay(grain) || periods.some(({ first, last }) => first === null || last === null);
+}
+
+function boundsOf(
+  rows: readonly Row[],
+  column: string,
+  startOfBucket: Missing["startOfBucket"],
+): Bounds {
+  let first: string | undefined;
+  let last: string | undefined;
+  for (const row of rows) {
+    const start = startOfBucket(row[column]);
+    if (start !== null) {
+      if (first === undefined || start < first) {
+        first = start;
+      }
+      if (last === undefined || start > last) {
+        last = start;
+      }
+    }
+  }
+  return { first, last };
 }
 
 /** The periods to fill, or undefined for none. Without dates, Cube's rows set both ends. */
@@ -87,14 +149,14 @@ function periodsOf(dataset: CubeDataset, dates: Resolved | null): Period[] | und
 /** The first day of each bucket the periods touch. An open end stops at Cube's first or last. */
 function bucketDays(
   periods: readonly Period[],
-  seen: readonly string[],
+  seen: Bounds,
   unit: Unit,
   weekStart: Weekday,
 ): string[] {
   const days = new Set<string>();
   for (const period of periods) {
-    const first = period.first ?? seen[0];
-    const last = period.last ?? seen.at(-1);
+    const first = period.first ?? seen.first;
+    const last = period.last ?? seen.last;
     if (first !== undefined && last !== undefined) {
       let day = startOf(first, unit, weekStart);
       for (; day <= last && days.size <= MAX_ROWS; day = addUnits(day, 1, unit)) {
@@ -113,16 +175,16 @@ function bucketDays(
  */
 function bucketTimes(
   periods: readonly Period[],
-  seen: readonly string[],
+  seen: Bounds,
   grain: SubDay,
   clock: string | undefined,
 ): string[] {
   const minutes = minutesOf(grain) ?? 1;
-  const stop = latest(clock?.slice(0, MINUTE), seen.at(-1));
+  const stop = latest(clock?.slice(0, MINUTE), seen.last);
   const times = new Set<string>();
   for (const period of periods) {
-    const first = period.first === null ? seen[0] : `${period.first}T00:00`;
-    const last = earliest(period.last === null ? seen.at(-1) : `${period.last}T23:59`, stop);
+    const first = period.first === null ? seen.first : `${period.first}T00:00`;
+    const last = earliest(period.last === null ? seen.last : `${period.last}T23:59`, stop);
     if (first !== undefined && last !== undefined) {
       let time = first;
       for (; time <= last && times.size <= MAX_ROWS; time = addMinutes(time, minutes)) {
@@ -149,41 +211,86 @@ interface Missing {
   readonly startOfBucket: (bucket: Row[string] | undefined) => string | null;
 }
 
+interface Combination {
+  readonly values: Row;
+  readonly present: Set<string>;
+}
+
+/** A single dimension is already a typed map key. Only a tuple needs encoding. */
+function dimensionKey(row: Row, dimensions: readonly string[]): Row[string] {
+  const first = dimensions[0];
+  if (first === undefined) {
+    return null;
+  }
+  return dimensions.length === 1
+    ? (row[first] ?? null)
+    : JSON.stringify(dimensions.map((name) => row[name] ?? null));
+}
+
+/** Index each set of dimension values once, in Cube's order, with the starts it already has. */
+function combinationsOf(
+  rows: readonly Row[],
+  { column, starts, startOfBucket }: Missing,
+  dimensions: readonly string[],
+): Combination[] | undefined {
+  const groups = new Map<Row[string], Combination>();
+  // With no other dimension even an empty result gets one row per bucket.
+  if (dimensions.length === 0) {
+    groups.set(null, { values: {}, present: new Set() });
+  }
+  for (const row of rows) {
+    const key = dimensionKey(row, dimensions);
+    let group = groups.get(key);
+    if (group === undefined) {
+      if (starts.length * (groups.size + 1) > MAX_ROWS) {
+        return undefined;
+      }
+      const values = Object.fromEntries(dimensions.map((name) => [name, row[name] ?? null]));
+      group = { values, present: new Set() };
+      groups.set(key, group);
+    }
+    const start = startOfBucket(row[column]);
+    if (start !== null) {
+      group.present.add(start);
+    }
+  }
+  return [...groups.values()];
+}
+
 /**
  * A row for each bucket that has none for a combination of the other dimensions' values, or
  * undefined when there would be more than MAX_ROWS rows in all.
  */
 function missingRows(
   result: QueryResult,
-  { column, starts, startOfBucket }: Missing,
+  missing: Missing,
   dimensions: readonly string[],
 ): Row[] | undefined {
-  const valuesOf = (row: Row): Row =>
-    Object.fromEntries(dimensions.map((name) => [name, row[name] ?? null]));
-  const keyOf = (start: string | null, row: Row): string => JSON.stringify([start, valuesOf(row)]);
-  const present = new Set(result.rows.map((row) => keyOf(startOfBucket(row[column]), row)));
-  const distinct = new Map(result.rows.map((row) => [keyOf(null, row), valuesOf(row)]));
-  const combinations = dimensions.length === 0 ? [{}] : [...distinct.values()];
-  if (starts.length * combinations.length > MAX_ROWS) {
+  const { column, starts } = missing;
+  if (starts.length === 0) {
+    return [];
+  }
+  if (starts.length > MAX_ROWS) {
     return undefined;
   }
-  // Cube's format for a bucket, such as 2026-02-23T00:00:00.000.
-  const written = (start: string): string =>
-    `${start}${start.length === DAY ? "T00:00" : ""}:00.000`;
-  return starts.flatMap((start) =>
-    combinations
-      .filter((values) => !present.has(keyOf(start, values)))
-      .map((values) => emptyRow(result.columns, { ...values, [column]: written(start) })),
+  const combinations = combinationsOf(result.rows, missing, dimensions);
+  if (combinations === undefined) {
+    return undefined;
+  }
+  const empty = Object.fromEntries(
+    result.columns.map(({ name, aggType }) => [name, zeroWhenEmpty(aggType) ? 0 : null]),
   );
-}
-
-/** A row with the known values, and every measure as it is over no rows. */
-function emptyRow(columns: readonly Column[], known: Row): Row {
-  const empty = columns.map(({ name, aggType }): [string, 0 | null] => [
-    name,
-    ZERO_WHEN_EMPTY.has(aggType ?? "") ? 0 : null,
-  ]);
-  return { ...Object.fromEntries(empty), ...known };
+  const rows: Row[] = [];
+  for (const start of starts) {
+    // Cube's format for a bucket, such as 2026-02-23T00:00:00.000.
+    const written = `${start}${start.length === DAY ? "T00:00" : ""}:00.000`;
+    for (const { values, present } of combinations) {
+      if (!present.has(start)) {
+        rows.push({ ...empty, ...values, [column]: written });
+      }
+    }
+  }
+  return rows;
 }
 
 /** The lengths of a day such as 2026-02-23 and of a minute such as 2026-02-23T13:30. */
@@ -196,6 +303,19 @@ function dayOf(bucket: Row[string] | undefined): string | null {
 
 function minuteOf(bucket: Row[string] | undefined): string | null {
   return typeof bucket === "string" ? bucket.slice(0, MINUTE) : null;
+}
+
+/** A complete series in date order needs neither a copy nor a sort. */
+function inOrder(rows: readonly Row[], { column, startOfBucket }: Missing): boolean {
+  let previous: string | null | undefined;
+  for (const row of rows) {
+    const next = startOfBucket(row[column]);
+    if (previous !== undefined && previous !== next && compareStarts(previous, next) > 0) {
+      return false;
+    }
+    previous = next;
+  }
+  return true;
 }
 
 /** Earlier buckets first, and rows with no date last, as Cube sorts them. */

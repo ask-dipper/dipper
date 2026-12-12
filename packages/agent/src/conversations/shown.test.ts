@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { calledOf } from "../chat/called.ts";
-import { shownOf } from "./shown.ts";
+import { chartTableOf, shownOf } from "./shown.ts";
 
 const labeled = (source: string, body: unknown, name = ""): string[] => [
   `<tool-result source="${source}"${name}>`,
@@ -11,10 +11,10 @@ const labeled = (source: string, body: unknown, name = ""): string[] => [
 // An Analysis table from a fixed statistics command.
 
 const analysis = {
-  label: "Analysis",
+  label: "Analysis" as const,
   verdict: "Not enough data to answer yet.",
-  strength: { label: "undetermined", value: null, p_value: null },
-  confidence: { label: "undetermined", value: null, p_value: null },
+  strength: { label: "undetermined" as const, value: null, p_value: null },
+  confidence: { label: "undetermined" as const, value: null, p_value: null },
   method: { name: "Mann-Kendall and Sen's slope", points: 0, settings: {} },
   warnings: [],
   table: { columns: [], rows: [], truncated: false },
@@ -35,10 +35,12 @@ const answer = {
     id: "answer",
     title: "Net revenue, all time.",
     datasets: { answer: { measures: ["sales.net_revenue"] } },
-    layout: { fill: { type: "kpi", field: "sales.net_revenue", id: "answer", dataset: "answer" } },
+    layout: {
+      fill: { type: "kpi" as const, field: "sales.net_revenue", id: "answer", dataset: "answer" },
+    },
   },
   result: {
-    columns: [{ name: "sales.net_revenue", title: "Net revenue", type: "number" }],
+    columns: [{ name: "sales.net_revenue", title: "Net revenue", type: "number" as const }],
     current: { dates: null, rows: [{ "sales.net_revenue": 41_200 }], truncated: false },
     comparison: null,
     note: null,
@@ -65,7 +67,7 @@ it("draws nothing for another command's result, or one that isn't an answer", ()
 // A query's rows, which number tags point into.
 
 const query = {
-  columns: [{ name: "sales.net_revenue", title: "Net revenue", type: "number" }],
+  columns: [{ name: "sales.net_revenue", title: "Net revenue", type: "number" as const }],
   rows: [{ "sales.net_revenue": 41_200 }],
   truncated: false,
 };
@@ -86,6 +88,22 @@ it("keeps the first 500 rows", () => {
   expect(
     shownOf({ tool: "query.run" }, ran({ result: { ...query, rows } })).query?.rows,
   ).toHaveLength(500);
+});
+
+it("checks the entire query before saving its first 500 rows or reusing it for a chart", () => {
+  const rows = Array.from({ length: 500 }, (_, index) => ({ "sales.net_revenue": index }));
+  const blocks = ran({ result: { ...query, rows: [...rows, { bad: ["not a cell"] }] } });
+  expect(shownOf({ tool: "query.run" }, blocks)).toEqual({});
+  expect(chartTableOf("query.run", blocks)).toBeUndefined();
+});
+
+it("skips labels when parsing JSON and accepts a result after whitespace and an invalid block", () => {
+  const label = '<tool-result source="query.run" name="q3f9a1">';
+  const content = `  \n${JSON.stringify({ result: query })}`;
+  const parse = vi.spyOn(JSON, "parse");
+  const found = shownOf({ tool: "query.run" }, [label, "{broken", content, "</tool-result>"]);
+  expect(found.query?.rows).toEqual(query.rows);
+  expect(parse).not.toHaveBeenCalledWith(label);
 });
 
 it("keeps nothing of another command's result, an unnamed one, or one that isn't rows", () => {
@@ -143,7 +161,13 @@ it("keeps a segment's preview for the chat to draw, from draft.preview alone", (
 // A code run's script and what it returned (concept/sandbox.md).
 
 it("keeps a code run's script beside its result, read from the call that ran it", () => {
-  const result = { label: "Analysis", printed: "3\n", answer: "Three.", calls: [], ms: 812 };
+  const result = {
+    label: "Analysis" as const,
+    printed: "3\n",
+    answer: "Three.",
+    calls: [],
+    ms: 812,
+  };
   const call = {
     name: "run_command",
     arguments: { command: "code.run", input: { code: "print(3)" } },

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { personalMembers, refuseProbes, shown } from "./personal.ts";
+import { describe, expect, it } from "bun:test";
+import { displayFor, personalMembers, refuseProbes } from "./personal.ts";
 
 const model = {
   cubes: [
@@ -52,20 +52,22 @@ describe("refuseProbes", () => {
   });
 });
 
-describe("shown", () => {
+describe("displayFor", () => {
   const personal = new Set(flagged);
 
   it("masks a flagged member's value and leaves an empty one empty", () => {
-    expect(shown("ada@example.invalid", "orders.customer_email", personal)).toBe("[hidden]");
-    expect(shown(null, "orders.customer_email", personal)).toBeNull();
+    const email = displayFor("orders.customer_email", personal);
+    expect(email("ada@example.invalid")).toBe("[hidden]");
+    expect(email(null)).toBeNull();
   });
 
   it("masks a flagged time dimension at any granularity", () => {
-    expect(shown("2026-02-28T00:00:00.000", "orders.signed_up_at.day", personal)).toBe("[hidden]");
+    const day = displayFor("orders.signed_up_at.day", personal);
+    expect(day("2026-02-28T00:00:00.000")).toBe("[hidden]");
   });
 
   it("leaves other members' values alone", () => {
-    expect(shown("web", "orders.channel", personal)).toBe("web");
-    expect(shown(12, "orders.count", personal)).toBe(12);
+    expect(displayFor("orders.channel", personal)("web")).toBe("web");
+    expect(displayFor("orders.count", personal)(12)).toBe(12);
   });
 });

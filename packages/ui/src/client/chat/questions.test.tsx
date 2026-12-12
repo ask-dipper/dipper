@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // The agent's questions as a form: with several, Next walks through them and the last one submits.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { QuestionsForm } from "./questions.tsx";
 import type { OpenQuestions } from "@dipper/agent/browser";
 

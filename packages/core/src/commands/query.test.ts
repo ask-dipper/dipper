@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -176,6 +177,135 @@ describe("query.run", () => {
         ],
       },
     });
+  });
+
+  it("counts both ranges and runs SQL with every row labelled by its own date range", async () => {
+    const byRange = (query: unknown) =>
+      JSON.stringify(query).includes("this month")
+        ? reply(manyRows(3), { total: 12 })
+        : reply(manyRows(5), { total: 21 });
+    cube.replies.push(byRange, byRange);
+    const input = {
+      ...byChannel,
+      total: true,
+      timeDimensions: [
+        { dimension: "orders.ordered_at", compareDateRange: ["this month", "last month"] },
+      ],
+      sql: "SELECT compareDateRange, count(*) AS n FROM result GROUP BY 1 ORDER BY 1",
+    };
+    const result = await runCommand("query.run", input, context);
+    expect(result).toMatchObject({
+      ok: true,
+      result: {
+        total: 33,
+        rows: [
+          { compareDateRange: "last month", n: 5 },
+          { compareDateRange: "this month", n: 3 },
+        ],
+      },
+    });
+  });
+
+  it("keeps a paged range before its faster comparison, including the boundary rows", async () => {
+    const byRange = (query: unknown) => {
+      const request = JSON.stringify(query);
+      if (request.includes("yesterday")) {
+        return reply(manyRows(2), { total: 2 });
+      }
+      const count = request.includes('"offset":') ? 12_000 : 10_001;
+      return reply(manyRows(count), { total: 12_000, delayMs: 15 });
+    };
+    cube.replies.push(byRange, byRange, byRange);
+    const result = await runCommand(
+      "query.run",
+      {
+        ...byChannel,
+        total: true,
+        timeDimensions: [
+          { dimension: "orders.ordered_at", compareDateRange: ["today", "yesterday"] },
+        ],
+        sql: "SELECT compareDateRange, orders_sales_channel FROM result LIMIT 3 OFFSET 11999",
+      },
+      context,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      result: {
+        total: 12_002,
+        rows: [
+          { compareDateRange: "today", "orders.sales_channel": "c11999" },
+          { compareDateRange: "yesterday", "orders.sales_channel": "c0" },
+          { compareDateRange: "yesterday", "orders.sales_channel": "c1" },
+        ],
+      },
+    });
+    expect(cube.queries).toHaveLength(3);
+  });
+
+  it("refuses SQL if a compared range has different columns", async () => {
+    cube.replies.push(
+      reply(manyRows(1)),
+      reply(manyRows(1), {
+        annotation: {
+          measures: { "orders.order_value": valueColumn },
+          dimensions: {},
+          timeDimensions: {},
+        },
+      }),
+    );
+    const result = await runCommand(
+      "query.run",
+      {
+        ...byChannel,
+        timeDimensions: [
+          { dimension: "orders.ordered_at", compareDateRange: ["today", "yesterday"] },
+        ],
+        sql: "SELECT count(*) AS n FROM result",
+      },
+      context,
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "upstream" } });
+  });
+
+  it("stops a pending first range if a comparison fails while it is still reading", async () => {
+    const closed = Promise.withResolvers<boolean>();
+    let first: ServerResponse | undefined;
+    let second: ServerResponse | undefined;
+    const held = await startFakeCube({
+      load: (query, response) => {
+        if (JSON.stringify(query).includes("yesterday")) {
+          second = response;
+        } else {
+          first = response;
+          first.once("close", () => {
+            closed.resolve(response.writableEnded);
+          });
+        }
+        // Answer only once both reads are in flight. The first would otherwise wait indefinitely.
+        if (first !== undefined && second !== undefined) {
+          second.writeHead(500, { "content-type": "application/json" });
+          second.end(JSON.stringify({ error: "Comparison failed" }));
+        }
+      },
+    });
+    try {
+      held.members.set("everyone", cube.members.get("everyone") ?? []);
+      const result = await runCommand(
+        "query.run",
+        {
+          ...byChannel,
+          timeDimensions: [
+            { dimension: "orders.ordered_at", compareDateRange: ["today", "yesterday"] },
+          ],
+          sql: "SELECT count(*) AS n FROM result",
+        },
+        { ...context, cube: held.cube },
+      );
+      expect(result).toMatchObject({ ok: false, error: { code: "upstream" } });
+      expect(await closed.promise).toBe(false);
+    } finally {
+      held.close();
+    }
   });
 
   it("refuses a time dimension with both dateRange and compareDateRange", async () => {

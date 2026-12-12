@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { lineDiff } from "./line-diff.ts";
 
 test("marks each line kept, removed, or added, in order", () => {

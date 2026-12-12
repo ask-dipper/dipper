@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { highlightCells, highlightFields, highlightOf, type Highlight } from "@dipper/contracts";
 
 const row = { product: "Quilt", days_left: 9, is_new: true, restock_on: "2026-11-20T00:00:00.000" };

@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { DuckDBAppender, DuckDBConnection, DuckDBIntegerVector } from "@duckdb/node-api";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { failure } from "../test/command-error.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
-import { runSqlOver, TIME_LIMIT_MS, type SqlTable } from "./run-sql.ts";
+import { runSql, runSqlOver, TIME_LIMIT_MS, type SqlTable } from "./run-sql.ts";
 
 const channel: Column = { name: "sales.channel", title: "Sales Channel", type: "string" };
 const week: Column = { name: "sales.ordered_at.week", title: "Sales Order date", type: "time" };
@@ -52,7 +54,97 @@ const tables: SqlTable[] = [
   { name: "spend_by_channel", result: spendByChannel },
 ];
 
+async function* pagesOf(...results: QueryResult[]) {
+  for (const page of results) {
+    yield await Promise.resolve(page);
+  }
+}
+
 describe("runSqlOver several tables", () => {
+  it("keeps every SQL alias as a separate own field, including names found on objects", async () => {
+    const { rows } = await runSqlOver({
+      tables: [],
+      sql: 'SELECT i AS "__proto__", i = 1 AS "toString", NULL::VARCHAR AS "constructor" FROM range(2) r(i) ORDER BY i',
+    });
+    expect(rows).toStrictEqual([
+      { ["__proto__"]: 0, toString: false, constructor: null },
+      { ["__proto__"]: 1, toString: true, constructor: null },
+    ]);
+  });
+
+  it("loads directly into the named table when no timestamps need casting", async () => {
+    const appender = vi.spyOn(DuckDBConnection.prototype, "createAppender");
+    const result = await runSqlOver({
+      tables: [{ name: "spend.daily", result: spendByChannel }],
+      sql: 'SELECT SUM(ads_spend) AS total FROM "spend.daily"',
+    });
+    expect(result.rows).toEqual([{ total: 800 }]);
+    expect(appender).toHaveBeenCalledExactlyOnceWith("spend.daily", "main");
+  });
+
+  it("closes the appender if writing a row fails", async () => {
+    const close = vi.spyOn(DuckDBAppender.prototype, "closeSync");
+    vi.spyOn(DuckDBAppender.prototype, "appendVarchar").mockImplementationOnce(() => {
+      throw new Error("Write failed");
+    });
+    expect(
+      (
+        await rejectionOf(
+          runSqlOver({
+            tables: [{ name: "spend", result: spendByChannel }],
+            sql: "SELECT * FROM spend",
+          }),
+        )
+      ).message,
+    ).toMatch("Write failed");
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("appends a page before reading the next and closes on a read failure without running SQL", async () => {
+    const append = vi.spyOn(DuckDBAppender.prototype, "endRow");
+    const close = vi.spyOn(DuckDBAppender.prototype, "closeSync");
+    const prepare = vi.spyOn(DuckDBConnection.prototype, "extractStatements");
+    async function* pages() {
+      yield revenueWeekly;
+      expect(append).toHaveBeenCalledTimes(revenueWeekly.rows.length);
+      await Promise.reject(new Error("Next page unavailable"));
+    }
+    const input = { columns: revenueWeekly.columns, pages: pages() };
+    expect((await rejectionOf(runSql(input, "SELECT * FROM result"))).message).toMatch(
+      "Next page unavailable",
+    );
+    expect(close).toHaveBeenCalledOnce();
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("matches later pages by column name when Cube lists the annotations in another order", async () => {
+    const input = {
+      columns: revenueWeekly.columns,
+      pages: pagesOf(
+        { ...revenueWeekly, rows: revenueWeekly.rows.slice(0, 1) },
+        { columns: [revenue, channel, week], rows: revenueWeekly.rows.slice(1), truncated: false },
+      ),
+    };
+    const result = await runSql(input, "SELECT * FROM result");
+    expect(result).toEqual(revenueWeekly);
+  });
+
+  it.each([
+    { problem: "a repeated name", columns: [channel, week, week] },
+    { problem: "a changed type", columns: [channel, week, { ...revenue, type: "string" }] },
+  ] satisfies { problem: string; columns: Column[] }[])(
+    "refuses $problem before running SQL",
+    async ({ columns }) => {
+      const input = {
+        columns: revenueWeekly.columns,
+        pages: pagesOf({ ...revenueWeekly, columns }),
+      };
+      expect(await rejectionOf(runSql(input, "SELECT * FROM result"))).toMatchObject({
+        code: "upstream",
+      });
+    },
+  );
+
   it("joins tables by their names", async () => {
     const result = await runSqlOver({
       tables,
@@ -257,6 +349,17 @@ describe("runSqlOver several tables", () => {
     expect(result.truncated).toBe(true);
   });
 
+  it("does not decode the overflow rows of the last DuckDB batch", async () => {
+    const read = vi.spyOn(DuckDBIntegerVector.prototype, "getItem");
+    const result = await runSqlOver({
+      tables: [],
+      sql: "SELECT i::INTEGER AS value FROM range(10500) r(i)",
+    });
+    expect(result.truncated).toBe(true);
+    expect(result.rows).toHaveLength(10_000);
+    expect(read).toHaveBeenCalledTimes(10_000);
+  });
+
   it("stops SQL that runs past its time limit", async () => {
     const error = await failure(
       runSqlOver({
@@ -308,4 +411,27 @@ describe("runSqlOver several tables", () => {
     const error = await failure(runSqlOver({ tables, sql }));
     expect(error.code).toBe("invalid_input");
   });
+});
+
+it("appends numeric and text vectors between buffered rows in order, including nulls and dates", async () => {
+  const fields = new Map<string, Float64Array | (string | null)[]>([
+    [revenue.name, new Float64Array([-3.75, Number.NaN])],
+    [week.name, ["2026-11-16T00:00:00.000", null]],
+    [channel.name, ['=A1,"🌙"', null]],
+  ]);
+  async function* pages() {
+    yield await Promise.resolve({ ...revenueWeekly, rows: revenueWeekly.rows.slice(0, 1) });
+    yield { columns: [revenue, week, channel], rows: { length: 2, fields }, truncated: false };
+    yield { ...revenueWeekly, rows: revenueWeekly.rows.slice(2) };
+  }
+  const result = await runSql(
+    { columns: revenueWeekly.columns, pages: pages() },
+    "SELECT sales_channel AS channel, day(sales_ordered_at_week) AS d, sales_net_revenue AS amount FROM result",
+  );
+  expect(result.rows).toEqual([
+    { channel: "web", d: 2, amount: 1200 },
+    { channel: '=A1,"🌙"', d: 16, amount: -3.75 },
+    { channel: null, d: null, amount: null },
+    { channel: "pos", d: 2, amount: 300 },
+  ]);
 });

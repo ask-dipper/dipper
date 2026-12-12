@@ -2,7 +2,7 @@
 // zone, so it can say what time it is and how old a freshness time is.
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { clockText } from "./clock.ts";
 import { testAgent } from "../test/fixtures.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";

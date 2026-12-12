@@ -1,19 +1,11 @@
 // The app's layout while an editor drags, resizes, and changes it by hand (concept/apps.md#layout,
 // concept/apps.md#hand-edits), next to the same layout as a viewer sees it. A made-up Acme app over
 // a fake API: each change updates the story's own components as core's ops would, after a moment.
-import {
-  type Component,
-  blocksOf,
-  placedBy,
-  withBlocks,
-  type App,
-  type Column,
-  type ThemeResult,
-} from "@dipper/core/browser";
+import type { Component, App, Column, ThemeResult } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo, useState, type ReactNode } from "react";
 import { fakeApi, fakeDatasets } from "../../../test/client/fake-api.ts";
-import { updated } from "../components/edit/ahead.ts";
+import { apply } from "../../../stories/layout-edit.ts";
 import { AppView } from "../app-view/app-view.tsx";
 import {
   BY_CHANNEL,
@@ -186,18 +178,7 @@ function EditedApp({ editor, theme, fill }: EditedAppProps): ReactNode {
   const edit = useMemo<SendOp>(
     () => async (op) => {
       await answered();
-      if (op.op === "layout.move" || op.op === "layout.resize") {
-        setComponents((from) => {
-          const blocks = placedBy(blocksOf([...from]), op);
-          return blocks === undefined ? from : withBlocks(from, blocks);
-        });
-      } else if (op.op === "component.update") {
-        setComponents((from) =>
-          from.map((component) =>
-            component.id === op.id ? updated(component, op.set) : component,
-          ),
-        );
-      }
+      setComponents((from) => apply([...from], op));
     },
     [],
   );

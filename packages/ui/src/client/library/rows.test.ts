@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { appSummary, hubSummary } from "../../../test/client/fake-api.ts";
 import { countsOf, itemsOf, keyOf, rowsOf, type Marks } from "./rows.ts";
 import type { QuickFilter, Sort } from "./view.ts";

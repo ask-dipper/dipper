@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { realpath } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import { gitEnv } from "../config.ts";
+import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "./files.ts";
 
@@ -37,7 +37,7 @@ export async function git(
   env: Readonly<Record<string, string>> = {},
   { timeoutMs = TIMEOUT_MS }: { readonly timeoutMs?: number } = {},
 ): Promise<string> {
-  const options = { cwd: repoDir, env: { ...gitEnv(), ...env } };
+  const options = { cwd: repoDir, env: { ...toolEnv("git"), ...env } };
   try {
     const { stdout } = await run("git", [...args], {
       ...options,

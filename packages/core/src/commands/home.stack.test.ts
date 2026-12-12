@@ -1,7 +1,7 @@
 // Runs Home's metric commands against the real Cube in the local stack (compose.yaml), with
 // Acme's model and its dipper.config.yaml. `pnpm test:stack` starts the stack first.
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { HomeMetricResult } from "../metrics/result.ts";
@@ -15,7 +15,7 @@ async function run(email: string, name: string, input: unknown) {
 
 describe("Home's metrics against Cube", () => {
   it("lists Acme's four metrics for Home, which every group can query", async () => {
-    await expect(run("sam@acme.com", "home.metric.list", {})).resolves.toMatchObject({
+    expect(await run("sam@acme.com", "home.metric.list", {})).toMatchObject({
       ok: true,
       result: {
         metrics: [
@@ -47,19 +47,19 @@ describe("Home's metrics against Cube", () => {
 
   it("refuses a metric of a cube only finance can query, and reads it for finance", async () => {
     const input = { metric: "margins.gross_margin" };
-    await expect(run("sam@acme.com", "home.metric.run", input)).resolves.toMatchObject({
+    expect(await run("sam@acme.com", "home.metric.run", input)).toMatchObject({
       ok: false,
       error: { code: "restricted" },
     });
-    await expect(run("maya@acme.com", "home.metric.run", input)).resolves.toMatchObject({
+    expect(await run("maya@acme.com", "home.metric.run", input)).toMatchObject({
       ok: true,
       result: { comparison: { compare: "previous_period" } },
     });
   });
 
   it("refuses a metric whose cube names no date", async () => {
-    await expect(
-      run("sam@acme.com", "home.metric.run", { metric: "customers.count" }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await run("sam@acme.com", "home.metric.run", { metric: "customers.count" }),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });

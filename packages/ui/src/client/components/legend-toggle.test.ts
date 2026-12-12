@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { activeHidden, isolated, toggled } from "./legend-toggle.ts";
 
 const keys = ["a", "b", "c"];

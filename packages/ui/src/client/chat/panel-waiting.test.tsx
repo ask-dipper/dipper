@@ -1,16 +1,16 @@
-// @vitest-environment happy-dom
 // While Dipper waits on a run the agent started, the chat ends on a line that says so, and Recent
 // marks the conversation (concept/chat.md#a-followed-run).
 import type { OneRun } from "@dipper/core/browser";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter, mocked } from "../../../../../scripts/test/stubs.ts";
 import { loadMarkdown } from "./messages.tsx";
 import type { ConversationDetail } from "@dipper/agent/browser";
 import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
 import { apply, fakeChat, show, type FakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 afterEach(() => {
@@ -60,7 +60,7 @@ async function openWaiting(): Promise<Opened> {
     get: vi.fn(async () => Promise.resolve(reads.detail)),
     getRun: vi.fn(async () => Promise.resolve(reads.run)),
   });
-  vi.mocked(chat.api.list).mockResolvedValue([WAITING, { ...DETAIL, id: "c8", title: "Revenue" }]);
+  mocked(chat.api.list).mockResolvedValue([WAITING, { ...DETAIL, id: "c8", title: "Revenue" }]);
   show(chat);
   fireEvent.click(await screen.findByRole("button", { name: `Open ${TITLE}` }));
   await waitFor(() => {
@@ -98,7 +98,7 @@ describe("the line while Dipper waits on a run", () => {
     await within(panel()).findByText("Waiting its turn");
     // Dipper's line came before the server stopped following the run.
     chat.play({ type: "dipper", text: "Run of Shopify orders failed." });
-    const before = vi.mocked(chat.api.get).mock.calls.length;
+    const before = mocked(chat.api.get).mock.calls.length;
     reads.run = run("failed");
     await waitFor(
       () => {
@@ -107,7 +107,7 @@ describe("the line while Dipper waits on a run", () => {
       { timeout: 7000 },
     );
     await waitFor(() => {
-      expect(vi.mocked(chat.api.get).mock.calls.length).toBeGreaterThan(before);
+      expect(mocked(chat.api.get).mock.calls.length).toBeGreaterThan(before);
     });
   });
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import * as display from "@dipper/core/browser";
+import { describe, expect, it, vi } from "bun:test";
 import { widestTexts } from "./table-widest.ts";
 
 const store = { name: "store", title: "Store", type: "string" as const };
@@ -22,6 +23,38 @@ describe("widestTexts", () => {
     const formats = { format: { decimals: 0 }, formats: { revenue: { compact: true } } };
     expect(widestTexts([revenue], { rows, formats })).toEqual([["$12M"]]);
     expect(widestTexts([revenue], { rows, formats: {} })).toEqual([["$12,345,000"]]);
+  });
+
+  it("sizes increasing counts without formatting the whole column", () => {
+    const rows = Array.from({ length: 10_000 }, (_, index) => ({ revenue: index }));
+    const formats = { format: { style: "number" } } as const;
+    const writes = vi.fn(display.numberFormatter("number"));
+    vi.spyOn(display, "numberFormatter").mockReturnValueOnce(writes);
+    expect(widestTexts([revenue], { rows, formats })).toEqual([["1,000"]]);
+    expect(writes.mock.calls.length).toBeLessThan(20);
+  });
+
+  it("keeps the first longest label across rounding, sign, cents, and compact units", () => {
+    const values = [
+      [0, -0, 9, 9.999, 8.99, -0.987, 4.995],
+      [990, 100, 99.995, 99.994, -100, -99.9, -1234],
+      [12, 11.1, 10.11, 12.99, 8.1, 0.1559],
+      [0.998, 0.9, 0.889, 0.9995, 0.9994, -0.1, -0.115],
+      [1e6, 99_999, 999.9, 999.999, -99.99, -0.005],
+      [1e15, 1e16, 1e20, -1e20, 1e28, -1e28],
+    ];
+    for (const style of ["number", "currency", "percent"] as const) {
+      for (const format of [{ style }, { style, decimals: 3 }, { style, compact: true }]) {
+        for (const numbers of values) {
+          const rows = numbers.map((value) => ({ revenue: value }));
+          const labels = numbers.map((value) =>
+            display.formatNumber(value, revenue.format, format),
+          );
+          const longest = labels.reduce((a, b) => (a.length >= b.length ? a : b));
+          expect(widestTexts([revenue], { rows, formats: { format } })).toEqual([[longest]]);
+        }
+      }
+    }
   });
 
   it("takes the longest label among the dates, whichever rows hold it", () => {

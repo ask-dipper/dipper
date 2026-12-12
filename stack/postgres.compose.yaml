@@ -1,0 +1,17 @@
+# Added last by stack/client.sh. Only Postgres gets the password file. The disposable
+# test harness uses its separate Acme overlay and a temporary volume instead.
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ""
+      POSTGRES_PASSWORD_FILE: /run/secrets/dipper-postgres
+    volumes:
+      - type: bind
+        source: ${DIPPER_STACK_PASSWORD_FILE:?stack/client.sh sets it}
+        target: /run/secrets/dipper-postgres
+        read_only: true
+        bind:
+          create_host_path: false
+    # The initialization server accepts only socket connections. Wait for the real one.
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, --username=dipper, --dbname=dipper]

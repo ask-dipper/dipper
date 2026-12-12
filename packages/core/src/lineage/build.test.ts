@@ -3,7 +3,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { memoryAlerts } from "../alerts/store.ts";

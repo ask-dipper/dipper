@@ -1,7 +1,7 @@
 // source.declared: reading the dbt sources declared in the client repo's dbt project.
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { commands, runCommand } from "../registry.ts";
 import { offers } from "../surface.ts";
 import { messageOf, setUp } from "../test/sources.ts";
@@ -94,7 +94,7 @@ async function declaredRepo(email = "omar@acme.com") {
 describe("source.declared", () => {
   it("lists every declared source and table summary without columns when unfiltered", async () => {
     const { context } = await declaredRepo();
-    await expect(runCommand("source.declared", {}, context)).resolves.toEqual({
+    expect(await runCommand("source.declared", {}, context)).toEqual({
       ok: true,
       result: {
         sources: [
@@ -185,9 +185,7 @@ describe("source.declared", () => {
 
   it("matches source by raw schema case-insensitively and refuses an unknown source", async () => {
     const { context } = await declaredRepo();
-    await expect(
-      runCommand("source.declared", { source: "RAW_PLANNING" }, context),
-    ).resolves.toMatchObject({
+    expect(await runCommand("source.declared", { source: "RAW_PLANNING" }, context)).toMatchObject({
       ok: true,
       result: {
         sources: [
@@ -216,9 +214,7 @@ describe("source.declared", () => {
 
   it("filters by table case-insensitively and refuses unknown tables with helpful names", async () => {
     const { context } = await declaredRepo();
-    await expect(
-      runCommand("source.declared", { table: "CATALOG_ITEMS" }, context),
-    ).resolves.toEqual({
+    expect(await runCommand("source.declared", { table: "CATALOG_ITEMS" }, context)).toEqual({
       ok: true,
       result: {
         sources: [
@@ -263,7 +259,7 @@ describe("source.declared", () => {
 
   it("filters by search across column names and table names", async () => {
     const { context } = await declaredRepo();
-    await expect(runCommand("source.declared", { search: "EMAIL" }, context)).resolves.toEqual({
+    expect(await runCommand("source.declared", { search: "EMAIL" }, context)).toEqual({
       ok: true,
       result: {
         sources: [
@@ -305,9 +301,7 @@ describe("source.declared", () => {
       },
     });
 
-    await expect(
-      runCommand("source.declared", { search: "daily_targets" }, context),
-    ).resolves.toEqual({
+    expect(await runCommand("source.declared", { search: "daily_targets" }, context)).toEqual({
       ok: true,
       result: {
         sources: [
@@ -334,9 +328,7 @@ describe("source.declared", () => {
       },
     });
 
-    await expect(
-      runCommand("source.declared", { search: "nonexistent" }, context),
-    ).resolves.toEqual({
+    expect(await runCommand("source.declared", { search: "nonexistent" }, context)).toEqual({
       ok: true,
       result: { sources: [] },
     });
@@ -344,25 +336,27 @@ describe("source.declared", () => {
 
   it("returns empty when no dbt project or no sources exist, and fails not_found when filtering", async () => {
     const { context } = await setUp();
-    await expect(runCommand("source.declared", {}, context)).resolves.toEqual({
+    expect(await runCommand("source.declared", {}, context)).toEqual({
       ok: true,
       result: { sources: [] },
     });
-    await expect(runCommand("source.declared", { search: "x" }, context)).resolves.toEqual({
+    expect(await runCommand("source.declared", { search: "x" }, context)).toEqual({
       ok: true,
       result: { sources: [] },
     });
-    await expect(
-      runCommand("source.declared", { source: "planning" }, context),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
-    await expect(
-      runCommand("source.declared", { table: "catalog_items" }, context),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(await runCommand("source.declared", { source: "planning" }, context)).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    expect(await runCommand("source.declared", { table: "catalog_items" }, context)).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
 
     const emptyProject = await declaredRepo();
     await rm(join(emptyProject.repoDir, PLANNING_FILE));
     await rm(join(emptyProject.repoDir, HELPDESK_FILE));
-    await expect(runCommand("source.declared", {}, emptyProject.context)).resolves.toEqual({
+    expect(await runCommand("source.declared", {}, emptyProject.context)).toEqual({
       ok: true,
       result: { sources: [] },
     });
@@ -371,7 +365,7 @@ describe("source.declared", () => {
   it("refuses malformed YAML in dbt model files", async () => {
     const { context, repoDir } = await declaredRepo();
     await writeFile(join(repoDir, PLANNING_FILE), "version: 2\nsources: [\n");
-    await expect(runCommand("source.declared", {}, context)).resolves.toMatchObject({
+    expect(await runCommand("source.declared", {}, context)).toMatchObject({
       ok: false,
       error: { code: "invalid_file" },
     });
@@ -379,7 +373,7 @@ describe("source.declared", () => {
 
   it("allows developers, refuses non-developers, and is withheld from external MCP", async () => {
     const viewer = await declaredRepo("sam@acme.com");
-    await expect(runCommand("source.declared", {}, viewer.context)).resolves.toMatchObject({
+    expect(await runCommand("source.declared", {}, viewer.context)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });

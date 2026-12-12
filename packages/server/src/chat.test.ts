@@ -7,7 +7,8 @@ import { memoryFeedback } from "@dipper/core";
 import express from "express";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../scripts/test/eventually.ts";
 import { chatRoutes } from "./chat.ts";
 import { callJson, portOf } from "../test/http-harness.ts";
 import type { RequestPerson } from "./person.ts";
@@ -69,6 +70,7 @@ async function call(method: string, path: string, as: string, body?: unknown) {
 }
 
 interface Stream {
+  readonly cache: string | undefined;
   readonly status: number;
   readonly events: unknown[];
   /** Resolves once an event of this type has arrived. */
@@ -99,9 +101,10 @@ async function stream(id: string, as: string): Promise<Stream> {
       reply.on("error", () => undefined);
       resolve({
         status: reply.statusCode ?? 0,
+        cache: reply.headers["cache-control"],
         events,
         until: async (type) =>
-          vi.waitFor(
+          eventually(
             () => {
               expect(events).toContainEqual(expect.objectContaining({ type }));
             },
@@ -166,13 +169,14 @@ describe("the chat routes", () => {
 
   it("stream a message's answer to its owner", async () => {
     await start(["Net revenue was **$41,200** last week."]);
-    await expect(call("GET", "/api/chat", SAM)).resolves.toEqual({
+    expect(await call("GET", "/api/chat", SAM)).toEqual({
       status: 200,
       body: { ok: true, result: { available: true, images: true } },
     });
     const id = await create(SAM);
     const events = await stream(id, SAM);
     expect(events.status).toBe(200);
+    expect(events.cache).toBe("no-store, no-transform");
     const sent = await call("POST", `/api/chat/conversations/${id}/messages`, SAM, {
       text: "What was net revenue last week?",
       page: { app: { id: "weekly-sales", title: "Weekly sales" }, inputs: { channel: "Online" } },
@@ -222,14 +226,12 @@ describe("the chat routes", () => {
       inputs: { channel: ["Paid Search"] },
     };
     const text = "Why did orders rise?";
-    await expect(
-      call("POST", path, SAM, { text, bar: { ...bar, dates: [] } }),
-    ).resolves.toMatchObject({
+    expect(await call("POST", path, SAM, { text, bar: { ...bar, dates: [] } })).toMatchObject({
       status: 400,
     });
     const events = await stream(id, SAM);
     try {
-      await expect(call("POST", path, SAM, { text, bar })).resolves.toMatchObject({ status: 200 });
+      expect(await call("POST", path, SAM, { text, bar })).toMatchObject({ status: 200 });
       await events.until("run_end");
       const detail = await call("GET", `/api/chat/conversations/${id}`, SAM);
       expect(detail.body).toMatchObject({
@@ -265,7 +267,7 @@ describe("the chat routes", () => {
     const events = await stream(id, MAYA);
     expect(events.status).toBe(404);
     events.close();
-    await expect(call("GET", "/api/chat/conversations", MAYA)).resolves.toMatchObject({
+    expect(await call("GET", "/api/chat/conversations", MAYA)).toMatchObject({
       body: { ok: true, result: [] },
     });
   });
@@ -366,15 +368,15 @@ describe("the chat routes", () => {
     const messages = `/api/chat/conversations/${id}/messages`;
     await call("POST", messages, SAM, { text: "Hi", requestId: "r1" });
     await agent?.idle(SAM, id);
-    await expect(call("POST", `${messages}/r2/withdraw`, SAM, {})).resolves.toEqual({
+    expect(await call("POST", `${messages}/r2/withdraw`, SAM, {})).toEqual({
       status: 200,
       body: { ok: true, result: null },
     });
-    await expect(call("POST", `${messages}/r1/withdraw`, SAM, {})).resolves.toMatchObject({
+    expect(await call("POST", `${messages}/r1/withdraw`, SAM, {})).toMatchObject({
       status: 409,
       body: { ok: false, error: { code: "conflict" } },
     });
-    await expect(call("POST", `${messages}/r3/withdraw`, SAM, {})).resolves.toMatchObject({
+    expect(await call("POST", `${messages}/r3/withdraw`, SAM, {})).toMatchObject({
       status: 404,
       body: { ok: false, error: { code: "not_found" } },
     });
@@ -390,17 +392,20 @@ describe("the chat routes", () => {
       status: 429,
       body: { ok: false, error: { code: "forbidden", message: ceiling } },
     };
-    await expect(
-      call("POST", `/api/chat/conversations/${id}/messages`, SAM, { text: "Hi" }),
-    ).resolves.toEqual(refused);
-    await expect(
-      call("POST", `/api/chat/conversations/${id}/answers`, SAM, { questionsId: "q", answers: [] }),
-    ).resolves.toEqual(refused);
+    expect(
+      await call("POST", `/api/chat/conversations/${id}/messages`, SAM, { text: "Hi" }),
+    ).toEqual(refused);
+    expect(
+      await call("POST", `/api/chat/conversations/${id}/answers`, SAM, {
+        questionsId: "q",
+        answers: [],
+      }),
+    ).toEqual(refused);
   });
 
   it("say chat isn't set up when no AI model is named", async () => {
     await start();
-    await expect(call("GET", "/api/chat", SAM)).resolves.toEqual({
+    expect(await call("GET", "/api/chat", SAM)).toEqual({
       status: 200,
       body: { ok: true, result: { available: false, images: false } },
     });
@@ -461,8 +466,8 @@ describe("the chat routes", () => {
       ["POST", `/api/chat/conversations/${id}/abort`, {}],
       ["POST", `/api/chat/conversations/${id}/messages/r1/withdraw`, {}],
     ] as const) {
-      await expect(call(method, path, SAM, body)).resolves.toEqual(refused);
+      expect(await call(method, path, SAM, body)).toEqual(refused);
     }
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({ history: [] });
+    expect(await agent.get(SAM, id)).toMatchObject({ history: [] });
   });
 });

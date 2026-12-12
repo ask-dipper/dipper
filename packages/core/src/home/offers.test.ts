@@ -1,5 +1,5 @@
 // Which of Home's things to do a person's Home shows, and for how long one reads as New.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { playOffers } from "../db/scenarios.ts";
 import { memoryHomeOffers } from "./offer-store.ts";
 import {
@@ -90,7 +90,7 @@ describe("isNewThing", () => {
 
 describe("memoryHomeOffers", () => {
   it("keeps each person's marks apart, lets a hidden thing become done, and keeps a done thing done", async () => {
-    await expect(playOffers(memoryHomeOffers())).resolves.toEqual({
+    expect(await playOffers(memoryHomeOffers())).toEqual({
       ana: [
         { thing: "repeat", state: "done" },
         { thing: "skill", state: "done" },

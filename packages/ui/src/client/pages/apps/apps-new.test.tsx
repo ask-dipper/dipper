@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // New app on the Apps page (concept/interface.md, "Apps page"): editors with a chat start an app
 // from it, in a conversation with the agent.
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { appSummary, fakeApi, CALENDAR } from "../../../../test/client/fake-api.ts";

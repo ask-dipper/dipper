@@ -1,6 +1,6 @@
 // home.metric.list, home.set's metrics, and home.metric.run, with a fake Cube for the definitions and the numbers.
 import { Value } from "typebox/value";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
 import { HomeMetrics } from "../metrics/result.ts";
@@ -8,11 +8,54 @@ import { runCommand } from "../registry.ts";
 import { testContext } from "../test/context.ts";
 import { memoryMirror } from "../home/mirror/store.ts";
 import { memoryHomeMetrics } from "../home/metrics.ts";
+import { datedMetrics, homeMetricProblems } from "../home/tile.ts";
 import { clientRepo } from "./client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube();
 let repoDir: string;
+
+it("reads only the chosen metrics' wording for Home and still checks dates, targets and listing", () => {
+  const unrelated = vi.fn(() => ({ aliases: ["Elsewhere"] }));
+  const meta = {
+    cubes: [
+      {
+        name: "sales",
+        meta: { date: "at" },
+        dimensions: [
+          { name: "sales.at", type: "time" },
+          {
+            name: "sales.store",
+            get meta() {
+              return unrelated();
+            },
+          },
+        ],
+        measures: [
+          {
+            name: "sales.other",
+            get meta() {
+              return unrelated();
+            },
+          },
+          { name: "sales.orders", shortTitle: "Orders", meta: { better: "higher" } },
+          { name: "sales.target", meta: { target_for: "sales.orders" } },
+          { name: "sales.hidden", meta: { unlisted: true } },
+        ],
+      },
+      { name: "ads", measures: [{ name: "ads.clicks" }], dimensions: [] },
+    ],
+  };
+  const names = ["sales.orders", "sales.target", "sales.hidden", "ads.clicks"];
+  expect(datedMetrics(meta, names)).toMatchObject([
+    { name: "sales.orders", title: "Orders", better: "higher", date: "sales.at" },
+  ]);
+  expect(homeMetricProblems(meta, ["sales.target", "ads.clicks"])).toEqual([
+    "home.metrics names sales.target, which is a target for sales.orders.",
+    "home.metrics names ads.clicks, whose cube names no date in its meta.",
+  ]);
+  expect(unrelated).not.toHaveBeenCalled();
+});
 
 beforeAll(async () => {
   repoDir = await clientRepo(false);
@@ -79,32 +122,30 @@ describe("home.metric.list", () => {
       "budget.revenue_target",
       "sales.nothing",
     ];
-    await expect(runCommand("home.metric.list", {}, context(["everyone"], names))).resolves.toEqual(
-      {
-        ok: true,
-        result: {
-          metrics: [
-            { name: "orders.count", icon: "chart-line", title: "Orders" },
-            {
-              name: "sales.net_revenue",
-              icon: "circle-dollar-sign",
-              title: "Net revenue",
-              description: "Net sales plus shipping, before tax.",
-              better: "higher",
-            },
-          ],
-          period: PERIOD,
-          chosen: false,
-          canChoose: false,
-          canRefresh: false,
-        },
+    expect(await runCommand("home.metric.list", {}, context(["everyone"], names))).toEqual({
+      ok: true,
+      result: {
+        metrics: [
+          { name: "orders.count", icon: "chart-line", title: "Orders" },
+          {
+            name: "sales.net_revenue",
+            icon: "circle-dollar-sign",
+            title: "Net revenue",
+            description: "Net sales plus shipping, before tax.",
+            better: "higher",
+          },
+        ],
+        period: PERIOD,
+        chosen: false,
+        canChoose: false,
+        canRefresh: false,
       },
-    );
+    });
     expect(fake.queries).toEqual([]);
   });
 
   it("lists none for a client that names none", async () => {
-    await expect(runCommand("home.metric.list", {}, context(["everyone"]))).resolves.toEqual({
+    expect(await runCommand("home.metric.list", {}, context(["everyone"]))).toEqual({
       ok: true,
       result: { metrics: [], period: PERIOD, chosen: false, canChoose: false, canRefresh: false },
     });
@@ -112,7 +153,7 @@ describe("home.metric.list", () => {
 
   it("is offered to the in-app agent", async () => {
     const chat = { ...context(["everyone"]), surface: { name: "chat" } } satisfies Context;
-    await expect(runCommand("home.metric.list", {}, chat)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("home.metric.list", {}, chat)).toMatchObject({ ok: true });
   });
 });
 
@@ -135,18 +176,18 @@ describe("choosing Home's metrics", () => {
 
   it("keeps the person's own metrics, in their order, until they go back to the default", async () => {
     const ana = choosing();
-    await expect(home(ana)).resolves.toEqual({ names: DEFAULT, chosen: false });
+    expect(await home(ana)).toEqual({ names: DEFAULT, chosen: false });
     const chosen = ["orders.count", "sales.net_revenue"];
-    await expect(runCommand("home.set", { metrics: chosen }, ana)).resolves.toMatchObject({
+    expect(await runCommand("home.set", { metrics: chosen }, ana)).toMatchObject({
       ok: true,
       result: { metrics: [{ name: "orders.count" }, { name: "sales.net_revenue" }], chosen: true },
     });
-    await expect(home(ana)).resolves.toEqual({ names: chosen, chosen: true });
-    await expect(runCommand("home.set", { metrics: null }, ana)).resolves.toMatchObject({
+    expect(await home(ana)).toEqual({ names: chosen, chosen: true });
+    expect(await runCommand("home.set", { metrics: null }, ana)).toMatchObject({
       ok: true,
       result: { metrics: [{ name: "sales.net_revenue" }], chosen: false, canChoose: true },
     });
-    await expect(home(ana)).resolves.toEqual({ names: DEFAULT, chosen: false });
+    expect(await home(ana)).toEqual({ names: DEFAULT, chosen: false });
   });
 
   it("shows eight workspace defaults and saves eight personal metrics, but rejects a ninth", async () => {
@@ -157,44 +198,46 @@ describe("choosing Home's metrics", () => {
     ]);
     const defaults = available.slice(0, 8);
     const ana = { ...choosing(), homeMetrics: defaults };
-    await expect(home(ana)).resolves.toEqual({ names: defaults, chosen: false });
+    expect(await home(ana)).toEqual({ names: defaults, chosen: false });
 
     const chosen = available.slice(1).reverse();
-    await expect(runCommand("home.set", { metrics: chosen }, ana)).resolves.toMatchObject({
+    expect(await runCommand("home.set", { metrics: chosen }, ana)).toMatchObject({
       ok: true,
     });
-    await expect(runCommand("home.set", { metrics: available }, ana)).resolves.toMatchObject({
+    expect(await runCommand("home.set", { metrics: available }, ana)).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
-    await expect(home(ana)).resolves.toEqual({ names: chosen, chosen: true });
+    expect(await home(ana)).toEqual({ names: chosen, chosen: true });
   });
 
   it("lets the in-app agent change them, and not Claude or ChatGPT", async () => {
     const ana = choosing();
     const chat = { ...ana, surface: { name: "chat" } } satisfies Context;
     const mcp = { ...ana, surface: { name: "mcp", scope: "write" } } satisfies Context;
-    await expect(runCommand("home.set", { metrics: ["orders.count"] }, mcp)).resolves.toMatchObject(
-      { ok: false, error: { code: "unknown_command" } },
-    );
-    await expect(runCommand("home.set", { metrics: null }, mcp)).resolves.toMatchObject({
+    expect(await runCommand("home.set", { metrics: ["orders.count"] }, mcp)).toMatchObject({
+      ok: false,
+      error: { code: "unknown_command" },
+    });
+    expect(await runCommand("home.set", { metrics: null }, mcp)).toMatchObject({
       ok: false,
     });
-    await expect(
-      runCommand("home.set", { metrics: ["orders.count"] }, chat),
-    ).resolves.toMatchObject({ ok: true, result: { chosen: true } });
-    await expect(home(ana)).resolves.toEqual({ names: ["orders.count"], chosen: true });
-    await expect(runCommand("home.set", { metrics: null }, chat)).resolves.toMatchObject({
+    expect(await runCommand("home.set", { metrics: ["orders.count"] }, chat)).toMatchObject({
+      ok: true,
+      result: { chosen: true },
+    });
+    expect(await home(ana)).toEqual({ names: ["orders.count"], chosen: true });
+    expect(await runCommand("home.set", { metrics: null }, chat)).toMatchObject({
       ok: true,
     });
-    await expect(home(ana)).resolves.toEqual({ names: DEFAULT, chosen: false });
+    expect(await home(ana)).toEqual({ names: DEFAULT, chosen: false });
   });
 
   it("keeps one person's choice from another's Home", async () => {
     const ana = choosing();
     await runCommand("home.set", { metrics: ["orders.count"] }, ana);
     const li = { ...ana, person: { ...ana.person, email: "li@acme.com" } };
-    await expect(home(li)).resolves.toEqual({ names: DEFAULT, chosen: false });
+    expect(await home(li)).toEqual({ names: DEFAULT, chosen: false });
   });
 
   it.each([
@@ -205,11 +248,11 @@ describe("choosing Home's metrics", () => {
     ["one twice", ["orders.count", "orders.count"]],
   ])("refuses %s, and keeps the choice as it was", async (_what, metrics) => {
     const ana = choosing();
-    await expect(runCommand("home.set", { metrics }, ana)).resolves.toMatchObject({
+    expect(await runCommand("home.set", { metrics }, ana)).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
-    await expect(home(ana)).resolves.toEqual({ names: DEFAULT, chosen: false });
+    expect(await home(ana)).toEqual({ names: DEFAULT, chosen: false });
   });
 
   it("leaves out a chosen metric the person can no longer query, and keeps the choice", async () => {
@@ -217,14 +260,14 @@ describe("choosing Home's metrics", () => {
     const chosen = ["margins.gross_margin", "orders.count"];
     await runCommand("home.set", { metrics: chosen }, finance);
     const moved = { ...finance, person: { ...finance.person, groups: ["everyone"] } };
-    await expect(home(moved)).resolves.toEqual({ names: ["orders.count"], chosen: true });
-    await expect(home(finance)).resolves.toEqual({ names: chosen, chosen: true });
+    expect(await home(moved)).toEqual({ names: ["orders.count"], chosen: true });
+    expect(await home(finance)).toEqual({ names: chosen, chosen: true });
   });
 
   it("says so where there is no database to keep a choice in", async () => {
     const none = context(["everyone"], DEFAULT);
     for (const input of [{ metrics: ["orders.count"] }, { metrics: null }]) {
-      await expect(runCommand("home.set", input, none)).resolves.toMatchObject({
+      expect(await runCommand("home.set", input, none)).toMatchObject({
         ok: false,
         error: { code: "not_set_up" },
       });
@@ -233,10 +276,10 @@ describe("choosing Home's metrics", () => {
 
   it("is refused for the external MCP, which only reads Home", async () => {
     const mcp = { ...choosing(), surface: { name: "mcp", scope: "write" } } satisfies Context;
-    await expect(runCommand("home.set", { metrics: ["orders.count"] }, mcp)).resolves.toMatchObject(
-      { ok: false },
-    );
-    await expect(runCommand("home.metric.list", {}, mcp)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("home.set", { metrics: ["orders.count"] }, mcp)).toMatchObject({
+      ok: false,
+    });
+    expect(await runCommand("home.metric.list", {}, mcp)).toMatchObject({ ok: true });
   });
 });
 
@@ -319,17 +362,22 @@ describe("home.metric.run", () => {
   });
 
   it("refuses a metric the person's groups can't query", async () => {
-    await expect(
-      runCommand("home.metric.run", { metric: "margins.gross_margin" }, context(["everyone"])),
-    ).resolves.toMatchObject({ ok: false, error: { code: "restricted" } });
+    expect(
+      await runCommand(
+        "home.metric.run",
+        { metric: "margins.gross_margin" },
+        context(["everyone"]),
+      ),
+    ).toMatchObject({ ok: false, error: { code: "restricted" } });
   });
 
   it.each(["customers.count", "budget.revenue_target", "sales.nothing"])(
     "refuses %s, which can't be on Home",
     async (metric) => {
-      await expect(
-        runCommand("home.metric.run", { metric }, context(["everyone"])),
-      ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+      expect(await runCommand("home.metric.run", { metric }, context(["everyone"]))).toMatchObject({
+        ok: false,
+        error: { code: "invalid_input" },
+      });
       expect(fake.queries).toEqual([]);
     },
   );
@@ -361,9 +409,9 @@ describe("home.metric.run with the Home mirror", () => {
     fake.cubeMeta.set("margins", { sources: ["shopify.orders"], date: "happened_at" });
     queueTile();
     await run({ ...context(["everyone", "finance"]), homeMirror }, "margins.gross_margin");
-    await expect(
-      run({ ...context(["everyone"]), homeMirror }, "margins.gross_margin"),
-    ).resolves.toMatchObject({ ok: false, error: { code: "restricted" } });
+    expect(
+      await run({ ...context(["everyone"]), homeMirror }, "margins.gross_margin"),
+    ).toMatchObject({ ok: false, error: { code: "restricted" } });
   });
 
   it("reads Cube again the next day, and for other days covered", async () => {

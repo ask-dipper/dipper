@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { referenceMarks } from "./reference-lines.ts";
 import type { ChartData, ChartSeries } from "./series.ts";
 

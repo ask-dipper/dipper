@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "bun:test";
 import { chartData } from "../../data/series.ts";
 import { BY_CHANNEL, CHANNEL, REVENUE, RETURNS } from "../../../../stories/sample.ts";
 import { SeriesChart } from "../series-chart.tsx";

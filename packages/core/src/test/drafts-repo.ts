@@ -2,7 +2,7 @@
 // one draft store that everyone in a test shares, as on one stack.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach } from "vitest";
+import { beforeEach } from "bun:test";
 import { git } from "../repo/git.ts";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";

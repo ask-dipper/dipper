@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { warehouseSettings } from "./settings.ts";
 
 describe("what Dipper may say of the warehouse", () => {

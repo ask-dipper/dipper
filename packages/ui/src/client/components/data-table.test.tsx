@@ -1,15 +1,15 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import type { Highlight } from "@dipper/core/browser";
 import { DataTable } from "./data-table.tsx";
 
 // happy-dom lays nothing out, so give the scroller a size for the virtualizer to fill, and each
 // row the height it measures when text may wrap.
 beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(37);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
+  spyOnGetter(HTMLElement.prototype, "offsetHeight").mockReturnValue(37);
 });
 
 const channel = {
@@ -55,6 +55,75 @@ describe("DataTable", () => {
     render(<DataTable result={resultOf(rows)} />);
     expect(bodyRows().length).toBeLessThan(60);
     expect(shown("c0")).toBeTruthy();
+  });
+
+  it("visits a distant row only for column sizing until a sort needs it", () => {
+    const rows = Array.from({ length: 500 }, (_, index) => ({ [revenue.name]: index }));
+    const last = vi.fn(() => ({ [revenue.name]: 999 }));
+    Object.defineProperty(rows, 499, { get: last });
+    render(<DataTable result={resultOf(rows)} columns={[revenue.name]} />);
+    expect(last).toHaveBeenCalledOnce();
+    const sort = screen.getByRole("button", { name: "Net Revenue" });
+    fireEvent.click(sort);
+    expect(bodyRows()[0]?.textContent).toBe("$999");
+    fireEvent.click(sort);
+    expect(bodyRows()[0]?.textContent).toBe("$0.00");
+    fireEvent.click(sort);
+    expect(screen.getByRole("columnheader").getAttribute("aria-sort")).toBeNull();
+    expect(bodyRows()[0]?.textContent).toBe("$0.00");
+  });
+
+  it("keeps both sort keys when a filter replaces the rows and restores the new order on reset", () => {
+    const row = (name: string, amount: number) => ({
+      [channel.name]: name,
+      [revenue.name]: amount,
+    });
+    const filler = Array.from({ length: 12 }, () => row("Store 20", 50));
+    const first = resultOf([...filler, row("Store 2", 1), row("Store 2", 7)]);
+    const { rerender } = render(<DataTable result={first} />);
+    const store = screen.getByRole("button", { name: "Channel" });
+    const amount = screen.getByRole("button", { name: "Net Revenue" });
+    fireEvent.click(store);
+    expect(bodyRows()[0]?.textContent).toBe("Store 2$1.00");
+    fireEvent.click(amount, { shiftKey: true });
+    expect(bodyRows()[0]?.textContent).toBe("Store 2$7.00");
+    rerender(<DataTable result={resultOf([...filler, row("Store 3", 2), row("Store 3", 8)])} />);
+    expect(bodyRows()[0]?.textContent).toBe("Store 3$8.00");
+    fireEvent.click(amount);
+    fireEvent.click(amount);
+    expect(screen.getAllByRole("columnheader").every((h) => !h.hasAttribute("aria-sort"))).toBe(
+      true,
+    );
+    expect(bodyRows()[0]?.textContent).toBe("Store 20$50.00");
+  });
+
+  it("reads only newly visible values while scrolling, including with arithmetic totals", () => {
+    const value = vi.fn((index: number) => index);
+    const rows = Array.from({ length: 1000 }, (_, index) => ({
+      [channel.name]: `c${String(index)}`,
+      get [revenue.name]() {
+        return value(index);
+      },
+    }));
+    const result = resultOf(rows);
+    const totals = { [revenue.name]: "sum" } as const;
+    const { rerender } = render(<DataTable result={result} totals={totals} />);
+    const scroller = screen.getByRole("table").parentElement;
+    if (scroller === null) {
+      throw new Error("Missing table scroller.");
+    }
+    expect(shown("c15")).toBeTruthy();
+    value.mockClear();
+    scroller.scrollTop = 15 * 37;
+    fireEvent.scroll(scroller);
+    expect(shown("c35")).toBeTruthy();
+    expect(value).toHaveBeenCalledWith(35);
+    expect(value).not.toHaveBeenCalledWith(500);
+    expect(value).not.toHaveBeenCalledWith(15);
+    expect(shown("$499,500")).toBeTruthy();
+    rerender(<DataTable result={result} totals={totals} formats={{ format: { decimals: 1 } }} />);
+    expect(shown("$35.0")).toBeTruthy();
+    expect(shown("$499,500.0")).toBeTruthy();
   });
 
   it("labels columns with Cube's short titles, formats numbers, and sorts on a click", () => {

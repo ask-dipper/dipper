@@ -3,7 +3,7 @@
 // `pnpm test:stack` starts the stack first.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
@@ -73,7 +73,7 @@ describe("buckets shorter than a day, against Cube", () => {
       measures: ["customers.count"],
       timeDimensions: [{ dimension: "customers.first_order_at", granularity: "minute_30" }],
     };
-    await expect(runCommand("query.run", query, context)).resolves.toMatchObject({
+    expect(await runCommand("query.run", query, context)).toMatchObject({
       ok: false,
       error: {
         message:

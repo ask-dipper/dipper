@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Look, SkillSummary } from "@dipper/core/browser";
+import { lookOf, type AppSummary, type Look, type SkillSummary } from "@dipper/core/browser";
 
 /** An app or a hub the person can open, with the icon and color it wears. */
 export interface Named {
@@ -15,6 +15,18 @@ export interface Places {
 }
 
 export const NO_PLACES: Places = { apps: [], hubs: [] };
+
+type Shown = Pick<AppSummary, "id" | "title" | "icon" | "color">;
+
+/** The @ menu shows the same names, icons and colors as the cards on Home. */
+export function placesOf(apps: readonly Shown[], hubs: readonly Shown[]): Places {
+  const named = ({ id, title, icon, color }: Shown): Named => ({
+    id,
+    title,
+    look: lookOf({ icon, color }),
+  });
+  return { apps: apps.map(named), hubs: hubs.map(named) };
+}
 
 interface ChatCatalog {
   readonly places: Places;

@@ -2,7 +2,8 @@
 // model: the gap goes to the review list in the agent's words, with none of the person's.
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import { memoryFeedback } from "@dipper/core";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
@@ -26,7 +27,7 @@ async function run(feedback?: ReturnType<typeof memoryFeedback>, person = "Sam@a
   const stop = await agent.watch(person, id, (event) => events.push(event));
   await agent.send(person, id, { text: QUESTION });
   await agent.idle(person, id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(events.at(-1)).toMatchObject({ type: "run_end" });
   });
   await stop();
@@ -37,7 +38,7 @@ async function run(feedback?: ReturnType<typeof memoryFeedback>, person = "Sam@a
 it("keeps the gap the agent reports, with the conversation's ID and none of its words", async () => {
   const feedback = memoryFeedback();
   const { id, events } = await run(feedback);
-  expect(events).toContainEqual(
+  expect(events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", tool: "report_gap", ok: true }),
   );
   const { gaps } = await feedback.review("2026-01-01T00:00:00.000Z");
@@ -56,7 +57,7 @@ it("keeps the gap the agent reports, with the conversation's ID and none of its 
 it("keeps nothing for a developer, who can add what is missing themselves", async () => {
   const feedback = memoryFeedback();
   const { events } = await run(feedback, "dev@acme.com");
-  expect(events).toContainEqual(
+  expect(events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", tool: "report_gap", ok: true }),
   );
   const { gaps } = await feedback.review("2026-01-01T00:00:00.000Z");

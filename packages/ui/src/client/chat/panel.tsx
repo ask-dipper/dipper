@@ -2,6 +2,7 @@
 // covered, with its width set by dragging its edge. Expand turns it into a full-page view of the
 // same conversation. The look is prototypes/look-and-feel/src/chat/ChatPanel.tsx.
 import {
+  memo,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -16,8 +17,9 @@ import { Pond } from "../brand/pond.tsx";
 import { useChatChord } from "../navigation/go-hint.tsx";
 import { Kbd } from "../navigation/kbd.tsx";
 import { chatKeys } from "../navigation/keys.ts";
+import { onDemand } from "../states/on-demand.ts";
+import { LoadingLine } from "../states/skeleton.tsx";
 import { AnsweredQuestions } from "./answered.tsx";
-import { AnswerCard } from "./answer-card.tsx";
 import type { ChatApi } from "./chat-api.ts";
 import type { DraftPreview } from "@dipper/core/browser";
 import { CubePreviewCard } from "./cube-preview.tsx";
@@ -34,7 +36,6 @@ import { useExpand, useStillPage } from "./expand.ts";
 import { ChatHeader } from "./header.tsx";
 import { PendingFollowUpList } from "./pending-follow-up.tsx";
 import { ActiveRoutineHeader } from "./routine-header.tsx";
-import type { TranscriptEntry } from "./routine-runs.ts";
 import { DateDivider, RoutineTranscriptBlocks } from "./routine-transcript.tsx";
 import {
   AgentAnswer,
@@ -48,11 +49,25 @@ import {
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { QuestionsForm } from "./questions.tsx";
-import { historyRows, keyedRows, ratedRows, replyPlaces, rowsOf, type Row } from "./rows.ts";
+import {
+  historyRows,
+  keyedRows,
+  ratedRows,
+  replyPlaces,
+  rowsOf,
+  type Row,
+  type TranscriptEntry,
+} from "./rows.ts";
 import type { ChatController } from "./use-chat.ts";
 import { WaitingLine } from "./waiting.tsx";
 import { useDocks, WidthHandle, useWidth } from "./width.tsx";
 import { starterLabel } from "./skills.ts";
+
+// Keep the chart renderers out of the shell until the conversation shows a visual answer.
+const { View: AnswerCard } = onDemand(
+  async () => (await import("./answer-card.tsx")).AnswerCard,
+  LoadingLine,
+);
 
 const STOPPED =
   "The agent stopped after many steps without an answer. Ask again, or narrow the question.";
@@ -230,25 +245,64 @@ function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewPr
   }
 }
 
-/** Follow a growing reply until the person scrolls away from the bottom. */
-function useFollowReply(view: ChatController["view"]) {
-  const ref = useRef<HTMLDivElement>(null);
-  const follows = useRef(true);
-  const { conversation } = view;
+/** Follow layout changes, including answers that finish drawing without a new chat event. */
+function ReplyScroller({
+  conversation,
+  children,
+}: {
+  readonly conversation: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const contents = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    follows.current = true;
-  }, [conversation]);
-  useLayoutEffect(() => {
-    if (follows.current && ref.current !== null) {
-      ref.current.scrollTo({ top: ref.current.scrollHeight });
+    const box = viewport.current;
+    const list = contents.current;
+    if (box === null || list === null) {
+      return;
     }
-  }, [view]);
-  const onScroll = ({ currentTarget }: { currentTarget: HTMLDivElement }): void => {
-    const { scrollHeight, clientHeight, scrollTop } = currentTarget;
-    // scrollTop can be fractional even when the other measurements are rounded.
-    follows.current = scrollHeight - clientHeight - scrollTop <= 2;
-  };
-  return { ref, onScroll };
+    // The last bottom we followed, or undefined while the person reads older messages.
+    let bottom: { top: number; height: number } | undefined = { top: 0, height: 0 };
+    const follow = (): void => {
+      if (bottom !== undefined) {
+        box.scrollTo({ top: box.scrollHeight });
+        bottom = { top: box.scrollTop, height: box.clientHeight };
+      }
+    };
+    const onScroll = (): void => {
+      const top = box.scrollTop;
+      // scrollTop can be fractional even when the other measurements are rounded.
+      const atEnd = (height: number) => box.scrollHeight - height - top <= 2;
+      // A late scroll event or the browser anchoring a row as Markdown loads can move
+      // us down. On resize the text may reflow at the old height before the box shrinks.
+      if (bottom !== undefined && (top >= bottom.top || atEnd(bottom.height))) {
+        return;
+      }
+      const height = box.clientHeight;
+      bottom = atEnd(height) ? { top, height } : undefined;
+    };
+    const observer = new ResizeObserver(follow);
+    observer.observe(box);
+    observer.observe(list);
+    box.addEventListener("scroll", onScroll);
+    return () => {
+      observer.disconnect();
+      box.removeEventListener("scroll", onScroll);
+    };
+  }, [conversation]);
+  return (
+    // relative keeps hidden screen-reader text inside the scroller, so it can't stretch the page.
+    // It scrolls up and down only: anything wider scrolls sideways in its own card. At either end,
+    // a scroll stops here instead of moving the page.
+    <div
+      ref={viewport}
+      className="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
+    >
+      <div ref={contents} className="flex flex-col gap-4">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 interface TranscriptProps {
@@ -271,43 +325,29 @@ function liveReply(row: Row, view: ChatController["view"]): boolean {
   );
 }
 
-interface EntryRenderProps {
-  readonly api: CardApi;
-  readonly chat: ChatController;
-  readonly entry: TranscriptEntry;
-  readonly fresh: boolean;
-  readonly newest: boolean;
+interface EntryRenderProps extends RowViewProps {
+  readonly animate: boolean;
+  readonly send: ChatController["send"];
   readonly revealOnHover: boolean;
   readonly answer: number | undefined;
-  readonly place: number | undefined;
   /** What the person can do next with the newest reply. None under any other row. */
   readonly steps: readonly NextStep[];
 }
 
-function EntryRow({
-  fresh,
-  api,
-  chat,
-  entry,
-  newest,
+// Pass only this row and its controls. The chat changes on every word, but saved rows keep
+// their identity, so they needn't parse and draw their answers again.
+const EntryRow = memo(function EntryRow({
+  animate,
+  send,
   revealOnHover,
   answer,
-  place,
   steps,
+  ...props
 }: EntryRenderProps): ReactNode {
-  const { row } = entry;
+  const { row, newest } = props;
   // Decide on mount only: don't replay history, or restart with each streamed word.
-  const [arriving] = useState(() => fresh && liveReply(row, chat.view));
-  const content = (
-    <RowView
-      row={row}
-      api={api}
-      newest={newest}
-      place={place}
-      onWithdraw={chat.withdraw}
-      onRunsEnded={chat.readAgain}
-    />
-  );
+  const [arriving] = useState(animate);
+  const content = <RowView {...props} />;
   return (
     <>
       {arriving ? <div className="min-w-0 motion-safe:animate-row-in">{content}</div> : content}
@@ -323,19 +363,18 @@ function EntryRow({
         <NextSteps
           steps={steps}
           onSend={(text) => {
-            chat.send({ text });
+            send({ text });
           }}
         />
       )}
     </>
   );
-}
+});
 
 const NO_STEPS: readonly NextStep[] = [];
 
 function Transcript({ api, chat, rows }: TranscriptProps) {
   const { view, current } = chat;
-  const scroll = useFollowReply(view);
   const rated = ratedRows(rows, view.running);
   const latest = [...rated.keys()].at(-1);
   const places = replyPlaces(rows);
@@ -344,17 +383,16 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
     () => nextStepsOf(rows, { running: view.running, writesSkills }),
     [rows, view.running, writesSkills],
   );
-  const entries = useMemo(
-    () => keyedRows(rows, current).map((item, index) => ({ ...item, index })),
-    [rows, current],
-  );
+  const entries = useMemo(() => keyedRows(rows, current), [rows, current]);
   const [initial] = useState(() => new Set(entries.map((entry) => entry.key)));
   const renderEntry = (entry: TranscriptEntry, quiet: boolean): ReactNode => (
     <EntryRow
-      entry={entry}
-      fresh={!quiet && !initial.has(entry.key)}
+      row={entry.row}
+      animate={!quiet && !initial.has(entry.key) && liveReply(entry.row, view)}
       api={api}
-      chat={chat}
+      send={chat.send}
+      onWithdraw={chat.withdraw}
+      onRunsEnded={chat.readAgain}
       newest={!quiet && entry.index === rows.length - 1}
       revealOnHover={quiet || entry.index !== latest}
       answer={rated.get(entry.index)}
@@ -363,13 +401,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
     />
   );
   return (
-    // relative keeps hidden screen-reader text inside the scroller, so it can't stretch the page.
-    // It scrolls up and down only: anything wider scrolls sideways in its own card. At either end,
-    // a scroll stops here instead of moving the page.
-    <div
-      {...scroll}
-      className="relative flex flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
-    >
+    <ReplyScroller conversation={view.conversation}>
       <RoutineTranscriptBlocks conversation={current} entries={entries} renderEntry={renderEntry} />
       {view.retrying === undefined ? null : (
         <ProgressLine text="The AI model is busy. Trying again…" />
@@ -393,7 +425,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
         />
       )}
       {view.stopped === "turn_limit" ? <ProblemLine message={STOPPED} /> : null}
-    </div>
+    </ReplyScroller>
   );
 }
 

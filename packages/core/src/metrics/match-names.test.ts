@@ -1,7 +1,39 @@
-import { describe, expect, it } from "vitest";
-import { namedIn, spansIn, type Named } from "./match-names.ts";
+import { describe, expect, it } from "bun:test";
+import { indexNames, namedIn, spansIn, type Named } from "./match-names.ts";
 
 describe("namedIn", () => {
+  it("doesn't read the catalog for a question with no words", () => {
+    let reads = 0;
+    const entry: Named = {
+      kind: "measure",
+      name: "sales.count",
+      get title() {
+        reads += 1;
+        return "Orders";
+      },
+    };
+    expect(namedIn(" ? ", [entry])).toEqual({ exact: new Set(), ambiguous: [] });
+    expect(reads).toBe(0);
+  });
+
+  it("keeps all ties in catalog order and partial overlaps, dropping fully nested names", () => {
+    const entries: Named[] = [
+      { name: "growth", kind: "term", title: "Growth" },
+      { name: "growth_rate", kind: "term", title: "Revenue growth" },
+      { name: "sales.total", kind: "measure", title: "Net revenue", aliases: ["Net revenues"] },
+      { name: "sales.net", kind: "measure", title: "Net", aliases: ["net revenue"] },
+    ];
+    const text = "net revenues growth";
+    const result = namedIn(text, entries);
+    expect([...result.exact]).toEqual(["sales.total", "sales.net", "growth_rate"]);
+    expect(result.ambiguous).toEqual([
+      { words: "net revenues", names: ["sales.net", "sales.total"] },
+    ]);
+    expect(spansIn(text, entries)).toEqual([
+      { from: 0, to: 12, words: "net revenues", names: ["sales.net", "sales.total"] },
+    ]);
+  });
+
   it("matches an accented letter however the text stores it", () => {
     // The title holds é as one character, and the text as e followed by a separate accent.
     const entries: Named[] = [
@@ -57,6 +89,19 @@ describe("spansIn", () => {
     { name: "orders.channel", kind: "dimension", title: "Channel" },
     { name: "visits.channel", kind: "dimension", title: "Channel" },
   ];
+
+  it("reads the catalog just once across edits and keeps each text's original offsets", () => {
+    const index = indexNames(entries.values());
+    expect(spansIn("Orders", index)).toEqual([
+      { from: 0, to: 6, words: "Orders", names: ["orders.count"] },
+    ]);
+    expect(spansIn("🔍 Net—revenue", index)).toEqual([
+      { from: 3, to: 14, words: "Net—revenue", names: ["sales.net_revenue"] },
+    ]);
+    expect(spansIn("by Channel", index)).toEqual([
+      { from: 3, to: 10, words: "Channel", names: ["orders.channel"] },
+    ]);
+  });
 
   it("says where each name is, as the text has it, with what it may mean", () => {
     const text = "Revenue and Net  revenue per order, by channels?";

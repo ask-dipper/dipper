@@ -92,6 +92,20 @@ that version, and reads Compose settings and `contract.json` from the release im
 It keeps the client's existing lake and Dagster history. Don't start a pinned client with
 `platform development up` from a moving checkout.
 
+### Keep settings files private
+
+Dipper checks the client's ignored `.env`, the host's `.env` (or `DIPPER_ENV_FILE`), and the
+`pipelines.env` used by `pnpm client:restart`. Each existing file must be a regular file owned
+by the account running that command, with one link and mode `0600` or `0400`. Symlinks are
+refused. Keep these files and backups on encrypted storage, with no extra readers through
+access control lists. Only the account that runs the stack should be able to write the parent
+directories.
+
+Before upgrading, verify each path and owner and remove any extra copies or links from use.
+On an ordinary file you own, run `chmod 600 <path>`. To create a new settings file, set
+`umask 077` before copying its template and filling in credentials. Restart checks happen
+before services stop. Rotate any credentials that other users could have read.
+
 ### Fill in the client's `.env`
 
 Copy `.env.example` to `.env` in the client's repo and fill in every value:
@@ -105,6 +119,18 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
   as the one in the Pipelines checkout you built it from.
 - `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
 - `PGPASSWORD` is the reader password, from the reader password file.
+
+### Isolate code runs
+
+On a built or publicly served web app, set `DIPPER_SANDBOX_RUNTIME` to a kernel sandbox
+configured on the Docker daemon, such as `runsc` for gVisor. Verify that the name maps to
+that runtime. Dipper passes the name to Docker and never retries a failed run without it.
+Use a dedicated sandbox daemon or isolated host. The web account must have no access to the
+Docker daemon that controls ingestion, its mounts, or the workspace private key.
+
+Without a runtime, or with the ordinary `runc` runtime, code runs, statistics and offline
+Python pipe tests are unavailable. Sign-in and queries still work. The exception
+`DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1` is for local development on loopback.
 
 ### Bucket-backed DuckLake
 
@@ -137,6 +163,30 @@ from the extension registry after that build.
 
 ### Share source credentials with Dagster
 
+Dipper saves one encrypted JSON file per connector or named connection. Several sources may use
+the same file. The form sends new values to the Dipper server over HTTPS. The server encrypts
+them in memory with the workspace's public key before writing any file. Only the Pipelines
+ingestion service and its runs receive the private key. Keep Dipper under a different account,
+without access to the private key, Docker socket, ingestion state or its backups.
+
+Before the first save, follow [Pipelines' preparation and upgrade guide](https://github.com/ask-dipper/pipelines/blob/main/docs/encrypted-source-settings.md)
+on the pinned release. Stop writes and drain runs. Prepare a **new** settings directory even
+for a fresh workspace. The offline ingestion tool encrypts and verifies any existing JSON files
+and publishes only `source-settings.pub` alongside them. Preserve Dipper's private notes separately.
+Point both services at the prepared folder and mount `SOURCE_SETTINGS_KEY_HOST_PATH` only in
+Pipelines. Set `DIPPER_PIPELINES_CONTRACT` to the matching release's contract. Confirm ingestion
+can load the sources before reopening the form. A missing public key or an older contract
+prevents a save. Installing Dipper alone never converts existing files.
+
+Protect the volume and any backups with encryption and limit who can restore them. Keep both
+the settings directory and its parent under trusted ownership. Only the owner may write the directory. Use regular files and real directories,
+without symbolic links or hard links to other files. Dipper refuses to save or remove credentials
+inside the client checkout.
+
+Dipper keeps who saved a key, the time and confirmed hosts in a private `.dipper` directory
+inside the settings directory. This directory needs mode `0700` and new notes use `0600`.
+Pipelines doesn't need those notes. Check permissions on existing files without opening them.
+
 When Dipper and Dagster run as different users on Linux, give the workspace a private settings
 folder that Dipper owns and that belongs to the workspace’s dedicated Dagster group. Use the group
 ID that the ingestion service and its run containers map to on the host (normally `10001` with
@@ -164,8 +214,13 @@ find "$settings_dir" -maxdepth 1 -type f -name '*.json' -printf '%m %U:%G %f\n'
 For each source settings file that does not match `640` and the Dagster group, confirm its path
 is a regular file owned by Dipper, then run `sudo chgrp "$dagster_gid" "$settings_file"` and
 `chmod 0640 "$settings_file"`. In the ingestion container, run `test -r` on its mounted path to
-verify access. This does not read or replace the saved key. If you roll back Dipper, the files stay
-readable with those permissions, but the older release may again save new keys with mode `0600`.
+verify access. This does not read or replace the saved key.
+
+Keep the original folder restricted and offline until verification finishes. For rollback before
+any new saves, stop both services and restore both previous versions, mounts and contract together.
+An older Dipper writer can replace an encrypted file with plaintext. After a new save, keep the
+encrypted directory paired with its key and roll forward. Retire old plaintext copies and backups
+according to policy and rotate upstream credentials where exposure is possible.
 
 ### Start Dipper and sign in
 
@@ -199,7 +254,43 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
    lists. Restore the prior schedule state and confirm the next scheduled run succeeds. These are
    separate checks: if the next run is not due yet, record that it is still unverified.
 
+### Upgrade the sign-in database
+
+The managed Postgres database uses one random password per stack. The first
+`pnpm client:restart <client>` on this version upgrades the existing volume in place. For a
+standalone stack, stop the web process and run `pnpm stack` before starting it again. Take a
+protected backup of the database first. Run setup and the web process under the same account.
+
+Dipper keeps the password in `~/.dipper/postgres/<compose-project>` with mode `0600` in a
+`0700` directory. Keep that folder on encrypted storage outside repos, Cube mounts and Docker
+build contexts. Only Postgres gets the read-only file mount. The CLI and web server read the
+file directly. No password belongs in a command argument. Acme's explicitly configured external
+database and the warehouse's own Postgres credentials are separate.
+
+At startup Dipper stops the managed database. For an existing volume it sets the password on
+the stack's `dipper` role over a private socket before publishing the loopback port. A fresh
+volume uses the same file at initialization. If the upgrade fails, leave the web app stopped,
+check the volume, ownership and file permissions, then retry. Do not remove the volume.
+Check that a listed person can sign in and their saved pins are present before resuming use.
+
+Keep the new stack scripts with the upgraded database. Older releases expect the shared
+development password. If you must roll back, restore a protected backup in isolation and
+keep the old service offline until it can use a private credential.
+
 ### Run the live web app as a service
+
+Run the CLI and web app under the same dedicated account. Keep `DIPPER_DATA_DIR` on an
+encrypted volume and encrypt backups. Dipper stores conversations, chat attachments and draft
+content there. It restricts their own folders to the account (mode `0700`) and their files to
+`0600` on creation or access, including when reopening an existing conversation database.
+Keep other users from writing to the parent directory. Cube needs its separate `cube-drafts`
+mount. Do not grant it access to the entire data directory.
+
+For hosted chat, set `models.primary` in the client's `dipper.config.yaml` to an API-backed
+`provider/model` and give the service that provider's credentials. Keep credentials out of
+the client repo. An explicit `--model` takes precedence. Without either model, chat stays off.
+A release, public address or tunnel never uses the developer's personal Pi login. Only
+`pnpm web:chat` on the development server's local loopback address defaults to that account.
 
 The web app on port 5173 is for the person hosting the client. The one its people sign in to, such
 as behind Tailscale with Google sign-in, runs as a systemd `--user` service on the client's Linux

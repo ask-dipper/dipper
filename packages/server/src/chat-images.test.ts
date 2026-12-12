@@ -1,7 +1,7 @@
 // Images and CSV files in the chat routes (concept/chat.md#images): a message may carry them, past
 // the size other requests are held to, and only their owner reads images back.
 import { scriptedAgent } from "@dipper/agent/testing";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { call } from "../test/http-harness.ts";
 import { closeServers, NO_CUBE_URL, repoDir, startTestServer } from "../test/server-harness.ts";
 
@@ -58,6 +58,7 @@ describe("images in the chat routes", () => {
     const sent = await as(SAM, messages, { text: "", images: [PNG] });
     expect(sent).toMatchObject({ status: 200, body: { ok: true } });
     const detail = await as(SAM, `/api/chat/conversations/${id}`);
+    expect(detail.headers["cache-control"]).toBe("no-store");
     const ref = /"ref":"([^"]+)"/.exec(JSON.stringify(detail.body))?.[1] ?? "";
     expect(ref).not.toBe("");
     expect(JSON.stringify(detail.body)).not.toContain(PNG.base64);
@@ -68,7 +69,7 @@ describe("images in the chat routes", () => {
       "content-type": "image/png",
       "content-length": "70",
       "x-content-type-options": "nosniff",
-      "cache-control": "private, max-age=31536000, immutable",
+      "cache-control": "no-store",
     });
     expect((await as("maya@acme.com", path)).status).toBe(404);
     expect((await as(SAM, `/api/chat/conversations/${id}/images/none.0`)).status).toBe(404);
@@ -87,9 +88,10 @@ describe("images in the chat routes", () => {
     await start();
     const { messages } = await conversation();
     const wrong = await as(SAM, messages, { text: "Look", images: [{ ...PNG, base64: "AAAA" }] });
+    const message: unknown = expect.stringMatching(/claims to be/);
     expect(wrong).toMatchObject({
       status: 400,
-      body: { ok: false, error: { code: "invalid_input", message: /claims to be/ } },
+      body: { ok: false, error: { code: "invalid_input", message } },
     });
   });
 
@@ -132,9 +134,10 @@ describe("CSV files in the chat routes", () => {
       status: 400,
       body: { ok: false, error: { code: "invalid_input" } },
     });
+    const message: unknown = expect.stringMatching(/a header row, then/);
     expect(await as(SAM, messages, { text: "", files: [csv("store,region\n")] })).toMatchObject({
       status: 400,
-      body: { ok: false, error: { code: "invalid_input", message: /a header row, then/ } },
+      body: { ok: false, error: { code: "invalid_input", message } },
     });
   });
 

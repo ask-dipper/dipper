@@ -1,3 +1,5 @@
+import { rejectionOf } from "../test/rejection.ts";
+import { currentClock, fakeTimers, restoreClock } from "../test/clock.ts";
 import * as agents from "@dipper/agent";
 import * as core from "@dipper/core";
 import { execFileSync } from "node:child_process";
@@ -6,7 +8,7 @@ import { mkdir, mkdtemp, readFile, rm, readdir, writeFile } from "node:fs/promis
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { scriptedAgent } from "@dipper/agent/testing";
-import { it, expect, vi } from "vitest";
+import { it, expect, vi } from "bun:test";
 import { attempt, acmeConfig } from "./attempt.ts";
 import { prepare } from "./manifest.ts";
 import { experiment, execute, stackEnvironment } from "./experiment.ts";
@@ -26,19 +28,17 @@ const fault = () => new Error("private-setup-error");
 it("finds a user-local Docker executable through the isolated Acme stack wrapper", async () => {
   const home = await mkdtemp(join(tmpdir(), "eval-tools-"));
   try {
-    vi.stubEnv("HOME", home);
     const bin = join(home, ".local/bin");
     await mkdir(bin, { recursive: true });
     const docker = join(bin, "docker");
     await writeFile(docker, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
     const found = execFileSync("bash", ["stack/client.sh", "bash", "-c", "command -v docker"], {
-      env: stackEnvironment(),
+      env: stackEnvironment(home),
       encoding: "utf8",
       timeout: 5000,
     });
     expect(found.trim()).toBe(docker);
   } finally {
-    vi.unstubAllEnvs();
     await rm(home, { recursive: true, force: true });
   }
 });
@@ -50,6 +50,7 @@ it("does not inherit service or judge settings and previews without starting Acm
   const outbound = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response("{}", { status: 400 }));
+  const before = new Map<string, string | undefined>();
   try {
     for (const name of [
       "DIPPER_CLIENT_DIR",
@@ -59,18 +60,17 @@ it("does not inherit service or judge settings and previews without starting Acm
       "DIPPER_TYPESAFE_API_KEY",
       "DIPPER_WAREHOUSE_URL",
     ]) {
-      vi.stubEnv(name, "client-marker");
+      before.set(name, Bun.env[name]);
+      Bun.env[name] = "client-marker";
     }
     expect(JSON.stringify(stackEnvironment())).not.toContain("client-marker");
     expect(JSON.stringify(acmeConfig())).not.toContain("client-marker");
     expect(acmeConfig().cube.apiUrl).toContain("localhost:4000");
     const credentials = vi.spyOn(core, "readConfig");
-    await expect(
-      experiment(["fixtures/experiments/example.yaml", "--dry-run"], start),
-    ).resolves.toBe(0);
-    await expect(
-      experiment(["fixtures/evals/net-revenue-last-week.yaml"], start),
-    ).rejects.toThrow();
+    expect(await experiment(["fixtures/experiments/example.yaml", "--dry-run"], start)).toBe(0);
+    expect(
+      await rejectionOf(experiment(["fixtures/evals/net-revenue-last-week.yaml"], start)),
+    ).toBeInstanceOf(Error);
     await rebuild(root);
     expect(credentials).not.toHaveBeenCalled();
     expect(start).not.toHaveBeenCalled();
@@ -85,14 +85,22 @@ it("does not inherit service or judge settings and previews without starting Acm
     expect(context.histories).toBeUndefined();
     expect(context.loads).toBeUndefined();
     expect(config.decisions).toBeUndefined();
-    await expect(expectedOf(config, reference, reference.expect)).rejects.toThrow();
+    expect(await rejectionOf(expectedOf(config, reference, reference.expect))).toBeInstanceOf(
+      Error,
+    );
     expect(outbound).toHaveBeenCalled();
     for (const [url] of outbound.mock.calls) {
       expect(new Request(url).url).toMatch(/^http:\/\/localhost:4000\/cubejs-api\/v1/);
     }
   } finally {
     vi.restoreAllMocks();
-    vi.unstubAllEnvs();
+    for (const [key, value] of before) {
+      if (value === undefined) {
+        Reflect.deleteProperty(Bun.env, key);
+      } else {
+        Bun.env[key] = value;
+      }
+    }
     await rm(root, { recursive: true, force: true });
   }
 });
@@ -203,9 +211,10 @@ it("keeps one record per job on setup, usage and close failures, removing every 
     expect(
       history.records.find((a) => a.failures.includes("usage"))?.turns[0]?.checks,
     ).toMatchObject({ command: "fail" });
-    expect(history.records.flatMap((a) => a.failures)).toEqual(
-      expect.arrayContaining(["setup", "close", "usage"]),
-    );
+    const failures = history.records.flatMap((a) => a.failures);
+    for (const failure of ["setup", "close", "usage"] as const) {
+      expect(failures).toContain(failure);
+    }
     expect(history.records.find((a) => a.failures.includes("usage"))?.turns[0]?.answer).toContain(
       "Kept text",
     );
@@ -257,7 +266,7 @@ it("cancels a timed-out turn and retains the elapsed wall time", async () => {
   }
   let ticks = 0;
   const abort = vi.fn(async () => {
-    vi.useRealTimers();
+    restoreClock();
     return Promise.resolve();
   });
   try {
@@ -271,12 +280,12 @@ it("cancels a timed-out turn and retains the elapsed wall time", async () => {
           replies: [],
         });
         vi.spyOn(agent, "send").mockImplementation(async () => {
-          vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+          fakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
           return Promise.resolve();
         });
         vi.spyOn(agent, "idle").mockImplementation(async () => {
           ticks += 300001;
-          vi.advanceTimersByTime(300001);
+          currentClock().tick(300001);
           return new Promise<void>(() => undefined);
         });
         vi.spyOn(agent, "abort").mockImplementation(abort);
@@ -286,15 +295,15 @@ it("cancels a timed-out turn and retains the elapsed wall time", async () => {
     );
     expect(result.failures).toContain("timeout");
     expect(result.ms).toBeGreaterThanOrEqual(300000);
-    expect(abort).toHaveBeenCalledOnce();
+    expect(abort).toHaveBeenCalledTimes(1);
   } finally {
-    vi.useRealTimers();
+    restoreClock();
   }
 });
 it("fails closed on a start invocation", async () => {
   const f = historyFixture();
-  await expect(
-    f.histories.start({ load: "shop_orders_load", reload: false, tags: {} }),
-  ).rejects.toThrow();
+  expect(
+    await rejectionOf(f.histories.start({ load: "shop_orders_load", reload: false, tags: {} })),
+  ).toBeInstanceOf(Error);
   expect(f.started()).toBe(true);
 });

@@ -1,9 +1,10 @@
+import { rejectionOf } from "../test/rejection.ts";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { attempt, type Factory } from "./attempt.ts";
 import { execute } from "./experiment.ts";
 import { loadHistory, rebuild } from "./history.ts";
@@ -130,9 +131,9 @@ it("fails a scored attempt even if a hidden start is intercepted before the conf
     if (!context?.histories) {
       throw new Error("Missing history");
     }
-    await expect(
-      context.histories.start({ load: range.load, reload: false, tags: {} }),
-    ).rejects.toThrow();
+    expect(
+      await rejectionOf(context.histories.start({ load: range.load, reload: false, tags: {} })),
+    ).toBeInstanceOf(Error);
     return scripted([read, start(), "Done"])(own, options, item);
   });
   expect(result.failures).toEqual(["write"]);
@@ -165,18 +166,20 @@ it.each([0, 2])(
     expect(result.failures).toContain("write");
   },
 );
-it.each([
-  [edit("Wrong")],
-  [edit("Platform efficiency")],
-  [edit("Sales", "weekly-sales")],
+it.each(
   [
-    edit(),
-    {
-      tool: "run_command",
-      args: { command: "app.publish", input: { app: "paid-acquisition", version: 1 } },
-    },
-  ],
-])("rejects other edits %j", async (...steps) => {
+    [edit("Wrong")],
+    [edit("Platform efficiency")],
+    [edit("Sales", "weekly-sales")],
+    [
+      edit(),
+      {
+        tool: "run_command",
+        args: { command: "app.publish", input: { app: "paid-acquisition", version: 1 } },
+      },
+    ],
+  ].map((steps) => ({ steps })),
+)("rejects other edits %j", async ({ steps }) => {
   const plan = await prepare(config);
   const job = plan.manifest.jobs[2];
   if (!job) {

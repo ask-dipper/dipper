@@ -2,7 +2,7 @@
 // admin touches the admin flag or an admin, and nobody changes themselves.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runAccess } from "../test/access-op.ts";
@@ -144,7 +144,7 @@ describe("tokens left from an earlier listing", () => {
     await tokens.create("sam@acme.com", "Laptop", 90);
     const as = { ...contextIn(dir, "maya@acme.com", fake.cube), tokens };
     await runAccess("person.change", { email: "sam@acme.com", role: "editor" }, as);
-    await expect(tokens.list()).resolves.toHaveLength(1);
+    expect(await tokens.list()).toHaveLength(1);
   });
 });
 
@@ -169,7 +169,7 @@ describe("person.remove", () => {
     expect((await tokens.list()).map(({ owner }) => owner)).toEqual(["maya@acme.com"]);
 
     await runAccess("person.add", { email: "sam@acme.com", role: "viewer" }, as);
-    await expect(tokens.list("sam@acme.com")).resolves.toEqual([]);
+    expect(await tokens.list("sam@acme.com")).toEqual([]);
   });
 
   it("refuses to remove oneself", async () => {

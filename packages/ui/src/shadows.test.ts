@@ -3,7 +3,7 @@
 // as shadow-md, are a fixed black that no theme or mode changes, so no file may use one.
 //
 // The scan covers UI and charts source files, including vendored code.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readStyleSource, styleSources } from "../test/client/style-sources.ts";
 
 /** Tailwind's own shadow sizes, with or without a variant in front, and its bare `shadow`. */

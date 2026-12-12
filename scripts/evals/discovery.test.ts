@@ -1,7 +1,8 @@
+import { rejectionOf } from "../test/rejection.ts";
 import { scriptedAgent } from "@dipper/agent/testing";
 import { readFile } from "node:fs/promises";
 import { contextFor, listCommands, type Decider } from "@dipper/core";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { page } from "./dashboard.ts";
 import { totalCost } from "./metrics.ts";
 import { complete } from "./history.ts";
@@ -56,7 +57,7 @@ it.each([
     const context = await contextFor(acmeConfig(), "sam@acme.com", { name: "chat" });
     const decide = ranked();
     const answer = await suggest(mode, ask, context, decide);
-    expect(decide).toHaveBeenCalledOnce();
+    expect(decide).toHaveBeenCalledTimes(1);
     const request = decide.mock.calls[0]?.[0];
     expect(request?.state).toBe(ask);
     const questions = Object.values(request?.questions ?? {});
@@ -153,13 +154,21 @@ it("runs no discovery for the control and exactly one per experimental conversat
 it("allows discovery previews without a key and refuses paid jobs before starting the stack when unconfigured", async () => {
   const start = vi.fn();
   const file = "fixtures/experiments/jev-command-discovery.yaml";
-  vi.stubEnv("DIPPER_TYPESAFE_API_KEY", "");
+  const key = "DIPPER_TYPESAFE_API_KEY";
+  const previous = Bun.env[key];
+  Bun.env[key] = "";
   try {
-    await expect(experiment([file, "--dry-run"], start)).resolves.toBe(0);
-    await expect(experiment([file], start)).rejects.toThrow("DIPPER_TYPESAFE_API_KEY");
+    expect(await experiment([file, "--dry-run"], start)).toBe(0);
+    expect((await rejectionOf(experiment([file], start))).message).toContain(
+      "DIPPER_TYPESAFE_API_KEY",
+    );
     expect(start).not.toHaveBeenCalled();
   } finally {
-    vi.unstubAllEnvs();
+    if (previous === undefined) {
+      Reflect.deleteProperty(Bun.env, key);
+    } else {
+      Bun.env[key] = previous;
+    }
   }
 });
 it("supplies no instructions for weak matches or a timeout", async () => {

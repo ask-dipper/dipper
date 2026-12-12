@@ -1,6 +1,7 @@
 import { callLine, doneLine, fakeSandbox } from "@dipper/core";
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { resultName } from "../conversations/shown.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
@@ -111,7 +112,7 @@ it("charts the prior script's rows unchanged in live and reopened chat without a
     },
     result: { columns: table.columns, current: { rows: table.rows, truncated: false } },
   };
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(
       events.find((event) => event.type === "tool_end" && event.tool === "answer.chart"),
     ).toMatchObject({ ok: true, answer });

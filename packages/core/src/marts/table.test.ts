@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { tableOf } from "./table.ts";
 
 const marts = ["fct_orders", "dim_products", "fct_refunds", "dim_calendar"].map((name) => ({

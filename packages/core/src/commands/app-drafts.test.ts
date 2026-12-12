@@ -2,7 +2,7 @@
 import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { fileAppDrafts } from "../apps/drafts/draft.ts";
 import { runCommand } from "../registry.ts";
 import { contextIn, failed, fileIn } from "./client-repo.ts";
@@ -35,9 +35,9 @@ describe("app.edit", () => {
     });
     // Moved back to where the published app has it, nothing differs any more.
     const back = { op: "layout.move", id: "margin", x: 6, y: 0 };
-    await expect(
-      repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [back] }),
-    ).resolves.toMatchObject({ ok: true, result: { changed: [] } });
+    expect(
+      await repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [back] }),
+    ).toMatchObject({ ok: true, result: { changed: [] } });
   });
 
   it("puts the ops in the app's draft, and leaves the published app as it is", async () => {
@@ -68,7 +68,7 @@ describe("app.edit", () => {
         },
       },
     });
-    await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
+    expect(await fileIn(repo.repoDir)).toBe(SALES);
   });
 
   it("shows viewers the published app, and tells editors that a draft exists", async () => {
@@ -85,20 +85,20 @@ describe("app.edit", () => {
       updatedAt: "2026-11-18T14:00:00.000Z",
       published: true,
     };
-    await expect(repo.run("li@acme.com", "app.get", { app: "sales" })).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.get", { app: "sales" })).toMatchObject({
       result: { layout: [{}, {}], draft },
     });
-    await expect(repo.run("li@acme.com", "app.list", {})).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.list", {})).toMatchObject({
       result: [{ id: "sales", draft }],
     });
   });
 
   it("applies every op or none", async () => {
     const broken = { op: "component.remove", id: "nothing" };
-    await expect(
-      repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend, broken] }),
-    ).resolves.toEqual(failed("invalid_input", "There is no component nothing."));
-    await expect(repo.drafts.get("sales")).resolves.toEqual({ version: 0, draft: undefined });
+    expect(
+      await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend, broken] }),
+    ).toEqual(failed("invalid_input", "There is no component nothing."));
+    expect(await repo.drafts.get("sales")).toEqual({ version: 0, draft: undefined });
   });
 
   it("lands every change made at once through two stores on one drafts folder", async () => {
@@ -157,25 +157,34 @@ describe("app.edit", () => {
       ops: [resizeOrders],
     });
     expect(stale).toMatchObject({ ok: false, error: { code: "conflict" } });
-    await expect(
-      repo.run("omar@acme.com", "app.edit", { app: "sales", version: 1, ops: [resizeOrders] }),
-    ).resolves.toMatchObject({ ok: true, result: { version: 2 } });
+    expect(
+      await repo.run("omar@acme.com", "app.edit", {
+        app: "sales",
+        version: 1,
+        ops: [resizeOrders],
+      }),
+    ).toMatchObject({ ok: true, result: { version: 2 } });
   });
 
   it("never matches a version read from a draft that was discarded since", async () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
     await repo.run("li@acme.com", "app.discard", { app: "sales" });
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
-    await expect(
-      repo.run("omar@acme.com", "app.edit", { app: "sales", version: 1, ops: [resizeOrders] }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(
+      await repo.run("omar@acme.com", "app.edit", {
+        app: "sales",
+        version: 1,
+        ops: [resizeOrders],
+      }),
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
   });
 
   it("says where drafts are missing a place to live", async () => {
     const context = contextIn(repo.repoDir, "li@acme.com", fake.cube);
-    await expect(
-      runCommand("app.edit", { app: "sales", ops: [addTrend] }, context),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    expect(await runCommand("app.edit", { app: "sales", ops: [addTrend] }, context)).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
   });
 });
 
@@ -185,9 +194,9 @@ describe("app.draft.undo", () => {
     const view = await repo.run("li@acme.com", "app.draft.get", { app: "sales" });
     expect(view).toMatchObject({ result: { changes: [{ summary: "add Trend" }, {}] } });
     const id = (await repo.drafts.get("sales")).draft?.entries[0]?.id;
-    await expect(
-      repo.run("omar@acme.com", "app.draft.undo", { app: "sales", change: id }),
-    ).resolves.toMatchObject({
+    expect(
+      await repo.run("omar@acme.com", "app.draft.undo", { app: "sales", change: id }),
+    ).toMatchObject({
       ok: true,
       result: {
         version: 2,
@@ -200,10 +209,11 @@ describe("app.draft.undo", () => {
   it("undoes the person's own last change when none is named", async () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
     await repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [resizeOrders] });
-    await expect(
-      repo.run("li@acme.com", "app.draft.undo", { app: "sales" }),
-    ).resolves.toMatchObject({ ok: true, result: { changes: [{ summary: "resize Orders" }] } });
-    await expect(repo.run("li@acme.com", "app.draft.undo", { app: "sales" })).resolves.toEqual(
+    expect(await repo.run("li@acme.com", "app.draft.undo", { app: "sales" })).toMatchObject({
+      ok: true,
+      result: { changes: [{ summary: "resize Orders" }] },
+    });
+    expect(await repo.run("li@acme.com", "app.draft.undo", { app: "sales" })).toEqual(
       failed("not_found", "You have no change in this draft to undo."),
     );
   });
@@ -224,40 +234,41 @@ describe("app.draft.undo", () => {
         /^Undoing that would break a later change: .*Undo the later change first\.$/,
       ),
     );
-    await expect(
-      repo.run("li@acme.com", "app.draft.undo", { app: "sales", change: "nope" }),
-    ).resolves.toEqual(failed("not_found", "The draft has no change nope."));
+    expect(
+      await repo.run("li@acme.com", "app.draft.undo", { app: "sales", change: "nope" }),
+    ).toEqual(failed("not_found", "The draft has no change nope."));
   });
 });
 
 describe("app.discard", () => {
   it("deletes the draft, and the published app stays", async () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
-    await expect(repo.run("omar@acme.com", "app.discard", { app: "sales" })).resolves.toEqual({
+    expect(await repo.run("omar@acme.com", "app.discard", { app: "sales" })).toEqual({
       ok: true,
       result: { app: "sales" },
     });
-    await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toEqual(
+    expect(await repo.run("li@acme.com", "app.draft.get", { app: "sales" })).toEqual(
       failed("not_found", "Weekly sales has no draft."),
     );
-    await expect(repo.run("li@acme.com", "app.discard", { app: "sales" })).resolves.toEqual(
+    expect(await repo.run("li@acme.com", "app.discard", { app: "sales" })).toEqual(
       failed("not_found", "Weekly sales has no draft."),
     );
-    await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
+    expect(await fileIn(repo.repoDir)).toBe(SALES);
   });
 
   it("refuses a draft that changed since the version the caller read, and keeps it", async () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
     await repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [resizeOrders] });
-    await expect(
-      repo.run("li@acme.com", "app.discard", { app: "sales", version: 1 }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-    await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toMatchObject(
-      { result: { version: 2, changes: [{}, {}] } },
-    );
-    await expect(
-      repo.run("li@acme.com", "app.discard", { app: "sales", version: 2 }),
-    ).resolves.toEqual({ ok: true, result: { app: "sales" } });
+    expect(
+      await repo.run("li@acme.com", "app.discard", { app: "sales", version: 1 }),
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await repo.run("li@acme.com", "app.draft.get", { app: "sales" })).toMatchObject({
+      result: { version: 2, changes: [{}, {}] },
+    });
+    expect(await repo.run("li@acme.com", "app.discard", { app: "sales", version: 2 })).toEqual({
+      ok: true,
+      result: { app: "sales" },
+    });
   });
 });
 
@@ -282,12 +293,10 @@ describe("app.create", () => {
     expect(listed).toMatchObject({
       result: [{ id: "ads", draft: { published: false, changes: 2 } }],
     });
-    await expect(repo.run("maya@acme.com", "app.draft.get", { app: "ads" })).resolves.toMatchObject(
-      {
-        ok: true,
-      },
-    );
-    await expect(repo.run("li@acme.com", "app.draft.get", { app: "ads" })).resolves.toEqual(
+    expect(await repo.run("maya@acme.com", "app.draft.get", { app: "ads" })).toMatchObject({
+      ok: true,
+    });
+    expect(await repo.run("li@acme.com", "app.draft.get", { app: "ads" })).toEqual(
       failed("not_found", "There is no app ads."),
     );
     const others = await repo.run("li@acme.com", "app.list", {});
@@ -298,13 +307,13 @@ describe("app.create", () => {
   it("lists never-published apps after published ones and leaves them out of archives", async () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
     await repo.run("li@acme.com", "app.create", { app: "ads", title: "Ad spend" });
-    await expect(repo.run("li@acme.com", "app.list", {})).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.list", {})).toMatchObject({
       result: [
         { id: "sales", draft: { published: true } },
         { id: "ads", draft: { published: false } },
       ],
     });
-    await expect(repo.run("li@acme.com", "app.list", { archived: true })).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.list", { archived: true })).toMatchObject({
       result: [],
     });
   });
@@ -330,31 +339,31 @@ describe("app.create", () => {
       "not_found",
       'App ads isn\'t published yet, and app.get reads only published apps. It exists as a draft: read it with app.draft.get {"app":"ads"}, and publish it with app.publish.',
     );
-    await expect(repo.run("ana@acme.com", "app.get", { app: "ads" })).resolves.toEqual(onlyDraft);
-    await expect(repo.run("maya@acme.com", "app.get", { app: "ads" })).resolves.toEqual(onlyDraft);
+    expect(await repo.run("ana@acme.com", "app.get", { app: "ads" })).toEqual(onlyDraft);
+    expect(await repo.run("maya@acme.com", "app.get", { app: "ads" })).toEqual(onlyDraft);
     // Someone the draft doesn't let see the app learns nothing of it.
-    await expect(repo.run("li@acme.com", "app.get", { app: "ads" })).resolves.toEqual(
+    expect(await repo.run("li@acme.com", "app.get", { app: "ads" })).toEqual(
       failed("not_found", "There is no app ads."),
     );
-    await expect(repo.run("sam@acme.com", "app.get", { app: "ads" })).resolves.toEqual(
+    expect(await repo.run("sam@acme.com", "app.get", { app: "ads" })).toEqual(
       failed("not_found", "There is no app ads."),
     );
-    await expect(repo.run("ana@acme.com", "app.get", { app: "nope" })).resolves.toEqual(
+    expect(await repo.run("ana@acme.com", "app.get", { app: "nope" })).toEqual(
       failed("not_found", "There is no app nope."),
     );
   });
 
   it("refuses an id an app or a draft already has", async () => {
     const taken = failed("conflict", "There is already an app sales. Pick another id.");
-    await expect(
-      repo.run("ana@acme.com", "app.create", { app: "sales", title: "Mine" }),
-    ).resolves.toEqual(taken);
+    expect(await repo.run("ana@acme.com", "app.create", { app: "sales", title: "Mine" })).toEqual(
+      taken,
+    );
     await repo.run("ana@acme.com", "app.create", { app: "ads", title: "Ads" });
-    await expect(
-      repo.run("li@acme.com", "app.create", { app: "ads", title: "Ads" }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-    await expect(
-      repo.run("sam@acme.com", "app.create", { app: "mine", title: "Mine" }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await repo.run("li@acme.com", "app.create", { app: "ads", title: "Ads" })).toMatchObject(
+      { ok: false, error: { code: "conflict" } },
+    );
+    expect(
+      await repo.run("sam@acme.com", "app.create", { app: "mine", title: "Mine" }),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 });

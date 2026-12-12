@@ -105,6 +105,7 @@ type BarProps = Pick<FrameProps, "id" | "title" | "dataset" | "metric" | "status
 
 /** The card's title bar: its title, unless the card is bare, and its actions. */
 function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode {
+  const editing = useEdit() !== undefined;
   return (
     <header
       // An editor drags the component by its title bar (layout/edit/handle.ts), but not by the
@@ -115,14 +116,21 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
       {look === LOOK.bare ? null : <Heading id={id} title={title} metric={metric} />}
       <div data-no-drag className={look.actions}>
         {status}
-        <AskAbout id={id} title={title} />
-        <AlertMe dataset={dataset} title={title} />
-        <ExportMenu id={id} dataset={dataset} />
+        {editing ? null : (
+          <>
+            <AskAbout id={id} title={title} />
+            <AlertMe dataset={dataset} title={title} />
+            <ExportMenu id={id} dataset={dataset} />
+          </>
+        )}
       </div>
     </header>
   );
 }
 
+function menuTitle({ title, bare, id }: FrameProps): string {
+  return title ?? (bare === true ? "note" : id);
+}
 export function Frame(props: FrameProps): ReactNode {
   const { id, title, dataset, metric, status, gap, children } = props;
   const { datasets, changed } = usePage();
@@ -148,7 +156,7 @@ export function Frame(props: FrameProps): ReactNode {
     </section>
   );
   return (
-    <CardMenu id={id} title={title ?? id}>
+    <CardMenu id={id} title={menuTitle(props)}>
       {card}
     </CardMenu>
   );

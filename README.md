@@ -55,6 +55,7 @@ them, in `packages/core`, and every way in runs the same list:
 ## Run it
 
 You need Node 24, the pnpm version in `package.json`, uv, and Docker.
+`pnpm install` also installs the pinned Bun runtime for TypeScript tests.
 
 ```sh
 pnpm install
@@ -63,6 +64,12 @@ pnpm web       # the web app on http://127.0.0.1:5173 (add --chat or a client na
 pnpm web:chat  # the same, with chat on a real AI model (also takes a client name/folder)
 pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'
 ```
+
+For faster large CSV downloads and SQL over many Cube rows, run `pnpm setup:native` with a stable Rust
+toolchain in the checkout that runs the server or CLI, then restart it. This tests and builds
+the optional Cube reader for your machine. Repeat after changing the Rust sources or lockfile.
+A pinned web release tries this on its first build if Cargo is installed. Dipper uses
+TypeScript when the matching library is absent or a page needs special handling.
 
 For a demo, `pnpm demo` starts Acme with sample runs, loads, and load history on its Data health
 page. Open the failed Shopify products run and choose **Simulate retry**. The result is local to
@@ -113,8 +120,12 @@ The external MCP view builds as a standalone `packages/ui/dist/view.html`. Both 
 `pnpm --filter @dipper/ui build` build it before serving. During development, run
 `pnpm --filter @dipper/ui build:mcp` and restart the web server to pick up later changes to the view.
 
-When you set `DIPPER_PUBLIC_URL`, put the web server behind a proxy on the same machine. The
-proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
+For hosted sign-in, put the web server behind a proxy on the same machine. Set
+`DIPPER_PUBLIC_URL` to its HTTPS origin, such as `https://dipper.example`, and
+`DIPPER_WEB_URL` to the listener, such as `http://127.0.0.1:5173`. Use HTTP only for loopback.
+Both addresses take just a scheme, host and optional port.
+
+The proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
 to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted
 forwarded address it counts by the connecting socket's IP.
 
@@ -133,6 +144,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 
 | Command           | When                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------ |
+| `pnpm test packages/core/src/commands/loads.test.ts` | Run one test file with Bun. Add `-t "name"` to select tests by name |
 | `pnpm check-fast` | After any change. Formatting, docs, and the quick checks                                   |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
@@ -140,6 +152,12 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm eval:experiment` | Compare agent configurations on Acme ([guide](docs/eval-experiments.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
 | `pnpm storybook`  | To look at screens without the stack                                                       |
+
+Use `pnpm test <path>` for focused runs. It starts Bun with file isolation, at most three
+workers, and CI mode so a focused test (`.only`) or missing snapshot fails the run. Name a
+browser test `*.test.tsx` to give it a fresh happy-dom window. Other unit tests use `*.test.ts`.
+Tests run offline in New York time. CI combines three Istanbul reports before checking
+coverage, including files the tests never import.
 
 ## Read more
 

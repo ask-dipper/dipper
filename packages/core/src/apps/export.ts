@@ -3,10 +3,12 @@
 // any of it is sent.
 import type { Context } from "../command.ts";
 import type { Loaded } from "../cube/client.ts";
+import { readHeader } from "../cube/native-reader.ts";
 import { ROW_LIMIT } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { startDownload, type OpenedQuery } from "../cube/download.ts";
-import { csvHeader, csvRows, type Period } from "./csv.ts";
+import { csvChunks, csvHeader, type Period } from "./csv.ts";
+import { csvReader, type CsvPage } from "./native-csv.ts";
 import type { ResolvedValue } from "./query.ts";
 import { type DatasetResult, isDerived, type CubeDataset } from "@dipper/contracts";
 import {
@@ -18,10 +20,11 @@ import {
   type DatasetRequest,
 } from "./run.ts";
 
-interface Opened {
+interface Opened extends Omit<OpenedQuery<CsvPage>, "first"> {
   readonly period: Period;
   readonly inputs: Readonly<Record<string, ResolvedValue>>;
-  readonly query: OpenedQuery;
+  /** Held until this period starts, so every period is checked before sending any CSV. */
+  first: OpenedQuery<CsvPage>["first"] | undefined;
 }
 
 /**
@@ -48,11 +51,18 @@ export async function openDatasetCsv(
           { period: "comparison", inputs: comparison.inputs },
         ];
   const open = startDownload();
+  // A single page of time buckets can need missing dates inserted before it is written.
+  const header = dataset.timeDimension?.granularity === undefined ? readHeader : undefined;
   const opened = await Promise.all(
     periods.map(async ({ period, inputs }) => ({
       period,
       inputs,
-      query: await open(context.cube, loadRequest(context, dataset, inputs)),
+      ...(await open(
+        context.cube,
+        loadRequest(context, dataset, inputs),
+        (columns) => csvReader(columns, period),
+        header,
+      )),
     })),
   );
   return csvPieces(context, dataset, opened);
@@ -64,25 +74,37 @@ async function* csvPieces(
   dataset: CubeDataset,
   opened: readonly Opened[],
 ): AsyncGenerator<string> {
-  for (const [index, { period, inputs, query }] of opened.entries()) {
+  for (const [index, source] of opened.entries()) {
+    const { period, inputs } = source;
     // Filling the buckets Cube leaves out needs every row, so only a period of one page fills.
     // Filling stops at 50,000 rows, a page, so a longer period would keep Cube's rows anyway.
-    const read = (page: Loaded, fill: boolean) =>
-      asRead(context, { dataset, inputs }, { ...pageRows(page), truncated: false }, fill);
-    const first = read(query.first, query.complete);
-    if (index === 0) {
-      yield csvHeader(first.columns, period !== undefined);
+    const read = ({ columns, rows }: Loaded, fill: boolean) =>
+      asRead(context, { dataset, inputs }, { columns, rows, truncated: false }, fill);
+    if (source.first === undefined) {
+      throw new Error("The first page of this download was already written.");
     }
-    yield csvRows(first.columns, first.rows, period);
-    for await (const page of query.rest) {
-      const later = read(page, false);
-      yield csvRows(later.columns, later.rows, period);
+    if (!("chunks" in source.first)) {
+      source.first = read(source.first, source.complete);
+    }
+    if (index === 0) {
+      yield csvHeader(source.first.columns, period !== undefined);
+    }
+    if ("chunks" in source.first) {
+      yield* source.first.chunks;
+    } else {
+      yield* csvChunks(source.first.columns, source.first.rows, period);
+    }
+    // Don't pin another 50,000 rows for the rest of a long download.
+    source.first = undefined;
+    for await (const page of source.rest) {
+      if ("chunks" in page) {
+        yield* page.chunks;
+      } else {
+        const later = read(page, false);
+        yield* csvChunks(later.columns, later.rows, period);
+      }
     }
   }
-}
-
-function pageRows({ columns, rows }: Loaded): Pick<Loaded, "columns" | "rows"> {
-  return { columns, rows };
 }
 
 /**
@@ -98,15 +120,17 @@ function derivedCsv(name: string, result: DatasetResult): AsyncIterable<string> 
       `Dataset ${name} is derived and returns more than ${limit} rows, the most a derived dataset holds, so its CSV would leave some out. Narrow it, or group it more coarsely.`,
     );
   }
-  const pieces = [
-    csvHeader(columns, comparison !== null),
-    csvRows(columns, current.rows, comparison === null ? undefined : "current"),
-    ...(comparison === null ? [] : [csvRows(columns, comparison.rows, "comparison")]),
-  ];
-  // The rows are already in memory, so the pieces are ready as they are asked for.
+  function* pieces(): Generator<string> {
+    yield csvHeader(columns, comparison !== null);
+    yield* csvChunks(columns, current.rows, comparison === null ? undefined : "current");
+    if (comparison !== null) {
+      yield* csvChunks(columns, comparison.rows, "comparison");
+    }
+  }
+  // The SQL is finished. Format each piece only when the download asks for it.
   return {
-    [Symbol.asyncIterator]: () => {
-      const each = pieces[Symbol.iterator]();
+    [Symbol.asyncIterator]() {
+      const each = pieces();
       return { next: async () => Promise.resolve(each.next()) };
     },
   };

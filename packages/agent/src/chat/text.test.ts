@@ -1,6 +1,6 @@
 // How an answer's text reaches the chat when Pi Durable commits it in pieces: as deltas, as whole
 // blocks, or as the whole message.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 
 const usage = {

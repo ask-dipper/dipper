@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 import type { AppSummary } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { appSummary, failing, fakeApi, CALENDAR } from "../../../../test/client/fake-api.ts";
@@ -183,6 +182,21 @@ test("lists the pinned apps under Pinned, with the filter in the address", async
   expect(titles()).toEqual(["Contribution margin"]);
   expect(window.location.search).toBe("?filter=pinned");
   expect(within(row("Contribution margin")).getByLabelText("Pinned")).toBeDefined();
+});
+
+test("keeps the menus of rows that still match while typing", async () => {
+  const menu = vi.fn((app: AppSummary) => <span>{app.title}</span>);
+  show({ menu });
+  await listed();
+  const box = screen.getByRole("searchbox", { name: "Search apps and hubs" });
+  menu.mockClear();
+  fireEvent.change(box, { target: { value: "daily" } });
+  fireEvent.change(box, { target: { value: "daily pulse" } });
+  expect(titles()).toEqual(["Daily pulse"]);
+  expect(menu).not.toHaveBeenCalled();
+  fireEvent.change(box, { target: { value: "clicks" } });
+  expect(titles()).toEqual(["Ad spend"]);
+  expect(menu).toHaveBeenCalledWith(AD_SPEND);
 });
 
 test("filters while typing but writes only the final search to the address", async () => {

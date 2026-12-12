@@ -2,12 +2,12 @@
 // a made-up client repo with a small dbt project and a fake Cube.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { parse } from "yaml";
 import type { Context, Envelope } from "../command.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
-import { readTablesNamed } from "../sources/raw-read.ts";
+import * as sources from "../sources/raw-read.ts";
 import { logOf } from "./client-repo.ts";
 import { cubeAnswers } from "../test/cube-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -19,11 +19,6 @@ import {
   repoWithModel,
   resetCube,
 } from "../test/metric-repo.ts";
-
-vi.mock(import("../sources/raw-read.ts"), async (original) => ({
-  ...(await original()),
-  readTablesNamed: vi.fn(),
-}));
 
 const fake = fakeCube((cube) => {
   resetCube(cube);
@@ -109,11 +104,11 @@ describe("a one-to-one join", () => {
     const { who } = await omar();
     const preview = async (ask: object): Promise<Envelope> =>
       runCommand("cube.join.preview", { ...TO_ORDERS, relationship: "one_to_one", ...ask }, who);
-    await expect(preview({}).then(text)).resolves.toBe(
+    expect(await preview({}).then(text)).toBe(
       "dbt doesn't test order_id of fct_visits as unique, so the join can't be one-to-one. Add the test in dbt, or join many-to-one.",
     );
     cubeRuns(fake, "visits.sessions");
-    await expect(preview({ column: "visit_id", to_column: "order_id" })).resolves.toMatchObject({
+    expect(await preview({ column: "visit_id", to_column: "order_id" })).toMatchObject({
       ok: true,
       result: { sql: "{CUBE}.visit_id = {orders}.order_id" },
     });
@@ -142,14 +137,14 @@ describe("cube.join.preview", () => {
     const { repoDir, who } = await omar();
     const visits = await readFile(fileOf(repoDir, "visits"), "utf8");
     cubeRuns(fake, "visits.sessions");
-    await expect(runCommand("cube.join.preview", TO_ORDERS, who)).resolves.toEqual({
+    expect(await runCommand("cube.join.preview", TO_ORDERS, who)).toEqual({
       ok: true,
       result: { ...JOINED, key: { column: "order_id", tested: true } },
     });
     expect(JSON.stringify(fake.queries)).toContain(
       '"measures":["visits.sessions"],"dimensions":["orders.email"]',
     );
-    await expect(readFile(fileOf(repoDir, "visits"), "utf8")).resolves.toBe(visits);
+    expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toBe(visits);
   });
 
   it("has Cube count a column dbt doesn't test, and says when it repeats", async () => {
@@ -178,14 +173,14 @@ describe("cube.join.add", () => {
     const { repoDir, who } = await omar();
     const visits = await readFile(fileOf(repoDir, "visits"), "utf8");
     cubeRuns(fake, "visits.sessions");
-    await expect(runCommand("cube.join.add", TO_ORDERS, who)).resolves.toEqual({
+    expect(await runCommand("cube.join.add", TO_ORDERS, who)).toEqual({
       ok: true,
       result: JOINED,
     });
-    await expect(readFile(fileOf(repoDir, "visits"), "utf8")).resolves.toBe(
+    expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toBe(
       `${visits}    joins:\n      - name: orders\n        sql: "{CUBE}.order_id = {orders}.order_id"\n        relationship: many_to_one\n`,
     );
-    await expect(logOf(repoDir)).resolves.toContain("omar@acme.com: Join visits to orders");
+    expect(await logOf(repoDir)).toContain("omar@acme.com: Join visits to orders");
   });
 
   it("refuses a column Cube counts as repeating, and adds one it counts as unique", async () => {
@@ -194,7 +189,7 @@ describe("cube.join.add", () => {
     cubeAnswers(fake, "everyone", { "products.dipper_rows": 40, "products.dipper_keys": 38 });
     const refused = await runCommand("cube.join.add", TO_PRODUCTS, who);
     expect(text(refused)).toContain("its 40 rows hold 38 values");
-    await expect(readFile(fileOf(repoDir, "visits"), "utf8")).resolves.toBe(visits);
+    expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toBe(visits);
     cubeAnswers(fake, "everyone", { "products.dipper_rows": 40, "products.dipper_keys": 40 });
     cubeRuns(fake, "visits.sessions");
     const added = await runCommand("cube.join.add", TO_PRODUCTS, who);
@@ -213,7 +208,7 @@ describe("cube.join.add", () => {
   it("counts the joined columns together, then saves both comparisons only for a unique key", async () => {
     const { repoDir, who } = await omar();
     const columns = { variant_id: "VARCHAR", store_id: "INTEGER", shop_id: "INTEGER" };
-    vi.mocked(readTablesNamed).mockResolvedValue([
+    vi.spyOn(sources, "readTablesNamed").mockResolvedValue([
       { catalog: "lake", schema: "marts", name: "fct_visits", columns },
       { catalog: "lake", schema: "marts", name: "dim_products", columns },
     ]);
@@ -222,7 +217,7 @@ describe("cube.join.add", () => {
       "{CUBE}.variant_id = {products}.variant_id AND {CUBE}.store_id = {products}.shop_id";
     cubeAnswers(fake, "everyone", { "products.dipper_rows": 40, "products.dipper_keys": 38 });
     cubeRuns(fake, "visits.sessions");
-    await expect(runCommand("cube.join.preview", COMPOSITE, who)).resolves.toMatchObject({
+    expect(await runCommand("cube.join.preview", COMPOSITE, who)).toMatchObject({
       ok: true,
       result: { sql, key: { column: "variant_id, shop_id", tested: false, rows: 40, values: 38 } },
     });
@@ -230,10 +225,10 @@ describe("cube.join.add", () => {
     expect(text(await runCommand("cube.join.add", COMPOSITE, who))).toContain(
       "its 40 rows hold 38 values",
     );
-    await expect(readFile(fileOf(repoDir, "visits"), "utf8")).resolves.toBe(visits);
+    expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toBe(visits);
     cubeAnswers(fake, "everyone", { "products.dipper_rows": 40, "products.dipper_keys": 40 });
     cubeRuns(fake, "visits.sessions");
-    await expect(runCommand("cube.join.add", COMPOSITE, who)).resolves.toMatchObject({
+    expect(await runCommand("cube.join.add", COMPOSITE, who)).toMatchObject({
       ok: true,
       result: { sql },
     });
@@ -247,21 +242,21 @@ describe("cube.join.add", () => {
     const { who } = await omar();
     const add = async (input: unknown): Promise<string> =>
       text(await runCommand("cube.join.add", input, who));
-    await expect(add({ ...COMPOSITE, column: "variant_id" })).resolves.toContain(
+    expect(await add({ ...COMPOSITE, column: "variant_id" })).toContain(
       "Give columns or column and to_column, not both.",
     );
-    await expect(
-      add({
+    expect(
+      await add({
         ...COMPOSITE,
         columns: [COMPOSITE.columns[0], { column: "sku", to_column: "shop_id" }],
       }),
-    ).resolves.toContain("fct_visits has no column sku described in dbt");
-    await expect(
-      add({
+    ).toContain("fct_visits has no column sku described in dbt");
+    expect(
+      await add({
         ...COMPOSITE,
         columns: [COMPOSITE.columns[0], { column: "store_id", to_column: "variant_id" }],
       }),
-    ).resolves.toContain("dim_products.variant_id is named more than once");
+    ).toContain("dim_products.variant_id is named more than once");
     expect(fake.queries).toHaveLength(0);
   });
 
@@ -269,25 +264,23 @@ describe("cube.join.add", () => {
     const { repoDir, who } = await omar();
     const add = async (input: unknown): Promise<string> =>
       text(await runCommand("cube.join.add", input, who));
-    await expect(add({ cube: "orders", to: "products" })).resolves.toBe(
+    expect(await add({ cube: "orders", to: "products" })).toBe(
       "orders already joins products. To change the join, remove it with cube.join.remove and add it again.",
     );
-    await expect(add({ cube: "products", to: "orders" })).resolves.toBe(
+    expect(await add({ cube: "products", to: "orders" })).toBe(
       "orders already joins products, and Cube follows that join both ways, so products's metrics can already be split by orders's dimensions. To find products with no orders, add a count of orders to products's dbt model with dbt.draft, then a dimension for it. To compare two fact cubes by the dimensions they share, use a multi-fact view.",
     );
-    await expect(add({ cube: "visits", to: "visits" })).resolves.toBe(
-      "A cube isn't joined to itself.",
-    );
-    await expect(add({ cube: "visits", to: "products" })).resolves.toBe(
+    expect(await add({ cube: "visits", to: "visits" })).toBe("A cube isn't joined to itself.");
+    expect(await add({ cube: "visits", to: "products" })).toBe(
       "dbt has no relationships test from fct_visits to dim_products, so name the columns with column and to_column.",
     );
-    await expect(add({ ...TO_PRODUCTS, to_column: "sku" })).resolves.toBe(
+    expect(await add({ ...TO_PRODUCTS, to_column: "sku" })).toBe(
       "dim_products has no column sku described in dbt. Its columns: variant_id, shop_id.",
     );
-    await expect(add({ cube: "orders", to: "visits", column: "order_id" })).resolves.toBe(
+    expect(await add({ cube: "orders", to: "visits", column: "order_id" })).toBe(
       "The visits cube has no key, which Cube needs to join it. Give it one with cube.change and primary_key first.",
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(KEYED);
+    expect(await ordersIn(repoDir)).toBe(KEYED);
     expect(fake.queries).toHaveLength(0);
   });
 
@@ -296,16 +289,16 @@ describe("cube.join.add", () => {
     const hand = (meta: string): string =>
       `cubes:\n  - name: visits\n    sql: SELECT * FROM lake.marts.fct_visits WHERE NOT is_bot\n${meta}    measures:\n      - name: sessions\n        type: count\n`;
     await writeFile(fileOf(repoDir, "visits"), hand(""));
-    await expect(runCommand("cube.join.add", TO_ORDERS, who).then(text)).resolves.toBe(
+    expect(await runCommand("cube.join.add", TO_ORDERS, who).then(text)).toBe(
       "The visits cube reads SQL of its own, so Dipper can't tell what columns it has. Name the dbt mart whose columns its SQL returns with cube.change and mart first.",
     );
     await writeFile(fileOf(repoDir, "visits"), hand("    meta: { mart: fct_visits }\n"));
     cubeRuns(fake, "visits.sessions");
-    await expect(runCommand("cube.join.add", TO_ORDERS, who)).resolves.toEqual({
+    expect(await runCommand("cube.join.add", TO_ORDERS, who)).toEqual({
       ok: true,
       result: JOINED,
     });
-    await expect(runCommand("cube.join.add", COMPOSITE, who).then(text)).resolves.toBe(
+    expect(await runCommand("cube.join.add", COMPOSITE, who).then(text)).toBe(
       "The visits cube reads SQL of its own, not a table, so Dipper can't check that the joined columns have the same warehouse type. Join it on one column, or write the join in the client repo.",
     );
   });
@@ -318,7 +311,7 @@ describe("cube.join.add", () => {
     expect(text(failed)).toContain(
       "Cube couldn't run visits joined to orders, so nothing was changed.",
     );
-    await expect(readFile(fileOf(repoDir, "visits"), "utf8")).resolves.toBe(visits);
+    expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toBe(visits);
   });
 
   it("is for the people who may change the model", async () => {
@@ -357,9 +350,9 @@ describe("cube.join.remove", () => {
 `,
     );
     cubeRuns(fake, "orders.count");
-    await expect(
-      runCommand("cube.join.remove", { cube: "orders", to: "products" }, who),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("cube.join.remove", { cube: "orders", to: "products" }, who),
+    ).toMatchObject({
       ok: false,
       error: {
         code: "conflict",
@@ -368,25 +361,23 @@ describe("cube.join.remove", () => {
       },
     });
     expect(fake.queries).toEqual([]);
-    await expect(ordersIn(repoDir)).resolves.toBe(KEYED);
+    expect(await ordersIn(repoDir)).toBe(KEYED);
   });
 
   it("removes a join nothing reads across, once Cube runs the cube without it", async () => {
     const { repoDir, who } = await omar();
     cubeRuns(fake, "orders.count");
-    await expect(
-      runCommand("cube.join.remove", { cube: "orders", to: "products" }, who),
-    ).resolves.toEqual({
+    expect(await runCommand("cube.join.remove", { cube: "orders", to: "products" }, who)).toEqual({
       ok: true,
       result: { cube: "orders", to: "products", file: "model/cubes/orders.yml" },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       KEYED.replace(
         '    joins:\n      - name: products\n        sql: "{CUBE}.variant_id = {products.variant_id}"\n        relationship: many_to_one\n',
         "",
       ),
     );
-    await expect(logOf(repoDir)).resolves.toContain(
+    expect(await logOf(repoDir)).toContain(
       "omar@acme.com: Remove the join from orders to products",
     );
   });
@@ -407,12 +398,10 @@ describe("cube.join.remove", () => {
     await git(repoDir, [...SETUP, "commit", "--quiet", "--all", "--message=Name products"]);
     const remove = async (input: unknown): Promise<string> =>
       text(await runCommand("cube.join.remove", input, who));
-    await expect(remove({ cube: "orders", to: "products" })).resolves.toBe(
+    expect(await remove({ cube: "orders", to: "products" })).toBe(
       "The join from orders to products is used by the app sales, orders.per_product, which read both sides of it together. A join can be removed only while nothing does, so nothing that reads it breaks. Take it out of those first.",
     );
-    await expect(remove({ cube: "visits", to: "orders" })).resolves.toBe(
-      "visits has no join to orders.",
-    );
-    await expect(ordersIn(repoDir)).resolves.toBe(built);
+    expect(await remove({ cube: "visits", to: "orders" })).toBe("visits has no join to orders.");
+    expect(await ordersIn(repoDir)).toBe(built);
   });
 });

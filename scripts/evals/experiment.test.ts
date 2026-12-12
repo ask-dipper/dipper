@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { rejectionOf } from "../test/rejection.ts";
+import { expect, it } from "bun:test";
 import { prepare } from "./manifest.ts";
 import { summarize } from "./metrics.ts";
 const plan = `name: smoke
@@ -27,7 +28,7 @@ it("selects every legacy case exactly once across overlapping suites", async () 
 it.each(["name: control, unknown: 1", "name: brief"])(
   "rejects ambiguous settings %s",
   async (change) => {
-    await expect(prepare(plan.replace("name: control", change))).rejects.toThrow();
+    expect(await rejectionOf(prepare(plan.replace("name: control", change)))).toBeInstanceOf(Error);
   },
 );
 it("includes slow failures and does not treat unknown cost as free", () => {

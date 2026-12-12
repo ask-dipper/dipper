@@ -1,13 +1,13 @@
 // Requests reach a real HTTP listener; the client stub stands in for static files or Vite.
 import type { Server } from "node:http";
 import type { Express } from "express";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "bun:test";
 import { call as callServer } from "../test/http-harness.ts";
 import { closeServers, startTestServer } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
 import type { SignIn } from "./sign-in.ts";
 
-vi.mock("./client.ts", () => ({
+await vi.mock("./client.ts", () => ({
   mountClient: async (app: Express, devServer?: Server) => {
     app.use((_request, response) => {
       response.json({ dev: devServer !== undefined });

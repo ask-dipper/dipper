@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import type { Load } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
@@ -66,7 +66,7 @@ describe("source.raw.look", () => {
   it("lists the tables the load wrote, by name, with their columns in order", async () => {
     const context = await looking();
     cube.replies.push(reply(COLUMNS));
-    await expect(runCommand("source.raw.look", { load: ORDERS.name }, context)).resolves.toEqual({
+    expect(await runCommand("source.raw.look", { load: ORDERS.name }, context)).toEqual({
       ok: true,
       result: {
         dataset: "SHOPIFY_ORDERS_RAW",
@@ -91,7 +91,7 @@ describe("source.raw.look", () => {
       ]),
     );
     const input = { load: ORDERS.name, table: "orders__tags", rows: 2 };
-    await expect(runCommand("source.raw.look", input, context)).resolves.toEqual({
+    expect(await runCommand("source.raw.look", input, context)).toEqual({
       ok: true,
       result: {
         dataset: "SHOPIFY_ORDERS_RAW",
@@ -140,7 +140,7 @@ describe("source.raw.look", () => {
 
   it("gives no more than 4,000 characters of a value", async () => {
     const input = { load: ORDERS.name, table: "orders__tags", characters: 4001 };
-    await expect(runCommand("source.raw.look", input, await looking())).resolves.toMatchObject({
+    expect(await runCommand("source.raw.look", input, await looking())).toMatchObject({
       error: { code: "invalid_input" },
     });
   });
@@ -156,7 +156,7 @@ describe("source.raw.look", () => {
     expect(messageOf(missing)).toBe(
       "shopify_orders_dlt_load wrote no table named refunds. Leave the table out to list the ones it wrote.",
     );
-    await expect(runCommand("source.raw.look", { load: ORDERS.name }, context)).resolves.toEqual({
+    expect(await runCommand("source.raw.look", { load: ORDERS.name }, context)).toEqual({
       ok: true,
       result: { dataset: "SHOPIFY_ORDERS_RAW", tables: [] },
     });
@@ -178,19 +178,19 @@ describe("source.raw.look", () => {
 
   it("is for developers only: not an admin, and not without a drafts folder", async () => {
     const input = { load: ORDERS.name };
-    await expect(
-      runCommand("source.raw.look", input, await looking("sam@acme.com")),
-    ).resolves.toMatchObject({ error: { code: "forbidden" } });
+    expect(await runCommand("source.raw.look", input, await looking("sam@acme.com"))).toMatchObject(
+      { error: { code: "forbidden" } },
+    );
     const { cubeDrafts: _left, ...without } = await looking();
-    await expect(runCommand("source.raw.look", input, without)).resolves.toMatchObject({
+    expect(await runCommand("source.raw.look", input, without)).toMatchObject({
       error: { code: "not_set_up" },
     });
   });
 
   it("is the Raw tables page's alone: the agent reads the warehouse with warehouse.query", async () => {
     const chat = { ...(await looking()), surface: { name: "chat" } as const };
-    await expect(runCommand("source.raw.look", { load: ORDERS.name }, chat)).resolves.toMatchObject(
-      { error: { code: "unknown_command" } },
-    );
+    expect(await runCommand("source.raw.look", { load: ORDERS.name }, chat)).toMatchObject({
+      error: { code: "unknown_command" },
+    });
   });
 });

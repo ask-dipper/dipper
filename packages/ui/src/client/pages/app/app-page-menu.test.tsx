@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // The app page's heading with its menu, its filter bar, and its archived state.
 import type { ArchivedApp, LiveApp } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
 import type { Api, DatasetAnswer } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { pinIds, usePins, type PinsApi } from "../../data/pins.ts";
@@ -84,13 +84,13 @@ async function openMenu() {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-11-10T18:00:00.000Z"));
+  fakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
+  currentClock().setSystemTime(new Date("2026-11-10T18:00:00.000Z"));
   window.history.replaceState(null, "", "/apps/sales");
   document.title = "Dipper";
 });
 afterEach(() => {
-  vi.useRealTimers();
+  restoreClock();
   // React must unmount before the body empties, or it removes nodes that are gone.
   cleanup();
   document.body.innerHTML = "";
@@ -222,7 +222,7 @@ describe("archiving", () => {
     ["2026-01-01T06:30:00Z", "Dec 31, 2025"],
     ["2026-01-01", "Jan 1"],
   ])("shows the client day for %s", async (instant, day) => {
-    vi.setSystemTime(new Date("2026-01-02T12:00:00Z"));
+    currentClock().setSystemTime(new Date("2026-01-02T12:00:00Z"));
     show(
       pageApi({
         calendar: async () =>

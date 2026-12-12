@@ -1,10 +1,10 @@
-// @vitest-environment happy-dom
 // The glide on a page (concept/apps.md#layout), with the browser's animations and measurements
 // stood in for: a component that moved slides from where it was, and a change in the layout's
 // width and reduced motion move it with no glide, and a held component stays with the pointer.
 import { render } from "@testing-library/react";
 import { useRef, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter, stubGlobal } from "../../../../../../scripts/test/stubs.ts";
 import { useGlide } from "./glide.ts";
 
 type Rows = readonly { readonly id: string }[];
@@ -15,7 +15,9 @@ const rowsOf = (): Rows => [{ id: "a" }, { id: "b" }];
 let lefts: Record<string, number> = {};
 let width = 1000;
 
-const animate = vi.fn(() => ({ playState: "finished", cancel: vi.fn() }));
+const animate = vi.fn<
+  (...args: Parameters<Element["animate"]>) => Pick<Animation, "playState" | "cancel">
+>(() => ({ playState: "finished", cancel: vi.fn() }));
 
 function Tiles({ rows, held }: { rows: Rows; held?: string }): ReactNode {
   const container = useRef<HTMLDivElement>(null);
@@ -32,7 +34,7 @@ beforeEach(() => {
   lefts = { a: 0, b: 508 };
   width = 1000;
   animate.mockClear();
-  vi.stubGlobal(
+  stubGlobal(
     "ResizeObserver",
     class {
       observe = vi.fn();
@@ -89,11 +91,12 @@ describe("useGlide", () => {
     animate.mockClear();
     // The pointer holds it 40 pixels from its place, by a transform the gesture set.
     held?.style.setProperty("transform", "translate(40px, 0px)");
-    lefts = { a: 508, b: 40 };
-    vi.spyOn(held?.style ?? document.body.style, "removeProperty").mockImplementation((name) => {
-      lefts = { a: 508, b: 0 };
-      return name;
-    });
+    lefts = {
+      a: 508,
+      get b() {
+        return held?.style.transform === "translate(40px, 0px)" ? 40 : 0;
+      },
+    };
     rerender(<Tiles rows={rowsOf()} />);
     expect(animate).toHaveBeenCalledExactlyOnceWith(
       [{ transform: "translate(40px, 0px)" }, { transform: "none" }],
@@ -103,7 +106,7 @@ describe("useGlide", () => {
 
   it("doesn't glide for someone who asked for reduced motion", () => {
     const list = window.matchMedia("(prefers-reduced-motion: reduce)");
-    vi.spyOn(list, "matches", "get").mockReturnValue(true);
+    spyOnGetter(list, "matches").mockReturnValue(true);
     vi.spyOn(window, "matchMedia").mockReturnValue(list);
     const { rerender } = render(<Tiles rows={rowsOf()} />);
     lefts = { a: 508, b: 0 };

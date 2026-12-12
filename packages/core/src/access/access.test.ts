@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
+  accessNames,
   describeGroups,
   findPerson,
   hasRole,
@@ -164,6 +165,16 @@ scopes:
 `;
 
 describe("scopes", () => {
+  it("keeps the scopes a group carries private across lookups of the same file", () => {
+    const finance = accessNames(SCOPED).carried.get("finance");
+    if (finance === undefined) {
+      throw new Error("Expected the finance group.");
+    }
+    Object.assign(finance, { 0: "lake" });
+    expect(accessNames(SCOPED).carried.get("finance")).toEqual(["profitability"]);
+    expect(findPerson(SCOPED, "fin@acme.com").scopes).toEqual(["profitability"]);
+  });
+
   it("gives a person the scopes they hold directly and the ones their groups carry", () => {
     expect(findPerson(SCOPED, "fin@acme.com")).toMatchObject({
       groups: ["everyone", "finance", "profitability"],

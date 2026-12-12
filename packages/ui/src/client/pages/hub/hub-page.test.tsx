@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { App, LiveHub } from "@dipper/core/browser";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import {
   failing,

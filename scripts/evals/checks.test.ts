@@ -1,7 +1,7 @@
 // The eval's checks, on run records written by hand.
 import type { CommandRun } from "@dipper/agent";
 import type { QueryResult } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parseCase } from "./case.ts";
 import { checkRun, type RunRecord } from "./checks.ts";
 
@@ -173,7 +173,7 @@ describe("numbers", () => {
   it("fails on a tag whose words aren't the value stored where it points", () => {
     const answer = `Web made $54,718.20 and the shop $4,250, or [$9,999](value:q1/1/${REVENUE}).`;
     const queries = [{ name: "q1", columns, rows: expected.rows, asOf: null }];
-    expect(checkRun(numbers, record({ answer, commands, queries }), expected)).toEqual([
+    expect(checkRun(numbers, record({ answer, commands, queries }), expected)).toEqual<unknown>([
       expect.stringContaining("chart or table"),
       `The tag [$9,999](value:q1/1/${REVENUE}) isn't the value stored there.`,
     ]);

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { runsAt } from "./schedule-observation.ts";
 
 it("knows the cron line of any every-so-many-minutes cadence, with or without an offset", () => {

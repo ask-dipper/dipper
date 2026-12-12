@@ -1,4 +1,5 @@
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import type { Mail } from "./email.ts";
 import { inviteMail, invitesFor } from "./invites.ts";
 
@@ -25,13 +26,13 @@ test("sends one invite an hour to each person, and says who has an account", asy
     now: () => time,
   });
   const invite = { to: "sam@acme.com", from: "maya@acme.com" };
-  await expect(invites.send(invite)).resolves.toBe(true);
-  await expect(invites.send({ ...invite, to: "SAM@acme.com" })).resolves.toBe(false);
-  await expect(invites.send({ ...invite, to: "li@acme.com" })).resolves.toBe(true);
+  expect(await invites.send(invite)).toBe(true);
+  expect(await invites.send({ ...invite, to: "SAM@acme.com" })).toBe(false);
+  expect(await invites.send({ ...invite, to: "li@acme.com" })).toBe(true);
   time = 61 * 60 * 1000;
-  await expect(invites.send(invite)).resolves.toBe(true);
+  expect(await invites.send(invite)).toBe(true);
   expect(sent.map(({ to }) => to)).toEqual(["sam@acme.com", "li@acme.com", "sam@acme.com"]);
-  await expect(invites.signedIn(["Maya@acme.com", "sam@acme.com"])).resolves.toEqual(
+  expect(await invites.signedIn(["Maya@acme.com", "sam@acme.com"])).toEqual(
     new Set(["maya@acme.com"]),
   );
 });
@@ -48,15 +49,15 @@ test("a pending invite reserves the slot until delivery settles, and a failure f
   });
   const invite = { to: "sam@acme.com", from: "maya@acme.com" };
   const sending = invites.send(invite);
-  await expect(invites.send(invite)).resolves.toBe(false);
+  expect(await invites.send(invite)).toBe(false);
   time = 61 * 60 * 1000;
   try {
-    await expect(invites.send(invite)).resolves.toBe(false);
+    expect(await invites.send(invite)).toBe(false);
   } finally {
     delivery.reject(new Error("Test delivery failed"));
-    await expect(sending).rejects.toThrow("Test delivery failed");
+    expect((await rejectionOf(sending)).message).toMatch("Test delivery failed");
   }
-  await expect(invites.send(invite)).resolves.toBe(true);
-  await expect(invites.send(invite)).resolves.toBe(false);
+  expect(await invites.send(invite)).toBe(true);
+  expect(await invites.send(invite)).toBe(false);
   expect(sendMail).toHaveBeenCalledTimes(2);
 });

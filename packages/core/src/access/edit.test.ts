@@ -1,6 +1,6 @@
 // Changes to access.yaml's text keep every line they don't touch, and never leave a file that
 // access.yaml's own checks refuse.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
   addGroup,
   addPeople,

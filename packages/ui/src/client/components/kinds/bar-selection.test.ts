@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { chartData } from "../../data/series.ts";
 import { BY_CHANNEL, CHANNEL, REVENUE, REVENUE_WEEKLY } from "../../../../stories/sample.ts";
 import { barSelection, pointSelection } from "./bar-selection.ts";

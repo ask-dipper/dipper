@@ -1,9 +1,10 @@
 // source.add with a source's own settings, checked against the shape Pipelines publishes for its
 // block, and a source with named connections, such as BigQuery.
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Load } from "../loads/runner.ts";
+import { expectEncrypted } from "../test/source-encryption.ts";
 import { runCommand } from "../registry.ts";
 import { logOf } from "./client-repo.ts";
 import { messageOf, setUp } from "../test/sources.ts";
@@ -16,7 +17,11 @@ describe("source.add with settings", () => {
     settings: [],
     schedules: [],
   };
-  const LOOP_KEY = { source: "loop_returns", values: { api_key: "loop_secret" } };
+  const LOOP_KEY = {
+    source: "loop_returns",
+    confirmed: { file: "loop_returns.json", hosts: ["api.loopreturns.com"] },
+    values: { api_key: "loop_secret" },
+  };
 
   it("names the settings a source needs when they're missing", async () => {
     const { context } = await setUp("omar@acme.com", undefined, LOOP);
@@ -120,6 +125,10 @@ describe("a source with named connections", () => {
   const BIGQUERY_KEY = {
     source: "bigquery",
     connection: "vendor",
+    confirmed: {
+      file: "bigquery_vendor.json",
+      hosts: ["bigquery.googleapis.com", "oauth2.googleapis.com"],
+    },
     values: { service_account: ACCOUNT },
   };
   const SETTINGS = {
@@ -169,7 +178,7 @@ describe("a source with named connections", () => {
     expect(set).toMatchObject({ ok: true, result: { connection: "vendor", key: { set: true } } });
     expect(JSON.stringify(set)).not.toContain("secret-key");
     const file = join(settingsDir, "bigquery_vendor.json");
-    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+    await expectEncrypted(file, {
       service_account: { type: "service_account", private_key: "secret-key" },
     });
     expect((await stat(file)).mode & 0o777).toBe(0o600);

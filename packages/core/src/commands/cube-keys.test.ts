@@ -2,7 +2,7 @@
 // that tells its rows apart, over a made-up client repo with a small dbt project and a fake Cube.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { failed } from "./client-repo.ts";
 import { cubeAnswers, EVENTS, repoWithMarts } from "../test/cube-repo.ts";
@@ -33,7 +33,7 @@ describe("cube.draft", () => {
   });
 
   it("reads a key of one column in a list as that column", async () => {
-    await expect(draft({ ...EVENTS, primary_key: ["event_id"] })).resolves.toMatchObject({
+    expect(await draft({ ...EVENTS, primary_key: ["event_id"] })).toMatchObject({
       ok: true,
       result: { key: { column: "event_id", tested: false } },
     });
@@ -83,7 +83,7 @@ describe("a cube on a key dbt tests together, or on a seed", () => {
   it("reads a seed's YAML, and needs no count where dbt tests the columns together", async () => {
     await mkdir(join(repoDir, "transform", "seeds"), { recursive: true });
     await writeFile(join(repoDir, "transform", "seeds", "targets.yml"), SEED);
-    await expect(draft(TARGETS)).resolves.toMatchObject({
+    expect(await draft(TARGETS)).toMatchObject({
       ok: true,
       result: {
         table: "lake.seeds.regional_targets",
@@ -95,7 +95,7 @@ describe("a cube on a key dbt tests together, or on a seed", () => {
       join(repoDir, "transform", "seeds", "targets.yml"),
       SEED.replace(/ {4}data_tests:\n.*\n/, ""),
     );
-    await expect(draft(TARGETS)).resolves.toMatchObject({
+    expect(await draft(TARGETS)).toMatchObject({
       ok: true,
       result: { key: { tested: false } },
     });
@@ -107,9 +107,7 @@ describe("draft.publish of a cube", () => {
     const omar = authorIn(fake, "omar@acme.com", repoDir);
     await runCommand("cube.draft", { ...EVENTS, primary_key: ["happened_at", "event_id"] }, omar);
     cubeAnswers(fake, "everyone", { "events.dipper_rows": 10, "events.dipper_keys": 9 });
-    await expect(
-      runCommand("draft.publish", { kind: "cube", name: "events" }, omar),
-    ).resolves.toEqual(
+    expect(await runCommand("draft.publish", { kind: "cube", name: "events" }, omar)).toEqual(
       failed(
         "invalid_input",
         "happened_at and event_id together aren't different on every row of fct_events, or one of them is empty on some rows: its 10 rows hold 9 values. Nothing was published. Pick other columns with primary_key.",
@@ -117,11 +115,11 @@ describe("draft.publish of a cube", () => {
     );
     cubeAnswers(fake, "everyone", { "events.dipper_rows": 10, "events.dipper_keys": 10 });
     cubeAnswers(fake, "everyone", { "events.event_count": 10 });
-    await expect(
-      runCommand("draft.publish", { kind: "cube", name: "events" }, omar),
-    ).resolves.toMatchObject({
-      ok: true,
-    });
+    expect(await runCommand("draft.publish", { kind: "cube", name: "events" }, omar)).toMatchObject(
+      {
+        ok: true,
+      },
+    );
     const text = await readFile(join(repoDir, "model", "cubes", "events.yml"), "utf8");
     expect(text).toContain("sql: CAST(LENGTH(CAST(happened_at AS VARCHAR)) AS VARCHAR) || ':'");
     expect(text).not.toContain("dipper_keys");

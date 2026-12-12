@@ -1,11 +1,11 @@
-// @vitest-environment happy-dom
 // The draw-in of a combo chart and a scatter chart (DESIGN.md, "Motion"): a combo's bars grow as
 // its line is uncovered from the left, and a scatter's points fade in. Not with reduced motion on.
 import { render, waitFor } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { ComboData } from "../data/combo.ts";
 import type { ScatterData } from "../data/scatter.ts";
 import { ComboChart } from "./combo-chart.tsx";
+import { REVEAL_MS } from "./draw-in.tsx";
 import { ScatterChart } from "./scatter-chart.tsx";
 import { holdMotion } from "../../../test/client/components/held-motion.ts";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
@@ -103,9 +103,21 @@ describe("a scatter chart's draw-in", () => {
     expect(await pointsShown(container)).toEqual(["0", "0"]);
   });
 
+  it("lets the browser stagger the fades across the plot from left to right", async () => {
+    const { container } = render(<ScatterChart data={scatter} />);
+    await pointsShown(container);
+    const marks = container.querySelectorAll<SVGElement>(".animate-scatter-in");
+    expect(marks).toHaveLength(2);
+    const delays = [...marks].map((mark) => Number.parseFloat(mark.style.animationDelay));
+    expect(delays[0]).toBeGreaterThanOrEqual(0);
+    expect(delays[1]).toBeGreaterThan(delays[0] ?? 0);
+    expect(delays[1]).toBeLessThanOrEqual(REVEAL_MS);
+  });
+
   it("shows its points at once with reduced motion on", async () => {
     reduceMotion();
     const { container } = render(<ScatterChart data={scatter} />);
     expect(await pointsShown(container)).not.toContain("0");
+    expect(container.querySelector(".animate-scatter-in")).toBeNull();
   });
 });

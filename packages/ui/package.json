@@ -5,7 +5,7 @@
   "license": "Elastic-2.0",
   "type": "module",
   "scripts": {
-    "build": "vite build && pnpm build:mcp",
+    "build": "vite build && node src/compress-assets.ts && pnpm build:mcp",
     "build:mcp": "vite build --mode mcp",
     "storybook": "node src/storybook.ts",
     "storybook:build": "storybook build --quiet --output-dir storybook-static"
@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@dipper/server": "workspace:*",
+    "@happy-dom/global-registrator": "21.0.4",
     "@storybook/react-vite": "10.6.5",
     "@tailwindcss/vite": "4.3.3",
     "@testing-library/dom": "10.4.2",
@@ -54,7 +55,6 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
-    "happy-dom": "21.0.4",
     "storybook": "10.6.5",
     "tailwindcss": "4.3.3",
     "vite": "8.3.5",

@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { Icons } from "./icon-picker.tsx";
 
 function Picker() {
@@ -19,6 +18,9 @@ it("gives the selected icon the only radio Tab stop and picks the next icon with
   expect(radios.filter((radio) => radio.tabIndex === 0)).toEqual([tag]);
   fireEvent.keyDown(tag, { key: "ArrowDown" });
   const next = radios.at((radios.indexOf(tag) + 1) % radios.length);
+  if (next === undefined) {
+    throw new Error("Missing the next radio.");
+  }
   await waitFor(() => {
     expect(document.activeElement).toBe(next);
     expect(screen.getByRole("radio", { checked: true })).toBe(next);

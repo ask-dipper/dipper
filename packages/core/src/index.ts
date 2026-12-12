@@ -1,3 +1,4 @@
+export { preparePrivateSqlite } from "./private-files.ts";
 export { version } from "./version.ts";
 
 export {
@@ -54,7 +55,7 @@ export type {
   RoutineRunResult,
   StartedRoutineRun,
 } from "./routines/runner.ts";
-export { duckdbMirror } from "./usage/home-mirror.ts";
+export { duckdbMirror, privateHomeMirror } from "./usage/home-mirror.ts";
 export { refreshHomeMirror, refreshIsDue } from "./home/mirror/refresh.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
 export { runDueAlerts, type AlertMessage } from "./alerts/scheduler.ts";
@@ -135,8 +136,7 @@ export type { Stores, OpenStores } from "./store-types.ts";
 export { memoryStores, postgresStores } from "./stores.ts";
 export { readBrandContext, readBrandContextForModel } from "./repo/brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube on this machine, and a fake
-// code run. They
-// import nothing from Vitest.
+// code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./commands/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";

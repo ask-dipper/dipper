@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
-import type * as Customers from "./customers.ts";
+import * as customers from "./customers.ts";
 import { analysisFixture, statisticsSandbox } from "./fixtures.ts";
 import { AnalysisResult } from "./schema.ts";
 
@@ -26,13 +26,12 @@ const cases = contract;
  * Customers a request and the most a statistic reads, smaller than Cube's 50,000 and 200,000,
  * which made a busy CI machine with coverage on take longer than the test's time limit.
  */
-const SIZES = vi.hoisted(() => ({ sample: 2_000, page: 500 }));
-vi.mock(import("./customers.ts"), async (importOriginal) => {
-  const actual: typeof Customers = await importOriginal();
-  return {
-    ...actual,
-    customerRows: async (query, key, context) => actual.customerRows(query, key, context, SIZES),
-  };
+const SIZES = { sample: 2_000, page: 500 };
+const { customerRows } = customers;
+beforeEach(() => {
+  vi.spyOn(customers, "customerRows").mockImplementation(async (query, key, context) =>
+    customerRows(query, key, context, SIZES),
+  );
 });
 
 let cube: FakeCube;

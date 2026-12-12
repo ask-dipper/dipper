@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { memoryLedger, type UsageLedger } from "@dipper/core";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { testAgent, testRepo } from "../test/fixtures.ts";
 import { recordRun, type Spending } from "./spending.ts";
@@ -118,7 +119,7 @@ describe("a run whose person has left access.yaml", () => {
     // A ledger that outlasts the process, as the stack's Postgres does.
     const ledger = { ...memoryLedger(), lasts: true };
     const second = await testAgent({ ...options, ledger });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(ledger.runs()).toMatchObject([{ person: "priya@acme.com", conversation: id }]);
     });
     await second.agent.close();
@@ -152,7 +153,7 @@ describe("a conversation from before a restart, over a ledger in memory", () => 
     const { id } = await first.agent.create("sam@acme.com");
     await first.agent.send("sam@acme.com", id, { text: "How was revenue?" });
     await first.agent.idle("sam@acme.com", id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(before.runs()).toHaveLength(1);
     });
     const firstRun = await first.agent.usage("sam@acme.com", id);
@@ -166,7 +167,7 @@ describe("a conversation from before a restart, over a ledger in memory", () => 
     });
     await second.agent.send("sam@acme.com", id, { text: "And orders?" });
     await second.agent.idle("sam@acme.com", id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(after.runs()).toHaveLength(1);
     });
     const both = await second.agent.usage("sam@acme.com", id);

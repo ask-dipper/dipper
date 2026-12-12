@@ -5,7 +5,7 @@ import {
   type DriverDatasetState,
   type DriverTreeComponent,
 } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { buildDriverNodeSelections } from "./node-selection.ts";
 
 const REV = "sales.net_revenue";

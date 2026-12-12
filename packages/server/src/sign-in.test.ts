@@ -1,5 +1,6 @@
 // Sign-in through Better Auth, with sessions in an in-memory SQLite database instead of Postgres.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, setSystemTime } from "bun:test";
+import { eventually } from "../../../scripts/test/eventually.ts";
 import {
   askForLink,
   call,
@@ -11,7 +12,7 @@ import {
 } from "../test/sign-in-harness.ts";
 import { repoDir } from "../test/server-harness.ts";
 import { checkPerson, listedIn, sessionPool } from "./sign-in.ts";
-import { logLines, reportedErrors, stopLogLines } from "../test/telemetry/log-harness.ts";
+import { logLines, extraLogArguments, stopLogLines } from "../test/telemetry/log-harness.ts";
 
 afterEach(() => {
   closeServers();
@@ -19,6 +20,26 @@ afterEach(() => {
 });
 
 describe("sign-in with an emailed link", () => {
+  it("signs out this browser, leaves another signed in and accepts a fresh sign-in", async () => {
+    const started = await start();
+    const { port, signIn } = started;
+    const email = "sam@acme.com";
+    const cookie = await signInAs(started, email);
+    const other = await signInAs(started, email);
+    expect(await signIn.emailOf({ cookie })).toBe(email);
+    const out = await call(port, "/api/auth/sign-out", {}, { cookie });
+    expect(out.status).toBe(200);
+    expect(JSON.parse(out.body)).toMatchObject({ success: true });
+    expect(out.headers["set-cookie"]).toEqual<unknown>(
+      expect.arrayContaining([expect.stringMatching(/session_token=;.*Max-Age=0/i)]),
+    );
+    expect(await signIn.emailOf({ cookie })).toBeUndefined();
+    expect(await signIn.emailOf({ cookie: other })).toBe(email);
+    const fresh = await signInAs(started, email);
+    expect(await signIn.emailOf({ cookie: fresh })).toBe(email);
+    expect(await signIn.emailOf({ cookie })).toBeUndefined();
+  });
+
   it("sends a link to a listed person, which signs them in and returns them to the page", async () => {
     const started = await start();
     const path = await askForLink(started, "sam@acme.com");
@@ -29,9 +50,7 @@ describe("sign-in with an emailed link", () => {
     expect(opened.headers["location"]).toBe(
       `http://127.0.0.1:${String(started.port)}/apps/weekly-sales`,
     );
-    await expect(started.signIn.emailOf({ cookie: cookiesOf(opened) })).resolves.toBe(
-      "sam@acme.com",
-    );
+    expect(await started.signIn.emailOf({ cookie: cookiesOf(opened) })).toBe("sam@acme.com");
   });
 
   it("returns to a page with its inputs, and refuses to return to another site", async () => {
@@ -47,6 +66,19 @@ describe("sign-in with an emailed link", () => {
       expect((await ask(elsewhere)).status).toBe(403);
     }
     expect(started.sent.size).toBe(0);
+  });
+
+  it("records refused sign-in destinations without logging browser input", async () => {
+    const started = await start();
+    const lines = logLines();
+    const reply = await call(started.port, "/api/auth/sign-in/magic-link", {
+      email: "sam@acme.com",
+      callbackURL: "https://another.example/private-target",
+    });
+    expect(reply.status).toBe(403);
+    expect(lines).toContainEqual<unknown>(expect.objectContaining({ event: "sign_in_diagnostic" }));
+    expect(JSON.stringify(lines)).not.toContain("private-target");
+    expect(JSON.stringify(lines)).not.toContain("sam@acme.com");
   });
 
   it("returns to the metric a page's hash names", async () => {
@@ -80,38 +112,38 @@ describe("sign-in with an emailed link", () => {
     const body = { email: "sam@acme.com", callbackURL: back, errorCallbackURL: back };
     expect((await call(started.port, "/api/auth/sign-in/magic-link", body)).status).toBe(200);
     const link = new URL(started.sent.get("sam@acme.com") ?? "");
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 6 * 60_000 });
+    setSystemTime(Date.now() + 6 * 60_000);
     try {
       const opened = await call(started.port, link.pathname + link.search);
       // An error already in the address is replaced, not repeated.
       expect(opened.headers["location"]).toBe(
         `http://127.0.0.1:${String(started.port)}/metrics?error=INVALID_TOKEN#sales.net_revenue`,
       );
-      await expect(started.signIn.emailOf({ cookie: cookiesOf(opened) })).resolves.toBeUndefined();
+      expect(await started.signIn.emailOf({ cookie: cookiesOf(opened) })).toBeUndefined();
     } finally {
-      vi.useRealTimers();
+      setSystemTime();
     }
   });
 
   it("answers someone access.yaml doesn't list the same way, and sends them nothing", async () => {
     const started = await start();
-    await expect(askForLink(started, "eve@acme.com")).resolves.toBeUndefined();
+    expect(await askForLink(started, "eve@acme.com")).toBeUndefined();
   });
 
   it("answers before the email goes out", async () => {
     const hangs = await start({ send: async () => new Promise<void>(() => undefined) });
-    await expect(askForLink(hangs, "sam@acme.com")).resolves.toBeUndefined();
+    expect(await askForLink(hangs, "sam@acme.com")).toBeUndefined();
   });
 
-  it("logs a link it couldn't send by its class with no data, and reports what was thrown", async () => {
+  it("logs a link it couldn't send by its class without sending the exception", async () => {
     const lines = logLines();
-    const errors = reportedErrors();
+    const extra = extraLogArguments();
     const fails = await start({
       send: async (email, link) =>
         Promise.reject(new TypeError(`Postmark refused ${email} ${link}`)),
     });
-    await expect(askForLink(fails, "sam@acme.com")).resolves.toBeUndefined();
-    await vi.waitFor(() => {
+    expect(await askForLink(fails, "sam@acme.com")).toBeUndefined();
+    await eventually(() => {
       expect(lines).toEqual([
         { level: "error", event: "sign_in_link_failed", fields: { error: "TypeError" } },
       ]);
@@ -119,14 +151,35 @@ describe("sign-in with an emailed link", () => {
     for (const word of ["Postmark refused", "sam@acme.com", "token"]) {
       expect(JSON.stringify(lines)).not.toContain(word);
     }
-    expect(errors).toEqual([expect.any(TypeError)]);
+    expect(extra).toEqual([]);
   });
 
   it("stops finding a person once access.yaml no longer lists them, despite their session", async () => {
     const started = await start();
     const opened = await call(started.port, (await askForLink(started, "sam@acme.com")) ?? "");
     started.listed.delete("sam@acme.com");
-    await expect(started.signIn.emailOf({ cookie: cookiesOf(opened) })).resolves.toBeUndefined();
+    expect(await started.signIn.emailOf({ cookie: cookiesOf(opened) })).toBeUndefined();
+    started.listed.add("sam@acme.com");
+    const fresh = await signInAs(started, "sam@acme.com");
+    expect(await started.signIn.emailOf({ cookie: fresh })).toBe("sam@acme.com");
+    expect(await started.signIn.emailOf({ cookie: cookiesOf(opened) })).toBeUndefined();
+  });
+
+  it("ends every browser session on an access change, even with no API keys", async () => {
+    const started = await start();
+    const { signIn, listed } = started;
+    const email = "sam@acme.com";
+    listed.add("maya@acme.com");
+    const sam = await signInAs(started, email);
+    const other = await signInAs(started, email);
+    const maya = await signInAs(started, "maya@acme.com");
+    listed.delete(email);
+    expect(await signIn.tokens.revokeAll(email)).toBe(0);
+    listed.add(email);
+    for (const cookie of [sam, other]) {
+      expect(await signIn.emailOf({ cookie })).toBeUndefined();
+    }
+    expect(await signIn.emailOf({ cookie: maya })).toBe("maya@acme.com");
   });
 });
 
@@ -134,12 +187,12 @@ describe("the signed-in person's profile", () => {
   it("has only an email until the person names themselves, then their name and picture", async () => {
     const started = await start();
     const cookie = await signInAs(started, "sam@acme.com");
-    await expect(started.signIn.profileOf({ cookie })).resolves.toEqual({ email: "sam@acme.com" });
+    expect(await started.signIn.profileOf({ cookie })).toEqual({ email: "sam@acme.com" });
 
     const named = { name: "Sam Lee", image: "https://example.com/sam.png" };
     const reply = await call(started.port, "/api/auth/update-user", named, { cookie });
     expect(reply.status).toBe(200);
-    await expect(started.signIn.profileOf({ cookie })).resolves.toEqual({
+    expect(await started.signIn.profileOf({ cookie })).toEqual({
       email: "sam@acme.com",
       ...named,
     });
@@ -149,7 +202,7 @@ describe("the signed-in person's profile", () => {
     const started = await start();
     const reply = await call(started.port, "/api/auth/update-user", { name: "Eve" });
     expect(reply.status).toBe(401);
-    await expect(started.signIn.profileOf({})).resolves.toBeUndefined();
+    expect(await started.signIn.profileOf({})).toBeUndefined();
   });
 });
 
@@ -192,7 +245,7 @@ describe("limits on emailed links", () => {
 
   it("falls back to the socket address for an invalid or multi-value proxy header", async () => {
     // Better Auth shares buckets across instances; move past the preceding socket tests' window.
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+    setSystemTime(Date.now() + 61_000);
     try {
       const started = await start();
       expect((await ask(started, "eve@acme.com", "192.0.2.1, 192.0.2.2")).status).toBe(200);
@@ -201,7 +254,7 @@ describe("limits on emailed links", () => {
       expect((await ask(started, "eve@acme.com", "192.0.2.4, 192.0.2.5")).status).toBe(429);
       expect((await ask(started, "eve@acme.com", "192.0.2.4")).status).toBe(200);
     } finally {
-      vi.useRealTimers();
+      setSystemTime();
     }
   });
 
@@ -229,7 +282,7 @@ describe("limits on emailed links", () => {
 
       send.mockResolvedValue(undefined);
       pending.reject(new Error("Test delivery failed"));
-      await vi.waitFor(() => {
+      await eventually(() => {
         expect(lines).toHaveLength(5);
       });
       expect((await ask(started, "sam@acme.com", "198.51.100.7")).status).toBe(200);
@@ -241,9 +294,9 @@ describe("limits on emailed links", () => {
 });
 
 describe("sessionPool", () => {
-  it("logs a dropped connection by its class with no data, and reports what was thrown", async () => {
+  it("logs a dropped connection by its class without sending the exception", async () => {
     const lines = logLines();
-    const errors = reportedErrors();
+    const extra = extraLogArguments();
     const pool = sessionPool("postgres://dipper@127.0.0.1:1/dipper");
     pool.emit("error", new TypeError("terminating connection for dipper@127.0.0.1"));
     await pool.end();
@@ -251,7 +304,7 @@ describe("sessionPool", () => {
       { level: "error", event: "sign_in_connection_dropped", fields: { error: "TypeError" } },
     ]);
     expect(JSON.stringify(lines)).not.toContain("terminating");
-    expect(errors).toEqual([expect.any(TypeError)]);
+    expect(extra).toEqual([]);
   });
 });
 
@@ -277,7 +330,7 @@ describe("the ways to sign in", () => {
   });
 
   it("offers only an emailed link without Google, and nothing by email without a sender", async () => {
-    await expect(start()).resolves.toMatchObject({ signIn: { methods: ["email"] } });
+    expect(await start()).toMatchObject({ signIn: { methods: ["email"] } });
     const googleOnly = await start({ google: true, email: false });
     expect(googleOnly.signIn.methods).toEqual(["google"]);
   });
@@ -290,20 +343,20 @@ describe("checkPerson", () => {
 
   it("lets in a listed person whose email Google verified, or who followed a link", async () => {
     const sam = { email: "sam@acme.com", emailVerified: true };
-    await expect(check({ user: sam, source: google })).resolves.toBeUndefined();
-    await expect(check({ user: sam, source: link })).resolves.toBeUndefined();
+    expect(await check({ user: sam, source: google })).toBeUndefined();
+    expect(await check({ user: sam, source: link })).toBeUndefined();
   });
 
   it("refuses a Google address Google hasn't verified, even one access.yaml lists", async () => {
     const sam = { email: "sam@acme.com", emailVerified: false };
-    await expect(check({ user: sam, source: google })).resolves.toMatchObject({
+    expect(await check({ user: sam, source: google })).toMatchObject({
       error: "unverified",
     });
   });
 
   it("refuses someone access.yaml doesn't list", async () => {
     const eve = { email: "eve@acme.com", emailVerified: true };
-    await expect(check({ user: eve, source: google })).resolves.toMatchObject({
+    expect(await check({ user: eve, source: google })).toMatchObject({
       error: "not_listed",
     });
   });
@@ -312,7 +365,7 @@ describe("checkPerson", () => {
 describe("listedIn", () => {
   it("matches the people access.yaml lists, in any case", async () => {
     const isListed = listedIn(repoDir);
-    await expect(isListed("Sam@Acme.com")).resolves.toBe(true);
-    await expect(isListed("eve@acme.com")).resolves.toBe(false);
+    expect(await isListed("Sam@Acme.com")).toBe(true);
+    expect(await isListed("eve@acme.com")).toBe(false);
   });
 });

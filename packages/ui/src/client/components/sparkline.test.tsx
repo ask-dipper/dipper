@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { Sparkline } from "./sparkline.tsx";
 
 /** The lines drawn, as each path's points. */
@@ -14,6 +13,12 @@ function lines(container: HTMLElement): Record<string, string | null> {
 }
 
 describe("Sparkline", () => {
+  it("draws a Home tile without loading the chart renderers", () => {
+    const { container } = render(<Sparkline current={[1, 2]} previous={[]} />);
+    expect(container.querySelector("svg")).not.toBeNull();
+    expect(Object.hasOwn(require.cache, require.resolve("@dipper/charts"))).toBe(false);
+  });
+
   it("draws the current days over the days before, on one scale fitted to both", () => {
     const { container } = render(<Sparkline current={[10, 20, 30]} previous={[10, 10, 20]} />);
     // The values run from 10 to 30, with an eighth of that range kept clear above and below.

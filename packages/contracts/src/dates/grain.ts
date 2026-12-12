@@ -1,17 +1,17 @@
 // The sizes of a dataset's time buckets (concept/datasets.md#dates): a calendar unit, or part of
 // a day. Cube returns a bucket as its start on the client's clock, such as 2026-11-14T13:30:00.000.
 import Type, { type Static } from "typebox";
-import { Unit } from "./calendar.ts";
+import { formatterIn, Unit } from "./calendar.ts";
 
 /** How many minutes each bucket shorter than a day covers. */
-const MINUTES = {
-  minute: 1,
-  minute_5: 5,
-  minute_10: 10,
-  minute_15: 15,
-  minute_30: 30,
-  hour: 60,
-} as const;
+const MINUTES = new Map<string, number>([
+  ["minute", 1],
+  ["minute_5", 5],
+  ["minute_10", 10],
+  ["minute_15", 15],
+  ["minute_30", 30],
+  ["hour", 60],
+]);
 
 export const SubDay = Type.Enum([
   "minute",
@@ -35,7 +35,7 @@ export type Grain = Static<typeof Grain>;
  * name for a granularity as well, such as week_sunday.
  */
 export function minutesOf(grain: string): number | undefined {
-  return Object.entries(MINUTES).find(([name]) => name === grain)?.[1];
+  return MINUTES.get(grain);
 }
 
 /** The buckets Cube has no granularity for, which each time dimension that uses one must add. */
@@ -68,18 +68,19 @@ export function addMinutes(time: string, minutes: number): string {
   return moved.toISOString().slice(0, 16);
 }
 
+const bucketIn = formatterIn({
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 /** The clock time in the zone as Cube writes a bucket, such as 2026-11-14T13:30:00.000. */
 export function clockIn(timezone: string, now: Date): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(now);
+  const parts = bucketIn(timezone).formatToParts(now);
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((p) => p.type === type)?.value ?? "";
   const day = `${part("year")}-${part("month")}-${part("day")}`;

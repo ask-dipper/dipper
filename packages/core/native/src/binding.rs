@@ -1,0 +1,101 @@
+// Keep parsing and formatting off Node's event loop. The private response buffer stays
+// alive until Node gets the chunks, and is still available for the TypeScript fallback.
+use super::{read_columns, render, Batch, Column, Header, Page, Values};
+use napi::{
+    bindgen_prelude::{AsyncTask, Buffer, Either, Float64Array},
+    Env, Result, Task,
+};
+use napi_derive::napi;
+
+pub struct Inspect(Buffer);
+
+#[napi]
+pub fn read_header(input: Buffer) -> AsyncTask<Inspect> {
+    AsyncTask::new(Inspect(input))
+}
+
+impl Task for Inspect {
+    type Output = Option<Header>;
+    type JsValue = Option<Header>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        Ok(super::read_header(&self.0))
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+pub struct Render {
+    input: Buffer,
+    columns: Vec<Column>,
+    period: Option<String>,
+}
+
+#[napi]
+pub fn render_csv(
+    input: Buffer,
+    columns: Vec<Column>,
+    period: Option<String>,
+) -> AsyncTask<Render> {
+    AsyncTask::new(Render {
+        input,
+        columns,
+        period,
+    })
+}
+
+impl Task for Render {
+    type Output = Option<Page>;
+    type JsValue = Option<Page>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        Ok(render(&self.input, &self.columns, self.period.as_deref()))
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+pub struct Read {
+    input: Buffer,
+    columns: Vec<Column>,
+}
+
+#[napi(object, object_from_js = false)]
+pub struct Table {
+    pub annotation: String,
+    pub count: u32,
+    pub fields: Vec<Either<Float64Array, String>>,
+}
+
+#[napi]
+pub fn read_table(input: Buffer, columns: Vec<Column>) -> AsyncTask<Read> {
+    AsyncTask::new(Read { input, columns })
+}
+
+impl Task for Read {
+    type Output = Option<Batch>;
+    type JsValue = Option<Table>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        Ok(read_columns(&self.input, &self.columns))
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output.map(|batch| Table {
+            annotation: batch.annotation,
+            count: batch.count,
+            fields: batch
+                .fields
+                .into_iter()
+                .map(|values| match values {
+                    Values::Numbers(numbers) => Either::A(numbers.into()),
+                    Values::Text(text) => Either::B(text),
+                })
+                .collect(),
+        }))
+    }
+}

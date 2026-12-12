@@ -1,10 +1,11 @@
+import { rejectionOf } from "../test/rejection.ts";
 import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { exchange, requirePrivate } from "./archive.ts";
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { collect, type Attempt } from "./trace.ts";
 import { prepare, type Job } from "./manifest.ts";
 import { complete, loadHistory, rebuild } from "./history.ts";
@@ -203,8 +204,8 @@ it("round trips only complete Acme records through Git without overwriting local
     expect(await readFile(join(restored, "index.html"), "utf8")).toContain(id);
     const file = join(restored, id, "manifest.json");
     await writeFile(file, JSON.stringify({ ...manifest, commit: "different" }));
-    await expect(exchange("sync", restored, remote)).rejects.toThrow(id);
-    await expect(exchange("publish", restored, remote)).rejects.toThrow(id);
+    expect((await rejectionOf(exchange("sync", restored, remote))).message).toContain(id);
+    expect((await rejectionOf(exchange("publish", restored, remote))).message).toContain(id);
     expect(await readFile(file, "utf8")).toContain("different");
   } finally {
     await rm(root, { recursive: true, force: true });

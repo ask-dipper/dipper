@@ -4,16 +4,16 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 
-import type * as CsvFiles from "../attachments/csv-files.ts";
+import * as CsvFiles from "../attachments/csv-files.ts";
 
 // Read back out of the AI model's words, no file would be found: the note's wording is the AI
 // model's alone.
-vi.mock("../attachments/csv-files.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof CsvFiles>()),
+await vi.mock("../attachments/csv-files.ts", () => ({
+  ...CsvFiles,
   fileFrom: () => undefined,
 }));
 
@@ -80,11 +80,16 @@ describe("a person's message in the history", () => {
     await agent.answer(SAM, id, "call-1", [{ question: 0, picked: ["Gross sales"] }]);
     await agent.idle(SAM, id);
     const history = (await agent.get(SAM, id))?.history ?? [];
-    expect(history.filter(({ type }) => type === "person" || type === "answers")).toEqual([
+    const answers: unknown = expect.objectContaining({
+      answers: [{ question: 0, picked: ["Gross sales"] }],
+    });
+    expect(history.filter(({ type }) => type === "person" || type === "answers")).toEqual<
+      unknown[]
+    >([
       { type: "person", text: typed },
       {
         type: "answers",
-        sets: [expect.objectContaining({ answers: [{ question: 0, picked: ["Gross sales"] }] })],
+        sets: [answers],
       },
     ]);
     await agent.close();

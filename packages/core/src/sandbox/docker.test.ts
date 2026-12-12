@@ -1,7 +1,8 @@
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { readConfig } from "../config.ts";
 import { converse } from "./converse.ts";
 import { dockerArgs, dockerSandbox } from "./docker.ts";
@@ -67,6 +68,37 @@ describe("code runs in Docker", () => {
     expect(dockerArgs({ image: "img" }, "n")).not.toContain("--runtime=runsc");
   });
 
+  const localDocker = {
+    ...BASE,
+    DIPPER_WEB_URL: "http://127.0.0.1:5173",
+    DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
+    DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "1",
+  };
+
+  it("limits Docker without a kernel sandbox to local development", () => {
+    expect(readConfig(localDocker).sandbox).toEqual({ image: localDocker.DIPPER_SANDBOX_IMAGE });
+    expect(readConfig(localDocker, { development: false }).sandbox).toBeUndefined();
+  });
+
+  it("disables the development exception on public and remote servers", () => {
+    const hosted = { ...localDocker, DIPPER_PUBLIC_URL: "https://app.example.org" };
+    expect(readConfig(hosted).sandbox).toBeUndefined();
+    expect(
+      readConfig({ ...localDocker, DIPPER_WEB_URL: "https://app.example.org" }).sandbox,
+    ).toBeUndefined();
+    expect(readConfig({ ...hosted, DIPPER_SANDBOX_RUNTIME: "runsc" }).sandbox).toEqual({
+      image: localDocker.DIPPER_SANDBOX_IMAGE,
+      runtime: "runsc",
+    });
+  });
+
+  it("keeps ordinary Docker runtimes out of hosted code runs", () => {
+    for (const runtime of ["runc", "io.containerd.runc.v2", "default"]) {
+      const env = { ...localDocker, DIPPER_SANDBOX_RUNTIME: runtime };
+      expect(readConfig(env, { development: false }).sandbox).toBeUndefined();
+    }
+  });
+
   it("require a runtime unless the dev opt-in is set, and refuse option-like names", () => {
     expect(readConfig(BASE).sandbox).toBeUndefined();
     expect(() => readConfig({ ...BASE, DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local" })).toThrow(
@@ -117,13 +149,17 @@ describe("code runs in Docker", () => {
     try {
       const { docker, logFile } = await fakeDockerFailingKill(dir);
       const sandbox = dockerSandbox({ image: "dipper-sandbox:local", runtime: "runsc" }, docker);
-      await expect(
-        converse(sandbox, {
-          code: "pass",
-          call: async () => Promise.resolve({ ok: true, result: {} }),
-          limits: { ms: 100, calls: 1, bytesIn: 1024, bytesOut: 1024 },
-        }),
-      ).rejects.toThrow("The run stopped: it took longer than 0.1 seconds.");
+      expect(
+        (
+          await rejectionOf(
+            converse(sandbox, {
+              code: "pass",
+              call: async () => Promise.resolve({ ok: true, result: {} }),
+              limits: { ms: 100, calls: 1, bytesIn: 1024, bytesOut: 1024 },
+            }),
+          )
+        ).message,
+      ).toMatch("The run stopped: it took longer than 0.1 seconds.");
       let lines: string[] = [];
       await waitUntil(async () => {
         lines = (await readFile(logFile, "utf8")).trim().split("\n");

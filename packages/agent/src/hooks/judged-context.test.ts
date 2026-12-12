@@ -8,7 +8,7 @@ import type {
   EntryRecord,
   JsonObject,
 } from "@earendil-works/pi-durable";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { saidIn } from "./judged-context.ts";
 
 const isEntryId = (value: number): value is EntryId => Number.isSafeInteger(value) && value > 0;
@@ -74,7 +74,7 @@ const said = async (drafts: readonly Draft[]) => saidIn(conversationOf(drafts));
 
 describe("what the judge reads", () => {
   it("reads the person's last typed message and the agent's words before it", async () => {
-    await expect(said([agent("Rename it?"), typed("Yes."), agent("On it.")])).resolves.toEqual({
+    expect(await said([agent("Rename it?"), typed("Yes."), agent("On it.")])).toEqual({
       person: "Yes.",
       agentBefore: "Rename it?",
     });
@@ -82,51 +82,47 @@ describe("what the judge reads", () => {
 
   it("reads a one-off routine's prompt, never an older message", async () => {
     const run = routine({ kind: "one_off", prompt: "Check conversion." });
-    await expect(said([typed("Discard the draft."), agent("Done."), run])).resolves.toEqual({
+    expect(await said([typed("Discard the draft."), agent("Done."), run])).toEqual({
       person: "Check conversion.",
       agentBefore: "",
     });
   });
 
   it("reads nothing in a recurring routine's run, or a one-off's with no prompt", async () => {
-    await expect(said([typed("Discard it."), routine({ kind: "recurring" })])).resolves.toBe(
-      undefined,
-    );
-    await expect(said([typed("Discard it."), routine({ kind: "one_off" })])).resolves.toBe(
-      undefined,
-    );
+    expect(await said([typed("Discard it."), routine({ kind: "recurring" })])).toBe(undefined);
+    expect(await said([typed("Discard it."), routine({ kind: "one_off" })])).toBe(undefined);
   });
 
   it("reads the instruction a followed run's note names, not a later message", async () => {
     const drafts = [agent("Hi."), typed("Load, then publish."), typed("Unrelated."), agent("Ok.")];
-    await expect(said([...drafts, followed({ said: 2 })])).resolves.toEqual({
+    expect(await said([...drafts, followed({ said: 2 })])).toEqual({
       person: "Load, then publish.",
       agentBefore: "Hi.",
     });
     const run = routine({ kind: "one_off", prompt: "Load, then publish." });
-    await expect(said([run, typed("Unrelated."), followed({ said: 1 })])).resolves.toEqual({
+    expect(await said([run, typed("Unrelated."), followed({ said: 1 })])).toEqual({
       person: "Load, then publish.",
       agentBefore: "",
     });
   });
 
   it("reads nothing when a followed run's note names no typed instruction", async () => {
-    await expect(said([typed("Load it."), followed({})])).resolves.toBe(undefined);
-    await expect(said([typed("Load it."), answer, followed({ said: 2 })])).resolves.toBe(undefined);
-    await expect(said([typed("Load it."), followed({ said: 9 })])).resolves.toBe(undefined);
+    expect(await said([typed("Load it."), followed({})])).toBe(undefined);
+    expect(await said([typed("Load it."), answer, followed({ said: 2 })])).toBe(undefined);
+    expect(await said([typed("Load it."), followed({ said: 9 })])).toBe(undefined);
   });
 
   it("passes over notes that started no turn", async () => {
     const quiet = followed({ carried: false, said: 1 });
     const unrun = routine({ kind: "one_off", prompt: "Publish it.", ran: false });
     const run = routine({ kind: "one_off", prompt: "Check conversion." });
-    await expect(said([run, quiet, unrun])).resolves.toEqual({
+    expect(await said([run, quiet, unrun])).toEqual({
       person: "Check conversion.",
       agentBefore: "",
     });
   });
 
   it("reads nothing after an answer on a card", async () => {
-    await expect(said([typed("Rename it."), answer])).resolves.toBe(undefined);
+    expect(await said([typed("Rename it."), answer])).toBe(undefined);
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { cubeQuery, type ResolvedValue } from "./query.ts";
 import type { CubeDataset } from "@dipper/contracts";
 

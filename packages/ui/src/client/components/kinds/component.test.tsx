@@ -1,11 +1,10 @@
-// @vitest-environment happy-dom
 import type { App, Component, DatasetResult } from "@dipper/core/browser";
 import { cleanup, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { ChartData } from "../../data/series.ts";
 import { renderComponent } from "../../../../test/client/components/page.tsx";
 
-vi.mock("../series-chart.tsx", () => ({
+await vi.mock("../series-chart.tsx", () => ({
   SeriesChart: ({ data, horizontal }: { data: ChartData; horizontal?: boolean }) => (
     <pre data-horizontal={horizontal === true}>{JSON.stringify(data.rows)}</pre>
   ),
@@ -87,10 +86,9 @@ describe("a table", () => {
     expect(await show({ id: "t", type: "table", dataset: "channels", columns, labels })).toBe(
       "Money sent back",
     );
-    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
-      expect.any(String),
-      "Money sent back",
-    ]);
+    expect(
+      screen.getAllByRole("columnheader").map((header) => header.textContent),
+    ).toEqual<unknown>([expect.any(String), "Money sent back"]);
   });
 
   it("leaves a number the rows are grouped by out of its title", async () => {

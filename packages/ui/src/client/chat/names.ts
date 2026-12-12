@@ -1,8 +1,15 @@
 // Metric and dimension names in a question being typed (concept/chat.md#metric-names-while-typing).
 // discover's rule decides which words name what, so a word the box leaves alone doesn't come back
 // as a question from the agent, and cmdk's scorer orders what an ambiguous word may mean.
-import { phraseOf, spansIn, type Metric, type Named } from "@dipper/core/browser";
-import { defaultFilter } from "cmdk";
+import {
+  indexNames,
+  phraseOf,
+  spansIn,
+  type Metric,
+  type Named,
+  type NameIndex,
+} from "@dipper/core/browser";
+import { nameScore } from "../shell/search/score.ts";
 import { skillNameLength } from "./skills.ts";
 
 /** A metric or dimension a word may mean, with its one-line definition. */
@@ -16,7 +23,7 @@ export interface Meaning {
 
 /** The client's names and aliases, and what each member means. */
 export interface Vocabulary {
-  readonly entries: readonly Named[];
+  readonly index: NameIndex;
   readonly meanings: ReadonlyMap<string, Meaning>;
 }
 
@@ -36,7 +43,7 @@ export function vocabularyOf(metrics: Iterable<Metric>): Vocabulary {
       meanings.set(dimension.name, { ...dimension, aliases: [] });
     }
   }
-  return { entries: [...entries.values()], meanings };
+  return { index: indexNames(entries.values()), meanings };
 }
 
 /** What the person chose a word to mean: the word, as phraseOf spells it, to the member. */
@@ -76,11 +83,11 @@ const UNTAGGABLE = /[[\]()]/;
  */
 export function taggedIn(
   text: string,
-  { entries, meanings }: Vocabulary,
+  { index, meanings }: Vocabulary,
   choices: Choices,
 ): Tagged[] {
   const skill = skillNameLength(text);
-  return spansIn(text, entries)
+  return spansIn(text, index)
     .filter(({ from, words }) => from >= skill && !UNTAGGABLE.test(words))
     .flatMap(({ from, to, words, names }) => {
       const candidates = names
@@ -95,7 +102,7 @@ export function taggedIn(
 
 /** How close a meaning's title is to the words, by cmdk's scorer. */
 const closeness = ({ title, aliases }: Meaning, words: string): number =>
-  defaultFilter(title, words, [...aliases]);
+  nameScore(title, words, [...aliases]);
 
 /** A tag for the words, in the format the agent's answers use. */
 export const tagOf = (words: string, member: string): string => `[${words}](metric:${member})`;

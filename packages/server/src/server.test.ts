@@ -4,7 +4,8 @@ import { DatabaseSync } from "node:sqlite";
 import type { Config } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { call as callServer, portOf } from "../test/http-harness.ts";
 import { startServer, type ServerOptions } from "./server.ts";
 import { repoDir, testConfig } from "../test/server-harness.ts";
@@ -64,6 +65,19 @@ async function call(
 }
 
 describe("every reply", () => {
+  it("keeps session data and command replies out of caches, including refusals", async () => {
+    const replies = [
+      await call("/api/session?as=sam@acme.com"),
+      await call("/api/commands/app.list?as=sam@acme.com", { body: {} }),
+      await call("/api/commands/app.list", { body: {} }),
+    ];
+    for (const { headers } of replies) {
+      expect(headers["cache-control"]).toBe("no-store");
+      expect(headers["referrer-policy"]).toBe("no-referrer");
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+    }
+  });
+
   it("forbids other sites to show it in a frame, where a click could allow an app", async () => {
     const reply = await call("/api/session");
     expect(reply.headers["x-frame-options"]).toBe("DENY");
@@ -112,16 +126,16 @@ describe("the command API", () => {
   });
 
   it("ignores an invalid picker cookie without failing the request", async () => {
-    await expect(call("/api/session", { cookie: "dipper_as=%E0%A4%A" })).resolves.toMatchObject({
+    expect(await call("/api/session", { cookie: "dipper_as=%E0%A4%A" })).toMatchObject({
       status: 200,
       body: { current: null },
     });
   });
 
   it("keeps equals signs in the picker cookie's value", async () => {
-    await expect(
-      call("/api/session", { cookie: "unrelated=1; dipper_as=sam=ops%40acme.com" }),
-    ).resolves.toMatchObject({ body: { current: "sam=ops@acme.com" } });
+    expect(
+      await call("/api/session", { cookie: "unrelated=1; dipper_as=sam=ops%40acme.com" }),
+    ).toMatchObject({ body: { current: "sam=ops@acme.com" } });
   });
 
   it("refuses a request with no person, and one access.yaml doesn't list", async () => {
@@ -131,14 +145,30 @@ describe("the command API", () => {
       body: { ok: false, error: { code: "forbidden", message: PICK_FIRST } },
     };
     for (const path of ["/api/commands/app.list", "/api/downloads/dataset", CONVERSATIONS]) {
-      await expect(call(path, { body: {} })).resolves.toMatchObject(nobody);
+      expect(await call(path, { body: {} })).toMatchObject(nobody);
     }
-    await expect(
-      call("/api/commands/app.list?as=eve@acme.com", { body: {} }),
-    ).resolves.toMatchObject({
+    expect(await call("/api/commands/app.list?as=eve@acme.com", { body: {} })).toMatchObject({
       status: 200,
       body: { ok: false, error: { code: "forbidden" } },
     });
+  });
+
+  it("keeps rejected source credentials out of parser errors and logs", async () => {
+    const logged = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      const reply = await call("/api/commands/source.key.set", {
+        body: '{"value":private-text}',
+      });
+      expect(reply.status).toBe(400);
+      expect(JSON.stringify(reply.body)).not.toContain("private");
+      expect(JSON.stringify(logged.mock.calls)).not.toContain("private");
+      expect(reply.body).toEqual({
+        ok: false,
+        error: { code: "invalid_input", message: "The request body must be valid JSON." },
+      });
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it("answers a body that isn't JSON, or is over 1 MB, with a failure and no stack trace", async () => {
@@ -160,9 +190,7 @@ describe("the command API", () => {
   });
 
   it("lists the people the picker offers, with the current one and no way to sign in", async () => {
-    await expect(
-      call("/api/session", { cookie: "dipper_as=sam%40acme.com" }),
-    ).resolves.toMatchObject({
+    expect(await call("/api/session", { cookie: "dipper_as=sam%40acme.com" })).toMatchObject({
       body: {
         people: [
           { email: "maya@acme.com", role: "editor", admin: true },
@@ -181,12 +209,20 @@ describe("the command API", () => {
   });
 
   it("refuses to start at an address other than this machine without sign-in", async () => {
-    await expect(
-      startServer({ ...config, webUrl: "https://acme.dipper.example" }, { dev: false }),
-    ).rejects.toThrow("needs sign-in");
-    await expect(
-      startServer({ ...config, publicUrl: "https://acme.dipper.example" }, { dev: false }),
-    ).rejects.toThrow("needs sign-in");
+    expect(
+      (
+        await rejectionOf(
+          startServer({ ...config, webUrl: "https://acme.dipper.example" }, { dev: false }),
+        )
+      ).message,
+    ).toMatch("needs sign-in");
+    expect(
+      (
+        await rejectionOf(
+          startServer({ ...config, publicUrl: "https://acme.dipper.example" }, { dev: false }),
+        )
+      ).message,
+    ).toMatch("needs sign-in");
   });
 
   it("warns at startup when the sandbox has no kernel runtime", async () => {
@@ -253,6 +289,8 @@ async function signInSam(delivered: Promise<string>): Promise<string> {
   expect(requested.status).toBe(200);
   const link = new URL(await delivered);
   const opened = await call(link.pathname + link.search);
+  expect(opened.headers["referrer-policy"]).toBe("no-referrer");
+  expect(opened.headers["cache-control"]).toContain("no-store");
   const cookies = opened.headers["set-cookie"] ?? [];
   return (Array.isArray(cookies) ? cookies : [cookies])
     .map((text) => text.split(";")[0])
@@ -272,18 +310,25 @@ describe("sign-in", () => {
 
   afterAll(async () => start(config));
 
+  it("asks the browser to clear older cached responses on sign-out", async () => {
+    const reply = await call("/api/auth/sign-out", { body: {} });
+    expect(reply.status).toBe(200);
+    expect(reply.headers["clear-site-data"]).toBe('"cache"');
+    expect(reply.headers["cache-control"]).toContain("no-store");
+  });
+
   it("asks a person who hasn't signed in or picked anyone to sign in", async () => {
-    await expect(call("/api/session")).resolves.toMatchObject({
+    expect(await call("/api/session")).toMatchObject({
       body: { current: null, signedIn: false, methods: ["email"] },
     });
-    await expect(call("/api/commands/app.list", { body: {} })).resolves.toMatchObject({
+    expect(await call("/api/commands/app.list", { body: {} })).toMatchObject({
       status: 401,
       body: { ok: false, error: { code: "forbidden", message: "Sign in first." } },
     });
   });
 
   it("runs commands as the person who followed their emailed link", async () => {
-    await expect(call("/api/session", { cookie })).resolves.toMatchObject({
+    expect(await call("/api/session", { cookie })).toMatchObject({
       body: {
         current: "sam@acme.com",
         signedIn: true,
@@ -321,6 +366,8 @@ describe("sign-in", () => {
         params: { name: "list_apps", arguments: {} },
       },
     });
+    expect(mcp.headers["cache-control"]).toContain("no-store");
+    expect(mcp.headers["cache-control"]).toContain("no-transform");
     const mcpIds = Value.Parse(McpAppsBody, mcp.body).result.structuredContent.result.map(
       (app) => app["id"],
     );
@@ -330,9 +377,9 @@ describe("sign-in", () => {
       ["token.create", { name: "Another", days: 90 }],
       ["token.list", {}],
     ] as const) {
-      await expect(
-        call(`/api/commands/${name}`, { body: input, authorization }),
-      ).resolves.toMatchObject({ body: { ok: false, error: { code: "forbidden" } } });
+      expect(await call(`/api/commands/${name}`, { body: input, authorization })).toMatchObject({
+        body: { ok: false, error: { code: "forbidden" } },
+      });
     }
   });
 });
@@ -356,12 +403,12 @@ describe.each([
     expect(reply.status).toBe(200);
     expect(reply.body).toMatchObject({ current: null, people: [] });
     expect(reply.headers["set-cookie"]).toBeUndefined();
-    await expect(
-      call("/.well-known/oauth-protected-resource/mcp", { headers }),
-    ).resolves.toMatchObject({ status: 200 });
-    await expect(
-      call("/api/session", { headers: { ...headers, origin: "https://evil.example" } }),
-    ).resolves.toMatchObject({ status: 403 });
+    expect(await call("/.well-known/oauth-protected-resource/mcp", { headers })).toMatchObject({
+      status: 200,
+    });
+    expect(
+      await call("/api/session", { headers: { ...headers, origin: "https://evil.example" } }),
+    ).toMatchObject({ status: 403 });
   });
 
   it("ignores ?as= and the picker's cookie, and offers no picker", async () => {
@@ -370,9 +417,9 @@ describe.each([
     });
     expect(reply.headers["set-cookie"]).toBeUndefined();
     expect(reply.body).toMatchObject({ current: null, signedIn: false, people: [] });
-    await expect(
-      call("/api/commands/app.list?as=sam@acme.com", { body: {} }),
-    ).resolves.toMatchObject({ body: { ok: false, error: { code: "forbidden" } } });
+    expect(await call("/api/commands/app.list?as=sam@acme.com", { body: {} })).toMatchObject({
+      body: { ok: false, error: { code: "forbidden" } },
+    });
   });
 
   it("answers MCP as the person in ?as with the reply that starts an app's sign-in", async () => {
@@ -393,14 +440,14 @@ describe.each([
     if (!("webUrl" in address)) {
       return;
     }
-    await expect(call("/.well-known/oauth-protected-resource/mcp")).resolves.toMatchObject({
+    expect(await call("/.well-known/oauth-protected-resource/mcp")).toMatchObject({
       body: {
         resource: "http://127.0.0.1/mcp",
         authorization_servers: ["http://127.0.0.1/api/auth"],
         scopes_supported: ["read", "write"],
       },
     });
-    await expect(call("/.well-known/oauth-authorization-server/api/auth")).resolves.toMatchObject({
+    expect(await call("/.well-known/oauth-authorization-server/api/auth")).toMatchObject({
       body: { client_id_metadata_document_supported: true },
     });
   });

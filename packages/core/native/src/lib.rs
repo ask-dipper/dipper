@@ -1,0 +1,184 @@
+//! Read one regular Cube /load page directly into CSV or SQL columns. TypeScript checks
+//! the annotation and decides which columns may be read. Anything outside this subset
+//! goes back through the usual reader with the original bytes.
+use napi_derive::napi;
+use rows::Rows;
+use serde::de::IgnoredAny;
+use serde::Deserialize;
+use serde_json::value::RawValue;
+
+mod rows;
+
+#[cfg(not(test))]
+mod binding;
+#[cfg(test)]
+mod tests;
+
+#[napi(object)]
+pub struct Column {
+    pub name: String,
+    pub numeric: bool,
+    pub zero: bool,
+}
+
+#[napi(object)]
+pub struct Page {
+    pub annotation: String,
+    pub count: u32,
+    pub chunks: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Reply<'a> {
+    annotation: &'a RawValue,
+    #[serde(borrow)]
+    data: Rows<'a>,
+    error: Option<IgnoredAny>,
+    // Later pages don't request a total. Still check its type if Cube sends one.
+    #[serde(default, rename = "total")]
+    _total: f64,
+}
+
+fn object<'a, T: Deserialize<'a>>(input: &'a [u8]) -> Option<T> {
+    // serde also accepts a sequence for a struct. The Cube reply must be an object.
+    if !input.trim_ascii_start().starts_with(b"{") {
+        return None;
+    }
+    serde_json::from_slice(input).ok()
+}
+
+#[napi(object, object_from_js = false)]
+pub struct Header {
+    pub annotation: String,
+    pub total: u32,
+}
+
+// Skip the rows without allocating them. Only after TypeScript checks the
+// columns and access can the normal page reader validate and render those rows.
+fn read_header(input: &[u8]) -> Option<Header> {
+    #[derive(Deserialize)]
+    struct Preview<'a> {
+        #[serde(borrow)]
+        annotation: &'a RawValue,
+        total: u32,
+        error: Option<IgnoredAny>,
+    }
+    let reply: Preview = object(input)?;
+    reply.error.is_none().then(|| Header {
+        annotation: reply.annotation.get().into(),
+        total: reply.total,
+    })
+}
+
+fn read_reply(input: &[u8]) -> Option<Reply<'_>> {
+    let reply: Reply = object(input)?;
+    reply.error.is_none().then_some(reply)
+}
+
+fn finite(text: &str) -> Option<f64> {
+    let value: f64 = text.parse().ok()?;
+    value.is_finite().then_some(value)
+}
+
+fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page> {
+    let reply = read_reply(input)?;
+    let projected: Vec<_> = columns
+        .iter()
+        .map(|column| (column, reply.data.field(&column.name)))
+        .collect();
+    let mut page = Page {
+        annotation: reply.annotation.get().into(),
+        count: reply.data.count.try_into().ok()?,
+        chunks: Vec::new(),
+    };
+    const CHUNK_BYTES: usize = 64 * 1024;
+    let mut chunk = String::with_capacity(CHUNK_BYTES);
+    let mut number = ryu_js::Buffer::new();
+    for row in 0..reply.data.count {
+        if let Some(value) = period {
+            chunk.push_str(value);
+        }
+        for (index, (column, values)) in projected.iter().enumerate() {
+            if index > 0 || period.is_some() {
+                chunk.push(',');
+            }
+            match values.and_then(|v| v.text(row)) {
+                None if column.zero => chunk.push('0'),
+                None => (),
+                Some(text) if column.numeric => chunk.push_str(number.format_finite(finite(text)?)),
+                Some(text) => field(&mut chunk, text),
+            }
+        }
+        chunk.push_str("\r\n");
+        if chunk.len() >= CHUNK_BYTES {
+            page.chunks.push(chunk);
+            chunk = String::with_capacity(CHUNK_BYTES);
+        }
+    }
+    if !chunk.is_empty() {
+        page.chunks.push(chunk);
+    }
+    Some(page)
+}
+
+// Keep the browser's apps/csv.ts quoting and spreadsheet formula protection.
+fn field(out: &mut String, text: &str) {
+    let quoted = text.contains([',', '"', '\r', '\n']);
+    if quoted {
+        out.push('"');
+    }
+    if text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        out.push('\'');
+    }
+    if text.contains('"') {
+        out.push_str(&text.replace('"', "\"\""));
+    } else {
+        out.push_str(text);
+    }
+    if quoted {
+        out.push('"');
+    }
+}
+
+// One Node-API value per column. All Cube numbers must be finite, so NaN is
+// unambiguous as a null. Text travels as a single JSON array, including its nulls.
+pub enum Values {
+    Numbers(Vec<f64>),
+    Text(String),
+}
+
+pub struct Batch {
+    pub annotation: String,
+    pub count: u32,
+    pub fields: Vec<Values>,
+}
+
+fn read_columns(input: &[u8], columns: &[Column]) -> Option<Batch> {
+    let reply = read_reply(input)?;
+    let mut fields = Vec::with_capacity(columns.len());
+    for column in columns {
+        let values = reply.data.field(&column.name);
+        if column.numeric {
+            let mut numbers = Vec::with_capacity(reply.data.count);
+            for row in 0..reply.data.count {
+                numbers.push(match values.and_then(|v| v.text(row)) {
+                    Some(text) => finite(text)?,
+                    None => f64::NAN,
+                });
+            }
+            fields.push(Values::Numbers(numbers));
+        } else {
+            let text = match values {
+                Some(field) => serde_json::to_string(&field.cells),
+                // A missing field is null in every row. Serde encodes () as JSON null.
+                None => serde_json::to_string(&vec![(); reply.data.count]),
+            };
+            fields.push(Values::Text(text.ok()?));
+        }
+    }
+    Some(Batch {
+        annotation: reply.annotation.get().into(),
+        count: reply.data.count.try_into().ok()?,
+        fields,
+    })
+}

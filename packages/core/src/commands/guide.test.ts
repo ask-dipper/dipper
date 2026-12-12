@@ -1,5 +1,5 @@
 // guide.list and guide.get (concept/guide.md).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { contextIn } from "./client-repo.ts";
 
@@ -48,12 +48,12 @@ describe("guide.get", () => {
         code: "not_found",
         message: "The guide has no page named load-data. guide.list gives the pages.",
       },
-    };
-    await expect(
-      runCommand("guide.get", { name: "load-data" }, as("sam@acme.com")),
-    ).resolves.toEqual(missing);
-    await expect(
-      runCommand("guide.get", { name: "no-such-page" }, as("omar@acme.com")),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    } as const;
+    expect(await runCommand("guide.get", { name: "load-data" }, as("sam@acme.com"))).toEqual(
+      missing,
+    );
+    expect(
+      await runCommand("guide.get", { name: "no-such-page" }, as("omar@acme.com")),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 });

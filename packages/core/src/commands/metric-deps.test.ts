@@ -1,5 +1,5 @@
 import { readdir } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { logOf } from "./client-repo.ts";
 import {
@@ -59,7 +59,7 @@ describe("interdependent metric drafts (#170)", () => {
     });
 
     // Nothing is live in the cube file yet
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
 
     // 3. Preview the dependent metric: Cube draft overlay runs cleanly
     fake.members
@@ -115,7 +115,7 @@ describe("interdependent metric drafts (#170)", () => {
     expect(JSON.stringify(incomplete)).toContain("orders.gross_units");
 
     // Still nothing live
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
 
     // 6. Batch publish both together (even given in reverse dependency order) lands in one commit
     fake.replies.push(previewReply, previewReply);
@@ -143,6 +143,6 @@ describe("interdependent metric drafts (#170)", () => {
     expect(after).toContain("name: gross_units");
     expect(after).toContain("name: units_per_order");
     expect((await logOf(repoDir)).length).toBe(commitsBefore + 1);
-    await expect(readdir(draftsOf(repoDir))).resolves.toEqual([]);
+    expect(await readdir(draftsOf(repoDir))).toEqual([]);
   });
 });

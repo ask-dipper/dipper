@@ -2,16 +2,20 @@
 // the test says, or never.
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
-import { request as httpRequest, type Server, type ServerResponse } from "node:http";
-import { join } from "node:path";
 import {
-  contextFor,
-  downloadDataset,
-  fixtureRepo,
-  startFakeCube,
-  type Context,
-} from "@dipper/core";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+  request as httpRequest,
+  type IncomingMessage,
+  type Server,
+  ServerResponse,
+} from "node:http";
+import { join } from "node:path";
+import { buffer } from "node:stream/consumers";
+import { gunzipSync } from "node:zlib";
+import * as core from "@dipper/core";
+import { contextFor, fixtureRepo, startFakeCube, type Context } from "@dipper/core";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
+import { eventually } from "../../../scripts/test/eventually.ts";
 import { call, callJson, portOf } from "../test/http-harness.ts";
 import { startServer } from "./server.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
@@ -27,17 +31,6 @@ const MEMBERS = [
   { name: "sales.sales_channel", kind: "dimension" },
   { name: "sales.happened_at", kind: "dimension" },
 ] as const;
-// Paging through Cube is core's, tested there with small pages (apps/export.test.ts). A failure
-// after the first line comes from this stand-in, so no test here sends a 50,000-row page.
-vi.mock(import("@dipper/core"), async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    contextFor: vi.fn(actual.contextFor),
-    downloadDataset: vi.fn(actual.downloadDataset),
-  };
-});
-
 /** Calls for each /load the fake Cube receives. Unless a test answers it, it never answers. */
 let onLoad: (response: ServerResponse) => void;
 
@@ -93,16 +86,37 @@ beforeEach(() => {
 const byChannel = { app: "weekly-sales", dataset: "by_channel" };
 
 /** A POST as Sam, which the test may cut off. */
-function post(path: string, body: object) {
+function post(path: string, body: object, accept?: string) {
   const browser = httpRequest({
     host: "127.0.0.1",
     port: portOf(web),
     path: `${path}?as=sam@acme.com`,
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...(accept === undefined ? {} : { "accept-encoding": accept }),
+    },
   });
   browser.end(JSON.stringify(body));
   return browser;
+}
+
+async function rawReply(path: string, body: object, encoding: string): Promise<IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    post(path, body, encoding).once("response", resolve).once("error", reject);
+  });
+}
+
+/** Check the transfer and the bytes a browser gets after decompression. */
+async function expectCompressed(path: string, input: object, plain: string) {
+  const reply = await rawReply(path, input, "br, gzip");
+  const bytes = await buffer(reply);
+  expect(reply.headers["content-encoding"]).toBe("gzip");
+  expect(reply.headers["cache-control"]).toContain("no-store");
+  expect(reply.headers.vary).toContain("Accept-Encoding");
+  expect(bytes.length).toBeLessThan(plain.length);
+  expect(gunzipSync(bytes).toString("utf8")).toBe(plain);
+  return reply.headers;
 }
 
 /** POSTs as Sam and reads the whole reply, or rejects when the server cuts it off. */
@@ -123,6 +137,63 @@ async function send(path: string, body: object) {
 }
 
 describe("dataset downloads", () => {
+  it("streams compressed CSV only when accepted, preserving the filename and the whole file", async () => {
+    onLoad = (response) => {
+      answer(response, 10_000, 10_000);
+    };
+    const path = "/api/downloads/dataset";
+    const plain = await rawReply(path, byChannel, "gzip;q=0");
+    const csv = (await buffer(plain)).toString("utf8");
+    expect(plain.headers["content-encoding"]).toBeUndefined();
+    expect(csv).toContain("channel 9999,5,1\r\n");
+    const headers = await expectCompressed(path, byChannel, csv);
+    expect(headers["content-disposition"]).toBe(
+      'attachment; filename="weekly-sales-by_channel.csv"',
+    );
+    expect(headers["content-type"]).toContain("text/csv");
+  });
+
+  it("streams uncompressed CSV as bytes when a line crosses 64 KiB in UTF-8", async () => {
+    // A Node 24 response can miss drain when a string is shorter than 64 KiB but its
+    // UTF-8 bytes cross that boundary. Check what enters the HTTP writer even under Bun.
+    const row = `${"金".repeat(21_846)}\r\n`;
+    const next = Promise.withResolvers<string>();
+    async function* pieces(): AsyncGenerator<string> {
+      yield "Orders\r\n";
+      yield row;
+      yield await next.promise;
+    }
+    vi.spyOn(core, "downloadDataset").mockResolvedValueOnce({
+      ok: true,
+      download: { filename: "sales.csv", pieces: pieces(), asOf: null },
+    });
+    const writes = vi.spyOn(ServerResponse.prototype, "write");
+    const reply = await rawReply("/api/downloads/dataset", byChannel, "identity");
+    next.resolve(row);
+    expect((await buffer(reply)).toString("utf8")).toBe(`Orders\r\n${row}${row}`);
+    expect(writes).toHaveBeenCalled();
+    expect(writes.mock.calls.every(([chunk]) => Buffer.isBuffer(chunk))).toBe(true);
+  });
+
+  it("cuts a compressed download short if reading the next page fails", async () => {
+    const next = Promise.withResolvers<undefined>();
+    async function* broken(): AsyncGenerator<string> {
+      yield "Orders\r\n";
+      yield "123\r\n".repeat(20_000);
+      await next.promise;
+      throw new Error("Next page failed.");
+    }
+    vi.spyOn(core, "downloadDataset").mockResolvedValueOnce({
+      ok: true,
+      download: { filename: "sales.csv", pieces: broken(), asOf: null },
+    });
+    const reply = await rawReply("/api/downloads/dataset", byChannel, "gzip");
+    const reading = buffer(reply);
+    next.resolve(undefined);
+    expect((await rejectionOf(reading)).message).toMatch(/aborted/);
+    expect(reply.headers["content-encoding"]).toBe("gzip");
+  });
+
   it("send the CSV as a file, a piece at a time", async () => {
     onLoad = (response) => {
       answer(response, 3, 3);
@@ -159,11 +230,13 @@ describe("dataset downloads", () => {
       yield "Channel,Net revenue,Refunds\r\n";
       await Promise.reject(new Error("Cube broke."));
     }
-    vi.mocked(downloadDataset).mockResolvedValueOnce({
+    vi.spyOn(core, "downloadDataset").mockResolvedValueOnce({
       ok: true,
       download: { filename: "sales.csv", pieces: brokenAfterHeader(), asOf: null },
     });
-    await expect(send("/api/downloads/dataset", byChannel)).rejects.toThrow(/aborted/);
+    expect((await rejectionOf(send("/api/downloads/dataset", byChannel))).message).toMatch(
+      /aborted/,
+    );
   });
 
   it("stop asking Cube once the browser gives up", async () => {
@@ -184,7 +257,65 @@ describe("dataset downloads", () => {
         resolve(false);
       }, 2_000);
     });
-    await expect(Promise.race([closed, waited])).resolves.toBe(true);
+    expect(await Promise.race([closed, waited])).toBe(true);
+  });
+});
+
+describe("large data results", () => {
+  const query = {
+    measures: ["sales.net_revenue", "sales.refunds"],
+    dimensions: ["sales.sales_channel"],
+  };
+  for (const [name, input] of [
+    ["dataset.run", byChannel],
+    ["query.run", query],
+  ] as const) {
+    it(`compresses a large ${name} reply only when accepted, preserving all rows`, async () => {
+      onLoad = (response) => {
+        answer(response, 1000, 1000);
+      };
+      const path = `/api/commands/${name}`;
+      const plain = await call(portOf(web), `${path}?as=sam@acme.com`, {
+        body: input,
+        headers: { "accept-encoding": "gzip;q=0" },
+      });
+      expect(plain.body).toContain("channel 999");
+      expect(plain.headers["content-encoding"]).toBeUndefined();
+      const headers = await expectCompressed(path, input, plain.body);
+      expect(headers["content-type"]).toContain("application/json");
+    });
+  }
+
+  it("leaves small answers and failures uncompressed", async () => {
+    onLoad = (response) => {
+      answer(response, 3, 3);
+    };
+    for (const body of [byChannel, { ...byChannel, dataset: "missing" }]) {
+      const reply = await call(portOf(web), "/api/commands/dataset.run?as=sam@acme.com", {
+        body,
+        headers: { "accept-encoding": "gzip" },
+      });
+      expect(reply.headers["content-encoding"]).toBeUndefined();
+      expect(reply.body).toContain(body === byChannel ? "channel 2" : "not_found");
+    }
+  });
+
+  it("compresses large metric catalogs without caching them or changing any definition", async () => {
+    const extra = Array.from({ length: 80 }, (_, i) => ({
+      name: `sales.metric_${String(i)}`,
+      kind: "measure" as const,
+      description: "An additional sales measure, split by channel and time.",
+    }));
+    cube.members.set("everyone", [...MEMBERS, ...extra]);
+    try {
+      const path = "/api/commands/metric.list";
+      const plain = await call(portOf(web), `${path}?as=sam@acme.com`, { body: {} });
+      expect(plain.body).toContain("sales.metric_79");
+      const headers = await expectCompressed(path, {}, plain.body);
+      expect(headers["content-type"]).toContain("application/json");
+    } finally {
+      cube.members.set("everyone", [...MEMBERS]);
+    }
   });
 });
 
@@ -281,7 +412,7 @@ it("restores a refused schedule change even after the browser disconnects", asyn
   const { port, server } = await startTestServer({}, config);
   const context = await contextFor(config, "dev@acme.com", { name: "web", via: "picker" });
   const { entered, reply, loads, reload } = scheduleRunner();
-  vi.mocked(contextFor).mockResolvedValueOnce({ ...context, loads });
+  vi.spyOn(core, "contextFor").mockResolvedValueOnce({ ...context, loads });
   const closed = new Promise<void>((resolve) => {
     server.once("request", (_request, response) => {
       response.once("close", resolve);
@@ -308,10 +439,10 @@ it("restores a refused schedule change even after the browser disconnects", asyn
     browser.destroy();
     await closed;
     reply.resolve({ ok: false, reason: "Dagster refused the new time" });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(reload).toHaveBeenCalledTimes(2);
     });
-    await expect(readFile(file, "utf8")).resolves.toBe(CLIENT_YAML);
+    expect(await readFile(file, "utf8")).toBe(CLIENT_YAML);
   } finally {
     browser.destroy();
     reply.resolve({ ok: true });
@@ -323,7 +454,7 @@ describe("a person's context", () => {
     const repoDir = await fixtureRepo();
     const { port } = await startTestServer({}, testConfig({ repoDir }));
     for (const path of ["/api/commands/app.list", "/api/downloads/dataset"]) {
-      await expect(callJson(port, path, { as: "eve@acme.com", body: {} })).resolves.toEqual({
+      expect(await callJson(port, path, { as: "eve@acme.com", body: {} })).toEqual({
         status: 200,
         body: {
           ok: false,

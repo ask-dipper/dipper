@@ -1,7 +1,5 @@
-// A request the caller got wrong outside a command, such as a body that isn't JSON or is over the
-// size limit, gets a failure envelope like a command's, never Express's HTML page with a stack
-// trace. A crash in Dipper's own code is reported with its request's ID (reportError), and goes
-// on to Express, which records it in the terminal.
+// HTTP errors keep the command envelope. Never echo parser messages or send raw errors
+// to the Express fallback, since they can contain form values, request URLs or stack traces.
 import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import { failure } from "@dipper/core";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
@@ -9,12 +7,25 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { log, reportError } from "./telemetry/log.ts";
 
-/** An HTTP error, such as Express's body parser throws, whose message is safe to show. */
+/** A client error raised before a route runs. Only its status and kind guide the reply. */
 const Exposed = Type.Object({
-  status: Type.Integer(),
+  status: Type.Integer({ minimum: 400, maximum: 499 }),
   expose: Type.Literal(true),
-  message: Type.String(),
+  type: Type.Optional(Type.String()),
 });
+
+function rejection(status: number, kind: string | undefined): string {
+  if (status === 413) {
+    return "The request body is too large.";
+  }
+  if (status === 415) {
+    return "The request body uses an unsupported format.";
+  }
+  if (kind === "entity.parse.failed") {
+    return "The request body must be valid JSON.";
+  }
+  return "Dipper couldn’t read this request.";
+}
 
 /** Express's last handler. It takes four parameters, which is how Express tells it from a route. */
 export function answerError(
@@ -23,14 +34,22 @@ export function answerError(
   response: Response,
   next: NextFunction,
 ): void {
-  // Express's own handler also closes a reply that has already started.
-  if (response.headersSent || !Value.Check(Exposed, error)) {
+  // Keep Express’s required arity without forwarding private errors to its default handler.
+  void next;
+  if (response.headersSent) {
     reportError("request_crashed", error);
-    next(error);
+    response.destroy();
+    return;
+  }
+  if (!Value.Check(Exposed, error)) {
+    reportError("request_crashed", error);
+    response
+      .status(500)
+      .json(failure("upstream", "Dipper couldn’t finish this request. Try again."));
     return;
   }
   log("warn", "request_rejected", { status: error.status });
-  response.status(error.status).json(failure("invalid_input", error.message));
+  response.status(error.status).json(failure("invalid_input", rejection(error.status, error.type)));
 }
 
 /** The reply to the /mcp request under way, so a failure it reports can wait for its status. */

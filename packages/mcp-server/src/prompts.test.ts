@@ -3,7 +3,7 @@
 import { fixtureRepo } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { call, closeServers, listen } from "./mcp-harness.ts";
 import { answersOf } from "./prompts.ts";
 
@@ -66,7 +66,7 @@ describe("skills as MCP prompts", () => {
 
   it("offers app building and brand context setup only on a write connection", async () => {
     const maya = await rpc("maya@acme.com", "prompts/list", {}, "write");
-    expect(namesIn(maya)).toEqual(expect.arrayContaining(["build-app", "set-up-dipper"]));
+    expect(namesIn(maya)).toEqual<unknown>(expect.arrayContaining(["build-app", "set-up-dipper"]));
     const setup = await rpc("maya@acme.com", "prompts/get", { name: "set-up-dipper" }, "write");
     const [message] = Value.Parse(Prompt, setup).result.messages;
     expect(message.content.text).toContain("Before the interview");

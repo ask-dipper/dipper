@@ -1,7 +1,7 @@
 // Who a request is made as: the picker only when the web server's address is this machine.
 import { readFileSync } from "node:fs";
 import { RENDER_COOKIE, signRenderToken } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { identify, identifyMcp, sessionOf } from "./person.ts";
 import { repoDir, testConfig } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
@@ -35,22 +35,22 @@ describe("identify", () => {
   const picked = { query: { as: "sam@acme.com" }, headers: { cookie: "session=maya@acme.com" } };
 
   it("takes the picked person over the signed-in one on this machine", async () => {
-    await expect(identify(local, signIn)(picked)).resolves.toEqual({
+    expect(await identify(local, signIn)(picked)).toEqual({
       email: "sam@acme.com",
       via: "picker",
     });
   });
 
   it("takes only the signed-in person at any other address, whatever ?as says", async () => {
-    await expect(identify(hosted, signIn)(picked)).resolves.toEqual({
+    expect(await identify(hosted, signIn)(picked)).toEqual({
       email: "maya@acme.com",
       via: "session",
     });
-    await expect(identify(hosted, signIn)({ ...picked, headers: {} })).resolves.toBeUndefined();
+    expect(await identify(hosted, signIn)({ ...picked, headers: {} })).toBeUndefined();
   });
 
   it("falls back to the signed-in person when nobody is picked", async () => {
-    await expect(identify(local, signIn)({ ...picked, query: {} })).resolves.toEqual({
+    expect(await identify(local, signIn)({ ...picked, query: {} })).toEqual({
       email: "maya@acme.com",
       via: "session",
     });
@@ -58,11 +58,11 @@ describe("identify", () => {
 
   it("takes a personal token's owner when nobody signed in, never an app's token", async () => {
     const token = (authorization: string) => ({ query: {}, headers: { authorization } });
-    await expect(identify(hosted, signIn)(token("Bearer token:sam@acme.com"))).resolves.toEqual({
+    expect(await identify(hosted, signIn)(token("Bearer token:sam@acme.com"))).toEqual({
       email: "sam@acme.com",
       via: "token",
     });
-    await expect(identify(hosted, signIn)(token("Bearer maya@acme.com"))).resolves.toBeUndefined();
+    expect(await identify(hosted, signIn)(token("Bearer maya@acme.com"))).toBeUndefined();
   });
 
   it("accepts a valid render cookie authoritatively over ?as and session, and rejects unlisted or bad ones", async () => {
@@ -75,30 +75,42 @@ describe("identify", () => {
       auth: { secret: SECRET, databaseUrl: "postgres://localhost/test" },
     });
 
-    await expect(
-      identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${valid}` } }),
-    ).resolves.toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
+    expect(
+      await identify(
+        hosted,
+        signIn,
+      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${valid}` } }),
+    ).toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
 
     // A valid render cookie takes precedence over ?as= (e.g. an app input named `as`) and session.
-    await expect(
-      identify(
+    expect(
+      await identify(
         localWithAuth,
         signIn,
       )({
         query: { as: "maya@acme.com" },
         headers: { cookie: `session=maya@acme.com; ${RENDER_COOKIE}=${valid}` },
       }),
-    ).resolves.toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
+    ).toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
 
-    await expect(
-      identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${unlisted}` } }),
-    ).resolves.toBeUndefined();
-    await expect(
-      identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${expired}` } }),
-    ).resolves.toBeUndefined();
-    await expect(
-      identify(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=bad.token` } }),
-    ).resolves.toBeUndefined();
+    expect(
+      await identify(
+        hosted,
+        signIn,
+      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${unlisted}` } }),
+    ).toBeUndefined();
+    expect(
+      await identify(
+        hosted,
+        signIn,
+      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${expired}` } }),
+    ).toBeUndefined();
+    expect(
+      await identify(
+        hosted,
+        signIn,
+      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=bad.token` } }),
+    ).toBeUndefined();
   });
 });
 
@@ -106,30 +118,33 @@ describe("identifyMcp", () => {
   const app = { query: {}, headers: { authorization: "Bearer maya@acme.com" } };
 
   it("takes the person whose token the app sends, never a session or render cookie", async () => {
-    await expect(identifyMcp(hosted, signIn)(app)).resolves.toEqual({
+    expect(await identifyMcp(hosted, signIn)(app)).toEqual({
       email: "maya@acme.com",
       scope: "read",
       via: "app",
     });
     const cookie = { query: {}, headers: { cookie: "session=maya@acme.com" } };
-    await expect(identifyMcp(hosted, signIn)(cookie)).resolves.toBeUndefined();
+    expect(await identifyMcp(hosted, signIn)(cookie)).toBeUndefined();
     const render = signRenderToken(SECRET, {
       email: "sam@acme.com",
       scope: { kind: "app", app: "weekly-sales" },
     });
-    await expect(
-      identifyMcp(hosted, signIn)({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${render}` } }),
-    ).resolves.toBeUndefined();
+    expect(
+      await identifyMcp(
+        hosted,
+        signIn,
+      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${render}` } }),
+    ).toBeUndefined();
   });
 
   it("takes the picked person only on this machine, who changes things as on the page", async () => {
     const picked = { ...app, query: { as: "sam@acme.com" } };
-    await expect(identifyMcp(local, signIn)(picked)).resolves.toEqual({
+    expect(await identifyMcp(local, signIn)(picked)).toEqual({
       email: "sam@acme.com",
       scope: "write",
       via: "picker",
     });
-    await expect(identifyMcp(hosted, signIn)(picked)).resolves.toEqual({
+    expect(await identifyMcp(hosted, signIn)(picked)).toEqual({
       email: "maya@acme.com",
       scope: "read",
       via: "app",

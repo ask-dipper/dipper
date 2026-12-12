@@ -1,11 +1,12 @@
 // Tests the Cube client against a fake Cube on this machine, so they run without Docker.
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { resolve as resolvePath } from "node:path";
 import { testContext } from "../test/context.ts";
 import type { CubeQuery, QueryInput } from "./schema.ts";
-import { loadMembers, loadQuery, type CubeConnection } from "./client.ts";
+import { load, loadMembers, loadQuery, type CubeConnection, type Facts } from "./client.ts";
 import { queryRows } from "../query/run.ts";
 
 const SECRET = "test-secret";
@@ -192,7 +193,7 @@ describe("loadQuery", () => {
 
   it("returns numbers as numbers and skips the time dimension's copy", async () => {
     replies = [{ status: 200, body: loaded }];
-    await expect(loadQuery(cube, request)).resolves.toEqual({
+    expect(await loadQuery(cube, request)).toEqual({
       columns: [
         { name: "orders.ordered_at.day", title: "Ordered at", type: "time" },
         { name: "orders.net_revenue", title: "Net Revenue", type: "number" },
@@ -286,7 +287,7 @@ describe("loadQuery", () => {
       { status: 200, body: { error: "Continue wait" } },
       { status: 200, body: loaded },
     ];
-    await expect(loadQuery(cube, request)).resolves.toMatchObject({ rows: [{}] });
+    expect(await loadQuery(cube, request)).toMatchObject({ rows: [{}] });
     expect(loads()).toHaveLength(2);
   });
 
@@ -309,7 +310,7 @@ describe("loadQuery", () => {
       measures: ["orders.cogs", "orders.margin"],
       order: [["orders.cogs", "asc"]],
     };
-    await expect(loadQuery(cube, { ...marketing, query })).rejects.toMatchObject({
+    expect(await rejectionOf(loadQuery(cube, { ...marketing, query }))).toMatchObject({
       code: "restricted",
       message: "You can't query orders.cogs, orders.margin. They are hidden from your groups.",
     });
@@ -329,7 +330,7 @@ describe("loadQuery", () => {
     });
     expect(asked).toBe(0);
     const query: CubeQuery = { measures: ["orders.cogs"] };
-    await expect(loadQuery(cube, { ...marketing, modelGroups, query })).rejects.toMatchObject({
+    expect(await rejectionOf(loadQuery(cube, { ...marketing, modelGroups, query }))).toMatchObject({
       code: "restricted",
     });
     expect(asked).toBe(1);
@@ -339,7 +340,7 @@ describe("loadQuery", () => {
   it("reports a member that isn't in the model as an error in the query, not as restricted", async () => {
     for (const groups of [request.groups, marketing.groups]) {
       const query: CubeQuery = { measures: ["orders.nope"], order: [["orders.typo", "asc"]] };
-      await expect(loadQuery(cube, { ...request, groups, query })).rejects.toMatchObject({
+      expect(await rejectionOf(loadQuery(cube, { ...request, groups, query }))).toMatchObject({
         code: "invalid_input",
         message: "orders.nope, orders.typo aren't in the Cube model.",
       });
@@ -349,7 +350,7 @@ describe("loadQuery", () => {
 
   it("names only the members that aren't in the model when a query has both kinds", async () => {
     const query: CubeQuery = { measures: ["orders.cogs", "orders.nope"] };
-    await expect(loadQuery(cube, { ...marketing, query })).rejects.toMatchObject({
+    expect(await rejectionOf(loadQuery(cube, { ...marketing, query }))).toMatchObject({
       code: "invalid_input",
       message: "orders.nope isn't in the Cube model.",
     });
@@ -363,7 +364,7 @@ describe("loadQuery", () => {
       return Promise.resolve(["everyone", "finance"]);
     };
     const refused = { ...marketing, query, modelGroups, signal: stop.signal };
-    await expect(loadQuery(cube, refused)).rejects.toMatchObject({
+    expect(await rejectionOf(loadQuery(cube, refused))).toMatchObject({
       code: "upstream",
       message: "The caller stopped waiting, so Dipper stopped asking Cube.",
     });
@@ -371,7 +372,7 @@ describe("loadQuery", () => {
 
   it("reports Cube's reason for a bad query as invalid input", async () => {
     replies = [{ status: 400, body: { error: "Error: 'orders.nope' not found" } }];
-    await expect(loadQuery(cube, request)).rejects.toMatchObject({
+    expect(await rejectionOf(loadQuery(cube, request))).toMatchObject({
       code: "invalid_input",
       message: "'orders.nope' not found",
     });
@@ -391,13 +392,13 @@ describe("loadQuery", () => {
 
   it.each(["n/a", "", "  ", "Infinity", "-Infinity"])("refuses %j as a number", async (value) => {
     replies = [{ status: 200, body: revenue(value) }];
-    await expect(loadQuery(cube, request)).rejects.toMatchObject({ code: "upstream" });
+    expect(await rejectionOf(loadQuery(cube, request))).toMatchObject({ code: "upstream" });
   });
 
   it("keeps a missing number as null", async () => {
     replies = [{ status: 200, body: revenue(null) }];
     const rows = [{ "orders.net_revenue": null }];
-    await expect(loadQuery(cube, request)).resolves.toMatchObject({ rows });
+    expect(await loadQuery(cube, request)).toMatchObject({ rows });
   });
 
   it("asks again once when Cube closes the connection instead of answering", async () => {
@@ -405,17 +406,17 @@ describe("loadQuery", () => {
       { status: 0, body: null, reset: true },
       { status: 200, body: loaded },
     ];
-    await expect(loadQuery(cube, request)).resolves.toMatchObject({ rows: [{}] });
+    expect(await loadQuery(cube, request)).toMatchObject({ rows: [{}] });
     replies = [
       { status: 0, body: null, reset: true },
       { status: 0, body: null, reset: true },
     ];
-    await expect(loadQuery(cube, request)).rejects.toMatchObject({ code: "upstream" });
+    expect(await rejectionOf(loadQuery(cube, request))).toMatchObject({ code: "upstream" });
   });
 
   it("reports a Cube that isn't running as an upstream failure", async () => {
     const closed = { apiUrl: "http://127.0.0.1:1/cubejs-api/v1", secret: SECRET };
-    await expect(loadQuery(closed, request)).rejects.toMatchObject({
+    expect(await rejectionOf(loadQuery(closed, request))).toMatchObject({
       code: "upstream",
       message: "Can't reach Cube at http://127.0.0.1:1/cubejs-api/v1.",
     });
@@ -440,6 +441,30 @@ describe("loadMembers", () => {
   });
 });
 
+it("checks masking once per column for each load, preserving nulls and dropping extra fields", async () => {
+  const day = "orders.ordered_at.day";
+  const sales = "orders.net_revenue";
+  const stamp = "2026-11-01T00:00:00.000";
+  const data = [
+    { [day]: stamp, [sales]: "21.50", extra: "ignored" },
+    { [day]: null, [sales]: "0" },
+    { [day]: stamp },
+  ];
+  const reply = { status: 200, body: { ...loaded, data } };
+  replies = [reply, reply];
+  const personal = new Set(["orders.ordered_at"]);
+  const checks = vi.spyOn(personal, "has");
+  const facts: Facts = { personal, measures: new Map(), meta: { cubes: [] } };
+  expect((await load(cube, request, facts)).rows).toEqual([
+    { [day]: "[hidden]", [sales]: 21.5 },
+    { [day]: null, [sales]: 0 },
+    { [day]: "[hidden]", [sales]: null },
+  ]);
+  expect(checks).toHaveBeenCalledTimes(2);
+  const allowed = await load(cube, request, { ...facts, personal: new Set() });
+  expect(allowed.rows[0]).toEqual({ [day]: stamp, [sales]: 21.5 });
+});
+
 it("masks personal data without the pii scope, and refuses a sort by it before asking Cube", async () => {
   const name = "orders.customer_email";
   dimensions = [{ name, meta: { pii: true } }];
@@ -452,7 +477,7 @@ it("masks personal data without the pii scope, and refuses a sort by it before a
   const byEmail = { ...request, query: { dimensions: [name] } };
   expect((await loadQuery(cube, byEmail)).rows).toEqual([{ [name]: "[hidden]" }]);
   const sorted: CubeQuery = { ...byEmail.query, order: [[name, "asc"]] };
-  await expect(loadQuery(cube, { ...byEmail, query: sorted })).rejects.toMatchObject({
+  expect(await rejectionOf(loadQuery(cube, { ...byEmail, query: sorted }))).toMatchObject({
     code: "restricted",
   });
   expect(loads()).toHaveLength(1);
@@ -496,7 +521,7 @@ describe("a date range on a personal time dimension", () => {
   });
 
   it("is refused without the pii scope before asking Cube", async () => {
-    await expect(loadQuery(cube, { ...request, query: ranged })).rejects.toMatchObject({
+    expect(await rejectionOf(loadQuery(cube, { ...request, query: ranged }))).toMatchObject({
       code: "restricted",
     });
     expect(loads()).toHaveLength(0);
@@ -522,7 +547,7 @@ describe("a date range on a personal time dimension", () => {
   });
 
   it("is refused as compareDateRange without the pii scope before asking Cube", async () => {
-    await expect(queryRows(compared, contextFor(request.groups))).rejects.toMatchObject({
+    expect(await rejectionOf(queryRows(compared, contextFor(request.groups)))).toMatchObject({
       code: "restricted",
     });
     expect(loads()).toHaveLength(0);

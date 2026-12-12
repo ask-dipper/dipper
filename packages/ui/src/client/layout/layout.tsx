@@ -16,6 +16,8 @@ import {
   type Component,
 } from "@dipper/core/browser";
 import { ComponentView } from "../components/kinds/component.tsx";
+import { tileDatasets } from "../data/use-datasets.ts";
+import { TilePageProvider, usePage, type Page } from "../page.ts";
 import { SharedScalesProvider } from "../components/shared-scales.tsx";
 import {
   DockedMenu,
@@ -26,6 +28,7 @@ import {
 import { EditProvider, type SendOp } from "../data/app-edit.ts";
 import { previewed, type Gesture } from "./edit/gestures.ts";
 import { useGlide } from "./edit/glide.ts";
+import { InsertRows } from "./edit/insert.tsx";
 import { Handles } from "./edit/handles.tsx";
 import { Outline, SizeBadge } from "./edit/outline.tsx";
 import { usePending } from "./edit/pending.ts";
@@ -86,7 +89,7 @@ type Vars = Record<`--${string}`, string>;
  * in the grid answers it, and the cursor says what is held.
  */
 const GRID =
-  "grid grid-cols-1 gap-x-(--gap) -mb-(--gap) @3xl:grid-cols-(--columns) @3xl:auto-rows-(--row) data-[gesture]:select-none data-[gesture]:**:pointer-events-none data-[gesture=move]:cursor-grabbing data-[gesture=right]:cursor-ew-resize data-[gesture=bottom]:cursor-ns-resize data-[gesture=corner]:cursor-nwse-resize";
+  "relative grid grid-cols-1 gap-x-(--gap) -mb-(--gap) @3xl:grid-cols-(--columns) @3xl:auto-rows-(--row) data-[gesture]:select-none data-[gesture]:**:pointer-events-none data-[gesture=move]:cursor-grabbing data-[gesture=right]:cursor-ew-resize data-[gesture=bottom]:cursor-ns-resize data-[gesture=corner]:cursor-nwse-resize";
 
 const GRID_VARS: Vars = {
   "--gap": px(GAP_PX),
@@ -114,8 +117,24 @@ const drawnWith = ({ at: _at, ...component }: Component): string => JSON.stringi
  * A component as the layout draws it. A move draws the grid again, but not the components in it:
  * a chart is drawn again only by its own data, wherever it sits.
  */
-const Drawn = memo(ComponentView, (before, after) => {
-  return drawnWith(before.component) === drawnWith(after.component);
+const Drawn = memo(
+  function Drawn({ component }: { component: Component }) {
+    const page = usePage();
+    const select = useMemo(() => tileDatasets(component), [component]);
+    return <TileView {...page} component={component} datasets={select(page.datasets)} />;
+  },
+  (before, after) =>
+    before.component === after.component ||
+    drawnWith(before.component) === drawnWith(after.component),
+);
+
+/** Give the tile the same page until one of its reads or a shared setting changes. */
+const TileView = memo(function TileView({ component, ...page }: Page & { component: Component }) {
+  return (
+    <TilePageProvider value={page}>
+      <ComponentView component={component} />
+    </TilePageProvider>
+  );
 });
 
 /** What a gesture holds: "move", or the edges a resize drags. */
@@ -165,6 +184,7 @@ function Grid({ components, edit }: GridProps): ReactNode {
           onKeyDown={keys.onKeyDown}
           onDoubleClick={keys.onDoubleClick}
         >
+          {ops && !gesture ? <InsertRows components={drawn} edit={ops} /> : null}
           {gesture === undefined ? null : (
             <Outline className={TILE} style={tileVars(gesture.target)} />
           )}
@@ -189,7 +209,12 @@ function Grid({ components, edit }: GridProps): ReactNode {
 /** The cards' Edit menus, of which one at most is open, and none while the layout isn't edited. */
 function useMenus(editing: boolean): MenuControl | undefined {
   const [opened, open] = useState<OpenMenu>();
-  if (!editing && opened !== undefined) {
+  const { app } = usePage();
+  // Forget a removed card so Undo restores it without reopening its menu.
+  if (
+    opened !== undefined &&
+    (!editing || (Array.isArray(app.layout) && !app.layout.some(({ id }) => id === opened.id)))
+  ) {
     open(undefined);
   }
   return useMemo(() => (editing ? { opened, open } : undefined), [editing, opened]);
@@ -218,6 +243,7 @@ function Tile({ component, editable, held }: TileProps): ReactNode {
         <Handles
           title={component.title ?? component.id}
           size={at}
+          fixed={component.type === "section"}
           min={smallestSize(component.type)}
           x={at.x}
         />

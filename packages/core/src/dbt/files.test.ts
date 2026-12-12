@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import type { DbtDraft } from "./draft.ts";
 import { draftFiles } from "./files.ts";
@@ -25,10 +25,10 @@ describe("draftFiles", () => {
       join(repoDir, "dipper.config.yaml"),
       "dbt_layers:\n  staging: [base]\n  marts: [reporting]\n",
     );
-    await expect(
-      draftFiles(repoDir, draftIn("fct_returns", "reporting/finance")),
-    ).resolves.toMatchObject({ mart: true });
-    await expect(draftFiles(repoDir, draftIn("returns_cleaned", "base"))).resolves.toMatchObject({
+    expect(await draftFiles(repoDir, draftIn("fct_returns", "reporting/finance"))).toMatchObject({
+      mart: true,
+    });
+    expect(await draftFiles(repoDir, draftIn("returns_cleaned", "base"))).toMatchObject({
       mart: false,
     });
   });

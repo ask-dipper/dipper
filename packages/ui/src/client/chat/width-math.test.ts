@@ -1,5 +1,5 @@
 // The chat panel's width as numbers (concept/chat.md): what a drag or a stored value may come to.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { clampWidth, docks, maxWidth, parseWidth, START_WIDTH } from "./width-math.ts";
 
 describe("clampWidth", () => {

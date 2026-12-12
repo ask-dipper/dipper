@@ -194,6 +194,11 @@ function hasClockTime(column: Column): boolean {
   return grain === "second" || minutesOf(grain) !== undefined;
 }
 
+/** ICU versions differ on whether a date and time are joined by " at " or a comma. */
+export function formatDateTime(format: Intl.DateTimeFormat, time: Date): string {
+  return format.format(time).replace(" at ", ", ").replaceAll(" ", " ");
+}
+
 const CLOCK = new Intl.DateTimeFormat(LOCALE, {
   month: "short",
   day: "numeric",
@@ -208,14 +213,14 @@ const CLOCK = new Intl.DateTimeFormat(LOCALE, {
  */
 function formatTime(bucket: string): string {
   const time = new Date(`${bucket.slice(0, 19)}Z`);
-  return Number.isNaN(time.getTime()) ? bucket : CLOCK.format(time);
+  return Number.isNaN(time.getTime()) ? bucket : formatDateTime(CLOCK, time);
 }
+
+const DAY = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: "UTC" });
 
 /** A day such as 2026-03-01 as Mar 1, 2026. */
 export function formatDay(day: string): string {
-  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(`${day}T00:00:00Z`),
-  );
+  return DAY.format(new Date(`${day}T00:00:00Z`));
 }
 
 const STAMP = new Intl.DateTimeFormat(LOCALE, {
@@ -237,7 +242,7 @@ export function formatStamp(value: string): string {
     return /^\d{4}-\d{2}-\d{2}/.test(value) ? formatDay(value.slice(0, 10)) : value;
   }
   const time = new Date(`${value.slice(0, 10)}T${clock}Z`);
-  return Number.isNaN(time.getTime()) ? value : STAMP.format(time);
+  return Number.isNaN(time.getTime()) ? value : formatDateTime(STAMP, time);
 }
 
 /**

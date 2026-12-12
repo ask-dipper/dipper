@@ -3,7 +3,8 @@
 import type { Context } from "../command.ts";
 import { runSql } from "../derived/run-sql.ts";
 import { CommandError } from "../errors.ts";
-import { loadForSql } from "../cube/all-rows.ts";
+import type { SqlPage } from "../cube/column-page.ts";
+import { loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
 import { loadQuery, membersOf, type CubeConnection, type LoadRequest } from "../cube/client.ts";
 import { coverageOf } from "./coverage.ts";
 import { requestFor } from "./request.ts";
@@ -35,30 +36,25 @@ export async function runQuery(
  */
 export async function queryRows(input: QueryInput, context: Context): Promise<QueryResult> {
   const { sql, total, ...query } = input;
-  // SQL reads every row, and a result alone only as many as a page or an AI model receives.
-  const read: Read = {
-    load: sql === undefined ? loadQuery : loadForSql,
-    limit: sql === undefined ? ROW_LIMIT : SQL_ROW_LIMIT,
-    counted: total === true ? { total } : {},
-  };
-  const loaded = await (hasCompare(query)
-    ? compared(query, context, read)
-    : read.load(context.cube, requestFor(context, withoutCompare(query)), read.counted));
-  return sql === undefined ? loaded : { ...(await runSql(loaded, sql)), ...totalOf(loaded) };
+  const counted = total === true ? { total } : {};
+  if (!hasCompare(query)) {
+    const request = requestFor(context, withoutCompare(query));
+    if (sql === undefined) {
+      return loadQuery(context.cube, request, counted);
+    }
+    const source = await openForSql(context.cube, request, counted);
+    return { ...(await runSql(source, sql)), ...totalOf(source) };
+  }
+  const ranges = checkedRanges(query).map((range) => ({
+    label: rangeName(range),
+    request: requestFor(context, withoutCompare(query, range)),
+  }));
+  return sql === undefined
+    ? compared(ranges, context.cube, counted)
+    : comparedSql(ranges, context, sql, counted);
 }
 
 type Query = Omit<QueryInput, "sql" | "total">;
-
-/** How a query's rows are read: by which loader, and how many at most. */
-interface Read {
-  readonly load: (
-    cube: CubeConnection,
-    request: LoadRequest,
-    counted: { readonly total?: boolean },
-  ) => Promise<QueryResult>;
-  readonly limit: number;
-  readonly counted: { readonly total?: boolean };
-}
 
 /** The column that says each row's range when a query compares date ranges. */
 const RANGE_COLUMN = "compareDateRange";
@@ -81,38 +77,126 @@ function withoutCompare(query: Query, range?: DateRange): LoadQuery {
   };
 }
 
-/**
- * Runs the query once per range, as Cube's compareDateRange does, and stacks the results into one
- * table whose first column names each row's range.
- */
+interface RangeRequest {
+  readonly label: string;
+  readonly request: LoadRequest;
+}
+
+interface LoadedRange {
+  readonly label: string;
+  readonly result: QueryResult;
+}
+
+function rangeColumns(input: Pick<QueryResult, "columns"> | undefined): QueryResult["columns"] {
+  return [{ name: RANGE_COLUMN, title: "Date range", type: "string" }, ...(input?.columns ?? [])];
+}
+
+function combinedTotal(totals: readonly (number | undefined)[]): { total?: number } {
+  return totals.every((each) => each !== undefined)
+    ? { total: totals.reduce((sum, each) => sum + each, 0) }
+    : {};
+}
+
+/** A plain comparison keeps the first page across the ranges, in the order requested. */
 async function compared(
-  query: Query,
-  context: Context,
-  { load, limit, counted }: Read,
+  ranges: readonly RangeRequest[],
+  cube: CubeConnection,
+  counted: { total?: boolean },
 ): Promise<QueryResult> {
-  // At once, as an app's dataset reads its comparison period.
   const results = await Promise.all(
-    checkedRanges(query).map(async (range) => {
-      const request = requestFor(context, withoutCompare(query, range));
-      return { range, result: await load(context.cube, request, counted) };
-    }),
+    ranges.map(async ({ label, request }) => ({
+      label,
+      result: await loadQuery(cube, request, counted),
+    })),
   );
-  const [first] = results;
-  const rows = results.flatMap(({ range, result }) =>
-    result.rows.map((row) => ({ [RANGE_COLUMN]: rangeName(range), ...row })),
-  );
-  const totals = results.map(({ result }) => result.total);
+  const rows: QueryResult["rows"] = [];
+  for (const { label, result } of results) {
+    for (const row of result.rows) {
+      if (rows.length === ROW_LIMIT) {
+        break;
+      }
+      rows.push({ [RANGE_COLUMN]: label, ...row });
+    }
+  }
   return {
-    columns: [
-      { name: RANGE_COLUMN, title: "Date range", type: "string" },
-      ...(first?.result.columns ?? []),
-    ],
-    rows: rows.slice(0, limit),
-    truncated: rows.length > limit || results.some(({ result }) => result.truncated),
-    ...(totals.every((each) => each !== undefined)
-      ? { total: totals.reduce((sum, each) => sum + each, 0) }
-      : {}),
+    columns: rangeColumns(results[0]?.result),
+    rows,
+    truncated:
+      results.some(({ result }) => result.truncated) ||
+      results.reduce((sum, { result }) => sum + result.rows.length, 0) > ROW_LIMIT,
+    ...combinedTotal(results.map(({ result }) => result.total)),
   };
+}
+
+/** These rows belong to this read. DuckDB takes the order from columns, not object keys. */
+function labelled(label: string, page: SqlPage): SqlPage {
+  if (!Array.isArray(page.rows)) {
+    const { length } = page.rows;
+    const fields = new Map(page.rows.fields);
+    fields.set(
+      RANGE_COLUMN,
+      Array.from({ length }, () => label),
+    );
+    return { ...page, columns: rangeColumns(page), rows: { length, fields } };
+  }
+  for (const row of page.rows) {
+    row[RANGE_COLUMN] = label;
+  }
+  return { ...page, columns: rangeColumns(page) };
+}
+
+async function* inOrder(
+  first: QueryResult | PagedQuery,
+  label: string,
+  others: Promise<LoadedRange[]>,
+): AsyncGenerator<SqlPage> {
+  for await (const page of "pages" in first ? first.pages : [first]) {
+    yield labelled(label, page);
+  }
+  for (const next of await others) {
+    yield labelled(next.label, next.result);
+  }
+}
+
+/**
+ * Start every range together. Append the first directly to DuckDB while the others load,
+ * then append the rest in order. A slow first range mustn't delay asking for the others.
+ */
+async function comparedSql(
+  ranges: readonly RangeRequest[],
+  context: Context,
+  sql: string,
+  counted: { total?: boolean },
+): Promise<QueryResult> {
+  const [first, ...rest] = ranges;
+  if (first === undefined) {
+    throw new CommandError("invalid_input", "Give date ranges to compare.");
+  }
+  const { cube } = context;
+  const stop = new AbortController();
+  const signal =
+    context.signal === undefined ? stop.signal : AbortSignal.any([context.signal, stop.signal]);
+  const options = { ...counted, budget: { remaining: SQL_ROW_LIMIT } };
+  const opened = openForSql(cube, { ...first.request, signal }, options);
+  const others = Promise.all(
+    rest.map(async ({ label, request }) => ({
+      label,
+      result: await loadForSql(cube, { ...request, signal }, options),
+    })),
+  );
+  const select = async () => {
+    const input = await opened;
+    const pages = inOrder(input, first.label, others);
+    const result = await runSql({ columns: rangeColumns(input), pages }, sql);
+    return { result, total: input.total };
+  };
+  try {
+    // Watch both from the start so an error in a later range stops an unfinished first one.
+    const [{ result, total }, later] = await Promise.all([select(), others]);
+    return { ...result, ...combinedTotal([total, ...later.map(({ result: read }) => read.total)]) };
+  } finally {
+    stop.abort();
+  }
 }
 
 function checkedRanges(query: Query): DateRange[] {
@@ -137,6 +221,6 @@ function rangeName(range: DateRange): string {
   return typeof range === "string" ? range : `${range[0]} to ${range[1]}`;
 }
 
-function totalOf(result: QueryResult): { total?: number } {
+function totalOf(result: Pick<QueryResult, "total">): { total?: number } {
   return result.total === undefined ? {} : { total: result.total };
 }

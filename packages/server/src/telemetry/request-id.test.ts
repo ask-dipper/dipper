@@ -2,11 +2,11 @@
 import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import express from "express";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "bun:test";
 import { answerError } from "../errors.ts";
 import { call, portOf } from "../../test/http-harness.ts";
 import { closeServers, startTestServer } from "../../test/server-harness.ts";
-import { reportedErrors, stopLogLines } from "../../test/telemetry/log-harness.ts";
+import { extraLogArguments, stopLogLines } from "../../test/telemetry/log-harness.ts";
 import { requestId } from "./request-id.ts";
 
 /** The lines the server logs to stderr from now on, kept out of the test's own output. */
@@ -75,11 +75,16 @@ describe("the web server", () => {
     expect(reply.headers["cache-control"]).toBe("no-store");
   });
 
-  it("logs a crash by its class with the request's ID, and reports what was thrown", async () => {
-    const errors = reportedErrors();
+  it("logs a crash by its class with the request's ID without sending the exception", async () => {
+    const extra = extraLogArguments();
     const lines = stderrLines();
     const reply = await call(portOf(crashing), "/crash/42?channel=Wholesale");
     expect(reply.status).toBe(500);
+    expect(reply.headers["content-type"]).toContain("application/json");
+    expect(reply.body).not.toContain("jo@shop.com");
+    expect(reply.body).not.toContain("No orders");
+    expect(reply.body).not.toMatch(/:\d+:\d+\)/u);
+    expect(JSON.parse(reply.body)).toMatchObject({ ok: false, error: { code: "upstream" } });
     expect(lines).toHaveLength(1);
     const line: unknown = JSON.parse(lines[0] ?? "");
     expect(line).toMatchObject({
@@ -92,6 +97,6 @@ describe("the web server", () => {
     for (const word of ["No orders", "jo@shop.com", "Wholesale", "/crash"]) {
       expect(lines[0]).not.toContain(word);
     }
-    expect(errors).toEqual([new Error("No orders for jo@shop.com")]);
+    expect(extra).toEqual([]);
   });
 });

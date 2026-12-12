@@ -1,5 +1,5 @@
 // What the Models and Staging layers list and what they say feeds a model.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { CleanedTables, ModelSummary } from "@dipper/core/browser";
 import { ACME_CUBES } from "../../../../stories/sample-data.ts";
 import { builtFrom, groupsOf, listedModels, usedBy } from "./model-view.ts";

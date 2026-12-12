@@ -61,6 +61,8 @@ export async function clientRepo(history: boolean, app = SALES): Promise<string>
     return copyOfRepo(`client\0${app}`, async () => {
       const repoDir = await clientRepo(false, app);
       await git(repoDir, ["init", "--quiet"]);
+      // copyOfRepo also copies .git. A background maintenance.lock can vanish mid-copy.
+      await git(repoDir, ["config", "--local", "maintenance.auto", "false"]);
       await git(repoDir, ["add", "."]);
       await git(repoDir, [...SETUP, "commit", "--quiet", "--message=Start"]);
       return repoDir;

@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { navigate } from "../../navigation/router.tsx";
@@ -36,6 +35,35 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
     scrolled.push(this);
   });
+});
+
+test("opening a metric leaves unrelated rows alone", async () => {
+  const describeGross = vi.fn(() => "Revenue before discounts.");
+  const metrics = ACME_METRICS.metrics.map((metric) =>
+    metric.name === "sales.gross_revenue"
+      ? {
+          ...metric,
+          get description() {
+            return describeGross();
+          },
+        }
+      : metric,
+  );
+  window.history.replaceState(null, "", "/metrics");
+  render(
+    <MetricsPage
+      api={fakeApi({
+        listMetrics: async () => Promise.resolve({ ...ACME_METRICS, metrics }),
+        listTerms: async () => Promise.resolve(ACME_TERMS),
+      })}
+    />,
+  );
+  const rows = await list();
+  expect(describeGross).toHaveBeenCalled();
+  describeGross.mockClear();
+  fireEvent.click(rows.getByRole("button", { name: /^Returns/ }));
+  expect(await screen.findByRole("region", { name: "Returns" })).toBeDefined();
+  expect(describeGross).not.toHaveBeenCalled();
 });
 
 test("finds metrics by title, by alias, and with one typo", async () => {

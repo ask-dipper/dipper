@@ -1,7 +1,8 @@
 // Dagster's runs against a fake Dagster that answers with replies recorded from a real one
 // (Dagster 1.13.28, a queue that runs one run at a time, as Pipelines sets it): a history week
 // running, with a pipe's check and a low-priority load queued behind it.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { dagsterChecks, dagsterDrops, dagsterRuns } from "./client.ts";
 import { startFakeDagster, type FakeDagster } from "./fake.ts";
 import cancelEnded from "./fixtures/runs-cancel-ended.json" with { type: "json" };
@@ -43,11 +44,11 @@ beforeEach(async () => {
   dagster = await startFakeDagster();
   dagster.replyTo = successesFrom(flight.data.succeeded.results);
   // Four seconds after the history week started, as when the replies were recorded.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-22T02:30:34.433Z") });
+  setSystemTime(new Date("2026-11-22T02:30:34.433Z"));
 });
 
 afterEach(() => {
-  vi.useRealTimers();
+  setSystemTime();
   dagster.close();
 });
 
@@ -138,7 +139,7 @@ describe("active", () => {
 
   it("fails when Dagster sends something else", async () => {
     dagster.replies.push({ body: { data: {} } });
-    await expect(dagsterRuns(dagster.url).active()).rejects.toThrow(
+    expect((await rejectionOf(dagsterRuns(dagster.url).active())).message).toMatch(
       "Dagster sent a reply Dipper can't read.",
     );
   });
@@ -147,7 +148,7 @@ describe("active", () => {
 describe("get", () => {
   it("reads a queued run by its id", async () => {
     dagster.replies.push({ body: runQueued });
-    await expect(dagsterRuns(dagster.url).get(CHECK)).resolves.toEqual({
+    expect(await dagsterRuns(dagster.url).get(CHECK)).toEqual({
       id: CHECK,
       status: "queued",
       job: "source_check",
@@ -229,7 +230,7 @@ describe("get", () => {
 
   it("gives a failed run the whole error its code raised, on one line", async () => {
     dagster.replies.push({ body: runFailed });
-    await expect(dagsterRuns(dagster.url).get("f4cdb323")).resolves.toMatchObject({
+    expect(await dagsterRuns(dagster.url).get("f4cdb323")).toMatchObject({
       status: "failed",
       job: "broken_load",
       reason: "ValueError: The API said no. second line",
@@ -282,7 +283,7 @@ describe("get", () => {
 
   it("answers nothing for an id Dagster doesn't have", async () => {
     dagster.replies.push({ body: runMissing });
-    await expect(dagsterRuns(dagster.url).get("nope")).resolves.toBeUndefined();
+    expect(await dagsterRuns(dagster.url).get("nope")).toBeUndefined();
   });
 });
 
@@ -367,13 +368,13 @@ describe("history", () => {
 describe("cancel", () => {
   it("cancels a run", async () => {
     dagster.replies.push({ body: canceled });
-    await expect(dagsterRuns(dagster.url).cancel(BROKEN)).resolves.toEqual({ canceled: true });
+    expect(await dagsterRuns(dagster.url).cancel(BROKEN)).toEqual({ canceled: true });
     expect(dagster.received[0]?.variables).toEqual({ id: BROKEN });
   });
 
   it("says why Dagster wouldn't cancel a run that has ended", async () => {
     dagster.replies.push({ body: cancelEnded });
-    await expect(dagsterRuns(dagster.url).cancel("f4cdb323")).resolves.toEqual({
+    expect(await dagsterRuns(dagster.url).cancel("f4cdb323")).toEqual({
       canceled: false,
       reason:
         "Run f4cdb323-820f-4043-a9a7-29cfb35d6a0b could not be terminated due to having status FAILURE.",
@@ -382,7 +383,7 @@ describe("cancel", () => {
 
   it("refuses an id Dagster doesn't have", async () => {
     dagster.replies.push({ body: cancelMissing });
-    await expect(dagsterRuns(dagster.url).cancel("nope")).rejects.toThrow(
+    expect((await rejectionOf(dagsterRuns(dagster.url).cancel("nope"))).message).toMatch(
       "Dagster has no run nope.",
     );
   });

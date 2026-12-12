@@ -1,7 +1,8 @@
+import { ENCRYPTION, prepareSettings } from "../test/source-encryption.ts";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { dagsterPipeChecks } from "../dagster/client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
@@ -27,13 +28,17 @@ const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const SETTINGS_ONLY = {
   client_yaml: { cadences: ["daily"], lanes: {}, settings: { sources: ["klaviyo"] } },
   startable_jobs: { by_source: {} },
-  secrets_folder: { files: { klaviyo: "klaviyo.json" }, forms: {} },
+  secrets_folder: { encryption: ENCRYPTION, files: { klaviyo: "klaviyo.json" }, forms: {} },
 };
 const CONTRACT = { ...SETTINGS_ONLY, client_pipes: { python: { imports: ["json", "re"] } } };
 
 const OMAR = "omar@acme.com"; // a developer
 const LI = "li@acme.com"; // an editor
-const KEY = { source: "helpdesk", values: { client_secret: "secret-value" } };
+const KEY = {
+  source: "helpdesk",
+  confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+  values: { client_secret: "secret-value" },
+};
 const PII = { tickets: [] };
 const PAGES = [
   { method: "POST", path: "token", json: { token: "t" } },
@@ -61,6 +66,7 @@ beforeEach(async () => {
   const folder = await mkdtemp(join(tmpdir(), "dipper-pipe-code-"));
   contract = join(folder, "contract.json");
   await writeFile(contract, JSON.stringify(CONTRACT));
+  await prepareSettings(join(folder, "settings"));
   settingsDir = join(folder, "settings");
   dagster = await startFakeDagster();
   drafts = memoryDrafts<PipeDraftBody>();
@@ -114,26 +120,25 @@ const inRepo = async (file: string): Promise<string | undefined> =>
 
 describe("a pipe's draft with Python", () => {
   it("saves the code and names the file publishing would write it to", async () => {
-    await expect(runCommand("source.pipe.draft", HELPDESK_PYTHON, as(OMAR))).resolves.toMatchObject(
-      {
-        ok: true,
-        result: {
-          file: "pipes/helpdesk.yaml",
-          code_file: "pipes/helpdesk.py",
-          settings: ["client_secret"],
-          version: 1,
-        },
+    expect(await runCommand("source.pipe.draft", HELPDESK_PYTHON, as(OMAR))).toMatchObject({
+      ok: true,
+      result: {
+        file: "pipes/helpdesk.yaml",
+        code_file: "pipes/helpdesk.py",
+        settings: ["client_secret"],
+        version: 1,
       },
-    );
+    });
     const kept = await runCommand("draft.get", { kind: "source.pipe", name: "helpdesk" }, as(OMAR));
     expect(kept).toMatchObject({ ok: true, result: { definition: { code: HELPDESK_CODE } } });
   });
 
   it("is refused where Pipelines runs settings only", async () => {
     await writeFile(contract, JSON.stringify(SETTINGS_ONLY));
-    await expect(runCommand("source.pipe.draft", HELPDESK_PYTHON, as(OMAR))).resolves.toMatchObject(
-      { ok: false, error: { code: "not_set_up" } },
-    );
+    expect(await runCommand("source.pipe.draft", HELPDESK_PYTHON, as(OMAR))).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
   });
 });
 
@@ -146,7 +151,7 @@ describe("source.pipe.test", () => {
 
   it("runs the function in the sandbox against the saved pages, under Pipelines' rules", async () => {
     const { sandbox, sent } = sandboxEnding({ answer: JSON.stringify(TRIED) });
-    await expect(runCommand("source.pipe.test", trial, as(OMAR, { sandbox }))).resolves.toEqual({
+    expect(await runCommand("source.pipe.test", trial, as(OMAR, { sandbox }))).toEqual({
       ok: true,
       result: { pipe: "helpdesk", resource: "tickets", version: 1, ...TRIED },
     });
@@ -175,10 +180,11 @@ describe("source.pipe.test", () => {
     expect(
       await refusal("source.pipe.test", { ...trial, resource: "notes" }, as(OMAR, { sandbox })),
     ).toContain("names no Python function");
-    await expect(runCommand("source.pipe.test", trial, as(LI, { sandbox }))).resolves.toMatchObject(
-      { ok: false, error: { code: "forbidden" } },
-    );
-    await expect(runCommand("source.pipe.test", trial, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("source.pipe.test", trial, as(LI, { sandbox }))).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await runCommand("source.pipe.test", trial, as(OMAR))).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },
     });
@@ -209,19 +215,19 @@ describe("checking and publishing a pipe with Python", () => {
   it("publishes both checked files in one commit", async () => {
     const checked = await checkHelpdesk(dagster, as(OMAR));
     dagster.replies.push(passedPipeCheck(checked));
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "draft.publish",
         { kind: "source.pipe", name: "helpdesk", version: 1, pii: PII },
         as(OMAR),
       ),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: { file: "pipes/helpdesk.yaml", code_file: "pipes/helpdesk.py" },
     });
     expect(await inRepo("pipes/helpdesk.py")).toBe(HELPDESK_CODE);
-    await expect(
-      git(repoDir, [
+    expect(
+      await git(repoDir, [
         "diff",
         "--exit-code",
         checked,
@@ -230,7 +236,7 @@ describe("checking and publishing a pipe with Python", () => {
         "pipes/helpdesk.yaml",
         "pipes/helpdesk.py",
       ]),
-    ).resolves.toBe("");
+    ).toBe("");
     expect(await git(repoDir, ["show", "--stat", "--format=%s", "HEAD~1"])).toMatch(
       /Add pipe helpdesk[\s\S]*helpdesk\.py[\s\S]*helpdesk\.yaml/u,
     );
@@ -250,7 +256,11 @@ describe("publishing a pipe that drops Python", () => {
     await runCommand("source.pipe.draft", HELPDESK, as(OMAR));
     await runCommand(
       "source.key.set",
-      { source: "helpdesk", values: { api_token: "t" } },
+      {
+        source: "helpdesk",
+        confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+        values: { api_token: "t" },
+      },
       as(OMAR),
     );
     commit = await checkHelpdesk(dagster, as(OMAR));
@@ -276,7 +286,7 @@ describe("publishing a pipe that drops Python", () => {
 
   it("removes the Python file when the checked commit omits it", async () => {
     dagster.replies.push(passedPipeCheck(commit));
-    await expect(runCommand("draft.publish", publish, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", publish, as(OMAR))).toMatchObject({
       ok: true,
     });
     expect(await inRepo(python)).toBeUndefined();

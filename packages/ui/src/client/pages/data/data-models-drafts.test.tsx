@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // A dbt model's draft on the Data page's Models layer (concept/interface.md#drafts-in-the-app).
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { ApiError, type Api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";

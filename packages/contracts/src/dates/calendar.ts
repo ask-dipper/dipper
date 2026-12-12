@@ -107,14 +107,25 @@ export function weekOrigin(weekStart: Weekday): string {
   return addDays("2024-01-01", (WEEKDAY_NUMBER[weekStart] + 6) % 7);
 }
 
+/**
+ * One formatter per label style. A page or server usually works in just one client's time zone,
+ * so keep only the last zone. The formatter still looks up the offset for each instant.
+ */
+export function formatterIn(options: Intl.DateTimeFormatOptions) {
+  let last: { zone: string; format: Intl.DateTimeFormat } | undefined;
+  return (zone: string): Intl.DateTimeFormat => {
+    if (last === undefined || last.zone !== zone) {
+      last = { zone, format: new Intl.DateTimeFormat("en-US", { ...options, timeZone: zone }) };
+    }
+    return last.format;
+  };
+}
+
+const dateIn = formatterIn({ year: "numeric", month: "2-digit", day: "2-digit" });
+
 /** Today's date in the time zone, such as the client's. */
 export function todayIn(timezone: string, now: Date): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
+  const parts = dateIn(timezone).formatToParts(now);
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((p) => p.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;

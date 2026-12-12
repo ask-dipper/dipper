@@ -1,14 +1,14 @@
-import { expect, test } from "vitest";
-import { filesToTest, needsEveryTest, packageRuleTests } from "./unit-test.ts";
+import { expect, test } from "bun:test";
+import { filesToTest, needsEveryTest, packageRuleTests, selectedTests } from "./unit-test.ts";
 
 const exists = (): boolean => true;
 
-test("the changed files are the ones Vitest is asked about, each once", () => {
+test("the changed files are the ones checked for affected tests, each once", () => {
   const changed = ["packages/core/src/version.ts", "README.md", "packages/core/src/version.ts"];
   expect(filesToTest(changed, exists)).toEqual(["packages/core/src/version.ts", "README.md"]);
 });
 
-test.each(["vitest.config.ts", "vitest.setup.ts", "packages/ui/test/client/setup.ts"])(
+test.each(["bunfig.toml", "scripts/test/setup.ts", "packages/ui/test/client/setup.ts"])(
   "a change to %s, which every test loads, does not select every test",
   (path) => {
     expect(filesToTest([path, "scripts/checks/fast.ts"], exists)).toEqual([
@@ -30,7 +30,15 @@ test("a change to source and docs lets CI run only the tests it can affect", () 
 });
 
 test.each([
-  "vitest.config.ts",
+  "bunfig.toml",
+  "scripts/test/matchers.ts",
+  "scripts/test/coverage.ts",
+  "scripts/test/stubs.ts",
+  "scripts/checks/coverage.ts",
+  "scripts/checks/coverage-report.ts",
+  "scripts/checks/run-tests.ts",
+  "scripts/checks/unit-test.ts",
+  "scripts/checks/test-files.ts",
   "packages/ui/test/client/setup.ts",
   "package.json",
   "pnpm-lock.yaml",
@@ -57,4 +65,13 @@ test("a changed package's rule tests, the tests directly in its src folder, are 
     "packages/ui/src/kept.test.tsx",
   ]);
   expect(packageRuleTests(["scripts/checks/fast.ts", "concept/apps.md"], list)).toEqual([]);
+});
+
+test("selects affected tests, including the dynamic story imports, without adding stack tests", () => {
+  const tests = ["a.test.ts", "b.test.tsx", "packages/ui/src/client/stories.test.tsx"] as const;
+  expect(
+    selectedTests(tests, ["a.test.ts", "x.stack.test.ts", "packages/ui/src/client/a.stories.tsx"]),
+  ).toEqual([tests[0], tests[2]]);
+  expect(selectedTests(tests, ["b.test.tsx"])).toEqual(["b.test.tsx"]);
+  expect(selectedTests(tests, [])).toEqual([]);
 });

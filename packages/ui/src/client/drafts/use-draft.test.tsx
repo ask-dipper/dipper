@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { DraftView } from "@dipper/core/browser";
 import { act, fireEvent, renderHook, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { ApiError } from "../api.ts";
 import { appSummary, draftView, fakeApi } from "../../../test/client/fake-api.ts";
 import { useDraft, type DraftCalls } from "./use-draft.ts";

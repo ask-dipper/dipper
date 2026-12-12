@@ -1,5 +1,5 @@
 import type { DatasetResult } from "@dipper/core/browser";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { chartData } from "./series.ts";
 
 const columns: DatasetResult["columns"] = [

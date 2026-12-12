@@ -1,11 +1,16 @@
 import type { DatasetResult, ThemeResult } from "@dipper/core/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { stubGlobal } from "../../../../scripts/test/stubs.ts";
 import { ApiError, api as pageApi, callRoute } from "./api.ts";
 import { draftView } from "../../test/client/fake-api.ts";
 import { hostApi, type Host } from "./host-api.ts";
+import * as signIn from "./states/sign-in-ended.ts";
 import { clearSignedOut, reportSignedOut } from "./states/sign-in-ended.ts";
 
-vi.mock("./states/sign-in-ended.ts", { spy: true });
+beforeEach(() => {
+  vi.spyOn(signIn, "reportSignedOut");
+});
 
 /**
  * A host that calls Dipper's MCP server, which answers with the result for each tool, or for
@@ -33,6 +38,38 @@ const dataset: DatasetResult = {
 const theme: ThemeResult = { chart: { light: {}, dark: {} }, colors: {} };
 
 describe("api", () => {
+  it("shares identical breakdowns within a catalog, keeping different definitions separate", async () => {
+    const region = { name: "sales.region", title: "Region" };
+    const make = (name: string, dimension: object) => ({
+      name,
+      title: name,
+      icon: "chart-line",
+      aliases: [],
+      targets: [],
+      apps: [],
+      splitBy: [dimension],
+    });
+    const result = {
+      metrics: [
+        make("sales.net", region),
+        make("sales.gross", { ...region }),
+        make("sales.returns", { ...region, nuance: "Return address" }),
+      ],
+      can: { editWording: false, openCalculation: false, addMetric: false },
+    };
+    stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.resolve(Response.json({ ok: true, result }))),
+    );
+    const list = await pageApi.listMetrics();
+    expect(list).toEqual<unknown>(result);
+    const [net, gross, returns] = list.metrics;
+    expect(gross?.splitBy).toBe(net?.splitBy);
+    expect(returns?.splitBy).not.toBe(net?.splitBy);
+    result.metrics.push(make("sales.tax", { ...region, title: null }));
+    expect(await rejectionOf(pageApi.listMetrics())).toBeInstanceOf(ApiError);
+  });
+
   it("combines the caller's cancellation with the request deadline", async () => {
     const controller = new AbortController();
     const fetch = vi.fn(async (_path: string, init?: RequestInit) => {
@@ -47,37 +84,39 @@ describe("api", () => {
         );
       });
     });
-    vi.stubGlobal("fetch", fetch);
+    stubGlobal("fetch", fetch);
     const loading = pageApi.runDataset("sales", "totals", {}, { signal: controller.signal });
     controller.abort();
     const signal = fetch.mock.calls[0]?.[1]?.signal;
     expect(signal).not.toBe(controller.signal);
     expect(signal?.aborted).toBe(true);
-    await expect(loading).rejects.toThrow(ApiError);
+    expect(await rejectionOf(loading)).toBeInstanceOf(ApiError);
   });
 
   it("returns ApiError, not SyntaxError, when a server sends HTML instead of JSON", async () => {
-    vi.stubGlobal(
+    stubGlobal(
       "fetch",
       vi.fn(async () => Promise.resolve(new Response("<html>Sign in</html>"))),
     );
-    await expect(pageApi.session()).rejects.toThrow(ApiError);
-    await expect(pageApi.listApps()).rejects.toThrow(ApiError);
-    await expect(callRoute("/api/chat", "GET")).rejects.toThrow(ApiError);
+    expect(await rejectionOf(pageApi.session())).toBeInstanceOf(ApiError);
+    expect(await rejectionOf(pageApi.listApps())).toBeInstanceOf(ApiError);
+    expect(await rejectionOf(callRoute("/api/chat", "GET"))).toBeInstanceOf(ApiError);
   });
 
   it("reports an unreadable access.edit result as an ApiError", async () => {
-    vi.stubGlobal(
+    stubGlobal(
       "fetch",
       vi.fn(async () => Promise.resolve(Response.json({ ok: true, result: { results: [{}] } }))),
     );
-    await expect(pageApi.addPerson("maya@acme.com", "viewer")).rejects.toThrow(ApiError);
+    expect(await rejectionOf(pageApi.addPerson("maya@acme.com", "viewer"))).toBeInstanceOf(
+      ApiError,
+    );
   });
   it("sends all five role changes in one access.edit command", async () => {
     const fetch = vi.fn(async () =>
       Promise.resolve(Response.json({ ok: true, result: { results: [] } })),
     );
-    vi.stubGlobal("fetch", fetch);
+    stubGlobal("fetch", fetch);
     const people = ["sam", "li", "omar", "ana", "nia"].map((name) => `${name}@acme.com`);
     await pageApi.changePeopleRole(people, "editor");
     const ops = people.map((email) => ({ op: "person.change", email, role: "editor" }));
@@ -91,11 +130,11 @@ describe("api", () => {
     const draft = draftView({ id: "sales", title: "Sales", layout: [] }, { version: 2 });
     const result = { ...draft, path: "/apps/sales" };
     const fetch = vi.fn(async () => Promise.resolve(Response.json({ ok: true, result })));
-    vi.stubGlobal("fetch", fetch);
+    stubGlobal("fetch", fetch);
     const op = { op: "layout.resize", id: "orders", w: 6 } satisfies Parameters<
       typeof pageApi.editApp
     >[1];
-    await expect(pageApi.editApp("sales", op)).resolves.toMatchObject(result);
+    expect(await pageApi.editApp("sales", op)).toMatchObject(result);
     expect(fetch).toHaveBeenCalledWith(
       "/api/commands/app.edit",
       expect.objectContaining({
@@ -106,12 +145,12 @@ describe("api", () => {
   it("pins and unpins an app and a hub with pin.add and pin.remove", async () => {
     const pins = [{ id: "sales", pinnedAt: "2026-11-18T12:00:00.000Z" }];
     const fetch = vi.fn(async () => Promise.resolve(Response.json({ ok: true, result: pins })));
-    vi.stubGlobal("fetch", fetch);
-    await expect(pageApi.pinApp("sales")).resolves.toEqual(pins);
+    stubGlobal("fetch", fetch);
+    expect(await pageApi.pinApp("sales")).toEqual(pins);
     await pageApi.unpinApp("sales");
     await pageApi.pinHub("revenue");
     await pageApi.unpinHub("revenue");
-    expect(fetch.mock.calls).toEqual([
+    expect(fetch.mock.calls).toEqual<[string, unknown][]>([
       ["/api/commands/pin.add", expect.objectContaining({ body: '{"app":"sales"}' })],
       ["/api/commands/pin.remove", expect.objectContaining({ body: '{"app":"sales"}' })],
       ["/api/commands/pin.add", expect.objectContaining({ body: '{"hub":"revenue"}' })],
@@ -130,10 +169,10 @@ describe("api", () => {
         }),
       ),
     );
-    vi.stubGlobal("fetch", fetch);
+    stubGlobal("fetch", fetch);
     await pageApi.lookAtRaw("shopify_orders_dlt_load", "ORDERS");
     await pageApi.getModelRows("fct_orders");
-    expect(fetch.mock.calls).toEqual([
+    expect(fetch.mock.calls).toEqual<[string, unknown][]>([
       [
         "/api/commands/source.raw.look",
         expect.objectContaining({
@@ -159,9 +198,9 @@ describe("api", () => {
       canRefresh: false,
     };
     const fetch = vi.fn(async () => Promise.resolve(Response.json({ ok: true, result: home })));
-    vi.stubGlobal("fetch", fetch);
-    await expect(pageApi.setHome({ metrics: null, range: null })).resolves.toEqual(home);
-    expect(fetch.mock.calls).toEqual([
+    stubGlobal("fetch", fetch);
+    expect(await pageApi.setHome({ metrics: null, range: null })).toEqual(home);
+    expect(fetch.mock.calls).toEqual<[string, unknown][]>([
       [
         "/api/commands/home.set",
         expect.objectContaining({ body: '{"metrics":null,"range":null}' }),
@@ -180,10 +219,10 @@ describe("api", () => {
         }),
       ),
     );
-    vi.stubGlobal("fetch", fetch);
+    stubGlobal("fetch", fetch);
     const file = await pageApi.exportDataset("sales", "totals", { channel: "web" });
     expect(file.filename).toBe("sales-totals.csv");
-    await expect(file.csv.text()).resolves.toBe("Orders\r\n3\r\n");
+    expect(await file.csv.text()).toBe("Orders\r\n3\r\n");
     expect(fetch).toHaveBeenCalledWith(
       "/api/downloads/dataset",
       expect.objectContaining({
@@ -195,11 +234,11 @@ describe("api", () => {
 
   it("shows why a download failed before it started", async () => {
     const failed = { ok: false, error: { code: "invalid_input", message: "Too many rows." } };
-    vi.stubGlobal(
+    stubGlobal(
       "fetch",
       vi.fn(async () => Promise.resolve(new Response(JSON.stringify(failed)))),
     );
-    await expect(pageApi.exportDataset("sales", "totals", {})).rejects.toEqual(
+    expect(await rejectionOf(pageApi.exportDataset("sales", "totals", {}))).toEqual(
       new ApiError("Too many rows.", { code: "invalid_input" }),
     );
   });
@@ -211,15 +250,18 @@ describe("api", () => {
         controller.error(new TypeError("network error"));
       },
     });
-    vi.stubGlobal(
+    stubGlobal(
       "fetch",
       vi.fn(async () =>
         Promise.resolve(new Response(body, { headers: { "content-type": "text/csv" } })),
       ),
     );
-    await expect(pageApi.exportDataset("sales", "totals", {})).rejects.toEqual(
-      new ApiError("The download stopped before it finished. Try again."),
-    );
+    const stopped = await rejectionOf(pageApi.exportDataset("sales", "totals", {}));
+    expect(stopped).toMatchObject({
+      name: "ApiError",
+      message: "The download stopped before it finished. Try again.",
+    });
+    expect(stopped.cause).toBeInstanceOf(TypeError);
   });
 
   it("sends a failed sign-in back to the page it started on, as one that worked", async () => {
@@ -229,7 +271,7 @@ describe("api", () => {
         new Response(JSON.stringify(path.endsWith("/social") ? { url: "https://google" } : {})),
       ),
     );
-    vi.stubGlobal("fetch", fetch);
+    stubGlobal("fetch", fetch);
     await pageApi.emailLink("sam@acme.com", back);
     await pageApi.googleUrl(back);
     const bodies = fetch.mock.calls.map(([, init]): unknown =>
@@ -249,16 +291,31 @@ describe("a command's failure", () => {
 
   /** Answers every call as the server does, in JSON. */
   const answer = (status: number, body: unknown) => {
-    vi.stubGlobal(
+    stubGlobal(
       "fetch",
       vi.fn(async () => Promise.resolve(Response.json(body, { status }))),
     );
   };
 
+  it("checks every dataset cell on the web and in a host, even after a valid reply", async () => {
+    const invalid = {
+      ...dataset,
+      current: { ...dataset.current, rows: [...dataset.current.rows, { "orders.count": [] }] },
+    };
+    answer(200, { ok: true, result: dataset });
+    expect(await pageApi.runDataset("sales", "totals", {})).toEqual(dataset);
+    answer(200, { ok: true, result: invalid });
+    expect(await rejectionOf(pageApi.runDataset("sales", "totals", {}))).toBeInstanceOf(ApiError);
+    const host = fakeHost({ run_dataset: invalid });
+    expect(await rejectionOf(hostApi(host).runDataset("sales", "totals", {}))).toBeInstanceOf(
+      ApiError,
+    );
+  });
+
   it("carries the command's error code, so the page can tell restricted from failed", async () => {
     const message = "You can't query orders.cogs. It is hidden from your groups.";
     answer(200, { ok: false, error: { code: "restricted", message } });
-    await expect(pageApi.runDataset("sales", "totals", {})).rejects.toMatchObject({
+    expect(await rejectionOf(pageApi.runDataset("sales", "totals", {}))).toMatchObject({
       name: "ApiError",
       code: "restricted",
       message,
@@ -270,19 +327,19 @@ describe("a command's failure", () => {
     const message = "Pick who you are viewing as first.";
     answer(403, { ok: false, error: { code: "forbidden", message } });
     const refused = { name: "ApiError", code: "forbidden", message };
-    await expect(pageApi.runDataset("sales", "totals", {})).rejects.toMatchObject(refused);
-    await expect(pageApi.exportDataset("sales", "totals", {})).rejects.toMatchObject(refused);
+    expect(await rejectionOf(pageApi.runDataset("sales", "totals", {}))).toMatchObject(refused);
+    expect(await rejectionOf(pageApi.exportDataset("sales", "totals", {}))).toMatchObject(refused);
     expect(reportSignedOut).not.toHaveBeenCalled();
   });
 
   it("reports an ended sign-in when a command or a download answers 401", async () => {
     answer(401, { ok: false, error: { code: "forbidden", message: "Sign in first." } });
-    await expect(pageApi.runDataset("sales", "totals", {})).rejects.toMatchObject({
+    expect(await rejectionOf(pageApi.runDataset("sales", "totals", {}))).toMatchObject({
       code: "forbidden",
       message: "Sign in first.",
     });
     expect(reportSignedOut).toHaveBeenCalledTimes(1);
-    await expect(pageApi.exportDataset("sales", "totals", {})).rejects.toMatchObject({
+    expect(await rejectionOf(pageApi.exportDataset("sales", "totals", {}))).toMatchObject({
       message: "Sign in first.",
     });
     expect(reportSignedOut).toHaveBeenCalledTimes(2);
@@ -290,17 +347,25 @@ describe("a command's failure", () => {
 
   it("doesn't take a 401 from the sign-in routes for an ended sign-in", async () => {
     answer(401, { message: "Unauthorized" });
-    await expect(pageApi.signOut()).rejects.toThrow("Dipper's server failed (401).");
+    expect((await rejectionOf(pageApi.signOut())).message).toMatch("Dipper's server failed (401).");
     expect(reportSignedOut).not.toHaveBeenCalled();
+  });
+
+  it("only accepts an explicit sign-out confirmation", async () => {
+    answer(200, { success: false });
+    expect(await rejectionOf(pageApi.signOut())).toBeInstanceOf(ApiError);
+    answer(200, { success: true });
+    const completed: Promise<unknown> = pageApi.signOut();
+    expect(await completed).toBeUndefined();
   });
 });
 
 describe("hostApi", () => {
   it("runs a dataset with run_dataset", async () => {
     const host = fakeHost({ run_dataset: dataset });
-    await expect(
-      hostApi(host).runDataset("sales", "totals", { channel: "online" }),
-    ).resolves.toEqual(dataset);
+    expect(await hostApi(host).runDataset("sales", "totals", { channel: "online" })).toEqual(
+      dataset,
+    );
     expect(host.callServerTool).toHaveBeenCalledWith({
       name: "run_dataset",
       arguments: { app: "sales", dataset: "totals", inputs: { channel: "online" } },
@@ -315,12 +380,13 @@ describe("hostApi", () => {
         structuredContent: { result: dataset, asOf },
       });
     const api = hostApi({ callServerTool });
-    await expect(api.runDataset("sales", "totals", {})).resolves.toEqual({ ...dataset, asOf });
+    expect(await api.runDataset("sales", "totals", {})).toEqual({ ...dataset, asOf });
     const unknown = async () =>
       Promise.resolve({ structuredContent: { result: dataset, asOf: null } });
-    await expect(
-      hostApi({ callServerTool: unknown }).runDataset("sales", "totals", {}),
-    ).resolves.toEqual({ ...dataset, asOf: null });
+    expect(await hostApi({ callServerTool: unknown }).runDataset("sales", "totals", {})).toEqual({
+      ...dataset,
+      asOf: null,
+    });
   });
 
   it("reads the theme, calendar, and options with run_read_command", async () => {
@@ -330,12 +396,12 @@ describe("hostApi", () => {
       "input.options": { options: ["online"] },
     });
     const api = hostApi(host);
-    await expect(api.theme()).resolves.toEqual(theme);
-    await expect(api.calendar()).resolves.toEqual({
+    expect(await api.theme()).toEqual(theme);
+    expect(await api.calendar()).toEqual({
       weekStart: "monday",
       timezone: "America/New_York",
     });
-    await expect(api.options("sales", "channel")).resolves.toEqual({ options: ["online"] });
+    expect(await api.options("sales", "channel")).toEqual({ options: ["online"] });
     const read = (command: string, input: object) => ({
       name: "run_read_command",
       arguments: { command, input },
@@ -368,9 +434,9 @@ describe("hostApi", () => {
         : dataset;
       return Promise.resolve(Response.json({ ok: true, result }));
     });
-    vi.stubGlobal("fetch", fetchMock);
+    stubGlobal("fetch", fetchMock);
 
-    await expect(pageApi.listSplitDimensions("sales", "totals")).resolves.toEqual({
+    expect(await pageApi.listSplitDimensions("sales", "totals")).toEqual({
       dimensions: [
         {
           name: "orders.sales_channel",
@@ -411,13 +477,13 @@ describe("hostApi", () => {
         isError: true,
         content: [{ type: "text", text: "not_found: There is no app sales." }],
       });
-    await expect(hostApi({ callServerTool }).theme()).rejects.toThrow(
+    expect(await rejectionOf(hostApi({ callServerTool }).theme())).toEqual(
       new ApiError("There is no app sales.", { code: "not_found" }),
     );
   });
 
   it("fails clearly when the tool's result isn't what the command returns", async () => {
-    await expect(hostApi(fakeHost({ "theme.get": { colors: {} } })).theme()).rejects.toThrow(
+    expect(await rejectionOf(hostApi(fakeHost({ "theme.get": { colors: {} } })).theme())).toEqual(
       new ApiError("Dipper's server sent a reply the page can't read."),
     );
   });

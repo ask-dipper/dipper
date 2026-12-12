@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { Session } from "../../api.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { MAYA, sampleSession } from "../../../../stories/sample.ts";

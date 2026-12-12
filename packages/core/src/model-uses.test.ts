@@ -3,7 +3,8 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { memoryAlerts } from "./alerts/store.ts";
 import { memoryAppDrafts } from "./apps/drafts/draft.ts";
 import { hashOf } from "./apps/drafts/replay.ts";
@@ -11,7 +12,7 @@ import { memoryHomeMetrics } from "./home/metrics.ts";
 import { testContext } from "./test/context.ts";
 import { readModel } from "./model/model.ts";
 import { renameMemberInSql, renameMemberInText } from "./model/refs.ts";
-import { refuseUsedJoin, renameInStores, usesOf, usesOfCube } from "./model-uses.ts";
+import { filesNaming, refuseUsedJoin, renameInStores, usesOf, usesOfCube } from "./model-uses.ts";
 
 const NOW = "2026-06-01T12:00:00.000Z";
 
@@ -94,6 +95,16 @@ afterEach(async () => {
 });
 
 describe("model/uses", () => {
+  it("orders references by path so the same rename plan compares equal after Cube checks it", async () => {
+    const { repoDir } = await makeRepo();
+    await mkdir(join(repoDir, "skills/weekly"), { recursive: true });
+    await writeFile(join(repoDir, "skills/yearly.md"), "Read orders.cogs yearly.");
+    await writeFile(join(repoDir, "skills/weekly/SKILL.md"), "Read orders.cogs weekly.");
+
+    const files = await filesNaming(repoDir, (text) => text.includes("orders.cogs"));
+    expect(files.map(({ file }) => file)).toEqual(["skills/weekly/SKILL.md", "skills/yearly.md"]);
+  });
+
   it("finds member references across repo files, Cube model SQL, drafts, alerts, and Home", async () => {
     const { repoDir, context, drafts, alerts, homeChoices } = await makeRepo();
     await mkdir(join(repoDir, "apps/sales"), { recursive: true });
@@ -133,7 +144,7 @@ describe("model/uses", () => {
     const model = await readModel(repoDir);
     const found = await usesOf(context, model, "orders.cogs");
 
-    expect(found).toEqual(
+    expect(found).toEqual<unknown>(
       expect.arrayContaining([
         "the app sales",
         "the hub exec",
@@ -156,7 +167,9 @@ describe("model/uses", () => {
     const model = await readModel(repoDir);
     const found = await usesOfCube(context, model, "customers");
 
-    expect(found).toEqual(expect.arrayContaining(["the app retention", "one person's Home"]));
+    expect(found).toEqual<unknown>(
+      expect.arrayContaining(["the app retention", "one person's Home"]),
+    );
   });
 
   it("refuses removing a join when one query reads both sides, but allows separate queries", async () => {
@@ -174,15 +187,16 @@ describe("model/uses", () => {
     );
 
     const model = await readModel(repoDir);
-    await expect(refuseUsedJoin(context, model, "orders", "customers")).resolves.toBeUndefined();
+    const completion: Promise<unknown> = refuseUsedJoin(context, model, "orders", "customers");
+    expect(await completion).toBeUndefined();
 
     await writeFile(
       join(repoDir, "apps/split/app.yaml"),
       "datasets:\n  joined:\n    query: { measures: [orders.count], dimensions: [customers.tier] }\n",
     );
-    await expect(refuseUsedJoin(context, model, "orders", "customers")).rejects.toThrow(
-      /the app split/,
-    );
+    expect(
+      (await rejectionOf(refuseUsedJoin(context, model, "orders", "customers"))).message,
+    ).toMatch(/the app split/);
   });
 
   it("rewrites app drafts (including base hash and derived SQL), alerts, and Home choices", async () => {

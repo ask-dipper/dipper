@@ -2,7 +2,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { parse, stringify } from "yaml";
 import { viewDraftSummary } from "../cubes/summary.ts";
 import { contextFor } from "../context.ts";
@@ -121,7 +122,7 @@ describe("managed multi-fact views", () => {
         sql: "1.0 * COALESCE({CUBE.order_count}, 0) / NULLIF({CUBE.visits_count}, 0)",
       },
     ]);
-    await expect(viewDraftSummary(context, VIEW.name, 1)).resolves.toContain(
+    expect(await viewDraftSummary(context, VIEW.name, 1)).toContain(
       "conversion_rate: 1.0 * COALESCE({order_count}, 0) / NULLIF({visits_count}, 0)",
     );
   });
@@ -302,7 +303,7 @@ describe("managed multi-fact views", () => {
     const message = draft.ok ? "" : draft.error.message;
     expect(message).toContain("visits.channel is a dimension on visits only.");
     expect(message).toContain("shared dimension cubes that every fact joins");
-    await expect(runCommand("draft.list", { kind: "cube.view" }, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "cube.view" }, context)).toMatchObject({
       ok: true,
       result: [],
     });
@@ -321,7 +322,7 @@ describe("managed multi-fact views", () => {
     expect(draft.ok ? "" : draft.error.message).toContain(
       "visits no longer joins products as many-to-one or one-to-one.",
     );
-    await expect(runCommand("draft.list", { kind: "cube.view" }, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "cube.view" }, context)).toMatchObject({
       ok: true,
       result: [],
     });
@@ -417,43 +418,45 @@ describe("personal data in a view", () => {
 describe("managed Cube views", () => {
   it("keeps a private, versioned draft and publishes it only once checked", async () => {
     const { context, file } = await setup();
-    await expect(runCommand("cube.view.draft", VIEW, context)).resolves.toMatchObject({
+    expect(await runCommand("cube.view.draft", VIEW, context)).toMatchObject({
       ok: true,
       result: { version: 1, groups: ["finance"], changes: false },
     });
-    await expect(readFile(file, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(runCommand("draft.get", KEPT, context)).resolves.toMatchObject({
+    expect(await rejectionOf(readFile(file, "utf8"))).toMatchObject({ code: "ENOENT" });
+    expect(await runCommand("draft.get", KEPT, context)).toMatchObject({
       ok: true,
       result: { definition: VIEW, version: 1 },
     });
-    await expect(runCommand("draft.list", { kind: "cube.view" }, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "cube.view" }, context)).toMatchObject({
       ok: true,
       result: [{ name: VIEW.name, version: 1 }],
     });
-    await expect(
-      runCommand("draft.publish", { ...KEPT, version: 2 }, context),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await runCommand("draft.publish", { ...KEPT, version: 2 }, context)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
     shownInCube();
-    await expect(runCommand("draft.preview", KEPT, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.preview", KEPT, context)).toMatchObject({
       ok: true,
       result: { name: VIEW.name, version: 1 },
     });
-    await expect(readFile(file, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await rejectionOf(readFile(file, "utf8"))).toMatchObject({ code: "ENOENT" });
     shownInCube();
-    await expect(
-      runCommand("draft.publish", { ...KEPT, version: 1 }, context),
-    ).resolves.toMatchObject({ ok: true, result: { name: VIEW.name, changes: false } });
+    expect(await runCommand("draft.publish", { ...KEPT, version: 1 }, context)).toMatchObject({
+      ok: true,
+      result: { name: VIEW.name, changes: false },
+    });
     expect(viewIn(await readFile(file, "utf8")).cubes[0]?.includes).toEqual([
       { name: "count", alias: "order_count" },
     ]);
-    await expect(runCommand("draft.list", { kind: "cube.view" }, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "cube.view" }, context)).toMatchObject({
       ok: true,
       result: [],
     });
-    await expect(
-      runCommand("cube.view.draft", { ...VIEW, title: "New title" }, context),
-    ).resolves.toMatchObject({ ok: true, result: { changes: true } });
-    await expect(runCommand("draft.discard", KEPT, context)).resolves.toMatchObject({
+    expect(
+      await runCommand("cube.view.draft", { ...VIEW, title: "New title" }, context),
+    ).toMatchObject({ ok: true, result: { changes: true } });
+    expect(await runCommand("draft.discard", KEPT, context)).toMatchObject({
       ok: true,
     });
     expect(parse(await readFile(file, "utf8"))).toMatchObject({
@@ -470,7 +473,7 @@ describe("managed Cube views", () => {
     };
     const drafted = await runCommand("cube.view.draft", input, context);
     expect(drafted.ok ? "" : drafted.error.message).toContain("everyone can't query orders.cogs");
-    await expect(runCommand("draft.list", { kind: "cube.view" }, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "cube.view" }, context)).toMatchObject({
       ok: true,
       result: [],
     });
@@ -483,8 +486,8 @@ describe("managed Cube views", () => {
     fake.members.get("everyone")?.push({ name: "orders_analysis.order_count", kind: "measure" });
     const published = await runCommand("draft.publish", { ...KEPT, version: 1 }, context);
     expect(published.ok ? "" : published.error.message).toContain("unexpectedly shows");
-    await expect(readFile(file, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(runCommand("draft.get", KEPT, context)).resolves.toMatchObject({
+    expect(await rejectionOf(readFile(file, "utf8"))).toMatchObject({ code: "ENOENT" });
+    expect(await runCommand("draft.get", KEPT, context)).toMatchObject({
       ok: true,
       result: { version: 1 },
     });
@@ -495,7 +498,7 @@ describe("managed Cube views", () => {
     await sharedModel(repoDir);
     await runCommand("cube.view.draft", VIEW, context);
     shownInCube();
-    await expect(runCommand("draft.publish", KEPT, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", KEPT, context)).toMatchObject({
       ok: true,
     });
     const app = join(repoDir, "apps/sales/app.yaml");
@@ -519,7 +522,7 @@ describe("managed Cube views", () => {
     const { context, repoDir } = await setup();
     await runCommand("cube.view.draft", VIEW, context);
     shownInCube();
-    await expect(runCommand("draft.publish", KEPT, context)).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", KEPT, context)).toMatchObject({
       ok: true,
     });
     const app = join(repoDir, "apps/sales/app.yaml");

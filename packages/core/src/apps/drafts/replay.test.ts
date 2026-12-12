@@ -1,8 +1,16 @@
 // A draft against the published file: what it publishes, and when the published file drifted.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parseDocument } from "yaml";
 import type { AppOp, App } from "@dipper/contracts";
-import { appIn, changesSentence, draftState, hashOf, publishMessage, titlesIn } from "./replay.ts";
+import {
+  replay,
+  appIn,
+  changesSentence,
+  draftState,
+  hashOf,
+  publishMessage,
+  titlesIn,
+} from "./replay.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
 
 const BASE = `# Sales, for tests.
@@ -63,6 +71,19 @@ const app = (text: string): App => {
 const retitleA = op({ op: "component.update", id: "a", set: { title: "Orders placed" } });
 const resizeB = op({ op: "layout.resize", id: "b", w: 4 });
 /** The published file, after someone changed a's title in the repo. */
+it("replays old positions before applying fixed-height placements", () => {
+  const base =
+    "id: sales\ntitle: Sales\nlayout:\n  - {id: heading, type: section, title: Sales, at: {x: 0, y: 0, w: 12, h: 20}}\n  - {id: first, type: markdown, text: Details, at: {x: 0, y: 20, w: 12, h: 4}}";
+  const add = op({
+    op: "component.add",
+    component: { type: "markdown", id: "note", text: "Notes" },
+    at: { x: 0, y: 20, w: 12, h: 4 },
+  });
+  const doc = replay(base, [add], "monday");
+  expect(doc.getIn(["layout", 1, "id"])).toBe("note");
+  expect(doc.getIn(["layout", 1, "at", "y"])).toBe(20);
+});
+
 const PUBLISHED = BASE.replace("title: Orders,", "title: Order count,");
 
 describe("draftState", () => {

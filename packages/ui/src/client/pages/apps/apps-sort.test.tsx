@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test } from "bun:test";
 import { appSummary, fakeApi, hubSummary, CALENDAR } from "../../../../test/client/fake-api.ts";
 import { AppsPage } from "./apps.tsx";
 

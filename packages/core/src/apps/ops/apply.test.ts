@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { isMap, isSeq, parseDocument, type Document } from "yaml";
 import { applyOp } from "./apply.ts";
 import type { AppOp } from "@dipper/contracts";
@@ -78,6 +78,8 @@ describe("applyOp", () => {
       "d 8,11 4x8",
       "e 8,19 4x8",
     ]);
+    expect(shape(edit({ ...added, at: { y: 0, h: 9 } }))).toEqual(shape(edit(added)));
+    expect(() => edit(added, { op: "layout.resize", id: "top", h: 8 })).toThrow("fixed height");
     const renamed = edit(added, { op: "component.update", id: "top", set: { title: "Orders" } });
     expect(String(renamed)).toContain(
       "type: section, at: { x: 0, y: 0, w: 12, h: 3 }, title: Orders }",
@@ -88,6 +90,22 @@ describe("applyOp", () => {
     expect(() => edit(added, { op: "layout.resize", id: "top", w: 6 })).toThrow(
       "top is 6 wide, and needs a w of at least 12: set it with { op: layout.resize, id: top, w: 12 }.",
     );
+  });
+
+  it("uses the displayed row when inserting below a taller legacy section", () => {
+    const doc = parseDocument(
+      "id: sales\ntitle: Sales\nlayout:\n  - {id: top, type: section, title: Sales, at: {x: 0, y: 0, w: 12, h: 8}}\n  - {id: notes, type: markdown, text: Details, at: {x: 0, y: 8, w: 12, h: 8}}",
+    );
+    const next = applyOp(
+      doc,
+      {
+        op: "component.add",
+        component: { id: "new_note", type: "markdown", text: "" },
+        at: { x: 0, y: 3, w: 12, h: 8 },
+      },
+      "monday",
+    );
+    expect(shape(next)).toEqual(["top 0,0 12x3", "new_note 0,3 12x8", "notes 0,11 12x8"]);
   });
 
   it("leaves the document it was given unchanged", () => {

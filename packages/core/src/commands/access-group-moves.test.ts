@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runAccess } from "../test/access-op.ts";
@@ -46,11 +46,12 @@ async function run(repoDir: string, email: string, command: string, input: unkno
 describe("group.rename", () => {
   it("renames the group in access.yaml, apps, events, and the Cube model, in one commit", async () => {
     const repoDir = await acme();
-    const before = await Promise.all(
-      ["access.yaml", "apps/margins/app.yaml", "events.yaml", "model/cubes/margins.yml"].map(
-        async (file) => textOf(repoDir, file),
-      ),
-    );
+    const before = await Promise.all([
+      textOf(repoDir, "access.yaml"),
+      textOf(repoDir, "apps/margins/app.yaml"),
+      textOf(repoDir, "events.yaml"),
+      textOf(repoDir, "model/cubes/margins.yml"),
+    ]);
     const answer = await run(repoDir, "dev@acme.com", "group.rename", {
       group: "finance",
       to: "money",
@@ -70,17 +71,17 @@ describe("group.rename", () => {
     // Only the names change: a comment that says "finance" stays as it was.
     expect(await textOf(repoDir, "access.yaml")).toBe(
       access
-        ?.replaceAll("[finance", "[money")
+        .replaceAll("[finance", "[money")
         .replace("  finance: Margins and COGS", "  money: Margins and COGS"),
     );
     expect(await textOf(repoDir, "apps/margins/app.yaml")).toBe(
-      app?.replace("groups: [finance]", "groups: [money]"),
+      app.replace("groups: [finance]", "groups: [money]"),
     );
     expect(await textOf(repoDir, "events.yaml")).toBe(
-      events?.replace("groups: [finance]", "groups: [money]"),
+      events.replace("groups: [finance]", "groups: [money]"),
     );
     expect(await textOf(repoDir, "model/cubes/margins.yml")).toBe(
-      cube?.replace("- group: finance", "- group: money"),
+      cube.replace("- group: finance", "- group: money"),
     );
   });
 
@@ -99,17 +100,15 @@ describe("group.rename", () => {
 
   it("refuses a built-in group, a name taken, and a viewer", async () => {
     const repoDir = await acme();
-    await expect(
-      run(repoDir, "dev@acme.com", "group.rename", { group: "pii", to: "personal" }),
-    ).resolves.toEqual(
-      failed("invalid_input", "pii is a built-in group. It can't be renamed or removed."),
-    );
-    await expect(
-      run(repoDir, "dev@acme.com", "group.rename", { group: "finance", to: "marketing" }),
-    ).resolves.toEqual(failed("conflict", "access.yaml already has the group marketing."));
-    await expect(
-      run(repoDir, "sam@acme.com", "group.rename", { group: "finance", to: "money" }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(
+      await run(repoDir, "dev@acme.com", "group.rename", { group: "pii", to: "personal" }),
+    ).toEqual(failed("invalid_input", "pii is a built-in group. It can't be renamed or removed."));
+    expect(
+      await run(repoDir, "dev@acme.com", "group.rename", { group: "finance", to: "marketing" }),
+    ).toEqual(failed("conflict", "access.yaml already has the group marketing."));
+    expect(
+      await run(repoDir, "sam@acme.com", "group.rename", { group: "finance", to: "money" }),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
     expect(await logOf(repoDir)).toEqual(["setup@acme.com: Start"]);
   });
 
@@ -119,15 +118,15 @@ describe("group.rename", () => {
       scope: "profitability",
       description: "COGS and margin",
     });
-    await expect(
-      run(repoDir, "dev@acme.com", "group.rename", {
+    expect(
+      await run(repoDir, "dev@acme.com", "group.rename", {
         group: "finance",
         to: "profitability",
       }),
-    ).resolves.toEqual(failed("conflict", "access.yaml already has the scope profitability."));
-    await expect(
-      run(repoDir, "dev@acme.com", "group.rename", { group: "finance", to: "dipper" }),
-    ).resolves.toEqual(failed("invalid_input", "dipper is a built-in name. Pick another."));
+    ).toEqual(failed("conflict", "access.yaml already has the scope profitability."));
+    expect(
+      await run(repoDir, "dev@acme.com", "group.rename", { group: "finance", to: "dipper" }),
+    ).toEqual(failed("invalid_input", "dipper is a built-in name. Pick another."));
   });
 });
 
@@ -182,9 +181,7 @@ describe("group.remove", () => {
 
   it("refuses when an event would be left with no group, and changes nothing", async () => {
     const repoDir = await acme();
-    await expect(
-      run(repoDir, "dev@acme.com", "group.remove", { group: "finance" }),
-    ).resolves.toEqual(
+    expect(await run(repoDir, "dev@acme.com", "group.remove", { group: "finance" })).toEqual(
       failed(
         "conflict",
         "An event in events.yaml is only for finance. Give it another group or remove it first.",
@@ -195,9 +192,7 @@ describe("group.remove", () => {
 
   it("refuses when a skill would be left with no group", async () => {
     const repoDir = await acme();
-    await expect(
-      run(repoDir, "dev@acme.com", "group.remove", { group: "marketing" }),
-    ).resolves.toEqual(
+    expect(await run(repoDir, "dev@acme.com", "group.remove", { group: "marketing" })).toEqual(
       failed(
         "conflict",
         "The skill in skills/promotion-recap/SKILL.md is only for marketing. Give it another group or remove it first.",
@@ -207,7 +202,7 @@ describe("group.remove", () => {
 
   it("refuses a group access.yaml lacks", async () => {
     const repoDir = await acme();
-    await expect(run(repoDir, "dev@acme.com", "group.remove", { group: "brand" })).resolves.toEqual(
+    expect(await run(repoDir, "dev@acme.com", "group.remove", { group: "brand" })).toEqual(
       failed("not_found", "access.yaml has no group brand."),
     );
   });

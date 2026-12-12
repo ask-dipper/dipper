@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // The full-page states: a link the person can't open, and a link to an archived app.
 import type { LiveApp } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { failing, fakeApi, liveApp, never, THEME } from "../../../test/client/fake-api.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
 import { ArchivedPage } from "./archived.tsx";
@@ -33,7 +32,7 @@ describe("an app's page", () => {
     const api = fakeApi({ ...rest, getApp: async () => Promise.resolve(app) });
     const { unmount, container } = render(<AppPage id="margins" api={api} />);
     expect(document.title).toBe("Dipper");
-    await expect(titleOf(container)).resolves.toBe("Margins by channel");
+    expect(await titleOf(container)).toBe("Margins by channel");
     await waitFor(() => {
       expect(document.title).toBe("Margins by channel · Dipper");
     });
@@ -73,7 +72,7 @@ describe("an app's page", () => {
     const { container } = render(<AppPage id="margins" api={fakeApi({ ...rest, getApp })} />);
     expect((await screen.findByRole("alert")).textContent).toContain("Can't reach Cube.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await expect(titleOf(container)).resolves.toBe("Margins by channel");
+    expect(await titleOf(container)).toBe("Margins by channel");
   });
 });
 

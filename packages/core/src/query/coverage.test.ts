@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
@@ -68,16 +68,29 @@ const COVERAGE = {
   "meta.ads": "2026-11-01T00:00:00Z",
 };
 
+// Either coverage request can reach the fake first.
+function scheduleReplies(
+  general: Record<string, string | null>,
+  landing: Record<string, string | null>,
+) {
+  const answer = (query: unknown) =>
+    JSON.stringify(query).includes("landing_page_coverage.source")
+      ? coverageReply(landing, "landing_page_coverage")
+      : coverageReply(general);
+  return [answer, answer];
+}
+
 describe("asOf", () => {
   it("is the oldest coverage among the sources the query's cubes read", async () => {
     fake.replies.push(coverageReply(COVERAGE), count("12"));
-    await expect(
-      runCommand("query.run", { measures: ["orders.count"] }, sam()),
-    ).resolves.toMatchObject({ ok: true, asOf: "2026-11-18T13:00:00Z" });
+    expect(await runCommand("query.run", { measures: ["orders.count"] }, sam())).toMatchObject({
+      ok: true,
+      asOf: "2026-11-18T13:00:00Z",
+    });
     fake.replies.push(coverageReply(COVERAGE), count("12"));
-    await expect(
-      runCommand("query.run", { measures: ["orders.count", "sales.net_revenue"] }, sam()),
-    ).resolves.toMatchObject({ ok: true, asOf: "2026-11-18T06:00:00Z" });
+    expect(
+      await runCommand("query.run", { measures: ["orders.count", "sales.net_revenue"] }, sam()),
+    ).toMatchObject({ ok: true, asOf: "2026-11-18T06:00:00Z" });
   });
 
   it("reads coverage before the data, so the data is at least as complete", async () => {
@@ -87,6 +100,31 @@ describe("asOf", () => {
       { dimensions: ["coverage.source", "coverage.complete_until"] },
       { measures: ["orders.count"] },
     ]);
+  });
+
+  it("reads independent coverage cubes together and waits for both before querying data", async () => {
+    fake.cubeMeta.set("sales", { sources: ["shopify.sales"], coverage: "landing_page_coverage" });
+    const landing = { "shopify.sales": "2026-11-18T05:00:00Z" };
+    fake.replies.push(...scheduleReplies(COVERAGE, landing), count("12"));
+    const read = client.loadQuery;
+    const pending: number[] = [];
+    let active = 0;
+    vi.spyOn(client, "loadQuery").mockImplementation(async (...args) => {
+      pending.push(active);
+      active += 1;
+      try {
+        return await read(...args);
+      } finally {
+        active -= 1;
+      }
+    });
+    const result = await runCommand(
+      "query.run",
+      { measures: ["orders.count", "sales.net_revenue"] },
+      sam(),
+    );
+    expect(result).toMatchObject({ ok: true, asOf: landing["shopify.sales"] });
+    expect(pending).toEqual([0, 1, 0]);
   });
 
   it("reads a source's coverage from the coverage cube its cube names", async () => {
@@ -100,29 +138,24 @@ describe("asOf", () => {
     });
     const landing = { "shopify.landing_pages": "2026-11-18T05:00:00Z" };
     fake.replies.push(coverageReply(landing, "landing_page_coverage"), count("12"));
-    await expect(
-      runCommand("query.run", { measures: ["landing_pages.sessions"] }, sam()),
-    ).resolves.toMatchObject({ ok: true, asOf: "2026-11-18T05:00:00Z" });
+    expect(
+      await runCommand("query.run", { measures: ["landing_pages.sessions"] }, sam()),
+    ).toMatchObject({ ok: true, asOf: "2026-11-18T05:00:00Z" });
     expect(fake.queries[0]).toMatchObject({
       dimensions: ["landing_page_coverage.source", "landing_page_coverage.complete_until"],
     });
     // A query that also reads orders takes the oldest time across both coverage cubes.
     const mixed = { measures: ["orders.count", "landing_pages.sessions"] };
-    fake.replies.push(
-      coverageReply(COVERAGE),
-      coverageReply(landing, "landing_page_coverage"),
-      count("12"),
-    );
-    await expect(runCommand("query.run", mixed, sam())).resolves.toMatchObject({
+    fake.replies.push(...scheduleReplies(COVERAGE, landing), count("12"));
+    expect(await runCommand("query.run", mixed, sam())).toMatchObject({
       ok: true,
       asOf: "2026-11-18T05:00:00Z",
     });
     fake.replies.push(
-      coverageReply({ "shopify.orders": "2026-11-17T13:00:00Z" }),
-      coverageReply(landing, "landing_page_coverage"),
+      ...scheduleReplies({ "shopify.orders": "2026-11-17T13:00:00Z" }, landing),
       count("12"),
     );
-    await expect(runCommand("query.run", mixed, sam())).resolves.toMatchObject({
+    expect(await runCommand("query.run", mixed, sam())).toMatchObject({
       ok: true,
       asOf: "2026-11-17T13:00:00Z",
     });
@@ -130,25 +163,26 @@ describe("asOf", () => {
 
   it("is unknown when a cube the query reads names no sources", async () => {
     fake.replies.push(count("12"));
-    await expect(
-      runCommand("query.run", { measures: ["orders.count", "targets.revenue"] }, sam()),
-    ).resolves.toMatchObject({ ok: true, asOf: null });
+    expect(
+      await runCommand("query.run", { measures: ["orders.count", "targets.revenue"] }, sam()),
+    ).toMatchObject({ ok: true, asOf: null });
     expect(fake.queries).toHaveLength(1);
   });
 
   it("is unknown when a source the query reads has no coverage yet", async () => {
     fake.replies.push(coverageReply({ "shopify.orders": null }), count("12"));
-    await expect(
-      runCommand("query.run", { measures: ["orders.count"] }, sam()),
-    ).resolves.toMatchObject({ ok: true, asOf: null });
+    expect(await runCommand("query.run", { measures: ["orders.count"] }, sam())).toMatchObject({
+      ok: true,
+      asOf: null,
+    });
     fake.replies.push(coverageReply({ "shopify.orders": COVERAGE["shopify.orders"] }), count("12"));
-    await expect(
-      runCommand("query.run", { measures: ["sales.net_revenue"] }, sam()),
-    ).resolves.toMatchObject({ ok: true, asOf: null });
+    expect(await runCommand("query.run", { measures: ["sales.net_revenue"] }, sam())).toMatchObject(
+      { ok: true, asOf: null },
+    );
   });
 
   it("reads no coverage for a query the caller's groups refuse", async () => {
-    await expect(runCommand("query.run", { measures: ["costs.cogs"] }, sam())).resolves.toEqual({
+    expect(await runCommand("query.run", { measures: ["costs.cogs"] }, sam())).toEqual({
       ok: false,
       error: {
         code: "restricted",
@@ -231,29 +265,29 @@ describe("a native Cube view's freshness", () => {
       "shopify.products": "2026-11-17T05:00:00Z",
       "shopify.product_variants": "2026-11-18T11:00:00Z",
     };
-    const queue = () =>
-      fake.replies.push(
-        coverageReply(defaultTimes),
-        coverageReply(productTimes, "landing_page_coverage"),
-        viewRows,
-      );
+    const queue = () => fake.replies.push(...scheduleReplies(defaultTimes, productTimes), viewRows);
     queue();
-    await expect(runCommand("query.run", query, { ...sam(), repoDir })).resolves.toMatchObject({
+    expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
       ok: true,
       asOf: "2026-11-17T05:00:00Z",
     });
-    expect(fake.queries).toMatchObject([
-      { dimensions: ["coverage.source", "coverage.complete_until"] },
-      { dimensions: ["landing_page_coverage.source", "landing_page_coverage.complete_until"] },
-      query,
-    ]);
+    expect(fake.queries).toHaveLength(3);
+    expect(fake.queries.slice(0, 2)).toEqual<unknown>(
+      expect.arrayContaining([
+        expect.objectContaining({ dimensions: ["coverage.source", "coverage.complete_until"] }),
+        expect.objectContaining({
+          dimensions: ["landing_page_coverage.source", "landing_page_coverage.complete_until"],
+        }),
+      ]),
+    );
+    expect(fake.queries[2]).toMatchObject(query);
 
     await writeFile(
       join(repoDir, "model/cubes/orders.yml"),
       sourceModel.replace("shopify.products", "shopify.product_variants"),
     );
     queue();
-    await expect(runCommand("query.run", query, { ...sam(), repoDir })).resolves.toMatchObject({
+    expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
       ok: true,
       asOf: "2026-11-18T09:00:00Z",
     });
@@ -265,7 +299,7 @@ describe("a native Cube view's freshness", () => {
       sourceModel.replace("    meta: { sources: [sheets.suppliers] }\n", ""),
     );
     fake.replies.push(viewRows);
-    await expect(runCommand("query.run", query, { ...sam(), repoDir })).resolves.toMatchObject({
+    expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
       ok: true,
       asOf: null,
     });
@@ -279,7 +313,7 @@ describe("a native Cube view's freshness", () => {
       views.replace("    meta: { made_in_dipper: true }\n", ""),
     );
     fake.replies.push(viewRows);
-    await expect(runCommand("query.run", query, { ...sam(), repoDir })).resolves.toMatchObject({
+    expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
       ok: true,
       asOf: null,
     });
@@ -292,14 +326,16 @@ describe("a coverage cube Cube can't run", () => {
     // Pipelines makes pipelines.coverage on a source's first publish, so until then the cube
     // reads a table that isn't there, and Cube answers with a failure.
     fake.replies.push(() => undefined, count("12"));
-    await expect(
-      runCommand("query.run", { measures: ["orders.count"] }, sam()),
-    ).resolves.toMatchObject({ ok: true, asOf: null, result: { rows: [{ "orders.count": 12 }] } });
+    expect(await runCommand("query.run", { measures: ["orders.count"] }, sam())).toMatchObject({
+      ok: true,
+      asOf: null,
+      result: { rows: [{ "orders.count": 12 }] },
+    });
   });
 
   it("lists each source freshness.list names with no time", async () => {
     fake.replies.push(() => undefined);
-    await expect(runCommand("freshness.list", {}, sam())).resolves.toMatchObject({
+    expect(await runCommand("freshness.list", {}, sam())).toMatchObject({
       ok: true,
       result: {
         sources: [
@@ -318,14 +354,15 @@ describe("a model without a coverage cube", () => {
 
   it("leaves asOf unknown and still runs the query, when cubes name sources", async () => {
     fake.replies.push(count("12"));
-    await expect(
-      runCommand("query.run", { measures: ["orders.count"] }, sam()),
-    ).resolves.toMatchObject({ ok: true, asOf: null });
+    expect(await runCommand("query.run", { measures: ["orders.count"] }, sam())).toMatchObject({
+      ok: true,
+      asOf: null,
+    });
     expect(fake.queries).toMatchObject([{ measures: ["orders.count"] }]);
   });
 
   it("lists each source freshness.list names with no time", async () => {
-    await expect(runCommand("freshness.list", {}, sam())).resolves.toEqual({
+    expect(await runCommand("freshness.list", {}, sam())).toEqual({
       ok: true,
       result: {
         sources: [

@@ -54,6 +54,9 @@ function scoreOf(item: Searchable, query: string): number {
 
 /** The items that match the query, best first. Items that match equally keep their order. */
 export function matching<T extends Searchable>(items: readonly T[], query: string): T[] {
+  if (query.trim() === "") {
+    return [...items];
+  }
   return items
     .map((item) => ({ item, score: scoreOf(item, query) }))
     .filter(({ score }) => score > 0)

@@ -1,6 +1,7 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../../scripts/test/eventually.ts";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
 import type { Api } from "../../api.ts";
 import { failing, fakeApi, never, CALENDAR } from "../../../../test/client/fake-api.ts";
 import { ACME_LOADS, HEALTH_NOW, sampleLoads } from "../../../../stories/sample-health.ts";
@@ -30,13 +31,13 @@ beforeEach(() => {
   document.title = "Dipper";
 });
 afterEach(() => {
-  vi.useRealTimers();
+  restoreClock();
 });
 
 /** Lets the page's timers run for a while, and what they start settle. */
 const pass = async (ms: number) =>
   act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
+    await currentClock().tickAsync(ms);
   });
 
 test("titles the page and says what it shows", async () => {
@@ -99,7 +100,7 @@ const NONE_FAILED = {
 };
 
 test("closes a connector's group where none of its loads failed, and opens it from its row", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   draw({ listLoads: async () => Promise.resolve(NONE_FAILED) });
   await pass(0);
   const group = loads().getByRole("button", { name: /^Shopify/u });
@@ -198,7 +199,7 @@ test("lets a developer switch a schedule off, and shows the load as Dagster now 
     "shopify_orders_refresh_schedule",
     false,
   );
-  await vi.waitFor(async () => {
+  await eventually(async () => {
     expect((await often(ORDERS)).getAttribute("aria-label")).toBe(`${ORDERS}: Off`);
   });
   expect(screen.queryByRole("radiogroup")).toBeNull();
@@ -242,7 +243,7 @@ test("lets a developer change how often a schedule runs, once they confirm it", 
     "shopify_orders_refresh_schedule",
     "daily",
   );
-  await vi.waitFor(async () => {
+  await eventually(async () => {
     expect((await often(ORDERS)).getAttribute("aria-label")).toBe(`${ORDERS}: Daily`);
   });
   expect(switchSchedule).not.toHaveBeenCalled();
@@ -256,7 +257,7 @@ test("switches a schedule on at the new cadence picked while it was off", async 
   draw({ ...sample, setCadence, switchSchedule }, true);
   fireEvent.click(await choice(KLAVIYO, "Weekly"));
   fireEvent.click(screen.getByRole("button", { name: "Run weekly" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(switchSchedule).toHaveBeenCalledWith("klaviyo_load", "klaviyo_refresh_schedule", true);
   });
   expect(setCadence).toHaveBeenCalledWith("klaviyo_load", "klaviyo_refresh_schedule", "weekly");
@@ -324,7 +325,7 @@ test("starts the run of the row a developer presses Run now on, then reads the l
     "shopify_orders_dlt_load",
     "shopify_orders_lookback_schedule",
   );
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(listLoads).toHaveBeenCalledTimes(2);
   });
 });
@@ -378,7 +379,7 @@ test("uses this browser's time zone when the client's can't be read", async () =
 });
 
 test("reads the loads again every 15 seconds while a run is queued or running", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   const listLoads = vi.fn(async () => Promise.resolve(ACME_LOADS));
   draw({ listLoads });
   await pass(0);
@@ -393,7 +394,7 @@ test("reads the loads again every 15 seconds while a run is queued or running", 
 });
 
 test("does not immediately poll again when the last run ends", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   const idle = { loads: ACME_LOADS.loads.filter(({ lastRun }) => lastRun?.status !== "running") };
   const listLoads = vi
     .fn<Api["listLoads"]>()
@@ -412,7 +413,7 @@ test("does not immediately poll again when the last run ends", async () => {
 });
 
 test("reads the loads again every minute while no run is in flight", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   const idle = { loads: ACME_LOADS.loads.filter(({ lastRun }) => lastRun?.status !== "running") };
   const listLoads = vi.fn(async () => Promise.resolve(idle));
   draw({ listLoads });
@@ -426,7 +427,7 @@ test("reads the loads again every minute while no run is in flight", async () =>
 });
 
 test("does not revert a schedule change when an earlier poll comes back last", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   const poll = Promise.withResolvers<typeof ACME_LOADS>();
   const listLoads = vi
     .fn<Api["listLoads"]>()
@@ -450,7 +451,7 @@ test("does not revert a schedule change when an earlier poll comes back last", a
 });
 
 test("shows a newer reading of the loads over a switch made here", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   const [klaviyo, ...rest] = ACME_LOADS.loads;
   const [refresh] = klaviyo?.schedules ?? [];
   if (klaviyo === undefined || refresh === undefined) {
@@ -566,7 +567,7 @@ test("renders coupled audit schedules read-only when synced, shows visible descr
     "shopify_orders_weekly_audit_schedule",
     true,
   );
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(loads().queryByRole("button", { name: "Sync Shopify orders Weekly audit" })).toBeNull();
   });
 });

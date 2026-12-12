@@ -1,7 +1,7 @@
 // event.list, event.preview, event.publish, and event.remove over made-up client repos.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { git } from "../repo/git.ts";
 import { eventsBetween } from "../events/file.ts";
 import { findPerson } from "../access/access.ts";
@@ -93,15 +93,15 @@ describe("event.list", () => {
         ? reply.result.map((e: { id: string }) => e.id)
         : reply;
     };
-    await expect(ids({ from: "2025-12-01", to: "2025-12-31" })).resolves.toEqual(["bfcm-2025"]);
-    await expect(ids({ from: "2025-12-02" })).resolves.toEqual(["secret-launch"]);
-    await expect(ids({ to: "2025-11-27" })).resolves.toEqual([]);
-    await expect(ids({ types: ["launch"] })).resolves.toEqual(["secret-launch"]);
+    expect(await ids({ from: "2025-12-01", to: "2025-12-31" })).toEqual(["bfcm-2025"]);
+    expect(await ids({ from: "2025-12-02" })).toEqual(["secret-launch"]);
+    expect(await ids({ to: "2025-11-27" })).toEqual([]);
+    expect(await ids({ types: ["launch"] })).toEqual(["secret-launch"]);
   });
 
   it("lists nothing when the repo has no events.yaml", async () => {
     const repoDir = await clientRepo(false);
-    await expect(runCommand("event.list", {}, as("sam@acme.com", repoDir))).resolves.toEqual({
+    expect(await runCommand("event.list", {}, as("sam@acme.com", repoDir))).toEqual({
       ok: true,
       result: [],
     });
@@ -125,7 +125,7 @@ describe("event.preview", () => {
         replaces: null,
       },
     });
-    await expect(eventsIn(repoDir)).resolves.toBe(EVENTS);
+    expect(await eventsIn(repoDir)).toBe(EVENTS);
   });
 
   it("refuses a range that ends before it starts, a link that isn't http, and an unknown group", async () => {
@@ -136,18 +136,18 @@ describe("event.preview", () => {
       link: "https://acme.com/x",
       access: { groups: ["finance", "board"] },
     };
-    await expect(runCommand("event.preview", draft, as("li@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("event.preview", draft, as("li@acme.com", repoDir))).toEqual(
       failed(
         "invalid_input",
         "The event spring-launch ends before it starts. The event spring-launch names the group board, which access.yaml doesn't have.",
       ),
     );
     const javascript = { ...LAUNCH, link: "javascript:alert(1)" };
-    await expect(
-      runCommand("event.preview", javascript, as("li@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await runCommand("event.preview", javascript, as("li@acme.com", repoDir))).toMatchObject(
+      { ok: false, error: { code: "invalid_input" } },
+    );
     const bare = { ...LAUNCH, link: "https://" };
-    await expect(runCommand("event.preview", bare, as("li@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("event.preview", bare, as("li@acme.com", repoDir))).toEqual(
       failed("invalid_input", '/link must match pattern "^https?://[^\\s/]+"'),
     );
   });
@@ -163,7 +163,7 @@ describe("event.preview", () => {
       data: [{ "orders.sales_channel": "web" }],
     });
     const draft = { ...LAUNCH, scope: { sales_channel: ["web", "wholesale"], region: ["US"] } };
-    await expect(runCommand("event.preview", draft, as("li@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("event.preview", draft, as("li@acme.com", repoDir))).toEqual(
       failed(
         "invalid_input",
         "The event spring-launch is scoped to sales_channel wholesale, which has no data. The event spring-launch is scoped to region, which isn't a dimension in the model.",
@@ -183,7 +183,7 @@ describe("event.preview", () => {
   it("won't say what a hidden event with the same id holds", async () => {
     const repoDir = await repoWithEvents(false);
     const draft = { ...LAUNCH, id: "secret-launch" };
-    await expect(runCommand("event.preview", draft, as("li@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("event.preview", draft, as("li@acme.com", repoDir))).toEqual(
       failed("invalid_input", "The id secret-launch is taken. Choose another."),
     );
   });
@@ -194,7 +194,7 @@ describe("event.publish", () => {
     const repoDir = await repoWithEvents(true);
     const published = await runCommand("event.publish", LAUNCH, as("li@acme.com", repoDir));
     expect(published).toMatchObject({ ok: true, result: { id: "spring-launch" } });
-    await expect(eventsIn(repoDir)).resolves.toBe(
+    expect(await eventsIn(repoDir)).toBe(
       `${EVENTS}- id: spring-launch
   type: launch
   title: Spring collection launch
@@ -203,12 +203,12 @@ describe("event.publish", () => {
   added: { by: li@acme.com, at: 2026-11-18 }
 `,
     );
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await logOf(repoDir)).toEqual([
       'li@acme.com: Add event "Spring collection launch"',
       "setup@acme.com: Add events",
       "setup@acme.com: Start",
     ]);
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
   });
 
   it("changes an event in place, keeping who added it", async () => {
@@ -237,7 +237,7 @@ describe("event.publish", () => {
     expect(text).toContain("  scope: { sales_channel: [web] }\n");
     expect(text).toContain("- id: secret-launch\n");
     expect(text.startsWith("# Acme's events.\n- id: bfcm-2025\n")).toBe(true);
-    await expect(logOf(repoDir)).resolves.toContain(
+    expect(await logOf(repoDir)).toContain(
       'li@acme.com: Change event "Black Friday sale, 25% off"',
     );
   });
@@ -245,14 +245,14 @@ describe("event.publish", () => {
   it("starts events.yaml when the repo has none", async () => {
     const repoDir = await clientRepo(true);
     await runCommand("event.publish", LAUNCH, as("li@acme.com", repoDir));
-    await expect(eventsIn(repoDir)).resolves.toMatch(/^- id: spring-launch\n/);
-    await expect(logOf(repoDir)).resolves.toHaveLength(2);
+    expect(await eventsIn(repoDir)).toMatch(/^- id: spring-launch\n/);
+    expect(await logOf(repoDir)).toHaveLength(2);
   });
 
   it("refuses an event the person couldn't see once it's saved", async () => {
     const repoDir = await repoWithEvents(false);
     const hidden = { ...LAUNCH, access: { groups: ["marketing"] } };
-    await expect(runCommand("event.publish", hidden, as("li@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("event.publish", hidden, as("li@acme.com", repoDir))).toEqual(
       failed(
         "invalid_input",
         "Name at least one of your own groups in access, or you couldn't see the event.",
@@ -273,15 +273,13 @@ describe("event.remove", () => {
     const text = await eventsIn(repoDir);
     expect(text).not.toContain("bfcm-2025");
     expect(text).toContain("secret-launch");
-    await expect(logOf(repoDir)).resolves.toContain(
-      'li@acme.com: Remove event "Black Friday sale"',
-    );
+    expect(await logOf(repoDir)).toContain('li@acme.com: Remove event "Black Friday sale"');
   });
 
   it("keeps the file's first comment when the first event goes, above the next event's own", async () => {
     const repoDir = await repoWithEvents(true, COMMENTED);
     await runCommand("event.remove", { id: "bfcm-2025" }, as("li@acme.com", repoDir));
-    await expect(eventsIn(repoDir)).resolves.toBe(
+    expect(await eventsIn(repoDir)).toBe(
       `# Acme's events.\n# Planned launch, not confirmed yet.\n${TEASER}${TRADE_SHOW}`,
     );
   });
@@ -289,21 +287,21 @@ describe("event.remove", () => {
   it("keeps the file's first comment when its only event goes", async () => {
     const repoDir = await repoWithEvents(true, `# Acme's events.\n${BFCM}`);
     await runCommand("event.remove", { id: "bfcm-2025" }, as("li@acme.com", repoDir));
-    await expect(eventsIn(repoDir)).resolves.toBe("# Acme's events.\n[]\n");
+    expect(await eventsIn(repoDir)).toBe("# Acme's events.\n[]\n");
   });
 
   it("removes a later event's comment with it", async () => {
     const repoDir = await repoWithEvents(true, COMMENTED);
     await runCommand("event.remove", { id: "spring-teaser" }, as("li@acme.com", repoDir));
-    await expect(eventsIn(repoDir)).resolves.toBe(`# Acme's events.\n${BFCM}${TRADE_SHOW}`);
+    expect(await eventsIn(repoDir)).toBe(`# Acme's events.\n${BFCM}${TRADE_SHOW}`);
   });
 
   it("finds no event the person's groups can't see", async () => {
     const repoDir = await repoWithEvents(false);
     const input = { id: "secret-launch" };
-    await expect(runCommand("event.remove", input, as("li@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("event.remove", input, as("li@acme.com", repoDir))).toEqual(
       failed("not_found", "There is no event secret-launch."),
     );
-    await expect(eventsIn(repoDir)).resolves.toBe(EVENTS);
+    expect(await eventsIn(repoDir)).toBe(EVENTS);
   });
 });

@@ -73,6 +73,12 @@ function useComponent(id: string): Component | undefined {
   return placedComponents(app).find(({ component }) => component.id === id)?.component;
 }
 
+function focusNote(event: Event): void {
+  if (event.currentTarget instanceof HTMLElement) {
+    event.preventDefault();
+    event.currentTarget.querySelector("textarea")?.focus();
+  }
+}
 interface CardMenuProps {
   readonly id: string;
   readonly title: string;
@@ -123,6 +129,7 @@ export function CardMenu({ id, title, children }: CardMenuProps): ReactNode {
         collisionPadding={16}
         aria-label={`Edit ${title}`}
         className="flex max-h-[min(80vh,44rem)] w-96 flex-col gap-3 overflow-y-auto"
+        onOpenAutoFocus={component.type === "markdown" ? focusNote : undefined}
         onInteractOutside={(event) => {
           if (event.target instanceof Element && event.target.closest(BUTTONS) !== null) {
             event.preventDefault();
@@ -217,13 +224,17 @@ function useDismiss(own: RefObject<HTMLElement | null>, id: string): void {
       open?.(undefined);
     };
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         close();
         buttonOf(id)?.focus();
       }
     };
     const onDown = (event: PointerEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
+      // A portaled choice owns the first outside press, even when Radix targets the root.
+      if (own.current?.querySelector('[role="combobox"][aria-expanded="true"]')) {
+        return;
+      }
       if (
         target !== null &&
         own.current?.contains(target) !== true &&
@@ -233,10 +244,10 @@ function useDismiss(own: RefObject<HTMLElement | null>, id: string): void {
       }
     };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerdown", onDown, true);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerdown", onDown, true);
     };
   }, [open, own, id]);
 }
@@ -249,7 +260,9 @@ function Docked({ menu, component }: { menu: OpenMenu; component: Component }): 
   useDismiss(own, menu.id);
   useEffect(() => {
     // The menu comes after every card on the page, so it takes focus to be reached at once.
-    own.current?.querySelector<HTMLElement>(FIELDS)?.focus();
+    own.current
+      ?.querySelector<HTMLElement>(component.type === "markdown" ? "textarea" : FIELDS)
+      ?.focus();
     // The card can be out of view, or under the menu at the bottom of a narrow window.
     const frame = requestAnimationFrame(() => {
       document
@@ -259,7 +272,7 @@ function Docked({ menu, component }: { menu: OpenMenu; component: Component }): 
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [menu.id]);
+  }, [menu.id, component.type]);
   return (
     <aside
       ref={own}
@@ -267,7 +280,7 @@ function Docked({ menu, component }: { menu: OpenMenu; component: Component }): 
       className="absolute top-0 right-0 flex max-h-[calc(100dvh-var(--chrome,0rem)-2rem)] w-96 flex-col gap-3 overflow-y-auto rounded-card border bg-card p-4 shadow-pop max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[70dvh] max-md:w-auto max-md:rounded-b-none"
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-medium">{title}</p>
+        <p className="text-sm font-medium">{component.type === "markdown" ? "Edit note" : title}</p>
         <Button
           variant="ghost"
           size="icon-xs"

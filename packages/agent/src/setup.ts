@@ -1,8 +1,7 @@
 // Where the agent keeps its conversations, and how it reaches AI models
 // (concept/models-and-usage.md#ai-models).
-import { mkdir } from "node:fs/promises";
+import { preparePrivateSqlite } from "@dipper/core";
 import { join } from "node:path";
-import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { Models } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
@@ -16,9 +15,9 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
   if (dataDir === undefined) {
     return new MemoryStorage();
   }
-  const folder = join(dataDir, "agent");
-  await mkdir(folder, { recursive: true });
-  return openNodeSqliteStorage(join(folder, "pi.sqlite"));
+  const file = join(dataDir, "agent", "pi.sqlite");
+  await preparePrivateSqlite(file);
+  return openNodeSqliteStorage(file);
 }
 
 /**
@@ -35,6 +34,8 @@ export async function openModels(
   if (piAuthFile === undefined) {
     return builtinModels();
   }
+  // Hosted chat needs only the providers above. Keep the developer credential runtime local.
+  const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");
   return ModelRuntime.create({
     authPath: piAuthFile,
     modelsPath: null,

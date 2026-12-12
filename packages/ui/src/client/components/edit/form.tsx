@@ -10,6 +10,8 @@ import { AxisScales } from "./axis-scales.tsx";
 import { shownFields } from "./fields.ts";
 import { FieldList, fieldsTitle } from "./field-list.tsx";
 import { KpiFormat } from "./formats.tsx";
+import { CardActions } from "./card-actions.tsx";
+import { KpiOptions } from "./kpi-options.tsx";
 import { NoteText } from "./note-text.tsx";
 import { ReferenceLinesPart, takesLines } from "./reference-lines.tsx";
 import { SeriesStyles, takesStyles } from "./series-styles.tsx";
@@ -37,6 +39,31 @@ interface FormProps {
   readonly edit: SendOp;
 }
 
+function NoteForm({
+  component,
+  edit,
+  send,
+}: {
+  component: Extract<Component, { type: "markdown" }>;
+  edit: SendOp;
+  send: SendOp;
+}): ReactNode {
+  const { id } = component;
+  return (
+    <div className="flex flex-col gap-3">
+      <OwnTitle
+        id={id}
+        title={component.title}
+        without="Add a title (optional)"
+        className={MENU_BOX}
+        edit={edit}
+      />
+      <NoteText id={id} text={component.text} edit={edit} />
+      <CardActions component={component} edit={edit} send={send} />
+    </div>
+  );
+}
+
 export function ComponentForm(props: FormProps): ReactNode {
   const { component, edit } = useAhead(props.component, props.edit);
   const { shown, scaleEnds } = props;
@@ -44,6 +71,9 @@ export function ComponentForm(props: FormProps): ReactNode {
   const dataset = "dataset" in component ? component.dataset : "";
   const result = loadedValue(useDataset(dataset));
   const fields = shownFields(component, result);
+  if (component.type === "markdown") {
+    return <NoteForm component={component} edit={edit} send={props.edit} />;
+  }
   return (
     <div className="flex flex-col gap-4">
       <MenuSection title="Title">
@@ -55,15 +85,14 @@ export function ComponentForm(props: FormProps): ReactNode {
           edit={edit}
         />
       </MenuSection>
-      {component.type === "markdown" ? (
-        <MenuSection title="Text">
-          <NoteText id={id} text={component.text} edit={edit} />
-        </MenuSection>
-      ) : null}
+
       {component.type === "kpi" && !placeholder.is(component) ? (
-        <MenuSection title="Format">
-          <KpiFormat component={component} result={result} edit={edit} />
-        </MenuSection>
+        <>
+          <MenuSection title="Format">
+            <KpiFormat component={component} result={result} edit={edit} />
+          </MenuSection>
+          <KpiOptions component={component} result={result} edit={edit} />
+        </>
       ) : null}
       {fields.length === 0 ? null : (
         <MenuSection title={fieldsTitle(component)}>
@@ -90,6 +119,7 @@ export function ComponentForm(props: FormProps): ReactNode {
           <ReferenceLinesPart component={component} fields={fields} result={result} edit={edit} />
         </MenuSection>
       ) : null}
+      <CardActions component={component} edit={edit} send={props.edit} />
     </div>
   );
 }

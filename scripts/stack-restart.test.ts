@@ -16,7 +16,8 @@ import {
 } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { eventually } from "./test/eventually.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const RUNNING = '{"data":{"runsOrError":{"results":[{"runId":"r1","jobName":"shopify_orders"}]}}}';
@@ -44,6 +45,7 @@ async function dipperRepo(): Promise<void> {
     "restart.sh",
     "client.sh",
     "env.sh",
+    "private-settings.sh",
     "host.sh",
     "web-service.sh",
     "prepare-web-release.sh",
@@ -81,10 +83,13 @@ beforeEach(async () => {
   await writeFile(
     join(client, ".env"),
     "CUBEJS_API_SECRET=made-up\nDIPPER_PORT_OFFSET=3\nDIPPER_DAGSTER_URL=http://dagster.test\n",
+    { mode: 0o600 },
   );
   execFileSync("git", ["init", "--quiet", client]);
   await mkdir(join(home, ".dipper/clients/Beta Dipper/pipelines"), { recursive: true });
-  await writeFile(join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env"), "");
+  await writeFile(join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env"), "", {
+    mode: 0o600,
+  });
   await mkdir(join(pipelines, "scripts"), { recursive: true });
   await stub(
     join(pipelines, "scripts/platform"),
@@ -186,7 +191,7 @@ const ranLog = async () => {
 describe("pnpm client:restart", () => {
   it("restarts the client's Pipelines, then its pinned Dipper release, then the web app", async () => {
     const out = restart([client]);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
     const env = join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env");
@@ -194,7 +199,7 @@ describe("pnpm client:restart", () => {
     // The release runs with this checkout's .env, and a sandbox image of its own.
     const settings = `release contract ${join(dipper, ".env")} dipper-sandbox:1.2.0`;
     const ran = await ranLog();
-    expect(ran).toEqual([
+    expect(ran).toEqual<unknown>([
       `pnpm install --frozen-lockfile in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
       expect.stringContaining("pnpm --filter @dipper/ui build"),
       expect.stringContaining("build transformations-check"),
@@ -213,12 +218,29 @@ describe("pnpm client:restart", () => {
     expect(out).toContain(join(home, ".dipper/clients/Beta Dipper/web.log"));
   });
 
+  it("builds the optional Cube reader for a release that ships it when Cargo is installed", async () => {
+    await stub(join(bin, "cargo"), "exit 0");
+    await mkdir(join(dipper, "packages/core/native"), { recursive: true });
+    await writeFile(join(dipper, "packages/core/native/Cargo.toml"), "");
+    await writeFile(join(dipper, "VERSION"), "1.3.0\n");
+    gitIn(dipper, ["add", "packages", "VERSION"]);
+    gitIn(dipper, ["commit", "-qm", "Add the native reader"]);
+    gitIn(dipper, ["tag", "--annotate", "v1.3.0", "--message", "Dipper 1.3.0"]);
+    await writeFile(join(client, "dipper.env"), `DIPPER_VERSION=1.3.0\nDIPPER_HOST=${HOST}\n`);
+    restart([client]);
+    await eventually(async () => {
+      expect(await ranLog()).toContainEqual<unknown>(
+        expect.stringContaining(`pnpm setup:native in ${join(home, ".dipper/releases/1.3.0")}`),
+      );
+    });
+  });
+
   it("reads a relative DIPPER_ENV_FILE from where it was run, not from the release", async () => {
     restart([client], { DIPPER_ENV_FILE: "repo.env" });
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
-    expect(await ranLog()).toContainEqual(
+    expect(await ranLog()).toContainEqual<unknown>(
       expect.stringMatching(new RegExp(`^pnpm stack .* ${join(home, "repo.env")} `)),
     );
   });
@@ -252,7 +274,7 @@ describe("pnpm client:restart", () => {
       env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, DIPPER_PIPELINES_DIR: pipelines },
     });
     expect(stderr.match(/names no DIPPER_HOST/gu)).toHaveLength(1);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
   });
@@ -304,7 +326,7 @@ describe("pnpm client:restart", () => {
       const release = join(home, ".dipper/releases/1.2.0");
       const revision = gitIn(pipelines, ["rev-parse", "HEAD"]);
       const contract = join(home, ".dipper/clients/Beta Dipper/toolkit", revision, "contract.json");
-      expect(await ranLog()).toEqual([
+      expect(await ranLog()).toEqual<unknown>([
         expect.stringContaining("pnpm install --frozen-lockfile"),
         expect.stringContaining("pnpm --filter @dipper/ui build"),
         expect.stringContaining("build transformations-check"),
@@ -406,7 +428,7 @@ describe("pnpm client:restart", () => {
     it("starts the service again when a load started just before it stopped", async () => {
       await writeFile(join(home, "after-stop.json"), RUNNING);
       expect(failure([client])).toMatch(/shopify_orders/);
-      expect(await ranLog()).toEqual([
+      expect(await ranLog()).toEqual<unknown>([
         expect.stringContaining("pnpm install"),
         expect.stringContaining("pnpm --filter @dipper/ui build"),
         expect.stringContaining("build transformations-check"),
@@ -471,7 +493,7 @@ describe("pnpm client:restart", () => {
     gitIn(pipelines, ["tag", "nightly"]);
     await writeFile(join(client, "toolkit.env"), "TOOLKIT_VERSION=nightly\n");
     const out = restart([client]);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
     expect((await ranLog())[3]).toMatch(/up --no-build .*analytics-ingestion:nightly /);
@@ -527,7 +549,7 @@ describe("pnpm client:restart", () => {
   it("checks again when a load enters the queue during the build", async () => {
     await writeFile(join(home, "after-build.json"), RUNNING);
     expect(failure([client])).toMatch(/shopify_orders/);
-    expect(await ranLog()).toEqual([
+    expect(await ranLog()).toEqual<unknown>([
       expect.stringContaining("pnpm install"),
       expect.stringContaining("pnpm --filter @dipper/ui build"),
       expect.stringContaining("build transformations-check"),
@@ -544,6 +566,12 @@ describe("pnpm client:restart", () => {
     await writeFile(join(home, "listener"), "987654321");
     expect(failure([client])).toMatch(/port 5173/i);
     expect(await ranLog()).not.toContainEqual(expect.stringContaining("up --"));
+  });
+
+  it("refuses public Pipelines settings before starting services", async () => {
+    await chmod(join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env"), 0o644);
+    expect(failure([client])).toContain("0600");
+    expect(existsSync(join(home, "ran.log"))).toBe(false);
   });
 
   it("refuses a client without Pipelines settings, or a name with no folder", async () => {

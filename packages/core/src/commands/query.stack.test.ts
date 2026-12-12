@@ -2,7 +2,7 @@
 // starts the stack first.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
@@ -32,7 +32,7 @@ describe("query.run against Cube", () => {
       ],
     };
     // In UTC, the same two days hold 16 and 23 orders.
-    await expect(query("sam@acme.com", input)).resolves.toEqual({
+    expect(await query("sam@acme.com", input)).toEqual<unknown>({
       ok: true,
       asOf: AS_OF,
       result: {
@@ -77,7 +77,7 @@ describe("query.run against Cube", () => {
       ],
     };
     // Completed checkouts include the web orders cancelled since, which orders.count leaves out.
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
       asOf: AS_OF,
       result: {
@@ -107,7 +107,7 @@ describe("query.run against Cube", () => {
       order: [["sales.units", "desc"]],
       limit: 2,
     };
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
       asOf: AS_OF,
       result: {
@@ -134,7 +134,7 @@ describe("query.run against Cube", () => {
       limit: 2,
     };
     // Landing pages' coverage builds with them each night, in its own cube.
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
       asOf: AS_OF,
       result: {
@@ -163,7 +163,7 @@ describe("query.run against Cube", () => {
       order: [["orders.customer_type", "asc"]],
     };
     // A known customer's cancelled order has no customer type, and orders.count leaves it out.
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
       asOf: AS_OF,
       result: {
@@ -184,7 +184,7 @@ describe("query.run against Cube", () => {
       timeDimensions: [{ dimension: "orders.ordered_at", dateRange: ["2025-03-01", "2025-03-31"] }],
     };
     // The same orders as the returning customer type above.
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
       result: { rows: [{ "orders.count": 178 }] },
     });
@@ -201,7 +201,7 @@ describe("query.run against Cube", () => {
       total: true,
     };
     // The day's 19 orders, and the 2 cancelled since, which have no order value.
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
       result: {
         rows: [
@@ -230,7 +230,7 @@ describe("query.run against Cube", () => {
       ],
       limit: 1,
     };
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
       result: {
         rows: [
@@ -257,7 +257,7 @@ describe("query.run against Cube", () => {
       ],
       sql: "SELECT compareDateRange, ROUND(orders_order_value) AS orders_order_value FROM result",
     };
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
       result: {
         columns: [{ name: "compareDateRange" }, { name: "orders.order_value", format: "currency" }],
@@ -283,7 +283,7 @@ describe("query.run against Cube", () => {
       },
     ],
   ])("refuses a measure hidden from the person's groups in %s", async (_part, input) => {
-    await expect(query("sam@acme.com", input)).resolves.toEqual({
+    expect(await query("sam@acme.com", input)).toEqual({
       ok: false,
       error: {
         code: "restricted",
@@ -294,7 +294,7 @@ describe("query.run against Cube", () => {
 
   it("refuses a segment hidden from the person's groups", async () => {
     const input = { measures: ["orders.count"], segments: ["margins.with_cost"] };
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: false,
       error: { code: "restricted" },
     });
@@ -302,7 +302,7 @@ describe("query.run against Cube", () => {
 
   it("shows the measure to people in its group", async () => {
     const input = { measures: [COGS], timeDimensions: [MARCH_1_2025] };
-    await expect(query("maya@acme.com", input)).resolves.toMatchObject({
+    expect(await query("maya@acme.com", input)).toMatchObject({
       ok: true,
       result: { rows: [{ [COGS]: 204.6 }] },
     });
@@ -345,13 +345,13 @@ describe("query.run against Cube", () => {
       ["Healthy", "Low Stock (<14d)", "Out of Stock", "Overstock (>120d)"],
     ],
   ])("groups %s across its expected categories", async (_cube, measures, dimension, expected) => {
-    await expect(
-      query("sam@acme.com", {
+    expect(
+      await query("sam@acme.com", {
         measures,
         dimensions: [dimension],
         order: [[dimension, "asc"]],
       }),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: { rows: expected.map((value) => ({ [dimension]: value })) },
     });
@@ -359,7 +359,7 @@ describe("query.run against Cube", () => {
 
   it("reports a member that isn't in the model as an error, not as restricted", async () => {
     for (const email of ["maya@acme.com", "sam@acme.com"]) {
-      await expect(query(email, { measures: ["orders.nope"] })).resolves.toEqual({
+      expect(await query(email, { measures: ["orders.nope"] })).toEqual({
         ok: false,
         error: { code: "invalid_input", message: "orders.nope isn't in the Cube model." },
       });
@@ -371,7 +371,7 @@ describe("query.run against Cube", () => {
       measures: ["orders.count"],
       timeDimensions: [{ dimension: "orders.ordered_at", dateRange: "not a date" }],
     };
-    await expect(query("sam@acme.com", input)).resolves.toMatchObject({
+    expect(await query("sam@acme.com", input)).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });

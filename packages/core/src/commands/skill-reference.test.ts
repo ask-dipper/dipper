@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { onCalendar } from "../test/calendar.ts";
 import { contextIn, fixtureRepo } from "./client-repo.ts";
@@ -38,15 +38,19 @@ describe("skill.reference", () => {
 
   it("is for developers", async () => {
     const repoDir = await fixtureRepo();
-    await expect(
-      runCommand("skill.reference", SHOPIFY_SALES, contextIn(repoDir, "sam@acme.com", CUBE)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(
+      await runCommand("skill.reference", SHOPIFY_SALES, contextIn(repoDir, "sam@acme.com", CUBE)),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
   it("refuses a skill without reference files", async () => {
     const repoDir = await fixtureRepo();
-    await expect(
-      runCommand("skill.reference", { name: "my-data" }, contextIn(repoDir, "omar@acme.com", CUBE)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await runCommand(
+        "skill.reference",
+        { name: "my-data" },
+        contextIn(repoDir, "omar@acme.com", CUBE),
+      ),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 });

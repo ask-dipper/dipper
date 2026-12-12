@@ -20,11 +20,12 @@ import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { Pool } from "pg";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
+import { currentAccount } from "./app-grants.ts";
 import { postmark, postmarkMail, type Mail } from "./email.ts";
 import { invitesFor } from "./invites.ts";
 import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
 import { mcpChallenge, oauthPlugins, tokenReader, type OAuthOptions } from "./oauth.ts";
-import { reportError } from "./telemetry/log.ts";
+import { log, reportError } from "./telemetry/log.ts";
 
 type Method = "google" | "email";
 
@@ -208,6 +209,15 @@ function invitesOf(
   return sendMail === undefined ? undefined : invitesFor({ baseUrl, sendMail, hasAccount });
 }
 
+// Provider diagnostics can quote the entire callback URL, including private parameters.
+const authLogger: BetterAuthOptions["logger"] = {
+  log(level) {
+    if (level === "warn" || level === "error") {
+      log(level, "sign_in_diagnostic");
+    }
+  },
+};
+
 /** The ways to sign in that are set up. */
 function waysOf({ google, sendLink }: SignInOptions): Method[] {
   return [
@@ -232,35 +242,59 @@ function withAuthAddress(
 }
 
 /**
- * The owner of a personal token, while access.yaml lists them. A token of someone it no longer
- * lists, such as after a hand edit took them off, is deleted with every other token of theirs the
- * first time one is used, so listing the address again never brings it back. A command that takes
- * someone off deletes their tokens at once (packages/core/src/commands/access-tokens.ts).
+ * A command that changes membership revokes the person's sign-ins immediately. For a hand
+ * edit, do the same when first refusing an unlisted identity, across all of their browsers.
  */
-function listedApiToken(
-  readApiToken: (authorization: string | undefined) => Promise<string | undefined>,
-  isListed: (email: string) => Promise<boolean>,
-  tokens: TokenStore,
-): (authorization: string | undefined) => Promise<string | undefined> {
-  return async (authorization) => {
-    const owner = await readApiToken(authorization);
-    if (owner === undefined || (await isListed(owner))) {
-      return owner;
+function listedIdentity(isListed: (email: string) => Promise<boolean>, tokens: TokenStore) {
+  return async (email: string | undefined) => {
+    if (email === undefined || (await isListed(email))) {
+      return email;
     }
-    await tokens.revokeAll(owner);
+    await tokens.revokeAll(email);
     return undefined;
   };
 }
 
-/** Creates the sign-in tables the database lacks, and starts Better Auth. */
-export async function startSignIn(options: SignInOptions): Promise<SignIn> {
+// Google proves identity. Dipper never calls a Google API on the person's behalf. Better Auth
+// merges the returned fields into the account, so omitting them would still save the tokens.
+const identityOnly = {
+  before: async () =>
+    Promise.resolve({
+      data: {
+        accessToken: null,
+        refreshToken: null,
+        idToken: null,
+        accessTokenExpiresAt: null,
+        refreshTokenExpiresAt: null,
+      },
+    }),
+};
+
+/** Clear tokens saved by earlier releases without touching sessions, API keys or MCP grants. */
+async function forgetGoogleTokens(database: SignInOptions["database"]): Promise<void> {
+  const sql = `UPDATE "account"
+    SET "accessToken" = NULL, "refreshToken" = NULL, "idToken" = NULL,
+        "accessTokenExpiresAt" = NULL, "refreshTokenExpiresAt" = NULL
+    WHERE "providerId" = 'google'
+      AND ("accessToken" IS NOT NULL OR "refreshToken" IS NOT NULL OR "idToken" IS NOT NULL)`;
+  if ("exec" in database) {
+    database.exec(sql);
+  } else {
+    await database.query(sql);
+  }
+}
+
+function authSettings(options: SignInOptions) {
   const { baseUrl, google, sendLink, isListed, fetchClientFile } = options;
-  const authOptions = {
+  return {
     secret: options.secret,
     baseURL: baseUrl,
     basePath: "/api/auth",
     database: options.database,
     telemetry: { enabled: false },
+    // Hash at the adapter so links issued just before an upgrade still work until they expire.
+    verification: { storeIdentifier: "hashed" },
+    databaseHooks: { account: { create: identityOnly, update: identityOnly } },
     // Where a sign-in returns to must be a path on this site. Better Auth checks that, but skips
     // the check under a test runner unless told not to, and the tests should see what runs.
     advanced: { disableOriginCheck: false, ipAddress: { ipAddressHeaders: [AUTH_IP_HEADER] } },
@@ -275,19 +309,36 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     ],
     // The JWT plugin's own route would hand out session JWTs, which /mcp has no use for.
     disabledPaths: ["/token", ...API_TOKEN_ROUTES],
-    user: { validateUserInfo: checkPerson(isListed) },
+    user: {
+      validateUserInfo: checkPerson(isListed),
+      additionalFields: {
+        accessVersion: { type: "string", required: false, input: false, returned: false },
+      },
+    },
     rateLimit: RATE_LIMIT,
+    logger: authLogger,
   } satisfies BetterAuthOptions;
+}
+
+/** Creates the sign-in tables the database lacks, and starts Better Auth. */
+export async function startSignIn(options: SignInOptions): Promise<SignIn> {
+  const { baseUrl, isListed } = options;
+  const authOptions = authSettings(options);
   // Before Better Auth starts, since it checks the tables as it starts.
   const { runMigrations } = await getMigrations(authOptions);
   await runMigrations();
+  await forgetGoogleTokens(options.database);
   const auth = betterAuth(authOptions);
-  // Someone removed from access.yaml stops counting as signed in, even with a session or a token.
-  const listed = async (email: string | undefined) =>
-    email !== undefined && (await isListed(email)) ? email : undefined;
-  const readToken = tokenReader(baseUrl, async () => auth.api.getJwks());
+  const readToken = tokenReader(
+    baseUrl,
+    async () => auth.api.getJwks(),
+    async (claims) => currentAccount(await auth.$context, claims),
+  );
   const tokens = tokenStore(auth, isListed);
-  const readApiToken = listedApiToken(apiTokenReader(auth), isListed, tokens);
+  const listed = listedIdentity(isListed, tokens);
+  const apiToken = apiTokenReader(auth);
+  const readApiToken = async (authorization: string | undefined) =>
+    listed(await apiToken(authorization));
   const profileOf = async (headers: IncomingHttpHeaders): Promise<Profile | undefined> => {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(headers) });
     const email = await listed(session?.user.email);

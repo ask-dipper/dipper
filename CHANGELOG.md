@@ -10,6 +10,63 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Chat can now look up up to three relevant commands before answering your first message. Upgrade step: none. To opt in, set `DIPPER_JEV_DISCOVERY=1` alongside the TypeSafe key and restart the chat server. This shares opening text and permitted command summaries with TypeSafe.
 
+## 0.3.0
+
+- Hosted code runs, statistics and offline Python pipe tests require an isolated runtime. Upgrade step: [configure the sandbox runtime](docs/new-client.md#isolate-code-runs) to use these commands.
+- Breaking: the stack refuses shared or linked settings files. Upgrade step: [check the owner and permissions of each settings file](docs/new-client.md#keep-settings-files-private) before restarting.
+- CSV downloads without time buckets start faster on large results when the native reader is installed. Upgrade step: none.
+
+## 0.2.2
+
+- Hosted chat no longer uses a developer’s personal Pi login or default model. Upgrade step: [set a provider API key and the client’s primary model](docs/new-client.md#run-the-live-web-app-as-a-service) to enable hosted chat.
+- Statistics start faster by loading only the method each question needs. Upgrade step: none.
+- Each persistent stack gets a private sign-in database password. Upgrade step: [back up the database and restart the stack](docs/new-client.md#upgrade-the-sign-in-database) before starting the web app.
+- Anomaly detection uses less memory and runs faster on long histories without a seasonal pattern. Upgrade step: none.
+
+## 0.2.1
+
+- On hosts with Rust, large SQL queries and CSV downloads use less memory when reading results from Cube. Upgrade step: none.
+
+## 0.2.0
+
+- Large CSV downloads with multibyte text finish when the browser requests an uncompressed file. Upgrade step: none.
+- Chat keeps the newest answer in view as it loads, unless you scroll up to read earlier messages. Upgrade step: none.
+- Home finds its metrics faster. Search and chat respond faster as you type. A dotted capital İ no longer freezes suggestions. Upgrade step: none.
+- Apps and hubs fetch their contents while the page loads. Dipper loads the chat editor, charts, and tables as needed. Upgrade step: none.
+- Reports with many time buckets and comparisons spend less time filling gaps and formatting dates. Upgrade step: none.
+- Removing someone in Dipper ends their sessions across browsers. Adding them back requires a fresh sign-in. Upgrade step: none.
+- Removing someone in Dipper also revokes their connected apps. They must approve each app again if they return. Upgrade step: none. Sign-in adds an optional account field at startup.
+- Breaking: hosted sign-in and page addresses require HTTPS. Upgrade step: set `DIPPER_PUBLIC_URL` to the proxy’s HTTPS origin and keep `DIPPER_WEB_URL` on loopback. Use only a scheme, hostname and optional port.
+- SQL over large numeric queries reads Cube results directly into columns on hosts with Rust. Upgrade step: none.
+- Chat and connected AI tools spend less time masking contact details, especially in results with long identifiers. Upgrade step: none.
+- Large CSV downloads use a faster reader on hosts with Rust. Upgrade step: none.
+- Long conversations update faster as Dipper replies. Upgrade step: none.
+- Driver trees keep your zoom when a branch finishes loading and release old branch data when you change filters. Upgrade step: none.
+- Typing on the Apps page updates matching rows faster in workspaces with many apps and hubs. Upgrade step: none.
+- Changing filters in an app uses less memory. Charts finish drawing without redrawing each time another card loads. Upgrade step: none.
+- Home and app pages make fewer requests for chat suggestions and pinned items. Upgrade step: none.
+- Bar and scatter charts draw faster and use less memory when they show many values. Upgrade step: none.
+- Large tables, metric lists, and charts in chat open faster. The browser also uses less memory for metrics with the same breakdowns. Upgrade step: none.
+- Dipper opens apps, hubs, and pinned items faster in workspaces with many files. Upgrade step: none.
+- The CLI and local MCP server start faster and use less memory. Dipper also starts faster when chat is off. Upgrade step: none.
+- Dipper compresses large query results, metric catalogs, and CSV downloads for browsers. Large CSV exports also use less memory. Upgrade step: none.
+- Large tables open and scroll faster and use less memory before you sort them. Upgrade step: none.
+- Trend analysis uses less memory and runs faster on long histories, including seasonal confidence calculations. Upgrade step: none.
+- Dipper moves large numeric results into SQL in batches and stays responsive while loading them. Upgrade step: none.
+- Large SQL queries use less memory and ask you to retry if Cube changes the columns partway through a read. Upgrade step: none.
+- The browser downloads smaller files to open Dipper and reuses unchanged scripts and styles on return visits. Upgrade step: none.
+- Large queries and repeated reads in the same request spend less time checking and preparing rows. Upgrade step: none.
+- Queries check freshness faster when their sources load on different schedules. Upgrade step: none.
+- Open an email sign-in link in another tab and the first tab returns to the page you asked for. Signing out from the account menu returns all open Dipper tabs in that browser to sign-in. Upgrade step: none.
+- Dipper keeps source key notes private and refuses unsafe credential paths. Upgrade step: check that the settings directory is outside the client checkout, only its owner can write it, its `.dipper` subdirectory is private and the directories and files aren't links. See [source credential setup](docs/new-client.md#share-source-credentials-with-dagster).
+- Breaking: Only a developer signed in to Dipper’s web app can save a source key. The form checks that its destination hasn’t changed before saving. Upgrade step: refresh open forms and use the web app for new keys. The CLI and local user picker no longer accept them. Existing keys and scheduled loads are unchanged.
+- Conversation databases, attached CSVs and saved drafts now use owner-only permissions. Upgrade step: run the CLI and web app as the same user and keep their data on encrypted storage.
+- Breaking: Dipper encrypts source keys for Pipelines ingestion and refuses to save them without a compatible contract and public key. Upgrade step: [prepare a new settings folder](docs/new-client.md#share-source-credentials-with-dagster) with the upgraded Pipelines release before enabling saves. Existing files are never converted in place.
+
+## 0.1.28
+
+- Editors can add notes and section headings, duplicate and delete cards, reset formatting, and change KPI dates, sparklines, targets and which direction is better. Undo restores changes. Editing hides downloads, alerts and Ask about this. Section headings now have a fixed height, so older layouts may tighten. Upgrade step: none.
+
 ## 0.1.27
 
 - Dipper’s `build-app` skill now guides chart choices and checks drafts for clear labels, comparisons, section dividers and layout before showing them to you. In chat, it also asks Dipper to inspect a screenshot after publishing. Upgrade step: none.

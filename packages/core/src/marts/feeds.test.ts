@@ -1,5 +1,5 @@
 // What a dbt model's SQL reads, as the feeds of mart.list and mart.get.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readsOf } from "./feeds.ts";
 
 describe("what a model's SQL reads", () => {

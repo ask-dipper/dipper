@@ -3,6 +3,7 @@
 // (CIMD), and nobody can register an app by asking (no DCR). A person signs in at /connect and allows
 // the app on the consent page at /connect/allow, and the app then sends a short-lived access
 // token, a JWT for /mcp alone, with every request.
+import { accountClaims, type AppAccount } from "./app-grants.ts";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
@@ -62,7 +63,7 @@ export function oauthPlugins({
       grantTypes: ["authorization_code", "refresh_token"],
       clientPrivileges: () => false,
       resourcePrivileges: () => false,
-      customAccessTokenClaims: ({ user }) => (user ? { email: user.email } : {}),
+      customAccessTokenClaims: ({ user }) => (user ? accountClaims(user) : {}),
     }),
     cimd({
       fetchClientMetadataResource: fetchClientFile ?? fetchClientMetadataResource,
@@ -152,22 +153,33 @@ function keyResolver(keys: () => Promise<JSONWebKeySet>): JWTVerifyGetKey {
 }
 
 /** The claims Dipper needs from an access token. */
-const Claims = Type.Object({ email: Type.String(), scope: Type.String() });
+const Identity = Type.String({ pattern: "\\S" });
+const Claims = Type.Object({
+  email: Identity,
+  azp: Identity,
+  sub: Identity,
+  scope: Type.String(),
+  accessVersion: Type.Optional(Identity),
+  // Dipper cannot verify a proof of possession. Never accept a token bound to one.
+  cnf: Type.Optional(Type.Never()),
+});
 
 /**
  * Reads the email, and whether it may write, from a request's access token for /mcp. The token must carry Dipper's signature,
  * say it is an access token, name /mcp as its audience and an app as its holder, be unexpired, and
- * grant `read`. A token bound to a key the app holds (DPoP) is refused, since /mcp doesn't check
- * that proof. `keys` reads the signing keys, and only for a token that parses.
+ * grant `read`. Check the signed account and its current access version before using it.
+ * `keys` reads the signing keys, and only for a token that parses.
  */
 export function tokenReader(
   baseUrl: string,
   keys: () => Promise<JSONWebKeySet>,
+  isCurrent: (account: AppAccount) => Promise<boolean>,
 ): (authorization: string | undefined) => Promise<McpPerson | undefined> {
   const options = {
     issuer: `${baseUrl}/api/auth`,
     audience: mcpResource(baseUrl),
-    requiredClaims: ["azp"],
+    // JOSE checks the timestamp only when the token carries one.
+    requiredClaims: ["exp", "azp"],
     typ: "at+jwt",
   };
   const keyFor = keyResolver(keys);
@@ -185,11 +197,11 @@ export function tokenReader(
       }
       throw error;
     }
-    if (payload["cnf"] !== undefined || !Value.Check(Claims, payload)) {
+    if (!Value.Check(Claims, payload)) {
       return undefined;
     }
     const scopes = payload.scope.split(" ");
-    if (!scopes.includes(READ)) {
+    if (!scopes.includes(READ) || !(await isCurrent(payload))) {
       return undefined;
     }
     return { email: payload.email, scope: scopes.includes(WRITE) ? "write" : "read", via: "app" };

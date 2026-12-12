@@ -106,13 +106,18 @@ export DIPPER_CUBE_URL=http://localhost:$DIPPER_CUBE_PORT/cubejs-api/v1
 export DIPPER_OUTBOUND_PROXY_URL=http://127.0.0.1:$DIPPER_PROXY_PORT
 # Every client's code runs and statistics start from the same image, which stack/up.sh builds.
 export DIPPER_SANDBOX_IMAGE=${DIPPER_SANDBOX_IMAGE:-dipper-sandbox:local}
-# Local Docker has no gVisor runtime by default; opt in unless a runtime is configured.
+# Local Docker has no gVisor by default. Only local development honors this opt-in.
 if [[ -z ${DIPPER_SANDBOX_RUNTIME:-} ]]; then
   export DIPPER_SANDBOX_ALLOW_NO_RUNTIME=${DIPPER_SANDBOX_ALLOW_NO_RUNTIME:-1}
 fi
-if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
-  # A client's own Postgres keeps its sign-ins, usage, and pins. Acme's URL is in this repo's .env.
-  export DIPPER_AUTH_DATABASE_URL=postgres://dipper:local-dev-only@127.0.0.1:$DIPPER_POSTGRES_PORT/dipper
+# One random password per persistent database, including Acme. Never export the password itself.
+export COMPOSE_FILE=$COMPOSE_FILE:$root/stack/postgres.compose.yaml
+export DIPPER_STACK_PASSWORD_FILE=$HOME/.dipper/postgres/$COMPOSE_PROJECT_NAME
+# Named stacks own their database. Acme may instead have a separately configured one.
+local_database='^postgres(ql)?://dipper:local-dev-only@(127[.]0[.]0[.]1|localhost):5432/dipper$'
+if [[ -n ${DIPPER_CLIENT_DIR:-} || -z ${DIPPER_AUTH_DATABASE_URL:-} || $DIPPER_AUTH_DATABASE_URL =~ $local_database ]]; then
+  export DIPPER_AUTH_DATABASE_PASSWORD_FILE=$DIPPER_STACK_PASSWORD_FILE
+  export DIPPER_AUTH_DATABASE_URL=postgres://dipper@127.0.0.1:$DIPPER_POSTGRES_PORT/dipper
 fi
 
 exec "$@"

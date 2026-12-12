@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { PageChatProvider } from "../page-chat.ts";
 import { fakeApi, THEME } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";

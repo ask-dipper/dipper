@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // Home's number tiles, over a fake API: each tile loads, fails, or is restricted on its own.
 import type { CalendarResult, HomeMetricResult, HomeMetrics } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { ApiError, type Api, type HomeMetricAnswer } from "../../api.ts";
 import type { Load } from "../../data/load.ts";
 import { reportWrote } from "../../data/change-signal.ts";

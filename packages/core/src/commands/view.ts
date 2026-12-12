@@ -12,7 +12,6 @@ import { titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { findHub } from "../hubs/files.ts";
 import { HubId } from "../hubs/schema.ts";
-import { tabsFor } from "../hubs/tabs.ts";
 import { pathOf, TOP_PAGES, topPage, type TopPageId, ViewOpened, ViewSet } from "../web/view.ts";
 
 type ViewPage = "app" | "hub" | TopPageId;
@@ -81,8 +80,7 @@ async function hubPage(input: Input, context: Context): Promise<Opened> {
   if (input.hub === undefined) {
     throw new CommandError("invalid_input", "Name the hub to open.");
   }
-  const hub = await findHub(context, input.hub);
-  const tabs = await tabsFor(context, hub);
+  const { hub, tabs } = await findHub(context, input.hub);
   const tab = input.app === undefined ? tabs[0] : tabs.find(({ app }) => app === input.app);
   if (input.app !== undefined && tab === undefined) {
     throw new CommandError("not_found", `The hub ${hub.id} has no app ${input.app}.`);

@@ -1,6 +1,7 @@
 // The numbered schema changes: the web server applies the ones a database lacks as it starts, in
 // one transaction, and a command only checks that the database isn't behind.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { CHANGES } from "./changes.ts";
 import type { Queries, Sql } from "./sql.ts";
 import { checkSchema, updateSchema } from "./tables.ts";
@@ -88,7 +89,9 @@ describe("updating the schema as the web server starts", () => {
 
   it("keeps the old version when a change fails, since all of it is one transaction", async () => {
     const { sql, version } = versionedDatabase(1);
-    await expect(updateSchema(sql, [["a"], ["b"], ["fail"]])).rejects.toThrow(/can't run fail/);
+    expect((await rejectionOf(updateSchema(sql, [["a"], ["b"], ["fail"]]))).message).toMatch(
+      /can't run fail/,
+    );
     expect(version()).toBe(1);
   });
 });
@@ -97,21 +100,24 @@ describe("checking the schema as a command opens the database", () => {
   it("passes a database at or past the code's version, without changing it", async () => {
     for (const start of [3, 4]) {
       const { sql, statements } = versionedDatabase(start);
-      await expect(checkSchema(sql, LIST)).resolves.toBeUndefined();
+      const completion: Promise<unknown> = checkSchema(sql, LIST);
+      expect(await completion).toBeUndefined();
       expect(statements).toEqual(["SELECT version FROM schema_version"]);
     }
   });
 
   it("rejects a database behind the code, saying to start the web server", async () => {
     const { sql } = versionedDatabase(1);
-    await expect(checkSchema(sql, LIST)).rejects.toThrow(
+    expect((await rejectionOf(checkSchema(sql, LIST))).message).toMatch(
       "The database is at version 1 and this code needs version 3. Start the web server to update it.",
     );
   });
 
   it("rejects a database no web server has updated", async () => {
     const { sql, statements } = versionedDatabase();
-    await expect(checkSchema(sql, LIST)).rejects.toThrow(/schema_version" does not exist/);
+    expect((await rejectionOf(checkSchema(sql, LIST))).message).toMatch(
+      /schema_version" does not exist/,
+    );
     expect(statements.join("\n")).not.toMatch(/\b(CREATE|ALTER|DROP)\b/i);
   });
 });

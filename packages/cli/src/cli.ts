@@ -6,7 +6,6 @@
 // arguments; tests call it here, since starting a process for each test is slow.
 import { readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
-import { parseArgs } from "node:util";
 import {
   commands,
   commandsFor,
@@ -27,7 +26,7 @@ import {
   type McpProfile,
   type OpenStores,
 } from "@dipper/core";
-import { localMcp } from "@dipper/mcp-server";
+import { isSpecial, parse, REVIEW, wantsJson, type Arguments } from "./arguments.ts";
 import { writeExportFile } from "./export-out.ts";
 import { help, USAGE } from "./help.ts";
 import { allSucceeded, pauseFor, waitOnRuns } from "./wait.ts";
@@ -273,6 +272,7 @@ async function runMcp(args: Arguments, io: Io): Promise<number> {
     const config = readConfig(io.env);
     await contextFor(config, email, { name: "mcp", scope, profile });
     stores = await openStores(config, io);
+    const { localMcp } = await import("@dipper/mcp-server");
     const mcp = localMcp(config, connection, { ...io.streams, stores, report: say, logError: say });
     io.err(`dipper: MCP is serving ${email} on the ${profile} profile over stdio.`);
     await mcp.closed;
@@ -353,8 +353,6 @@ async function validate(io: Io): Promise<number> {
   );
   return failed === 0 ? 0 : 1;
 }
-
-const REVIEW = "feedback-review";
 
 function argumentError(io: Output, message: string): number {
   return reportFailure(io, "invalid_input", io.json ? message : `${message}\n\n${USAGE}`);
@@ -437,62 +435,6 @@ async function runWorkspace(args: Arguments, io: Output): Promise<number> {
   return file === undefined ? run(call, io) : runWithFile(file, call, io);
 }
 
-function parse(args: string[]) {
-  return parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      all: { type: "boolean" },
-      as: { type: "string" },
-      component: { type: "string" },
-      dataset: { type: "string" },
-      days: { type: "string" },
-      help: { type: "boolean", short: "h" },
-      input: { type: "string" },
-      "input-file": { type: "string" },
-      json: { type: "boolean" },
-      op: { type: "string" },
-      out: { type: "string" },
-      profile: { type: "string" },
-      "read-only": { type: "boolean" },
-      schema: { type: "boolean" },
-      version: { type: "boolean" },
-      wait: { type: "boolean" },
-    },
-  });
-}
-
-type Arguments = ReturnType<typeof parse>;
-
-/** Report parse errors and anonymous help before the local stack launcher reads its settings. */
-export function needsStack(args: string[]): boolean {
-  try {
-    const parsed = parse(args);
-    const {
-      values,
-      positionals: [name],
-    } = parsed;
-    if (values.version === true || (values.json === true && isSpecial(parsed))) {
-      return false;
-    }
-    if (name === "help" || values.help === true) {
-      return values.as !== undefined;
-    }
-    return name !== undefined;
-  } catch (error) {
-    if (error instanceof TypeError) {
-      return false;
-    }
-    throw error;
-  }
-}
-
-/** Whether --json is present, even if the arguments otherwise don't parse. */
-export function wantsJson(args: string[]): boolean {
-  const end = args.indexOf("--");
-  return args.slice(0, end === -1 ? args.length : end).includes("--json");
-}
-
 /** Runs the CLI on its arguments, and returns its exit code. */
 export async function main(args: string[], io: Io): Promise<number> {
   let parsed;
@@ -530,16 +472,6 @@ async function helpFor({ values, positionals }: Arguments, io: Output): Promise<
     input: values.input,
     schema: values.schema,
   });
-}
-
-function isSpecial({ values, positionals: [name = ""] }: Arguments): boolean {
-  return (
-    values.help === true ||
-    values.version === true ||
-    name === "help" ||
-    name === "validate" ||
-    name === REVIEW
-  );
 }
 
 function showVersion({ values, positionals }: Arguments, io: Output): number {

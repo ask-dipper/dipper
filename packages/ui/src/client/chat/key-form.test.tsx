@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { KeyForm } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { AnswerToolsProvider, PLAIN_LOOK } from "./answer-tools.ts";
 import { KeyFormCard, type SetKey } from "./key-form.tsx";
 import { rowsOf } from "./rows.ts";
@@ -67,6 +66,22 @@ it("hides a secret as it is typed, and names the host the key goes to", () => {
   expect(screen.getByText(/It goes only to acme\.myshopify\.com\./u)).toBeDefined();
 });
 
+it("never interpolates a secret field in a saved form’s destination", () => {
+  const old = { ...form, hosts: ["the access token you enter"] };
+  render(<KeyFormCard form={old} setKey={vi.fn<SetKey>()} />);
+  fireEvent.change(screen.getByLabelText("Admin API access token"), {
+    target: { value: "private-value" },
+  });
+  expect(screen.queryByText(/private-value/u)).toBeNull();
+});
+
+it("shows the complete hostname when a public field has a fixed suffix", () => {
+  const withSuffix = { ...form, hosts: ["the shop domain you enter.example.com"] };
+  render(<KeyFormCard form={withSuffix} setKey={vi.fn<SetKey>()} />);
+  fireEvent.change(screen.getByLabelText("Store domain"), { target: { value: "acme" } });
+  expect(screen.getByText(/It goes only to acme\.example\.com\./u)).toBeDefined();
+});
+
 it("sends the values to source.key.set and then shows only that a key is set", async () => {
   const setKey = vi.fn<SetKey>().mockResolvedValue({
     source: "shopify_orders",
@@ -84,10 +99,14 @@ it("sends the values to source.key.set and then shows only that a key is set", a
   await waitFor(() => {
     expect(screen.getByText("A key is set by omar@acme.com on Nov 18, 2025.")).toBeDefined();
   });
-  expect(setKey).toHaveBeenCalledWith("shopify_orders", {
-    shop_domain: "acme.myshopify.com",
-    access_token: "shpat_secret",
-  });
+  expect(setKey).toHaveBeenCalledWith(
+    "shopify_orders",
+    {
+      shop_domain: "acme.myshopify.com",
+      access_token: "shpat_secret",
+    },
+    { file: "shopify.json", hosts: ["acme.myshopify.com"] },
+  );
   expect(screen.queryByDisplayValue("shpat_secret")).toBeNull();
   expect(screen.getByRole("button", { name: "Replace key" })).toBeDefined();
 });
@@ -139,6 +158,7 @@ it("sends a named connection's key to that connection", async () => {
     expect(setKey).toHaveBeenCalledWith(
       "bigquery",
       { service_account: '{"type":"service_account"}' },
+      { file: connection.file, hosts: connection.hosts },
       "vendor",
     );
   });

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { runSkill, skillRun, skillTitle, starterLabel } from "./skills.ts";
 
 test("runs a skill by its name alone when it asked nothing", () => {
@@ -27,7 +27,7 @@ test("a starter that runs a skill reads as running it, and other starters as the
 });
 
 test("finds the skill a message runs, only when it is one of the skills", () => {
-  const skills = [{ name: "weekly-review", kind: "client" as const, description: "Last week." }];
+  const skills = [{ name: "weekly-review", kind: "client", description: "Last week." }] as const;
   expect(skillRun("/weekly-review\n\nWhat changed?\nsales", skills)).toEqual({
     skill: skills[0],
     rest: "What changed?\nsales",

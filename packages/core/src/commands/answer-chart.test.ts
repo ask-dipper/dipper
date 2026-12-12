@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { runCommand } from "../registry.ts";
@@ -61,12 +61,12 @@ describe("answer.chart", () => {
       chartResult: async () => Promise.resolve({ table, asOf: "2026-10-31T00:00:00Z" }),
     };
     const request = { ...input, source: { ref: "q12345" } };
-    await expect(runCommand("answer.chart", request, context)).resolves.toMatchObject({
+    expect(await runCommand("answer.chart", request, context)).toMatchObject({
       ok: true,
       asOf: "2026-10-31T00:00:00Z",
       result: { result: { current: { rows: table.rows } } },
     });
-    await expect(chart(request)).resolves.toMatchObject({
+    expect(await chart(request)).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
@@ -80,7 +80,7 @@ describe("answer.chart", () => {
     { ...input, chart: { ...input.chart, y: ["absent"] } },
     { ...input, chart: { ...input.chart, y: ["paid"] } },
   ])("rejects data or encodings that would lose the original result (%#)", async (request) => {
-    await expect(chart(request)).resolves.toMatchObject({
+    expect(await chart(request)).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
@@ -95,13 +95,13 @@ describe("answer.chart", () => {
         { week: "2026-10-05", paid: 0.3, group: "other@example.com" },
       ],
     };
-    await expect(
-      chart({
+    expect(
+      await chart({
         line: input.line,
         source: { table: result },
         chart: { ...input.chart, y: ["paid"], by: "group" },
       }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("draws grouped bars for categories, with stable separate colors for the cohort labels", async () => {
@@ -113,14 +113,14 @@ describe("answer.chart", () => {
         { week: "2026-10-05", paid: 0.3, group: "Population" },
       ],
     };
-    await expect(
-      chart({
+    expect(
+      await chart({
         ...input,
         source: { table: result },
         chart: { type: "bar", x: "week", y: ["paid"], by: "group" },
         cohorts: { selected: "Selected", population: "Population" },
       }),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: {
         analysis: { grouping: ["week", "group"] },

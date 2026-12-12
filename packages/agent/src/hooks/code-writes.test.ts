@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { callLine, doneLine, fakeSandbox } from "@dipper/core";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { rulesFirst } from "../test/rules-first.ts";
 import { answerAfter, calls, testAgent, testRepo } from "../test/fixtures.ts";
 import { sharedCube } from "../test/fixture-hooks.ts";
@@ -70,8 +71,8 @@ describe("a code run's changes that would ask", () => {
   it("are asked about once after the run, each named, and run one by one on Allow", async () => {
     const seen: Message[][] = [];
     const t = await started([rename, launch], seen);
-    await vi.waitFor(() => {
-      expect(t.events).toContainEqual(
+    await eventually(() => {
+      expect(t.events).toContainEqual<unknown>(
         expect.objectContaining({
           type: "questions",
           id: "write-call-1",
@@ -94,17 +95,17 @@ describe("a code run's changes that would ask", () => {
       );
     });
     // The run ran neither, and the AI model was told to end its turn.
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(await t.title()).toBe("Weekly sales");
     expect(seen).toEqual([]);
     await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
-    await expect(t.title()).resolves.toBe("Weekly revenue");
+    expect(await t.title()).toBe("Weekly revenue");
     await t.agent.idle(MAYA, t.id);
     const answer = lastAnswer(seen);
     expect(answer).toContain("The person allowed these 2 calls.");
     expect(answer).toContain("1. app.set with");
     expect(answer).toContain("2. event.publish with");
     for (const callId of ["write-call-1.1", "write-call-1.2"]) {
-      expect(t.events).toContainEqual(
+      expect(t.events).toContainEqual<unknown>(
         expect.objectContaining({ type: "tool_end", callId, ok: true }),
       );
     }
@@ -114,12 +115,12 @@ describe("a code run's changes that would ask", () => {
   it("run none of them when the person doesn't allow it", async () => {
     const seen: Message[][] = [];
     const t = await started([rename, launch], seen);
-    await vi.waitFor(() => {
-      expect(t.events).toContainEqual(expect.objectContaining({ id: "write-call-1" }));
+    await eventually(() => {
+      expect(t.events).toContainEqual<unknown>(expect.objectContaining({ id: "write-call-1" }));
     });
     await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Don't allow"] }]);
     await t.agent.idle(MAYA, t.id);
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(await t.title()).toBe("Weekly sales");
     expect(lastAnswer(seen)).toContain("so none of them ran");
     await t.close();
   });
@@ -127,8 +128,8 @@ describe("a code run's changes that would ask", () => {
   it("asks about one change as a write the agent made would", async () => {
     const seen: Message[][] = [];
     const t = await started([rename], seen);
-    await vi.waitFor(() => {
-      expect(t.events).toContainEqual(
+    await eventually(() => {
+      expect(t.events).toContainEqual<unknown>(
         expect.objectContaining({
           id: "write-call-1",
           questions: [expect.objectContaining({ question: "Rename Weekly sales?" })],
@@ -136,7 +137,7 @@ describe("a code run's changes that would ask", () => {
       );
     });
     await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
-    await expect(t.title()).resolves.toBe("Weekly revenue");
+    expect(await t.title()).toBe("Weekly revenue");
     await t.close();
   });
 });

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -177,12 +177,12 @@ describe("listSplitDimensions", () => {
     const pinned = await listSplitDimensions(context(), { app: APP, dataset: "pinned_web" });
     expect(pinned.dimensions.map((d) => d.name)).toEqual(["sales.region", "products.product_type"]);
 
-    await expect(listSplitDimensions(context(), { app: APP, dataset: "grouped" })).resolves.toEqual(
-      { dimensions: [] },
-    );
-    await expect(
-      listSplitDimensions(context(), { app: APP, dataset: "derived_ds" }),
-    ).resolves.toEqual({ dimensions: [] });
+    expect(await listSplitDimensions(context(), { app: APP, dataset: "grouped" })).toEqual({
+      dimensions: [],
+    });
+    expect(await listSplitDimensions(context(), { app: APP, dataset: "derived_ds" })).toEqual({
+      dimensions: [],
+    });
   });
 });
 

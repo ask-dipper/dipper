@@ -1,6 +1,6 @@
 // Each write command's own words: found in one registry, and only for an input its schema accepts.
 import { commands, DEFAULT_HOME_DAYS } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { WORDED, wordingOf, writeQuestion } from "./wordings.ts";
 
 const NONE = { title: undefined, summary: undefined };

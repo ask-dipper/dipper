@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { SegmentPreviewResult } from "@dipper/core/browser";
 import { render, screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { rowsOf } from "./rows.ts";
 import { SegmentPreviewCard } from "./segment-preview.tsx";
 import { chatReducer, EMPTY_VIEW } from "./state.ts";

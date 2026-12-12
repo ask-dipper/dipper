@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // Writing while the agent works (concept/chat.md#a-run-in-progress): the message waits at the
 // bottom until the agent reads it, can be taken back until then, and then sits where it joined.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter, mocked, stubGlobal } from "../../../../../scripts/test/stubs.ts";
 import { ApiError } from "../api.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { loadMarkdown } from "./messages.tsx";
@@ -14,7 +14,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 afterEach(() => {
@@ -50,20 +50,82 @@ async function writtenMidRun(): Promise<FakeChat> {
 const transcript = (): string =>
   screen.getByRole("complementary", { name: "Ask Dipper" }).textContent;
 
+/** Stand in for layout changes: happy-dom has no layout engine. */
+function observeSizes(): Map<Element, () => void> {
+  const resizes = new Map<Element, () => void>();
+  class Observer {
+    readonly #resize: () => void;
+    constructor(resize: () => void) {
+      this.#resize = resize;
+    }
+    observe(element: Element): void {
+      resizes.set(element, this.#resize);
+    }
+    disconnect(): void {
+      for (const [element, resize] of resizes) {
+        if (resize === this.#resize) {
+          resizes.delete(element);
+        }
+      }
+    }
+  }
+  stubGlobal("ResizeObserver", Observer);
+  return resizes;
+}
+
 it("leaves earlier messages in view while a reply grows, then follows again at the bottom", async () => {
+  const resizes = observeSizes();
   const chat = await writtenMidRun();
   const scroller = screen.getByText("Let me look.").closest<HTMLDivElement>(".overflow-y-auto");
   if (scroller === null) {
     throw new Error("The transcript is not scrollable.");
   }
-  vi.spyOn(scroller, "clientHeight", "get").mockReturnValue(300);
-  const height = vi.spyOn(scroller, "scrollHeight", "get").mockReturnValue(900);
-  const scrollTo = vi.spyOn(scroller, "scrollTo");
+  const viewportResized = resizes.get(scroller);
+  const contentsResized = scroller.firstElementChild && resizes.get(scroller.firstElementChild);
+  if (!viewportResized || !contentsResized) {
+    throw new Error("The transcript must follow both the available space and new content.");
+  }
+  const space = spyOnGetter(scroller, "clientHeight").mockReturnValue(300);
+  const height = spyOnGetter(scroller, "scrollHeight").mockReturnValue(900);
+  const scrollTo = vi.spyOn(scroller, "scrollTo").mockImplementation(() => {
+    scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight;
+  });
+  // A token fitting on the same line needs no layout read or scroll.
+  chat.play({ type: "text", delta: " More." });
+  expect(height).not.toHaveBeenCalled();
+  expect(scrollTo).not.toHaveBeenCalled();
+
+  // The editor takes another line just as a scroll event from the last reply arrives.
+  contentsResized();
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 900 });
+  space.mockReturnValue(272);
+  fireEvent.scroll(scroller);
+  viewportResized();
+  expect(scrollTo).toHaveBeenCalledTimes(2);
+  // The browser anchors an earlier row when the loaded Markdown gets taller.
+  space.mockReturnValue(300);
+  height.mockReturnValue(1000);
+  scroller.scrollTop = 660;
+  fireEvent.scroll(scroller);
+  contentsResized();
+  expect(scroller.scrollTop).toBe(700);
+  // A wider, shorter window reflows the words before it reduces the visible height.
+  height.mockReturnValue(950);
+  space.mockReturnValue(200);
+  scroller.scrollTop = 650;
+  fireEvent.scroll(scroller);
+  viewportResized();
+  expect(scroller.scrollTop).toBe(750);
+
+  scrollTo.mockClear();
   scroller.scrollTop = 350;
   fireEvent.scroll(scroller);
 
   height.mockReturnValue(1000);
+  space.mockReturnValue(300);
   chat.play({ type: "text", delta: " More results are coming." });
+  contentsResized();
+  viewportResized();
   expect(scrollTo).not.toHaveBeenCalled();
   expect(scroller.scrollTop).toBe(350);
 
@@ -71,6 +133,7 @@ it("leaves earlier messages in view while a reply grows, then follows again at t
   fireEvent.scroll(scroller);
   height.mockReturnValue(1100);
   chat.play({ type: "text", delta: " Here they are." });
+  contentsResized();
   expect(scrollTo).toHaveBeenLastCalledWith({ top: 1100 });
 });
 
@@ -95,7 +158,7 @@ describe("a message written while the agent works", () => {
     if (first === undefined || followUp === undefined) {
       throw new Error("Expected both messages to have been sent.");
     }
-    vi.mocked(chat.api.get).mockResolvedValueOnce({
+    mocked(chat.api.get).mockResolvedValueOnce({
       ...DETAIL,
       history: [
         { type: "person", text: first.text, requestId: first.requestId },
@@ -124,7 +187,7 @@ describe("a message written while the agent works", () => {
 
   it("shows why it couldn't be taken back, but not when the agent already read it", async () => {
     const chat = await writtenMidRun();
-    vi.mocked(chat.api.withdraw)
+    mocked(chat.api.withdraw)
       .mockRejectedValueOnce(
         new ApiError("Dipper has already read this message.", { code: "conflict" }),
       )

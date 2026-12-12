@@ -1,6 +1,6 @@
 import type { Decider } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
-import { it, expect, vi } from "vitest";
+import { it, expect, vi } from "bun:test";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, runs, testAgent } from "../test/fixtures.ts";
 
@@ -47,7 +47,7 @@ it("preloads three local schemas once from only the typed opening text, not the 
     }),
   );
   const prompt = await chat(ask, discovery);
-  expect(discovery).toHaveBeenCalledOnce();
+  expect(discovery).toHaveBeenCalledTimes(1);
   expect(discovery.mock.calls[0]?.[0].state).toBe(ask);
   expect(JSON.stringify(discovery.mock.calls)).not.toMatch(/Private page|source\.add:/);
   expect(prompt).toContain("Possible commands for the opening request");

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { scrollSpeed } from "./scroll.ts";
 
 it("scrolls only near the window's top and bottom edges, faster the nearer the pointer is", () => {

@@ -3,7 +3,8 @@
 import type { IssueFiler } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent, toolTexts } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
@@ -32,8 +33,8 @@ async function started(email: string, responses: FauxResponseStep[]) {
   const events: AgentEvent[] = [];
   const stop = await agent.watch(email, id, (event) => events.push(event));
   const asked = async (questionsId: string) => {
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: questionsId }),
       );
     });
@@ -56,7 +57,7 @@ describe("a command that sends something out", () => {
     await t.agent.send(SUPPORT, t.id, { text: "File feedback: the legend overlaps the bars." });
     await t.agent.idle(SUPPORT, t.id);
     await t.asked("write-call-1");
-    expect(t.events).toContainEqual(
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({
         type: "questions",
         id: "write-call-1",

@@ -2,7 +2,7 @@
 // and a rename or a removal on its own.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -68,7 +68,7 @@ describe("access.edit", () => {
         "nobody@acme.com isn't listed in access.yaml. access.edit's person.add lists them first.",
       ),
     );
-    await expect(accessIn(dir)).resolves.toBe(before);
+    expect(await accessIn(dir)).toBe(before);
     expect(await logOf(dir)).toEqual(["setup@acme.com: Start"]);
   });
 
@@ -103,7 +103,7 @@ describe("access.edit", () => {
       contextIn(dir, "maya@acme.com", fake.cube),
     );
     expect(answer).toMatchObject({ ok: false, error: { code: "not_found" } });
-    await expect(accessIn(dir)).resolves.toBe(before);
+    expect(await accessIn(dir)).toBe(before);
     expect(await logOf(dir)).toEqual(["setup@acme.com: Start"]);
   });
 

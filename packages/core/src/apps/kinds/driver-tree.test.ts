@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { checkApp } from "../check.ts";
@@ -355,19 +355,19 @@ describe("driver tree formula validation", () => {
   });
 
   it("refuses a formula that is missing, misplaced, unreadable, or out of step with the children", () => {
-    expect(problems({ relation: "formula" })).toEqual([
+    expect(problems({ relation: "formula" })).toEqual<unknown>([
       expect.stringContaining("has relation formula but no formula"),
     ]);
-    expect(problems({ ...GOOD, relation: "product" })).toEqual([
+    expect(problems({ ...GOOD, relation: "product" })).toEqual<unknown>([
       expect.stringContaining("sets formula, which only a node with relation formula takes"),
     ]);
-    expect(problems({ relation: "formula", formula: "gross * (1 - " })).toEqual([
+    expect(problems({ relation: "formula", formula: "gross * (1 - " })).toEqual<unknown>([
       expect.stringContaining("formula can't be read"),
     ]);
-    expect(problems({ relation: "formula", formula: "gross * (1 - discount)" })).toEqual([
+    expect(problems({ relation: "formula", formula: "gross * (1 - discount)" })).toEqual<unknown>([
       expect.stringContaining("names discount, which isn't one of its children"),
     ]);
-    expect(problems({ relation: "formula", formula: "gross * 2" })).toEqual([
+    expect(problems({ relation: "formula", formula: "gross * 2" })).toEqual<unknown>([
       expect.stringContaining("leaves out its child rate"),
     ]);
     expect(
@@ -378,7 +378,7 @@ describe("driver tree formula validation", () => {
           { dataset: "totals", field: "orders.net_revenue" },
         ],
       }),
-    ).toEqual([expect.stringContaining("each of its children needs an id")]);
+    ).toEqual<unknown>([expect.stringContaining("each of its children needs an id")]);
   });
 });
 

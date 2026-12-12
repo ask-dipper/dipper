@@ -3,7 +3,7 @@
 import type { Agent } from "@dipper/agent";
 import { scriptedAgent } from "@dipper/agent/testing";
 import { memoryFeedback, memoryStores } from "@dipper/core";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "bun:test";
 import { callJson } from "../test/http-harness.ts";
 import { closeServers, NO_CUBE_URL, repoDir, startTestServer } from "../test/server-harness.ts";
 
@@ -68,7 +68,7 @@ it("keeps a rating with its comment, and reads the person's ratings back", async
   });
   expect(sent).toEqual({ status: 200, body: { ok: true, result: null } });
   await call({ method: "POST", url: path(origin, id, "/0", SAM), body: { rating: "up" } });
-  await expect(call({ method: "GET", url: path(origin, id, "", SAM) })).resolves.toEqual({
+  expect(await call({ method: "GET", url: path(origin, id, "", SAM) })).toEqual({
     status: 200,
     body: {
       ok: true,
@@ -80,7 +80,7 @@ it("keeps a rating with its comment, and reads the person's ratings back", async
   });
   // What is kept points at the conversation, and holds none of its words.
   const at: unknown = expect.any(String);
-  expect(feedback.all()).toEqual([
+  expect(feedback.all()).toEqual<unknown[]>([
     { at, person: SAM, conversation: id, answer: 1, rating: "down", comment: "Orders, not units." },
     { at, person: SAM, conversation: id, answer: 0, rating: "up", comment: null },
   ]);
@@ -89,20 +89,20 @@ it("keeps a rating with its comment, and reads the person's ratings back", async
 it("refuses a rating of someone else's conversation, or of an answer it doesn't hold", async () => {
   const { origin, id, feedback } = await start();
   const up = { rating: "up" };
-  await expect(
-    call({ method: "POST", url: path(origin, id, "/0", MAYA), body: up }),
-  ).resolves.toMatchObject({ status: 404 });
-  await expect(call({ method: "GET", url: path(origin, id, "", MAYA) })).resolves.toMatchObject({
+  expect(await call({ method: "POST", url: path(origin, id, "/0", MAYA), body: up })).toMatchObject(
+    { status: 404 },
+  );
+  expect(await call({ method: "GET", url: path(origin, id, "", MAYA) })).toMatchObject({
     status: 404,
   });
   for (const answer of ["2", "x"]) {
-    await expect(
-      call({ method: "POST", url: path(origin, id, `/${answer}`, SAM), body: up }),
-    ).resolves.toMatchObject({ status: 400 });
+    expect(
+      await call({ method: "POST", url: path(origin, id, `/${answer}`, SAM), body: up }),
+    ).toMatchObject({ status: 400 });
   }
-  await expect(
-    call({ method: "POST", url: path(origin, id, "/0", SAM), body: { rating: "meh" } }),
-  ).resolves.toMatchObject({ status: 400 });
-  await expect(feedback.rated(SAM, id)).resolves.toEqual([]);
-  await expect(feedback.rated(MAYA, id)).resolves.toEqual([]);
+  expect(
+    await call({ method: "POST", url: path(origin, id, "/0", SAM), body: { rating: "meh" } }),
+  ).toMatchObject({ status: 400 });
+  expect(await feedback.rated(SAM, id)).toEqual([]);
+  expect(await feedback.rated(MAYA, id)).toEqual([]);
 });

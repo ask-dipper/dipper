@@ -1,10 +1,9 @@
 """Robust residual spread and expected ranges, after removing the trend and any seasons."""
 
+from importlib import import_module
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy import stats
-from statsmodels.tsa.seasonal import MSTL
 
 from dipper_data_core.statistics.common import (
     MIN_POINTS,
@@ -15,8 +14,11 @@ from dipper_data_core.statistics.common import (
     table,
 )
 from dipper_data_core.statistics.schema import Evidence
+from dipper_data_core.statistics.slope import sen_residuals
 
 if TYPE_CHECKING:
+    from statsmodels.tsa.seasonal import MSTL
+
     from dipper_data_core.statistics.schema import Request, Result
 
 MAD_SCALE = 1.4826
@@ -33,11 +35,12 @@ def _seasons(request: Request) -> list[int]:
 
 def _residual(values: Vector, seasons: list[int]) -> Vector:
     """What is left after the robust trend and, when there are seasons, their patterns."""
-    if seasons:
-        fit = MSTL(values, periods=seasons, stl_kwargs={"robust": True}).fit()
-        return np.asarray(fit.resid, dtype=np.float64)
-    line = stats.theilslopes(values)
-    return values - (float(line.intercept) + float(line.slope) * np.arange(len(values)))
+    if not seasons:
+        return sen_residuals(values)
+    # Only a series with seasons needs the decomposition library in its sandbox.
+    mstl: type[MSTL] = import_module("statsmodels.tsa.seasonal").MSTL
+    fit = mstl(values, periods=seasons, stl_kwargs={"robust": True}).fit()
+    return np.asarray(fit.resid, dtype=np.float64)
 
 
 def anomaly(request: Request) -> Result:

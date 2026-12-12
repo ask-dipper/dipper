@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import {
   cubeTotalsProblems,
   derivedTotalsProblems,
@@ -68,6 +68,36 @@ describe("a table's totals row", () => {
     expect(totalCells(totals, [channel, revenue], { rows, truncated: true })).toEqual([
       undefined,
       { value: null, how: "sum" },
+    ]);
+  });
+
+  it("doesn't read the rows for an arithmetic total that would be incomplete", () => {
+    const value = vi.fn(() => 15);
+    const partial = {
+      get [revenue.name]() {
+        return value();
+      },
+    };
+    const totals = { [revenue.name]: "sum" } as const;
+    expect(totalCells(totals, [revenue], { rows: [partial], truncated: true })).toEqual([
+      { value: null, how: "sum" },
+    ]);
+    expect(value).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["sum", -9],
+    ["average", -3],
+    ["min", -8],
+    ["max", 0],
+  ] as const)("computes %s over numbers only, returning null when there are none", (how, value) => {
+    const totals = { [revenue.name]: how };
+    const mixed = [null, -1, -8, 0, "2"].map((n) => ({ [revenue.name]: n }));
+    expect(totalCells(totals, [revenue], { rows: mixed, truncated: false })).toEqual([
+      { value, how },
+    ]);
+    expect(totalCells(totals, [revenue], { rows: mixed.slice(0, 1), truncated: false })).toEqual([
+      { value: null, how },
     ]);
   });
 

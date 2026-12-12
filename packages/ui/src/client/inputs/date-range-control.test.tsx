@@ -1,17 +1,15 @@
-// @vitest-environment happy-dom
 import type { DateRangeValue } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:test";
 import { pickChoice } from "../../../test/client/pick-choice.ts";
-import { vi } from "vitest";
 import { DateRangeControl } from "./date-range-control.tsx";
 
 // November 18, 2026, a Wednesday, at noon in New York.
 beforeAll(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-18T12:00:00") });
+  setSystemTime(new Date("2026-11-18T12:00:00"));
 });
 afterAll(() => {
-  vi.useRealTimers();
+  setSystemTime();
 });
 
 const LAST_8: DateRangeValue = {

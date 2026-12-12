@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { authAddress, linkCap } from "./limits.ts";
 
 const HOUR = 60 * 60 * 1000;
@@ -26,24 +26,24 @@ describe("authAddress", () => {
 describe("linkCap", () => {
   it("allows up to the cap for one email in the window, in any case, then refuses", async () => {
     const send = linkCap(2, HOUR, () => 0);
-    await expect(send("sam@acme.com", deliver)).resolves.toBe(true);
-    await expect(send("Sam@Acme.com", deliver)).resolves.toBe(true);
-    await expect(send("sam@acme.com", deliver)).resolves.toBe(false);
+    expect(await send("sam@acme.com", deliver)).toBe(true);
+    expect(await send("Sam@Acme.com", deliver)).toBe(true);
+    expect(await send("sam@acme.com", deliver)).toBe(false);
   });
 
   it("counts each email on its own", async () => {
     const send = linkCap(1, HOUR, () => 0);
-    await expect(send("sam@acme.com", deliver)).resolves.toBe(true);
-    await expect(send("maya@acme.com", deliver)).resolves.toBe(true);
+    expect(await send("sam@acme.com", deliver)).toBe(true);
+    expect(await send("maya@acme.com", deliver)).toBe(true);
   });
 
   it("allows another link once the earliest delivery leaves the window", async () => {
     let time = 0;
     const send = linkCap(1, HOUR, () => time);
-    await expect(send("sam@acme.com", deliver)).resolves.toBe(true);
+    expect(await send("sam@acme.com", deliver)).toBe(true);
     time = HOUR - 1;
-    await expect(send("sam@acme.com", deliver)).resolves.toBe(false);
+    expect(await send("sam@acme.com", deliver)).toBe(false);
     time = HOUR;
-    await expect(send("sam@acme.com", deliver)).resolves.toBe(true);
+    expect(await send("sam@acme.com", deliver)).toBe(true);
   });
 });

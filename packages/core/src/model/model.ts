@@ -7,6 +7,7 @@ import Type, { type Static } from "typebox";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
+import { parsedFiles } from "../repo/parsed-files.ts";
 import { checkYaml } from "../parse.ts";
 
 /** Where a client repo keeps its cubes. */
@@ -112,15 +113,26 @@ export async function modelFiles(
   return sources.flatMap(({ file, text }) => (text === undefined ? [] : [{ file, text }]));
 }
 
+const publishedCubes = parsedFiles<ModelCube[]>();
+
 /** Every cube in the client repo's YAML model files. Throws when a file can't be read as cubes. */
 export async function readModel(repoDir: string, edits?: ModelEdits): Promise<Located[]> {
-  return (await modelFiles(repoDir, MODEL_DIR, edits)).flatMap(({ file, text }) =>
-    cubesIn(file, text),
-  );
+  return (await modelFiles(repoDir, MODEL_DIR, edits)).flatMap(({ file, text }) => {
+    if (edits?.has(file) === true) {
+      return cubesIn(file, text);
+    }
+    // Clone only the definitions. Copying a Located[] also copies the full text for every cube.
+    const cubes = publishedCubes([repoDir, file], text, () => parseCubes(file, text));
+    return cubes.map((cube) => ({ file, text, cube }));
+  });
 }
 
 /** The cubes one model file's text defines. Throws when it can't be read as cubes. */
 export function cubesIn(file: string, text: string): Located[] {
+  return parseCubes(file, text).map((cube) => ({ file, text, cube }));
+}
+
+function parseCubes(file: string, text: string): ModelCube[] {
   const checked = checkYaml(CubeFile, text, {});
   if ("problems" in checked) {
     throw new CommandError(
@@ -128,7 +140,7 @@ export function cubesIn(file: string, text: string): Located[] {
       `${file} has problems, so Dipper can't change the Cube model: ${checked.problems.join("; ")}`,
     );
   }
-  return (checked.value.cubes ?? []).map((cube) => ({ file, text, cube }));
+  return checked.value.cubes ?? [];
 }
 
 /** The cube with this name. Throws not_found when no YAML file defines it. */
