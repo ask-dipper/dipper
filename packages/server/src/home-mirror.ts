@@ -1,9 +1,8 @@
 // Keeps the Home mirror (concept/interface.md#home-mirror): opens its DuckDB file in the stack's
 // data folder and refreshes it on the client's schedule. This process does both, since a stack
 // has one web server, nothing else wakes, and DuckDB lets one process write a file.
-import { join } from "node:path";
 import {
-  duckdbMirror,
+  privateHomeMirror,
   readClientConfig,
   refreshHomeMirror,
   refreshIsDue,
@@ -26,7 +25,7 @@ export async function openHomeMirror(config: Config): Promise<HomeMirror | undef
     return undefined;
   }
   try {
-    return await duckdbMirror(join(config.dataDir, "home-mirror.duckdb"));
+    return await privateHomeMirror(config.dataDir);
   } catch (error) {
     if (!(error instanceof Error)) {
       throw error;
