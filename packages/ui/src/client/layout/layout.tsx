@@ -16,6 +16,8 @@ import {
   type Component,
 } from "@dipper/core/browser";
 import { ComponentView } from "../components/kinds/component.tsx";
+import { tileDatasets } from "../data/use-datasets.ts";
+import { TilePageProvider, usePage, type Page } from "../page.ts";
 import { SharedScalesProvider } from "../components/shared-scales.tsx";
 import {
   DockedMenu,
@@ -23,7 +25,6 @@ import {
   type MenuControl,
   type OpenMenu,
 } from "../components/edit/menu.tsx";
-import { usePage } from "../page.ts";
 import { EditProvider, type SendOp } from "../data/app-edit.ts";
 import { previewed, type Gesture } from "./edit/gestures.ts";
 import { useGlide } from "./edit/glide.ts";
@@ -116,8 +117,24 @@ const drawnWith = ({ at: _at, ...component }: Component): string => JSON.stringi
  * A component as the layout draws it. A move draws the grid again, but not the components in it:
  * a chart is drawn again only by its own data, wherever it sits.
  */
-const Drawn = memo(ComponentView, (before, after) => {
-  return drawnWith(before.component) === drawnWith(after.component);
+const Drawn = memo(
+  function Drawn({ component }: { component: Component }) {
+    const page = usePage();
+    const select = useMemo(() => tileDatasets(component), [component]);
+    return <TileView {...page} component={component} datasets={select(page.datasets)} />;
+  },
+  (before, after) =>
+    before.component === after.component ||
+    drawnWith(before.component) === drawnWith(after.component),
+);
+
+/** Give the tile the same page until one of its reads or a shared setting changes. */
+const TileView = memo(function TileView({ component, ...page }: Page & { component: Component }) {
+  return (
+    <TilePageProvider value={page}>
+      <ComponentView component={component} />
+    </TilePageProvider>
+  );
 });
 
 /** What a gesture holds: "move", or the edges a resize drags. */

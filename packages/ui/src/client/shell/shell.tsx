@@ -196,7 +196,7 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
         />
       </div>
       <ChatChordProvider value={chatChord}>
-        <WithChat dock={dock}>
+        <WithChat dock={dock} home={match?.route.path === "/"}>
           <TopBarSlotProvider value={slot}>
             <CurrentPage match={match} />
           </TopBarSlotProvider>

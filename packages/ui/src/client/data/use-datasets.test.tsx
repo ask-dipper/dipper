@@ -57,8 +57,8 @@ const result: DatasetResult = {
 };
 
 /** Draws the page's datasets with `inputs`, and returns the datasets each run asked for. */
-function renderDatasets(inputs: Inputs) {
-  const runDataset = vi.fn<Api["runDataset"]>(async () => Promise.resolve(result));
+function renderDatasets(inputs: Inputs, answer: DatasetResult = result) {
+  const runDataset = vi.fn<Api["runDataset"]>(async () => Promise.resolve(answer));
   const api = fakeApi({ runDataset });
   const hook = renderHook((props: { inputs: Inputs }) => useDatasets(app, props.inputs, api), {
     initialProps: { inputs },
@@ -145,6 +145,65 @@ describe("useDatasets", () => {
     page.rerender({ inputs: { channel: "first" } });
     await page.loaded();
     expect(page.runs().slice(before)).toEqual(["totals"]);
+  });
+
+  it("counts both periods of large results and keeps the ones revisited most recently", async () => {
+    const columns: DatasetResult["columns"] = Array.from({ length: 5 }, (_, i) => ({
+      name: `orders.field${String(i)}`,
+      title: `Field ${String(i)}`,
+      type: "number",
+    }));
+    const row = Object.fromEntries(columns.map(({ name }) => [name, 1]));
+    const rows = Array.from({ length: 10_000 }, () => row);
+    const current = { dates: null, rows, truncated: false };
+    const page = renderDatasets(
+      { channel: "a" },
+      {
+        ...result,
+        columns,
+        current,
+        comparison: { ...current, dates: { match: "in", periods: [] }, compare: "previous_period" },
+      },
+    );
+    await page.loaded();
+    const visit = async (channel: string) => {
+      page.rerender({ inputs: { channel } });
+      await page.loaded();
+    };
+    // At 100,000 cells each, two old selections fit alongside the visible reads.
+    await visit("b");
+    await visit("c");
+    await visit("a");
+    expect(page.runs()).toEqual(["totals", "weekly", "totals", "totals"]);
+    await visit("d");
+    await visit("a");
+    expect(page.runs()).toHaveLength(5);
+    await visit("b");
+    expect(page.runs().slice(4)).toEqual(["totals", "totals"]);
+  });
+
+  it("lets long text in either period fill the cache even with very few rows", async () => {
+    const rows = [{ description: "x".repeat(600_000) }];
+    const current = { dates: null, rows, truncated: false };
+    const page = renderDatasets(
+      { channel: "a" },
+      {
+        ...result,
+        columns: [{ name: "description", title: "Description", type: "string" }],
+        current,
+        comparison: { ...current, dates: { match: "in", periods: [] }, compare: "previous_period" },
+      },
+    );
+    await page.loaded();
+    for (const channel of ["b", "c", "b"]) {
+      page.rerender({ inputs: { channel } });
+      await page.loaded();
+    }
+    // One recent selection fits. The unfiltered "weekly" stays on the page throughout.
+    expect(page.runs()).toEqual(["totals", "weekly", "totals", "totals"]);
+    page.rerender({ inputs: { channel: "a" } });
+    await page.loaded();
+    expect(page.runs()).toHaveLength(5);
   });
 
   it("retries a failed filter combination when revisited, without reloading successes", async () => {

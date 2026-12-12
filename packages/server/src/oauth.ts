@@ -152,7 +152,8 @@ function keyResolver(keys: () => Promise<JSONWebKeySet>): JWTVerifyGetKey {
 }
 
 /** The claims Dipper needs from an access token. */
-const Claims = Type.Object({ email: Type.String(), scope: Type.String() });
+const Identity = Type.String({ pattern: "\\S" });
+const Claims = Type.Object({ email: Identity, azp: Identity, scope: Type.String() });
 
 /**
  * Reads the email, and whether it may write, from a request's access token for /mcp. The token must carry Dipper's signature,
@@ -167,7 +168,8 @@ export function tokenReader(
   const options = {
     issuer: `${baseUrl}/api/auth`,
     audience: mcpResource(baseUrl),
-    requiredClaims: ["azp"],
+    // JOSE checks the timestamp only when the token carries one.
+    requiredClaims: ["exp", "azp"],
     typ: "at+jwt",
   };
   const keyFor = keyResolver(keys);

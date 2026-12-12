@@ -15,13 +15,14 @@ import {
   PinIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { HomeSky } from "../../brand/home-sky.tsx";
 import { AskBox } from "../../chat/ask-box-lazy.tsx";
+import { ChatCatalogProvider, placesOf, useChatCatalog } from "../../chat/chat-catalog.ts";
 import { usePageChat, type PageChat } from "../../page-chat.ts";
 import { pendingActions } from "../../data/action.ts";
-import { errorMessage, useLoad, type Load } from "../../data/load.ts";
+import { errorMessage, listOf, useLoad, type Load } from "../../data/load.ts";
 import { sinceText } from "../../data/when.ts";
 import { usePins, type Pins, type PinsApi } from "../../data/pins.ts";
 import { TileError } from "../../states/tile-states.tsx";
@@ -357,6 +358,26 @@ function Conversations({ chat, calendar, now }: ConversationsProps): ReactNode {
   );
 }
 
+interface HomeQuestionProps {
+  readonly chat: PageChat;
+  readonly apps: Load<readonly AppSummary[]>;
+  readonly hubs: Load<readonly HubSummary[]>;
+}
+
+/** The ask box can offer @ mentions from the same reads as the cards, even with the panel closed. */
+function HomeQuestion({ chat, apps, hubs }: HomeQuestionProps): ReactNode {
+  const catalog = useChatCatalog();
+  const value = useMemo(
+    () => ({ ...catalog, places: placesOf(listOf(apps), listOf(hubs)) }),
+    [catalog, apps, hubs],
+  );
+  return (
+    <ChatCatalogProvider value={value}>
+      <AskBox placeholder="Ask about sales, returns, or anything in your apps…" onSend={chat.ask} />
+    </ChatCatalogProvider>
+  );
+}
+
 interface HomePageProps {
   readonly api?: HomeApi;
   /** The person's name, when the sign-in gave one. Without it, Home greets without a name. */
@@ -377,23 +398,14 @@ export function HomePage({ api = dipperApi, name, now }: HomePageProps): ReactNo
     () => ({ hubs: hubs.state === "loaded" ? hubs.value : [], unpinHub: api.unpinHub }),
     [hubs, api],
   );
-  const pins = usePins(api);
-  const chat = usePageChat();
-  const { refresh } = pins;
   // Coming back to Home shows what was pinned or opened since.
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  const pins = usePins(api, { refreshOnMount: true });
+  const chat = usePageChat();
   return (
     <HomeSky now={now}>
       <main className="mx-auto flex w-full max-w-[960px] flex-col gap-10 px-6 pt-12 pb-16">
         <Greeting calendar={calendar} now={clock} name={name} />
-        {chat === undefined ? null : (
-          <AskBox
-            placeholder="Ask about sales, returns, or anything in your apps…"
-            onSend={chat.ask}
-          />
-        )}
+        {chat === undefined ? null : <HomeQuestion chat={chat} apps={apps} hubs={hubs} />}
         {chat === undefined ? null : <HomeOffersSection api={api} chat={chat} now={clock} />}
         <HomeMetricsSection api={api} calendar={calendar} now={clock} />
         <HomeApps apps={apps} hubs={pinnable} pins={pins} calendar={calendar} now={clock} />
