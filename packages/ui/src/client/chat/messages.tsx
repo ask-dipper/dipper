@@ -11,8 +11,8 @@ import {
   SparklesIcon,
   ZapIcon,
 } from "lucide-react";
-import { Fragment, lazy, Suspense, useState, type ComponentProps, type ReactNode } from "react";
-import type { Streamdown } from "streamdown";
+import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
+import { onDemand } from "../states/on-demand.ts";
 import { ShimmeringText } from "./shimmering-text.tsx";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
@@ -35,43 +35,11 @@ import type { BarSelection, DriverNodeSelection, FileRef, Script } from "@dipper
 const AnalysisCard = lazy(async () => ({ default: (await import("./analysis.tsx")).AnalysisCard }));
 const ScriptCard = lazy(async () => ({ default: (await import("./script.tsx")).ScriptCard }));
 
-type Renderer = typeof Streamdown;
-
-let renderer: Renderer | undefined;
-
-async function load(): Promise<Renderer> {
-  // The parser that finds an answer's code comes with the renderer, so a drawn answer has both.
-  const [{ Streamdown: loaded }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
-  renderer = loaded;
-  return loaded;
-}
-
-/** Loads the Markdown renderer ahead of the first answer. */
-export async function loadMarkdown(): Promise<void> {
-  await load();
-}
-
-const Arriving = lazy(async () => ({ default: await load() }));
-
 const ANSWER_TEXT = "text-[14px] leading-relaxed wrap-anywhere text-foreground";
 
 /** Plain text shown in an answer bubble while the Markdown renderer loads. */
 function PendingAnswer({ text }: { readonly text: string }): ReactNode {
   return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap")}>{untagged(text)}</p>;
-}
-
-/** An answer's Markdown, showing plain text for the moment the renderer takes to load. */
-function Markdown({
-  fallbackText,
-  ...props
-}: ComponentProps<Renderer> & { readonly fallbackText: string }): ReactNode {
-  // Keep the chosen component type for this answer, including when its lazy load resolves.
-  const [Drawn] = useState(() => renderer ?? Arriving);
-  return (
-    <Suspense fallback={<PendingAnswer text={fallbackText} />}>
-      <Drawn {...props} />
-    </Suspense>
-  );
 }
 
 interface PersonBubbleProps {
@@ -279,6 +247,31 @@ const COMPONENTS = {
   mention: AnswerMention,
 };
 
+// Transform links only once the parser can tell prose from code, including on the first load.
+const { View: Markdown, preload } = onDemand(async () => {
+  const [{ Streamdown }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
+  return function AnswerText({ text, streaming }: { text: string; streaming: boolean }): ReactNode {
+    return (
+      <Streamdown
+        mode={streaming ? "streaming" : "static"}
+        controls={false}
+        components={COMPONENTS}
+        allowedTags={ALLOWED_TAGS}
+        literalTagContent={LITERAL_TAGS}
+        className={cn(
+          ANSWER_TEXT,
+          "[&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc",
+        )}
+      >
+        {tagged(text)}
+      </Streamdown>
+    );
+  };
+}, PendingAnswer);
+
+/** Load the Markdown renderer ahead of the first answer. */
+export const loadMarkdown = preload;
+
 interface AnswerProps {
   readonly text: string;
   /** The newest answer speaks from the bird's beak. */
@@ -297,20 +290,7 @@ export function AgentAnswer(props: AnswerProps): ReactNode {
     <div className="flex min-w-0 max-w-3xl flex-col">
       <article className="relative min-w-0 rounded-[20px] border bg-card p-4 shadow-card">
         <AnswerPlaceProvider value={place}>
-          <Markdown
-            fallbackText={text}
-            mode={streaming ? "streaming" : "static"}
-            controls={false}
-            components={COMPONENTS}
-            allowedTags={ALLOWED_TAGS}
-            literalTagContent={LITERAL_TAGS}
-            className={cn(
-              ANSWER_TEXT,
-              "[&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc",
-            )}
-          >
-            {tagged(text)}
-          </Markdown>
+          <Markdown text={text} streaming={streaming} />
         </AnswerPlaceProvider>
         {newest ? <Tail /> : null}
       </article>

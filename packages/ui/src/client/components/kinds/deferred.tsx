@@ -1,9 +1,33 @@
-import type { Component } from "@dipper/core/browser";
-import { lazy } from "react";
+import type { Component, DriverTreeComponent } from "@dipper/core/browser";
+import type { ReactNode } from "react";
+import { onDemand } from "../../states/on-demand.ts";
+import { KpiSkeleton, TableSkeleton } from "../../states/skeleton.tsx";
 import type { Drawing } from "./drawing.ts";
 
-const TableView = lazy(async () => ({ default: (await import("./table.tsx")).TableView }));
-const MarkdownView = lazy(async () => ({ default: (await import("./markdown.tsx")).MarkdownView }));
+export function PendingTile({ component }: { component: Component }): ReactNode {
+  return (
+    <div data-component={component.id} aria-busy="true" className="h-full rounded-card bg-card p-4">
+      {component.type === "markdown" ? <KpiSkeleton /> : <TableSkeleton />}
+    </div>
+  );
+}
+
+const { View: TableView } = onDemand(
+  async () => (await import("./table.tsx")).TableView,
+  PendingTile,
+);
+const { View: MarkdownView } = onDemand(
+  async () => (await import("./markdown.tsx")).MarkdownView,
+  PendingTile,
+);
+const { View: DriverTreeView } = onDemand(
+  async () => (await import("./driver-tree.tsx")).DriverTreeView,
+  PendingTile,
+);
+
+export const drawDriverTree = (component: DriverTreeComponent): Drawing => ({
+  view: <DriverTreeView component={component} />,
+});
 
 export const drawTable = (component: Extract<Component, { type: "table" }>): Drawing => ({
   view: <TableView component={component} />,

@@ -9,6 +9,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## Unreleased
 
 - Home finds its metrics faster. Search and chat respond faster as you type. A dotted capital İ no longer freezes suggestions. Upgrade step: none.
+- Apps and hubs fetch their contents while the page loads. Dipper loads the chat editor, charts, and tables as needed. Upgrade step: none.
+- Reports with many time buckets and comparisons spend less time filling gaps and formatting dates. Upgrade step: none.
 - Removing someone in Dipper ends their sessions across browsers. Adding them back requires a fresh sign-in. Upgrade step: none.
 - Breaking: hosted sign-in and page addresses require HTTPS. Upgrade step: set `DIPPER_PUBLIC_URL` to the proxy’s HTTPS origin and keep `DIPPER_WEB_URL` on loopback. Use only a scheme, hostname and optional port.
 - Long conversations update faster as Dipper replies. Upgrade step: none.
@@ -23,6 +25,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Dipper compresses large query results, metric catalogs, and CSV downloads for browsers. Large CSV exports also use less memory. Upgrade step: none.
 - Large tables open and scroll faster and use less memory before you sort them. Upgrade step: none.
 - Trend analysis uses less memory and runs faster on long histories. Upgrade step: none.
+- Dipper moves large numeric results into SQL in batches and stays responsive while loading them. Upgrade step: none.
 - Large SQL queries use less memory and ask you to retry if Cube changes the columns partway through a read. Upgrade step: none.
 - The browser downloads smaller files to open Dipper and reuses unchanged scripts and styles on return visits. Upgrade step: none.
 - Large queries and repeated reads in the same request spend less time checking and preparing rows. Upgrade step: none.

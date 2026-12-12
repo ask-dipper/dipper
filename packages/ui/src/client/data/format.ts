@@ -44,6 +44,9 @@ const MONTH_YEAR = new Intl.DateTimeFormat(LOCALE, {
 /** A day's month, such as "Nov 2026". */
 export const monthWords = (day: string): string => MONTH_YEAR.format(utcDateOf(day));
 
+/** A day within the year, such as "Nov 6". */
+export const monthDayWords = (day: string): string => MONTH_DAY.format(utcDateOf(day));
+
 /** A span of days, both YYYY-MM-DD. */
 interface Span {
   readonly from: string;
@@ -59,8 +62,8 @@ export function spanWords({ from, to }: Span): string {
     return `${formatDay(from)} – ${formatDay(to)}`;
   }
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-  const end = sameMonth ? String(Number(to.slice(8, 10))) : MONTH_DAY.format(utcDateOf(to));
-  return `${MONTH_DAY.format(utcDateOf(from))} – ${end}, ${to.slice(0, 4)}`;
+  const end = sameMonth ? String(Number(to.slice(8, 10))) : monthDayWords(to);
+  return `${monthDayWords(from)} – ${end}, ${to.slice(0, 4)}`;
 }
 
 /** A column's label: the short title, without the cube's name, when Cube gives one. */

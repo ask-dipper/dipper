@@ -157,6 +157,7 @@ export {
   addDays,
   CalendarResult,
   daysBetween,
+  formatterIn,
   startOf,
   todayIn,
   Unit,

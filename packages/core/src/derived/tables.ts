@@ -1,5 +1,5 @@
 // Loads results into a DuckDB connection as named tables, before the SQL runs.
-import type { DuckDBAppender, DuckDBConnection } from "@duckdb/node-api";
+import type { DuckDBConnection } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
 import { quotedName as quoted } from "../warehouse/sql-text.ts";
@@ -97,13 +97,14 @@ async function load(
   const target = staged ? "rows" : name;
   const types = columns.map(({ flat, column }) => `${quoted(flat)} ${INPUT_TYPES[column.type]}`);
   await connection.run(`CREATE TABLE ${schema}.${quoted(target)} (${types.join(", ")})`);
+  const { appendRows } = await import("./append.ts");
   const appender = await connection.createAppender(target, schema);
   try {
     if (Array.isArray(rows)) {
-      appendRows(appender, columns, rows);
+      await appendRows(appender, columns, rows);
     } else {
       for await (const page of rows) {
-        appendRows(appender, columns, page);
+        await appendRows(appender, columns, page);
       }
     }
   } finally {
@@ -119,29 +120,4 @@ async function load(
     `CREATE TABLE main.${quoted(name)} AS SELECT ${cast.join(", ")} FROM ${STAGING}.rows`,
   );
   await connection.run(`DROP TABLE ${STAGING}.rows`);
-}
-
-function appendRows(
-  appender: DuckDBAppender,
-  columns: readonly Flat[],
-  rows: QueryResult["rows"],
-): void {
-  for (const row of rows) {
-    for (const { column } of columns) {
-      append(appender, row[column.name] ?? null);
-    }
-    appender.endRow();
-  }
-}
-
-function append(appender: DuckDBAppender, value: string | number | boolean | null): void {
-  if (value === null) {
-    appender.appendNull();
-  } else if (typeof value === "number") {
-    appender.appendDouble(value);
-  } else if (typeof value === "boolean") {
-    appender.appendBoolean(value);
-  } else {
-    appender.appendVarchar(value);
-  }
 }
