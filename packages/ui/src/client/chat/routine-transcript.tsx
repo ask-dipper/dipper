@@ -9,8 +9,8 @@ import {
   INITIAL_VISIBLE_RUNS,
   paginateBlocks,
   RUNS_PAGE_SIZE,
-  type TranscriptEntry,
 } from "./routine-runs.ts";
+import type { TranscriptEntry } from "./rows.ts";
 
 /** Visual horizontal separator marking the start of one scheduled run in chat history. */
 export function DateDivider({ label }: { readonly label: string }): ReactNode {

@@ -488,14 +488,20 @@ function rowIdentity(row: Row, reply: string): string {
   return "callId" in row ? JSON.stringify([row.kind, row.callId]) : identityKey(row, reply);
 }
 
+export interface TranscriptEntry {
+  readonly key: string;
+  readonly row: Row;
+  readonly index: number;
+}
+
 /** Stable within a conversation, even when plans or activity rows move in the transcript. */
 export function keyedRows(
   rows: readonly Row[],
   conversation: string | undefined,
-): { readonly key: string; readonly row: Row }[] {
+): TranscriptEntry[] {
   const seen = new Map<string, number>();
   let reply = "";
-  return rows.map((row) => {
+  return rows.map((row, index) => {
     const base = rowIdentity(row, reply);
     const occurrence = (seen.get(base) ?? 0) + 1;
     seen.set(base, occurrence);
@@ -503,7 +509,7 @@ export function keyedRows(
     if (startsReply(row)) {
       reply = key;
     }
-    return { key, row };
+    return { key, row, index };
   });
 }
 

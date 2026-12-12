@@ -1,6 +1,6 @@
 // Groups quiet routine runs into collapsible blocks and paginates older runs while keeping each
 // row's flat index in sync with conversation-wide answer ratings.
-import type { Row } from "./rows.ts";
+import type { Row, TranscriptEntry } from "./rows.ts";
 
 /** How many routine runs show initially before offering "Show earlier runs". */
 export const INITIAL_VISIBLE_RUNS = 5;
@@ -9,12 +9,6 @@ export const INITIAL_VISIBLE_RUNS = 5;
 export const RUNS_PAGE_SIZE = 10;
 
 type DividerRow = Extract<Row, { readonly kind: "divider" }>;
-
-export interface TranscriptEntry {
-  readonly key: string;
-  readonly row: Row;
-  readonly index: number;
-}
 
 type QuietDividerEntry = TranscriptEntry & { readonly row: DividerRow };
 
