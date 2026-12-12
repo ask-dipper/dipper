@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.3.2
+
 - Short anomaly checks, trends with a chosen season and customer comparisons using only categories start faster. Upgrade step: none.
 
 ## 0.3.1
