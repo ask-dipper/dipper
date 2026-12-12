@@ -68,6 +68,37 @@ describe("code runs in Docker", () => {
     expect(dockerArgs({ image: "img" }, "n")).not.toContain("--runtime=runsc");
   });
 
+  const localDocker = {
+    ...BASE,
+    DIPPER_WEB_URL: "http://127.0.0.1:5173",
+    DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
+    DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "1",
+  };
+
+  it("limits Docker without a kernel sandbox to local development", () => {
+    expect(readConfig(localDocker).sandbox).toEqual({ image: localDocker.DIPPER_SANDBOX_IMAGE });
+    expect(readConfig(localDocker, { development: false }).sandbox).toBeUndefined();
+  });
+
+  it("disables the development exception on public and remote servers", () => {
+    const hosted = { ...localDocker, DIPPER_PUBLIC_URL: "https://app.example.org" };
+    expect(readConfig(hosted).sandbox).toBeUndefined();
+    expect(
+      readConfig({ ...localDocker, DIPPER_WEB_URL: "https://app.example.org" }).sandbox,
+    ).toBeUndefined();
+    expect(readConfig({ ...hosted, DIPPER_SANDBOX_RUNTIME: "runsc" }).sandbox).toEqual({
+      image: localDocker.DIPPER_SANDBOX_IMAGE,
+      runtime: "runsc",
+    });
+  });
+
+  it("keeps ordinary Docker runtimes out of hosted code runs", () => {
+    for (const runtime of ["runc", "io.containerd.runc.v2", "default"]) {
+      const env = { ...localDocker, DIPPER_SANDBOX_RUNTIME: runtime };
+      expect(readConfig(env, { development: false }).sandbox).toBeUndefined();
+    }
+  });
+
   it("require a runtime unless the dev opt-in is set, and refuse option-like names", () => {
     expect(readConfig(BASE).sandbox).toBeUndefined();
     expect(() => readConfig({ ...BASE, DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local" })).toThrow(

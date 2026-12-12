@@ -106,6 +106,18 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
 - `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
 - `PGPASSWORD` is the reader password, from the reader password file.
 
+### Isolate code runs
+
+On a built or publicly served web app, set `DIPPER_SANDBOX_RUNTIME` to a kernel sandbox
+configured on the Docker daemon, such as `runsc` for gVisor. Verify that the name maps to
+that runtime. Dipper passes the name to Docker and never retries a failed run without it.
+Use a dedicated sandbox daemon or isolated host. The web account must have no access to the
+Docker daemon that controls ingestion, its mounts, or the workspace private key.
+
+Without a runtime, or with the ordinary `runc` runtime, code runs, statistics and offline
+Python pipe tests are unavailable. Sign-in and queries still work. The exception
+`DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1` is for local development on loopback.
+
 ### Bucket-backed DuckLake
 
 Keep the Pipelines catalog network and its read-only Postgres login. Remove the

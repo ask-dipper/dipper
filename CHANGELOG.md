@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Hosted code runs, statistics and offline Python pipe tests require an isolated runtime. Upgrade step: [configure the sandbox runtime](docs/new-client.md#isolate-code-runs) to use these commands.
 - Hosted chat no longer uses a developer’s personal Pi login or default model. Upgrade step: [set a provider API key and the client’s primary model](docs/new-client.md#run-the-live-web-app-as-a-service) to enable hosted chat.
 - On hosts with Rust, large SQL queries and CSV downloads use less memory when reading results from Cube. Upgrade step: none.
 
