@@ -164,3 +164,52 @@ it.each([false, true])("refuses paged personal data with explicit sort %s", asyn
   });
   expect(fake.queries).toEqual([]);
 });
+
+describe("reading later pages directly", () => {
+  it("accepts a matching page and falls back on the same bytes if its annotation changes", async () => {
+    const changed = {
+      ...page(5, 1),
+      annotation: {
+        measures: { "orders.net_revenue": { title: "Net Revenue", type: "string" } },
+        dimensions: {},
+        timeDimensions: {},
+      },
+    };
+    fake.replies.push(page(1, 2, 5), page(3, 2), changed);
+    const seen: number[] = [];
+    const opened = await startDownload(100, 2)(
+      fake.cube,
+      byChannel,
+      () => async (bytes: Buffer) => {
+        seen.push(bytes.length);
+        const body: unknown = JSON.parse(bytes.toString());
+        if (typeof body !== "object" || body === null || !("annotation" in body)) {
+          throw new Error("Expected an annotated page");
+        }
+        return Promise.resolve({ annotation: body.annotation, page: { count: 2, text: "3,4" } });
+      },
+    );
+    const rest = [];
+    for await (const later of opened.rest) {
+      rest.push(later);
+    }
+    expect(rest).toMatchObject([
+      { count: 2, text: "3,4" },
+      { rows: [{ "orders.net_revenue": "5" }] },
+    ]);
+    expect(seen).toHaveLength(2);
+    expect(fake.queries).toHaveLength(3);
+  });
+
+  it("keeps personal values out of the direct reader", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.net_revenue", kind: "measure", meta: { pii: true } },
+    ]);
+    const request = { ...byChannel, query: { measures: ["orders.net_revenue"] } };
+    fake.replies.push(page(1, 2, 3), page(3, 1));
+    const opened = await startDownload(100, 2)(fake.cube, request, () => () => {
+      throw new Error("A direct reader cannot mask values");
+    });
+    expect(await everyRow(opened)).toEqual(["[hidden]", "[hidden]", "[hidden]"]);
+  });
+});

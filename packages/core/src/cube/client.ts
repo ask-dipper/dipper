@@ -201,22 +201,45 @@ export async function checkMembers(cube: CubeConnection, request: LoadRequest): 
   return facts;
 }
 
+/** A page reader may decline any reply. It must validate the rows and return the
+ * original annotation so the client can check it against the expected columns. */
+export type PageReader<T> = (
+  bytes: Buffer,
+) => Promise<{ annotation: unknown; page: T } | undefined>;
+
+export interface DirectPage<T> {
+  readonly columns: readonly Column[];
+  readonly read: PageReader<T>;
+}
+
 /**
  * Runs one /load, with a limit and offset that override the query's, if any. With total, Cube
  * also counts every row the query has.
  */
-export async function load(
+export async function load<T = never>(
   cube: CubeConnection,
   request: LoadRequest,
   facts: Facts,
   page: { readonly limit?: number; readonly offset?: number; readonly total?: true } = {},
-): Promise<Loaded> {
+  direct?: DirectPage<T>,
+): Promise<Loaded | T> {
   const deadline = Date.now() + TIMEOUT_MS;
   const body = { query: { ...request.query, ...page, timezone: request.timezone } };
   const { groups, signal } = request;
   try {
     for (;;) {
-      const reply = await call(cube, { path: "/load", groups, body, signal }, deadline);
+      const response = await call(
+        cube,
+        { path: "/load", groups, body, signal, raw: direct !== undefined },
+        deadline,
+      );
+      if (direct !== undefined && response instanceof RawPage) {
+        const result = await readDirect(response.bytes, direct, request.query, facts);
+        if (result !== undefined) {
+          return result;
+        }
+      }
+      const reply = response instanceof RawPage ? response.json() : response;
       if (!(Value.Check(ErrorResponse, reply) && reply.error === CONTINUE_WAIT)) {
         return toResult(reply, request.query, facts);
       }
@@ -224,6 +247,25 @@ export async function load(
   } catch (error) {
     throw await translatedJoinError(error, request, facts.meta);
   }
+}
+
+/** Check each page against the same model and column order before releasing any data. */
+async function readDirect<T>(
+  bytes: Buffer,
+  direct: DirectPage<T>,
+  query: CubeQuery,
+  facts: Facts,
+): Promise<T | undefined> {
+  // A direct reader has no masking step. A restricted column needs the normal reader.
+  if (direct.columns.some(({ name }) => facts.personal.has(memberOf(name)))) {
+    return undefined;
+  }
+  const decoded = await direct.read(bytes);
+  if (decoded === undefined) {
+    return undefined;
+  }
+  const checked = toResult({ annotation: decoded.annotation, data: [] }, query, facts);
+  return Value.Equal(checked.columns, direct.columns) ? decoded.page : undefined;
 }
 
 /**
@@ -472,7 +514,33 @@ function notInModel(members: readonly string[], query: CubeQuery, meta: Meta): C
   );
 }
 
+/** A direct reader can decline a page without a second request or a second body read. */
+class RawPage {
+  readonly bytes: Buffer;
+  readonly status: number;
+
+  constructor(bytes: ArrayBuffer, status: number) {
+    this.bytes = Buffer.from(bytes);
+    this.status = status;
+  }
+
+  json(): unknown {
+    try {
+      return JSON.parse(new TextDecoder().decode(this.bytes));
+    } catch (error) {
+      throw invalidJson(this.status, error);
+    }
+  }
+}
+
+function invalidJson(status: number, cause: unknown): CommandError {
+  return new CommandError("upstream", `Cube sent a reply that isn't JSON (${String(status)}).`, {
+    cause,
+  });
+}
+
 interface CallRequest {
+  readonly raw?: boolean;
   readonly path: "/meta" | "/load";
   readonly groups: readonly string[];
   /** Sent as JSON in a POST. Without a body, the request is a GET. */
@@ -498,12 +566,13 @@ async function call(
   } catch (error) {
     throw noReply(cubeUpstream(cube), error, request.signal);
   }
-  const body: unknown = await response.json().catch((error: unknown) => {
-    const status = String(response.status);
-    throw new CommandError("upstream", `Cube sent a reply that isn't JSON (${status}).`, {
-      cause: error,
-    });
-  });
+  const invalid = (error: unknown): never => {
+    throw invalidJson(response.status, error);
+  };
+  if (request.raw === true && response.ok) {
+    return new RawPage(await response.arrayBuffer().catch(invalid), response.status);
+  }
+  const body: unknown = await response.json().catch(invalid);
   if (!response.ok) {
     throw failureFor(response.status, body);
   }

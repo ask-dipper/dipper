@@ -214,6 +214,23 @@ describe("pnpm client:restart", () => {
     expect(out).toContain(join(home, ".dipper/clients/Beta Dipper/web.log"));
   });
 
+  it("builds the optional Cube reader for a release that ships it when Cargo is installed", async () => {
+    await stub(join(bin, "cargo"), "exit 0");
+    await mkdir(join(dipper, "packages/core/native"), { recursive: true });
+    await writeFile(join(dipper, "packages/core/native/Cargo.toml"), "");
+    await writeFile(join(dipper, "VERSION"), "1.3.0\n");
+    gitIn(dipper, ["add", "packages", "VERSION"]);
+    gitIn(dipper, ["commit", "-qm", "Add the native reader"]);
+    gitIn(dipper, ["tag", "--annotate", "v1.3.0", "--message", "Dipper 1.3.0"]);
+    await writeFile(join(client, "dipper.env"), `DIPPER_VERSION=1.3.0\nDIPPER_HOST=${HOST}\n`);
+    restart([client]);
+    await eventually(async () => {
+      expect(await ranLog()).toContainEqual<unknown>(
+        expect.stringContaining(`pnpm setup:native in ${join(home, ".dipper/releases/1.3.0")}`),
+      );
+    });
+  });
+
   it("reads a relative DIPPER_ENV_FILE from where it was run, not from the release", async () => {
     restart([client], { DIPPER_ENV_FILE: "repo.env" });
     await eventually(async () => {

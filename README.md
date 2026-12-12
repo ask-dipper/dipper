@@ -65,6 +65,12 @@ pnpm web:chat  # the same, with chat on a real AI model (also takes a client nam
 pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'
 ```
 
+For faster CSV downloads past 50,000 rows, run `pnpm setup:native` with a current stable Rust
+toolchain in the checkout that runs the server or CLI, then restart it. This tests and builds
+the optional Cube reader for your machine. Repeat after changing the Rust sources or lockfile.
+A pinned web release tries this on its first build if Cargo is installed. Dipper uses
+TypeScript when the matching library is absent or a page needs special handling.
+
 For a demo, `pnpm demo` starts Acme with sample runs, loads, and load history on its Data health
 page. Open the failed Shopify products run and choose **Simulate retry**. The result is local to
 that visit and does not start a real load. A stack connected to Dagster shows its own runs instead.
