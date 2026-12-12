@@ -2,6 +2,8 @@
 import { describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 
+import * as config from "../config.ts";
+
 const playwright = {
   loads: 0,
   launch: vi.fn<() => Promise<unknown>>(),
@@ -17,6 +19,8 @@ await vi.mock("playwright", () => {
 
 describe("capturePage", () => {
   it("loads Playwright only when it captures a page", async () => {
+    const env = { PATH: "/bin" };
+    const selection = vi.spyOn(config, "toolEnv").mockReturnValue(env);
     playwright.launch.mockRejectedValueOnce(new Error("Executable doesn't exist"));
     const { capturePage } = await import("./render.ts");
     expect(playwright.loads).toBe(0);
@@ -30,6 +34,8 @@ describe("capturePage", () => {
       message: "Chromium didn't start. Run pnpm exec playwright install chromium-headless-shell.",
     });
     expect(playwright.loads).toBe(1);
+    expect(selection).toHaveBeenCalledWith("chromium");
+    expect(playwright.launch).toHaveBeenCalledWith({ env });
   });
   it("applies the drawing timeout after navigation commits", async () => {
     const screenshot = vi.fn(async () => Promise.resolve(Buffer.from("image")));

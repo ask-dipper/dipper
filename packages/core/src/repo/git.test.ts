@@ -46,10 +46,29 @@ async function spanOf(repoDir: string) {
 describe("git in the client repo", () => {
   it("runs without the variables a git hook sets", () => {
     expect(
-      config.gitEnv({ PATH: "/bin", GIT_DIR: "/elsewhere/.git", GIT_INDEX_FILE: "index" }),
+      config.toolEnv("git", { PATH: "/bin", GIT_DIR: "/elsewhere/.git", GIT_INDEX_FILE: "index" }),
     ).toEqual({
       PATH: "/bin",
     });
+  });
+
+  it("keeps application credentials and unrelated environment settings out of client hooks", () => {
+    const base = {
+      PATH: "/bin",
+      HOME: "/home/example",
+      LANG: "en_US.UTF-8",
+      TZ: "America/New_York",
+    };
+    expect(
+      config.toolEnv("git", {
+        ...base,
+        DIPPER_AUTH_SECRET: "private",
+        CUBEJS_DB_PASS: "private",
+        OTHER_SETTING: "private",
+        DOCKER_HOST: "unix:///tmp/dock.sock",
+        NODE_OPTIONS: "--trace-warnings",
+      }),
+    ).toEqual(base);
   });
 
   it("knows a repo's root from a folder inside one, and from no repo", async () => {
@@ -136,7 +155,7 @@ describe("git in the client repo", () => {
 
   it("fails, instead of answering no, when git isn't installed", async () => {
     const repoDir = await tempRepo();
-    vi.spyOn(config, "gitEnv").mockReturnValue({ PATH: join(repoDir, "no-git-here") });
+    vi.spyOn(config, "toolEnv").mockReturnValue({ PATH: join(repoDir, "no-git-here") });
     const notSetUp = { code: "not_set_up" };
     expect(await rejectionOf(isGitRoot(repoDir))).toMatchObject(notSetUp);
     expect(await rejectionOf(fileAt(repoDir, "HEAD", FILE))).toMatchObject(notSetUp);

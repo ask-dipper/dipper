@@ -4,14 +4,9 @@
 // network at all. With a runtime set, such as gVisor's runsc, the container runs under it.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { type SandboxConfig, toolEnv } from "../config.ts";
 import { CONTAINER } from "./limits.ts";
 import type { Sandbox, SandboxProcess } from "./sandbox.ts";
-
-/** Where code runs: the image with Python and Dipper's module, and the runtime to run it under. */
-export interface SandboxConfig {
-  readonly image: string;
-  readonly runtime?: string | undefined;
-}
 
 /** The `docker run` arguments for one run's container, named so it can be killed. */
 export function dockerArgs({ image, runtime }: SandboxConfig, name: string): string[] {
@@ -38,14 +33,14 @@ export function dockerArgs({ image, runtime }: SandboxConfig, name: string): str
 
 /** Removes any container that appeared after `docker kill` missed it. */
 function forceRemove(docker: string, name: string): void {
-  spawn(docker, ["rm", "-f", name], { stdio: "ignore" }).on("error", () => {
+  spawn(docker, ["rm", "-f", name], { env: toolEnv("docker"), stdio: "ignore" }).on("error", () => {
     // Docker itself couldn't be started; nothing left to remove through it.
   });
 }
 
 /** Stops the container by name; if `docker kill` fails, kills the client and removes by name. */
 function stopContainer(docker: string, name: string, child: ChildProcess): void {
-  const kill = spawn(docker, ["kill", name], { stdio: "ignore" });
+  const kill = spawn(docker, ["kill", name], { env: toolEnv("docker"), stdio: "ignore" });
   kill.on("error", () => {
     child.kill("SIGKILL");
   });
@@ -62,7 +57,10 @@ export function dockerSandbox(config: SandboxConfig, docker = "docker"): Sandbox
   return {
     start: (): SandboxProcess => {
       const name = `dipper-run-${randomUUID()}`;
-      const child = spawn(docker, dockerArgs(config, name), { stdio: "pipe" });
+      const child = spawn(docker, dockerArgs(config, name), {
+        env: toolEnv("docker"),
+        stdio: "pipe",
+      });
       let stopped = false;
       // A run that can't start, such as with no Docker, ends its output, and the run says why.
       child.on("error", () => {

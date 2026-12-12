@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { pickerIsOn, readConfig, readTestStack, serverAddresses } from "./config.ts";
+import { pickerIsOn, readConfig, readTestStack, serverAddresses, toolEnv } from "./config.ts";
 
 const ENV = {
   DIPPER_REPO: "fixtures/client",
@@ -293,4 +293,28 @@ describe("readTestStack", () => {
   it("requires the isolated runner even when a demo repo is configured", () => {
     expect(() => readTestStack({ DIPPER_REPO: "/demo" })).toThrow("pnpm test:stack");
   });
+});
+
+it("gives Docker alone its connection settings and no tool the server's credentials", () => {
+  const base = { PATH: "/bin", HOME: "/home/test", TMPDIR: "/tmp", TZ: "America/New_York" };
+  const docker = {
+    DOCKER_CONTEXT: "test",
+    DOCKER_CONFIG: "/home/test/.docker",
+    DOCKER_TLS_VERIFY: "1",
+    DOCKER_CERT_PATH: "/certs",
+  };
+  const env = {
+    ...base,
+    ...docker,
+    DIPPER_AUTH_DATABASE_URL: "private",
+    SECRET: "private",
+    DIPPER_CUBE_SECRET: "private",
+    CUBEJS_DB_PASS: "private",
+    GITHUB_TOKEN: "private",
+    GIT_DIR: "/another/repo",
+    DOCKER_AUTH_CONFIG: "private",
+  };
+  expect(toolEnv("docker", env)).toEqual({ ...base, ...docker });
+  expect(toolEnv("chromium", env)).toEqual(base);
+  expect(toolEnv("git", env)).toEqual(base);
 });
