@@ -6,7 +6,7 @@ import {
   request as httpRequest,
   type IncomingMessage,
   type Server,
-  type ServerResponse,
+  ServerResponse,
 } from "node:http";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
@@ -151,6 +151,28 @@ describe("dataset downloads", () => {
       'attachment; filename="weekly-sales-by_channel.csv"',
     );
     expect(headers["content-type"]).toContain("text/csv");
+  });
+
+  it("streams uncompressed CSV as bytes when a line crosses 64 KiB in UTF-8", async () => {
+    // A Node 24 response can miss drain when a string is shorter than 64 KiB but its
+    // UTF-8 bytes cross that boundary. Check what enters the HTTP writer even under Bun.
+    const row = `${"金".repeat(21_846)}\r\n`;
+    const next = Promise.withResolvers<string>();
+    async function* pieces(): AsyncGenerator<string> {
+      yield "Orders\r\n";
+      yield row;
+      yield await next.promise;
+    }
+    vi.spyOn(core, "downloadDataset").mockResolvedValueOnce({
+      ok: true,
+      download: { filename: "sales.csv", pieces: pieces(), asOf: null },
+    });
+    const writes = vi.spyOn(ServerResponse.prototype, "write");
+    const reply = await rawReply("/api/downloads/dataset", byChannel, "identity");
+    next.resolve(row);
+    expect((await buffer(reply)).toString("utf8")).toBe(`Orders\r\n${row}${row}`);
+    expect(writes).toHaveBeenCalled();
+    expect(writes.mock.calls.every(([chunk]) => Buffer.isBuffer(chunk))).toBe(true);
   });
 
   it("cuts a compressed download short if reading the next page fails", async () => {
