@@ -20,6 +20,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - The CLI and local MCP server start faster and use less memory. Dipper also starts faster when chat is off. Upgrade step: none.
 - Dipper compresses large query results, metric catalogs, and CSV downloads for browsers. Large CSV exports also use less memory. Upgrade step: none.
 - Large tables open and scroll faster and use less memory before you sort them. Upgrade step: none.
+- Trend analysis uses less memory and runs faster on long histories. Upgrade step: none.
 - Large SQL queries use less memory and ask you to retry if Cube changes the columns partway through a read. Upgrade step: none.
 - The browser downloads smaller files to open Dipper and reuses unchanged scripts and styles on return visits. Upgrade step: none.
 - Large queries and repeated reads in the same request spend less time checking and preparing rows. Upgrade step: none.
