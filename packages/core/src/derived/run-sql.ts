@@ -3,6 +3,7 @@
 // only the tables it is given, so the metrics' definitions stay in Cube.
 import { DuckDBInstance, StatementType, type DuckDBConnection } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
+import { checkSqlColumns, type PagedQuery } from "../cube/all-rows.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
 import { bindParameters, type SqlParameters } from "./parameters.ts";
 import { readResult } from "./read.ts";
@@ -65,14 +66,30 @@ export async function runSqlOver(run: SqlRun): Promise<QueryResult> {
 }
 
 /** Runs one SELECT over a query's rows, as the table `result`. */
-export async function runSql(input: QueryResult, sql: string): Promise<QueryResult> {
+export async function runSql(input: QueryResult | PagedQuery, sql: string): Promise<QueryResult> {
+  const result =
+    "pages" in input
+      ? { columns: input.columns, rows: completePages(input), truncated: false }
+      : complete(input);
+  return runSqlOver({ sql, tables: [{ name: "result", result }] });
+}
+
+/** The SELECT starts only after the final page passes the same checks as the first. */
+async function* completePages(input: PagedQuery): AsyncGenerator<QueryResult["rows"]> {
+  for await (const page of input.pages) {
+    checkSqlColumns(input.columns, page);
+    yield complete(page).rows;
+  }
+}
+
+function complete(input: QueryResult): QueryResult {
   if (input.truncated) {
     throw new CommandError(
       "invalid_input",
       `The query has more than ${SQL_ROW_LIMIT.toLocaleString("en-US")} rows, so SQL over them would leave some out. Narrow the query, or group it more coarsely.`,
     );
   }
-  return await runSqlOver({ sql, tables: [{ name: "result", result: input }] });
+  return input;
 }
 
 async function select(
