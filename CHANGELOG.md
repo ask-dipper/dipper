@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Driver trees keep your zoom when a branch finishes loading and release old branch data when you change filters. Upgrade step: none.
 - Typing on the Apps page updates matching rows faster in workspaces with many apps and hubs. Upgrade step: none.
 - Changing filters in an app uses less memory. Charts finish drawing without redrawing each time another card loads. Upgrade step: none.
 - Home and app pages make fewer requests for chat suggestions and pinned items. Upgrade step: none.
