@@ -638,6 +638,7 @@ describe("dbt.get and dbt.edit", () => {
     );
     expect(errorOf(staleSave).code).toBe("conflict");
     expect(errorOf(staleSave).message).toContain("fct_refunds.sql");
+    expect(errorOf(staleSave).message).toContain("draft.discard");
     await expect(
       runCommand("draft.check", { kind: "dbt", name: "fct_refunds", version: 1 }, as(OMAR)),
     ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });

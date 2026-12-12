@@ -8,9 +8,8 @@ import type { DraftStep } from "../drafts/kind.ts";
 import { namedVersion } from "../drafts/kind.ts";
 import type { Replacement } from "../drafts/replacement.ts";
 import { storeOf } from "../drafts/store.ts";
-import { replaced } from "../drafts/text-edit.ts";
+import { mustBeReadVersion, replaced } from "../drafts/text-edit.ts";
 import { readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
-import { CommandError } from "../errors.ts";
 import { publishChecked } from "./publish.ts";
 
 /** What every file draft stores beside the name it is kept by. */
@@ -83,15 +82,7 @@ export async function editFileDraft<D extends FileDraft, P extends FilePlan>(
   const { drafts, readCommand } = kind;
   const stored = await storeOf(drafts.store(context)).get(name);
   const start = stored.draft?.definition ?? (await kind.start(context, name));
-  const expected = stored.draft === undefined ? 0 : stored.version;
-  if (version !== (stored.draft && stored.version)) {
-    throw new CommandError(
-      "conflict",
-      stored.draft === undefined
-        ? `There is no draft of ${name} at version ${String(version)}. Leave the version out to start one from the published file.`
-        : `The draft of ${name} is at version ${String(expected)}. Read it with ${readCommand}, then name that version, so nobody changes a draft they haven't seen.`,
-    );
-  }
+  const expected = mustBeReadVersion(stored, version, { name, readCommand });
   // A draft the file changed under is told so, whatever the replacements are.
   await kind.live(context, start);
   const definition = { ...start, text: replaced(start.text, edits, { readCommand }) };
