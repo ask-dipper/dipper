@@ -5,9 +5,13 @@ Each Dipper version is one commit, tagged `v<version>` and published as a GitHub
 ([docs/release-policy.md](docs/release-policy.md)). Each client pins a version in its
 `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
-- Hosted chat no longer uses a developer’s personal Pi login or default model. Upgrade step: [set a provider API key and the client’s primary model](docs/new-client.md#run-the-live-web-app-as-a-service) to enable hosted chat.
 
 ## Unreleased
+
+- Hosted chat no longer uses a developer’s personal Pi login or default model. Upgrade step: [set a provider API key and the client’s primary model](docs/new-client.md#run-the-live-web-app-as-a-service) to enable hosted chat.
+- On hosts with Rust, large SQL queries and CSV downloads use less memory when reading results from Cube. Upgrade step: none.
+
+## 0.2.0
 
 - Large CSV downloads with multibyte text finish when the browser requests an uncompressed file. Upgrade step: none.
 - Chat keeps the newest answer in view as it loads, unless you scroll up to read earlier messages. Upgrade step: none.
