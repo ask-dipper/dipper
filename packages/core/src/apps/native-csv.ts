@@ -1,4 +1,4 @@
-// After the first page there are no missing dates to fill. A custom week's key
+// Read pages that cannot need missing dates filled. A custom week's key
 // changes in asRead, but its position, title and value in CSV stay the same.
 import Type from "typebox";
 import { Compile } from "typebox/compile";

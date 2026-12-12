@@ -213,3 +213,63 @@ describe("reading later pages directly", () => {
     expect(await everyRow(opened)).toEqual(["[hidden]", "[hidden]", "[hidden]"]);
   });
 });
+
+describe("reading the first page directly", () => {
+  const { annotation } = page(1, 2);
+  const header = async () => Promise.resolve({ annotation, total: 5 });
+  const prepare = () => async () =>
+    Promise.resolve({ annotation, page: { count: 2, text: "1,2" } });
+
+  it("checks the columns and counts the total before any rows are sent", async () => {
+    fake.replies.push(page(1, 2, 5), page(1, 2, 5));
+    const open = startDownload(9, 2);
+    const opened = await open(fake.cube, byChannel, prepare, header);
+    expect(opened.first).toMatchObject({
+      count: 2,
+      text: "1,2",
+      columns: [{ name: "orders.ordered_at.day" }, { name: "orders.net_revenue", aggType: "sum" }],
+      total: 5,
+    });
+    expect(opened.complete).toBe(false);
+    expect(await rejectionOf(open(fake.cube, byChannel, prepare, header))).toMatchObject({
+      code: "invalid_input",
+    });
+    expect(fake.queries).toHaveLength(2);
+  });
+
+  it("falls back on the same bytes if the reader returns a different annotation", async () => {
+    fake.replies.push(page(1, 2, 5));
+    const changed = { measures: {}, dimensions: {}, timeDimensions: {} };
+    const opened = await startDownload(9, 2)(
+      fake.cube,
+      byChannel,
+      () => async () => Promise.resolve({ annotation: changed, page: { count: 0 } }),
+      header,
+    );
+    expect(opened.first).toMatchObject({
+      rows: [{ "orders.net_revenue": 1 }, { "orders.net_revenue": 2 }],
+    });
+    expect(fake.queries).toHaveLength(1);
+  });
+
+  it("keeps a personal measure out of the first page reader", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.net_revenue", kind: "measure", meta: { pii: true } },
+    ]);
+    const request = { ...byChannel, query: { measures: ["orders.net_revenue"] } };
+    fake.replies.push(page(1, 2, 5));
+    const opened = await startDownload(9, 2)(
+      fake.cube,
+      request,
+      () => () => {
+        throw new Error("The reader cannot mask values");
+      },
+      () => {
+        throw new Error("A personal measure must skip header inspection");
+      },
+    );
+    expect(opened.first).toMatchObject({
+      rows: [{ "orders.net_revenue": "[hidden]" }, { "orders.net_revenue": "[hidden]" }],
+    });
+  });
+});

@@ -39,12 +39,39 @@ struct Reply<'a> {
     _total: f64,
 }
 
-fn read_reply(input: &[u8]) -> Option<Reply<'_>> {
+fn object<'a, T: Deserialize<'a>>(input: &'a [u8]) -> Option<T> {
     // serde also accepts a sequence for a struct. The Cube reply must be an object.
     if !input.trim_ascii_start().starts_with(b"{") {
         return None;
     }
-    let reply: Reply = serde_json::from_slice(input).ok()?;
+    serde_json::from_slice(input).ok()
+}
+
+#[napi(object, object_from_js = false)]
+pub struct Header {
+    pub annotation: String,
+    pub total: u32,
+}
+
+// Skip the rows without allocating them. Only after TypeScript checks the
+// columns and access can the normal page reader validate and render those rows.
+fn read_header(input: &[u8]) -> Option<Header> {
+    #[derive(Deserialize)]
+    struct Preview<'a> {
+        #[serde(borrow)]
+        annotation: &'a RawValue,
+        total: u32,
+        error: Option<IgnoredAny>,
+    }
+    let reply: Preview = object(input)?;
+    reply.error.is_none().then(|| Header {
+        annotation: reply.annotation.get().into(),
+        total: reply.total,
+    })
+}
+
+fn read_reply(input: &[u8]) -> Option<Reply<'_>> {
+    let reply: Reply = object(input)?;
     reply.error.is_none().then_some(reply)
 }
 

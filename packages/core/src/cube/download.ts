@@ -10,6 +10,8 @@ import {
   type Loaded,
   type Facts,
   type DirectPage,
+  type FirstPageReader,
+  type HeaderReader,
   type PageReader,
 } from "./client.ts";
 import { memberOf } from "./personal.ts";
@@ -20,9 +22,11 @@ export const PAGE_SIZE = 50_000;
 /** The most rows one download may have. */
 const DOWNLOAD_LIMIT = 1_000_000;
 
+type First<T> = T & { readonly columns: Column[]; readonly total: number };
+
 /** One query of a download: its first page, whether that page is every row, and the rest. */
 export interface OpenedQuery<T = never> {
-  readonly first: Loaded;
+  readonly first: Loaded | First<T>;
   readonly complete: boolean;
   /** The pages after the first, fetched as they are read. Empty when the first is complete. */
   readonly rest: AsyncIterable<Loaded | T>;
@@ -31,10 +35,12 @@ export interface OpenedQuery<T = never> {
 interface Counted {
   readonly count: number;
 }
+type Prepare<T> = (columns: readonly Column[]) => PageReader<T> | undefined;
 type OpenQuery = <T extends Counted = never>(
   cube: CubeConnection,
   request: LoadRequest,
-  prepare?: (columns: readonly Column[]) => PageReader<T> | undefined,
+  prepare?: Prepare<T>,
+  header?: HeaderReader,
 ) => Promise<OpenedQuery<T>>;
 
 interface Paging {
@@ -69,15 +75,17 @@ export function startDownload(
       throw error;
     }
   };
-  return async (cube, request, prepare) => {
+  return async (cube, request, prepare, header) => {
     const signal = AbortSignal.any([timeUp, ...(request.signal ? [request.signal] : [])]);
     const end = request.query.limit ?? Number.POSITIVE_INFINITY;
     return timed(async () => {
       const { fixed, facts } = await checkedPaging(cube, { ...request, signal });
       const limit = Math.min(pageSize, end);
-      const first = await load(cube, fixed, facts, { limit, offset: 0, total: true });
-      const complete = first.rows.length < limit || first.rows.length >= end;
-      rowsLeft.count -= complete ? first.rows.length : Math.min(totalOf(first), end);
+      const directFirst = firstReader(prepare, header);
+      const first = await load(cube, fixed, facts, { limit, offset: 0, total: true }, directFirst);
+      const count = "count" in first ? first.count : first.rows.length;
+      const complete = count < limit || count >= end;
+      rowsLeft.count -= complete ? count : Math.min(totalOf(first), end);
       if (rowsLeft.count < 0) {
         const most = maxRows.toLocaleString("en-US");
         const message = `The download has more than ${most} rows. Narrow the filters and try again.`;
@@ -96,7 +104,34 @@ export function startDownload(
   };
 }
 
-function totalOf(first: Loaded): number {
+function firstReader<T>(
+  prepare: Prepare<T> | undefined,
+  header: HeaderReader | undefined,
+): FirstPageReader<First<T>> | undefined {
+  if (prepare === undefined || header === undefined) {
+    return undefined;
+  }
+  return {
+    header,
+    prepare(columns, total) {
+      const read = prepare(columns);
+      if (read === undefined) {
+        return undefined;
+      }
+      return async (bytes) => {
+        const result = await read(bytes);
+        return result === undefined
+          ? undefined
+          : {
+              annotation: result.annotation,
+              page: { ...result.page, columns, total },
+            };
+      };
+    },
+  };
+}
+
+function totalOf(first: Pick<Loaded, "total">): number {
   if (first.total === undefined) {
     throw new CommandError("upstream", "Cube didn't say how many rows the download has.");
   }

@@ -97,6 +97,39 @@ const open = async (inputs: object) =>
   openDatasetCsv(context(), { app, dataset: "daily", inputs: { range: inputs } });
 
 describe("openDatasetCsv", () => {
+  it("writes a single large page in query order with spreadsheet escaping and zero counts", async () => {
+    const byChannel: App = {
+      ...app,
+      datasets: { channels: { dimensions: ["orders.channel"], measures: ["orders.count"] } },
+    };
+    const label = `=Sale,"🌙"${"x".repeat(150)}`;
+    const data = Array.from({ length: PAGE - 1 }, (_, i) => ({
+      "orders.count": i % 2 === 0 ? null : String(i),
+      "orders.channel": `${label}${String(i)}`,
+    }));
+    fake.replies.push({
+      data,
+      annotation: {
+        measures: { "orders.count": { title: "Count", type: "number" } },
+        dimensions: { "orders.channel": { title: "Channel", type: "string" } },
+        timeDimensions: {},
+      },
+      total: data.length,
+    });
+    const pieces = await openDatasetCsv(context(), {
+      app: byChannel,
+      dataset: "channels",
+      inputs: {},
+    });
+    expect(await linesOf(pieces)).toEqual([
+      "Channel,Count",
+      ...data.map(
+        (row) => `"'${row["orders.channel"].replaceAll('"', '""')}",${row["orders.count"] ?? "0"}`,
+      ),
+    ]);
+    expect(fake.queries).toHaveLength(1);
+  });
+
   it("writes both periods past the interactive limit, with the buckets Cube leaves out", async () => {
     const response = (query: unknown) =>
       JSON.stringify(query).includes("2026-01-01")

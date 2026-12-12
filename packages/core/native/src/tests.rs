@@ -169,3 +169,25 @@ fn missing_text_is_null_for_every_row_and_empty_pages_still_have_columns() {
         assert!(sum.iter().chain(avg).all(|n| n.is_nan()));
     }
 }
+
+#[test]
+fn reads_only_the_header_before_choosing_columns() {
+    let header = read_header(
+        br#"{"data":[{"sku":"annotation"}],"annotation":{"dimensions":{}},"total":50001}"#,
+    )
+    .unwrap();
+    assert_eq!(header.annotation, r#"{"dimensions":{}}"#);
+    assert_eq!(header.total, 50001);
+    for body in [
+        r#"{"annotation":{},"data":[]}"#,
+        r#"{"annotation":{},"total":"3"}"#,
+        r#"{"annotation":{},"total":null}"#,
+        r#"{"annotation":{},"total":-1}"#,
+        r#"{"annotation":{},"total":4294967296}"#,
+        r#"{"annotation":{},"total":3,"total":5}"#,
+        r#"{"annotation":{},"total":0,"error":"Continue wait"}"#,
+        r#"[{},0,null]"#,
+    ] {
+        assert!(read_header(body.as_bytes()).is_none(), "{body}");
+    }
+}
