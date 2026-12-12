@@ -43,6 +43,15 @@ export function cadenceAdvice(
 }
 
 export const CadenceChange = Type.Object({
+  recommended: Type.Optional(
+    Type.String({ description: "The recommended cadence for a library source." }),
+  ),
+  canOverlap: Type.Optional(
+    Type.Boolean({
+      description:
+        "At this speed, runs can overlap. Warn before asking for confirmation when true.",
+    }),
+  ),
   setting: Type.String({ description: "Where client.yaml sets it." }),
   from: Type.String({ description: "The cadence client.yaml gives it now." }),
   to: Type.String({ description: "The cadence it would run at." }),

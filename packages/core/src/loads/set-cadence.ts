@@ -7,7 +7,8 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
 import type { CadenceChange, CadenceSet } from "./cadence.ts";
-import { cadenceInWords } from "./cadence.ts";
+import { withOrigin } from "./origin.ts";
+import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
   cadenceIn,
   hasSetting,
@@ -115,7 +116,21 @@ async function planned(
     throw new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
   }
   const inWords = `${cadenceInWords(from)} to ${cadenceInWords(input.cadence).toLowerCase()}`;
-  const change = { setting, from, to: input.cadence, inWords, allowed };
+  const { origin } = await withOrigin(context, found);
+  const recommended = allowed.find((value) => cadenceAdvice(allowed, value) === "recommended");
+  const change = {
+    setting,
+    from,
+    to: input.cadence,
+    inWords,
+    allowed,
+    ...(origin === "library" && recommended !== undefined
+      ? {
+          recommended,
+          canOverlap: cadenceAdvice(allowed, input.cadence) === "can_overlap",
+        }
+      : {}),
+  };
   return { found, cron: timed.cron, change, dropped: droppedTime(text, cadence, input.cadence) };
 }
 
