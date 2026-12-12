@@ -104,21 +104,23 @@ function tabOf(hub: Hub, entry: HubApp, app: App): HubTab {
   };
 }
 
-/**
- * The hub's tabs for the person, in order: its apps they can see that aren't archived
- * (concept/access.md, concept/apps.md#archive). An app that is missing or has problems is left out
- * too, as app.list leaves it out, and `dipper validate` says why.
- */
-export async function tabsFor(context: Context, hub: Hub): Promise<HubTab[]> {
-  const apps = await readTabApps(context, hub);
+/** Missing, invalid, archived, and hidden apps never make a tab (concept/apps.md#archive). */
+export function tabApp(context: Context, checked: Checked | undefined): App | undefined {
+  if (checked?.ok !== true) {
+    return undefined;
+  }
+  const { app } = checked;
+  return app.archived === undefined && canSee(app, context.person) ? app : undefined;
+}
+
+/** The hub's tabs for the person, in the file's order. */
+export function tabsFor(
+  context: Context,
+  hub: Hub,
+  apps: readonly (Checked | undefined)[],
+): HubTab[] {
   return hub.apps.flatMap((entry, i) => {
-    const checked = apps[i];
-    if (checked?.ok !== true) {
-      return [];
-    }
-    const { app } = checked;
-    return app.archived === undefined && canSee(app, context.person)
-      ? [tabOf(hub, entry, app)]
-      : [];
+    const app = tabApp(context, apps[i]);
+    return app === undefined ? [] : [tabOf(hub, entry, app)];
   });
 }
