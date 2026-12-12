@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.3.7
+
 - Customer clustering prepares categorical traits and compares candidate groups faster. Upgrade step: none.
 
 ## 0.3.6
