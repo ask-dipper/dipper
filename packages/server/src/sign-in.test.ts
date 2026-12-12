@@ -159,6 +159,27 @@ describe("sign-in with an emailed link", () => {
     const opened = await call(started.port, (await askForLink(started, "sam@acme.com")) ?? "");
     started.listed.delete("sam@acme.com");
     expect(await started.signIn.emailOf({ cookie: cookiesOf(opened) })).toBeUndefined();
+    started.listed.add("sam@acme.com");
+    const fresh = await signInAs(started, "sam@acme.com");
+    expect(await started.signIn.emailOf({ cookie: fresh })).toBe("sam@acme.com");
+    expect(await started.signIn.emailOf({ cookie: cookiesOf(opened) })).toBeUndefined();
+  });
+
+  it("ends every browser session on an access change, even with no API keys", async () => {
+    const started = await start();
+    const { signIn, listed } = started;
+    const email = "sam@acme.com";
+    listed.add("maya@acme.com");
+    const sam = await signInAs(started, email);
+    const other = await signInAs(started, email);
+    const maya = await signInAs(started, "maya@acme.com");
+    listed.delete(email);
+    expect(await signIn.tokens.revokeAll(email)).toBe(0);
+    listed.add(email);
+    for (const cookie of [sam, other]) {
+      expect(await signIn.emailOf({ cookie })).toBeUndefined();
+    }
+    expect(await signIn.emailOf({ cookie: maya })).toBe("maya@acme.com");
   });
 });
 
