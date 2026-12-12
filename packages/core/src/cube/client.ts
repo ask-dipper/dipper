@@ -15,6 +15,8 @@ import {
   type QueryResult,
 } from "./schema.ts";
 import { displayFor, memberOf, personalMembers, refuseProbes } from "./personal.ts";
+import { queryReader } from "./column-page.ts";
+import type { DirectPage, FirstPageReader } from "./native-reader.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
@@ -171,11 +173,12 @@ export async function loadQuery(
   const facts = await checkMembers(cube, request);
   const counted = total === true ? { total } : {};
   const { limit } = request.query;
+  const reader = queryReader(request.query);
   if (limit !== undefined && limit <= ROW_LIMIT) {
-    return { ...(await load(cube, request, facts, counted)), truncated: false };
+    return { ...(await load(cube, request, facts, counted, reader)), truncated: false };
   }
   // One row more than the limit says whether Cube left rows out.
-  const loaded = await load(cube, request, facts, { limit: ROW_LIMIT + 1, ...counted });
+  const loaded = await load(cube, request, facts, { limit: ROW_LIMIT + 1, ...counted }, reader);
   const truncated = loaded.rows.length > ROW_LIMIT;
   if (truncated) {
     loaded.rows.length = ROW_LIMIT;
@@ -199,27 +202,6 @@ export async function checkMembers(cube: CubeConnection, request: LoadRequest): 
   const { facts } = list;
   refuseProbes(probedMembers(request.query), facts.personal);
   return facts;
-}
-
-/** A page reader may decline any reply. It must validate the rows and return the
- * original annotation so the client can check it against the expected columns. */
-export type PageReader<T> = (
-  bytes: Buffer,
-) => Promise<{ annotation: unknown; page: T } | undefined>;
-
-export interface DirectPage<T> {
-  readonly columns: readonly Column[];
-  readonly read: PageReader<T>;
-}
-
-export type HeaderReader = (
-  bytes: Buffer,
-) => Promise<{ annotation: unknown; total: number } | undefined>;
-
-/** On the first page the annotation must be checked before choosing a row reader. */
-export interface FirstPageReader<T> {
-  readonly header: HeaderReader;
-  readonly prepare: (columns: Column[], total: number) => PageReader<T> | undefined;
 }
 
 /**
@@ -288,7 +270,10 @@ async function prepareFirst<T>(
   query: CubeQuery,
   facts: Facts,
 ): Promise<DirectPage<T> | undefined> {
-  if (membersOf(query).some((name) => facts.personal.has(memberOf(name)))) {
+  if (
+    facts.personal.size > 0 &&
+    membersOf(query).some((name) => facts.personal.has(memberOf(name)))
+  ) {
     return undefined;
   }
   const header = await reader.header(bytes);

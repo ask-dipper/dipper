@@ -1,10 +1,15 @@
-// SQL can pass whole columns from the Cube reader to DuckDB. Other consumers still
-// need named rows, for example to add the dates Cube left out of a dataset.
+// SQL can pass whole columns from the Cube reader to DuckDB. Interactive queries
+// turn the same columns back into named rows, including dates for filling buckets.
 import Type from "typebox";
 import { Compile } from "typebox/compile";
-import type { DirectPage } from "./client.ts";
-import { MIN_NATIVE_BYTES, nativeReader } from "./native-reader.ts";
-import type { QueryResult } from "./schema.ts";
+import {
+  MIN_NATIVE_BYTES,
+  nativeReader,
+  readHeader,
+  type DirectPage,
+  type FirstPageReader,
+} from "./native-reader.ts";
+import type { CubeQuery, QueryResult } from "./schema.ts";
 
 type Series = Float64Array | (string | null)[];
 type Columns = QueryResult["columns"];
@@ -113,13 +118,49 @@ export function appendTo(rows: QueryResult["rows"], page: SqlPage): void {
     }
     return;
   }
-  const entries = [...page.rows.fields];
-  const empty = Object.fromEntries<null>(entries.map(([name]) => [name, null]));
+  // Unpack the map entries once per column instead of once per cell.
+  const entries = Array.from(page.rows.fields, ([name, values]) => ({ name, values }));
+  const empty = Object.fromEntries<null>(entries.map(({ name }) => [name, null]));
   for (let i = 0; i < page.rows.length; i += 1) {
     const row: QueryResult["rows"][number] = { ...empty };
-    for (const [name, values] of entries) {
+    for (const { name, values } of entries) {
       row[name] = cellAt(values, i);
     }
     rows.push(row);
   }
+}
+
+// Inspecting a reply and rebuilding named rows costs more than the ordinary
+// reader on small pages. Skip even the inspection for text-heavy queries.
+const MIN_QUERY_BYTES = 512 * 1024;
+
+const interactive: FirstPageReader<Omit<QueryResult, "truncated">> = {
+  async header(bytes) {
+    return bytes.length < MIN_QUERY_BYTES ? undefined : readHeader(bytes);
+  },
+  prepare(columns, total) {
+    const direct = columnReader(columns);
+    if (direct === undefined) {
+      return undefined;
+    }
+    return async (bytes) => {
+      const decoded = await direct.read(bytes);
+      if (decoded === undefined) {
+        return undefined;
+      }
+      const rows: QueryResult["rows"] = [];
+      appendTo(rows, decoded.page);
+      const count = total === undefined ? {} : { total };
+      return {
+        annotation: decoded.annotation,
+        page: { columns, rows, ...count },
+      };
+    };
+  },
+};
+
+export function queryReader(query: CubeQuery): typeof interactive | undefined {
+  const measures = query.measures?.length ?? 0;
+  const dimensions = (query.dimensions?.length ?? 0) + (query.timeDimensions?.length ?? 0);
+  return measures > 0 && measures >= dimensions ? interactive : undefined;
 }

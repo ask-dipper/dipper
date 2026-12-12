@@ -177,9 +177,10 @@ fn reads_only_the_header_before_choosing_columns() {
     )
     .unwrap();
     assert_eq!(header.annotation, r#"{"dimensions":{}}"#);
-    assert_eq!(header.total, 50001);
+    assert_eq!(header.total, Some(50001));
+    let uncounted = read_header(br#"{"annotation":{},"data":[]}"#).unwrap();
+    assert_eq!(uncounted.total, None);
     for body in [
-        r#"{"annotation":{},"data":[]}"#,
         r#"{"annotation":{},"total":"3"}"#,
         r#"{"annotation":{},"total":null}"#,
         r#"{"annotation":{},"total":-1}"#,

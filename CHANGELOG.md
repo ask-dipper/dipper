@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Large queries with many numeric measures return faster when the native Cube reader is installed. Upgrade step: none.
+
 ## 0.3.3
 
 - Dipper limits sign-in and OAuth request bodies to 1 MiB, including streamed forms. Upgrade step: none.
