@@ -2,8 +2,7 @@
 // changes in asRead, but its position, title and value in CSV stay the same.
 import Type from "typebox";
 import { Compile } from "typebox/compile";
-import type { PageReader } from "../cube/client.ts";
-import { MIN_NATIVE_BYTES, nativeReader } from "../cube/native-reader.ts";
+import { MIN_NATIVE_BYTES, nativeReader, type PageReader } from "../cube/native-reader.ts";
 import type { Column } from "../cube/schema.ts";
 import { zeroWhenEmpty } from "./buckets.ts";
 import type { Period } from "./csv.ts";

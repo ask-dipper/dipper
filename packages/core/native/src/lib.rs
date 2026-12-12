@@ -50,7 +50,12 @@ fn object<'a, T: Deserialize<'a>>(input: &'a [u8]) -> Option<T> {
 #[napi(object, object_from_js = false)]
 pub struct Header {
     pub annotation: String,
-    pub total: u32,
+    pub total: Option<u32>,
+}
+
+// Interactive queries may omit the count. A present null is still invalid.
+fn present_total<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u32>, D::Error> {
+    u32::deserialize(input).map(Some)
 }
 
 // Skip the rows without allocating them. Only after TypeScript checks the
@@ -60,7 +65,8 @@ fn read_header(input: &[u8]) -> Option<Header> {
     struct Preview<'a> {
         #[serde(borrow)]
         annotation: &'a RawValue,
-        total: u32,
+        #[serde(default, deserialize_with = "present_total")]
+        total: Option<u32>,
         error: Option<IgnoredAny>,
     }
     let reply: Preview = object(input)?;

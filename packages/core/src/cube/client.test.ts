@@ -8,6 +8,7 @@ import { testContext } from "../test/context.ts";
 import type { CubeQuery, QueryInput } from "./schema.ts";
 import { load, loadMembers, loadQuery, type CubeConnection, type Facts } from "./client.ts";
 import { queryRows } from "../query/run.ts";
+import * as native from "./native-reader.ts";
 
 const SECRET = "test-secret";
 
@@ -148,6 +149,46 @@ const hiddenParts: [string, CubeQuery][] = [
 ];
 
 describe("loadQuery", () => {
+  it("reads a large numeric reply through columns and preserves the total and truncation", async () => {
+    const data = Array.from({ length: 10_001 }, (_, i) => ({
+      "orders.ordered_at.day": "2026-02-28T00:00:00.000",
+      "orders.net_revenue": i === 0 ? null : String(i),
+    }));
+    const total = 25_000;
+    const annotation = JSON.stringify(loaded.annotation);
+    const readTable = vi.fn(() => ({
+      annotation,
+      count: data.length,
+      fields: [
+        JSON.stringify(data.map((row) => row["orders.ordered_at.day"])),
+        Float64Array.from(data, (_, i) => (i === 0 ? Number.NaN : i)),
+      ],
+    }));
+    const header = vi
+      .spyOn(native, "readHeader")
+      .mockResolvedValue({ annotation: loaded.annotation, total });
+    const reader = vi.spyOn(native, "nativeReader").mockReturnValue({
+      readHeader: () => ({ annotation, total }),
+      readTable,
+      renderCsv: () => undefined,
+    });
+    try {
+      replies = [{ status: 200, body: { ...loaded, data, total } }];
+      const result = await loadQuery(cube, request, { total: true });
+      expect(readTable).toHaveBeenCalledTimes(1);
+      expect(Object.keys(result)).toEqual(["columns", "rows", "total", "truncated"]);
+      expect(result.total).toBe(total);
+      expect(result.truncated).toBe(true);
+      expect(result.rows).toHaveLength(10_000);
+      expect(result.rows[0]).toEqual(data[0]);
+      expect(result.rows.at(-1)?.["orders.net_revenue"]).toBe(9999);
+      expect(loads()).toHaveLength(1);
+    } finally {
+      reader.mockRestore();
+      header.mockRestore();
+    }
+  });
+
   it("signs the caller's groups and sends the client's time zone", async () => {
     replies = [{ status: 200, body: loaded }];
     await loadQuery(cube, request);
@@ -161,6 +202,33 @@ describe("loadQuery", () => {
     expect(loads()[0]?.body).toEqual({
       query: { ...request.query, limit: 10_001, timezone: "America/New_York" },
     });
+  });
+
+  it("reuses an uncounted reply if the column reader declines it", async () => {
+    const data = Array.from({ length: 7500 }, () => ({
+      "orders.ordered_at.day": "2026-02-28T00:00:00.000",
+      "orders.net_revenue": "0x25",
+    }));
+    const readTable = vi.fn(() => undefined);
+    const header = vi
+      .spyOn(native, "readHeader")
+      .mockResolvedValue({ annotation: loaded.annotation });
+    const reader = vi.spyOn(native, "nativeReader").mockReturnValue({
+      readHeader: () => undefined,
+      readTable,
+      renderCsv: () => undefined,
+    });
+    try {
+      replies = [{ status: 200, body: { ...loaded, data } }];
+      const result = await loadQuery(cube, request);
+      expect(readTable).toHaveBeenCalledTimes(1);
+      expect(result.rows[0]?.["orders.net_revenue"]).toBe(37);
+      expect(result).not.toHaveProperty("total");
+      expect(loads()).toHaveLength(1);
+    } finally {
+      reader.mockRestore();
+      header.mockRestore();
+    }
   });
 
   it.each<[string, CubeQuery]>([["a limit above 10,000", { ...request.query, limit: 20_000 }]])(
