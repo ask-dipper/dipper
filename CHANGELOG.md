@@ -10,6 +10,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Chat can now look up up to three relevant commands before answering your first message. To opt in, set `DIPPER_JEV_DISCOVERY=1` alongside the TypeSafe key and restart the chat server. This shares opening text and permitted command summaries with TypeSafe. Upgrade step: none.
 
+## 0.3.4
+
+- Large queries with many numeric measures return faster when the native Cube reader is installed. Upgrade step: none.
+
 ## 0.3.3
 
 - Dipper limits sign-in and OAuth request bodies to 1 MiB, including streamed forms. Upgrade step: none.

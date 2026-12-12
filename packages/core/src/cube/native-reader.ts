@@ -3,9 +3,29 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import Type, { type Static } from "typebox";
 import { Compile } from "typebox/compile";
-import type { HeaderReader } from "./client.ts";
 import { nativeFile, target } from "./native-file.ts";
 import type { Column } from "./schema.ts";
+
+/** A page reader may decline any reply. It must validate the rows and return the
+ * original annotation so the client can check it against the expected columns. */
+export type PageReader<T> = (
+  bytes: Buffer,
+) => Promise<{ annotation: unknown; page: T } | undefined>;
+
+export interface DirectPage<T> {
+  readonly columns: readonly Column[];
+  readonly read: PageReader<T>;
+}
+
+export type HeaderReader = (
+  bytes: Buffer,
+) => Promise<{ annotation: unknown; total?: number } | undefined>;
+
+/** On the first page the annotation must be checked before choosing a row reader. */
+export interface FirstPageReader<T> {
+  readonly header: HeaderReader;
+  readonly prepare: (columns: Column[], total: number | undefined) => PageReader<T> | undefined;
+}
 
 const Binding = Type.Object({
   readHeader: Type.Function([Type.Unknown()], Type.Unknown()),
@@ -39,7 +59,7 @@ export function nativeReader(columns: readonly Column[]): Static<typeof Binding>
 export const MIN_NATIVE_BYTES = 128 * 1024;
 
 const header = Compile(
-  Type.Object({ annotation: Type.String(), total: Type.Integer({ minimum: 0 }) }),
+  Type.Object({ annotation: Type.String(), total: Type.Optional(Type.Integer({ minimum: 0 })) }),
 );
 
 /** Inspect the first reply without building a JavaScript object for every row. */
@@ -52,5 +72,5 @@ export const readHeader: HeaderReader = async (bytes) => {
     return undefined;
   }
   const annotation: unknown = JSON.parse(result.annotation);
-  return { annotation, total: result.total };
+  return result.total === undefined ? { annotation } : { annotation, total: result.total };
 };

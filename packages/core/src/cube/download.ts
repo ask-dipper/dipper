@@ -9,11 +9,8 @@ import {
   type LoadRequest,
   type Loaded,
   type Facts,
-  type DirectPage,
-  type FirstPageReader,
-  type HeaderReader,
-  type PageReader,
 } from "./client.ts";
+import type { DirectPage, FirstPageReader, HeaderReader, PageReader } from "./native-reader.ts";
 import { memberOf } from "./personal.ts";
 import { DOWNLOAD_TIME_LIMIT_MS, type Column, type CubeQuery } from "./schema.ts";
 
@@ -114,6 +111,9 @@ function firstReader<T>(
   return {
     header,
     prepare(columns, total) {
+      if (total === undefined) {
+        return undefined;
+      }
       const read = prepare(columns);
       if (read === undefined) {
         return undefined;
