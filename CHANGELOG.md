@@ -8,8 +8,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Customer clustering and driver analysis use less memory and prepare large samples faster. Upgrade step: none.
 - Customer clustering prepares categorical traits and compares candidate groups faster. Upgrade step: none.
+
+## 0.3.6
+
+- Customer clustering and driver analysis use less memory and prepare large samples faster. Upgrade step: none.
 
 ## 0.3.5
 
