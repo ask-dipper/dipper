@@ -1,7 +1,7 @@
 // The wording the Cube model gives a measure or dimension, as Cube's /meta reports it
 // (concept/metrics.md). discover and metric.list both read definitions through here.
 import Type from "typebox";
-import { Value } from "typebox/value";
+import { Compile } from "typebox/compile";
 import type { Meta } from "./client.ts";
 import { Better } from "./schema.ts";
 import { isIconName } from "@dipper/contracts";
@@ -26,8 +26,11 @@ export interface Wording {
   readonly copyOf?: string;
 }
 
-const Fields = Type.Record(Type.String(), Type.Unknown());
-const Aliases = Type.Array(Type.String());
+// The catalog checks these fields on every measure and dimension. Check them independently
+// so a typo in one doesn't hide the others.
+const validFields = Compile(Type.Record(Type.String(), Type.Unknown()));
+const validAliases = Compile(Type.Array(Type.String()));
+const validDirection = Compile(Better);
 
 /** The member's own title, as the app screens show it, not the one Cube prefixes with the cube's. */
 export function titleOf(member: MetaMember): string {
@@ -37,7 +40,7 @@ export function titleOf(member: MetaMember): string {
 
 /** Reads the wording in a member's meta. Never the agent's note, which only the agent reads. */
 export function wordingOf(meta: unknown): Wording {
-  const fields = Value.Check(Fields, meta) ? meta : {};
+  const fields = validFields.Check(meta) ? meta : {};
   const { aliases, better } = fields;
   const icon = textOf(fields["icon"]);
   const nuance = textOf(fields["nuance"]);
@@ -45,9 +48,9 @@ export function wordingOf(meta: unknown): Wording {
   const unlisted = fields["unlisted"] === true;
   const copyOf = textOf(fields["copy_of"]);
   return {
-    ...(Value.Check(Aliases, aliases) ? { aliases } : {}),
+    ...(validAliases.Check(aliases) ? { aliases } : {}),
     ...(icon !== undefined && isIconName(icon) ? { icon } : {}),
-    ...(Value.Check(Better, better) ? { better } : {}),
+    ...(validDirection.Check(better) ? { better } : {}),
     ...(nuance === undefined ? {} : { nuance }),
     ...(targetFor === undefined ? {} : { targetFor }),
     ...(unlisted ? { unlisted: true } : {}),

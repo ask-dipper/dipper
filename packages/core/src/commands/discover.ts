@@ -8,7 +8,7 @@ import { Definition, definitionsOf } from "../cube/definitions.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import { Term } from "../terms/term.ts";
 import { namedTerm, readTerms } from "../terms/file.ts";
-import { keysOf, namedIn } from "../metrics/match-names.ts";
+import { catalogKeys, keysOf, namedIn } from "../metrics/match-names.ts";
 
 const FoundTerm = Type.Object({
   ...Term.properties,
@@ -123,9 +123,13 @@ function ranked<T extends Searchable>(
   words: readonly string[],
   nameOf: (entry: T) => string,
 ): T[] {
+  const keys = catalogKeys();
   const scored = entries.map((entry) => {
+    if (words.length === 0) {
+      return { entry, score: 0 };
+    }
     const { title, description = "", aliases = [] } = entry;
-    const own = new Set(keysOf([nameOf(entry), title, description, ...aliases].join(" ")));
+    const own = new Set(keys([nameOf(entry), title, description, ...aliases].join(" ")));
     return { entry, score: words.filter((word) => own.has(word)).length };
   });
   const exactness = (entry: T) => (entry.exact === true ? 1 : 0);

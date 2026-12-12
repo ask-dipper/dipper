@@ -12,7 +12,7 @@ import type { DateRangeValue } from "../dates/expression.ts";
 import { CommandError } from "../errors.ts";
 import type { MirroredTile } from "./mirror/store.ts";
 import { homeDates, type HomeDay } from "./range.ts";
-import { metricsOf } from "../metrics/list.ts";
+import { metricDescriptions } from "../metrics/list.ts";
 import { canBeOnHome, type DatedMetric, type HomeRange } from "../metrics/result.ts";
 
 /** The names of a tile's datasets, its number and that number day by day, and of the input that holds its days. */
@@ -21,8 +21,8 @@ const DAILY = "daily";
 const DAYS = "days";
 
 /** The model's metrics that can be on Home. */
-export function datedMetrics(meta: Meta): DatedMetric[] {
-  return metricsOf(meta, []).filter(canBeOnHome);
+export function datedMetrics(meta: Meta, names?: readonly string[]): DatedMetric[] {
+  return metricDescriptions(meta, names).filter(canBeOnHome);
 }
 
 /**
@@ -30,7 +30,7 @@ export function datedMetrics(meta: Meta): DatedMetric[] {
  * the whole model's, as every group together sees it.
  */
 export function homeMetricProblems(meta: Meta, names: readonly string[]): string[] {
-  const all = new Map(metricsOf(meta, []).map((metric) => [metric.name, metric]));
+  const all = new Map(metricDescriptions(meta, names).map((metric) => [metric.name, metric]));
   return names.flatMap((name) => {
     const metric = all.get(name);
     if (metric === undefined) {
@@ -91,7 +91,7 @@ function valuesOf(rows: DatasetResult["current"]["rows"], metric: string): (numb
 async function dateOf(context: Context, name: string): Promise<string> {
   const groups = await modelGroups(context.repoDir);
   const meta = await loadMeta(context.cube, groups, context.signal);
-  const metric = datedMetrics(meta).find((each) => each.name === name);
+  const [metric] = datedMetrics(meta, [name]);
   if (metric === undefined) {
     throw new CommandError(
       "invalid_input",

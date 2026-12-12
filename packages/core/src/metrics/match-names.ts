@@ -21,7 +21,7 @@ export interface Ambiguous {
 interface Match {
   readonly start: number;
   readonly end: number;
-  readonly entry: Named;
+  readonly entries: Named[];
 }
 
 /**
@@ -34,10 +34,12 @@ export function namedIn(
   entries: readonly Named[],
 ): { exact: Set<string>; ambiguous: Ambiguous[] } {
   const words = wordsOf(text);
-  const keys = words.map(keyOf);
-  const kept = matchesIn(keys, entries).toSorted((a, b) => a.start - b.start);
+  if (words.length === 0) {
+    return { exact: new Set(), ambiguous: [] };
+  }
+  const kept = matchesIn(words.map(keyOf), indexNames(entries));
   return {
-    exact: new Set(kept.map(({ entry }) => entry.name)),
+    exact: new Set(kept.flatMap((match) => match.entries.map(({ name }) => name))),
     ambiguous: ambiguities(words, kept),
   };
 }
@@ -51,19 +53,21 @@ interface Token {
 
 /** A text's words in lowercase, each letter in one standard form, with where each one is. */
 function tokensOf(text: string): Token[] {
-  return [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((match) => ({
+  return [...text.matchAll(WORD)].map((match) => ({
     word: match[0].normalize("NFKC").toLowerCase(),
     from: match.index,
     to: match.index + match[0].length,
   }));
 }
 
+const WORD = /[\p{L}\p{M}\p{N}]+/gu;
+
 /**
  * A text's words in lowercase, without punctuation. Each letter takes one standard form first, so
  * an é typed as e plus an accent matches an é stored as one character.
  */
 function wordsOf(text: string): string[] {
-  return tokensOf(text.normalize("NFKC")).map(({ word }) => word);
+  return (text.normalize("NFKC").match(WORD) ?? []).map((word) => word.toLowerCase());
 }
 
 /** A text's words as matching compares them: each in its singular, so stockists is stockist. */
@@ -75,6 +79,21 @@ function keyOf(word: string): string {
   return pluralize.singular(word);
 }
 
+/** Read the singular of a repeated word once while processing a catalog. */
+export function catalogKeys(): (text: string) => string[] {
+  const singulars = new Map<string, string>();
+  function singular(word: string): string {
+    const found = singulars.get(word);
+    if (found !== undefined) {
+      return found;
+    }
+    const key = keyOf(word);
+    singulars.set(word, key);
+    return key;
+  }
+  return (text) => wordsOf(text).map(singular);
+}
+
 /**
  * A name's words as one string, so names that differ only in case, punctuation, or a plural are
  * equal.
@@ -83,44 +102,71 @@ export function phraseOf(text: string): string {
   return keysOf(text).join(" ");
 }
 
-/** Where a run of words starts in a text's words. */
-function startsOf(words: readonly string[], run: readonly string[]): number[] {
-  if (run.length === 0) {
-    return [];
+interface Candidate {
+  readonly run: readonly string[];
+  readonly entry: Named;
+}
+
+/** All titles and aliases that can start at a given word, in catalog order. */
+export interface NameIndex {
+  readonly byFirst: ReadonlyMap<string, readonly Candidate[]>;
+}
+
+/** Prepare the catalog once for the life of the ask box's vocabulary. */
+export function indexNames(entries: Iterable<Named>): NameIndex {
+  const keys = catalogKeys();
+  const byFirst = new Map<string, Candidate[]>();
+  for (const entry of entries) {
+    for (const name of [entry.title, ...(entry.aliases ?? [])]) {
+      const run = keys(name);
+      const first = run[0];
+      if (first !== undefined) {
+        const candidates = byFirst.get(first) ?? [];
+        candidates.push({ run, entry });
+        byFirst.set(first, candidates);
+      }
+    }
   }
-  return words.flatMap((_, start) =>
-    run.every((word, i) => words[start + i] === word) ? [start] : [],
-  );
+  return { byFirst };
 }
 
-/** Where the words name each entry by title or alias, without a name inside a longer one. */
-function matchesIn(keys: readonly string[], entries: readonly Named[]): Match[] {
-  const found = entries.flatMap((entry) =>
-    [entry.title, ...(entry.aliases ?? [])]
-      .map(keysOf)
-      .flatMap((run) =>
-        startsOf(keys, run).map((start) => ({ start, end: start + run.length, entry })),
-      ),
-  );
-  return found.filter((match) => !found.some((other) => inside(match, other)));
-}
-
-/** Whether a match lies inside a longer one. */
-function inside(match: Match, other: Match): boolean {
-  return (
-    other.start <= match.start &&
-    match.end <= other.end &&
-    other.end - other.start > match.end - match.start
-  );
+/**
+ * In text order, only the longest names at each word can survive. A match that ends before or at
+ * the furthest end so far is inside a longer one. One that extends past it is a partial overlap.
+ */
+function matchesIn(keys: readonly string[], { byFirst }: NameIndex): Match[] {
+  const matches: Match[] = [];
+  let furthest = 0;
+  for (const [start, word] of keys.entries()) {
+    const entries: Named[] = [];
+    let end = furthest;
+    for (const { run, entry } of byFirst.get(word) ?? []) {
+      const to = start + run.length;
+      if (to <= furthest || to < end || !run.every((key, i) => keys[start + i] === key)) {
+        continue;
+      }
+      if (to > end) {
+        entries.length = 0;
+        end = to;
+      }
+      entries.push(entry);
+    }
+    if (end > furthest) {
+      matches.push({ start, end, entries });
+      furthest = end;
+    }
+  }
+  return matches;
 }
 
 function ambiguities(words: readonly string[], matches: readonly Match[]): Ambiguous[] {
   const byWords = Map.groupBy(matches, ({ start, end }) => words.slice(start, end).join(" "));
-  return [...byWords].flatMap(([phrase, group]) =>
-    new Set(group.map(({ entry }) => meaningOf(entry))).size > 1
-      ? [{ words: phrase, names: [...new Set(group.map(({ entry }) => entry.name))].toSorted() }]
-      : [],
-  );
+  return [...byWords].flatMap(([phrase, group]) => {
+    const entries = group.flatMap((match) => match.entries);
+    return new Set(entries.map(meaningOf)).size > 1
+      ? [{ words: phrase, names: [...new Set(entries.map(({ name }) => name))].toSorted() }]
+      : [];
+  });
 }
 
 /**
@@ -149,12 +195,12 @@ export interface NameSpan {
  * Where the text names entries, by namedIn's rule, in the order the text has them. Words that
  * overlap words named before them are left out.
  */
-export function spansIn(text: string, entries: readonly Named[]): NameSpan[] {
+export function spansIn(text: string, entries: readonly Named[] | NameIndex): NameSpan[] {
   const tokens = tokensOf(text);
   const keys = tokens.map(({ word }) => keyOf(word));
-  const kept = matchesIn(keys, entries);
+  const kept = matchesIn(keys, "byFirst" in entries ? entries : indexNames(entries));
   const spans: NameSpan[] = [];
-  for (const group of byPlace(kept)) {
+  for (const group of kept) {
     const from = tokens[group.start]?.from ?? 0;
     const to = tokens[group.end - 1]?.to ?? from;
     if (from >= (spans.at(-1)?.to ?? 0)) {
@@ -162,28 +208,17 @@ export function spansIn(text: string, entries: readonly Named[]): NameSpan[] {
         from,
         to,
         words: text.slice(from, to),
-        names: oneForEachMeaning(group.matches),
+        names: oneForEachMeaning(group.entries),
       });
     }
   }
   return spans;
 }
 
-/** The matches that cover the same words together, in the text's order. */
-function byPlace(matches: readonly Match[]): { start: number; end: number; matches: Match[] }[] {
-  const places = Map.groupBy(matches, ({ start, end }) => `${String(start)} ${String(end)}`);
-  return [...places.values()]
-    .flatMap((group) => {
-      const [first] = group;
-      return first === undefined ? [] : [{ start: first.start, end: first.end, matches: group }];
-    })
-    .toSorted((a, b) => a.start - b.start);
-}
-
 /** One name for each thing the matches mean, in order, so a dimension two cubes have counts once. */
-function oneForEachMeaning(matches: readonly Match[]): string[] {
+function oneForEachMeaning(entries: readonly Named[]): string[] {
   const byMeaning = Map.groupBy(
-    matches.map(({ entry }) => entry).toSorted((a, b) => a.name.localeCompare(b.name)),
+    entries.toSorted((a, b) => a.name.localeCompare(b.name)),
     meaningOf,
   );
   return [...byMeaning.values()].flatMap(([entry]) => (entry === undefined ? [] : [entry.name]));

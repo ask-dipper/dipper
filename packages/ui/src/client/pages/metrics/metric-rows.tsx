@@ -2,7 +2,7 @@
 // nothing to show.
 import { DEFAULT_METRIC_ICON, type Metric } from "@dipper/core/browser";
 import { BookOpenIcon } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Bird } from "../../brand/bird.tsx";
@@ -15,7 +15,11 @@ import { Tag } from "../../components/tag.tsx";
 import { IconTile, Pill } from "./parts.tsx";
 import { areaOf, areaTitle } from "../../data/metric-area.ts";
 
-function MetricRow(props: { metric: Metric; current: boolean; onPick: () => void }): ReactNode {
+const MetricRow = memo(function MetricRow(props: {
+  metric: Metric;
+  current: boolean;
+  onPick: (name: string) => void;
+}): ReactNode {
   const { metric, current, onPick } = props;
   return (
     <li>
@@ -23,7 +27,9 @@ function MetricRow(props: { metric: Metric; current: boolean; onPick: () => void
         type="button"
         data-metric={metric.name}
         aria-current={current ? "true" : undefined}
-        onClick={onPick}
+        onClick={() => {
+          onPick(metric.name);
+        }}
         className={cn(
           "flex w-full items-center gap-3.5 px-5 py-3 text-left transition-colors",
           current ? "bg-selected" : "hover:bg-hover",
@@ -44,7 +50,7 @@ function MetricRow(props: { metric: Metric; current: boolean; onPick: () => void
       </button>
     </li>
   );
-}
+});
 
 /** A metric's draft, with its Draft mark, and whether it is new or changes a published metric. */
 function DraftRow(props: { row: MetricDraftRow; open: boolean; onOpen: () => void }): ReactNode {
@@ -115,6 +121,9 @@ export function MetricRows({ byArea, scrollTo, ...props }: MetricRowsProps): Rea
   const catalog = useRef<HTMLElement>(null);
   const groups = byArea ? groupsOf(props.metrics, props.drafts) : undefined;
   useEffect(() => {
+    if (scrollTo === undefined) {
+      return;
+    }
     const rows = catalog.current?.querySelectorAll("[data-metric]") ?? [];
     const row = [...rows].find((element) => element.getAttribute("data-metric") === scrollTo);
     row?.scrollIntoView({ block: "center" });
@@ -147,9 +156,7 @@ function MetricList(props: ListProps & { readonly title?: string }): ReactNode {
           key={metric.name}
           metric={metric}
           current={openDraft === undefined && metric.name === current}
-          onPick={() => {
-            onPick(metric.name);
-          }}
+          onPick={onPick}
         />
       ))}
       {drafts.map((row) => (

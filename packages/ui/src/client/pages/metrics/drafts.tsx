@@ -68,15 +68,19 @@ export function useDrafting({ api, load, browse, notify }: DraftingProps): Draft
   const [open, setOpen] = useState<string>();
   const rows = draftRows(drafts, loaded?.metrics ?? [], browse);
   const opened = rows.find((row) => row.draft.name === open);
-  const pick = (name: string) => {
-    setOpen(undefined);
-    browse.pick(name);
-  };
+  const { pick } = browse;
+  const onPick = useCallback(
+    (name: string) => {
+      setOpen(undefined);
+      pick(name);
+    },
+    [pick],
+  );
   return {
     rows,
     open: opened?.draft.name,
     onOpen: setOpen,
-    onPick: pick,
+    onPick,
     detail:
       opened === undefined ? undefined : (
         <DraftDetail

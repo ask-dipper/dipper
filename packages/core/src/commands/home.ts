@@ -90,7 +90,7 @@ export const homeSet = defineCommand({
 /** Refuses metrics that can't be on the person's Home, before anything changes. */
 async function refuseUnplaced(context: Context, metrics: readonly string[]): Promise<void> {
   const meta = await loadMeta(context.cube, context.person.groups, context.signal);
-  const dated = new Set(datedMetrics(meta).map(({ name }) => name));
+  const dated = new Set(datedMetrics(meta, metrics).map(({ name }) => name));
   const refused = metrics.filter((name) => !dated.has(name));
   if (refused.length > 0) {
     throw new CommandError(
@@ -115,8 +115,9 @@ async function homeOf(context: Context): Promise<HomeMetrics> {
     context.homeChoices?.get(personOf(context)),
     context.homeChoices?.getRange(personOf(context)),
   ]);
-  const dated = new Map(datedMetrics(meta).map((metric) => [metric.name, metric]));
-  const metrics = (chosen ?? context.homeMetrics ?? []).flatMap((name) => {
+  const names = chosen ?? context.homeMetrics ?? [];
+  const dated = new Map(datedMetrics(meta, names).map((metric) => [metric.name, metric]));
+  const metrics = names.flatMap((name) => {
     const metric = dated.get(name);
     return metric === undefined ? [] : [tileOf(metric)];
   });
@@ -164,7 +165,7 @@ export const homeMetricRun = defineCommand({
  */
 async function canRead(context: Context, metric: string, date: string): Promise<boolean> {
   const meta = await loadMeta(context.cube, context.person.groups, context.signal);
-  return datedMetrics(meta).some((each) => each.name === metric && each.date === date);
+  return datedMetrics(meta, [metric]).some((each) => each.date === date);
 }
 
 function tileOf({ name, icon, title, description, better }: DatedMetric): HomeMetric {
