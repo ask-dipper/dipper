@@ -48,8 +48,9 @@ export interface Cell {
   driver?: Driver;
   refs: string[];
 }
+export const lines = [2, 3, 4, 5, 6, 8, 9, 11, 12];
 export const address = (month: number, row: number): string =>
-  String.fromCharCode(66 + month) + String(row + 2);
+  String.fromCharCode(66 + month) + String(lines[row] ?? row + 2);
 const connected = (name: string, value: number, metric: string, i: number): Cell => ({
   name,
   value,

@@ -1,5 +1,5 @@
 // A second consumer of the same data. No separate dashboard state.
-import { ArrowUpRight, SlidersHorizontal, Table2 } from "lucide-react";
+import { LockKeyhole, ArrowUpRight, SlidersHorizontal, Table2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
@@ -138,11 +138,15 @@ function Adjust({ plan }: { plan: PlanProps }) {
         return (
           <label className="mt-6 block text-sm" key={name}>
             <span className="flex items-center justify-between gap-2 text-fg-2">
-              {name}
+              <span className="flex items-center gap-1">
+                {plan.locked(driver) && <LockKeyhole size={14} />}
+                {name}
+              </span>
               <b className="font-semibold text-foreground">{display(driver, value)}</b>
             </span>
             <input
               aria-label={name}
+              disabled={plan.locked(driver)}
               aria-valuetext={display(driver, value)}
               type="range"
               min={min}
@@ -152,7 +156,7 @@ function Adjust({ plan }: { plan: PlanProps }) {
               onChange={(e) => {
                 change(col, driver, e.currentTarget.valueAsNumber);
               }}
-              className="mt-3 w-full cursor-pointer accent-water-deep"
+              className="mt-3 w-full cursor-pointer accent-water-deep disabled:cursor-not-allowed disabled:opacity-50"
             />
           </label>
         );
