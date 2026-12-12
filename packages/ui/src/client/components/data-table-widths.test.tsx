@@ -52,56 +52,43 @@ const edge = (): HTMLElement => screen.getByRole("separator", { name: "Resize Bo
 describe("a column's own width", () => {
   const cells: Cells = { [body.name]: { width: 240 } };
 
-  it("fixes the column, and wraps its text there", () => {
-    const { container } = render(<DataTable result={result} painted={{ cells }} />);
+  it("keeps its width when switching from wrapping to showing the full text on hover", () => {
+    const { container, rerender } = render(<DataTable result={result} painted={{ cells }} />);
     expect(widths(container)).toEqual(["240px", ""]);
-    const text = shown(LONG);
-    expect(text.className).toContain("whitespace-normal");
-    expect(text.style.maxWidth).toBe("224px");
-  });
+    expect(shown(LONG).title).toBe("");
+    expect(shown(LONG).style.maxWidth).toBe("224px");
 
-  it("cuts its text there under wrap: false, with the full value on hover", () => {
     const cut: Cells = { [body.name]: { width: 240, wrap: false } };
-    const { container } = render(<DataTable result={result} painted={{ cells: cut }} />);
-    const text = shown(LONG);
-    expect(text.className).toContain("truncate");
-    expect(text.style.maxWidth).toBe("224px");
-    expect(text.title).toBe(LONG);
-    // The sizing row holds the width, not the column's widest text.
-    const sizer = container.querySelector("[data-sizer] td div");
-    expect(sizer?.textContent).toBe("");
-    expect(sizer instanceof HTMLElement ? sizer.style.width : "").toBe("224px");
-  });
-});
-
-describe("wrapping", () => {
-  it("breaks long text onto more lines by default, and measures each row", () => {
-    render(<DataTable result={result} />);
-    const text = shown(LONG);
-    expect(text.className).toContain("whitespace-normal");
-    expect(text.className).not.toContain("truncate");
-    expect(text.title).toBe("");
-    expect(text.closest("tr")?.getAttribute("data-index")).toBe("0");
+    rerender(<DataTable result={result} painted={{ cells: cut }} />);
+    expect(widths(container)).toEqual(["240px", ""]);
+    expect(shown(LONG).style.maxWidth).toBe("224px");
+    expect(shown(LONG).title).toBe(LONG);
   });
 });
 
 describe("resizing a column by hand", () => {
-  it("follows the pointer, and keeps the width it is let go at", () => {
+  it("saves a whole-pixel width on release and follows later changes to the app", () => {
     const onWidth = vi.fn();
-    const { container } = render(<DataTable result={result} onWidth={onWidth} />);
+    const { container, rerender } = render(<DataTable result={result} onWidth={onWidth} />);
     fireEvent.pointerDown(edge(), { clientX: 100, pointerId: 1 });
-    fireEvent.pointerMove(edge(), { clientX: 160, pointerId: 1 });
-    expect(widths(container)).toEqual(["260px", ""]);
+    fireEvent.pointerMove(edge(), { clientX: 160.6, pointerId: 1 });
+    expect(widths(container)).toEqual(["261px", ""]);
     expect(onWidth).not.toHaveBeenCalled();
-    fireEvent.pointerUp(edge(), { clientX: 160, pointerId: 1 });
-    expect(onWidth).toHaveBeenCalledWith(body.name, 260);
+    fireEvent.pointerUp(edge(), { clientX: 160.6, pointerId: 1 });
+    expect(onWidth).toHaveBeenCalledExactlyOnceWith(body.name, 261);
+
+    const cells = { [body.name]: { width: 360 } };
+    rerender(<DataTable result={result} painted={{ cells }} onWidth={onWidth} />);
+    expect(widths(container)).toEqual(["360px", ""]);
   });
 
-  it("stops at 48 pixels", () => {
+  it("keeps a dragged column between 48 and 960 pixels", () => {
     const { container } = render(<DataTable result={result} />);
     fireEvent.pointerDown(edge(), { clientX: 300, pointerId: 1 });
     fireEvent.pointerMove(edge(), { clientX: 0, pointerId: 1 });
     expect(widths(container)).toEqual(["48px", ""]);
+    fireEvent.pointerMove(edge(), { clientX: 2000, pointerId: 1 });
+    expect(widths(container)).toEqual(["960px", ""]);
   });
 
   it("moves 16 pixels for each arrow key, and keeps the width when the key is let go", () => {
@@ -116,13 +103,13 @@ describe("resizing a column by hand", () => {
 
   it("removes an edited column's own width on a double-click", () => {
     const onWidth = vi.fn();
-    const cells: Cells = { [body.name]: { width: 240 } };
+    const cells: Cells = { [body.name]: { width: 240 }, [stars.name]: { width: 120 } };
     const { container } = render(
       <DataTable result={result} painted={{ cells }} onWidth={onWidth} />,
     );
     fireEvent.doubleClick(edge());
     expect(onWidth).toHaveBeenCalledWith(body.name, undefined);
-    expect(widths(container)).toEqual(["", ""]);
+    expect(widths(container)).toEqual(["", "120px"]);
   });
 
   it("puts the app's width back on a double-click, when nothing is edited", () => {

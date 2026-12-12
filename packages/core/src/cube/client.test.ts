@@ -231,36 +231,26 @@ describe("loadQuery", () => {
     }
   });
 
-  it.each<[string, CubeQuery]>([["a limit above 10,000", { ...request.query, limit: 20_000 }]])(
-    "asks for 10,001 rows for %s, and marks a full reply cut at 10,000",
-    async (_, query) => {
-      const row = loaded.data[0];
-      replies = [
-        { status: 200, body: { ...loaded, data: Array.from({ length: 10_001 }, () => row) } },
-      ];
-      const result = await loadQuery(cube, { ...request, query });
-      expect(loads()[0]?.body).toMatchObject({ query: { limit: 10_001 } });
+  it.each([
+    { limit: 10_000, requested: 10_000, truncated: false },
+    { limit: 20_000, requested: 10_001, truncated: true },
+  ])(
+    "reports whether the row cap cut a full response for a limit of $limit",
+    async ({ limit, requested, truncated }) => {
+      const data = Array.from({ length: requested }, () => loaded.data[0]);
+      replies = [{ status: 200, body: { ...loaded, data } }];
+      const result = await loadQuery(cube, { ...request, query: { ...request.query, limit } });
+      expect(loads()[0]?.body).toMatchObject({ query: { limit: requested } });
       expect(result.rows).toHaveLength(10_000);
-      expect(result.truncated).toBe(true);
+      expect(result.truncated).toBe(truncated);
     },
   );
 
-  it("keeps a limit of 10,000 or less as the author set it, and never marks it cut", async () => {
-    const row = loaded.data[0];
+  it("returns typed rows without duplicate time columns after Cube asks it to wait", async () => {
     replies = [
-      { status: 200, body: { ...loaded, data: Array.from({ length: 10_000 }, () => row) } },
+      { status: 200, body: { error: "Continue wait" } },
+      { status: 200, body: loaded },
     ];
-    const result = await loadQuery(cube, {
-      ...request,
-      query: { ...request.query, limit: 10_000 },
-    });
-    expect(loads()[0]?.body).toMatchObject({ query: { limit: 10_000 } });
-    expect(result.rows).toHaveLength(10_000);
-    expect(result.truncated).toBe(false);
-  });
-
-  it("returns numbers as numbers and skips the time dimension's copy", async () => {
-    replies = [{ status: 200, body: loaded }];
     expect(await loadQuery(cube, request)).toEqual({
       columns: [
         { name: "orders.ordered_at.day", title: "Ordered at", type: "time" },
@@ -269,9 +259,15 @@ describe("loadQuery", () => {
       rows: [{ "orders.ordered_at.day": "2026-02-28T00:00:00.000", "orders.net_revenue": 200.1 }],
       truncated: false,
     });
+    expect(loads()).toHaveLength(2);
   });
 
-  it("keeps each column's short title and number format for labels", async () => {
+  it("keeps a measure's label and format alongside valid direction and sign hints", async () => {
+    visible = ["orders.net_revenue", "orders.count", "orders.ordered_at"];
+    metas = {
+      "orders.net_revenue": { better: "lower", negative: true },
+      "orders.count": { better: "up", negative: "yes" },
+    };
     const measures = {
       "orders.net_revenue": {
         title: "Orders Net Revenue",
@@ -279,28 +275,6 @@ describe("loadQuery", () => {
         type: "number",
         format: "currency",
       },
-    };
-    replies = [
-      { status: 200, body: { ...loaded, annotation: { ...loaded.annotation, measures } } },
-    ];
-    const { columns } = await loadQuery(cube, request);
-    expect(columns[1]).toEqual({
-      name: "orders.net_revenue",
-      title: "Orders Net Revenue",
-      shortTitle: "Net Revenue",
-      type: "number",
-      format: "currency",
-    });
-  });
-
-  it("marks a measure with its direction and sign from its model meta, skipping a typo", async () => {
-    visible = ["orders.net_revenue", "orders.count", "orders.ordered_at"];
-    metas = {
-      "orders.net_revenue": { better: "lower", negative: true },
-      "orders.count": { better: "up", negative: "yes" },
-    };
-    const measures = {
-      "orders.net_revenue": { title: "Net Revenue", type: "number" },
       "orders.count": { title: "Count", type: "number" },
     };
     replies = [
@@ -311,8 +285,10 @@ describe("loadQuery", () => {
     expect(columns.slice(1)).toEqual([
       {
         name: "orders.net_revenue",
-        title: "Net Revenue",
+        title: "Orders Net Revenue",
+        shortTitle: "Net Revenue",
         type: "number",
+        format: "currency",
         better: "lower",
         negative: true,
       },
@@ -320,7 +296,7 @@ describe("loadQuery", () => {
     ]);
   });
 
-  it("orders columns as the query names them, whatever order Cube sends", async () => {
+  it("shows each column once in query order, even when Cube returns them reversed", async () => {
     visible = ["orders.net_revenue", "orders.count", "orders.channel", "orders.region"];
     const annotation = (names: string[]) =>
       Object.fromEntries(names.map((name) => [name, { title: name, type: "string" }]));
@@ -338,7 +314,7 @@ describe("loadQuery", () => {
       },
     ];
     const query = {
-      measures: ["orders.net_revenue", "orders.count"],
+      measures: ["orders.net_revenue", "orders.count", "orders.net_revenue"],
       dimensions: ["orders.channel", "orders.region"],
     };
     const result = await loadQuery(cube, { ...request, query });
@@ -348,15 +324,6 @@ describe("loadQuery", () => {
       "orders.net_revenue",
       "orders.count",
     ]);
-  });
-
-  it("asks again while Cube says to keep waiting", async () => {
-    replies = [
-      { status: 200, body: { error: "Continue wait" } },
-      { status: 200, body: loaded },
-    ];
-    expect(await loadQuery(cube, request)).toMatchObject({ rows: [{}] });
-    expect(loads()).toHaveLength(2);
   });
 
   it.each(hiddenParts)(
@@ -474,7 +441,10 @@ describe("loadQuery", () => {
       { status: 0, body: null, reset: true },
       { status: 200, body: loaded },
     ];
-    expect(await loadQuery(cube, request)).toMatchObject({ rows: [{}] });
+    expect(await loadQuery(cube, request)).toMatchObject({
+      rows: [{ "orders.net_revenue": 200.1 }],
+    });
+    expect(loads()).toHaveLength(2);
     replies = [
       { status: 0, body: null, reset: true },
       { status: 0, body: null, reset: true },

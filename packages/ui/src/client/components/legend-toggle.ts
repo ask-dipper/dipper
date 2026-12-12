@@ -36,7 +36,7 @@ const allShown = (hidden: Hidden, ids: readonly string[]): boolean =>
  * The hidden identities that apply to `ids`: none when the legend isn't shown (fewer than two
  * items) or when every current item was hidden, so a chart never draws nothing.
  */
-export function activeHidden(hidden: Hidden, ids: readonly string[]): Hidden {
+function activeHidden(hidden: Hidden, ids: readonly string[]): Hidden {
   if (hidden.size === 0 || allShown(hidden, ids)) {
     return NONE;
   }
@@ -55,7 +55,7 @@ function normalized(hidden: Hidden, ids: readonly string[]): Set<string> {
 }
 
 /** The hidden items once this one is clicked. The last one shown stays: a chart draws something. */
-export function toggled(hidden: Hidden, ids: readonly string[], id: string): Hidden {
+function toggled(hidden: Hidden, ids: readonly string[], id: string): Hidden {
   const next = normalized(hidden, ids);
   if (next.delete(id)) {
     return next;
@@ -68,7 +68,7 @@ export function toggled(hidden: Hidden, ids: readonly string[], id: string): Hid
  * The hidden items once this one is double-clicked: all the others, or none when it was already
  * alone. The double-click's own two clicks toggle the item first, and leave it as it was.
  */
-export function isolated(hidden: Hidden, ids: readonly string[], id: string): Hidden {
+function isolated(hidden: Hidden, ids: readonly string[], id: string): Hidden {
   const next = normalized(hidden, ids);
   const alone = !next.has(id) && ids.every((other) => other === id || next.has(other));
   return new Set(alone ? [] : ids.filter((other) => other !== id));

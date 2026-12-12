@@ -100,33 +100,20 @@ const JOINED = {
 };
 
 describe("a one-to-one join", () => {
-  it("is refused unless dbt tests the cube's own join column as unique", async () => {
-    const { who } = await omar();
-    const preview = async (ask: object): Promise<Envelope> =>
-      runCommand("cube.join.preview", { ...TO_ORDERS, relationship: "one_to_one", ...ask }, who);
-    expect(await preview({}).then(text)).toBe(
+  it("refuses an untested key and saves the one-to-one join previewed with a unique column", async () => {
+    const { repoDir, who } = await omar();
+    const untested = { ...TO_ORDERS, relationship: "one_to_one" };
+    expect(text(await runCommand("cube.join.preview", untested, who))).toBe(
       "dbt doesn't test order_id of fct_visits as unique, so the join can't be one-to-one. Add the test in dbt, or join many-to-one.",
     );
+    const tested = { ...untested, column: "visit_id", to_column: "order_id" };
     cubeRuns(fake, "visits.sessions");
-    expect(await preview({ column: "visit_id", to_column: "order_id" })).toMatchObject({
+    expect(await runCommand("cube.join.preview", tested, who)).toMatchObject({
       ok: true,
       result: { sql: "{CUBE}.visit_id = {orders}.order_id" },
     });
-  });
-
-  it("is written as one_to_one", async () => {
-    const { repoDir, who } = await omar();
     cubeRuns(fake, "visits.sessions");
-    const added = await runCommand(
-      "cube.join.add",
-      {
-        ...TO_ORDERS,
-        column: "visit_id",
-        to_column: "order_id",
-        relationship: "one_to_one",
-      },
-      who,
-    );
+    const added = await runCommand("cube.join.add", tested, who);
     expect(added.ok).toBe(true);
     expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toContain("relationship: one_to_one");
   });
@@ -141,8 +128,11 @@ describe("cube.join.preview", () => {
       ok: true,
       result: { ...JOINED, key: { column: "order_id", tested: true } },
     });
-    expect(JSON.stringify(fake.queries)).toContain(
-      '"measures":["visits.sessions"],"dimensions":["orders.email"]',
+    expect(fake.queries).toContainEqual(
+      expect.objectContaining({
+        measures: ["visits.sessions"],
+        dimensions: ["orders.email"],
+      }),
     );
     expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toBe(visits);
   });
@@ -153,9 +143,10 @@ describe("cube.join.preview", () => {
     cubeRuns(fake, "visits.sessions");
     const shown = await runCommand("cube.join.preview", TO_PRODUCTS, who);
     // No query may name the products' key, so the one across the join names a metric of each.
-    expect(JSON.stringify(fake.queries.at(-1))).toContain(
-      '"measures":["visits.sessions","products.count"],"limit":1',
-    );
+    expect(fake.queries.at(-1)).toMatchObject({
+      measures: ["visits.sessions", "products.count"],
+      limit: 1,
+    });
     expect(shown).toMatchObject({
       ok: true,
       result: {

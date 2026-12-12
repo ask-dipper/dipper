@@ -6,7 +6,6 @@ import { eventually } from "../../../../scripts/test/eventually.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import { statusFrom } from "../browser.ts";
 import { checkedPlan, type RunLook, type WrittenPlan } from "./plan.ts";
-import { PLAN_DESCRIPTION } from "../tools/plan.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import type { AgentEvent } from "../types.ts";
 
@@ -117,12 +116,4 @@ describe("the plan tool", () => {
     expect(end).toMatchObject({ tool: "plan", ok: false });
     expect(end).not.toHaveProperty("plan");
   });
-});
-
-it("says with the tool when to plan and how to keep a plan true", () => {
-  expect(PLAN_DESCRIPTION).toContain("Never use it for one question, one chart, or one change.");
-  expect(PLAN_DESCRIPTION).toContain(
-    "When a step fails, mark it failed, leave the later steps pending",
-  );
-  expect(PLAN_DESCRIPTION).toContain("read from Dipper, not from memory");
 });

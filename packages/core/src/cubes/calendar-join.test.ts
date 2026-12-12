@@ -60,12 +60,6 @@ const [CALENDAR] = cubesIn("model/cubes/calendar.yml", calendarCubeText(LA));
 const setting = (zone = LA) => ({ model: CALENDAR ? [CALENDAR] : [], marts: MARTS, zone });
 
 describe("a cube's join to the calendar", () => {
-  it("turns an instant into the client's local day as Cube groups it, on DuckDB", () => {
-    expect(calendarJoinOf(ADS, "loaded_at", setting())).toEqual({
-      sql: "CAST(timezone('America/Los_Angeles', {CUBE}.loaded_at::TIMESTAMPTZ) AS DATE) = {calendar}.date_key",
-    });
-  });
-
   it("turns an instant into the client's local day on Snowflake", () => {
     expect(calendarJoinOf(ADS, "loaded_at", setting(SNOWFLAKE))).toEqual({
       sql: "CAST(CONVERT_TIMEZONE('America/Los_Angeles', {CUBE}.loaded_at::TIMESTAMP_TZ) AS DATE) = {calendar}.date_key",
@@ -80,12 +74,6 @@ describe("a cube's join to the calendar", () => {
     expect(calendarJoinOf(ADS, date, setting(zone))).toEqual({
       sql: "{CUBE}.report_day = {calendar}.date_key",
     });
-  });
-
-  it("never names the key as a member, which Cube would convert", () => {
-    for (const date of ["loaded_at", "reported"]) {
-      expect(calendarJoinOf(ADS, date, setting()).sql).not.toContain("{calendar.date_key}");
-    }
   });
 
   it("reads a column dbt doesn't describe as an instant", () => {

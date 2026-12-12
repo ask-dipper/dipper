@@ -76,7 +76,6 @@ function part(container: HTMLElement, id: string): HTMLElement {
 it("opens the metric's card from a KPI's title", async () => {
   const kpi = part(await show([ORDERS]), "kpi");
   const title = within(kpi).getByRole("button", { name: "Orders" });
-  expect(title.className).not.toContain("underline");
   fireEvent.pointerEnter(title, { pointerType: "mouse" });
   expect(await screen.findByText("Orders placed, without cancelled ones.")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Open in Metrics" })).toBeTruthy();

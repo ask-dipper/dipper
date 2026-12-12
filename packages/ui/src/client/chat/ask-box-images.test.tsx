@@ -44,18 +44,7 @@ const images = async (count: number) => {
 };
 
 describe("images in the ask box", () => {
-  it("adds a pasted image above the text and sends it with the message", async () => {
-    const { box, onSend } = show();
-    paste(box, [file("shot.png", "image/png")]);
-    const [image] = await images(1);
-    expect(image?.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
-    typeIn(box, "What is this?");
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith({ text: "What is this?", images: [PNG] });
-    expect(screen.queryByRole("img")).toBeNull();
-  });
-
-  it("keeps the message in the box until its pasted image is ready", async () => {
+  it("waits for a pasted image, shows it, and sends it with the message", async () => {
     const ready = Promise.withResolvers<Awaited<ReturnType<Shrink>>>();
     const { box, onSend } = show({ shrinks: async () => ready.promise });
     typeIn(box, "What is this?");
@@ -68,8 +57,11 @@ describe("images in the ask box", () => {
       ready.resolve(PNG);
       await ready.promise;
     });
+    const [image] = await images(1);
+    expect(image?.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith({ text: "What is this?", images: [PNG] });
+    expect(onSend).toHaveBeenCalledExactlyOnceWith({ text: "What is this?", images: [PNG] });
+    expect(screen.queryByRole("img")).toBeNull();
   });
 
   it("doesn't carry a pending image into a new chat", async () => {
@@ -100,38 +92,40 @@ describe("images in the ask box", () => {
     expect(onSend).toHaveBeenCalledWith({ text: "", images: [PNG] });
   });
 
-  it("removes an image, and then has nothing to send", async () => {
-    const { box } = show();
-    paste(box, [file("shot.png", "image/png")]);
+  it("takes an image dropped beside the text, then has nothing to send after removal", async () => {
+    show();
+    const send = screen.getByRole("button", { name: "Send" });
+    const dataTransfer = { files: [file("a.jpg", "image/jpeg")], types: ["Files"] };
+    expect(fireEvent.drop(send, { dataTransfer })).toBe(false);
     await images(1);
     fireEvent.click(screen.getByRole("button", { name: "Remove image 1" }));
     expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
+    expect(send).toHaveProperty("disabled", true);
   });
 
-  it("takes an image dropped on the box", async () => {
-    const { box } = show();
-    const container = box.closest("div.relative");
-    if (container === null) {
-      throw new Error("The ask box has no container.");
-    }
-    fireEvent.drop(container, {
-      dataTransfer: { files: [file("a.jpg", "image/jpeg")], types: ["Files"] },
-    });
-    expect(await images(1)).toHaveLength(1);
-  });
-
-  it("leaves a file that isn't an image alone", () => {
-    const { box } = show();
-    paste(box, [file("report.pdf", "application/pdf")]);
+  it("sends only the text when pasted files have unsupported or missing types", () => {
+    const { box, onSend } = show();
+    typeIn(box, "What is this?");
+    paste(box, [
+      file("report.pdf", "application/pdf"),
+      file("a.svg", "image/svg+xml"),
+      file("b.png", ""),
+    ]);
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSend).toHaveBeenCalledExactlyOnceWith({ text: "What is this?" });
   });
 
-  it("takes four images and says a fifth is one too many", async () => {
+  it("takes PNG, JPEG, WebP and GIF images and says a fifth is one too many", async () => {
     const { box } = show();
-    const five = ["a", "b", "c", "d", "e"].map((name) => file(`${name}.png`, "image/png"));
-    paste(box, five);
+    paste(box, [
+      file("a.png", "image/png"),
+      file("b.jpg", "image/jpeg"),
+      file("c.webp", "image/webp"),
+      file("d.gif", "image/gif"),
+      file("e.png", "image/png"),
+    ]);
     await images(4);
     expect(screen.getByRole("status").textContent).toBe("A message holds up to 4 images.");
   });

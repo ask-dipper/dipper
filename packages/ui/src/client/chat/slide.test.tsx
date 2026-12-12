@@ -1,7 +1,9 @@
 // The chat panel slides in from the right and back out (slide.tsx), in the shell.
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
 import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
+import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 
 beforeEach(() => {
@@ -24,56 +26,35 @@ function strip(): HTMLElement {
   return parent;
 }
 
-async function shown(): Promise<void> {
+async function openChat(): Promise<void> {
   show(fakeChat());
   await screen.findByRole("button", { name: "Ask" });
+  toggle();
+  expect(strip().style.width).toBe("0px");
+  await eventually(() => {
+    expect(strip().style.width).toBe("auto");
+  });
 }
 
 describe("the chat panel's slide", () => {
-  it("opens from no width, clipped so the panel never hangs off the page", async () => {
-    await shown();
+  it("slides in and becomes unreachable as soon as it starts to slide out", async () => {
+    await openChat();
+    expect(screen.getByRole("complementary", { name: "Ask Dipper" })).toBeTruthy();
     toggle();
-    expect(strip().style.width).toBe("0px");
-    expect(strip().className).toContain("overflow-x-clip");
-    // Once it is open, nothing clips the resize handle, which sits across the panel's edge.
-    await waitFor(() => {
-      expect(strip().className).not.toContain("overflow-x-clip");
-    });
-    expect(strip().style.width).not.toBe("0px");
-  });
-
-  it("stays while it slides shut, out of reach, and then goes", async () => {
-    await shown();
-    toggle();
-    await waitFor(() => {
-      expect(strip().className).not.toContain("overflow-x-clip");
-    });
-    toggle();
-    expect(panel()).not.toBeNull();
     expect(strip().inert).toBe(true);
-    expect(strip().className).toContain("overflow-x-clip");
     expect(screen.queryByRole("complementary", { name: "Ask Dipper" })).toBeNull();
-    await waitFor(() => {
+    await eventually(() => {
       expect(panel()).toBeNull();
     });
   });
 
-  it("opens again from where it was when asked for while it shuts", async () => {
-    await shown();
-    toggle();
-    await waitFor(() => {
-      expect(strip().className).not.toContain("overflow-x-clip");
-    });
-    const first = panel();
+  it("keeps the unsent question when reopened mid-slide", async () => {
+    await openChat();
+    const box = () => screen.getByRole("textbox", { name: "Ask a question…" });
+    typeIn(box(), "And last week?");
     toggle();
     toggle();
-    expect(panel()).toBe(first);
     expect(strip().inert).toBe(false);
-    expect(screen.getByRole("complementary", { name: "Ask Dipper" })).toBe<HTMLElement | null>(
-      first,
-    );
-    await waitFor(() => {
-      expect(strip().className).not.toContain("overflow-x-clip");
-    });
+    expect(box().textContent).toBe("And last week?");
   });
 });

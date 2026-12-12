@@ -2,7 +2,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { CubeQuery } from "../cube/schema.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -64,6 +67,39 @@ const byChannel = {
   dimensions: ["orders.sales_channel"],
 };
 
+const RangeQuery = Type.Object({
+  timeDimensions: CubeQuery.properties.timeDimensions,
+  offset: Type.Optional(Type.Integer()),
+});
+
+/** Answer only once both reads are in flight, whichever arrived first. */
+async function runTogether(
+  input: unknown,
+  firstRange: string,
+  answer: (first: ServerResponse, second: ServerResponse) => void,
+) {
+  let first: ServerResponse | undefined;
+  let second: ServerResponse | undefined;
+  const held = await startFakeCube({
+    load: (query, response) => {
+      if (Value.Parse(RangeQuery, query).timeDimensions?.[0]?.dateRange === firstRange) {
+        first = response;
+      } else {
+        second = response;
+      }
+      if (first && second) {
+        answer(first, second);
+      }
+    },
+  });
+  // Closing the server here would cancel pending reads on the caller's behalf.
+  onTestFinished(() => {
+    held.close();
+  });
+  held.members.set("everyone", cube.members.get("everyone") ?? []);
+  return runCommand("query.run", input, { ...context, cube: held.cube });
+}
+
 describe("query.run", () => {
   it("sends segments, nested filters, ungrouped, and a sort by granularity to Cube", async () => {
     cube.replies.push(reply([]));
@@ -117,10 +153,19 @@ describe("query.run", () => {
       "orders.order_value": "2",
     }));
 
-  it("runs sql over every row of a query with more rows than it returns", async () => {
+  it("shows only the first 10,000 rows but runs SQL over all of them", async () => {
     const rows = manyRows(12_000);
-    // The first 10,001 as a result reads them, then every row a page at a time.
-    cube.replies.push(reply(rows.slice(0, 10_001)), reply(rows));
+    const firstPage = reply(rows.slice(0, 10_001));
+    cube.replies.push(firstPage);
+    const plain = await runCommand("query.run", byChannel, context);
+    expect(plain).toMatchObject({ ok: true, result: { truncated: true } });
+    expect(plain).toHaveProperty("result.rows.length", 10_000);
+    expect(plain).toHaveProperty("result.rows.9999", {
+      "orders.sales_channel": "c9999",
+      "orders.order_value": 2,
+    });
+
+    cube.replies.push(firstPage, reply(rows));
     const sql = "SELECT count(*) AS n, sum(orders_order_value) AS value FROM result";
     const result = await runCommand("query.run", { ...byChannel, sql }, context);
     expect(result).toMatchObject({
@@ -133,29 +178,7 @@ describe("query.run", () => {
     });
   });
 
-  it("returns the first 10,000 rows of such a query without sql", async () => {
-    cube.replies.push(reply(manyRows(10_001)));
-    const plain = await runCommand("query.run", byChannel, context);
-    expect(plain).toMatchObject({ ok: true, result: { truncated: true } });
-  });
-
   it("runs each compared date range at once and stacks them with the range on each row", async () => {
-    // The first range's answer is held, so the second range is asked before it comes only when
-    // the two run at once.
-    let firstAnswered = false;
-    let askedTogether = false;
-    const byRange = (query: unknown) => {
-      if (JSON.stringify(query).includes('"dateRange":"this month"')) {
-        setTimeout(() => (firstAnswered = true), 100);
-        return {
-          ...reply([{ "orders.sales_channel": "web", "orders.order_value": "10" }]),
-          delayMs: 100,
-        };
-      }
-      askedTogether = !firstAnswered;
-      return reply([{ "orders.sales_channel": "web", "orders.order_value": "7" }]);
-    };
-    cube.replies.push(byRange, byRange);
     const query = {
       ...byChannel,
       timeDimensions: [
@@ -165,8 +188,12 @@ describe("query.run", () => {
         },
       ],
     };
-    const result = await runCommand("query.run", query, context);
-    expect(askedTogether).toBe(true);
+    const result = await runTogether(query, "this month", (first, second) => {
+      const answered = (value: string) =>
+        JSON.stringify(reply([{ "orders.sales_channel": "web", "orders.order_value": value }]));
+      second.end(answered("7"));
+      first.end(answered("10"));
+    });
     expect(result).toMatchObject({
       ok: true,
       result: {
@@ -181,7 +208,7 @@ describe("query.run", () => {
 
   it("counts both ranges and runs SQL with every row labelled by its own date range", async () => {
     const byRange = (query: unknown) =>
-      JSON.stringify(query).includes("this month")
+      Value.Parse(RangeQuery, query).timeDimensions?.[0]?.dateRange === "this month"
         ? reply(manyRows(3), { total: 12 })
         : reply(manyRows(5), { total: 21 });
     cube.replies.push(byRange, byRange);
@@ -208,11 +235,11 @@ describe("query.run", () => {
 
   it("keeps a paged range before its faster comparison, including the boundary rows", async () => {
     const byRange = (query: unknown) => {
-      const request = JSON.stringify(query);
-      if (request.includes("yesterday")) {
+      const { timeDimensions, offset } = Value.Parse(RangeQuery, query);
+      if (timeDimensions?.[0]?.dateRange === "yesterday") {
         return reply(manyRows(2), { total: 2 });
       }
-      const count = request.includes('"offset":') ? 12_000 : 10_001;
+      const count = offset === undefined ? 10_001 : 12_000;
       return reply(manyRows(count), { total: 12_000, delayMs: 15 });
     };
     cube.replies.push(byRange, byRange, byRange);
@@ -269,43 +296,22 @@ describe("query.run", () => {
 
   it("stops a pending first range if a comparison fails while it is still reading", async () => {
     const closed = Promise.withResolvers<boolean>();
-    let first: ServerResponse | undefined;
-    let second: ServerResponse | undefined;
-    const held = await startFakeCube({
-      load: (query, response) => {
-        if (JSON.stringify(query).includes("yesterday")) {
-          second = response;
-        } else {
-          first = response;
-          first.once("close", () => {
-            closed.resolve(response.writableEnded);
-          });
-        }
-        // Answer only once both reads are in flight. The first would otherwise wait indefinitely.
-        if (first !== undefined && second !== undefined) {
-          second.writeHead(500, { "content-type": "application/json" });
-          second.end(JSON.stringify({ error: "Comparison failed" }));
-        }
-      },
+    const query = {
+      ...byChannel,
+      timeDimensions: [
+        { dimension: "orders.ordered_at", compareDateRange: ["today", "yesterday"] },
+      ],
+      sql: "SELECT count(*) AS n FROM result",
+    };
+    const result = await runTogether(query, "today", (first, second) => {
+      first.once("close", () => {
+        closed.resolve(first.writableEnded);
+      });
+      second.writeHead(500, { "content-type": "application/json" });
+      second.end(JSON.stringify({ error: "Comparison failed" }));
     });
-    try {
-      held.members.set("everyone", cube.members.get("everyone") ?? []);
-      const result = await runCommand(
-        "query.run",
-        {
-          ...byChannel,
-          timeDimensions: [
-            { dimension: "orders.ordered_at", compareDateRange: ["today", "yesterday"] },
-          ],
-          sql: "SELECT count(*) AS n FROM result",
-        },
-        { ...context, cube: held.cube },
-      );
-      expect(result).toMatchObject({ ok: false, error: { code: "upstream" } });
-      expect(await closed.promise).toBe(false);
-    } finally {
-      held.close();
-    }
+    expect(result).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(await closed.promise).toBe(false);
   });
 
   it("refuses a time dimension with both dateRange and compareDateRange", async () => {

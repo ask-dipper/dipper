@@ -264,9 +264,8 @@ describe("Review", () => {
     const dialog = await review();
     fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
     const said = "Published. The commit is saved here, but pushing it failed.";
-    const toast = await screen.findByText(said);
-    // A toast at the foot of the screen, not a strip above the app.
-    expect(toast.closest(".fixed")).not.toBeNull();
+    const warning = await screen.findByText(said);
+    expect(warning.closest('[role="status"]')).not.toBeNull();
     expect(publishDraft).toHaveBeenCalledWith("sales", 4);
     expect(screen.queryByRole("complementary", { name: "Draft" })).toBeNull();
     // It goes away by itself.

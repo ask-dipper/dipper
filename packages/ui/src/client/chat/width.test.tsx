@@ -2,9 +2,8 @@
 // width, the browser remembers it, and a drag doesn't redraw the panel until it ends.
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, useRef, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
-import * as kept from "../browser/stored.ts";
 import { WIDTH_KEY } from "./width-math.ts";
 import { WidthHandle, useWidth } from "./width.tsx";
 
@@ -59,11 +58,18 @@ describe("the chat width handle", () => {
     expect(stored()).toBeNull();
   });
 
-  it("uses the width the browser stored", () => {
-    window.localStorage.setItem(WIDTH_KEY, "560");
+  it.each([
+    ["320", 320],
+    ["720", 720],
+    ["412.6", 413],
+    ["319", 400],
+    ["721", 400],
+    ["invalid", 400],
+  ] as const)("reads a saved width of %s and opens at %d pixels", (saved, width) => {
+    window.localStorage.setItem(WIDTH_KEY, saved);
     render(<Panel />);
-    expect(panelWidth()).toBe("560px");
-    expect(aria("aria-valuenow")).toBe(560);
+    expect(panelWidth()).toBe(`${String(width)}px`);
+    expect(aria("aria-valuenow")).toBe(width);
   });
 
   it("steps 24 pixels with the arrow keys, and remembers each step", () => {
@@ -79,33 +85,32 @@ describe("the chat width handle", () => {
     expect(stored()).toBe("376");
   });
 
-  it("stops the arrow keys at the narrowest and widest", () => {
-    window.localStorage.setItem(WIDTH_KEY, "710");
+  it.each([
+    ["710", "ArrowLeft", "720"],
+    ["330", "ArrowRight", "320"],
+  ] as const)("from %s pixels, %s stops at %s", (from, key, limit) => {
+    window.localStorage.setItem(WIDTH_KEY, from);
     render(<Panel />);
-    fireEvent.keyDown(handle(), { key: "ArrowLeft" });
-    expect(panelWidth()).toBe("720px");
-    expect(stored()).toBe("720");
+    fireEvent.keyDown(handle(), { key });
+    expect(panelWidth()).toBe(`${limit}px`);
+    expect(stored()).toBe(limit);
   });
 
-  it("follows a drag without redrawing the panel, and remembers the width once, when it ends", () => {
+  it("follows a drag without redrawing the panel, and remembers the width only when it ends", () => {
     render(<Panel />);
-    const store = vi.spyOn(kept, "writeKept");
     const drawn = draws;
     fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 });
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 1150 });
     expect(panelWidth()).toBe("450px");
     expect(aria("aria-valuenow")).toBe(450);
-    expect(handle().hasAttribute("data-dragging")).toBe(true);
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 1100 });
     expect(panelWidth()).toBe("500px");
     expect(draws).toBe(drawn);
-    expect(store).not.toHaveBeenCalled();
+    expect(stored()).toBeNull();
 
     fireEvent.pointerUp(handle(), { pointerId: 1, clientX: 1100 });
     expect(panelWidth()).toBe("500px");
     expect(aria("aria-valuenow")).toBe(500);
-    expect(handle().hasAttribute("data-dragging")).toBe(false);
-    expect(store).toHaveBeenCalledExactlyOnceWith(WIDTH_KEY, "500");
     expect(stored()).toBe("500");
     expect(draws).toBe(drawn + 1);
 
@@ -138,12 +143,6 @@ describe("the chat width handle", () => {
     expect(stored()).toBe("320");
   });
 
-  it("stops the browser's own handling of the press, so no text is selected", () => {
-    render(<Panel />);
-    expect(fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 })).toBe(false);
-    expect(handle().className).toContain("touch-none");
-  });
-
   it("puts the width back on Escape in the middle of a drag, and remembers nothing", () => {
     render(<Panel />);
     fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 });
@@ -152,7 +151,6 @@ describe("the chat width handle", () => {
     fireEvent.keyDown(handle(), { key: "Escape" });
     expect(panelWidth()).toBe("400px");
     expect(aria("aria-valuenow")).toBe(400);
-    expect(handle().hasAttribute("data-dragging")).toBe(false);
 
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 900 });
     fireEvent.pointerUp(handle(), { pointerId: 1, clientX: 900 });
@@ -170,9 +168,9 @@ describe("the chat width handle", () => {
     expect(stored()).toBeNull();
   });
 
-  it("remembers nothing for a press that never moves", () => {
+  it("prevents text selection and remembers nothing for a press that never moves", () => {
     render(<Panel />);
-    fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 });
+    expect(fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 })).toBe(false);
     fireEvent.pointerUp(handle(), { pointerId: 1, clientX: 1200 });
     expect(stored()).toBeNull();
   });

@@ -10,6 +10,9 @@ import { memoryStores } from "./stores.ts";
 import { runCommand } from "./registry.ts";
 import type { Config } from "./config.ts";
 import { contextFor, readClientConfig } from "./context.ts";
+import { jobReplies, startFakeDagster } from "./dagster/fake.ts";
+import listing from "./dagster/fixtures/history-listing.json" with { type: "json" };
+import whole from "./dagster/fixtures/history-whole.json" with { type: "json" };
 
 const cube = { apiUrl: "http://localhost:1", secret: "test" };
 const fixtureRepo = fileURLToPath(new URL("../../../fixtures/client", import.meta.url));
@@ -128,16 +131,40 @@ describe("contextFor", () => {
     );
   });
 
-  it("lists and starts loads through Dagster, where its address is set", async () => {
-    const config = { repoDir: fixtureRepo, cube, dagsterUrl: "http://127.0.0.1:1" };
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
-    expect(context.loads).toBeDefined();
-    expect(context.histories).toBeDefined();
-    const without = await contextFor({ repoDir: fixtureRepo, cube }, "sam@acme.com", {
+  it("lets a viewer list loads and read their history through the configured Dagster", async () => {
+    const dagster = await startFakeDagster();
+    try {
+      const config = { repoDir: fixtureRepo, cube, dagsterUrl: dagster.url };
+      const viewer = await contextFor(config, "sam@acme.com", { name: "cli" });
+      dagster.replies.push({ body: listing }, ...jobReplies(listing, "whole_load"), {
+        body: whole,
+      });
+      expect(await runCommand("load.list", {}, viewer)).toMatchObject({
+        ok: true,
+        result: {
+          loads: [{ name: "solo_load" }, { name: "toy_load", byDay: true }, { name: "whole_load" }],
+        },
+      });
+      // This load reads the whole source each time, so it has no past days to load.
+      expect(await runCommand("load.history", { load: "whole_load" }, viewer)).toEqual({
+        ok: true,
+        result: { load: "whole_load", historyLoads: [] },
+      });
+    } finally {
+      dagster.close();
+    }
+  });
+
+  it("reports that loads and their history need Dagster when no address is set", async () => {
+    const viewer = await contextFor({ repoDir: fixtureRepo, cube }, "sam@acme.com", {
       name: "cli",
     });
-    expect(without.loads).toBeUndefined();
-    expect(without.histories).toBeUndefined();
+    const unavailable = {
+      ok: false,
+      error: { code: "not_set_up", message: "Loads aren't set up here. Set DIPPER_DAGSTER_URL." },
+    } as const;
+    expect(await runCommand("load.list", {}, viewer)).toEqual(unavailable);
+    expect(await runCommand("load.history", { load: "whole_load" }, viewer)).toEqual(unavailable);
   });
 
   it("files feedback through GitHub, where its token is set", async () => {

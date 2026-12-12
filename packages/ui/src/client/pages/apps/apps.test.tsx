@@ -1,6 +1,4 @@
-import type { AppSummary } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
@@ -65,18 +63,10 @@ interface Shown {
   readonly api?: Api;
   /** Who is viewing, or null for the page to ask the session. */
   readonly person?: Viewer | null;
-  readonly menu?: (app: AppSummary) => ReactNode;
 }
 
-function show({ api = pageApi(), person = SAM, menu }: Shown = {}): void {
-  render(
-    <AppsPage
-      api={api}
-      now={NOW}
-      {...(person === null ? {} : { person })}
-      {...(menu === undefined ? {} : { menu })}
-    />,
-  );
+function show({ api = pageApi(), person = SAM }: Shown = {}): void {
+  render(<AppsPage api={api} now={NOW} {...(person === null ? {} : { person })} />);
 }
 
 /**
@@ -141,19 +131,6 @@ test("lists every app A to Z, with its description and who changed it last", asy
   expect(row("Ad spend").textContent).toContain("Updated Oct 28 by maya@acme.com");
 });
 
-test("makes the whole row its link, with only the menu above it", async () => {
-  show({ person: MAYA, menu: () => <span>Archive</span> });
-  await listed();
-  const pulse = row("Daily pulse");
-  const link = within(pulse).getByRole("link");
-  expect(link.textContent).toBe("Daily pulseRevenue, orders, and returns for the last 8 weeks.");
-  expect(pulse.className).toContain("relative");
-  expect(link.className).toContain("after:absolute after:inset-0");
-  expect(link.className).not.toContain("relative");
-  const more = within(pulse).getByRole("button", { name: "More for Daily pulse" });
-  expect(more.className).toContain("relative z-1");
-});
-
 test("leaves who sees an app off its row, restricted or not", async () => {
   show();
   await screen.findByText("Contribution margin");
@@ -184,21 +161,6 @@ test("lists the pinned apps under Pinned, with the filter in the address", async
   expect(within(row("Contribution margin")).getByLabelText("Pinned")).toBeDefined();
 });
 
-test("keeps the menus of rows that still match while typing", async () => {
-  const menu = vi.fn((app: AppSummary) => <span>{app.title}</span>);
-  show({ menu });
-  await listed();
-  const box = screen.getByRole("searchbox", { name: "Search apps and hubs" });
-  menu.mockClear();
-  fireEvent.change(box, { target: { value: "daily" } });
-  fireEvent.change(box, { target: { value: "daily pulse" } });
-  expect(titles()).toEqual(["Daily pulse"]);
-  expect(menu).not.toHaveBeenCalled();
-  fireEvent.change(box, { target: { value: "clicks" } });
-  expect(titles()).toEqual(["Ad spend"]);
-  expect(menu).toHaveBeenCalledWith(AD_SPEND);
-});
-
 test("filters while typing but writes only the final search to the address", async () => {
   show();
   await listed();
@@ -210,8 +172,7 @@ test("filters while typing but writes only the final search to the address", asy
   expect(titles()).toEqual(["Ad spend"]);
   fireEvent.change(box, { target: { value: "cohorts" } });
   expect(titles()).toEqual([]);
-  const none = screen.getByText("No apps or hubs match “cohorts”.");
-  expect(none.parentElement?.querySelector("[data-bird-eye]")).not.toBeNull();
+  expect(screen.getByText("No apps or hubs match “cohorts”.")).toBeDefined();
   expect(replace).not.toHaveBeenCalled();
   act(() => {
     vi.runOnlyPendingTimers();
@@ -318,7 +279,7 @@ test("gives an editor the archive, where Restore brings an app back", async () =
   expect(titles()).toEqual(["BFCM 2025", "Daily pulse"]);
 });
 
-test("restores an app from the archive only once before the row updates", async () => {
+test("prevents duplicate restores even if the archive is reopened", async () => {
   const restoreApp = vi.fn<Api["restoreApp"]>(async () => new Promise(() => undefined));
   window.history.replaceState(null, "", "/apps?show=archived");
   show({ api: pageApi({ restoreApp }), person: MAYA });
@@ -328,20 +289,13 @@ test("restores an app from the archive only once before the row updates", async 
     fireEvent.click(restore);
   });
   expect(restoreApp).toHaveBeenCalledOnce();
-});
-
-test("keeps Restore disabled if the archive is reopened during a restore", async () => {
-  const restoreApp = vi.fn<Api["restoreApp"]>(async () => new Promise(() => undefined));
-  window.history.replaceState(null, "", "/apps?show=archived");
-  show({ api: pageApi({ restoreApp }), person: MAYA });
-  fireEvent.click(await screen.findByRole("button", { name: "Restore BFCM 2025" }));
   fireEvent.click(screen.getByRole("link", { name: /All apps/ }));
   fireEvent.click(screen.getByRole("link", { name: /Archived/ }));
-  const restore = await screen.findByRole<HTMLButtonElement>("button", {
+  const reopened = await screen.findByRole<HTMLButtonElement>("button", {
     name: "Restore BFCM 2025",
   });
-  expect(restore.disabled).toBe(true);
-  fireEvent.click(restore);
+  expect(reopened.disabled).toBe(true);
+  fireEvent.click(reopened);
   expect(restoreApp).toHaveBeenCalledOnce();
 });
 

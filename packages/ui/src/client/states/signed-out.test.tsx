@@ -12,11 +12,6 @@ afterEach(() => {
 });
 
 describe("SignedOutPrompt", () => {
-  it("draws nothing while the person is signed in", () => {
-    render(<SignedOutPrompt api={fakeApi({})} methods={["google", "email"]} />);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
   it("asks to sign in again over the page, which stays as it was", () => {
     render(
       <>
@@ -24,6 +19,7 @@ describe("SignedOutPrompt", () => {
         <SignedOutPrompt api={fakeApi({})} methods={["google", "email"]} />
       </>,
     );
+    expect(screen.queryByRole("dialog")).toBeNull();
     act(() => {
       reportSignedOut();
     });
@@ -31,13 +27,15 @@ describe("SignedOutPrompt", () => {
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(dialog.contains(document.activeElement)).toBe(true);
     const last = screen.getByLabelText("Email");
+    fireEvent.change(last, { target: { value: "sam@acme.com" } });
     last.focus();
     const background = screen.getByLabelText("Channel");
     background.focus();
     expect(dialog.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(dialog, { key: "Escape" });
-    expect(screen.getByRole("dialog")).toBe(dialog);
-    expect(background).toHaveProperty("value", "online");
+    expect(screen.getByRole("dialog", { name: "You’ve been signed out" })).toBeDefined();
+    expect(screen.getByLabelText("Email")).toHaveProperty("value", "sam@acme.com");
+    expect(screen.getByLabelText("Channel")).toHaveProperty("value", "online");
   });
 
   it("keeps the same return address when switching to an emailed link after Google fails", async () => {

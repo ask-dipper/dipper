@@ -4,6 +4,10 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import type { Envelope } from "../command.ts";
+import { cubesIn, findCube } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { failed, supportContext } from "./client-repo.ts";
 import { EVENTS, REFUNDS, repoWithMarts, SALES_DAYS } from "../test/cube-repo.ts";
@@ -21,62 +25,17 @@ const as = (email: string) => authorIn(fake, email, repoDir);
 const draft = async (cube: unknown, email = "omar@acme.com") =>
   runCommand("cube.draft", cube, as(email));
 
-const REFUNDS_FILE = `# Refunds, on the dbt mart fct_refunds. Added from Dipper.
-cubes:
-  - name: refunds
-    title: Refunds
-    description: One row per refund.
-    sql_table: lake.marts.fct_refunds
-    meta:
-      sources:
-        - shopify.refunds
-      date: refunded_at
-      made_in_dipper: true
-    measures:
-      - name: refund_count
-        title: Refund count
-        description: Refunds processed.
-        type: count
-        meta:
-          better: lower
-          made_in_dipper: true
-      - name: refunded_amount
-        title: Refunded amount
-        description: The money given back.
-        sql: amount
-        type: sum
-        format: currency
-        meta:
-          aliases:
-            - refunds
-          better: lower
-          made_in_dipper: true
-    dimensions:
-      - name: refund_id
-        sql: refund_id
-        type: number
-        primary_key: true
-        public: false
-      - name: refunded_at
-        title: Refunded at
-        description: When the refund was processed.
-        sql: refunded_at
-        type: time
-      - name: reason
-        title: Reason
-        description: Why it was refunded.
-        sql: reason
-        type: string
-    access_policy:
-      - group: finance
-        member_level:
-          includes: "*"
-    joins:
-      - name: calendar
-        sql: CAST(timezone('America/New_York', {CUBE}.refunded_at::TIMESTAMPTZ) AS DATE) =
-          {calendar}.date_key
-        relationship: many_to_one
-`;
+/** Read the proposed file the same way as a published cube. */
+function proposedCube(drafted: Envelope) {
+  if (!drafted.ok) {
+    throw new Error(drafted.error.message);
+  }
+  const { name, file, definition } = Value.Parse(
+    Type.Object({ name: Type.String(), file: Type.String(), definition: Type.String() }),
+    drafted.result,
+  );
+  return findCube(cubesIn(file, definition), name).cube;
+}
 
 describe("cube.draft", () => {
   it("returns the cube's file and who sees each member, and writes nothing", async () => {
@@ -84,13 +43,13 @@ describe("cube.draft", () => {
       ok: true,
       result: { name: "refunds_first", file: "model/cubes/refunds_first.yml", version: 1 },
     });
-    expect(await draft(REFUNDS)).toEqual({
+    const drafted = await draft(REFUNDS);
+    expect(drafted).toMatchObject({
       ok: true,
       result: {
         name: "refunds",
         file: "model/cubes/refunds.yml",
         table: "lake.marts.fct_refunds",
-        definition: REFUNDS_FILE,
         members: [
           {
             name: "refunds.refunded_at",
@@ -117,6 +76,47 @@ describe("cube.draft", () => {
         version: 1,
       },
     });
+    const cube = proposedCube(drafted);
+    expect(cube).toMatchObject({
+      title: "Refunds",
+      description: "One row per refund.",
+      sql_table: "lake.marts.fct_refunds",
+      meta: { sources: ["shopify.refunds"], date: "refunded_at", made_in_dipper: true },
+      measures: [
+        {
+          name: "refund_count",
+          type: "count",
+          description: "Refunds processed.",
+          meta: { better: "lower", made_in_dipper: true },
+        },
+        {
+          name: "refunded_amount",
+          type: "sum",
+          sql: "amount",
+          format: "currency",
+          description: "The money given back.",
+          meta: { aliases: ["refunds"], better: "lower", made_in_dipper: true },
+        },
+      ],
+      dimensions: [
+        { name: "refund_id", sql: "refund_id", type: "number", primary_key: true, public: false },
+        {
+          name: "refunded_at",
+          sql: "refunded_at",
+          type: "time",
+          description: "When the refund was processed.",
+        },
+        { name: "reason", sql: "reason", type: "string", description: "Why it was refunded." },
+      ],
+      joins: [
+        {
+          name: "calendar",
+          relationship: "many_to_one",
+          sql: "CAST(timezone('America/New_York', {CUBE}.refunded_at::TIMESTAMPTZ) AS DATE) = {calendar}.date_key",
+        },
+      ],
+    });
+    expect(cube.access_policy).toEqual([{ group: "finance", member_level: { includes: "*" } }]);
     expect(existsSync(join(repoDir, "model", "cubes", "refunds.yml"))).toBe(false);
   });
 
@@ -208,25 +208,25 @@ describe("cube.draft", () => {
   });
 
   it("reads a date column as the day's start in the client's time zone, so no day moves", async () => {
-    const drafted = await draft(SALES_DAYS);
-    expect(drafted).toMatchObject({ ok: true });
-    const text = JSON.stringify(drafted);
-    expect(text).toContain(
-      String.raw`- name: calendar_date\n        title: Calendar date\n        sql: timezone('America/New_York', calendar_date::TIMESTAMP)\n        type: time`,
-    );
-    // The key reads the column as it is, and the cube's date still names the dimension.
-    expect(text).toContain(
-      String.raw`sql: CAST(LENGTH(CAST(calendar_date AS VARCHAR)) AS VARCHAR) || ':' || CAST(calendar_date`,
-    );
-    expect(text).toContain(String.raw`date: calendar_date`);
+    const cube = proposedCube(await draft(SALES_DAYS));
+    expect(cube.meta).toMatchObject({ date: "calendar_date" });
+    expect(cube.dimensions?.find((dim) => dim.name === "calendar_date")).toMatchObject({
+      title: "Calendar date",
+      type: "time",
+      sql: "timezone('America/New_York', calendar_date::TIMESTAMP)",
+    });
+    // The key still uses the unshifted day.
+    const key = cube.dimensions?.find((dim) => dim.primary_key === true);
+    expect(key?.sql).toContain("calendar_date");
+    expect(key?.sql).not.toContain("timezone");
   });
 
   it("writes the day's start in Snowflake's SQL where Cube reads Snowflake", async () => {
     const omar = as("omar@acme.com");
     const snowflake = { ...omar, cube: { ...omar.cube, warehouse: "snowflake" as const } };
-    const drafted = await runCommand("cube.draft", SALES_DAYS, snowflake);
-    expect(JSON.stringify(drafted)).toContain(
-      "sql: CONVERT_TIMEZONE('America/New_York', 'UTC', calendar_date::TIMESTAMP_NTZ)",
+    const cube = proposedCube(await runCommand("cube.draft", SALES_DAYS, snowflake));
+    expect(cube.dimensions?.find((dim) => dim.name === "calendar_date")?.sql).toBe(
+      "CONVERT_TIMEZONE('America/New_York', 'UTC', calendar_date::TIMESTAMP_NTZ)",
     );
   });
 
@@ -250,16 +250,14 @@ describe("cube.draft", () => {
       ],
     };
     const byName = await draft(renamed);
-    expect(byName).toMatchObject({ ok: true });
-    expect(JSON.stringify(byName)).toContain("date: processed_at");
+    expect(proposedCube(byName).meta).toMatchObject({ date: "processed_at" });
 
     const byColumn = await draft({
       ...renamed,
       name: "refunds_date_by_col",
       date: "refunded_at",
     });
-    expect(byColumn).toMatchObject({ ok: true });
-    expect(JSON.stringify(byColumn)).toContain("date: processed_at");
+    expect(proposedCube(byColumn).meta).toMatchObject({ date: "processed_at" });
 
     const twoTimeDims = {
       ...REFUNDS,
@@ -271,8 +269,7 @@ describe("cube.draft", () => {
       ],
     };
     const picked = await draft({ ...twoTimeDims, date: "refund_day" });
-    expect(picked).toMatchObject({ ok: true });
-    expect(JSON.stringify(picked)).toContain("date: refund_day");
+    expect(proposedCube(picked).meta).toMatchObject({ date: "refund_day" });
 
     expect(await draft({ ...twoTimeDims, date: "refunded_at" })).toEqual(
       failed(
@@ -323,17 +320,29 @@ describe("a complete cube in one draft", () => {
 
   it("takes SQL dimensions, aliases, segments, an icon, and joins", async () => {
     const drafted = await inFull(FULL);
-    expect(drafted).toMatchObject({ ok: true });
-    const text = JSON.stringify(drafted);
-    expect(text).toContain(String.raw`icon: undo-2`);
-    expect(text).toContain(String.raw`meta:\n          aliases:\n            - refund reason`);
-    expect(text).toContain(
-      String.raw`- name: size\n        title: Size\n        sql: CASE WHEN amount > 100 THEN 'big' ELSE 'small' END`,
+    const cube = proposedCube(drafted);
+    expect(cube.meta).toMatchObject({ icon: "undo-2" });
+    expect(cube.dimensions?.find((dim) => dim.name === "reason")?.meta).toMatchObject({
+      aliases: ["refund reason"],
+    });
+    expect(cube.dimensions?.find((dim) => dim.name === "size")).toMatchObject({
+      title: "Size",
+      sql: "CASE WHEN amount > 100 THEN 'big' ELSE 'small' END",
+    });
+    expect(cube.segments).toMatchObject([{ name: "big_refunds", sql: "amount > 100" }]);
+    expect(cube.joins?.find((edge) => edge.name === "order_keys")?.sql).toBe(
+      "{CUBE}.order_id = {order_keys}.order_id",
     );
-    expect(text).toContain(String.raw`segments:\n      - name: big_refunds`);
-    expect(text).toContain(String.raw`sql: \"{CUBE}.order_id = {order_keys}.order_id\"`);
-    expect(text).toContain(
-      '{"name":"refunds_full.big_refunds","title":"Big refunds","kind":"segment","visibleTo":["finance"]}',
+    expect(drafted).toHaveProperty(
+      "result.members",
+      expect.arrayContaining([
+        {
+          name: "refunds_full.big_refunds",
+          title: "Big refunds",
+          kind: "segment",
+          visibleTo: ["finance"],
+        },
+      ]),
     );
   });
 
@@ -350,7 +359,10 @@ describe("a complete cube in one draft", () => {
       ),
     );
     const odd = await inFull({ ...FULL, segments: [{ ...FULL.segments[0], sql: "nope > 1" }] });
-    expect(JSON.stringify(odd)).toContain("fct_refunds has no column nope");
+    expect(odd).toHaveProperty(
+      "error.message",
+      expect.stringContaining("fct_refunds has no column nope"),
+    );
     const lost = await inFull({
       ...FULL,
       joins: [{ to: "nowhere", column: "order_id", to_column: "order_id" }],
@@ -386,9 +398,13 @@ describe("who sees a new cube", () => {
         ],
       },
     });
-    expect(JSON.stringify(drafted)).toContain(
-      String.raw`- group: everyone\n        member_level:\n          includes:\n            - refund_id\n            - refunded_at\n            - reason\n            - refund_count\n      - group: finance\n        member_level:\n          includes: \"*\"`,
-    );
+    expect(proposedCube(drafted).access_policy).toEqual([
+      {
+        group: "everyone",
+        member_level: { includes: ["refund_id", "refunded_at", "reason", "refund_count"] },
+      },
+      { group: "finance", member_level: { includes: "*" } },
+    ]);
     const wider = { ...amount, groups: ["marketing"] };
     expect(await draft({ ...REFUNDS, metrics: [count, wider] })).toEqual(
       failed(
@@ -449,9 +465,9 @@ describe("who sees a new cube", () => {
       date: undefined,
       dimensions: [email],
     });
-    expect(JSON.stringify(drafted)).toContain(
-      String.raw`sql: customer_email\n        type: string\n        meta:\n          pii: true`,
-    );
+    const emailField = (reply: Envelope) =>
+      proposedCube(reply).dimensions?.find((dim) => dim.sql === "customer_email");
+    expect(emailField(drafted)).toMatchObject({ type: "string", meta: { pii: true } });
     // dbt doesn't flag the orders mart's email, and the orders cube does.
     const orders = {
       mart: "fct_orders",
@@ -470,9 +486,7 @@ describe("who sees a new cube", () => {
       ],
       groups: ["finance"],
     };
-    expect(JSON.stringify(await draft(orders))).toContain(
-      String.raw`type: string\n        meta:\n          pii: true`,
-    );
+    expect(emailField(await draft(orders))).toMatchObject({ type: "string", meta: { pii: true } });
     const reason = { column: "reason", title: "Reason", type: "string", pii: true };
     const distinct = { ...REFUNDS.metrics[1], type: "count_distinct", sql: "reason" };
     expect(
@@ -502,9 +516,19 @@ describe("a cube's stored draft", () => {
       result: { name: "refunds_kept", by: "nia@acme.com", version: 2 },
     });
     const listed = await runCommand("draft.list", { kind: "cube" }, support);
-    expect(listed).toMatchObject({ ok: true });
-    expect(JSON.stringify(listed)).toContain(
-      '{"kind":"cube","name":"refunds_kept","title":"Refunds","mart":"fct_refunds","by":"nia@acme.com","at":"2026-11-18T14:00:00.000Z","version":2}',
+    expect(listed).toHaveProperty(
+      "result",
+      expect.arrayContaining([
+        {
+          kind: "cube",
+          name: "refunds_kept",
+          title: "Refunds",
+          mart: "fct_refunds",
+          by: "nia@acme.com",
+          at: "2026-11-18T14:00:00.000Z",
+          version: 2,
+        },
+      ]),
     );
     const discard = { kind: "cube", name: "refunds_kept", version: 1 };
     expect(await runCommand("draft.discard", discard, support)).toMatchObject({

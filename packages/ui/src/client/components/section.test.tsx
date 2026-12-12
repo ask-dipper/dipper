@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
 import { ReadyProvider } from "../data/ready.tsx";
 import { EditProvider } from "../data/app-edit.ts";
+import { startsDrag } from "../layout/edit/handle.ts";
 import { ComponentView } from "./kinds/component.tsx";
 
 const SALES: Component = {
@@ -19,7 +20,7 @@ const renameTo = (title: string) => ({ op: "component.update", id: "sales", set:
 /** The section as an editor has it while the layout is edited, and the op it sends. */
 function edited() {
   const rename = vi.fn(done);
-  render(
+  const { container } = render(
     <EditProvider value={rename}>
       <ComponentView component={SALES} />
     </EditProvider>,
@@ -28,11 +29,11 @@ function edited() {
   const type = (value: string): void => {
     fireEvent.change(box, { target: { value } });
   };
-  return { rename, box, type };
+  return { rename, box, type, container };
 }
 
 describe("a section", () => {
-  it("draws its title as a heading over a line, with no text box, and reports it has drawn", async () => {
+  it("shows the title as a draggable heading and reports when it has drawn", async () => {
     const report = vi.fn();
     const { container } = render(
       <ReadyProvider value={report}>
@@ -40,16 +41,16 @@ describe("a section", () => {
       </ReadyProvider>,
     );
     const heading = screen.getByRole("heading", { level: 2, name: "Sales" });
-    expect(heading.parentElement?.className).toContain("border-b");
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(container.querySelector("[data-component='sales'][data-drag-handle]")).toBeTruthy();
+    expect(startsDrag(heading, container)).toBe(true);
     await waitFor(() => {
       expect(report).toHaveBeenCalledWith("sales", true);
     });
   });
 
   it("saves a new title on Enter, without the space around it", () => {
-    const { rename, box, type } = edited();
+    const { rename, box, type, container } = edited();
+    expect(startsDrag(box, container)).toBe(false);
     box.focus();
     type("  Sales by channel ");
     fireEvent.keyDown(box, { key: "Enter" });
@@ -78,10 +79,5 @@ describe("a section", () => {
     const { rename, box } = edited();
     fireEvent.blur(box);
     expect(rename).not.toHaveBeenCalled();
-  });
-
-  it("keeps its presses to itself, so typing never starts a drag", () => {
-    const { box } = edited();
-    expect(box.closest("[data-no-drag]")).toBe(box);
   });
 });

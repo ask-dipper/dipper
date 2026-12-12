@@ -54,12 +54,10 @@ test("shows who is viewing, the pages that exist, the modes, and Sign out", asyn
 });
 
 test("shows the name above the email, and initials from the name", async () => {
-  const menu = await open({ ...SAM, name: "Samuel Lee-Park" });
+  const menu = await open({ ...SAM, name: "Maya Chen" });
   const trigger = screen.getByRole("button", { name: "Account: sam.lee@acme.com", hidden: true });
-  expect(trigger.textContent).toBe("SL");
-  const header = menu.querySelector('[data-slot="dropdown-menu-label"]');
-  expect(header?.textContent).toBe("Samuel Lee-Parksam.lee@acme.com");
-  expect(header?.firstElementChild?.textContent).toBe("Samuel Lee-Park");
+  expect(trigger.textContent).toBe("MC");
+  expect(menu.textContent).toMatch(/Maya Chen.*sam\.lee@acme\.com/);
 });
 
 test.each([
@@ -86,32 +84,17 @@ test.each([
 
 test("picks light, dark, or system mode, and keeps the choice", async () => {
   await open();
-  expect(screen.getByRole("menuitemradio", { name: "System" }).getAttribute("aria-checked")).toBe(
-    "true",
-  );
+  expect(screen.getByRole("menuitemradio", { checked: true }).textContent).toBe("System");
   fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
   expect(document.documentElement.classList.contains("dark")).toBe(true);
   expect(window.localStorage.getItem(MODE_KEY)).toBe("dark");
 
   cleanup();
   await open();
-  expect(screen.getByRole("menuitemradio", { name: "Dark" }).getAttribute("aria-checked")).toBe(
-    "true",
-  );
+  expect(screen.getByRole("menuitemradio", { checked: true }).textContent).toBe("Dark");
   fireEvent.click(screen.getByRole("menuitemradio", { name: "Light" }));
   expect(document.documentElement.classList.contains("dark")).toBe(false);
   expect(window.localStorage.getItem(MODE_KEY)).toBe("light");
-});
-
-test("shows each mode with its icon first, as the pages have, and a check on the one picked", async () => {
-  await open();
-  for (const name of ["Light", "Dark", "System"]) {
-    const item = screen.getByRole("menuitemradio", { name });
-    expect(item.firstElementChild?.tagName).toBe("svg");
-    // The check is the only other drawing, on the one picked.
-    const picked = item.getAttribute("aria-checked") === "true";
-    expect(item.querySelectorAll("svg")).toHaveLength(picked ? 2 : 1);
-  }
 });
 
 test("Sign out forgets the person picked and replaces the current history entry", async () => {

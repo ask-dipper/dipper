@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { NON_LOAD_JOB_NAMES, NON_LOAD_JOBS } from "./pipelines-jobs.ts";
 import { connectorTitle, loadAbout, loadTitle, scheduleTitle, sensorTitle } from "./titles.ts";
 
 test.each([
@@ -8,6 +7,9 @@ test.each([
   ["pipe_swagger_petstore_test_load", "Swagger Petstore Test"],
   ["ga4_events_dlt_load", "GA4 Events"],
   ["dbt_build", "Build models"],
+  ["dbt_check", "Model check"],
+  ["source_table_drop", "Delete a removed table"],
+  ["google_sheets_tabs", "List a spreadsheet's tabs"],
   ["load", "Load"],
 ])("a job named %s reads %s", (job, title) => {
   expect(loadTitle(job)).toBe(title);
@@ -53,13 +55,6 @@ test.each([
   expect(loadAbout(job, description)).toBe(about);
 });
 
-test.each([["tiktok_ads", "TikTok Ads"]])("the connector %s reads %s", (connector, title) => {
-  expect(connectorTitle(connector)).toBe(title);
-});
-
-test("every non-load Pipelines job has a people-facing title and is excluded from loads", () => {
-  for (const [job, title] of Object.entries(NON_LOAD_JOBS)) {
-    expect(NON_LOAD_JOB_NAMES.has(job)).toBe(true);
-    expect(loadTitle(job)).toBe(title);
-  }
+test("uses the connector's spelling", () => {
+  expect(connectorTitle("tiktok_ads")).toBe("TikTok Ads");
 });

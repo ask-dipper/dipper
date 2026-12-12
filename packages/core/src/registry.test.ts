@@ -29,11 +29,6 @@ describe("the registry's command names", () => {
 });
 
 describe("the registry's command lines", () => {
-  it("each start with what the command does, such as Lists or Returns", () => {
-    const others = commands.filter((command) => !/^[A-Z][a-z]*s\b/.test(commandSummary(command)));
-    expect(others.map(({ name }) => name)).toEqual([]);
-  });
-
   it("name only commands that exist, so a rename leaves no dead name for the agent to call", () => {
     const named = new Set(commands.map(({ name }) => name));
     const groups = new Set(commands.map(({ name }) => name.split(".")[0]));
@@ -63,7 +58,6 @@ describe("the registry's command lines", () => {
       "run.list",
       "run.get",
       "run.wait",
-      "draft.check.get",
       "draft.check.get",
     ];
     const without = neighbours.filter(

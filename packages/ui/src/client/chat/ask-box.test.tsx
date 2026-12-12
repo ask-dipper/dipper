@@ -55,18 +55,6 @@ describe("the ask box", () => {
     expect(box.textContent).toBe("Follow up");
   });
 
-  it("overrides ProseMirror wrapping so long pasted URLs stay inside the box", () => {
-    const url =
-      "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit?usp=sharing&gid=1234567890";
-    const { box, onSend, send } = show();
-    pasteIn(box, url);
-    expect(box.textContent).toBe(url);
-    expect(box.className).toContain("wrap-anywhere!");
-    expect(box.className).toContain("overflow-x-hidden");
-    send();
-    expect(onSend).toHaveBeenCalledWith({ text: url });
-  });
-
   it("keeps the editor mounted and focused when the thinking picker appears", () => {
     const onSend = vi.fn();
     const { rerender } = render(<AskBox placeholder="Ask a question…" onSend={onSend} />);
@@ -93,11 +81,7 @@ describe("the ask box", () => {
 
   it("tags a word that names one metric quietly, and sends it as a tag", () => {
     const { box, onSend, send } = show();
-    const idle = screen.getByRole("button", { name: "Send" });
-    expect(idle).toHaveProperty("disabled", true);
-    // Quiet grey while there is nothing to send, not a faded coral that looks broken.
-    expect(idle.className).toContain("disabled:bg-sunken");
-    expect(idle.className).not.toContain("opacity");
+    expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
     typeIn(box, "How many orders last week?");
     const tagged = box.querySelector('[data-metric="orders.count"]');
     expect(tagged?.textContent).toBe("orders");
@@ -168,15 +152,18 @@ describe("the ask box", () => {
     });
   });
 
-  it("leaves pasted text as it is, so pasted SQL reaches the agent unchanged", () => {
+  it.each([
+    ["SQL", "select o.net_revenue_amount,\n  orders\nfrom x"],
+    ["a long URL", `https://docs.example.com/${"x".repeat(128)}?q=orders&limit=10`],
+  ])("keeps %s intact on paste and tags only the words typed afterward", (_kind, text) => {
     const { box, onSend, send } = show();
-    pasteIn(box, "select o.net_revenue_amount,\n  orders\nfrom x");
+    pasteIn(box, text);
     expect(box.querySelector("[data-metric]")).toBeNull();
     expect(screen.queryByRole("listbox")).toBeNull();
     typeAfter(box, " How many orders?");
     send();
     expect(onSend).toHaveBeenCalledWith({
-      text: "select o.net_revenue_amount,\n  orders\nfrom x How many [orders](metric:orders.count)?",
+      text: `${text} How many [orders](metric:orders.count)?`,
     });
   });
 

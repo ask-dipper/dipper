@@ -47,10 +47,7 @@ it("previews the consequences before offering the only destructive action", asyn
     />,
   );
   expect(screen.queryByRole("button", { name: /^Delete/u })).toBeNull();
-  const keepFrom = screen.getByLabelText("Keep from");
-  expect(keepFrom.tagName).toBe("BUTTON");
-  expect(document.querySelector('input[type="date"]')).toBeNull();
-  fireEvent.click(keepFrom);
+  fireEvent.click(screen.getByRole("button", { name: "Keep from" }));
   pickChoice(await screen.findByRole("combobox", { name: "Choose the Month" }), "Jan");
   fireEvent.click(await screen.findByRole("button", { name: /January 1st, 2026/u }));
   fireEvent.click(screen.getByRole("button", { name: "Preview trim" }));

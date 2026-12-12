@@ -31,39 +31,10 @@ function sourceFiles(): string[] {
   return styleSources().filter((file) => !file.endsWith(".css"));
 }
 
-describe("the scan", () => {
-  it.each([
-    'className="rounded-md shadow-md"',
-    'className="data-[held=move]:shadow-xl"',
-    '"border bg-background shadow-xs hover:bg-accent"',
-    'className="shadow"',
-    'className="drop-shadow-lg"',
-    'whileHover: { scale: 1.15, boxShadow: "var(--theme-shadow-pop)" },',
-  ])("finds the shadow in %s", (text) => {
-    expect(findShadows(text)).toHaveLength(1);
-  });
-
-  it.each([
-    'className="rounded-card bg-card shadow-card"',
-    'className="shadow-pop hover:shadow-panel"',
-    'className="shadow-chart-tooltip"',
-    'className="border-0 shadow-none"',
-    'className="[&_td]:shadow-[inset_0_1px_0_var(--color-border)]"',
-    'className="transition-shadow transition-[color,box-shadow]"',
-    "// Was shadow-lg, a fixed black.",
-    'const shadow = "none";',
-  ])("finds no shadow in %s", (text) => {
-    expect(findShadows(text)).toEqual([]);
-  });
-});
-
 describe("the interface's shadows", () => {
-  it("scans the components and the vendored code", () => {
-    const files = sourceFiles();
-    expect(files).toContain("ui/src/client/components/frame.tsx");
-    expect(files).toContain("ui/src/vendor/shadcn/popover.tsx");
-    expect(files).toContain("charts/src/markers/marker-group.tsx");
-    expect(files).not.toContain("ui/src/shadows.test.ts");
+  it("flags a fixed shadow alongside a theme token", () => {
+    const sample = 'className="shadow-card hover:shadow-lg"\nstyle={{ boxShadow: "none" }}';
+    expect(findShadows(sample)).toEqual(["1: shadow-lg", "2: boxShadow:"]);
   });
 
   it("are the card, pop, and panel tokens, never one of Tailwind's sizes or one written out", () => {

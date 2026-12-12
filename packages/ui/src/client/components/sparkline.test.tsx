@@ -13,9 +13,10 @@ function lines(container: HTMLElement): Record<string, string | null> {
 }
 
 describe("Sparkline", () => {
-  it("draws a Home tile without loading the chart renderers", () => {
+  it("draws a decorative line on Home without loading the chart renderers", () => {
     const { container } = render(<Sparkline current={[1, 2]} previous={[]} />);
-    expect(container.querySelector("svg")).not.toBeNull();
+    expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(lines(container)["current"]).toBe("M0,35 L100,5");
     expect(Object.hasOwn(require.cache, require.resolve("@dipper/charts"))).toBe(false);
   });
 
@@ -33,22 +34,12 @@ describe("Sparkline", () => {
     );
   });
 
-  it("is decoration beside the number, so a screen reader skips it", () => {
-    const { container } = render(<Sparkline current={[1, 2]} previous={[]} />);
-    expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    expect(lines(container)["current"]).toBe("M0,35 L100,5");
-  });
-
-  it("breaks the line at a day with no value", () => {
+  it("leaves a gap in both the line and its fill on a day with no value", () => {
     const { container } = render(<Sparkline current={[10, 20, null, 20, 10]} previous={[]} />);
-    expect(lines(container)["current"]).toBe("M0,35 L25,5 M75,5 L100,35");
-  });
-
-  it("fills under the current line like water, down to the bottom, with a gap where the line breaks", () => {
-    const { container } = render(<Sparkline current={[10, 20, null, 20, 10]} previous={[]} />);
-    expect(lines(container)["water"]).toBe(
-      "M0,35 L25,5 L25,40 L0,40 Z M75,5 L100,35 L100,40 L75,40 Z",
-    );
+    expect(lines(container)).toEqual({
+      current: "M0,35 L25,5 M75,5 L100,35",
+      water: "M0,35 L25,5 L25,40 L0,40 Z M75,5 L100,35 L100,40 L75,40 Z",
+    });
   });
 
   it("draws days that never change as a level line across the middle", () => {

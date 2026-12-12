@@ -3,6 +3,8 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import type { Context, Envelope } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { failed, logOf } from "./client-repo.ts";
@@ -62,7 +64,7 @@ async function publishDrafted(draft: object, context: Context): Promise<Envelope
   if (!drafted.ok) {
     return drafted;
   }
-  const name = /"name":"([^"]+)"/.exec(JSON.stringify(drafted.result))?.[1] ?? "";
+  const { name } = Value.Parse(Type.Object({ name: Type.String() }), drafted.result);
   cubeRuns(name);
   return runCommand("draft.publish", { kind: "dimension", name }, context);
 }
@@ -122,15 +124,6 @@ describe("dimension.draft", () => {
     );
   });
 
-  it("shows a dimension only to the groups that see its column in the cube", async () => {
-    const repoDir = await repoWithMarts();
-    const cost = { cube: "orders", column: "cost", title: "Unit cost", type: "number" };
-    expect(await runCommand("dimension.draft", cost, as("omar@acme.com", repoDir))).toMatchObject({
-      ok: true,
-      result: { visibleTo: ["finance"] },
-    });
-  });
-
   it("flags a column as personal data when another member of the cube that reads it is", async () => {
     const repoDir = await repoWithMarts();
     const contact = { cube: "orders", column: "customer_email", title: "Contact", name: "contact" };
@@ -181,10 +174,17 @@ describe("draft.publish of a dimension", () => {
     });
   });
 
-  it("leaves a dimension over a hidden column out of what the other groups see", async () => {
+  it("keeps a finance-only column restricted from draft through publish", async () => {
     const repoDir = await repoWithMarts();
+    const omar = as("omar@acme.com", repoDir);
     const cost = { cube: "orders", column: "cost", title: "Unit cost", type: "number" };
-    expect((await publishDrafted(cost, as("omar@acme.com", repoDir))).ok).toBe(true);
+    const name = "orders.cost";
+    const restricted = { ok: true, result: { name, visibleTo: ["finance"] } } as const;
+    expect(await runCommand("dimension.draft", cost, omar)).toMatchObject(restricted);
+    cubeRuns(name);
+    expect(await runCommand("draft.publish", { kind: "dimension", name }, omar)).toMatchObject(
+      restricted,
+    );
     expect(await ordersIn(repoDir)).toContain(
       'member_level: { includes: "*", excludes: [cogs, cost] }',
     );
@@ -203,6 +203,10 @@ describe("draft.publish of a dimension", () => {
       "Cube couldn't run orders.ordered_at, so nothing was published.",
     );
     expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await runCommand("draft.list", { kind: "dimension" }, omar)).toMatchObject({
+      ok: true,
+      result: [{ name: DIMENSION.dimension, version: 1 }],
+    });
   });
 
   it("changes a dimension made in Dipper in place when it is drafted again", async () => {

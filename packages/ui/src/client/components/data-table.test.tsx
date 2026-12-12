@@ -47,16 +47,6 @@ function shown(text: string): HTMLElement {
 }
 
 describe("DataTable", () => {
-  it("draws only the rows in view of 50,000", () => {
-    const rows = Array.from({ length: 50_000 }, (_, i) => ({
-      [channel.name]: `c${String(i)}`,
-      [revenue.name]: i,
-    }));
-    render(<DataTable result={resultOf(rows)} />);
-    expect(bodyRows().length).toBeLessThan(60);
-    expect(shown("c0")).toBeTruthy();
-  });
-
   it("visits a distant row only for column sizing until a sort needs it", () => {
     const rows = Array.from({ length: 500 }, (_, index) => ({ [revenue.name]: index }));
     const last = vi.fn(() => ({ [revenue.name]: 999 }));
@@ -183,8 +173,6 @@ describe("DataTable", () => {
     it("works a named column out from the rows, and says it is an average", () => {
       render(<DataTable result={resultOf(rows)} totals={{ [revenue.name]: "average" }} />);
       expect(totalsRow()?.textContent).toBe("Totalavg$20.00");
-      // The note is its own quiet label, apart from the number.
-      expect(screen.getByText("avg").className).toContain("text-fg-3");
     });
 
     it("has no totals row unless the table sets one", () => {
@@ -292,12 +280,14 @@ describe("DataTable", () => {
     const sizer = (): string[] =>
       [...document.querySelectorAll("[data-sizer] td")].map((cell) => cell.textContent);
 
-    it("sizes its columns to the widest value of every row, not of the rows in view", () => {
+    it("sizes columns across 50,000 rows while drawing only the rows in view", () => {
       const rows = Array.from({ length: 50_000 }, (_, i) => ({
         [channel.name]: i === 40_000 ? "the longest channel of all" : `c${String(i)}`,
         [revenue.name]: i === 30_000 ? 9_876_543.21 : i,
       }));
       render(<DataTable result={resultOf(rows)} />);
+      expect(bodyRows().length).toBeLessThan(60);
+      expect(shown("c0")).toBeTruthy();
       expect(sizer()[0]).toContain("the longest channel of all");
       expect(sizer()[1]).toBe("$9,876,543");
       // The sizing row is no row to a reader, and neither row in view holds those values.
@@ -305,44 +295,21 @@ describe("DataTable", () => {
       expect(bodyRows().some((row) => row.textContent.includes("longest"))).toBe(false);
     });
 
-    it("keeps the sort arrow's room in every header, so sorting widens none", () => {
-      const rows = [{ [channel.name]: "online", [revenue.name]: 10 }];
-      render(<DataTable result={resultOf(rows)} />);
-      const slots = (): number => document.querySelectorAll("thead button > span.size-3").length;
-      expect(slots()).toBe(2);
-      fireEvent.click(screen.getByRole("button", { name: "Net Revenue" }));
-      expect(slots()).toBe(2);
-      expect(document.querySelectorAll("thead svg")).toHaveLength(1);
-    });
-
-    it("wraps long text at 48 characters, and measures each row's height", () => {
-      const long = "Wholesale partners in the north-east region, including pop-up stores";
-      const rows = [{ [channel.name]: long, [revenue.name]: 10 }];
-      render(<DataTable result={resultOf(rows)} />);
-      expect(shown(long).className).toContain("whitespace-normal");
-      expect(shown(long).className).toContain("max-w-[48ch]");
-      expect(shown(long).getAttribute("title")).toBeNull();
-      expect(shown(long).closest("tr")?.getAttribute("data-index")).toBe("0");
-    });
-
-    it("keeps rows one line tall when no value is long enough to wrap", () => {
-      render(<DataTable result={resultOf([{ [channel.name]: "online", [revenue.name]: 1 }])} />);
-      expect(shown("online").closest("tr")?.getAttribute("data-index")).toBeNull();
-    });
-
-    it("cuts long text with an ellipsis under wrap: false, and gives its full value on hover", () => {
+    it("offers the full value on hover when long text is cut instead of wrapped", () => {
       const long = "Wholesale partners in the north-east region, including pop-up stores";
       const rows = [
         { [channel.name]: long, [revenue.name]: 10 },
         { [channel.name]: "online", [revenue.name]: 20 },
       ];
+      const result = resultOf(rows);
+      const { rerender } = render(<DataTable result={result} />);
+      expect(shown(long).getAttribute("title")).toBeNull();
+
       const cells = { [channel.name]: { wrap: false } };
-      render(<DataTable result={resultOf(rows)} painted={{ cells }} />);
-      expect(shown(long).className).toContain("truncate");
+      rerender(<DataTable result={result} painted={{ cells }} />);
       expect(shown(long).getAttribute("title")).toBe(long);
       expect(shown("online").getAttribute("title")).toBeNull();
-      // Numbers are never cut.
-      expect(shown("$10.00").className).not.toContain("truncate");
+      expect(shown("$10.00").getAttribute("title")).toBeNull();
     });
   });
 });

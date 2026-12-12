@@ -1,8 +1,10 @@
 // A cube's key of several columns (concept/metrics.md#adding-a-cube): a mart with no one column
 // that tells its rows apart, over a made-up client repo with a small dbt project and a fake Cube.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
+import { runSqlOver } from "../derived/run-sql.ts";
+import { findCube, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { failed } from "./client-repo.ts";
 import { cubeAnswers, EVENTS, repoWithMarts } from "../test/cube-repo.ts";
@@ -20,18 +22,6 @@ const draft = async (cube: unknown) =>
   runCommand("cube.draft", cube, authorIn(fake, "omar@acme.com", repoDir));
 
 describe("cube.draft", () => {
-  it("takes several columns as the key of a mart with no one column to tell its rows apart", async () => {
-    const drafted = await draft({ ...EVENTS, primary_key: ["happened_at", "event_id"] });
-    expect(drafted).toMatchObject({
-      ok: true,
-      result: { key: { column: "happened_at, event_id", tested: false } },
-    });
-    // A hidden dimension joins them, each but the last after its length, so no two rows read alike.
-    expect(JSON.stringify(drafted)).toContain(
-      "- name: happened_at_event_id\\n        sql: CAST(LENGTH(CAST(happened_at AS VARCHAR)) AS VARCHAR) || ':' || CAST(happened_at AS\\n          VARCHAR) || '|' || CAST(event_id AS VARCHAR)\\n        type: string\\n        primary_key: true\\n        public: false",
-    );
-  });
-
   it("reads a key of one column in a list as that column", async () => {
     expect(await draft({ ...EVENTS, primary_key: ["event_id"] })).toMatchObject({
       ok: true,
@@ -44,8 +34,7 @@ describe("cube.draft", () => {
     [["event_id", "market"], "fct_events has no column market"],
   ])("refuses the key %j", async (primary_key, why) => {
     const drafted = await draft({ ...EVENTS, primary_key });
-    expect(drafted.ok).toBe(false);
-    expect(JSON.stringify(drafted)).toContain(why);
+    expect(drafted).toHaveProperty("error.message", expect.stringContaining(why));
   });
 });
 
@@ -105,7 +94,10 @@ describe("a cube on a key dbt tests together, or on a seed", () => {
 describe("draft.publish of a cube", () => {
   it("counts the columns together, and refuses them when they repeat or one is empty", async () => {
     const omar = authorIn(fake, "omar@acme.com", repoDir);
-    await runCommand("cube.draft", { ...EVENTS, primary_key: ["happened_at", "event_id"] }, omar);
+    expect(await draft({ ...EVENTS, primary_key: ["happened_at", "event_id"] })).toMatchObject({
+      ok: true,
+      result: { key: { column: "happened_at, event_id", tested: false } },
+    });
     cubeAnswers(fake, "everyone", { "events.dipper_rows": 10, "events.dipper_keys": 9 });
     expect(await runCommand("draft.publish", { kind: "cube", name: "events" }, omar)).toEqual(
       failed(
@@ -120,8 +112,20 @@ describe("draft.publish of a cube", () => {
         ok: true,
       },
     );
-    const text = await readFile(join(repoDir, "model", "cubes", "events.yml"), "utf8");
-    expect(text).toContain("sql: CAST(LENGTH(CAST(happened_at AS VARCHAR)) AS VARCHAR) || ':'");
+    const { cube, text } = findCube(await readModel(repoDir), "events");
     expect(text).not.toContain("dipper_keys");
+    const key = cube.dimensions?.find((dimension) => dimension.primary_key === true);
+    expect(key).toMatchObject({ name: "happened_at_event_id", type: "string", public: false });
+
+    // A separator in a value must not make different pairs collapse to the same key.
+    if (key?.sql === undefined) {
+      throw new Error("The published key has no expression.");
+    }
+    const { rows } = await runSqlOver({
+      tables: [],
+      sql: `SELECT count(DISTINCT ${key.sql}) AS keys
+            FROM (VALUES ('a|b', 'c'), ('a', 'b|c'), ('a', 'c'), ('a', 'c')) AS events(happened_at, event_id)`,
+    });
+    expect(rows).toEqual([{ keys: 3 }]);
   });
 });

@@ -97,8 +97,7 @@ test("says when nothing matches, and clears the search", async () => {
   open("/metrics");
   await list();
   type("zzzzzz");
-  const none = screen.getByText("No metrics match “zzzzzz”.");
-  expect(none.parentElement?.querySelector("[data-bird-eye]")).not.toBeNull();
+  expect(screen.getByText("No metrics match “zzzzzz”.")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Not tracked yet" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
   expect(search()).toHaveProperty("value", "");

@@ -17,10 +17,12 @@ describe("CLI dipper help app.edit (#178)", () => {
     expect(overview.code).toBe(0);
     expect(overview.stdout.split("\n").length).toBeLessThanOrEqual(150);
     expect(overview.stdout).toContain("--component <type>");
+    expect(overview.stdout).toContain("percent: true");
 
     const tree = await runCli("help", "app.edit", "--component", "driver_tree");
     expect(tree.code).toBe(0);
     expect(tree.stdout).toContain("app.edit component: driver_tree");
+    expect(tree.stdout).toContain("up to 6 levels deep");
     expect(tree.stdout.split("Unique node identifier within this tree.").length - 1).toBe(1);
 
     const op = await runCli("help", "app.edit", "--op", "dataset.update");

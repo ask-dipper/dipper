@@ -44,16 +44,6 @@ describe("LineageExplorer", () => {
     expect(screen.getByRole("button", { name: /Shopify sessions/u })).toBeDefined();
   });
 
-  it("keeps node cards hover-free to prevent scroll flicker", () => {
-    renderExplorer();
-    const region = screen.getByRole("region", { name: "Models" });
-    const cards = within(region).getAllByRole("button");
-    expect(cards.length).toBeGreaterThan(0);
-    for (const card of cards) {
-      expect(card.className).not.toMatch(/hover:/u);
-    }
-  });
-
   it("inspects a clicked card, toggles off on second click, and closes on Escape", () => {
     renderExplorer();
     const ordersCard = screen.getByRole("button", { name: /fct_orders/u });

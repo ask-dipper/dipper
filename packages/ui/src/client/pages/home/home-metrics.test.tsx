@@ -1,6 +1,6 @@
 // Home's number tiles, over a fake API: each tile loads, fails, or is restricted on its own.
 import type { CalendarResult, HomeMetricResult, HomeMetrics } from "@dipper/core/browser";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "bun:test";
 import { ApiError, type Api, type HomeMetricAnswer } from "../../api.ts";
 import type { Load } from "../../data/load.ts";
@@ -83,12 +83,13 @@ const tile = async (title: string): Promise<HTMLElement> => {
   return found;
 };
 
-test("shows a tile for each metric, with its number and its change", async () => {
+test("shows each number and change without Refresh for someone who cannot refresh", async () => {
   show({});
   const revenue = await tile("Net revenue");
   await within(revenue).findByText("41,200");
   expect(within(revenue).getByText("3%")).toBeTruthy();
   expect(within(revenue).getByText("vs. previous period")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Refresh the numbers" })).toBeNull();
   const orders = await tile("Orders");
   await within(orders).findByText("900");
   expect(within(orders).getByText("10%")).toBeTruthy();
@@ -97,33 +98,19 @@ test("shows a tile for each metric, with its number and its change", async () =>
   );
 });
 
-test("writes a large amount of money without cents, and a small one with them", async () => {
-  const money = (value: number): HomeMetricAnswer => {
-    const result = answer("sales.net_revenue", value, value);
-    const columns = result.columns.map((column) => ({ ...column, format: "currency" }));
-    return { ...result, columns };
-  };
-  const one = async (): Promise<HomeMetrics> =>
-    Promise.resolve({ ...METRICS, metrics: METRICS.metrics.slice(0, 1) });
-  show({ listHomeMetrics: one, runHomeMetric: async () => Promise.resolve(money(41_280)) });
-  expect(await within(await tile("Net revenue")).findByText("$41,280")).toBeTruthy();
-  cleanup();
-  show({ listHomeMetrics: one, runHomeMetric: async () => Promise.resolve(money(34.86)) });
-  expect(await within(await tile("Net revenue")).findByText("$34.86")).toBeTruthy();
-});
-
-test("compacts millions on Home tiles and keeps overflow contained inside the card", async () => {
-  const money = (value: number): HomeMetricAnswer => {
-    const result = answer("sales.net_revenue", value, 16_780);
-    const columns = result.columns.map((column) => ({ ...column, format: "currency" }));
-    return { ...result, columns };
-  };
-  const one = async (): Promise<HomeMetrics> =>
-    Promise.resolve({ ...METRICS, metrics: METRICS.metrics.slice(0, 1) });
-  show({ listHomeMetrics: one, runHomeMetric: async () => Promise.resolve(money(2_290_226)) });
-  const card = await tile("Net revenue");
-  expect(card.classList.contains("overflow-hidden")).toBe(true);
-  expect(await within(card).findByText("$2.3M")).toBeTruthy();
+test.each([
+  [34.86, "$34.86", 34.86],
+  [41_280, "$41,280", 41_280],
+  [2_290_226, "$2.3M", 16_780],
+] as const)("shows %d as %s on a currency tile", async (value, display, previous) => {
+  const result = answer("sales.net_revenue", value, previous);
+  const columns = result.columns.map((column) => ({ ...column, format: "currency" }));
+  show({
+    listHomeMetrics: async () =>
+      Promise.resolve({ ...METRICS, metrics: METRICS.metrics.slice(0, 1) }),
+    runHomeMetric: async () => Promise.resolve({ ...result, columns }),
+  });
+  expect(await within(await tile("Net revenue")).findByText(display)).toBeTruthy();
 });
 
 test("draws each tile's days as a small line, with water under it, over the days before", async () => {
@@ -223,12 +210,6 @@ test("shows nothing when the list can't be read", async () => {
   await waitFor(() => {
     expect(screen.queryByRole("region", { name: "Metrics" })).toBeNull();
   });
-});
-
-test("has no refresh button for a person who can't refresh", async () => {
-  show({});
-  await screen.findByText("As of 5:00 AM");
-  expect(screen.queryByRole("button", { name: "Refresh the numbers" })).toBeNull();
 });
 
 test("refreshes the numbers and reads each tile again", async () => {
