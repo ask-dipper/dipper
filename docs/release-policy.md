@@ -119,8 +119,12 @@ A client's Dipper stack starts again after its machine restarts, like its Pipeli
 live web service waits for it ([new-client.md](new-client.md#run-the-live-web-app-as-a-service)).
 A client gets this from the first release that has it, at its next `pnpm client:restart`.
 
-To go back, set the earlier version and restart. Once no client pins a version, remove its
-checkout with `git worktree remove ~/.dipper/releases/<version>`.
+Before rolling back, check the [upgrade steps](new-client.md#upgrade-an-existing-client).
+Changing the pin cannot undo a [sign-in database migration](new-client.md#upgrade-the-sign-in-database).
+For [encrypted source settings](new-client.md#share-source-credentials-with-dagster), restore
+the previous versions, contract and mounts together only before the first new save. After that,
+keep the new directory and key and roll forward. Once no client pins a version or needs it for
+recovery, remove its checkout with `git worktree remove ~/.dipper/releases/<version>`.
 
 ## Pin a client to its machine
 
