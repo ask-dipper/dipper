@@ -4,9 +4,13 @@
 # (.env.example). A setting already in the environment wins, so the client's .env wins over this
 # repo's, and an empty line is left unset. Lines are read as text and never run.
 
+# shellcheck source=stack/private-settings.sh
+source "$(dirname "${BASH_SOURCE[0]}")/private-settings.sh"
+
 load_env() {
   local file=$1 line name value
-  [[ -f $file ]] || return 0
+  [[ $file != /dev/null && ( -e $file || -L $file ) ]] || return 0
+  require_private_settings "$file" || return 1
   while IFS= read -r line || [[ -n $line ]]; do
     [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
     name=${BASH_REMATCH[1]}
@@ -25,7 +29,7 @@ load_env() {
 # ignores it. Its value is never printed.
 load_client_env() {
   local dir=$1
-  [[ -f $dir/.env ]] || return 0
+  [[ -e $dir/.env || -L $dir/.env ]] || return 0
   if ! git -C "$dir" check-ignore -q .env; then
     echo "$dir/.env must be ignored by that folder's git repo. Add .env to its .gitignore." >&2
     return 1
@@ -34,6 +38,6 @@ load_client_env() {
 }
 
 if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
-  load_client_env "$DIPPER_CLIENT_DIR"
+  load_client_env "$DIPPER_CLIENT_DIR" || return 1
 fi
 load_env "${DIPPER_ENV_FILE:-$(dirname "${BASH_SOURCE[0]}")/../.env}"

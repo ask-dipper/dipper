@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: the stack refuses shared or linked settings files. Upgrade step: [check the owner and permissions of each settings file](docs/new-client.md#keep-settings-files-private) before restarting.
 - Each persistent stack gets a private sign-in database password. Upgrade step: [back up the database and restart the stack](docs/new-client.md#upgrade-the-sign-in-database) before starting the web app.
 
 ## 0.2.1

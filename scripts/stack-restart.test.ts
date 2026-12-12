@@ -45,6 +45,7 @@ async function dipperRepo(): Promise<void> {
     "restart.sh",
     "client.sh",
     "env.sh",
+    "private-settings.sh",
     "host.sh",
     "web-service.sh",
     "prepare-web-release.sh",
@@ -82,10 +83,13 @@ beforeEach(async () => {
   await writeFile(
     join(client, ".env"),
     "CUBEJS_API_SECRET=made-up\nDIPPER_PORT_OFFSET=3\nDIPPER_DAGSTER_URL=http://dagster.test\n",
+    { mode: 0o600 },
   );
   execFileSync("git", ["init", "--quiet", client]);
   await mkdir(join(home, ".dipper/clients/Beta Dipper/pipelines"), { recursive: true });
-  await writeFile(join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env"), "");
+  await writeFile(join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env"), "", {
+    mode: 0o600,
+  });
   await mkdir(join(pipelines, "scripts"), { recursive: true });
   await stub(
     join(pipelines, "scripts/platform"),
@@ -562,6 +566,12 @@ describe("pnpm client:restart", () => {
     await writeFile(join(home, "listener"), "987654321");
     expect(failure([client])).toMatch(/port 5173/i);
     expect(await ranLog()).not.toContainEqual(expect.stringContaining("up --"));
+  });
+
+  it("refuses public Pipelines settings before starting services", async () => {
+    await chmod(join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env"), 0o644);
+    expect(failure([client])).toContain("0600");
+    expect(existsSync(join(home, "ran.log"))).toBe(false);
   });
 
   it("refuses a client without Pipelines settings, or a name with no folder", async () => {
