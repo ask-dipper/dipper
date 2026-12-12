@@ -95,15 +95,25 @@ export function derivedTotalsProblems(table: Table): string[] {
     : [];
 }
 
-function arithmetic(how: Arithmetic, values: readonly number[]): number | null {
-  if (values.length === 0) {
+function arithmetic(how: Arithmetic, name: string, rows: readonly Row[]): number | null {
+  let total = how === "min" ? Infinity : how === "max" ? -Infinity : 0;
+  let count = 0;
+  for (const row of rows) {
+    const value = row[name];
+    if (typeof value === "number") {
+      count += 1;
+      total =
+        how === "min"
+          ? Math.min(total, value)
+          : how === "max"
+            ? Math.max(total, value)
+            : total + value;
+    }
+  }
+  if (count === 0) {
     return null;
   }
-  if (how === "min" || how === "max") {
-    return values.reduce((a, b) => (how === "min" ? Math.min(a, b) : Math.max(a, b)));
-  }
-  const sum = values.reduce((a, b) => a + b, 0);
-  return how === "sum" ? sum : sum / values.length;
+  return how === "average" ? total / count : total;
 }
 
 function cellOf(totals: Totals, column: Column, data: Totalled): TotalCell | undefined {
@@ -120,12 +130,8 @@ function cellOf(totals: Totals, column: Column, data: Totalled): TotalCell | und
   if (column.type !== "number") {
     return undefined;
   }
-  const values = data.rows.flatMap((row) => {
-    const value = row[column.name];
-    return typeof value === "number" ? [value] : [];
-  });
   // Arithmetic over part of the rows would read as the whole.
-  return { value: data.truncated ? null : arithmetic(how, values), how };
+  return { value: data.truncated ? null : arithmetic(how, column.name, data.rows), how };
 }
 
 /** The totals row's cells, one for each column the table shows. Undefined for an empty cell. */

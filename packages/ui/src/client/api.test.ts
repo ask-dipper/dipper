@@ -293,6 +293,13 @@ describe("a command's failure", () => {
     await expect(pageApi.signOut()).rejects.toThrow("Dipper's server failed (401).");
     expect(reportSignedOut).not.toHaveBeenCalled();
   });
+
+  it("only accepts an explicit sign-out confirmation", async () => {
+    answer(200, { success: false });
+    await expect(pageApi.signOut()).rejects.toThrow(ApiError);
+    answer(200, { success: true });
+    await expect(pageApi.signOut()).resolves.toBeUndefined();
+  });
 });
 
 describe("hostApi", () => {

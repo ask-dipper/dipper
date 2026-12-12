@@ -1,6 +1,7 @@
 // Reading every row of a query for SQL, against a fake Cube on this machine.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { loadEveryRow, loadForSql } from "./all-rows.ts";
+import { runSql } from "../derived/run-sql.ts";
+import { loadEveryRow, loadForSql, openForSql } from "./all-rows.ts";
 import type { LoadRequest } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
 
@@ -38,6 +39,9 @@ function serve(count: number, loads = 30): void {
     const offset = numberOf(query, "offset") ?? 0;
     const length = Math.max(0, Math.min(numberOf(query, "limit") ?? count, count - offset));
     return {
+      ...(typeof query === "object" && query !== null && "total" in query && query.total === true
+        ? { total: count }
+        : {}),
       annotation: {
         measures: { "orders.net_revenue": { title: "Net revenue", type: "number" } },
         dimensions: { "orders.channel": { title: "Channel", type: "string" } },
@@ -52,7 +56,81 @@ function serve(count: number, loads = 30): void {
   fake.replies.push(...Array.from({ length: loads }, () => answer));
 }
 
+describe("opening a query for SQL", () => {
+  it("leaves the fixed-order pages for DuckDB to consume and keeps the initial total", async () => {
+    serve(25_001);
+    const input = await openForSql(fake.cube, request, { total: true, pageSize: 10_000 });
+    expect(input.total).toBe(25_001);
+    expect(input).not.toHaveProperty("rows");
+    expect(fake.queries).toHaveLength(1);
+    const result = await runSql(
+      input,
+      "SELECT count(*) AS n, sum(orders_net_revenue) AS s FROM result",
+    );
+    expect(result.rows).toEqual([{ n: 25_001, s: 312_512_500 }]);
+    expect(fake.queries.slice(1)).toMatchObject([
+      { offset: 0, order: [["orders.channel", "asc"]] },
+      { offset: 10_000 },
+      { offset: 20_000 },
+    ]);
+  });
+
+  it("refuses overflow on a later page before even preparing the SELECT", async () => {
+    serve(22_000);
+    const input = await openForSql(fake.cube, request, { maxRows: 20_000, pageSize: 10_000 });
+    const running = runSql(input, "not a SELECT");
+    await expect(running).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(running).rejects.toThrow("would leave some out");
+    expect(fake.queries.at(-1)).toMatchObject({ offset: 20_000, limit: 1 });
+  });
+
+  it("cannot silently run SQL over an already consumed stream", async () => {
+    serve(10_050);
+    const input = await openForSql(fake.cube, request);
+    const sql = "SELECT count(*) AS n FROM result";
+    expect((await runSql(input, sql)).rows).toEqual([{ n: 10_050 }]);
+    await expect(runSql(input, sql)).rejects.toThrow("already");
+  });
+
+  it("never applies the first page's columns to a different schema", async () => {
+    serve(20_000, 2);
+    fake.replies.push({
+      annotation: {
+        measures: { "orders.net_revenue": { title: "Net revenue", type: "number" } },
+        dimensions: {},
+        timeDimensions: {},
+      },
+      data: [{ "orders.net_revenue": "9" }],
+    });
+    const input = await openForSql(fake.cube, request, { pageSize: 10_000 });
+    const running = runSql(input, "SELECT count(*) FROM result");
+    await expect(running).rejects.toMatchObject({ code: "upstream" });
+    await expect(running).rejects.toThrow("columns");
+  });
+});
+
 describe("loadForSql", () => {
+  it("stops as soon as a comparison's ranges together cross the SQL row limit", async () => {
+    serve(25_000);
+    const budget = { remaining: 15_000 };
+    const options = { budget, pageSize: 5_000 };
+    const ranges = await Promise.all([
+      loadForSql(fake.cube, request, options),
+      loadForSql(fake.cube, request, options),
+    ]);
+    expect(ranges.some((range) => range.truncated)).toBe(true);
+    expect(fake.queries.length).toBeLessThanOrEqual(7);
+    expect(ranges.flatMap((range) => range.rows).length).toBeLessThanOrEqual(15_000);
+  });
+
+  it("counts small ranges once and never shares limits between requests", async () => {
+    serve(10, 3);
+    const budget = { remaining: 10 };
+    expect((await loadForSql(fake.cube, request, { budget })).truncated).toBe(false);
+    expect((await loadForSql(fake.cube, request, { budget })).truncated).toBe(true);
+    expect((await loadForSql(fake.cube, request)).truncated).toBe(false);
+  });
+
   it("reads a query within a page's row limit in one request, in Cube's own order", async () => {
     serve(10_000);
     const result = await loadForSql(fake.cube, request);
@@ -87,6 +165,22 @@ describe("loadForSql", () => {
       { limit: 15_000, offset: 0 },
       { limit: 5001, offset: 15_000 },
     ]);
+  });
+
+  it("keeps the first read's total when paging and dropping the overflow row", async () => {
+    serve(25_000);
+    const result = await loadForSql(fake.cube, request, {
+      total: true,
+      maxRows: 15_000,
+      pageSize: 10_000,
+    });
+    expect(result.total).toBe(25_000);
+    expect(result.truncated).toBe(true);
+    expect(result.rows).toHaveLength(15_000);
+    expect(fake.queries[0]).toHaveProperty("total", true);
+    for (const page of fake.queries.slice(1)) {
+      expect(page).not.toHaveProperty("total");
+    }
   });
 
   it("stops at the query's own limit, which leaves nothing out", async () => {

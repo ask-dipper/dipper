@@ -23,8 +23,8 @@ export function attachmentRefusal(error: unknown): ReturnType<typeof failure> | 
 }
 
 /**
- * Sends one image of the person's conversation, by its reference in the history. The browser may
- * keep it, since a reference always names the same image, and must take its type as told.
+ * Sends one image of the person's conversation, by its reference in the history. The owner must
+ * still have access on each visit, so this keeps the API’s no-store policy.
  */
 export async function sendImage(
   agent: Agent,
@@ -42,9 +42,7 @@ export async function sendImage(
     .status(200)
     .set({
       "content-type": image.mimeType,
-      "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'",
-      "cache-control": "private, max-age=31536000, immutable",
     })
     .send(Buffer.from(image.bytes));
 }

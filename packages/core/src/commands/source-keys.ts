@@ -16,7 +16,7 @@ import { Connection, KeySet, KeyStatus } from "../sources/schemas.ts";
 import { findPresetOrPipe, leftPipeKey, pipeReading } from "../pipes/keys.ts";
 import { readLibrary, unknownSource } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
-import { sourcesOf } from "../sources/setup.ts";
+import { credentialDirectory, sourcesOf } from "../sources/setup.ts";
 
 const SourceName = Type.String({ description: "The source's name, as source.list gives it." });
 
@@ -146,7 +146,7 @@ export const sourceKeySet = defineCommand({
     await mustNotBeListedPipes(context, target);
     const { placement, sharing } = target;
     const writer = { email: context.person.email, at: context.now() };
-    const key = await writeKey(sourcesOf(context).settingsDir, placement, values, writer);
+    const key = await writeKey(await credentialDirectory(context), placement, values, writer);
     const reloaded = await reloadFor(context, sharing);
     return {
       result: { source, ...(connection === undefined ? {} : { connection }), key, reloaded },
@@ -171,7 +171,7 @@ export const sourceKeyRemove = defineCommand({
   run: async ({ source, connection }, context) => {
     const { placement, sharing } = await keyed(context, source, connection, "remove");
     await mustBeUnread(context, placement, sharing);
-    await removeKey(sourcesOf(context).settingsDir, placement.file);
+    await removeKey(await credentialDirectory(context), placement.file);
     return { result: { source, key: { set: false } } };
   },
 });

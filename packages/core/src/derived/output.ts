@@ -2,7 +2,6 @@
 import { DuckDBTypeId, type DuckDBType, type Json } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
 import type { Column } from "../cube/schema.ts";
-import { keptColumn, type Flat } from "./columns.ts";
 
 const NUMBERS = new Set([
   DuckDBTypeId.TINYINT,
@@ -31,10 +30,9 @@ const TIMES = new Set([
 export function outputColumn(
   name: string,
   type: DuckDBType | undefined,
-  tables: readonly (readonly Flat[])[],
+  kept: Column | undefined,
 ): Column {
   const kind = kindOf(name, type);
-  const kept = keptColumn(name, tables);
   return kept === undefined ? { name, title: name, type: kind } : { ...kept, type: kind };
 }
 

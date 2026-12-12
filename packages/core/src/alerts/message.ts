@@ -2,7 +2,7 @@
 // note, what the check found, how far the data went, and links to the alert and its app. Every channel
 // sends these words. A check that reads personal data sends none of its values.
 import type { Column } from "../cube/schema.ts";
-import { formatCell } from "@dipper/contracts";
+import { formatCell, formatDateTime } from "@dipper/contracts";
 import { pathOf } from "../web/view.ts";
 import type { AlertMessage } from "./scheduler.ts";
 import { TRIGGERED } from "./schema.ts";
@@ -62,7 +62,7 @@ function asOfLine(asOf: string | null | undefined, timezone: string): string[] {
   if (asOf === null || asOf === undefined) {
     return [];
   }
-  const written = new Intl.DateTimeFormat("en-US", {
+  const format = new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -70,7 +70,8 @@ function asOfLine(asOf: string | null | undefined, timezone: string): string[] {
     minute: "2-digit",
     timeZone: timezone,
     timeZoneName: "short",
-  }).format(new Date(asOf));
+  });
+  const written = formatDateTime(format, new Date(asOf));
   return [`Data as of ${written}.`];
 }
 
