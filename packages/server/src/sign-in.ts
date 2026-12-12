@@ -24,7 +24,7 @@ import { postmark, postmarkMail, type Mail } from "./email.ts";
 import { invitesFor } from "./invites.ts";
 import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
 import { mcpChallenge, oauthPlugins, tokenReader, type OAuthOptions } from "./oauth.ts";
-import { reportError } from "./telemetry/log.ts";
+import { log, reportError } from "./telemetry/log.ts";
 
 type Method = "google" | "email";
 
@@ -208,6 +208,15 @@ function invitesOf(
   return sendMail === undefined ? undefined : invitesFor({ baseUrl, sendMail, hasAccount });
 }
 
+// Provider diagnostics can quote the entire callback URL, including private parameters.
+const authLogger: BetterAuthOptions["logger"] = {
+  log(level) {
+    if (level === "warn" || level === "error") {
+      log(level, "sign_in_diagnostic");
+    }
+  },
+};
+
 /** The ways to sign in that are set up. */
 function waysOf({ google, sendLink }: SignInOptions): Method[] {
   return [
@@ -277,6 +286,7 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     disabledPaths: ["/token", ...API_TOKEN_ROUTES],
     user: { validateUserInfo: checkPerson(isListed) },
     rateLimit: RATE_LIMIT,
+    logger: authLogger,
   } satisfies BetterAuthOptions;
   // Before Better Auth starts, since it checks the tables as it starts.
   const { runMigrations } = await getMigrations(authOptions);

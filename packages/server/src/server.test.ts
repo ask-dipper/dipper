@@ -141,6 +141,24 @@ describe("the command API", () => {
     });
   });
 
+  it("keeps rejected source credentials out of parser errors and logs", async () => {
+    const logged = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      const reply = await call("/api/commands/source.key.set", {
+        body: '{"value":private-text}',
+      });
+      expect(reply.status).toBe(400);
+      expect(JSON.stringify(reply.body)).not.toContain("private");
+      expect(JSON.stringify(logged.mock.calls)).not.toContain("private");
+      expect(reply.body).toEqual({
+        ok: false,
+        error: { code: "invalid_input", message: "The request body must be valid JSON." },
+      });
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it("answers a body that isn't JSON, or is over 1 MB, with a failure and no stack trace", async () => {
     const path = "/api/commands/app.list?as=sam@acme.com";
     // The server logs each rejected request by its status, which stays out of the test's output.
