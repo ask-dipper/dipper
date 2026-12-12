@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.23
+
 - Developers can now read existing SQL snapshots with `dbt.snapshot.get` and draft comparison column changes with `dbt.snapshot.edit`. Check, preview and publish them as `dbt.snapshot`. Upgrade step: none.
 - `load.cadence.preview` and `load.cadence.set` now report the recommended cadence and whether runs can overlap for library sources. Upgrade step: none.
 
