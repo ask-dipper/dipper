@@ -212,6 +212,16 @@ export interface DirectPage<T> {
   readonly read: PageReader<T>;
 }
 
+export type HeaderReader = (
+  bytes: Buffer,
+) => Promise<{ annotation: unknown; total: number } | undefined>;
+
+/** On the first page the annotation must be checked before choosing a row reader. */
+export interface FirstPageReader<T> {
+  readonly header: HeaderReader;
+  readonly prepare: (columns: Column[], total: number) => PageReader<T> | undefined;
+}
+
 /**
  * Runs one /load, with a limit and offset that override the query's, if any. With total, Cube
  * also counts every row the query has.
@@ -221,7 +231,7 @@ export async function load<T = never>(
   request: LoadRequest,
   facts: Facts,
   page: { readonly limit?: number; readonly offset?: number; readonly total?: true } = {},
-  direct?: DirectPage<T>,
+  direct?: DirectPage<T> | FirstPageReader<T>,
 ): Promise<Loaded | T> {
   const deadline = Date.now() + TIMEOUT_MS;
   const body = { query: { ...request.query, ...page, timezone: request.timezone } };
@@ -252,12 +262,16 @@ export async function load<T = never>(
 /** Check each page against the same model and column order before releasing any data. */
 async function readDirect<T>(
   bytes: Buffer,
-  direct: DirectPage<T>,
+  reader: DirectPage<T> | FirstPageReader<T>,
   query: CubeQuery,
   facts: Facts,
 ): Promise<T | undefined> {
+  const direct = "columns" in reader ? reader : await prepareFirst(bytes, reader, query, facts);
   // A direct reader has no masking step. A restricted column needs the normal reader.
-  if (direct.columns.some(({ name }) => facts.personal.has(memberOf(name)))) {
+  if (
+    direct === undefined ||
+    direct.columns.some(({ name }) => facts.personal.has(memberOf(name)))
+  ) {
     return undefined;
   }
   const decoded = await direct.read(bytes);
@@ -266,6 +280,24 @@ async function readDirect<T>(
   }
   const checked = toResult({ annotation: decoded.annotation, data: [] }, query, facts);
   return Value.Equal(checked.columns, direct.columns) ? decoded.page : undefined;
+}
+
+async function prepareFirst<T>(
+  bytes: Buffer,
+  reader: FirstPageReader<T>,
+  query: CubeQuery,
+  facts: Facts,
+): Promise<DirectPage<T> | undefined> {
+  if (membersOf(query).some((name) => facts.personal.has(memberOf(name)))) {
+    return undefined;
+  }
+  const header = await reader.header(bytes);
+  if (header === undefined) {
+    return undefined;
+  }
+  const { columns } = toResult({ ...header, data: [] }, query, facts);
+  const read = reader.prepare(columns, header.total);
+  return read === undefined ? undefined : { columns, read };
 }
 
 /**

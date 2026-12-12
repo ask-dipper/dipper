@@ -3,6 +3,7 @@
 // any of it is sent.
 import type { Context } from "../command.ts";
 import type { Loaded } from "../cube/client.ts";
+import { readHeader } from "../cube/native-reader.ts";
 import { ROW_LIMIT } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { startDownload, type OpenedQuery } from "../cube/download.ts";
@@ -23,7 +24,7 @@ interface Opened extends Omit<OpenedQuery<CsvPage>, "first"> {
   readonly period: Period;
   readonly inputs: Readonly<Record<string, ResolvedValue>>;
   /** Held until this period starts, so every period is checked before sending any CSV. */
-  first: Loaded | undefined;
+  first: OpenedQuery<CsvPage>["first"] | undefined;
 }
 
 /**
@@ -50,12 +51,17 @@ export async function openDatasetCsv(
           { period: "comparison", inputs: comparison.inputs },
         ];
   const open = startDownload();
+  // A single page of time buckets can need missing dates inserted before it is written.
+  const header = dataset.timeDimension?.granularity === undefined ? readHeader : undefined;
   const opened = await Promise.all(
     periods.map(async ({ period, inputs }) => ({
       period,
       inputs,
-      ...(await open(context.cube, loadRequest(context, dataset, inputs), (columns) =>
-        csvReader(columns, period),
+      ...(await open(
+        context.cube,
+        loadRequest(context, dataset, inputs),
+        (columns) => csvReader(columns, period),
+        header,
       )),
     })),
   );
@@ -77,11 +83,17 @@ async function* csvPieces(
     if (source.first === undefined) {
       throw new Error("The first page of this download was already written.");
     }
-    source.first = read(source.first, source.complete);
+    if (!("chunks" in source.first)) {
+      source.first = read(source.first, source.complete);
+    }
     if (index === 0) {
       yield csvHeader(source.first.columns, period !== undefined);
     }
-    yield* csvChunks(source.first.columns, source.first.rows, period);
+    if ("chunks" in source.first) {
+      yield* source.first.chunks;
+    } else {
+      yield* csvChunks(source.first.columns, source.first.rows, period);
+    }
     // Don't pin another 50,000 rows for the rest of a long download.
     source.first = undefined;
     for await (const page of source.rest) {

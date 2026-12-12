@@ -1,11 +1,31 @@
 // Keep parsing and formatting off Node's event loop. The private response buffer stays
 // alive until Node gets the chunks, and is still available for the TypeScript fallback.
-use super::{read_columns, render, Batch, Column, Page, Values};
+use super::{read_columns, render, Batch, Column, Header, Page, Values};
 use napi::{
     bindgen_prelude::{AsyncTask, Buffer, Either, Float64Array},
     Env, Result, Task,
 };
 use napi_derive::napi;
+
+pub struct Inspect(Buffer);
+
+#[napi]
+pub fn read_header(input: Buffer) -> AsyncTask<Inspect> {
+    AsyncTask::new(Inspect(input))
+}
+
+impl Task for Inspect {
+    type Output = Option<Header>;
+    type JsValue = Option<Header>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        Ok(super::read_header(&self.0))
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
 
 pub struct Render {
     input: Buffer,
