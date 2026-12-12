@@ -14,14 +14,9 @@ import {
 } from "@dipper/core";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { UsageAlert } from "../types.ts";
+import { UsageCeilingReached } from "../errors.ts";
 
-/** A new message was refused because the month's AI model spend reached the client's ceiling. */
-export class UsageCeilingReached extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "UsageCeilingReached";
-  }
-}
+export { UsageCeilingReached };
 
 /** What spend tracking needs from the open agent. */
 export interface Spending {

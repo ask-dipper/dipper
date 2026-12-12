@@ -1,11 +1,11 @@
 // SQL over rows (concept/datasets.md#derived-datasets, #queries): one SELECT, in its own in-memory
 // DuckDB that can't read or write files, reach the network, or change its settings. The SQL sees
 // only the tables it is given, so the metrics' definitions stay in Cube.
-import { DuckDBInstance, StatementType, type DuckDBConnection } from "@duckdb/node-api";
+import type { DuckDBConnection } from "@duckdb/node-api";
+import { openDuckDB } from "../db/duckdb.ts";
 import { CommandError } from "../errors.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
-import { bindParameters, type SqlParameters } from "./parameters.ts";
-import { readResult } from "./read.ts";
+import type { SqlParameters } from "./parameters.ts";
 import { loadTables, type LoadedTable, type SqlTable } from "./tables.ts";
 import { typedNulls } from "./typed-nulls.ts";
 
@@ -53,15 +53,10 @@ export interface SqlRun {
  * result with two columns of one name or with more text than a result holds.
  */
 export async function runSqlOver(run: SqlRun): Promise<QueryResult> {
-  const instance = await DuckDBInstance.create(":memory:", LOCKED_DOWN);
-  const connection = await instance.connect();
-  try {
-    const tables = await loadTables(connection, run.tables);
-    return await select(connection, tables, run);
-  } finally {
-    connection.closeSync();
-    instance.closeSync();
-  }
+  using resources = new DisposableStack();
+  const connection = await openDuckDB(resources, ":memory:", LOCKED_DOWN);
+  const tables = await loadTables(connection, run.tables);
+  return await select(connection, tables, run);
 }
 
 /** Runs one SELECT over a query's rows, as the table `result`. */
@@ -80,6 +75,9 @@ async function select(
   tables: readonly LoadedTable[],
   { sql, parameters = {}, timeLimitMs = TIME_LIMIT_MS, timeLeftMs = timeLimitMs }: SqlRun,
 ): Promise<QueryResult> {
+  const { StatementType } = await import("@duckdb/node-api");
+  const { bindParameters } = await import("./parameters.ts");
+  const { readResult } = await import("./read.ts");
   const stop = setTimeout(() => {
     connection.interrupt();
   }, timeLeftMs);
