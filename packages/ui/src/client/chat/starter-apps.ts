@@ -1,6 +1,6 @@
 // The apps a starter may name to open (concept/chat.md#starters): the person's pinned and recent
-// apps, or any app they can see when they have neither. They come from the apps the chat reads
-// once with the shell for its @ menu, so the names are ready when the chat first opens.
+// apps, or any app they can see when they have neither. They come from the same list the chat
+// panel reads for its @ menu when it first opens.
 import type { AppSummary } from "@dipper/core/browser";
 import { useMemo } from "react";
 import { useChatCatalog } from "./chat-catalog.ts";

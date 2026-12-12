@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Home and app pages make fewer requests for chat suggestions and pinned items. Upgrade step: none.
 - Dipper opens apps, hubs, and pinned items faster in workspaces with many files. Upgrade step: none.
 - The CLI and local MCP server start faster and use less memory. Dipper also starts faster when chat is off. Upgrade step: none.
 - Dipper compresses large query results, metric catalogs, and CSV downloads for browsers. Large CSV exports also use less memory. Upgrade step: none.
