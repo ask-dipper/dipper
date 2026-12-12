@@ -14,9 +14,11 @@ export class ApiError extends Error {
   }
 }
 
+export const UNREADABLE = "Dipper's server sent a reply the page can't read.";
+
 export function parsed<T extends TSchema>(schema: T, value: unknown): Static<T> {
   if (!Value.Check(schema, value)) {
-    throw new ApiError("Dipper's server sent a reply the page can't read.");
+    throw new ApiError(UNREADABLE);
   }
   return value;
 }

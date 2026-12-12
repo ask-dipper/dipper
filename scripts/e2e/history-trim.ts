@@ -27,6 +27,7 @@ async function seed(kit: Kit): Promise<string> {
     command: "source.key.set",
     input: {
       source: SOURCE,
+      confirmed: { file: "shopify.json", hosts: ["fixture.myshopify.com"] },
       values: {
         shop_domain: "fixture.myshopify.com",
         access_token: "not-a-real-shopify-key",

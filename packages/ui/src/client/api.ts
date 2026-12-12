@@ -25,6 +25,8 @@ import {
   type HomeRange,
   HubSummary,
   LiveHub,
+  type Metric,
+  MetricList,
   OpenedApp,
   OptionsResult,
   PinnedApp,
@@ -40,8 +42,9 @@ import {
   type Look,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
+import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
-import { ApiError, parsed } from "./response.ts";
+import { ApiError, parsed, UNREADABLE } from "./response.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
 import { reportSignedOut } from "./states/sign-in-ended.ts";
 
@@ -71,7 +74,7 @@ const AUTH_PATH = "/api/auth/";
 
 async function readJson(response: Response): Promise<unknown> {
   return response.json().catch((cause: unknown) => {
-    throw new ApiError("Dipper's server sent a reply the page can't read.", { cause });
+    throw new ApiError(UNREADABLE, { cause });
   });
 }
 
@@ -221,6 +224,21 @@ interface DatasetReadOptions {
   readonly signal?: AbortSignal;
 }
 
+// Check every cell of up to 10,000 rows per period without walking the schema for each one.
+// TypeBox interprets it instead when the host disallows code generation.
+const datasetResponse = Compile(DatasetResult);
+
+/** The same dataset reply reaches an app on the web and in an MCP host. */
+export function datasetAnswer({
+  result,
+  asOf,
+}: { readonly result: unknown } & AsOf): DatasetAnswer {
+  if (!datasetResponse.Check(result)) {
+    throw new ApiError(UNREADABLE);
+  }
+  return asOf === undefined ? result : { ...result, asOf };
+}
+
 /** A dataset's result, with the time its data is complete up to when the command says. */
 async function runDataset(
   app: string,
@@ -237,13 +255,35 @@ async function runDataset(
     ...(splitBy === undefined ? {} : { splitBy }),
     ...(slice === undefined ? {} : { slice }),
   };
-  return dated(await post("dataset.run", input, signal), DatasetResult);
+  return datasetAnswer(successful(await post("dataset.run", input, signal)));
 }
 
-/** A command's result, with the time the command says its data is complete up to. */
-function dated<T extends TSchema>(body: unknown, schema: T): Static<T> & AsOf {
-  const { result, asOf } = successful(body);
-  const value = parsed(schema, result);
+const catalogResponse = Compile(MetricList);
+
+/** Every metric the person's groups can query, as the Metrics page and search show them. */
+async function listMetrics(options?: { readonly include_unlisted?: boolean }): Promise<MetricList> {
+  const input = options?.include_unlisted === true ? { include_unlisted: true } : {};
+  const { result } = successful(await post("metric.list", input));
+  if (!catalogResponse.Check(result)) {
+    throw new ApiError(UNREADABLE);
+  }
+  // A cube's measures usually share all their dimensions. JSON repeats them for every measure.
+  // Multi-fact views can offer different lists, so share only complete, identical definitions.
+  let previous: Metric["splitBy"] | undefined;
+  const metrics = result.metrics.map((metric) => {
+    if (previous !== undefined && Value.Equal(metric.splitBy, previous)) {
+      return { ...metric, splitBy: previous };
+    }
+    previous = metric.splitBy;
+    return metric;
+  });
+  return { ...result, metrics };
+}
+
+/** A Home tile's values and the time its data is complete up to. */
+async function runHomeMetric(metric: string): Promise<HomeMetricAnswer> {
+  const { result, asOf } = successful(await post("home.metric.run", { metric }));
+  const value = parsed(HomeMetricResult, result);
   return asOf === undefined ? value : { ...value, asOf };
 }
 
@@ -457,11 +497,11 @@ export const api = {
   getHub: async (hub: string): Promise<LiveHub> => run("hub.get", { hub }, LiveHub),
   pinHub: async (hub: string): Promise<PinnedApp[]> => run("pin.add", { hub }, PINS),
   unpinHub: async (hub: string): Promise<PinnedApp[]> => run("pin.remove", { hub }, PINS),
+  listMetrics,
   /** The metrics on the person's Home, and the days their number tiles cover. */
   listHomeMetrics: async (): Promise<HomeMetrics> => run("home.metric.list", {}, HomeMetrics),
   /** One metric's number as its tile on Home shows it. */
-  runHomeMetric: async (metric: string): Promise<HomeMetricAnswer> =>
-    dated(await post("home.metric.run", { metric }), HomeMetricResult),
+  runHomeMetric,
   /** Reads every tile some person's Home shows into the Home mirror now. */
   refreshHome: async (): Promise<unknown> => run("home.mirror.refresh", {}, Type.Unknown()),
   /** Changes the metrics or the days on the person's own Home, or puts them back to the default. */

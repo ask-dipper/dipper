@@ -33,7 +33,11 @@ const CONTRACT = { ...SETTINGS_ONLY, client_pipes: { python: { imports: ["json",
 
 const OMAR = "omar@acme.com"; // a developer
 const LI = "li@acme.com"; // an editor
-const KEY = { source: "helpdesk", values: { client_secret: "secret-value" } };
+const KEY = {
+  source: "helpdesk",
+  confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+  values: { client_secret: "secret-value" },
+};
 const PII = { tickets: [] };
 const PAGES = [
   { method: "POST", path: "token", json: { token: "t" } },
@@ -250,7 +254,11 @@ describe("publishing a pipe that drops Python", () => {
     await runCommand("source.pipe.draft", HELPDESK, as(OMAR));
     await runCommand(
       "source.key.set",
-      { source: "helpdesk", values: { api_token: "t" } },
+      {
+        source: "helpdesk",
+        confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+        values: { api_token: "t" },
+      },
       as(OMAR),
     );
     commit = await checkHelpdesk(dagster, as(OMAR));
