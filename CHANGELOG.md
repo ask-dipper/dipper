@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: Only a developer signed in to Dipper’s web app can save a source key. The form checks that its destination hasn’t changed before saving. Upgrade step: refresh open forms and use the web app for new keys. The CLI and local user picker no longer accept them. Existing keys and scheduled loads are unchanged.
+
 ## 0.1.28
 
 - Editors can add notes and section headings, duplicate and delete cards, reset formatting, and change KPI dates, sparklines, targets and which direction is better. Undo restores changes. Editing hides downloads, alerts and Ask about this. Section headings now have a fixed height, so older layouts may tighten. Upgrade step: none.

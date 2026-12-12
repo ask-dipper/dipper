@@ -369,7 +369,18 @@ describe("source.remove of a named connection", () => {
     const { context, clientYaml } = await setUp("omar@acme.com", undefined, VENDOR);
     const key = { service_account: '{"type":"service_account"}' };
     const connection = { source: "bigquery", connection: "vendor" };
-    await runCommand("source.key.set", { ...connection, values: key }, context);
+    await runCommand(
+      "source.key.set",
+      {
+        ...connection,
+        confirmed: {
+          file: "bigquery_vendor.json",
+          hosts: ["bigquery.googleapis.com", "oauth2.googleapis.com"],
+        },
+        values: key,
+      },
+      context,
+    );
     const settings = {
       project: "vendor-project",
       dataset: "exports",

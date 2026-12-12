@@ -3,7 +3,7 @@
 // source.key.set, straight to Pipelines' settings folder. It never reaches the agent, and it is
 // never shown again: the card then says only that a key is set, by whom, and when.
 import { Problem } from "../states/problem.tsx";
-import type { KeyForm, KeySet, KeyStatus } from "@dipper/core/browser";
+import { publicHostField, type KeyForm, type KeySet, type KeyStatus } from "@dipper/core/browser";
 import { useId, useState, type SyntheticEvent, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
@@ -18,6 +18,7 @@ type Field = KeyForm["fields"][number];
 export type SetKey = (
   source: string,
   values: Readonly<Record<string, string>>,
+  confirmed: Pick<KeyForm, "file" | "hosts">,
   connection?: string,
 ) => Promise<KeySet>;
 
@@ -30,15 +31,18 @@ function statusText(key: KeyStatus, timezone: string): string {
   return `A key is set${key.setBy === undefined ? "" : ` by ${key.setBy}`}${when}.`;
 }
 
-/** The hosts as the person reads them, with a host they type filled in as they type it. */
-function hostsText(hosts: readonly string[], values: Readonly<Record<string, string>>): string {
-  return hosts
-    .map((host) => {
-      const field = /^the (\w[\w ]*) you enter$/u.exec(host)?.[1]?.replaceAll(" ", "_");
-      const typed = field === undefined ? undefined : values[field]?.trim();
-      return typed === undefined || typed === "" ? host : typed;
-    })
-    .join(", ");
+/** Resolve the destination once for both display and submission. Old cards may have unsafe fields. */
+function displayedHosts(form: KeyForm, values: Readonly<Record<string, string>>): string[] {
+  return form.hosts.map((host) => {
+    const match = /^the (\w[\w ]*) you enter((?:\.[a-zA-Z0-9-]+)*)$/u.exec(host);
+    const name = match?.[1]?.replaceAll(" ", "_");
+    const field = publicHostField(form.fields, name);
+    if (field === undefined) {
+      return host;
+    }
+    const typed = values[field.name]?.trim();
+    return typed === undefined || typed === "" ? host : typed + (match?.[2] ?? "");
+  });
 }
 
 function FieldInput({
@@ -103,13 +107,14 @@ function KeyEntry({
 }): ReactNode {
   const [values, setValues] = useState<Record<string, string>>({});
   const { busy, problem: error, run } = useAction({ message: keyProblem });
+  const confirmed = { file: form.file, hosts: displayedHosts(form, values) };
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
     run(async () => {
       const set =
         form.connection === undefined
-          ? await setKey(form.source, values)
-          : await setKey(form.source, values, form.connection);
+          ? await setKey(form.source, values, confirmed)
+          : await setKey(form.source, values, confirmed, form.connection);
       saved(set.key);
     });
   };
@@ -126,8 +131,8 @@ function KeyEntry({
         />
       ))}
       <p className="rounded bg-sunken px-3 py-2 text-[12.5px] text-pretty wrap-anywhere">
-        It goes only to {hostsText(form.hosts, values)}. What you enter is saved to {form.file} for
-        the loads, never sent to the chat, and never shown again.
+        It goes only to {confirmed.hosts.join(", ")}. What you enter is saved to {form.file} for the
+        loads, never sent to the chat, and never shown again.
       </p>
       <Problem text={error} className="text-[13px] text-destructive" />
       <div className="flex gap-2">
