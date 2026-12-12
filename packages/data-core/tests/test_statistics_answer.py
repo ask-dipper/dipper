@@ -1,6 +1,9 @@
 """What a stats command's code run returns: the shared contract, and invalid input without rows."""
 
 import json
+import multiprocessing
+import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import TypedDict
 
@@ -27,9 +30,19 @@ def test_shared_statistics_contract(case: ContractCase) -> None:
     assert response == case["response"]
 
 
-def test_round_trip() -> None:
+def _trend_imports() -> set[str]:
     request = Request(method="trend", rows=[{"value": n * 3} for n in range(12)], value="value")
     assert Result.model_validate_json(answer(request.model_dump_json())).strength.value == 3
+    return {"sklearn", "statsmodels"}.intersection(sys.modules)
+
+
+def test_round_trip_loads_only_the_libraries_a_trend_uses(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Other tests may already have loaded both libraries. Each sandbox starts a fresh process.
+    # Make pytest's fully qualified test module importable in the spawned interpreter.
+    monkeypatch.setattr(sys, "path", [str(Path(__file__).parents[3]), *sys.path])
+    fresh = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=1, mp_context=fresh) as pool:
+        assert pool.submit(_trend_imports).result() == set()
 
 
 @pytest.mark.parametrize(
