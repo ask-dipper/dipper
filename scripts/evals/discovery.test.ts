@@ -8,7 +8,7 @@ import { totalCost } from "./metrics.ts";
 import { complete } from "./history.ts";
 import { experiment } from "./experiment.ts";
 import { acmeConfig, attempt } from "./attempt.ts";
-import { prepare } from "./manifest.ts";
+import { prepare, jobsFor } from "./manifest.ts";
 import { suggest } from "./discovery.ts";
 
 const ask = "Check the reports available to me.";
@@ -38,6 +38,11 @@ it("prepares four balanced variants on twenty first messages", async () => {
     await readFile("fixtures/experiments/jev-command-discovery.yaml", "utf8"),
   );
   expect(manifest.jobs).toHaveLength(240);
+  expect(
+    manifest.cases
+      .filter((c) => !c.suites.includes("writes"))
+      .every((c) => c.requiredChecks[0]?.includes("writes") === true),
+  ).toBe(true);
   expect(manifest.experiment.variants.map((v) => v.discovery)).toEqual([
     "standard",
     "ranked",
@@ -104,9 +109,7 @@ it("runs no discovery for the control and exactly one per experimental conversat
   const { manifest } = plan;
   manifest.cases = manifest.cases.filter((c) => c.name === "available-reports");
   manifest.experiment.runs = 1;
-  manifest.jobs = manifest.jobs.filter(
-    (job) => job.case === "available-reports" && job.repetition === 1,
-  );
+  manifest.jobs = jobsFor(manifest);
   const decide = ranked();
   const received = new Map<string, string | undefined>();
   const records = await Promise.all(
@@ -173,6 +176,11 @@ it("allows discovery previews without a key and refuses paid jobs before startin
 });
 it("supplies no instructions for weak matches or a timeout", async () => {
   const context = await contextFor(acmeConfig(), "sam@acme.com", { name: "chat" });
+  const decide = ranked();
+  for (const raw of ["  ", "x".repeat(4001)]) {
+    expect((await suggest("preload-three", raw, context, decide)).report.status).toBe("skipped");
+  }
+  expect(decide).not.toHaveBeenCalled();
   const timeout = await suggest("ranked", ask, context, async () =>
     Promise.resolve({ ok: false, reason: "timeout" }),
   );

@@ -17,6 +17,7 @@ const MessageData = Type.Object({
   requestId: Type.Optional(Type.String()),
   /** What the person typed, without what Dipper adds for the AI model. */
   text: Type.Optional(Type.String()),
+  typed: Type.Optional(Type.String()),
   files: Type.Optional(Type.Array(FileRef)),
   bar: Type.Optional(BarSelection),
   node: Type.Optional(DriverNodeSelection),
@@ -29,6 +30,7 @@ export type MessageData = Static<typeof MessageData>;
 export interface SentMessage {
   readonly requestId?: string;
   readonly text?: string;
+  readonly typed?: string;
   readonly files?: readonly Static<typeof FileRef>[];
   readonly bar?: SentBar;
   readonly node?: SentNode;

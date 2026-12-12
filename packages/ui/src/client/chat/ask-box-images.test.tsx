@@ -51,7 +51,11 @@ describe("images in the ask box", () => {
     expect(image?.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
     typeIn(box, "What is this?");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith({ text: "What is this?", images: [PNG] });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "What is this?",
+      text: "What is this?",
+      images: [PNG],
+    });
     expect(screen.queryByRole("img")).toBeNull();
   });
 
@@ -69,7 +73,11 @@ describe("images in the ask box", () => {
       await ready.promise;
     });
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith({ text: "What is this?", images: [PNG] });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "What is this?",
+      text: "What is this?",
+      images: [PNG],
+    });
   });
 
   it("doesn't carry a pending image into a new chat", async () => {
@@ -86,7 +94,10 @@ describe("images in the ask box", () => {
     });
     typeIn(box, "What was revenue last week?");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith({ text: "What was revenue last week?" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "What was revenue last week?",
+      text: "What was revenue last week?",
+    });
   });
 
   it("sends an image with no text", async () => {

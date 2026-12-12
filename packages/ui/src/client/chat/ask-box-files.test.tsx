@@ -42,7 +42,7 @@ describe("CSV files in the ask box", () => {
     expect(list.textContent).toBe("stores.csv22 bytes");
     typeIn(box, "Keep this");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith({ text: "Keep this", files: [STORES] });
+    expect(onSend).toHaveBeenCalledWith({ typed: "Keep this", text: "Keep this", files: [STORES] });
     expect(screen.queryByRole("list", { name: "Files to send" })).toBeNull();
   });
 

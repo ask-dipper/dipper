@@ -7,7 +7,7 @@ import { exchange, requirePrivate } from "./archive.ts";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "bun:test";
 import { collect, type Attempt } from "./trace.ts";
-import { prepare, type Job } from "./manifest.ts";
+import { prepare, jobsFor, type Job } from "./manifest.ts";
 import { complete, loadHistory, rebuild } from "./history.ts";
 import { page } from "./dashboard.ts";
 
@@ -73,6 +73,9 @@ it("uses wall time and distinguishes tool starts, commands and repeated argument
     ["app.get", undefined, false, false],
     ["app.get", undefined, false, true],
   ]);
+  observer.event({ type: "text_saved", entryId: "one" });
+  observer.event({ type: "text", delta: "Done." });
+  expect(data.turns[0]?.answer).toBe("Visible <img src=x>\nDone.");
   observer.start("Thanks");
   observer.event({
     type: "questions",
@@ -134,6 +137,8 @@ it("rejects duplicated, missing and incompatible jobs; flags a protected 2/3 reg
     ),
   ).toBe(false);
   expect(complete(manifest, records.toReversed())).toBe(true);
+  expect(complete({ ...manifest, at: "another run" }, records)).toBe(false);
+  expect(complete({ ...manifest, prompts: { changed: "another prompt" } }, records)).toBe(false);
   const incomplete = structuredClone(records);
   for (const r of incomplete) {
     const checks = r.turns[0]?.checks;
@@ -203,7 +208,15 @@ it("round trips only complete Acme records through Git without overwriting local
     expect(await loadHistory(join(restored, id))).toEqual(await loadHistory(dir));
     expect(await readFile(join(restored, "index.html"), "utf8")).toContain(id);
     const file = join(restored, id, "manifest.json");
-    await writeFile(file, JSON.stringify({ ...manifest, commit: "different" }));
+    const different = { ...manifest, commit: "different" };
+    different.jobs = jobsFor(different);
+    await writeFile(file, JSON.stringify(different));
+    for (const item of different.jobs) {
+      await writeFile(
+        join(restored, id, `${item.id}.attempt.json`),
+        JSON.stringify(protectedSample(item)),
+      );
+    }
     expect((await rejectionOf(exchange("sync", restored, remote))).message).toContain(id);
     expect((await rejectionOf(exchange("publish", restored, remote))).message).toContain(id);
     expect(await readFile(file, "utf8")).toContain("different");
@@ -226,6 +239,7 @@ function toolSample(item: Job) {
   }
   turn.checks.reply = "pass";
   turn.checks.command = "pass";
+  turn.checks.writes = "pass";
   return result;
 }
 it("disables offline comparison when a single required check disappears", async () => {

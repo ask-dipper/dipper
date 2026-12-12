@@ -1,6 +1,7 @@
 // Jev scores local candidates. Never use provider text as a command or a prompt.
 import { listCommands, runCommand, type Context, type Decider } from "@dipper/core";
 import Type, { type Static } from "typebox";
+import { MOST_CHARACTERS } from "../hooks/judge.ts";
 import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
 
 const strict = { additionalProperties: false };
@@ -18,7 +19,7 @@ const Pick = Type.Object(
 );
 export const Discovery = Type.Object(
   {
-    status: Type.Enum(["ok", "timeout", "network", "http", "malformed"]),
+    status: Type.Enum(["ok", "skipped", "timeout", "network", "http", "malformed"]),
     ms: Type.Number({ minimum: 0 }),
     inputTokens: Type.Optional(Type.Integer({ minimum: 0 })),
     picks: Type.Array(Pick, { maxItems: 3 }),
@@ -79,10 +80,13 @@ export async function suggest(
   context: Context,
   decide: Decider,
 ): Promise<{ instructions: string; report: Discovery }> {
+  if (ask.length > MOST_CHARACTERS || ask.trim() === "") {
+    return { instructions: "", report: { status: "skipped", ms: 0, picks: [] } };
+  }
   const start = performance.now();
   const choices = candidates(context);
   const result = await decide({
-    state: ask,
+    state: ask.trim(),
     questions: Object.fromEntries(choices.map((c) => [c.key, c.question])),
   });
   if (!result.ok) {

@@ -70,7 +70,10 @@ test("Tab puts the skill in the box as a chip, and what is typed after it is sen
   });
   typeAfter(box, "returns last week");
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(onSend).toHaveBeenCalledWith({ text: "/why-did-this-change returns last week" });
+  expect(onSend).toHaveBeenCalledWith({
+    typed: "returns last week",
+    text: "/why-did-this-change returns last week",
+  });
 });
 
 test("a skill's chip alone runs the skill", () => {
@@ -95,7 +98,7 @@ test("leaves a / alone after other words, after a space, or when no skill matche
     expect(screen.queryByRole("listbox")).toBeNull();
   }
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(onSend).toHaveBeenCalledWith({ text: "/nothing" });
+  expect(onSend).toHaveBeenCalledWith({ typed: "/nothing", text: "/nothing" });
 });
 
 test("closes the list on Escape, and Enter then sends what was typed", () => {
@@ -104,7 +107,7 @@ test("closes the list on Escape, and Enter then sends what was typed", () => {
   fireEvent.keyDown(box, { key: "Escape" });
   expect(screen.queryByRole("listbox")).toBeNull();
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(onSend).toHaveBeenCalledWith({ text: "/weekly" });
+  expect(onSend).toHaveBeenCalledWith({ typed: "/weekly", text: "/weekly" });
 });
 
 test("a / opens the list again after the one closed on Escape is gone", () => {

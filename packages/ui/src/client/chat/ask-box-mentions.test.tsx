@@ -72,7 +72,10 @@ describe("the @ menu", () => {
       expect(chip?.querySelector("svg")).not.toBeNull();
     });
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "Make [Weekly sales](app:weekly-sales)" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "Make",
+      text: "Make [Weekly sales](app:weekly-sales)",
+    });
   });
 
   it("keeps an app, a hub, and a page chips when they are copied and pasted", () => {
@@ -90,6 +93,7 @@ describe("the @ menu", () => {
     copyPasteAll(box);
     send();
     expect(onSend).toHaveBeenCalledWith({
+      typed: "Make",
       text: "Make [Weekly sales](app:weekly-sales) [Sales](hub:sales) [Alerts](page:alerts)",
     });
   });
@@ -107,9 +111,9 @@ describe("the @ menu", () => {
       send();
     }
     expect(onSend.mock.calls.map(([message]: unknown[]) => message)).toEqual([
-      { text: "Open [Sales](hub:sales)" },
-      { text: "Open [Net revenue](metric:sales.net_revenue)" },
-      { text: "Open [Alerts](page:alerts)" },
+      { typed: "Open", text: "Open [Sales](hub:sales)" },
+      { typed: "Open", text: "Open [Net revenue](metric:sales.net_revenue)" },
+      { typed: "Open", text: "Open [Alerts](page:alerts)" },
     ]);
   });
 });

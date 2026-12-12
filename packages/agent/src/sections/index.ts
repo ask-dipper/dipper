@@ -11,7 +11,6 @@ import {
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
 import { messageDataOf } from "../conversations/message-entry.ts";
-import { MOST_CHARACTERS } from "../hooks/judge.ts";
 import { suggest } from "./discovery.ts";
 import { clockText } from "../conversations/clock.ts";
 import { ClockDoc, PageDoc } from "../conversations/docs.ts";
@@ -53,8 +52,7 @@ async function openingText(runtime: Runtime, input: PromptInput, context: PiCont
   if (!first || page.items.length !== 1) {
     return "";
   }
-  const text = messageDataOf(first)?.text ?? "";
-  return text.length > MOST_CHARACTERS ? "" : text.trim();
+  return messageDataOf(first)?.typed ?? "";
 }
 
 export function sections(runtime: Runtime): PromptSection[] {

@@ -12,7 +12,7 @@ pnpm eval:experiment fixtures/experiments/example.yaml --dry-run
 
 This validates the file and lists 36 jobs without credentials, stack startup or network calls. A job is one variant, case and repetition. To change the number of jobs, edit the example or pass your own YAML path. Dry runs don't estimate tokens.
 
-**Live experiments cost money.** Only the developer running the experiment should start one. Set up the [local Acme stack prerequisites](../README.md), Docker, uv and the selected models' credentials (including `~/.pi/agent/auth.json` for local Pi sign-in). Experiments disable model catalogue refresh. Choose models from the installed catalogue before running. The live command starts or rebuilds the local Acme stack, including Cube on port 4000. Don't run alongside another stack using those ports.
+**Live experiments cost money.** Only the developer running the experiment should start one. Set up the [local Acme stack prerequisites](../README.md), Docker, uv and the selected models' credentials (including `~/.pi/agent/auth.json` for local Pi sign-in). Experiments disable model catalogue refresh. Choose models from the installed catalogue before running. The live command builds a disposable Acme repo, lake, Cube and sandbox on a local Docker socket, with dynamically assigned loopback ports. It removes the stack on exit and never uses your persistent Acme model.
 
 ```sh
 pnpm eval:experiment fixtures/experiments/example.yaml
@@ -35,7 +35,7 @@ Select one or more `suites`. Overlapping cases run once per variant and repetiti
 - `discovery`: 16 additional single-turn cases covering saved reports, skills, metadata and source models.
 - `writes`: change a component title in a draft without publishing, and request the right date range of Shopify history without starting it. The latter checks Dipper's confirmation question and Allow explanation, not hidden arguments or the agent's own description.
 
-To add an experiment-only tool case, use an existing `fixtures/experiments/cases` YAML file as a template. Use synthetic data, an Acme identity and an `expect.command` assertion. New cases there default to command selection. For a new suite, update `Suite` and `memberships` in `scripts/evals/manifest.ts`, add any state checks in `workflows.ts`, and test both success and failure offline. Do not put experimental cases in the original baseline directory.
+To add an experiment-only tool case, use an existing `fixtures/experiments/cases` YAML file as a template. Use synthetic data, an Acme identity and an `expect.command` assertion. New cases there default to command selection. Command-selection and discovery cases also check for unintended writes on every turn. For a new suite, update `Suite` and `memberships` in `scripts/evals/manifest.ts`, add any state checks in `workflows.ts`, and test both success and failure offline. Do not put experimental cases in the original baseline directory.
 
 ## Jev command discovery
 

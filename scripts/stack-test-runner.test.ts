@@ -17,10 +17,15 @@ beforeEach(async () => {
   await mkdir(bin);
   const commands = {
     node: `if [[ $1 == -p ]]; then exec "$REAL_NODE" "$@"; fi
+if [[ $1 == scripts/evals/experiment.ts && $2 == --worker ]]; then
+  test -d "$DIPPER_TEST_DATA_DIR/cube-drafts" || exit 42
+  echo "experiment $DOCKER_HOST $DIPPER_TEST_CUBE_URL $3" >> "$LOG"; exit 0
+fi
 mkdir -p "$2/.git" "$2/transform"`,
     uv: 'echo "$*" >> "$LOG"',
     docker: `echo "$*" >> "$LOG"
 case " $* " in
+  *" context inspect "*) echo "\${ENDPOINT:-unix:///var/run/docker.sock}" ;;
   *" up "*) exit "\${UP_EXIT:-0}" ;;
   *" port "*) echo "127.0.0.1:3\${!#}" ;;
   *" container ls "*) echo "leftover-test-container" ;;
@@ -40,9 +45,9 @@ exit "\${TEST_EXIT:-0}"`,
 
 afterEach(async () => rm(dir, { recursive: true, force: true }));
 
-function start(name: string, env: Record<string, string> = {}) {
+function start(name: string, env: Record<string, string> = {}, args: string[] = []) {
   const log = join(dir, name);
-  const child = spawn("bash", [runner], {
+  const child = spawn("bash", [runner, ...args], {
     env: {
       PATH: [join(dir, "bin"), dirname(NODE), "/usr/bin", "/bin"].join(":"),
       TMPDIR: dir,
@@ -87,6 +92,17 @@ it("two runs use separate repos, Compose projects and images and tear down only 
   expect(resources[0]?.project).not.toBe(resources[1]?.project);
 });
 
+it("gives experiments a fresh stack and pins a local socket for both stack and sandbox", async () => {
+  const args = ["--experiment", "sample.yaml"];
+  const run = start("experiment", {}, args);
+  expect(await run.ended).toBe(0);
+  expect(await run.log()).toContain(
+    "experiment unix:///var/run/docker.sock http://127.0.0.1:34000/cubejs-api/v1 sample.yaml",
+  );
+  const remote = start("remote", { ENDPOINT: "ssh://elsewhere" }, args);
+  expect(await remote.ended).not.toBe(0);
+  expect(await remote.log()).not.toContain(" up ");
+});
 it("tears down a partially started project and returns the startup failure", async () => {
   const run = start("failed", { UP_EXIT: "23" });
   expect(await run.ended).toBe(23);

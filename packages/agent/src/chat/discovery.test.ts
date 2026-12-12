@@ -7,7 +7,7 @@ import { answerAfter, runs, testAgent } from "../test/fixtures.ts";
 const shared = sharedRepoAndCube();
 const email = "sam@acme.com";
 const ask = "What reports are available?";
-async function chat(first: string, discovery: Decider) {
+async function chat(first: string, discovery: Decider, generated = false) {
   const seen: Message[][] = [];
   const { agent } = await testAgent({
     repoDir: shared.repoDir,
@@ -25,7 +25,11 @@ async function chat(first: string, discovery: Decider) {
   try {
     const { id } = await agent.create(email);
     for (const text of [first, "Follow up"]) {
-      await agent.send(email, id, { text, page: { title: "Private page", path: "/private" } });
+      await agent.send(email, id, {
+        text: text.replace("reports", "[reports](app:internal)"),
+        ...(generated ? {} : { typed: text }),
+        page: { title: "Private page", path: "/private" },
+      });
       await agent.idle(email, id);
     }
     expect(seen).toHaveLength(3);
@@ -58,6 +62,7 @@ it("keeps ordinary chat working on timeout and never substitutes a follow-up for
   const decide = vi.fn<Decider>(async () => Promise.resolve({ ok: false, reason: "timeout" }));
   expect(await chat(ask, decide)).not.toContain("Possible commands for the opening request");
   expect(decide).toHaveBeenCalledOnce();
+  await chat("Draft the missing metric for Secret sketch", decide, true);
   await chat("x".repeat(4001), decide);
   expect(decide).toHaveBeenCalledOnce();
 });

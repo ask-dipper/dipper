@@ -149,12 +149,30 @@ function selectedCase(plan: Prepared, job: Job) {
   }
   return c;
 }
+function recordWorkflow(plan: Prepared, data: Attempt, correct: boolean) {
+  const checks = data.turns[0]?.checks;
+  if (
+    checks &&
+    plan.manifest.cases.some(
+      (item) => item.name === data.job.case && item.suites.includes("writes"),
+    )
+  ) {
+    checks.workflow = correct ? "pass" : "fail";
+  }
+  if (!correct) {
+    data.failures.push("write");
+  }
+}
+function mountedDrafts({ dataDir }: Config) {
+  return dataDir === undefined ? {} : { cubeDrafts: join(dataDir, "cube-drafts") };
+}
 export async function attempt(
   plan: Prepared,
   job: Job,
   factory: Factory = openAgent,
   clock?: () => number,
   decide?: Decider,
+  base: Config = acmeConfig(),
 ): Promise<Attempt> {
   const c = selectedCase(plan, job);
   const trace = collect(job, clock);
@@ -165,11 +183,11 @@ export async function attempt(
   let stage: Attempt["failures"][number] = "setup";
   try {
     dir = await mkdtemp(join(tmpdir(), "acme-experiment-"));
-    const base = acmeConfig();
     const own = { ...base, repoDir: join(dir, "repo"), dataDir: join(dir, "data") };
     await makeAcmeRepo(own.repoDir, { files: c.plant.files });
     const contextOf = async (email: string): Promise<Context> => ({
       ...(await contextFor(own, email, { name: "chat" })),
+      ...mountedDrafts(base),
       web: plantedWeb(c.plant.web),
       histories: history.histories,
     });
@@ -185,16 +203,7 @@ export async function attempt(
     const record = await run(agent, c, trace, expected);
     stage = "check";
     const correct = await verify(record);
-    const checks = data.turns[0]?.checks;
-    if (
-      checks &&
-      plan.manifest.cases.some((item) => item.name === c.name && item.suites.includes("writes"))
-    ) {
-      checks.workflow = correct ? "pass" : "fail";
-    }
-    if (!correct) {
-      data.failures.push("write");
-    }
+    recordWorkflow(plan, data, correct);
   } catch {
     if (stage === "agent") {
       observer.end();

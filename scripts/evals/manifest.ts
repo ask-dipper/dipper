@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { piDurableVersion } from "@dipper/agent";
@@ -6,7 +6,7 @@ import { ThinkingLevel, parseYaml } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { ROOT, git } from "../checks/files.ts";
 import { loadCases, type EvalCase, type Expect } from "./case.ts";
-import { commit } from "./main.ts";
+import { commit as currentCommit } from "./main.ts";
 import { SCORING_VERSION } from "./report.ts";
 
 export const strict = { additionalProperties: false };
@@ -108,7 +108,8 @@ const Member = Type.Object(
 );
 export const Manifest = Type.Object(
   {
-    version: Type.Literal(1),
+    version: Type.Union([Type.Literal(1), Type.Literal(2)]),
+    run: Type.Optional(Type.String({ pattern: "^[a-f0-9-]{36}$" })),
     at: Type.String(),
     commit: Type.String(),
     agent: Type.String(),
@@ -150,7 +151,21 @@ function selectedSuites(
     : memberships(c, extra.includes(c));
   return groups.filter((s) => requested.includes(s));
 }
-export function jobsFor({ cases, scoring, acme, experiment }: Cohort): Job[] {
+export function jobsFor({
+  cases,
+  scoring,
+  acme,
+  experiment,
+  agent,
+  commit,
+  at,
+  version,
+  run,
+  prompts,
+}: Cohort): Job[] {
+  const identity = digest(
+    JSON.stringify({ cases, scoring, acme, experiment, agent, commit, at, version, run, prompts }),
+  );
   const jobs: Job[] = [];
   for (let repetition = 1; repetition <= experiment.runs; repetition++) {
     for (const c of cases) {
@@ -162,7 +177,7 @@ export function jobsFor({ cases, scoring, acme, experiment }: Cohort): Job[] {
           repetition,
           scoring,
           acme,
-          fingerprint: c.fingerprint,
+          fingerprint: version === 1 ? c.fingerprint : digest(identity + c.fingerprint),
         });
       }
     }
@@ -183,6 +198,18 @@ export interface Prepared {
   prompts: Map<string, string>;
   selected: Map<string, EvalCase>;
 }
+function checkedCase(c: EvalCase, suites: Static<typeof Suite>[]): EvalCase {
+  if (!suites.includes("command-selection") && !suites.includes("discovery")) {
+    return c;
+  }
+  return {
+    ...c,
+    expect: { ...c.expect, noWrites: true },
+    ...(c.followUp
+      ? { followUp: { ...c.followUp, expect: { ...c.followUp.expect, noWrites: true } } }
+      : {}),
+  };
+}
 export async function prepare(text: string): Promise<Prepared> {
   const experiment = parseYaml(Experiment, text, "experiment");
   const prompts = new Map<string, string>();
@@ -201,8 +228,9 @@ export async function prepare(text: string): Promise<Prepared> {
   const discovery = await loadCases(join(folder, "discovery"));
   const selected = new Map<string, EvalCase>();
   const cases: Manifest["cases"] = [];
-  for (const c of [...legacy, ...extra, ...discovery]) {
-    const suites = selectedSuites(c, extra, discovery, experiment.suites);
+  for (const original of [...legacy, ...extra, ...discovery]) {
+    const suites = selectedSuites(original, extra, discovery, experiment.suites);
+    const c = checkedCase(original, suites);
     if (!suites.length) {
       continue;
     }
@@ -223,9 +251,10 @@ export async function prepare(text: string): Promise<Prepared> {
     throw new Error("No cases selected");
   }
   const cohort: Cohort = {
-    version: 1,
+    version: 2,
+    run: randomUUID(),
     at: new Date().toISOString(),
-    commit: commit(),
+    commit: currentCommit(),
     agent: piDurableVersion,
     scoring: SCORING_VERSION,
     acme: await fixtureHash(),

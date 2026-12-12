@@ -144,6 +144,9 @@ function handlers(data: Attempt, at: () => number) {
     }
   }
 }
+function continued(answer: string, saved: string) {
+  return saved.length > answer.length ? saved : answer;
+}
 function observe(data: Attempt, at: () => number, reset: () => void): Observer {
   let saved = "";
   const { begin, finish, text } = handlers(data, at);
@@ -177,7 +180,7 @@ function observe(data: Attempt, at: () => number, reset: () => void): Observer {
         saved = `${turn.answer}\n`;
       }
       if (e.type === "text") {
-        text(turn, turn.answer + e.delta);
+        text(turn, continued(turn.answer, saved) + e.delta);
       }
       if (e.type === "text_replace") {
         text(turn, saved + e.text);
