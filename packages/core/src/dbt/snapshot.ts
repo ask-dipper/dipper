@@ -88,7 +88,20 @@ export const SnapshotDraft = Type.Object(
 export type SnapshotDraft = Static<typeof SnapshotDraft>;
 
 /** A draft as it is stored: the snapshot with who last changed it and when. */
-export const SnapshotDraftBody = draftBody(SnapshotDraft);
+export const SqlSnapshot = Type.Object(
+  {
+    snapshot: SnapshotName,
+    description: Type.String(),
+    file: Type.String(),
+    base: Type.String(),
+    checkCols: SnapshotDraft.properties.checkCols,
+  },
+  { additionalProperties: false },
+);
+export type SqlSnapshot = Static<typeof SqlSnapshot>;
+export const StoredSnapshot = Type.Union([SnapshotDraft, SqlSnapshot]);
+export type StoredSnapshot = Static<typeof StoredSnapshot>;
+export const SnapshotDraftBody = draftBody(StoredSnapshot);
 export type SnapshotDraftBody = Static<typeof SnapshotDraftBody>;
 
 export function isSnapshotDraft(value: unknown): value is SnapshotDraftBody {

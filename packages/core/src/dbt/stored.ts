@@ -6,7 +6,7 @@ import type { Drafts } from "../drafts/versioned.ts";
 import type { StoredDbtDraft } from "./draft.ts";
 import { freeNameFor } from "./names.ts";
 import type { SeedDraft } from "./seed.ts";
-import type { SnapshotDraft } from "./snapshot.ts";
+import type { StoredSnapshot } from "./snapshot.ts";
 import { DBT_STORAGE, SEED_STORAGE, SNAPSHOT_STORAGE } from "./storage.ts";
 
 export const DBT_DRAFTS: Drafts<StoredDbtDraft> = {
@@ -16,7 +16,7 @@ export const DBT_DRAFTS: Drafts<StoredDbtDraft> = {
 };
 
 /** The drafts of the client's dbt snapshots: one per snapshot, kept by its name. */
-export const SNAPSHOT_DRAFTS: Drafts<SnapshotDraft> = {
+export const SNAPSHOT_DRAFTS: Drafts<StoredSnapshot> = {
   ...SNAPSHOT_STORAGE,
   nameOf: ({ snapshot }) => snapshot,
   beforeSave: freeNameFor("snapshot"),

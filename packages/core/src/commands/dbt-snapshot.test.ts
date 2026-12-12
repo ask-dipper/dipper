@@ -366,3 +366,87 @@ describe("dbt.snapshot.remove", () => {
     );
   });
 });
+
+describe("existing SQL snapshots", () => {
+  const file = "transform/snapshots/items.sql";
+  const original = `{% snapshot ${NAME} %}
+{{ config(unique_key='item_id', strategy='check', check_cols=['category']) }}
+select * from {{ ref('dim_items') }}
+{% endsnapshot %}`;
+  const edit = { snapshot: NAME, checkCols: ["category", "price"] };
+  const target = { kind: "dbt.snapshot", name: NAME, version: 1 };
+
+  beforeEach(async () => {
+    await mkdir(join(repoDir, "transform/snapshots"), { recursive: true });
+    await writeFile(join(repoDir, file), original);
+    await commit("Add a SQL snapshot");
+  });
+
+  it("keeps the query and history key through check and publish", async () => {
+    const who = as(OMAR);
+    await expect(runCommand("dbt.snapshot.get", { snapshot: NAME }, who)).resolves.toMatchObject({
+      ok: true,
+      result: { file, text: original },
+    });
+    await expect(runCommand("dbt.snapshot.edit", edit, who)).resolves.toMatchObject({
+      ok: true,
+      result: { version: 1 },
+    });
+    await expect(runCommand("dbt.snapshot.get", { snapshot: NAME }, who)).resolves.toMatchObject({
+      ok: true,
+      result: { draft: { version: 1, checkCols: edit.checkCols } },
+    });
+    expect(await readFile(join(repoDir, file), "utf8")).toBe(original);
+    await expect(runCommand("draft.check", target, who)).resolves.toMatchObject({ ok: true });
+    const checked = (await git(repoDir, ["rev-parse", `dipper/dbt-check/${NAME}`])).trim();
+    checks.latest.mockResolvedValue(passed(1, checked));
+    await expect(runCommand("draft.publish", target, who)).resolves.toMatchObject({ ok: true });
+    expect(await readFile(join(repoDir, file), "utf8")).toBe(
+      original.replace("['category']", JSON.stringify(edit.checkCols)),
+    );
+  });
+
+  it("refuses shadow YAML, unread drafts and concurrent file edits", async () => {
+    const who = as(OMAR);
+    expect(messageOf(await draft())).toContain("dbt.snapshot.edit");
+    await runCommand("dbt.snapshot.edit", edit, who);
+    await expect(runCommand("dbt.snapshot.edit", edit, who)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    await writeFile(join(repoDir, file), `${original}\n`);
+    await expect(
+      runCommand("dbt.snapshot.edit", { ...edit, version: 1 }, who),
+    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    await expect(
+      runCommand("draft.preview", { kind: target.kind, name: NAME }, who),
+    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+  });
+
+  it("refuses to replace an open SQL draft after its declaration is renamed", async () => {
+    await runCommand("dbt.snapshot.edit", edit, as(OMAR));
+    await writeFile(join(repoDir, file), original.replace(NAME, "other_history"));
+    expect(messageOf(await draft({ ...DRAFT, version: 1 }))).toContain("SQL draft");
+  });
+
+  it("refuses a second declaration in model YAML", async () => {
+    await writeFile(join(repoDir, "transform/models/other.yml"), EXPECTED);
+    await expect(runCommand("dbt.snapshot.edit", edit, as(OMAR))).resolves.toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
+
+  it("refuses dynamic comparison lists and shared files", async () => {
+    for (const source of [
+      original.replace("['category']", "cols"),
+      `${original}\n${original.replace(NAME, "another")}`,
+    ]) {
+      await writeFile(join(repoDir, file), source);
+      await expect(runCommand("dbt.snapshot.edit", edit, as(OMAR))).resolves.toMatchObject({
+        ok: false,
+        error: { code: "invalid_input" },
+      });
+    }
+  });
+});
