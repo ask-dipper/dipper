@@ -1,5 +1,5 @@
 // The generic draft stores: in memory, and in a folder that the CLI and the web server share.
-import { mkdtemp, readdir, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readdir, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Type, { type Static } from "typebox";
@@ -55,6 +55,22 @@ describe("the file draft store", () => {
       version: 1,
       draft: body(1),
     });
+  });
+
+  it("keeps drafts and their folder private without following links or paths", async () => {
+    const dir = await tempDir();
+    await chmod(dir, 0o755);
+    const store = fileStore(dir, isSample);
+    await store.update("sales", 0, body(1));
+    const file = join(dir, "sales.json");
+    expect((await stat(dir)).mode & 0o777).toBe(0o700);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await chmod(file, 0o644);
+    expect(await store.get("sales")).toHaveProperty("version", 1);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await symlink(file, join(dir, "other.json"));
+    expect(await rejectionOf(store.get("other"))).toBeInstanceOf(Error);
+    expect(await rejectionOf(store.get("../elsewhere"))).toBeInstanceOf(Error);
   });
 
   it("leaves no half-written file behind a change", async () => {

@@ -1,6 +1,6 @@
 // Where the agent keeps its conversations, and how it reaches AI models
 // (concept/models-and-usage.md#ai-models).
-import { mkdir } from "node:fs/promises";
+import { preparePrivateSqlite } from "@dipper/core";
 import { join } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { Models } from "@earendil-works/pi-ai";
@@ -16,9 +16,9 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
   if (dataDir === undefined) {
     return new MemoryStorage();
   }
-  const folder = join(dataDir, "agent");
-  await mkdir(folder, { recursive: true });
-  return openNodeSqliteStorage(join(folder, "pi.sqlite"));
+  const file = join(dataDir, "agent", "pi.sqlite");
+  await preparePrivateSqlite(file);
+  return openNodeSqliteStorage(file);
 }
 
 /**

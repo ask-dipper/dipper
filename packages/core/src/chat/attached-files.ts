@@ -3,10 +3,11 @@
 // the file's header and first rows, and dbt.seed.draft reads the rest by the ID. A file is its
 // owner's alone, in the conversation it was attached to.
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { privateDirectory, readPrivateText } from "../private-files.ts";
 import { ifMissing } from "../repo/files.ts";
 import { personKey } from "../usage/ledger.ts";
 
@@ -45,10 +46,11 @@ export function folderFiles(dir: string): AttachedFiles {
   const pathOf = (id: string): string => join(dir, `${id}.json`);
   return {
     keep: async (file) => {
-      await mkdir(dir, { recursive: true });
+      await privateDirectory(dir);
       const id = randomUUID();
       await writeFile(pathOf(id), JSON.stringify({ ...file, person: personKey(file.person) }), {
         flag: "wx",
+        mode: 0o600,
       });
       return id;
     },
@@ -56,7 +58,8 @@ export function folderFiles(dir: string): AttachedFiles {
       if (!isId(id)) {
         return undefined;
       }
-      const text = await readFile(pathOf(id), "utf8").catch(ifMissing(undefined));
+      await privateDirectory(dir);
+      const text = await readPrivateText(pathOf(id)).catch(ifMissing(undefined));
       const kept: unknown = text === undefined ? undefined : JSON.parse(text);
       if (!Value.Check(Kept, kept)) {
         return undefined;
