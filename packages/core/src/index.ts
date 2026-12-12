@@ -54,7 +54,7 @@ export type {
   RoutineRunResult,
   StartedRoutineRun,
 } from "./routines/runner.ts";
-export { duckdbMirror } from "./usage/home-mirror.ts";
+export { duckdbMirror, privateHomeMirror } from "./usage/home-mirror.ts";
 export { refreshHomeMirror, refreshIsDue } from "./home/mirror/refresh.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
 export { runDueAlerts, type AlertMessage } from "./alerts/scheduler.ts";
