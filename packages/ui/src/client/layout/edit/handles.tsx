@@ -21,6 +21,7 @@ const GRIP =
   "absolute top-0 left-1/2 z-10 hidden h-4 w-8 -translate-x-1/2 cursor-grab touch-none place-items-center rounded-b-md text-fg-2 opacity-0 transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100 active:cursor-grabbing @3xl:grid";
 
 interface HandlesProps {
+  readonly fixed: boolean;
   readonly title: string;
   /** The component's size, and the smallest it can be, for the handles to state. */
   readonly size: Size;
@@ -33,7 +34,7 @@ interface HandlesProps {
  * The grip and the resize handles of the component named `title`. Each takes the focus: arrow keys
  * on the grip move the component, and on an edge resize it (use-keys.ts).
  */
-export function Handles({ title, size, min, x }: HandlesProps): ReactNode {
+export function Handles({ title, size, min, x, fixed }: HandlesProps): ReactNode {
   return (
     <>
       <button
@@ -45,29 +46,34 @@ export function Handles({ title, size, min, x }: HandlesProps): ReactNode {
       >
         <GripHorizontalIcon className="size-3.5" />
       </button>
-      <div
-        data-resize="right"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={`Resize ${title} by its right edge`}
-        aria-valuenow={size.w}
-        aria-valuemin={min.w}
-        aria-valuemax={COLUMNS - x}
-        tabIndex={0}
-        className={RIGHT}
-      />
-      <div
-        data-resize="bottom"
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label={`Resize ${title} by its bottom edge`}
-        aria-valuenow={size.h}
-        aria-valuemin={min.h}
-        aria-valuemax={MAX_HEIGHT}
-        tabIndex={0}
-        className={BOTTOM}
-      />
-      <div data-resize="corner" aria-hidden className={CORNER} />
+      {fixed ? null : (
+        <>
+          {" "}
+          <div
+            data-resize="right"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={`Resize ${title} by its right edge`}
+            aria-valuenow={size.w}
+            aria-valuemin={min.w}
+            aria-valuemax={COLUMNS - x}
+            tabIndex={0}
+            className={RIGHT}
+          />
+          <div
+            data-resize="bottom"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label={`Resize ${title} by its bottom edge`}
+            aria-valuenow={size.h}
+            aria-valuemin={min.h}
+            aria-valuemax={MAX_HEIGHT}
+            tabIndex={0}
+            className={BOTTOM}
+          />
+          <div data-resize="corner" aria-hidden className={CORNER} />
+        </>
+      )}
     </>
   );
 }

@@ -23,8 +23,9 @@ export function NoteText({ id, text, edit }: NoteTextProps): ReactNode {
     <>
       <textarea
         aria-label="Text"
-        rows={12}
-        className="min-h-40 w-full resize-y rounded-md border border-input bg-transparent px-2.5 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
+        placeholder="Write a note…"
+        rows={6}
+        className="min-h-30 max-h-[42dvh] field-sizing-content w-full resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
         value={typed ?? text}
         onChange={(event) => {
           type(event.target.value);
@@ -36,9 +37,27 @@ export function NoteText({ id, text, edit }: NoteTextProps): ReactNode {
         }}
         onKeyDown={onKey}
       />
-      <p className="text-xs text-fg-2">
-        Markdown: # for a heading, **bold**, - for a list, [words](link) for a link.
-      </p>
+      <details className="text-xs text-fg-2">
+        <summary className="w-fit cursor-pointer hover:text-foreground">Markdown help</summary>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5">
+          <dt>Heading</dt>
+          <dd>
+            <code># Heading</code>
+          </dd>
+          <dt>Bold</dt>
+          <dd>
+            <code>**bold**</code>
+          </dd>
+          <dt>List</dt>
+          <dd>
+            <code>- List item</code>
+          </dd>
+          <dt>Link</dt>
+          <dd>
+            <code>[Text](https://example.com)</code>
+          </dd>
+        </dl>
+      </details>
     </>
   );
 }

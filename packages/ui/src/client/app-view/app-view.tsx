@@ -17,6 +17,7 @@ import type { SendOp } from "../data/app-edit.ts";
 import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
+import { Insert, useInsertFocus } from "../layout/edit/insert.tsx";
 import { AppActions } from "./app-actions.tsx";
 import { EmptyApp } from "./empty-app.tsx";
 import { FilterBar } from "./filter-bar.tsx";
@@ -122,9 +123,17 @@ export function AppView(props: AppViewProps): ReactNode {
 const isEmpty = (app: App): boolean => Array.isArray(app.layout) && app.layout.length === 0;
 
 /** The app's layout, or the words of an app with nothing on it. */
-function Body({ app, edit, canEdit }: Pick<AppViewProps, "app" | "edit" | "canEdit">): ReactNode {
+function Body({
+  app,
+  edit: send,
+  canEdit,
+}: Pick<AppViewProps, "app" | "edit" | "canEdit">): ReactNode {
+  const edit = useInsertFocus(send, Array.isArray(app.layout) ? app.layout : undefined);
   return isEmpty(app) ? (
-    <EmptyApp canEdit={canEdit === true} />
+    <>
+      <EmptyApp canEdit={canEdit === true} />
+      {edit ? <Insert edit={edit} y={0} empty /> : null}
+    </>
   ) : (
     // Remembers which charts have drawn in, for as long as the app stays on the page.
     <DrawnProvider>
@@ -206,7 +215,7 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const dark = useDark();
   const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
-  const tools = pageTools(page.api, actions);
+  const tools = edit === undefined ? pageTools(page.api, actions) : actions;
   return (
     <PageProvider value={page}>
       <ReadyProvider value={report}>

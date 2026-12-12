@@ -11,6 +11,7 @@ import {
   GAP_PX,
   ROW_PX,
   smallestSize,
+  standardSections,
   withBlocks,
   type App,
   type Component,
@@ -23,9 +24,11 @@ import {
   type MenuControl,
   type OpenMenu,
 } from "../components/edit/menu.tsx";
+import { usePage } from "../page.ts";
 import { EditProvider, type SendOp } from "../data/app-edit.ts";
 import { previewed, type Gesture } from "./edit/gestures.ts";
 import { useGlide } from "./edit/glide.ts";
+import { InsertRows } from "./edit/insert.tsx";
 import { Handles } from "./edit/handles.tsx";
 import { Outline, SizeBadge } from "./edit/outline.tsx";
 import { usePending } from "./edit/pending.ts";
@@ -86,7 +89,7 @@ type Vars = Record<`--${string}`, string>;
  * in the grid answers it, and the cursor says what is held.
  */
 const GRID =
-  "grid grid-cols-1 gap-x-(--gap) -mb-(--gap) @3xl:grid-cols-(--columns) @3xl:auto-rows-(--row) data-[gesture]:select-none data-[gesture]:**:pointer-events-none data-[gesture=move]:cursor-grabbing data-[gesture=right]:cursor-ew-resize data-[gesture=bottom]:cursor-ns-resize data-[gesture=corner]:cursor-nwse-resize";
+  "relative grid grid-cols-1 gap-x-(--gap) -mb-(--gap) @3xl:grid-cols-(--columns) @3xl:auto-rows-(--row) data-[gesture]:select-none data-[gesture]:**:pointer-events-none data-[gesture=move]:cursor-grabbing data-[gesture=right]:cursor-ew-resize data-[gesture=bottom]:cursor-ns-resize data-[gesture=corner]:cursor-nwse-resize";
 
 const GRID_VARS: Vars = {
   "--gap": px(GAP_PX),
@@ -145,7 +148,13 @@ interface GridProps {
 
 function Grid({ components, edit }: GridProps): ReactNode {
   const container = useRef<HTMLDivElement>(null);
-  const pending = usePending(components, edit);
+  const standard = useMemo(() => {
+    const sections = new Set(components.filter((c) => c.type === "section").map((c) => c.id));
+    const blocks = blocksOf([...components]);
+    const fixed = standardSections(blocks, sections);
+    return blocks === fixed ? components : withBlocks(components, fixed);
+  }, [components]);
+  const pending = usePending(standard, edit);
   const ops = edit === undefined ? undefined : pending.edit;
   const { gesture, onPointerDown } = useGestures(container, pending.components, ops);
   const drawn = useMemo(() => around(pending.components, gesture), [pending.components, gesture]);
@@ -165,6 +174,7 @@ function Grid({ components, edit }: GridProps): ReactNode {
           onKeyDown={keys.onKeyDown}
           onDoubleClick={keys.onDoubleClick}
         >
+          {ops && !gesture ? <InsertRows components={drawn} edit={ops} /> : null}
           {gesture === undefined ? null : (
             <Outline className={TILE} style={tileVars(gesture.target)} />
           )}
@@ -189,7 +199,12 @@ function Grid({ components, edit }: GridProps): ReactNode {
 /** The cards' Edit menus, of which one at most is open, and none while the layout isn't edited. */
 function useMenus(editing: boolean): MenuControl | undefined {
   const [opened, open] = useState<OpenMenu>();
-  if (!editing && opened !== undefined) {
+  const { app } = usePage();
+  // Forget a removed card so Undo restores it without reopening its menu.
+  if (
+    opened !== undefined &&
+    (!editing || (Array.isArray(app.layout) && !app.layout.some(({ id }) => id === opened.id)))
+  ) {
     open(undefined);
   }
   return useMemo(() => (editing ? { opened, open } : undefined), [editing, opened]);
@@ -218,6 +233,7 @@ function Tile({ component, editable, held }: TileProps): ReactNode {
         <Handles
           title={component.title ?? component.id}
           size={at}
+          fixed={component.type === "section"}
           min={smallestSize(component.type)}
           x={at.x}
         />

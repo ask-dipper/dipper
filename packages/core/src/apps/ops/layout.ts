@@ -16,6 +16,7 @@ import {
   type Request,
 } from "@dipper/contracts";
 import type { Location } from "../tree.ts";
+import { standardSections } from "./sections.ts";
 import { placedBy, type Placing } from "./placing.ts";
 
 function idOf(node: unknown): unknown {
@@ -50,11 +51,16 @@ export function findComponent(doc: Document, id: string): Location | undefined {
 
 /** The block of each component in the list that has a place. */
 function blocksIn(doc: Document, list: YAMLSeq): Block[] {
-  return list.items.flatMap((node) => {
+  const sections = new Set<string>();
+  const blocks = list.items.flatMap((node) => {
     const id = idOf(node);
+    if (typeof id === "string" && isMap(node) && node.get("type") === "section") {
+      sections.add(id);
+    }
     const at: unknown = isMap(node) ? doc.createNode(node.get("at", true)).toJS(doc) : undefined;
     return typeof id === "string" && Value.Check(At, at) ? [{ id, ...at }] : [];
   });
+  return standardSections(blocks, sections);
 }
 
 const PARTS = ["x", "y", "w", "h"] as const;
@@ -120,6 +126,9 @@ export function add(doc: Document, component: Component, request: Request = {}):
   const blocks = blocksIn(doc, list);
   const { at: own, ...rest } = component;
   const size = { ...usualSizeOf(component), ...own, ...request };
+  if (component.type === "section") {
+    size.h = usualSizeOf(component).h;
+  }
   const asked = { ...own, ...request };
   const spot = asked.y === undefined ? freeSpot(blocks, size, asked.x) : { x: asked.x ?? 0 };
   const block = { id: component.id, w: size.w, h: size.h, y: asked.y ?? 0, ...spot };

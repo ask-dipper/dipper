@@ -32,6 +32,16 @@ function applied(document: Document, op: AppOp, weekStart: Weekday): { doc: Docu
  */
 export function applyOp(document: Document, op: AppOp, weekStart: Weekday): Document {
   const { doc, app } = applied(document, op, weekStart);
+  if (
+    op.op === "layout.resize" &&
+    op.h !== undefined &&
+    componentNode(doc, op.id).get("type") === "section"
+  ) {
+    throw new CommandError(
+      "invalid_input",
+      "A section has a fixed height. Move it with layout.move instead.",
+    );
+  }
   const before = checkApp(document.toJS(), weekStart);
   const small = before.ok ? shrunkTooFar(before.app.layout, app.layout) : [];
   if (small.length > 0) {

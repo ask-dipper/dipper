@@ -99,6 +99,8 @@ export {
 } from "@dipper/contracts";
 export { COLORS, ICONS, lookOf, type Color, type Icon, type Look } from "@dipper/contracts";
 export { AppOp } from "@dipper/contracts";
+export { unbucketable } from "./apps/sparkline.ts";
+export { standardSections } from "./apps/ops/sections.ts";
 export { placedBy, type Placing } from "./apps/ops/placing.ts";
 export {
   COLUMNS,
