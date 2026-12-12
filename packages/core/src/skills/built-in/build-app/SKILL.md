@@ -11,7 +11,8 @@ description: Draft a new app with the person, starting from who it is for and th
 3. Find the metrics and dimensions that answer those decisions with `discover`. Use only what it
    returns. If a decision needs data Dipper doesn't have, say so and leave it out.
 4. Propose the app in a few lines: its title, who sees it, and each part with the question it
-   answers. Lead with the number the decision turns on. Ask whether to go ahead.
+   answers. Use the quality checklist below to choose the layout and charts. Lead with the
+   number the decision turns on. Ask whether to go ahead.
 5. Before you run a command for the first time, read its input: run `command.describe` with
    { "name": "app.edit" }, substituting the command's name. For component.add or component.update, include op, type and optionally field to look up a setting before editing. `command.list` with
    { "group": "app" } lists the app commands. Use each command's own tool when it has one.
@@ -24,19 +25,18 @@ description: Draft a new app with the person, starting from who it is for and th
    its owner and admins see.
 7. Add everything with one `app.edit`, its ops in order: inputs first, then the datasets that
    read them, then the components that read those. For one change, give it a list with one op.
-   For a sketch that appears one tile at a time, send one `app.edit` call per tile. Leave out each
-   component's at, and it takes
-   the first free place at its kind's usual size, which always passes the layout check: a KPI is
-   4 columns wide and 8 rows high, so three fill a row, and a chart or table fills the 12 columns
-   and is 22 rows high. Give at only to place components side by side on purpose, and never
-   smaller than a KPI's 2 wide and 8 high, a chart's, table's, or scatter's 3 wide and 12 high,
-   or a markdown's 2 wide and 4 high.
+   For a sketch that appears one tile at a time, send one `app.edit` call per tile. Without at,
+   a tile takes the first free place at its usual size: 4 columns by 8 rows for a plain KPI,
+   12 by 22 for a chart or table. For a custom row, set at on each component.add op,
+   alongside component. Count columns and rows from zero.
 8. Read what came back. Each change returns check, with each component's state. Fix a failed
    component with a component.update op, or take the change back with `app.draft.undo`, and
    check again with `app.check`: { "app": "the-app-id", "draft": true }. Then read the draft with
    `app.draft.get`: { "app": "the-app-id" }. Its problems must be empty, and keep its version.
-9. Show the person the draft, and tell them it stays a draft, seen by no one else, until it is
-   published. Publish only when they ask.
+9. Review the draft against the quality checklist. Fix any misses and repeat step 8 after edits.
+   Show the person the draft and explain who can see it. For a visual review before publishing,
+   ask them to paste a screenshot of the draft. Dipper can only capture published apps.
+   Never publish just to take a screenshot. Publish only when they ask.
 10. Publish with `app.publish`: { "app": "the-app-id", "version": 3 }, with the version you read.
     In Dipper chat, Dipper asks the person first, so end your turn. If they allow it, Dipper
     runs the call once and their answer arrives with its result: don't run it again. In an external
@@ -44,12 +44,49 @@ description: Draft a new app with the person, starting from who it is for and th
     If publish fails, fix what it names, read the draft's version again, and ask again.
 11. Open the published app with `view.open`: { "page": "app", "app": "the-app-id" }. Outside
     Dipper chat, give the person the returned link instead of saying the app opened. It is still
-    seen only by its owner and admins: offer to share it with `app.set`.
+    seen only by its owner and admins.
+12. Before finishing in Dipper chat, take and inspect a screenshot of the published app with
+    `view.screenshot`: { "app": "the-app-id" }. Pass inputs only if the page context's app id
+    matches the published app. Otherwise omit inputs to use the new app's defaults.
+    Review the whole page against the checklist. Look for clipped labels, crowded legends,
+    missing lines, empty tiles and gaps between rows. If you spot a problem, explain it and
+    offer a draft fix. Check the screenshot again after any approved republish. If you can't
+    capture or read the image, say what remains unchecked.
+13. In Dipper chat and external assistants, once the person is happy with the result, offer
+    to share the app with `app.set`.
+
+## App quality checklist
+
+- **Can the reader see what matters first?** For an overview, start with a row of key numbers
+  (KPIs), then two large charts showing the trend and its breakdown, then a full-width detail
+  table. For a single question, try one KPI beside a wider trend. For a work queue, lead with
+  the table of items needing action. Omit tiles that don't help the decision.
+- **Is each section easy to find?** When the question changes, add a section component with
+  a short heading like “Revenue by channel”. It draws a full-width divider. Keep related tiles
+  together and skip the divider when the whole app answers one question.
+- **Does each row use the space well?** Aim for 12 columns: three KPIs at 4 each, four at 3,
+  two equal charts at 6 each, or an 8-column trend beside a 4-column ranking. Align tops and
+  heights. Widen a crowded chart rather than adding a filler tile or squeezing its labels.
+- **Does the chart fit the question?** Use a line for change over time, bars from zero for
+  comparing categories or discrete totals, and a table for exact values. Sort rankings by
+  value but keep dates in order. Stack only parts that add to a total; use percent: true
+  for shares. Use scatter to see how two numeric measures vary together.
+- **Can someone read every label without knowing the data model?** Use short, specific titles
+  and check legends, axes and table headings. Keep friendly model names; use labels to turn
+  fields like net_revenue into “Net revenue”. Keep units clear and number formats consistent.
+  Don't put a fixed date range in a title when a filter can change it.
+- **Is the comparison clear without color?** Keep actuals solid. Line and area charts already
+  dash the comparison period. For a separate forecast or baseline line, use strokes keyed
+  by series, for example {"FORECAST_FIELD":"dashed"}, and name it “Forecast” in labels.
+  Compare like units and periods, and keep each series' color consistent across charts.
+
+## Examples
 
 For a Sankey, look up `app.edit` help for the Sankey component. Its basket example expects a complete order-lines dataset with buyer, order_id, ordered_at, product and color columns, for people observed for 90 days after their first basket. Count distinct colors per basket, not units purchased. A customer can contribute several pairs. Use bars for straight funnels and filter the underlying customer journeys before aggregating a whole path.
 
-A minimal app, one number and its trend over the last 8 weeks. Put a measure and a time
-dimension that `discover` returned in place of MEASURE and TIME_DIMENSION:
+A minimal app: purchases beside their weekly trend, defaulting to the last 8 complete weeks.
+Replace MEASURE and TIME_DIMENSION with the fields from `discover`. If you use a different
+measure, change “Purchases” in the titles and labels to match:
 
     { "app": "the-app-id", "ops": [
       { "op": "input.add", "name": "range", "input": { "type": "date_range", "label": "Dates",
@@ -59,8 +96,11 @@ dimension that `discover` returned in place of MEASURE and TIME_DIMENSION:
       { "op": "dataset.add", "name": "weekly", "dataset": { "measures": ["MEASURE"],
         "timeDimension": { "dimension": "TIME_DIMENSION", "granularity": "week",
           "dateRange": "$range" } } },
-      { "op": "component.add", "component": { "id": "headline", "type": "kpi",
-        "title": "Last 8 weeks", "dataset": "total", "field": "MEASURE" } },
-      { "op": "component.add", "component": { "id": "trend", "type": "line",
-        "title": "By week", "dataset": "weekly", "x": "TIME_DIMENSION", "y": ["MEASURE"] } }
+      { "op": "component.add", "at": { "x": 0, "y": 0, "w": 4, "h": 14 },
+        "component": { "id": "headline", "type": "kpi", "title": "Purchases",
+          "dataset": "total", "field": "MEASURE" } },
+      { "op": "component.add", "at": { "x": 4, "y": 0, "w": 8, "h": 14 },
+        "component": { "id": "trend", "type": "line", "title": "Weekly purchases",
+          "dataset": "weekly", "x": "TIME_DIMENSION", "y": ["MEASURE"],
+          "labels": { "MEASURE": "Purchases" } } }
     ] }

@@ -50,6 +50,7 @@ describe("the build-app skill", () => {
       "app.draft.get",
       "app.publish",
       "view.open",
+      "view.screenshot",
     ]);
     const wrong = shown.filter(([name, input]) => {
       const command = commands.find((each) => each.name === name);
@@ -78,7 +79,7 @@ describe("the build-app skill", () => {
     const version = draft.ok ? Value.Parse(versionOf, draft.result).version : -1;
     await expect(run("app.publish", { app, version })).resolves.toMatchObject({
       ok: true,
-      result: { app: { id: app, components: ["Last 8 weeks", "By week"] } },
+      result: { app: { id: app, components: ["Purchases", "Weekly purchases"] } },
     });
     await expect(run("view.open", { page: "app", app })).resolves.toMatchObject({ ok: true });
   });
