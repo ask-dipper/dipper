@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Conversation databases, attached CSVs and saved drafts now use owner-only permissions. Upgrade step: run the CLI and web app as the same user and keep their data on encrypted storage.
 - Typing on the Apps page updates matching rows faster in workspaces with many apps and hubs. Upgrade step: none.
 - Changing filters in an app uses less memory. Charts finish drawing without redrawing each time another card loads. Upgrade step: none.
 - Home and app pages make fewer requests for chat suggestions and pinned items. Upgrade step: none.

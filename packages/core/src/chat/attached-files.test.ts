@@ -1,4 +1,4 @@
-import { mkdtemp, readdir } from "node:fs/promises";
+import { chmod, mkdtemp, readdir, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -32,6 +32,23 @@ describe("attached files", () => {
     const other = "00000000-0000-4000-8000-000000000000";
     expect(await files.read(other, { conversation: "c-1", person: FILE.person })).toBeUndefined();
     expect(await files.read("../x", { conversation: "c-1", person: FILE.person })).toBeUndefined();
+  });
+
+  it("keeps the folder and attachments private and tightens older copies on read", async () => {
+    const dir = join(await mkdtemp(join(tmpdir(), "dipper-files-")), "f");
+    const files = folderFiles(dir);
+    const id = await files.keep(FILE);
+    const file = join(dir, `${id}.json`);
+    expect((await stat(dir)).mode & 0o777).toBe(0o700);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    await chmod(dir, 0o755);
+    await chmod(file, 0o644);
+    await expect(files.read(id, FILE)).resolves.toMatchObject({ text: FILE.text });
+    expect((await stat(dir)).mode & 0o777).toBe(0o700);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    const other = "00000000-0000-4000-8000-000000000000";
+    await symlink(file, join(dir, `${other}.json`));
+    await expect(files.read(other, FILE)).rejects.toThrow();
   });
 
   it("keeps each file under its own ID", async () => {

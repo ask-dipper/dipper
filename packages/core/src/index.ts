@@ -1,3 +1,4 @@
+export { preparePrivateSqlite } from "./private-files.ts";
 export { version } from "./version.ts";
 
 export {
