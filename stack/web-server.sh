@@ -9,6 +9,25 @@
 # the client's Postgres, such as while Docker starts the stack again after the machine restarts.
 set -euo pipefail
 
+# Only the developer's own loopback server may use their subscription or default model.
+# A tunnel, a release, or a public address uses provider credentials and the client's model.
+local_web='^https?://(localhost|127[.]0[.]0[.]1|\[::1\])(:[0-9]+)?/?$'
+if [[ $1 == --development ]]; then
+  chat=$2
+  has_model=$3
+  shift 3
+  if [[ -n ${DIPPER_PUBLIC_URL:-} || ! ${DIPPER_WEB_URL:-} =~ $local_web ]]; then
+    unset DIPPER_PI_AUTH_FILE
+  elif [[ $chat == 1 ]]; then
+    export DIPPER_PI_AUTH_FILE=${DIPPER_PI_AUTH_FILE:-$HOME/.pi/agent/auth.json}
+    if [[ $has_model == 0 ]]; then
+      set -- "$@" --model openai-codex/gpt-6.2-sol
+    fi
+  fi
+else
+  unset DIPPER_PI_AUTH_FILE
+fi
+
 # shellcheck source=stack/host.sh
 source "$(dirname "${BASH_SOURCE[0]}")/host.sh"
 if [[ -z ${DIPPER_CLIENT_DIR:-} ]] || is_acme "$DIPPER_CLIENT_DIR"; then

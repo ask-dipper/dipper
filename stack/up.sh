@@ -4,12 +4,21 @@
 # folder is used in place: nothing here copies, resets, or writes to it.
 set -euo pipefail
 
+node packages/core/src/stack-database.ts "$DIPPER_STACK_PASSWORD_FILE"
+
 if [[ -z ${DIPPER_CLIENT_DIR:-} ]]; then
   pnpm acme
   pnpm acme:repo
 fi
 # Cube mounts the folder Dipper writes drafts to, so it is there before Cube starts.
 mkdir -p "$DIPPER_DATA_DIR/cube-drafts"
+# Do not publish a port until the database accepts only this stack's password. Leave
+# Postgres stopped if the offline upgrade fails. Its volume holds the accounts and usage.
+docker compose stop postgres
+if ! docker compose run --rm --no-deps -T postgres bash -s <stack/postgres-password.sh >/dev/null 2>&1; then
+  echo "Could not update the sign-in database. Check the Postgres volume and password file before restarting." >&2
+  exit 1
+fi
 # Cube reads the lake as it was when Cube started, so the stack restarts.
 docker compose up -d --wait --force-recreate --build
 # The image each code run and statistics call starts from (concept/sandbox.md). Nothing runs from

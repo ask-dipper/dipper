@@ -131,12 +131,15 @@ jobs:
           path: ~/.duckdb/extensions
           key: duckdb-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('uv.lock') }}
       - run: bash scripts/cloud-setup.sh
+      # Prefer the same lockfile. After a dependency change, Prettier still checks file
+      # contents, options and both Node and Prettier versions. We use no Prettier plugins.
       - uses: actions/cache@v6
         with:
           path: node_modules/.cache/prettier
           key: prettier-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.prettierignore') }}-${{ github.sha }}
           restore-keys: |
             prettier-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.prettierignore') }}-
+            prettier-${{ runner.os }}-
       # Records the commit a push is compared with. Without one, check:py-test compares with main as it is.
       - env:
           PASSED: ${{ needs.last-pass.outputs.sha }}

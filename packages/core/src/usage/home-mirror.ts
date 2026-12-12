@@ -1,8 +1,12 @@
 // The Home mirror in a DuckDB file in the stack's data folder: Dipper's own state, like the stores
 // beside it, holding only what Cube answered. DuckDB lets one process write a file, so only the
 // web server opens it: the CLI reads Cube itself.
+import { rename } from "node:fs/promises";
+import { join } from "node:path";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { Value } from "typebox/value";
+import { privateDirectory, restrictDirectory, restrictExisting } from "../private-files.ts";
+import { ifMissing } from "../repo/files.ts";
 import { openDuckDB } from "../db/duckdb.ts";
 import { daysKey, MirroredTile, type HomeMirror, type TileKey } from "../home/mirror/store.ts";
 
@@ -50,13 +54,54 @@ function tileOf(text: string | undefined): MirroredTile | undefined {
   return Value.Check(MirroredTile, tile) ? tile : undefined;
 }
 
+async function mirrorFiles(path: string) {
+  await restrictDirectory(`${path}.tmp`).catch(ifMissing(undefined));
+  const database = await restrictExisting(path);
+  const journal = await restrictExisting(`${path}.wal`);
+  return { database, journal };
+}
+
+/**
+ * DuckDB can recreate its journal and temporary files while running. Protect their directory,
+ * leaving the stack's other mounts alone. Move any old journal first, with the database last,
+ * so an interrupted move can resume. Refuse to combine two copies of either file.
+ */
+export async function privateHomeMirror(dataDir: string): Promise<HomeMirror> {
+  const folder = join(dataDir, "home-mirror");
+  const name = "home-mirror.duckdb";
+  const legacy = join(dataDir, name);
+  const path = join(folder, name);
+  await privateDirectory(folder);
+  const old = await mirrorFiles(legacy);
+  const next = await mirrorFiles(path);
+  if (old.database) {
+    if (next.database || (old.journal && next.journal)) {
+      throw new Error("The Home mirror has conflicting database or journal files.");
+    }
+    if (old.journal) {
+      await rename(`${legacy}.wal`, `${path}.wal`);
+    }
+    await rename(legacy, path);
+  } else if (old.journal || (next.journal && !next.database)) {
+    throw new Error("The Home mirror has a journal without a database.");
+  }
+  return duckdbMirror(path);
+}
+
 /** Opens the mirror in the file, making the file and its tables if they are missing. */
 export async function duckdbMirror(path: string): Promise<HomeMirror> {
   using setup = new DisposableStack();
   // These are single-row lookups and writes. Keep no parallel scan workers idle.
-  const connection = await openDuckDB(setup, path, { threads: "1" });
+  const connection = await openDuckDB(setup, path, {
+    threads: "1",
+    enable_external_access: "false",
+  });
   for (const table of TABLES) {
     await connection.run(table);
+  }
+  if (path !== ":memory:") {
+    await restrictExisting(path);
+    await restrictExisting(`${path}.wal`);
   }
   const keyOf = ({ metric, range, today }: TileKey) => [metric, daysKey(range), today];
   const resources = setup.move();

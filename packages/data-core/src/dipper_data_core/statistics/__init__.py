@@ -1,21 +1,27 @@
 """Fixed, deterministic methods the stats.* commands run in a code run's sandbox."""
 
+from importlib import import_module
+from typing import TYPE_CHECKING
+
 from pydantic import ValidationError
 
-from dipper_data_core.statistics.anomaly import anomaly
-from dipper_data_core.statistics.compare import compare
-from dipper_data_core.statistics.customers import cluster, drivers
 from dipper_data_core.statistics.schema import Request, Result
 from dipper_data_core.statistics.seasons import with_seasons
-from dipper_data_core.statistics.series import correlate, trend
 
-_METHODS = {
-    "correlate": correlate,
-    "trend": trend,
-    "anomaly": anomaly,
-    "compare": compare,
-    "cluster": cluster,
-    "drivers": drivers,
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from dipper_data_core.statistics.schema import MethodName
+
+# Each process answers one request. Importing every method up front also loads
+# scikit-learn and statsmodels for ordinary trends, comparisons and correlations.
+_MODULES: dict[MethodName, str] = {
+    "correlate": "series",
+    "trend": "series",
+    "anomaly": "anomaly",
+    "compare": "compare",
+    "cluster": "customers",
+    "drivers": "customers",
 }
 
 
@@ -34,7 +40,9 @@ def analyze(request: Request) -> Result:
     if request.method not in {"cluster", "drivers"} and len(request.rows) > ROW_LIMIT:
         msg = "Time series and grouped rows are limited to 10,000 observations."
         raise ValueError(msg)
-    return _METHODS[request.method](with_seasons(request))
+    module = import_module(f"dipper_data_core.statistics.{_MODULES[request.method]}")
+    method: Callable[[Request], Result] = getattr(module, request.method)
+    return method(with_seasons(request))
 
 
 INVALID = '{"error":"Invalid statistics input; check types, missing values, and settings."}'

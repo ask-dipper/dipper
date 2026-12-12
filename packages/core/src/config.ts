@@ -19,6 +19,7 @@
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
 import type { SourceSetup } from "./sources/library.ts";
+import { databaseConnection } from "./stack-database.ts";
 import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
 
 /** Where code runs: the image with Python and Dipper's module, and the runtime to run it under. */
@@ -198,7 +199,7 @@ export function toolEnv(tool: "git" | "chromium" | "docker", env: Env = process.
   );
 }
 
-export function readConfig(env: Env = process.env): Config {
+function requiredConnection(env: Env) {
   const missing = NAMES.filter((name) => (env[name] ?? "") === "");
   if (missing.length > 0) {
     throw new Error(
@@ -206,6 +207,15 @@ export function readConfig(env: Env = process.env): Config {
     );
   }
   const [repoDir = "", apiUrl = "", secret = ""] = NAMES.map((name) => env[name]);
+  return { repoDir, apiUrl, secret };
+}
+
+export function readConfig(env: Env = process.env, { allowPersonalModels = true } = {}): Config {
+  const { repoDir, apiUrl, secret } = requiredConnection(env);
+  const origins = {
+    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", browserOrigin),
+    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", browserOrigin),
+  };
   const warehouse = warehouseSettings(env);
   const dagster = optionalUrl(env, "DIPPER_DAGSTER_URL", "dagsterUrl");
   const sampleDataHealth =
@@ -218,11 +228,10 @@ export function readConfig(env: Env = process.env): Config {
       secret,
       ...(cubeSql === undefined ? {} : { warehouse: cubeSql }),
     },
-    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", browserOrigin),
-    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", browserOrigin),
+    ...origins,
     ...authSettings(env),
     ...deploymentSettings(env),
-    ...agentSettings(env),
+    ...agentSettings(env, allowPersonalModels && localModels(origins)),
     ...optionalUrl(env, "DIPPER_OUTBOUND_PROXY_URL", "outboundProxyUrl"),
     ...dagster,
     ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
@@ -284,14 +293,24 @@ function deploymentSettings(env: Env): Pick<Config, "client" | "release"> {
   };
 }
 
+/** A private CLI can have no web address. A public address always rules out a personal login. */
+function localModels({ webUrl, publicUrl }: Pick<Config, "webUrl" | "publicUrl">): boolean {
+  return (
+    publicUrl === undefined && (webUrl === undefined || LOCAL_HOSTS.has(new URL(webUrl).hostname))
+  );
+}
+
 /** The in-app agent's settings, each left out when unset. */
-function agentSettings(env: Env): Pick<Config, "dataDir" | "piAuthFile" | "ultrafast"> {
+function agentSettings(
+  env: Env,
+  personal: boolean,
+): Pick<Config, "dataDir" | "piAuthFile" | "ultrafast"> {
   const dataDir = env["DIPPER_DATA_DIR"] ?? "";
   const piAuthFile = env["DIPPER_PI_AUTH_FILE"] ?? "";
   return {
     ...(dataDir === "" ? {} : { dataDir }),
-    ...(piAuthFile === "" ? {} : { piAuthFile }),
-    ...(env["DIPPER_ULTRAFAST"] === "1" ? { ultrafast: true } : {}),
+    ...(personal && piAuthFile !== "" ? { piAuthFile } : {}),
+    ...(personal && env["DIPPER_ULTRAFAST"] === "1" ? { ultrafast: true } : {}),
   };
 }
 
@@ -316,7 +335,7 @@ function authSettings(env: Env): Pick<Config, "auth"> {
   return {
     auth: {
       secret,
-      databaseUrl,
+      databaseUrl: databaseConnection(databaseUrl, env["DIPPER_AUTH_DATABASE_PASSWORD_FILE"]),
       ...(google === undefined ? {} : { google: { clientId: google[0], clientSecret: google[1] } }),
       ...(email === undefined ? {} : { email: { postmarkToken: email[0], from: email[1] } }),
     },
