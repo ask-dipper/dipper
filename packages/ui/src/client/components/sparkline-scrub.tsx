@@ -4,9 +4,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { TooltipContent } from "@dipper/charts";
-
-/** A day on the line, as fractions of the drawing's width and height, or null with no value. */
-export type Spot = { readonly x: number; readonly y: number } | null;
+import type { SparklineDrawing, Spot } from "./sparkline.tsx";
 
 /** What a callout says about one day: its date and its value, both already written. */
 interface SparkPoint {
@@ -21,11 +19,16 @@ export interface Inspect {
   readonly points: readonly SparkPoint[];
 }
 
-interface ScrubProps {
-  readonly spots: readonly Spot[];
+interface ScrubProps extends SparklineDrawing {
   readonly inspect: Inspect;
-  readonly className: string;
-  readonly children: ReactNode;
+}
+
+export function scrubWith(
+  inspect: Inspect | undefined,
+): ((drawing: SparklineDrawing) => ReactNode) | undefined {
+  return inspect === undefined
+    ? undefined
+    : (drawing: SparklineDrawing) => <SparklineScrub {...drawing} inspect={inspect} />;
 }
 
 interface Pointer {
@@ -48,7 +51,7 @@ export function nearestSpot(spots: readonly Spot[], fraction: number): number | 
   return best;
 }
 
-export function SparklineScrub({ spots, inspect, className, children }: ScrubProps): ReactNode {
+function SparklineScrub({ spots, inspect, className, children }: ScrubProps): ReactNode {
   const [pointer, setPointer] = useState<Pointer | null>(null);
   const move = (event: PointerEvent<HTMLDivElement>): void => {
     const box = event.currentTarget.getBoundingClientRect();

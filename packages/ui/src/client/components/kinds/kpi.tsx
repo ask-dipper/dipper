@@ -21,7 +21,7 @@ import { Frame } from "../frame.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { Kpi, kpiTitle, type Compared } from "../kpi.tsx";
 import { Sparkline } from "../sparkline.tsx";
-import type { Inspect } from "../sparkline-scrub.tsx";
+import { scrubWith, type Inspect } from "../sparkline-scrub.tsx";
 import { hasNoRows, loadedValue, useDataset } from "../dataset.ts";
 import type { Drawing } from "./drawing.ts";
 
@@ -122,7 +122,7 @@ function KpiSparkline({ field, format, load }: KpiSparklineProps): ReactNode {
         current={valuesOf(current.rows, field)}
         previous={valuesOf(comparison?.rows ?? [], field)}
         className="h-full"
-        inspect={inspectOf(load.value, field, format)}
+        wrap={scrubWith(inspectOf(load.value, field, format))}
       />
     </div>
   );
