@@ -1,4 +1,4 @@
-"""Sen's slope for ordinary and seasonal trends on an equally spaced time axis."""
+"""Sen's slope and seasonal Mann-Kendall scores on an equally spaced time axis."""
 
 import ctypes
 import math
@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from dipper_data_core.statistics.common import Vector
 
 # The sandbox image builds this library. Offline Python runs also work without a Rust toolchain.
@@ -45,3 +47,45 @@ def _numpy_slope(values: Vector, period: int) -> float:
         slopes[start:stop] /= lag
         start = stop
     return float(np.median(slopes, overwrite_input=True))
+
+
+class _Kendall(ctypes.Structure):
+    """The two doubles returned together by dipper_kendall."""
+
+    _fields_ = [("score", ctypes.c_double), ("variance", ctypes.c_double)]
+    score: float = 0.0
+    variance: float = 0.0
+
+
+def _scorer() -> Callable[[Vector], tuple[float, float]]:
+    if not _LIBRARY.is_file():
+        return _numpy_score
+    native = ctypes.CDLL(str(_LIBRARY)).dipper_kendall
+    native.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.c_size_t]
+    native.restype = _Kendall
+
+    def score(group: Vector) -> tuple[float, float]:
+        data = (ctypes.c_double * len(group)).from_buffer_copy(group.tobytes())
+        result: _Kendall = native(data, len(data))
+        if not math.isfinite(result.score):
+            msg = "Too many observations for a seasonal score."
+            raise ValueError(msg)
+        return result.score, result.variance
+
+    return score
+
+
+def seasonal_score(values: Vector, period: int) -> tuple[float, float]:
+    """Pool the within-season scores and their tie-corrected null variances."""
+    score = _scorer()
+    scores = [score(values[offset::period]) for offset in range(period)]
+    return sum(s for s, _ in scores), sum(v for _, v in scores)
+
+
+def _numpy_score(values: Vector) -> tuple[float, float]:
+    """Mann-Kendall score and tie-corrected null variance, without a quadratic matrix."""
+    n = len(values)
+    score = sum(float(np.sign(values[i + 1 :] - values[i]).sum()) for i in range(n - 1))
+    _, counts = np.unique(values, return_counts=True)
+    ties = float(np.sum(counts * (counts - 1) * (2 * counts + 5)))
+    return score, (n * (n - 1) * (2 * n + 5) - ties) / 18

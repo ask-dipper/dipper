@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Each persistent stack gets a private sign-in database password. Upgrade step: [back up the database and restart the stack](docs/new-client.md#upgrade-the-sign-in-database) before starting the web app.
+
+## 0.2.0
+
 - Large CSV downloads with multibyte text finish when the browser requests an uncompressed file. Upgrade step: none.
 - Chat keeps the newest answer in view as it loads, unless you scroll up to read earlier messages. Upgrade step: none.
 - Home finds its metrics faster. Search and chat respond faster as you type. A dotted capital İ no longer freezes suggestions. Upgrade step: none.
@@ -16,9 +20,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Removing someone in Dipper ends their sessions across browsers. Adding them back requires a fresh sign-in. Upgrade step: none.
 - Removing someone in Dipper also revokes their connected apps. They must approve each app again if they return. Upgrade step: none. Sign-in adds an optional account field at startup.
 - Breaking: hosted sign-in and page addresses require HTTPS. Upgrade step: set `DIPPER_PUBLIC_URL` to the proxy’s HTTPS origin and keep `DIPPER_WEB_URL` on loopback. Use only a scheme, hostname and optional port.
-- SQL over large numeric queries reads Cube results directly into columns on hosts with Rust. Upgrade step: none.
+- On hosts with Rust, large numeric SQL queries use less memory by reading Cube results directly into columns. Upgrade step: none.
 - Chat and connected AI tools spend less time masking contact details, especially in results with long identifiers. Upgrade step: none.
-- Large CSV downloads use a faster reader on hosts with Rust. Upgrade step: none.
+- On hosts with Rust, large CSV downloads finish faster and use less memory. Upgrade step: none.
 - Long conversations update faster as Dipper replies. Upgrade step: none.
 - Driver trees keep your zoom when a branch finishes loading and release old branch data when you change filters. Upgrade step: none.
 - Typing on the Apps page updates matching rows faster in workspaces with many apps and hubs. Upgrade step: none.
@@ -30,7 +34,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - The CLI and local MCP server start faster and use less memory. Dipper also starts faster when chat is off. Upgrade step: none.
 - Dipper compresses large query results, metric catalogs, and CSV downloads for browsers. Large CSV exports also use less memory. Upgrade step: none.
 - Large tables open and scroll faster and use less memory before you sort them. Upgrade step: none.
-- Trend analysis uses less memory and runs faster on long histories. Upgrade step: none.
+- Trend analysis uses less memory and runs faster on long histories, including seasonal confidence calculations. Upgrade step: none.
 - Dipper moves large numeric results into SQL in batches and stays responsive while loading them. Upgrade step: none.
 - Large SQL queries use less memory and ask you to retry if Cube changes the columns partway through a read. Upgrade step: none.
 - The browser downloads smaller files to open Dipper and reuses unchanged scripts and styles on return visits. Upgrade step: none.
@@ -41,7 +45,6 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Breaking: Only a developer signed in to Dipper’s web app can save a source key. The form checks that its destination hasn’t changed before saving. Upgrade step: refresh open forms and use the web app for new keys. The CLI and local user picker no longer accept them. Existing keys and scheduled loads are unchanged.
 - Conversation databases, attached CSVs and saved drafts now use owner-only permissions. Upgrade step: run the CLI and web app as the same user and keep their data on encrypted storage.
 - Breaking: Dipper encrypts source keys for Pipelines ingestion and refuses to save them without a compatible contract and public key. Upgrade step: [prepare a new settings folder](docs/new-client.md#share-source-credentials-with-dagster) with the upgraded Pipelines release before enabling saves. Existing files are never converted in place.
-- Each persistent stack gets a private sign-in database password. Upgrade step: [back up the database and restart the stack](docs/new-client.md#upgrade-the-sign-in-database) before starting the web app.
 
 ## 0.1.28
 

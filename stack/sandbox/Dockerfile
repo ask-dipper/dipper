@@ -2,7 +2,7 @@
 # statsmodels, scikit-learn, and DuckDB, and Dipper's bridge and `dipper` module. Nothing is
 # installed at run time, and uv itself is left out. Docker runs it with no network, read-only, as
 # nobody (packages/core/src/sandbox/docker.ts).
-# Only the compiled slope routine goes into the sandbox. It uses the Rust standard library.
+# Only the compiled trend routines go into the sandbox. They use the Rust standard library.
 FROM rust:1.92.0-slim-trixie AS slope
 COPY packages/data-core/native/slope.rs /slope.rs
 RUN rustc --edition=2024 --test /slope.rs -o /test-slope && /test-slope && \
