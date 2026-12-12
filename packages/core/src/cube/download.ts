@@ -9,9 +9,11 @@ import {
   type LoadRequest,
   type Loaded,
   type Facts,
+  type DirectPage,
+  type PageReader,
 } from "./client.ts";
 import { memberOf } from "./personal.ts";
-import { DOWNLOAD_TIME_LIMIT_MS, type CubeQuery } from "./schema.ts";
+import { DOWNLOAD_TIME_LIMIT_MS, type Column, type CubeQuery } from "./schema.ts";
 
 /** A download fetches this many rows a request, Cube's highest limit. */
 export const PAGE_SIZE = 50_000;
@@ -19,14 +21,21 @@ export const PAGE_SIZE = 50_000;
 const DOWNLOAD_LIMIT = 1_000_000;
 
 /** One query of a download: its first page, whether that page is every row, and the rest. */
-export interface OpenedQuery {
+export interface OpenedQuery<T = never> {
   readonly first: Loaded;
   readonly complete: boolean;
   /** The pages after the first, fetched as they are read. Empty when the first is complete. */
-  readonly rest: AsyncIterable<Loaded>;
+  readonly rest: AsyncIterable<Loaded | T>;
 }
 
-export type OpenQuery = (cube: CubeConnection, request: LoadRequest) => Promise<OpenedQuery>;
+interface Counted {
+  readonly count: number;
+}
+type OpenQuery = <T extends Counted = never>(
+  cube: CubeConnection,
+  request: LoadRequest,
+  prepare?: (columns: readonly Column[]) => PageReader<T> | undefined,
+) => Promise<OpenedQuery<T>>;
 
 interface Paging {
   readonly pageSize: number;
@@ -60,7 +69,7 @@ export function startDownload(
       throw error;
     }
   };
-  return async (cube, request) => {
+  return async (cube, request, prepare) => {
     const signal = AbortSignal.any([timeUp, ...(request.signal ? [request.signal] : [])]);
     const end = request.query.limit ?? Number.POSITIVE_INFINITY;
     return timed(async () => {
@@ -75,7 +84,14 @@ export function startDownload(
         throw new CommandError("invalid_input", message);
       }
       const paging = { pageSize, end, facts, timed };
-      return { first, complete, rest: pagesAfter(cube, fixed, paging, complete ? end : limit) };
+      const { columns } = first;
+      const read = complete ? undefined : prepare?.(columns);
+      const direct = read === undefined ? undefined : { columns, read };
+      return {
+        first,
+        complete,
+        rest: pagesAfter(cube, fixed, paging, complete ? end : limit, direct),
+      };
     });
   };
 }
@@ -88,20 +104,21 @@ function totalOf(first: Loaded): number {
 }
 
 /** The pages from offset on, until a short page or the query's own limit. */
-async function* pagesAfter(
+async function* pagesAfter<T extends Counted>(
   cube: CubeConnection,
   request: LoadRequest,
   paging: Paging,
   offset: number,
-): AsyncGenerator<Loaded> {
+  direct: DirectPage<T> | undefined,
+): AsyncGenerator<Loaded | T> {
   let next = offset;
   while (next < paging.end) {
     const limit = Math.min(paging.pageSize, paging.end - next);
     const page = await paging.timed(async () =>
-      load(cube, request, paging.facts, { limit, offset: next }),
+      load(cube, request, paging.facts, { limit, offset: next }, direct),
     );
     yield page;
-    if (page.rows.length < limit) {
+    if (("count" in page ? page.count : page.rows.length) < limit) {
       return;
     }
     next += limit;

@@ -146,6 +146,43 @@ describe("openDatasetCsv", () => {
     expect(lines.at(-1)).toBe("comparison,0,2025-09-24T00:00:00.000,0");
   });
 
+  it("protects formulas, quotes Unicode and zeroes empty counts across large later pages", async () => {
+    const label = `=SUM("🌙",1)${"x".repeat(170)}`;
+    const day = "2026-01-03T00:00:00.000";
+    const later = {
+      ...reply(0, "2026-01-03"),
+      data: Array.from({ length: PAGE }, (_, i) => ({
+        "orders.count": i % 2 === 0 ? null : "-3.10",
+        "orders.channel": label,
+        "orders.created_at.day": day,
+      })),
+    };
+    fake.replies.push(reply(PAGE, "2026-01-01", PAGE * 2 + 1), later, reply(1, "2026-01-04"));
+    const lines = await linesOf(await open(range));
+    const prefix = `"'=SUM(""🌙"",1)${"x".repeat(170)}",${day},`;
+    expect(lines.slice(1 + PAGE, 1 + PAGE * 2)).toEqual(
+      Array.from({ length: PAGE }, (_, i) => prefix + (i % 2 === 0 ? "0" : "-3.1")),
+    );
+    expect(lines.at(-1)).toBe("0,2026-01-04T00:00:00.000,0");
+    expect(fake.queries).toHaveLength(3);
+  });
+
+  it("refuses a bad numeric value even in the last row of a large later page", async () => {
+    const bad = {
+      ...reply(0, "2026-01-03"),
+      data: Array.from({ length: PAGE }, (_, i) => ({
+        "orders.channel": "a".repeat(150),
+        "orders.count": i === PAGE - 1 ? "bad" : "4",
+      })),
+    };
+    fake.replies.push(reply(PAGE, "2026-01-01", PAGE * 2), bad);
+    expect(await rejectionOf(linesOf(await open(range)))).toMatchObject({
+      code: "upstream",
+      message: 'Cube sent "bad" for a number column.',
+    });
+    expect(fake.queries).toHaveLength(2);
+  });
+
   it("lets a slow reader stop partway through a large page at a row boundary", async () => {
     const label = "a".repeat(140);
     const day = "2026-01-01T00:00:00.000";
