@@ -112,8 +112,8 @@ async function prepareCustomers(
   fields: readonly string[],
   context: Context,
 ): Promise<PreparedStatistics> {
-  const loaded = await customerRows(input.query, input.key, context);
-  const common = { rows: projectRows(loaded.rows, fields), traits: input.traits };
+  const loaded = await customerRows(input.query, { key: input.key, fields }, context);
+  const common = { rows: loaded.rows, traits: input.traits };
   const body: StatisticsRequest =
     input.method === "drivers"
       ? { ...common, method: input.method, group: input.group, group_value: input.groupValue }
