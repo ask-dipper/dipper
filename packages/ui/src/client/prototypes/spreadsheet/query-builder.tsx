@@ -1,14 +1,19 @@
 // #273. Two ways to prepare the same read-only warehouse tab.
-import { ArrowRight, Check, ChevronDown, Database, LockKeyhole } from "lucide-react";
+import { ArrowRight, Check, Database, LockKeyhole } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { DialogContent, DialogDescription, DialogTitle } from "../../../vendor/shadcn/dialog.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
-import { Popover, PopoverTrigger, PopoverContent } from "../../../vendor/shadcn/popover.tsx";
+import { DateRangeControl } from "../../inputs/date-range-control.tsx";
+import { ruleText } from "../../inputs/date-range-text.ts";
 import type { Editor } from "./engine.ts";
 import { money } from "./plan.ts";
 import {
   firstQuery,
+  breakdowns,
+  dateFields,
+  timezone,
+  type Grain,
   metrics,
   sample,
   sampleRequest,
@@ -19,10 +24,6 @@ import {
   type Split,
 } from "./warehouse.ts";
 
-const dimensions: Split[] = ["Channel", "Region", "Total"];
-const lengths: (3 | 6)[] = [3, 6];
-const periods = { 3: "Oct – Dec 2026", 6: "Jul – Dec 2026" };
-const groups = { Channel: "Channel", Region: "Region", Total: "No breakdown" };
 const modes = ["Browse metrics", "Ask Dipper"];
 interface Props {
   query: Query;
@@ -41,9 +42,9 @@ function Preview({ data }: { data: Dataset }) {
         <table className="w-full text-right text-xs whitespace-nowrap tabular-nums">
           <thead className="bg-sunken">
             <tr>
-              <th className="px-3 py-3 text-left">{data.heading}</th>
+              <th className="sticky left-0 bg-sunken px-3 py-2 text-left">{data.heading}</th>
               {data.months.map((m) => (
-                <th className="px-3 py-3" key={m}>
+                <th className="px-3 py-2" key={m}>
                   {m}
                 </th>
               ))}
@@ -52,9 +53,9 @@ function Preview({ data }: { data: Dataset }) {
           <tbody>
             {data.rows.map((row) => (
               <tr className="border-t last:font-semibold" key={row.key}>
-                <td className="p-3 text-left">{row.label}</td>
+                <td className="sticky left-0 bg-card px-3 py-2 text-left">{row.label}</td>
                 {row.values.map((v, i) => (
-                  <td className="p-3 text-info" key={data.months[i]}>
+                  <td className="px-3 py-2 text-info" key={data.months[i]}>
                     {money(v)}
                   </td>
                 ))}
@@ -75,56 +76,6 @@ function Preview({ data }: { data: Dataset }) {
   );
 }
 
-interface Choices<T extends string | number> {
-  label: string;
-  value: T;
-  items: T[];
-  name: Record<T, string>;
-  pick: (value: T) => void;
-}
-function Options<T extends string | number>({ label, value, items, name, pick }: Choices<T>) {
-  return (
-    <fieldset className="space-y-0.5">
-      <legend className="mb-1.5 text-xs font-medium text-fg-2">{label}</legend>
-      {items.map((v) => (
-        <button
-          type="button"
-          key={v}
-          aria-pressed={v === value}
-          className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left text-sm hover:bg-hover aria-pressed:bg-selected aria-pressed:font-medium"
-          onClick={() => {
-            pick(v);
-          }}
-        >
-          {name[v]}
-          {v === value && <Check size={14} />}
-        </button>
-      ))}
-    </fieldset>
-  );
-}
-function fields({ query, update }: Props) {
-  return {
-    split: {
-      label: "Break down by",
-      items: dimensions,
-      name: groups,
-      value: query.split,
-      pick: (split: Split) => {
-        update({ ...query, split });
-      },
-    },
-    months: {
-      label: "Months",
-      items: lengths,
-      name: periods,
-      value: query.months,
-      pick: (months: 3 | 6) => {
-        update({ ...query, months });
-      },
-    },
-  };
-}
 const catalog = [
   {
     cube: "Orders",
@@ -151,6 +102,16 @@ const catalog = [
       },
     ],
   },
+  {
+    cube: "Inventory",
+    entries: [
+      {
+        metric: "Inventory",
+        id: "inventory.value",
+        definition: "Cost of stock currently on hand. No date field.",
+      },
+    ],
+  },
 ] satisfies { cube: string; entries: { metric: Metric; id: string; definition: string }[] }[];
 
 function Browse({ query, update }: Props) {
@@ -167,6 +128,7 @@ function Browse({ query, update }: Props) {
     .filter((group) => group.entries.length);
   return (
     <div className="space-y-3">
+      <h3 className="text-sm font-semibold">Metric</h3>
       <Input
         type="search"
         aria-label="Search metrics"
@@ -176,7 +138,7 @@ function Browse({ query, update }: Props) {
           setSearch(e.target.value);
         }}
       />
-      <div className="max-h-72 space-y-3 overflow-auto">
+      <div className="max-h-56 space-y-3 overflow-auto">
         {results.length === 0 && (
           <p role="status" className="text-sm text-fg-2">
             No matching metrics. Try revenue, cost or spend.
@@ -193,7 +155,11 @@ function Browse({ query, update }: Props) {
                 aria-pressed={metric === query.metric}
                 className="block w-full rounded-control p-2 text-left hover:bg-hover aria-pressed:bg-selected"
                 onClick={() => {
-                  update({ ...query, metric });
+                  update({
+                    ...query,
+                    metric,
+                    split: breakdowns(metric).includes(query.split) ? query.split : "Total",
+                  });
                 }}
               >
                 <span className="flex items-center justify-between text-sm font-medium">
@@ -255,47 +221,178 @@ function Ask({ update, invalidate }: Props & { invalidate: () => void }) {
   );
 }
 
-function Pick<T extends string | number>(props: Choices<T>) {
-  const [open, set] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={set}>
-      <PopoverTrigger className="inline-flex items-center gap-1 rounded-control bg-selected px-2 text-info">
-        {props.name[props.value]}
-        <ChevronDown size={15} />
-      </PopoverTrigger>
-      <PopoverContent onOpenAutoFocus={focusAfterMount} className="w-52 bg-card p-2">
-        <Options
-          {...props}
-          pick={(v) => {
-            props.pick(v);
-            set(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
+const groups: Record<Split, string> = {
+  Total: "No breakdown",
+  Channel: "Channel",
+  Region: "Region",
+  Category: "Product category",
+};
+function details(metric: Metric): Record<Split, string> {
+  return {
+    Total: "Combine all values in one row.",
+    Channel:
+      metric === "Marketing" ? "Where the ad budget was spent." : "Where the order was placed.",
+    Region:
+      metric === "Inventory"
+        ? "Region where stock is stored."
+        : metric === "Marketing"
+          ? "Region targeted by the campaign."
+          : "Customer’s shipping region.",
+    Category: "Product family, such as bedding or bath.",
+  };
 }
-function Results(props: Props) {
-  const f = fields(props);
+function Breakdown({ query, update }: Props) {
+  const [search, setSearch] = useState("");
+  const description = details(query.metric);
+  const matches = breakdowns(query.metric).filter((key) =>
+    `${groups[key]} ${description[key]}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   return (
-    <div className="min-w-0 space-y-5">
-      <p className="text-sm leading-8">
-        <strong>{metrics[props.query.metric]}</strong> monthly for <Pick {...f.months} /> with{" "}
-        <Pick
-          {...f.split}
-          name={{
-            Channel: "a channel breakdown",
-            Region: "a regional breakdown",
-            Total: "no breakdown",
-          }}
-        />
-        .
-      </p>
-      <Preview data={props.data} />
+    <div className="space-y-3">
+      <h3 className="text-sm font-semibold">
+        Break down by <span className="font-normal text-fg-3">· Rows</span>
+      </h3>
+      <Input
+        type="search"
+        aria-label="Search dimensions"
+        placeholder="Search dimensions"
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+        }}
+      />
+      <div className="max-h-56 overflow-auto">
+        {matches.length === 0 && (
+          <p className="text-xs text-fg-2">No matching dimensions for {metrics[query.metric]}.</p>
+        )}
+        {matches.map((key) => (
+          <button
+            key={key}
+            type="button"
+            className="block w-full rounded-control p-2 text-left hover:bg-hover aria-pressed:bg-selected"
+            aria-pressed={key === query.split}
+            onClick={() => {
+              update({ ...query, split: key });
+            }}
+          >
+            <span className="flex items-center justify-between text-sm font-medium">
+              {groups[key]}
+              {key === query.split && <Check size={14} />}
+            </span>
+            <span className="mt-1 block text-xs leading-4 text-fg-2">{description[key]}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
-
+const grains: Grain[] = ["total", "day", "week", "month", "quarter", "year"];
+const labels: Record<Grain, string> = {
+  total: "One total",
+  day: "Day",
+  week: "Week",
+  month: "Month",
+  quarter: "Quarter",
+  year: "Year",
+};
+function Timing({ query, update }: Props) {
+  return (
+    <div className="max-h-80 space-y-4 overflow-auto">
+      <h3 className="text-sm font-semibold">Dates</h3>
+      <div className="flex min-w-0">
+        <DateRangeControl
+          label={dateFields[query.metric] ?? "Date"}
+          value={query.range}
+          weekStart="monday"
+          timezone={timezone}
+          onChange={(range) => {
+            update({ ...query, range });
+          }}
+        />
+      </div>
+      <fieldset>
+        <legend className="mb-2 text-xs font-medium text-fg-2">Group dates by · Columns</legend>
+        <div className="grid grid-cols-2 gap-1">
+          {grains.map((grain) => (
+            <button
+              key={grain}
+              type="button"
+              className="flex items-center justify-between rounded-control px-2 py-1.5 text-sm hover:bg-hover aria-pressed:bg-selected aria-pressed:font-medium"
+              aria-pressed={grain === query.grain}
+              onClick={() => {
+                update({ ...query, grain });
+              }}
+            >
+              {labels[grain]}
+              {query.grain === grain && <Check size={14} />}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <p className="text-xs leading-5 text-fg-2">Sample data covers July through December 2026.</p>
+    </div>
+  );
+}
+function Layout({
+  ask,
+  props,
+  ready,
+  invalidate,
+}: {
+  ask: boolean;
+  props: Props;
+  ready: boolean;
+  invalidate: () => void;
+}) {
+  const { query, data } = props;
+  const dated = dateFields[query.metric] !== null;
+  const show = !ask || ready;
+  return (
+    <>
+      <div className={`grid min-w-0 gap-4 ${dated ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        <div className="min-w-0">
+          {ask ? <Ask {...props} invalidate={invalidate} /> : <Browse {...props} />}
+        </div>
+        {show ? (
+          <>
+            <div className="min-w-0 md:border-l md:pl-4">
+              <Breakdown key={query.metric} {...props} />
+            </div>
+            {dated && (
+              <div className="min-w-0 md:border-l md:pl-4">
+                <Timing {...props} />
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="grid place-items-center rounded-control border border-dashed p-4 text-sm text-fg-2 md:col-start-2 md:-col-end-1">
+            Preview a request to adjust its rows and dates.
+          </div>
+        )}
+      </div>
+      {show && (
+        <div className="mt-4 border-t pt-3">
+          <p className="mb-2 text-sm font-medium">
+            {metrics[query.metric]}
+            {query.split === "Total" ? "" : ` by ${groups[query.split].toLowerCase()}`} ·{" "}
+            {dated ? `${labels[query.grain]} · ${ruleText(query.range)}` : "Current snapshot"}
+          </p>
+          {dated && query.range?.compare !== undefined ? (
+            <p role="status" className="text-sm text-fg-2">
+              Turn off comparison to preview this sample.
+            </p>
+          ) : data.months.length === 0 ? (
+            <p role="status" className="text-sm text-fg-2">
+              No sample data for these dates. Try July–December 2026 or All dates.
+            </p>
+          ) : (
+            <Preview data={data} />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
 export function WarehouseDialog({
   editor,
   latest,
@@ -333,7 +430,7 @@ export function WarehouseDialog({
     }
   }
   return (
-    <DialogContent onOpenAutoFocus={focusAfterMount} className="block bg-card p-0 sm:max-w-5xl">
+    <DialogContent onOpenAutoFocus={focusAfterMount} className="block bg-card p-0 sm:max-w-6xl">
       <div className="max-h-[90dvh] overflow-auto p-6">
         <DialogTitle className="flex items-center gap-2">
           <Database size={18} />
@@ -342,7 +439,7 @@ export function WarehouseDialog({
         <DialogDescription className="sr-only">
           Create a read-only tab using sample warehouse data.
         </DialogDescription>
-        <div className="my-5 flex gap-5 border-b">
+        <div className="my-4 flex gap-5 border-b">
           {modes.map((label, index) => (
             <button
               type="button"
@@ -360,33 +457,20 @@ export function WarehouseDialog({
             </button>
           ))}
         </div>
-        <div className="grid min-w-0 gap-6 sm:grid-cols-[260px_minmax(0,1fr)]">
-          <div className="sm:border-r sm:pr-5">
-            {mode === 0 ? (
-              <Browse {...props} />
-            ) : (
-              <Ask
-                {...props}
-                invalidate={() => {
-                  setReady(false);
-                }}
-              />
-            )}
-          </div>
-          {mode === 0 || ready ? (
-            <Results {...props} />
-          ) : (
-            <div className="grid place-items-center rounded-control border border-dashed p-6 text-center text-sm text-fg-2">
-              Your monthly preview will appear here.
-            </div>
-          )}
-        </div>
+        <Layout
+          props={props}
+          ask={mode !== 0}
+          ready={ready}
+          invalidate={() => {
+            setReady(false);
+          }}
+        />
         {error && (
           <p role="alert" className="mt-4 text-sm text-bad">
             {error}
           </p>
         )}
-        <div className="mt-6 flex flex-wrap items-center gap-2 border-t pt-4">
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-4">
           <label className="mr-auto flex items-center gap-3 text-sm">
             Tab name
             <Input
@@ -404,7 +488,13 @@ export function WarehouseDialog({
             Cancel
           </Button>
           <Button
-            disabled={busy || !title.trim() || (mode !== 0 && !ready)}
+            disabled={
+              busy ||
+              data.months.length === 0 ||
+              (dateFields[query.metric] !== null && query.range?.compare !== undefined) ||
+              !title.trim() ||
+              (mode !== 0 && !ready)
+            }
             onClick={() => {
               void submit();
             }}

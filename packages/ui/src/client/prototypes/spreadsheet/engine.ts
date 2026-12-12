@@ -23,7 +23,7 @@ import {
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { initial, lines, model, period, type Cell } from "./plan.ts";
 
-import { baseData, extent, sample, type Dataset, type Query } from "./warehouse.ts";
+import { baseData, endColumn, extent, sample, type Dataset, type Query } from "./warehouse.ts";
 
 type Grid = Record<number, Record<number, ICellData>>;
 const currency = '"$"#,##0;[Red]("$"#,##0);"-"';
@@ -283,7 +283,9 @@ export function mount(
         n: { pattern: currency },
         vt: VerticalAlign.MIDDLE,
       });
-      const copy = book.insertSheet(undefined, { sheet: { ...dimensions, cellData } });
+      const copy = book.insertSheet(undefined, {
+        sheet: { ...dimensions, columnCount: book.getActiveSheet().getMaxColumns(), cellData },
+      });
       book.setActiveSheet(copy);
     },
     sources: (latest) => Array.from(sources.values(), (read) => read(latest)),
@@ -298,6 +300,7 @@ export function mount(
         index: book.getSheets().length,
         sheet: mergeWorksheetSnapshotWithDefault({
           ...dimensions,
+          columnCount: Math.max(dimensions.columnCount, data.months.length + 1),
           defaultStyle: lockedStyle,
           id,
           name: data.name,
@@ -338,7 +341,7 @@ function checkName(book: FWorkbook, data: Dataset) {
 }
 
 function registerRows(define: (key: string, ref: string) => void, data: Dataset) {
-  const end = String.fromCharCode(65 + data.months.length);
+  const end = endColumn(data);
   for (const [i, row] of data.rows.entries()) {
     const r = String(i + 2);
     define(row.key, `'${data.name}'!$B$${r}:$${end}$${r}`);

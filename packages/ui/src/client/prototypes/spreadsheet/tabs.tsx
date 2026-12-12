@@ -230,7 +230,9 @@ function Rows({ editor, data, close }: { editor: Editor; data: Dataset; close: (
     <div className="space-y-3">
       <div className="flex items-center justify-between text-xs text-fg-2">
         <span>
-          {data.months[0]} – {data.months.at(-1)}
+          {data.months.length === 1
+            ? data.months[0]
+            : [data.months[0], data.months.at(-1)].join(" – ")}
         </span>
         <button
           className="font-medium text-info hover:underline"
