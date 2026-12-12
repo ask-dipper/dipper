@@ -166,7 +166,13 @@ export { inputDates } from "./dates/compare.ts";
 export { clockIn, minutesOf } from "./dates/grain.ts";
 export { type Compare, DateRangeValue } from "./dates/expression.ts";
 export { periodOf } from "@dipper/contracts";
-export { phraseOf, spansIn, type Named } from "./metrics/match-names.ts";
+export {
+  indexNames,
+  phraseOf,
+  spansIn,
+  type Named,
+  type NameIndex,
+} from "./metrics/match-names.ts";
 export {
   canBeOnHome,
   DEFAULT_METRIC_ICON,

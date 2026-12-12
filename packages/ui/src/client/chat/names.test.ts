@@ -13,6 +13,16 @@ const VOCABULARY = vocabularyOf(TWO_REVENUES);
 const NONE = new Map<string, string>();
 
 describe("names in a typed question", () => {
+  it("can rank ambiguous names with a dotted capital I and a doubled final letter", () => {
+    const metrics = TWO_REVENUES.slice(0, 2).map((metric) => ({
+      ...metric,
+      title: "İstanbul staff",
+    }));
+    const [tag] = taggedIn("İstanbul staff", vocabularyOf(metrics), NONE);
+    expect(tag?.words).toBe("İstanbul staff");
+    expect(tag?.candidates).toHaveLength(2);
+  });
+
   it("tags a word that names one metric or dimension, plurals too", () => {
     const text = "Refund and orders by sales channels";
     const tagged = taggedIn(text, VOCABULARY, NONE);

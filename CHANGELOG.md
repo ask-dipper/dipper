@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Home finds its metrics faster. Search and chat respond faster as you type. A dotted capital İ no longer freezes suggestions. Upgrade step: none.
 - Removing someone in Dipper ends their sessions across browsers. Adding them back requires a fresh sign-in. Upgrade step: none.
 - Breaking: hosted sign-in and page addresses require HTTPS. Upgrade step: set `DIPPER_PUBLIC_URL` to the proxy’s HTTPS origin and keep `DIPPER_WEB_URL` on loopback. Use only a scheme, hostname and optional port.
 - Long conversations update faster as Dipper replies. Upgrade step: none.

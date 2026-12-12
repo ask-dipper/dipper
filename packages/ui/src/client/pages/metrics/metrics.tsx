@@ -133,7 +133,7 @@ function withSaved(
   load: Load<MetricList>,
   saved: ReadonlyMap<string, MetricWording>,
 ): Load<MetricList> {
-  if (load.state !== "loaded") {
+  if (load.state !== "loaded" || saved.size === 0) {
     return load;
   }
   const metrics = load.value.metrics.map((metric): Metric => {

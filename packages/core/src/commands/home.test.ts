@@ -1,6 +1,6 @@
 // home.metric.list, home.set's metrics, and home.metric.run, with a fake Cube for the definitions and the numbers.
 import { Value } from "typebox/value";
-import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
 import { HomeMetrics } from "../metrics/result.ts";
@@ -8,11 +8,54 @@ import { runCommand } from "../registry.ts";
 import { testContext } from "../test/context.ts";
 import { memoryMirror } from "../home/mirror/store.ts";
 import { memoryHomeMetrics } from "../home/metrics.ts";
+import { datedMetrics, homeMetricProblems } from "../home/tile.ts";
 import { clientRepo } from "./client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube();
 let repoDir: string;
+
+it("reads only the chosen metrics' wording for Home and still checks dates, targets and listing", () => {
+  const unrelated = vi.fn(() => ({ aliases: ["Elsewhere"] }));
+  const meta = {
+    cubes: [
+      {
+        name: "sales",
+        meta: { date: "at" },
+        dimensions: [
+          { name: "sales.at", type: "time" },
+          {
+            name: "sales.store",
+            get meta() {
+              return unrelated();
+            },
+          },
+        ],
+        measures: [
+          {
+            name: "sales.other",
+            get meta() {
+              return unrelated();
+            },
+          },
+          { name: "sales.orders", shortTitle: "Orders", meta: { better: "higher" } },
+          { name: "sales.target", meta: { target_for: "sales.orders" } },
+          { name: "sales.hidden", meta: { unlisted: true } },
+        ],
+      },
+      { name: "ads", measures: [{ name: "ads.clicks" }], dimensions: [] },
+    ],
+  };
+  const names = ["sales.orders", "sales.target", "sales.hidden", "ads.clicks"];
+  expect(datedMetrics(meta, names)).toMatchObject([
+    { name: "sales.orders", title: "Orders", better: "higher", date: "sales.at" },
+  ]);
+  expect(homeMetricProblems(meta, ["sales.target", "ads.clicks"])).toEqual([
+    "home.metrics names sales.target, which is a target for sales.orders.",
+    "home.metrics names ads.clicks, whose cube names no date in its meta.",
+  ]);
+  expect(unrelated).not.toHaveBeenCalled();
+});
 
 beforeAll(async () => {
   repoDir = await clientRepo(false);

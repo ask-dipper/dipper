@@ -21,6 +21,20 @@ const metric = (name: string, title: string, more: Partial<Metric> = {}): Metric
 });
 
 describe("withSharedTitles", () => {
+  it("reads each listed title once and leaves hidden titles alone", () => {
+    const reads: string[] = [];
+    const metrics = ["Customers", "Sales", "Orders"].map((title) => ({
+      ...metric(title.toLowerCase(), title, title === "Sales" ? { unlisted: true } : {}),
+      get title() {
+        reads.push(title);
+        return title;
+      },
+    }));
+    const listed = withSharedTitles(metrics);
+    expect(reads).toEqual(["Customers", "Orders"]);
+    expect(listed[0]).toBe(metrics[0]);
+  });
+
   it("names the other listed metrics with a metric's title, whatever its case", () => {
     const [sales, blended, orders] = withSharedTitles([
       metric("sales.net_revenue", "Net revenue"),
