@@ -1,8 +1,10 @@
 // Runs one Dipper command the way a person at a terminal does: `dipper --as <email> <command>
 // <input>`, as its own process, with the stack's settings this process was started with
-// (stack/client.sh). Nothing here imports a command, so the check sees what a person sees.
+// (stack/client.sh). Only the web form can submit a key, so that step signs in locally.
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
+import { readConfig } from "@dipper/core";
+import { isLocalRun } from "./config.ts";
 import { at, textAt } from "./read.ts";
 
 const CLI = resolve(import.meta.dirname, "../../packages/cli/src/main.ts");
@@ -43,12 +45,34 @@ export function replyOf(stdout: string, stderr: string): Reply {
   };
 }
 
-/** Runs the command through the CLI and reads its envelope. A failed command isn't an error here. */
-export const dipper: Dipper = async ({ as, command, input }) =>
-  new Promise((done) => {
+/** The fixture's developer signs in only on the isolated local stack. */
+async function fixtureKey(as: string, input: unknown): Promise<Reply> {
+  const refused = {
+    ok: false,
+    code: "fixture_only",
+    message: "Source keys require the scratch developer and local test services.",
+  } satisfies Reply;
+  if (as !== "dev@e2e.test") {
+    return refused;
+  }
+  const config = readConfig();
+  if (!isLocalRun(config)) {
+    return refused;
+  }
+  const { submitFixtureKey } = await import("@dipper/server/testing");
+  return replyOf(await submitFixtureKey(config, as, input), "");
+}
+
+/** A failed command isn't an error here. Return the envelope from the person's surface. */
+export const dipper: Dipper = async ({ as, command, input }) => {
+  if (command === "source.key.set") {
+    return fixtureKey(as, input);
+  }
+  return new Promise((done) => {
     const args = [CLI, "--as", as, command, JSON.stringify(input ?? {})];
     execFile(process.execPath, args, { maxBuffer: 64 * 1024 * 1024 }, (_error, stdout, stderr) => {
       // A command that fails exits 1 with its envelope printed, which replyOf reads.
       done(replyOf(stdout, stderr));
     });
   });
+};

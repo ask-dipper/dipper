@@ -122,3 +122,13 @@ export type AddedSource = Static<typeof AddedSource>;
 export type RemovedSource = Static<typeof RemovedSource>;
 export type AddedSchedule = Static<typeof AddedSchedule>;
 export type KeySet = Static<typeof KeySet>;
+
+/** Only a single, explicitly public text field can be shown and saved as part of a host. */
+export function publicHostField(
+  fields: readonly KeyField[],
+  name: string | undefined,
+): KeyField | undefined {
+  const matches = fields.filter((field) => field.name === name);
+  const [field] = matches;
+  return matches.length === 1 && field?.kind === "text" && !field.secret ? field : undefined;
+}
