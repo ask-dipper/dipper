@@ -14,7 +14,7 @@ import {
   type LoadQuery,
   type QueryResult,
 } from "./schema.ts";
-import { memberOf, personalMembers, refuseProbes, shown } from "./personal.ts";
+import { displayFor, memberOf, personalMembers, refuseProbes } from "./personal.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
@@ -42,7 +42,7 @@ export interface CubeConnection {
    * once. Only a connection made for one request keeps them (contextFor); a lasting one, such as
    * the Home mirror's, has none, so it never answers from a model Cube has since changed.
    */
-  readonly metas?: Map<string, Promise<Meta>>;
+  readonly metas?: Map<string, Promise<MemberList>>;
 }
 
 // What Dipper reads from Cube's /load response. Other fields are ignored.
@@ -176,8 +176,11 @@ export async function loadQuery(
   }
   // One row more than the limit says whether Cube left rows out.
   const loaded = await load(cube, request, facts, { limit: ROW_LIMIT + 1, ...counted });
-  const { rows } = loaded;
-  return { ...loaded, rows: rows.slice(0, ROW_LIMIT), truncated: rows.length > ROW_LIMIT };
+  const truncated = loaded.rows.length > ROW_LIMIT;
+  if (truncated) {
+    loaded.rows.length = ROW_LIMIT;
+  }
+  return { ...loaded, truncated };
 }
 
 /**
@@ -186,16 +189,16 @@ export async function loadQuery(
  */
 export async function checkMembers(cube: CubeConnection, request: LoadRequest): Promise<Facts> {
   const deadline = Date.now() + TIMEOUT_MS;
-  const meta = await readMeta(cube, request.groups, deadline, request.signal);
-  const visible = visibleMembers(meta);
+  const list = await readMeta(cube, request.groups, deadline, request.signal);
+  const { meta, visible } = list;
   const refused = [...new Set(membersOf(request.query))].filter((member) => !visible.has(member));
   if (refused.length > 0) {
     throw await refusalOf(cube, { refused, request, deadline, visibleMeta: meta });
   }
   refuseMissingGranularities(request.query, visible);
-  const personal = personalMembers(meta, request.groups);
-  refuseProbes(probedMembers(request.query), personal);
-  return { measures: measureFactsOf(meta), personal, meta };
+  const { facts } = list;
+  refuseProbes(probedMembers(request.query), facts.personal);
+  return facts;
 }
 
 /**
@@ -245,7 +248,7 @@ async function refusalOf(
   },
 ): Promise<CommandError> {
   const groups = await request.modelGroups();
-  const model = visibleMembers(await readMeta(cube, groups, deadline, request.signal));
+  const { visible: model } = await readMeta(cube, groups, deadline, request.signal);
   const missing = refused.filter((member) => !model.has(member));
   return missing.length > 0 ? notInModel(missing, request.query, visibleMeta) : refusal(refused);
 }
@@ -255,7 +258,7 @@ export async function loadMembers(
   cube: CubeConnection,
   groups: readonly string[],
 ): Promise<Members> {
-  return visibleMembers(await loadMeta(cube, groups));
+  return (await readMeta(cube, groups, Date.now() + TIMEOUT_MS)).visible;
 }
 
 /** Cube's description of the members the groups can see. Stops when the signal fires. */
@@ -264,11 +267,38 @@ export async function loadMeta(
   groups: readonly string[],
   signal?: AbortSignal,
 ): Promise<Meta> {
-  return readMeta(cube, groups, Date.now() + TIMEOUT_MS, signal);
+  return (await readMeta(cube, groups, Date.now() + TIMEOUT_MS, signal)).meta;
 }
 
 /** Checks a /meta reply, compiled once: every query reads the member list first. */
 const metaResponse = Compile(MetaResponse);
+
+interface MemberList {
+  readonly meta: Meta;
+  readonly visible: Members;
+  readonly facts: Facts;
+}
+
+/**
+ * A comparison or download checks several queries against the same member list. Build its
+ * lookups once, only if used, and keep them with that draft and those groups for this request.
+ * The query's members, filters, sorts and granularities are still checked on every read.
+ */
+function memberList(meta: Meta, groups: readonly string[]): MemberList {
+  let visible: Members | undefined;
+  let facts: Facts | undefined;
+  return {
+    meta,
+    get visible() {
+      visible ??= visibleMembers(meta);
+      return visible;
+    },
+    get facts() {
+      facts ??= { measures: measureFactsOf(meta), personal: personalMembers(meta, groups), meta };
+      return facts;
+    },
+  };
+}
 
 /** The member list, from those the connection keeps when it keeps them. A failed read isn't kept. */
 async function readMeta(
@@ -276,7 +306,7 @@ async function readMeta(
   groups: readonly string[],
   deadline: number,
   signal?: AbortSignal,
-): Promise<Meta> {
+): Promise<MemberList> {
   const { metas } = cube;
   if (metas === undefined) {
     return fetchMeta(cube, groups, deadline, signal);
@@ -299,25 +329,29 @@ async function fetchMeta(
   groups: readonly string[],
   deadline: number,
   signal?: AbortSignal,
-): Promise<Meta> {
-  const meta = await call(cube, { path: "/meta", groups, signal }, deadline);
+): Promise<MemberList> {
+  const audience = [...groups];
+  const meta = await call(cube, { path: "/meta", groups: audience, signal }, deadline);
   if (!metaResponse.Check(meta)) {
     throw new CommandError("upstream", "Cube sent a member list Dipper can't read.");
   }
-  return meta;
+  return memberList(meta, audience);
 }
 
 function visibleMembers(meta: Meta): Members {
-  return new Map(
-    meta.cubes.flatMap((c) => [
-      ...c.measures.map((member): [string, string[]] => [member.name, []]),
-      ...c.dimensions.map((member): [string, string[]] => [
-        member.name,
-        (member.granularities ?? []).map((granularity) => granularity.name),
-      ]),
-      ...(c.segments ?? []).map((member): [string, string[]] => [member.name, []]),
-    ]),
-  );
+  const visible = new Map<string, readonly string[]>();
+  for (const cube of meta.cubes) {
+    for (const { name } of cube.measures) {
+      visible.set(name, []);
+    }
+    for (const { name, granularities } of cube.dimensions) {
+      visible.set(name, granularities?.map((g) => g.name) ?? []);
+    }
+    for (const { name } of cube.segments ?? []) {
+      visible.set(name, []);
+    }
+  }
+  return visible;
 }
 
 /** What the model says about each measure that its columns carry: its aggregation, direction, and sign. */
@@ -333,24 +367,23 @@ export interface Facts {
 }
 
 /** A measure's meta that says which way is better. cube/wording.ts reads the rest of it. */
-const Direction = Type.Object({ better: Better });
+const direction = Compile(Type.Object({ better: Better }));
 
 /** A measure's meta that says the model stores it as a negative amount, such as discounts. */
-const Negative = Type.Object({ negative: Type.Literal(true) });
+const negative = Compile(Type.Object({ negative: Type.Literal(true) }));
 
 function measureFactsOf(meta: Meta): MeasureFacts {
-  return new Map(
-    meta.cubes.flatMap((c) =>
-      c.measures.map(({ name, aggType, meta: own }): [string, Fact] => [
-        name,
-        {
-          ...(aggType === undefined ? {} : { aggType }),
-          ...(Value.Check(Direction, own) ? { better: own.better } : {}),
-          ...(Value.Check(Negative, own) ? { negative: true } : {}),
-        },
-      ]),
-    ),
-  );
+  const facts = new Map<string, Fact>();
+  for (const cube of meta.cubes) {
+    for (const { name, aggType, meta: own } of cube.measures) {
+      facts.set(name, {
+        ...(aggType === undefined ? {} : { aggType }),
+        ...(direction.Check(own) ? { better: own.better } : {}),
+        ...(negative.Check(own) ? { negative: true } : {}),
+      });
+    }
+  }
+  return facts;
 }
 
 /** Every member the query names. CubeQuery admits no other field that names one. */
@@ -541,14 +574,22 @@ function toResult(body: unknown, query: CubeQuery, facts: Facts): Loaded {
     ...timeColumns,
     ...inQueryOrder(measures, query.measures),
   ].map(([name, annotation]) => toColumn(name, annotation, facts.measures.get(name)));
-  const rows = body.data.map((row) =>
-    Object.fromEntries(
-      columns.map(({ name, type }) => [
-        name,
-        shown(typed(row[name] ?? null, type), name, facts.personal),
-      ]),
-    ),
-  );
+  // Prepare the shape and masking once per response. Copying the shape gives each name an
+  // own property without allocating a key-value pair for every cell.
+  const empty = Object.fromEntries<Static<typeof Cell>>(columns.map(({ name }) => [name, null]));
+  const fields = columns.map(({ name, type }) => ({
+    name,
+    type,
+    display: displayFor(name, facts.personal),
+  }));
+  const rows = body.data.map((row) => {
+    const result = { ...empty };
+    for (const { name, type, display } of fields) {
+      const value = Object.hasOwn(row, name) ? row[name] : null;
+      result[name] = display(typed(value ?? null, type));
+    }
+    return result;
+  });
   return body.total === undefined ? { columns, rows } : { columns, rows, total: body.total };
 }
 
@@ -573,11 +614,20 @@ function inQueryOrder<T>(
   annotation: Readonly<Record<string, T>>,
   names: readonly string[] = [],
 ): [string, T][] {
-  const rank = (name: string) => {
-    const index = names.indexOf(name);
-    return index === -1 ? names.length : index;
-  };
-  return Object.entries(annotation).toSorted(([a], [b]) => rank(a) - rank(b));
+  const entries = Object.entries(annotation);
+  if (entries.length < 2 || names.length === 0) {
+    return entries;
+  }
+  const remaining = new Map(entries);
+  const ordered: [string, T][] = [];
+  for (const name of names) {
+    const value = remaining.get(name);
+    if (value !== undefined) {
+      ordered.push([name, value]);
+      remaining.delete(name);
+    }
+  }
+  return [...ordered, ...remaining];
 }
 
 /**
