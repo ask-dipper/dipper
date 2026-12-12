@@ -14,8 +14,8 @@ import {
 import { useEffect, useState } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Bird } from "../brand/bird.tsx";
-import { Spreadsheet, type PlanProps } from "./spreadsheet/grid.tsx";
-import { address, model, type Inputs } from "./spreadsheet/plan.ts";
+import { Spreadsheet } from "./spreadsheet/grid.tsx";
+import { address, model, type PlanProps, type Inputs } from "./spreadsheet/plan.ts";
 import { Presentation } from "./spreadsheet/presentation.tsx";
 import { start, type SheetState } from "./spreadsheet/ranges.ts";
 
@@ -89,23 +89,41 @@ function Switcher({ view, show }: { view: Variant; show: (next: Variant) => void
 interface Snapshot {
   inputs: Inputs[];
   refreshed: boolean;
-  sheet: SheetState;
+  sheets: SheetState[];
 }
 function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?: boolean }) {
   const [framed, setFramed] = useState(inDipper);
   const [view, setView] = useState(() => initialView(first));
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [{ col, row }, setCell] = useState({ col: 3, row: 4 });
-  const [selection, setSelection] = useState(["E6"]);
+  const [active, setActive] = useState("Forecast");
+  const [selections, selectCells] = useState<Record<string, string[]>>({});
+  const [resetKey, reset] = useState(0);
   const [visible, toggle] = useState(true);
   const current = history.at(-1) ?? start;
+  const sheet = current.sheets.find((s) => s.name === active) ?? current.sheets[0];
+  if (!sheet) {
+    throw new Error("Missing sample sheet");
+  }
+  const selection = selections[sheet.name] ?? [
+    { Forecast: "E6", Actuals: "B2", Assumptions: "B2", Scratch: "B3" }[sheet.name] ?? "A1",
+  ];
+  function activate(name: string, ids?: string[]) {
+    setActive(name);
+    if (ids) {
+      selectCells((prev) => ({ ...prev, [name]: ids }));
+    }
+  }
+  function saveSheets(sheets: SheetState[]) {
+    setHistory((list) => [...list, { ...(list.at(-1) ?? start), sheets }]);
+  }
   const book = model(current.inputs, current.refreshed);
   function show(next: Variant) {
     const url = new URL(window.location.href);
     url.searchParams.set("variant", next);
     window.history.replaceState(window.history.state, "", url);
     if (view === "C") {
-      setSelection([address(col, row)]);
+      activate("Forecast", [address(col, row)]);
     }
     setView(next);
     if (next === "C" && col < 3) {
@@ -120,12 +138,14 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
       setCell({ col: c, row: r });
     },
     locked: (driver) =>
-      current.sheet.ranges.some(
-        (a) =>
-          a.id ===
-            { growth: "growth_rate", cost: "cost_rate", spend: "marketing_budget" }[driver] &&
-          a.locked,
-      ),
+      current.sheets
+        .flatMap((s) => s.ranges)
+        .some(
+          (a) =>
+            a.id ===
+              { growth: "growth_rate", cost: "cost_rate", spend: "marketing_budget" }[driver] &&
+            a.locked,
+        ),
     change: (c, driver, value) => {
       if (plan.locked(driver)) {
         return;
@@ -161,7 +181,9 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
         disabled={!history.length}
         onClick={() => {
           setHistory([]);
-          setSelection(["E6"]);
+          setActive("Forecast");
+          selectCells({});
+          reset((n) => n + 1);
           toggle(true);
           setCell({ col: 3, row: 4 });
         }}
@@ -224,19 +246,29 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
             outlook={() => {
               show("C");
             }}
-            sheet={current.sheet}
+            key={resetKey}
+            sheet={sheet}
+            sheets={current.sheets}
+            activate={activate}
+            addSheet={() => {
+              const name = `Sheet${String(current.sheets.length - 3)}`;
+              saveSheets([...current.sheets, { name, ranges: [], notes: {}, formats: {} }]);
+              activate(name, ["A1"]);
+            }}
             inspected={view === "B"}
             inspect={(open) => {
               show(open ? "B" : "A");
             }}
             selection={selection}
-            setSelection={setSelection}
+            setSelection={(ids) => {
+              activate(sheet.name, ids);
+            }}
             visible={visible}
             toggle={() => {
               toggle((v) => !v);
             }}
-            save={(sheet) => {
-              setHistory((list) => [...list, { ...(list.at(-1) ?? start), sheet }]);
+            save={(next) => {
+              saveSheets(current.sheets.map((s) => (s.name === next.name ? next : s)));
             }}
           />
         )}

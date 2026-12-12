@@ -22,9 +22,21 @@ import {
 } from "../../../vendor/shadcn/dialog.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Cell } from "./plan.ts";
-import { bounds, cells, kind, protection, type Area, type SheetState } from "./ranges.ts";
+import {
+  dependents,
+  references,
+  type Page,
+  bounds,
+  cells,
+  kind,
+  protection,
+  type Area,
+  type SheetState,
+} from "./ranges.ts";
 
 export interface RangeContext {
+  pages: Page[];
+  page: Page;
   sheet: SheetState;
   values: Map<string, Cell>;
   selected: string[];
@@ -87,7 +99,15 @@ export function EditRange({ ctx, close }: { ctx: RangeContext; close: () => void
     },
   );
   const [removing, remove] = useState(false);
-  const message = problem(sheet.ranges, draft, current, removing);
+  const duplicate = ctx.pages.some(
+    (p) =>
+      p.sheet !== sheet &&
+      p.sheet.ranges.some((r) => r.name.toLowerCase() === draft.name.toLowerCase()),
+  );
+  const message =
+    duplicate && !removing
+      ? "That name is already used in this workbook."
+      : problem(sheet.ranges, draft, current, removing);
   const permanent = protection(draft, values);
   const inUse = message === "In use";
   function apply() {
@@ -232,37 +252,43 @@ export function EditRange({ ctx, close }: { ctx: RangeContext; close: () => void
     </Dialog>
   );
 }
-function Directory({ ctx, jump }: { ctx: RangeContext; jump: (a: Area) => void }) {
+function Directory({ ctx }: { ctx: RangeContext }) {
   return (
     <div>
-      {["Connected", "Input", "Calculated"].map((type) => {
-        const group = ctx.sheet.ranges.filter((r) => kind(r, ctx.values, ctx.sheet) === type);
-        return (
-          group.length > 0 && (
-            <div key={type} className="mb-5">
-              <h3 className="mb-1 px-2 text-xs font-medium text-fg-3">{type}</h3>
-              {group.map((r) => (
+      {ctx.pages.map(
+        ({ sheet, values }) =>
+          sheet.ranges.length > 0 && (
+            <div key={sheet.name} className="mb-4">
+              <h3 className="mb-1 px-2 text-xs font-medium text-fg-3">{sheet.name}</h3>
+              {sheet.ranges.map((r) => (
                 <button
-                  key={r.id}
                   type="button"
-                  className="flex w-full items-center justify-between gap-1 rounded-chip px-2 py-2.5 text-sm hover:bg-hover aria-pressed:bg-selected"
+                  key={r.id}
                   aria-pressed={ctx.current?.id === r.id}
+                  className="flex w-full items-center justify-between gap-1 rounded-chip px-2 py-2.5 text-sm hover:bg-hover aria-pressed:bg-selected"
                   onClick={() => {
-                    jump(r);
+                    ctx.pick(`${sheet.name}!${r.ref}`);
                   }}
                 >
-                  <RangeLabel range={r} type={type} />
+                  <RangeLabel range={r} type={kind(r, values, sheet)} />
                   <span className="shrink-0 text-xs text-fg-2">{r.ref}</span>
                 </button>
               ))}
             </div>
-          )
-        );
-      })}
+          ),
+      )}
     </div>
   );
 }
-function Links({ title, ids, ctx }: { title: string; ids: string[]; ctx: RangeContext }) {
+function Links({
+  title,
+  ids,
+  ctx,
+}: {
+  title: string;
+  ids: string[];
+  ctx: RangeContext;
+}): ReactNode {
   if (!ids.length) {
     return null;
   }
@@ -278,9 +304,9 @@ function Links({ title, ids, ctx }: { title: string; ids: string[]; ctx: RangeCo
             ctx.pick(id);
           }}
         >
-          <span className="w-6 font-medium text-info">{id}</span>
+          <span className="shrink-0 font-medium text-info">{id}</span>
           <span className="mr-auto">
-            {ctx.values.get(id)?.name ?? ctx.sheet.notes[id] ?? "Blank"}
+            {id.includes("!") ? "" : (ctx.values.get(id)?.name ?? ctx.sheet.notes[id] ?? "Blank")}
           </span>
           <ArrowRight size={13} />
         </button>
@@ -289,8 +315,6 @@ function Links({ title, ids, ctx }: { title: string; ids: string[]; ctx: RangeCo
   );
 }
 interface InspectorProps {
-  ask: boolean;
-  toggleAsk: (() => void) | undefined;
   ctx: RangeContext;
   directory: boolean;
   setDirectory: (value: boolean) => void;
@@ -300,8 +324,6 @@ interface InspectorProps {
   formula: string;
 }
 export function Inspector({
-  ask,
-  toggleAsk,
   ctx,
   directory,
   setDirectory,
@@ -313,22 +335,8 @@ export function Inspector({
   const { current, values, sheet, selected } = ctx;
   const id = selected[0] ?? "";
   const cell = values.get(id);
-  const inputs =
-    cell?.refs ??
-    (formula.startsWith("=") ? [...new Set(formula.toUpperCase().match(/[A-P]\d+/gu) ?? [])] : []);
-  const used = [
-    ...[...values].filter(([, item]) => item.refs.includes(id)).map(([key]) => key),
-    ...Object.entries(sheet.notes)
-      .filter(
-        ([, raw]) =>
-          raw.startsWith("=") &&
-          raw
-            .toUpperCase()
-            .match(/[A-P]\d+/gu)
-            ?.includes(id) === true,
-      )
-      .map(([key]) => key),
-  ];
+  const inputs = references(id, ctx.page);
+  const used = dependents(id, ctx.page, ctx.pages);
   const fixed = current && protection(current, values);
   return (
     <aside aria-label="Inspector" className="min-w-0 overflow-auto border-l bg-card">
@@ -338,27 +346,14 @@ export function Inspector({
             type="button"
             key={label}
             className="h-10 border-b-2 border-transparent text-fg-3 aria-pressed:border-water-deep aria-pressed:text-foreground"
-            aria-pressed={!ask && directory === (i === 1)}
+            aria-pressed={directory === (i === 1)}
             onClick={() => {
-              if (ask) {
-                toggleAsk?.();
-              }
               setDirectory(i === 1);
             }}
           >
             {label}
           </button>
         ))}
-        {toggleAsk && (
-          <button
-            type="button"
-            className="h-10 border-b-2 border-transparent text-fg-3 aria-pressed:border-water-deep aria-pressed:text-foreground"
-            aria-pressed={ask}
-            onClick={toggleAsk}
-          >
-            Ask
-          </button>
-        )}
         <Button
           className="ml-auto"
           size="icon-sm"
@@ -369,24 +364,9 @@ export function Inspector({
           <X />
         </Button>
       </div>
-      {ask ? (
-        <AskSelection
-          key={bounds(selected)}
-          ctx={ctx}
-          formula={formula}
-          text={text}
-          inputs={inputs}
-          used={used}
-        />
-      ) : directory ? (
+      {directory ? (
         <div className="p-3">
-          <Directory
-            ctx={ctx}
-            jump={(a) => {
-              ctx.pick(a.ref);
-              setDirectory(false);
-            }}
-          />
+          <Directory ctx={ctx} />
           <p className="px-2 text-xs leading-5 text-fg-3">
             Select a name to inspect its cells, locks and app connections.
           </p>
@@ -442,79 +422,5 @@ export function Inspector({
         </div>
       )}
     </aside>
-  );
-}
-
-// A guided Ask mock. Responses come from the selected cells, with no model calls.
-function AskSelection({
-  ctx,
-  formula,
-  text,
-  inputs,
-  used,
-}: Pick<InspectorProps, "ctx" | "formula" | "text"> & { inputs: string[]; used: string[] }) {
-  const [answer, setAnswer] = useState<"why" | "where">();
-  const { selected, current, values } = ctx;
-  const id = selected[0] ?? "";
-  const cell = values.get(id);
-  const apps = current?.users ?? [];
-  return (
-    <div className="p-4 text-sm">
-      <p className="mb-4 text-xs text-fg-3">Ask Dipper · Sample answers</p>
-      <div className="rounded-control border p-3">
-        <p className="text-xs text-fg-2">
-          {bounds(selected)} {current?.name}
-        </p>
-        <div className="mt-1 font-semibold wrap-anywhere">
-          {cell?.name ?? "Selection"} ·{" "}
-          {selected.length > 1 ? `${String(selected.length)} cells` : text || "Empty"}
-        </div>
-      </div>
-      <div className="my-4 flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant={answer === "why" ? "secondary" : "outline"}
-          onClick={() => {
-            setAnswer("why");
-          }}
-        >
-          Explain {id}
-        </Button>
-        <Button
-          size="sm"
-          variant={answer === "where" ? "secondary" : "outline"}
-          onClick={() => {
-            setAnswer("where");
-          }}
-        >
-          What uses this?
-        </Button>
-      </div>
-      {answer === "why" && (
-        <div className="text-fg-2">
-          <p>
-            {id} {text ? `shows ${text}` : "is empty"}.{" "}
-            {cell?.detail ??
-              (formula.startsWith("=")
-                ? "This is a scratch calculation."
-                : "You can use this space for notes or assumptions.")}
-          </p>
-          {formula.startsWith("=") && (
-            <code className="mt-2 block text-xs wrap-anywhere">{formula}</code>
-          )}
-          <Links ctx={ctx} title="Inputs" ids={inputs} />
-        </div>
-      )}
-      {answer === "where" && (
-        <div className="text-fg-2">
-          <p>
-            {apps.length
-              ? `${apps.join(" and ")} ${apps.length === 1 ? "uses" : "use"} ${current?.name ?? id}. Its address is protected while linked.`
-              : "No app is linked to this selection."}
-          </p>
-          <Links ctx={ctx} title={`Cells that read ${id}`} ids={used} />
-        </div>
-      )}
-    </div>
   );
 }

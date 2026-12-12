@@ -1,6 +1,8 @@
 // One sheet for both prototypes. The inspector never rearranges the cells.
 import {
   Bold,
+  MessageCircle,
+  Plus,
   Eye,
   EyeOff,
   Italic,
@@ -11,10 +13,17 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { drivers, lines, money, period, quarter, type Book, type Driver } from "./plan.ts";
+import { lines, money, period, quarter, type PlanProps } from "./plan.ts";
 import {
   bounds,
   caption,
@@ -23,28 +32,27 @@ import {
   fixed,
   kind,
   byCell,
+  monthIndex,
+  resolveRef,
   rectangle,
   rows,
   scratch,
   type Area,
   type SheetState,
 } from "./ranges.ts";
+import { FloatingAsk } from "./ask.tsx";
+import { lockedMessage, inputProblem } from "./commands.ts";
 import { Frame } from "./frame.tsx";
 import { EditRange, Inspector, RangeLabel, tone, type RangeContext } from "./inspector.tsx";
 
-export interface PlanProps {
-  book: Book;
-  col: number;
-  row: number;
-  select: (col: number, row: number) => void;
-  change: (col: number, driver: Driver, value: number) => void;
-  locked: (driver: Driver) => boolean;
-}
 interface SheetProps {
   actions: ReactNode;
   outlook: () => void;
   plan: PlanProps;
   sheet: SheetState;
+  sheets: SheetState[];
+  activate: (name: string, ids?: string[]) => void;
+  addSheet: () => void;
   save: (next: SheetState) => void;
   inspected: boolean;
   inspect: (open: boolean) => void;
@@ -75,27 +83,6 @@ function Overlay({ range, ctx }: { range: Area; ctx: RangeContext }) {
     </div>
   );
 }
-function lockedMessage(
-  id: string,
-  ctx: Pick<RangeContext, "values"> & { areas: Map<string, Area> },
-  book: Book,
-) {
-  const range = ctx.areas.get(id);
-  if (range?.locked === true) {
-    return `${range.name} is locked. Inspect the range to see why.`;
-  }
-  const cell = ctx.values.get(id);
-  if (cell?.kind === "Connected") {
-    return "This value comes from Cube. Refresh the sample actuals to change it.";
-  }
-  if (cell?.kind === "Calculated") {
-    return "This sample formula is fixed. Change its inputs to update the result.";
-  }
-  if (caption(book, id) !== undefined) {
-    return "This heading belongs to the sample plan.";
-  }
-  return "";
-}
 function neighbor(id: string, key: string) {
   const c = id.charCodeAt(0),
     r = Number(id.slice(1));
@@ -105,12 +92,6 @@ function neighbor(id: string, key: string) {
     String.fromCharCode(Math.max(65, Math.min(64 + columns.length, col))) +
     String(Math.max(1, Math.min(rows.length, row)))
   );
-}
-function inputProblem(driver: Driver, n: number) {
-  const { min, max } = drivers[driver];
-  return !Number.isFinite(n) || n < min || n > max
-    ? `Enter a value between ${String(min)} and ${String(max)}.`
-    : "";
 }
 function sampleSelection(id: string, plan: PlanProps) {
   const col = id.charCodeAt(0) - 66;
@@ -124,6 +105,9 @@ export function Spreadsheet({
   outlook,
   plan,
   sheet,
+  sheets,
+  activate,
+  addSheet,
   save,
   inspected,
   inspect,
@@ -133,12 +117,9 @@ export function Spreadsheet({
   toggle,
 }: SheetProps): ReactNode {
   const [directory, setDirectory] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const ask = Boolean(actions) && asking && inspected;
+  const [ask, setAsking] = useState(false);
   function toggleAsk() {
-    setAsking(!ask);
-    setDirectory(false);
-    inspect(true);
+    setAsking((v) => !v);
   }
   const [modal, setModal] = useState(false);
   const [warning, warn] = useState("");
@@ -148,17 +129,47 @@ export function Spreadsheet({
   const cancel = useRef(false);
   const anchor = useRef(selection[0] ?? "E2");
   const grid = useRef<HTMLDivElement>(null);
-  const values = fixed(plan.book);
+  const pages = sheets.map((item) => ({ sheet: item, values: fixed(plan.book, item.name) }));
+  const activePage = pages.find((p) => p.sheet === sheet);
+  if (!activePage) {
+    throw new Error("Missing worksheet");
+  }
+  const page = activePage;
+  const { values } = page;
+  const positions = useRef(new Map<string, { left: number; top: number }>());
+  const destination = useRef("");
+  useLayoutEffect(() => {
+    const el = grid.current;
+    if (!el) {
+      return;
+    }
+    const saved = positions.current;
+    const previous = saved.get(sheet.name);
+    el.scrollTop = previous?.top ?? 0;
+    el.scrollLeft = previous?.left ?? 0;
+    if (destination.current) {
+      el.querySelector(`[data-address="${destination.current}"]`)?.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+      });
+      destination.current = "";
+    }
+    anchor.current =
+      el.querySelector('[aria-selected="true"]')?.getAttribute("data-address") ?? "A1";
+    return () => {
+      saved.set(sheet.name, { left: el.scrollLeft, top: el.scrollTop });
+    };
+  }, [sheet.name]);
   const id = selection[0] ?? "E2";
   const cell = values.get(id);
   const areas = byCell(sheet.ranges);
   const match = areas.get(id);
   const current = selection.length === 1 || match?.ref === bounds(selection) ? match : undefined;
-  const label = caption(plan.book, id);
+  const label = caption(plan.book, id, sheet.name);
   const formula = cell?.formula ?? label ?? sheet.notes[id] ?? "";
-  const text = cell?.text ?? label ?? scratch(id, sheet, values);
-  const ctx = { sheet, values, selected: selection, current, pick, save };
-  const protection = lockedMessage(id, { areas, values }, plan.book);
+  const text = cell?.text ?? label ?? scratch(id, page, pages);
+  const ctx = { sheet, values, page, pages, selected: selection, current, pick, save };
+  const protection = lockedMessage(id, { areas, values }, plan, sheet.name);
   useEffect(() => {
     function stop() {
       drag.current = "";
@@ -171,16 +182,35 @@ export function Spreadsheet({
     };
   }, []);
   function pick(ref: string, block: ScrollLogicalPosition = "nearest") {
-    const ids = cells(ref);
+    const target = resolveRef(ref, { sheet, values }, pages);
+    if (!target) {
+      return;
+    }
+    const ids = cells(target.id);
+    if (ids.length === 0) {
+      return;
+    }
+    if (target.page.sheet.name !== sheet.name) {
+      destination.current = ids[0] ?? "";
+      switchTab(target.page.sheet.name, ids);
+      return;
+    }
     const first = ids[0] ?? id;
     anchor.current = first;
     setSelection(ids);
     setDirectory(false);
     warn("");
-    sampleSelection(first, plan);
+    if (sheet.name === "Forecast") {
+      sampleSelection(first, plan);
+    }
     grid.current
       ?.querySelector(`[data-address="${first}"]`)
       ?.scrollIntoView({ block, inline: "nearest" });
+  }
+  function switchTab(name: string, ids?: string[]) {
+    setDirectory(false);
+    warn("");
+    activate(name, ids);
   }
   function begin(inCell: boolean, initial?: string) {
     if (protection) {
@@ -211,7 +241,7 @@ export function Spreadsheet({
         return;
       }
       if (n !== cell.value) {
-        plan.change(id.charCodeAt(0) - 66, cell.driver, n);
+        plan.change(monthIndex(sheet.name, id), cell.driver, n);
       }
     } else if (raw !== formula) {
       save({ ...sheet, notes: { ...sheet.notes, [id]: raw } });
@@ -231,7 +261,7 @@ export function Spreadsheet({
   }
   function clear() {
     const blocked = selection
-      .map((key) => lockedMessage(key, { areas, values }, plan.book))
+      .map((key) => lockedMessage(key, { areas, values }, plan, sheet.name))
       .find(Boolean);
     if (blocked !== undefined) {
       warn(blocked);
@@ -277,7 +307,6 @@ export function Spreadsheet({
     save({ ...sheet, formats });
   }
   function panel(list: boolean) {
-    setAsking(false);
     setDirectory(list);
     inspect(true);
   }
@@ -288,16 +317,19 @@ export function Spreadsheet({
   function tile(key: string, r: number) {
     const data = values.get(key);
     const range = areas.get(key);
-    const title = caption(plan.book, key);
-    const value = data?.text ?? title ?? scratch(key, sheet, values);
+    const title = caption(plan.book, key, sheet.name);
+    const value = data?.text ?? title ?? scratch(key, page, pages);
     const style = sheet.formats[key];
     const heading = key.startsWith("A") || (r === 1 && title !== undefined);
     const canType =
-      title === undefined && (!data || data.driver !== undefined) && range?.locked !== true;
-    const special = [2, 6, 11].includes(r) && key.charCodeAt(0) <= 71;
+      title === undefined &&
+      (!data || data.driver !== undefined) &&
+      range?.locked !== true &&
+      !(data?.driver && plan.locked(data.driver));
+    const special = sheet.name === "Forecast" && [2, 6, 11].includes(r) && key.charCodeAt(0) <= 71;
     const numeric =
       !heading && Boolean(value) && !Number.isNaN(Number(value.replaceAll(/[$,%]/gu, "")));
-    const summary = data ? `${period(key.charCodeAt(0) - 66)} ${data.name}` : value;
+    const summary = data ? `${period(monthIndex(sheet.name, key))} ${data.name}` : value;
     return (
       <div
         key={key}
@@ -316,10 +348,13 @@ export function Spreadsheet({
           numeric && "tabular-nums",
           style?.bold === true && "font-bold",
           style?.italic === true && "italic",
-          r === 14 && key.charCodeAt(0) <= 68 && "bg-sunken/60 text-fg-2",
-          key === "A19" && "text-fg-3",
+          sheet.name === "Forecast" &&
+            r === 14 &&
+            key.charCodeAt(0) <= 68 &&
+            "bg-sunken/60 text-fg-2",
+          sheet.name === "Forecast" && key === "A19" && "text-fg-3",
           range && visible && "items-end pb-1",
-          key === "E1" && "border-l border-line-strong",
+          sheet.name === "Forecast" && key === "E1" && "border-l border-line-strong",
         )}
         style={position(key)}
         onPointerDown={(e) => {
@@ -388,7 +423,9 @@ export function Spreadsheet({
     <div className="flex h-full flex-col">
       {actions !== undefined && (
         <Frame
-          ranges={sheet.ranges}
+          ranges={sheets.flatMap((item) =>
+            item.ranges.map((a) => ({ ...a, ref: `${item.name}!${a.ref}` })),
+          )}
           ask={ask}
           toggleAsk={toggleAsk}
           outlook={outlook}
@@ -408,6 +445,18 @@ export function Spreadsheet({
         <section className="flex min-w-0 flex-col overflow-hidden bg-card">
           <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2">
             {actions}
+            {actions === undefined && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-pressed={ask}
+                className="aria-pressed:bg-selected"
+                onClick={toggleAsk}
+              >
+                <MessageCircle />
+                Ask
+              </Button>
+            )}
             {actions !== undefined && <div className="mx-1 h-5 border-r" />}
             <Button
               size="icon-sm"
@@ -457,11 +506,11 @@ export function Spreadsheet({
               size="sm"
               variant="ghost"
               className="aria-pressed:bg-selected"
-              aria-pressed={inspected && !ask}
+              aria-pressed={inspected}
               onClick={() => {
                 setDirectory(false);
-                setAsking(false);
-                inspect(ask || !inspected);
+
+                inspect(!inspected);
               }}
             >
               <PanelRight />
@@ -538,7 +587,7 @@ export function Spreadsheet({
           <div
             ref={grid}
             role="grid"
-            aria-label="Operating plan"
+            aria-label={sheet.name}
             tabIndex={0}
             onKeyDown={keys}
             onPaste={(e) => {
@@ -559,7 +608,7 @@ export function Spreadsheet({
               className="isolate grid select-none"
               style={{
                 gridTemplateColumns: `36px 180px repeat(${String(columns.length - 1)}, minmax(clamp(112px, calc((100cqw - 216px) / 6), 144px), 1fr))`,
-                gridTemplateRows: `26px ${rows.map((r) => (visible && sheet.ranges.some((a) => Number(a.ref.split(":")[0]?.slice(1)) === r) ? "40px" : [7, 10, 13, 18].includes(r) ? "22px" : "30px")).join(" ")}`,
+                gridTemplateRows: `26px ${rows.map((r) => (visible && sheet.ranges.some((a) => Number(a.ref.split(":")[0]?.slice(1)) === r) ? "40px" : sheet.name === "Forecast" && [7, 10, 13, 18].includes(r) ? "22px" : "30px")).join(" ")}`,
               }}
             >
               <div className="sticky top-0 left-0 z-20 border-r border-b bg-sunken" />
@@ -596,28 +645,38 @@ export function Spreadsheet({
               />
             </div>
           </div>
-          <div className="flex h-8 shrink-0 items-center gap-4 overflow-x-auto border-t bg-card px-3 text-xs whitespace-nowrap text-fg-2">
-            <button
-              type="button"
-              className="font-semibold text-info hover:underline"
+          <div className="flex h-9 shrink-0 items-center gap-3 border-t bg-card px-2 text-xs whitespace-nowrap text-fg-2">
+            <nav
+              className="flex h-full min-w-0 items-center overflow-x-auto"
+              aria-label="Worksheets"
+            >
+              {sheets.map((item) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  aria-pressed={item.name === sheet.name}
+                  className="h-full border-b-2 border-transparent px-3 font-medium hover:bg-hover aria-pressed:border-water-deep aria-pressed:bg-selected aria-pressed:text-info"
+                  onClick={() => {
+                    switchTab(item.name);
+                  }}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </nav>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              title="Add worksheet"
+              aria-label="Add worksheet"
               onClick={() => {
-                pick("A1");
+                warn("");
+                setDirectory(false);
+                addSheet();
               }}
             >
-              Operating plan
-            </button>
-            <button
-              type="button"
-              className="text-info hover:underline"
-              onClick={() => {
-                pick("B15", "center");
-              }}
-            >
-              Scratch calculations
-            </button>
-            <span className="hidden border-l pl-4 text-fg-3 lg:block">
-              Double-click to edit · Drag to select
-            </span>
+              <Plus />
+            </Button>
             <span className="ml-auto">
               {selection.length > 1
                 ? `${String(selection.length)} cells`
@@ -625,7 +684,7 @@ export function Spreadsheet({
                   ? "Read only"
                   : "Editable"}
             </span>
-            <span className="border-l pl-4" aria-live="polite">
+            <span className="hidden border-l pl-4 lg:block" aria-live="polite">
               Q1 net revenue{" "}
               <strong className="ml-1 text-foreground">{money(quarter(plan.book, 0))}</strong>
             </span>
@@ -634,12 +693,9 @@ export function Spreadsheet({
         {inspected && (
           <Inspector
             ctx={ctx}
-            ask={ask}
-            toggleAsk={actions !== undefined ? toggleAsk : undefined}
             directory={directory}
             setDirectory={setDirectory}
             close={() => {
-              setAsking(false);
               inspect(false);
             }}
             edit={rangeDialog}
@@ -647,6 +703,14 @@ export function Spreadsheet({
             formula={formula}
           />
         )}
+        <FloatingAsk
+          open={ask}
+          plan={plan}
+          ctx={ctx}
+          text={text}
+          close={toggleAsk}
+          inspected={inspected}
+        />
         {modal && (
           <EditRange
             ctx={ctx}

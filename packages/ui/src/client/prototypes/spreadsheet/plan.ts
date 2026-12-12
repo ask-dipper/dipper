@@ -195,3 +195,12 @@ export function cellAt(book: Book, col: number, row: number): Cell {
 export function quarter(book: Book, row: number): number {
   return book.slice(3).reduce((sum, col) => sum + (col[row]?.value ?? 0), 0);
 }
+
+export interface PlanProps {
+  book: Book;
+  col: number;
+  row: number;
+  select: (col: number, row: number) => void;
+  change: (col: number, driver: Driver, value: number) => void;
+  locked: (driver: Driver) => boolean;
+}

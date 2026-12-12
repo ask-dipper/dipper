@@ -3,7 +3,6 @@ import { LockKeyhole, ArrowUpRight, SlidersHorizontal, Table2 } from "lucide-rea
 import { type ReactNode, useState } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import type { PlanProps } from "./grid.tsx";
 import {
   cellAt,
   display,
@@ -13,6 +12,7 @@ import {
   money,
   months,
   quarter,
+  type PlanProps,
   type Book,
   type Driver,
 } from "./plan.ts";
