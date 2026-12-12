@@ -224,13 +224,18 @@ function useDismiss(own: RefObject<HTMLElement | null>, id: string): void {
       open?.(undefined);
     };
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         close();
         buttonOf(id)?.focus();
       }
     };
     const onDown = (event: PointerEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
+      // Choice paints its options outside the docked panel. They still belong to it.
+      const list = target?.closest('[role="listbox"]');
+      if (list && own.current?.querySelector(`[aria-controls="${CSS.escape(list.id)}"]`)) {
+        return;
+      }
       if (
         target !== null &&
         own.current?.contains(target) !== true &&
