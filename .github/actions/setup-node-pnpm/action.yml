@@ -22,8 +22,11 @@ runs:
         path: |
           ${{ steps.pnpm-store.outputs.path }}
           ~/.cache/pnpm
-        key: pnpm-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        # Only jobs that install the workspace should save this cache. The old preflight
+        # saved v2 before installation, so use those entries only to seed a new cache.
+        key: pnpm-v3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
         restore-keys: |
+          pnpm-v3-${{ runner.os }}-${{ runner.arch }}-
           pnpm-v2-${{ runner.os }}-${{ runner.arch }}-
     - if: inputs.install == 'true'
       shell: bash
