@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Short anomaly checks, trends with a chosen season and customer comparisons using only categories start faster. Upgrade step: none.
+
 ## 0.3.1
 
 - Comparing customer groups runs faster and uses less memory for traits such as channel and region. Upgrade step: none.
