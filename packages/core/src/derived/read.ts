@@ -1,9 +1,9 @@
 // Reads what the SQL returned into a result, a chunk at a time, so that a result too large to
 // hold is refused before it is all read.
-import type { DuckDBResult } from "@duckdb/node-api";
+import { JsonDuckDBValueConverter as toJson, type DuckDBResult } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
-import type { Flat } from "./columns.ts";
+import { keptColumns, type Flat } from "./columns.ts";
 import { cell, outputColumn } from "./output.ts";
 
 /** The most text a result holds, in characters. The row limit alone doesn't bound long cells. */
@@ -17,17 +17,30 @@ export async function readResult(
   tables: readonly (readonly Flat[])[],
 ): Promise<QueryResult> {
   const columns = outputColumns(result, tables);
+  // Define every alias once as an own property, including names like "__proto__".
+  const empty = Object.fromEntries<Row[string]>(columns.map(({ name }) => [name, null]));
   const rows: Row[] = [];
   let text = 0;
-  for await (const chunk of result.yieldRowsJson()) {
-    for (const values of chunk) {
+  for await (const chunk of result) {
+    // Use DuckDB's JSON conversion directly on each vector. Building a second table of
+    // converted rows would also decode the unused tail of the last chunk.
+    const fields = columns.map((column, index) => {
+      const vector = chunk.getColumnVector(index);
+      return { column, vector, type: vector.type };
+    });
+    const count = chunk.rowCount;
+    for (let index = 0; index < count; index += 1) {
       if (rows.length === ROW_LIMIT) {
         return { columns, rows, truncated: true };
       }
-      const row = Object.fromEntries(
-        columns.map((column, index) => [column.name, cell(values[index], column)]),
-      );
-      text += textIn(row);
+      const row = { ...empty };
+      for (const { column, vector, type } of fields) {
+        const value = cell(toJson(vector.getItem(index), type, toJson), column);
+        row[column.name] = value;
+        if (typeof value === "string") {
+          text += value.length;
+        }
+      }
       if (text > TEXT_LIMIT) {
         throw new CommandError(
           "invalid_input",
@@ -42,10 +55,11 @@ export async function readResult(
 
 /** A row holds one value under a name, so two columns can't share one. */
 function outputColumns(result: DuckDBResult, tables: readonly (readonly Flat[])[]): Column[] {
+  const kept = keptColumns(tables);
   const types = result.columnTypes();
   const columns = result
     .columnNames()
-    .map((name, index) => outputColumn(name, types[index], tables));
+    .map((name, index) => outputColumn(name, types[index], kept.get(name)));
   const seen = new Set<string>();
   for (const { name } of columns) {
     if (seen.has(name)) {
@@ -57,11 +71,4 @@ function outputColumns(result: DuckDBResult, tables: readonly (readonly Flat[])[
     seen.add(name);
   }
   return columns;
-}
-
-function textIn(row: Row): number {
-  return Object.values(row).reduce<number>(
-    (sum, value) => sum + (typeof value === "string" ? value.length : 0),
-    0,
-  );
 }

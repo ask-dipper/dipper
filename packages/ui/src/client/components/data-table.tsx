@@ -8,9 +8,9 @@ import {
   type Formats,
   type Totals,
 } from "@dipper/core/browser";
-import { useTable, type ColumnDef, type ReactTable } from "@tanstack/react-table";
+import { useTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { TableBody, TableRow } from "../../vendor/shadcn/table.tsx";
 import { columnLabel, formatCell } from "../data/format.ts";
 import { CellValue, PaintedCell } from "./table-cell.tsx";
@@ -95,6 +95,37 @@ function useWidths(
 const NO_FORMATS: Formats = {};
 const NO_PAINT: Painted = {};
 
+/** Run in the scroller's own component so its ref is set when the virtualizer measures it. */
+function useVirtualRows(count: number, rowHeight: number) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => rowHeight,
+    overscan: 10,
+  });
+  return { scroller, virtualizer };
+}
+
+/** Before the first sort, only the first ten values (TanStack's initial direction sample)
+ * are needed by the headers. Leave the complete dataset out of the table's stores until then. */
+function useSorting(shown: readonly Column[], data: Row[]) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const columns = useMemo(() => columnDefs(shown), [shown]);
+  const sample = useMemo(() => data.slice(0, 10), [data]);
+  const unsorted = sorting.length === 0;
+  const table = useTable({
+    features,
+    columns,
+    data: unsorted ? sample : data,
+    state: { sorting },
+    onSortingChange: setSorting,
+  });
+  // Refresh even after clearing a sort so its cached rows are replaced by the sample.
+  const model = table.getRowModel();
+  return { table, sorted: unsorted ? undefined : model.rows };
+}
+
 export function DataTable({
   result,
   columns,
@@ -105,7 +136,6 @@ export function DataTable({
   onWidth,
 }: DataTableProps): ReactNode {
   const shown = useMemo(() => shownColumns(result.columns, columns), [result.columns, columns]);
-  const defs = useMemo(() => columnDefs(shown, formats), [shown, formats]);
   const { rows: data } = result.current;
   const paint = useMemo(
     () => painter(result.columns, data, painted),
@@ -117,17 +147,9 @@ export function DataTable({
     [shown, data, formats, cells],
   );
   const { widths, wraps, edges } = useWidths(shown, cells, widest, onWidth);
-  const table = useTable({ features, columns: defs, data });
-  const { rows } = table.getRowModel();
+  const { table, sorted } = useSorting(shown, data);
   const rowHeight = rowHeightOf(shown, cells);
-  const scroller = useRef<HTMLDivElement>(null);
-  // Here, not in Rows: a child's layout effects run before this element's ref is set.
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scroller.current,
-    estimateSize: () => rowHeight,
-    overscan: 10,
-  });
+  const { scroller, virtualizer } = useVirtualRows(data.length, rowHeight);
   return (
     // The right padding is room for a scrollbar the browser draws over the content.
     <div ref={scroller} data-fit className="h-full overflow-auto pr-3">
@@ -135,9 +157,11 @@ export function DataTable({
         <TableColumns columns={shown} widths={widths} />
         <TableHeaders table={table} columns={shown} widths={widths} edges={edges} />
         <Rows
-          table={table}
+          rows={data}
+          sorted={sorted}
           columns={shown}
           paint={paint}
+          formats={formats}
           sizes={{ widest, widths, rowHeight }}
           cells={cells}
           measure={wraps ? virtualizer.measureElement : undefined}
@@ -158,11 +182,18 @@ export function DataTable({
   );
 }
 
-interface RowsProps {
-  readonly table: ReactTable<typeof features, Row>;
+interface ValueProps {
   /** The columns the table shows, in order. */
   readonly columns: readonly Column[];
   readonly paint: Painter;
+  readonly formats: Formats;
+  /** What the table sets for single columns, such as a picture or a link. */
+  readonly cells: Cells | undefined;
+}
+
+interface RowsProps extends ValueProps {
+  readonly rows: readonly Row[];
+  readonly sorted: readonly { readonly id: string; readonly original: Row }[] | undefined;
   readonly sizes: {
     /** Each column's widest texts across every row, which the columns are sized to fit. */
     readonly widest: readonly (readonly string[])[];
@@ -171,8 +202,6 @@ interface RowsProps {
     /** A row's height, or the least it can be when text wraps. */
     readonly rowHeight: number;
   };
-  /** What the table sets for single columns, such as a picture or a link. */
-  readonly cells: Cells | undefined;
   /** Measures a drawn row's height, when rows can differ. */
   readonly measure: ((row: HTMLTableRowElement | null) => void) | undefined;
   /** The rows in view, as the virtualizer places them. */
@@ -183,9 +212,8 @@ interface RowsProps {
 
 /** The rows in view, with space above and below for the ones that aren't drawn. */
 function Rows(props: RowsProps): ReactNode {
-  const { table, columns, paint, sizes, cells, measure, items, height } = props;
+  const { rows, columns, paint, formats, sizes, cells, measure, items, height } = props;
   const { widest, widths, rowHeight } = sizes;
-  const { rows } = table.getRowModel();
   const before = items[0]?.start ?? 0;
   const after = height - (items.at(-1)?.end ?? before);
   return (
@@ -193,34 +221,23 @@ function Rows(props: RowsProps): ReactNode {
       <TableSizer columns={columns} widest={widest} widths={widths} />
       {before > 0 ? <tr style={{ height: before }} /> : null}
       {items.map((item) => {
-        const row = rows[item.index];
+        const ordered = props.sorted?.[item.index];
+        const row = ordered?.original ?? rows[item.index];
         return row === undefined ? null : (
           <TableRow
-            key={row.id}
+            key={ordered?.id ?? item.index}
             ref={measure}
             data-index={measure === undefined ? undefined : item.index}
             style={{ height: rowHeight }}
           >
-            {row.getAllCells().map((cell, index) => {
-              const column = columns[index];
-              return column === undefined ? null : (
-                <PaintedCell
-                  key={cell.id}
-                  className={alignOf(column)}
-                  paint={paint(row.original, column)}
-                >
-                  <CellValue
-                    display={displayOf(cells, column)}
-                    row={row.original}
-                    column={column}
-                    width={widths[index]}
-                    wraps={wrapsOf(cells, column)}
-                  >
-                    <table.FlexRender cell={cell} />
-                  </CellValue>
-                </PaintedCell>
-              );
-            })}
+            <RowValues
+              row={row}
+              columns={columns}
+              widths={widths}
+              cells={cells}
+              paint={paint}
+              formats={formats}
+            />
           </TableRow>
         );
       })}
@@ -229,17 +246,45 @@ function Rows(props: RowsProps): ReactNode {
   );
 }
 
+interface RowValuesProps extends ValueProps {
+  readonly row: Row;
+  readonly widths: readonly (number | undefined)[];
+}
+
+// TanStack sorts the rows. Read values from the original row so it doesn't retain a cell
+// object for every column of every row the person has scrolled past.
+const RowValues = memo(function RowValues({
+  row,
+  columns,
+  widths,
+  cells,
+  paint,
+  formats,
+}: RowValuesProps) {
+  return columns.map((column, index) => (
+    <PaintedCell key={column.name} className={alignOf(column)} paint={paint(row, column)}>
+      <CellValue
+        display={displayOf(cells, column)}
+        row={row}
+        column={column}
+        width={widths[index]}
+        wraps={wrapsOf(cells, column)}
+      >
+        {formatCell(row[column.name], column, numberFormatOf(formats, column.name))}
+      </CellValue>
+    </PaintedCell>
+  ));
+});
+
 function shownColumns(all: readonly Column[], names: readonly string[] | undefined): Column[] {
   return names === undefined ? [...all] : names.flatMap((n) => all.find((c) => c.name === n) ?? []);
 }
 
-function columnDefs(shown: readonly Column[], formats: Formats): ColumnDef<typeof features, Row>[] {
+function columnDefs(shown: readonly Column[]): ColumnDef<typeof features, Row>[] {
   return shown.map((column) => ({
     id: column.name,
     header: columnLabel(column),
     accessorFn: (row) => row[column.name] ?? null,
-    cell: ({ row }) =>
-      formatCell(row.original[column.name], column, numberFormatOf(formats, column.name)),
     sortUndefined: "last",
   }));
 }

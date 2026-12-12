@@ -291,6 +291,7 @@ export { CodeResult } from "./sandbox/protocol.ts";
 export {
   decimalsOf,
   formatCell,
+  formatDateTime,
   formatDay,
   formatSingle,
   formatNumber,
