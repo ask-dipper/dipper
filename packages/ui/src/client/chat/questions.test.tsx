@@ -72,17 +72,15 @@ describe("an option's description", () => {
     expect(description.textContent).toBe(
       "The chart is blank\n\nIt showed no bars.\n\nGoes to Dipper's GitHub.",
     );
-    expect(description.className).toContain("whitespace-pre-line");
   });
 });
 
 describe("keyboard focus", () => {
-  it("starts on the first option, which shows a focus ring and answers when pressed", async () => {
+  it("starts on the first option, which answers when pressed", async () => {
     const onAnswer = vi.fn(async () => Promise.resolve());
     render(<QuestionsForm open={LINES} onAnswer={onAnswer} />);
     const allow = screen.getByRole("radio", { name: /Allow.*The chart/s });
     expect(document.activeElement).toBe(allow);
-    expect(allow.className).toContain("focus-visible:ring-[3px]");
     // Enter on a focused button clicks it.
     fireEvent.click(allow);
     await waitFor(() => {

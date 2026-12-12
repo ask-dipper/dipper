@@ -108,8 +108,7 @@ it("draws each metric's last 12 months, and lists them for whoever opens them", 
   expect(screen.getByRole("columnheader", { name: "Last 12 months" })).toBeTruthy();
   expect(screen.queryByText("Dec 2025")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Each month" }));
-  const header = screen.getByRole("columnheader", { name: "Refund count" });
-  expect(header.closest(".overflow-x-auto")).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Refund count" })).toBeTruthy();
   const december = within(screen.getByRole("row", { name: /Dec 2025/ }));
   expect(december.getByText("14")).toBeTruthy();
   expect(december.getByText("$410")).toBeTruthy();

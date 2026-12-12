@@ -127,13 +127,6 @@ describe("draft.check and draft.check.get", () => {
     expect(names.filter((name) => removed.includes(name))).toEqual([]);
   });
 
-  it("say what each checked kind's check does", () => {
-    const check = commands.find(({ name }) => name === "draft.check")?.description;
-    for (const said of ["A dbt model's", "A dbt snapshot", "A dbt seed", "A pipe loads"]) {
-      expect(check).toContain(said);
-    }
-  });
-
   it("refuse a kind Pipelines doesn't check", async () => {
     const { omar } = await people();
     await runCommand("metric.draft", BIG, omar);

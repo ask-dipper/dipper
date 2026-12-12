@@ -88,7 +88,11 @@ describe("cube.change", () => {
       'omar@acme.com: Change cube "Orders", with the calendar cube',
     );
     // Cube ran the cube's first metric by its new date before anything was written.
-    expect(JSON.stringify(fake.queries)).toContain('"dimension":"orders.ordered_at"');
+    expect(fake.queries).toContainEqual(
+      expect.objectContaining({
+        timeDimensions: [expect.objectContaining({ dimension: "orders.ordered_at" })],
+      }),
+    );
   });
 
   it("changes only what it is given, and takes a date or the sources off", async () => {

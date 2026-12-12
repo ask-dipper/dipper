@@ -1,4 +1,3 @@
-import { YAxis } from "@dipper/contracts";
 import { describe, expect, it } from "bun:test";
 import { parse } from "yaml";
 import { checkApp } from "./check.ts";
@@ -110,11 +109,6 @@ layout:
       "mix's right_axis sets min 2, which isn't below its max 1.",
     ]);
     expect(problems(combo(", y_axis: { scale: sales }"))).not.toEqual([]);
-  });
-
-  it("documents dual-axis y_axis support in YAxis.description", () => {
-    expect(JSON.stringify(YAxis)).not.toContain("Not on a chart with right");
-    expect(JSON.stringify(YAxis)).toContain("left axis");
   });
 
   it("refuses charts in one scale that set the same end differently", () => {

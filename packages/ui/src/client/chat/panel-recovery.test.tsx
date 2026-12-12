@@ -62,8 +62,7 @@ describe("the chat panel", () => {
     });
     chat.play({ type: "run_end" });
     await screen.findByText("The data is ready.");
-    expect(screen.getByRole("button", { name })).toBe(activity);
-    expect(activity.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name, expanded: true })).toBeDefined();
   });
 
   it("asks for the conversation when its stream closes for good, which shows why", async () => {

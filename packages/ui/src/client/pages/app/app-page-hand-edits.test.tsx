@@ -33,10 +33,7 @@ it("shows no title box or Edit menu until editing is on", async () => {
 it("renames a card on the card itself", async () => {
   const editApp = sentOps();
   await editing(pageApi({ editApp }));
-  const [box] = await screen.findAllByRole("textbox", { name: "Title" });
-  if (box === undefined) {
-    throw new Error("No title box.");
-  }
+  const box = await screen.findByDisplayValue("Orders");
   fireEvent.change(box, { target: { value: "  Orders placed " } });
   fireEvent.keyDown(box, { key: "Enter" });
   fireEvent.blur(box);
@@ -50,10 +47,7 @@ it("renames a card on the card itself", async () => {
 it("removes a card's title when its box is cleared, so it takes its automatic one", async () => {
   const editApp = sentOps();
   await editing(pageApi({ editApp }));
-  const [box] = await screen.findAllByRole("textbox", { name: "Title" });
-  if (box === undefined) {
-    throw new Error("No title box.");
-  }
+  const box = await screen.findByDisplayValue("Orders");
   fireEvent.change(box, { target: { value: " " } });
   fireEvent.blur(box);
   expect(editApp).toHaveBeenCalledExactlyOnceWith("sales", {
@@ -66,10 +60,7 @@ it("removes a card's title when its box is cleared, so it takes its automatic on
 it("puts a card's old title back on Escape, and keeps nothing", async () => {
   const editApp = sentOps();
   await editing(pageApi({ editApp }));
-  const [box] = await screen.findAllByRole("textbox", { name: "Title" });
-  if (box === undefined) {
-    throw new Error("No title box.");
-  }
+  const box = await screen.findByDisplayValue("Orders");
   fireEvent.change(box, { target: { value: "Something else" } });
   fireEvent.keyDown(box, { key: "Escape" });
   fireEvent.blur(box);
@@ -132,14 +123,13 @@ it("opens a card's Edit menu with focus in it, and closes it with Escape", async
 it("keeps what was typed when a click outside closes the menu, but not after Escape", async () => {
   const editApp = sentOps();
   await editing(pageApi({ editApp }));
-  const title = async (): Promise<HTMLElement> => {
-    fireEvent.click(await screen.findByRole("button", { name: "Edit Orders" }));
-    const menu = await screen.findByRole("complementary", { name: "Edit Orders" });
-    return within(menu).getByRole("textbox", { name: "Title" });
-  };
+  const title = async () => within(await menuOf("Orders")).getByRole("textbox", { name: "Title" });
   const first = await title();
+  fireEvent.pointerDown(first);
+  expect(screen.getByRole("complementary", { name: "Edit Orders" })).toBeDefined();
   fireEvent.change(first, { target: { value: "Orders placed" } });
   fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("complementary", { name: "Edit Orders" })).toBeNull();
   const second = await title();
   fireEvent.change(second, { target: { value: "Thrown away" } });
   fireEvent.keyDown(second, { key: "Escape" });
@@ -149,16 +139,6 @@ it("keeps what was typed when a click outside closes the menu, but not after Esc
     id: "orders",
     set: { title: "Orders placed" },
   });
-});
-
-it("closes the menu with a click outside it, and keeps it open for a click inside", async () => {
-  await editing(pageApi());
-  fireEvent.click(await screen.findByRole("button", { name: "Edit Orders" }));
-  const menu = await screen.findByRole("complementary", { name: "Edit Orders" });
-  fireEvent.pointerDown(within(menu).getByRole("textbox", { name: "Title" }));
-  expect(screen.getByRole("complementary", { name: "Edit Orders" })).toBeTruthy();
-  fireEvent.pointerDown(document.body);
-  expect(screen.queryByRole("complementary", { name: "Edit Orders" })).toBeNull();
 });
 
 it("closes the menu when its Edit button is clicked again", async () => {
@@ -173,8 +153,7 @@ it("closes the menu when its Edit button is clicked again", async () => {
 
 it("closes the menu when editing goes off", async () => {
   await editing(pageApi());
-  fireEvent.click(await screen.findByRole("button", { name: "Edit Orders" }));
-  expect(await screen.findByRole("complementary", { name: "Edit Orders" })).toBeTruthy();
+  await menuOf("Orders");
   fireEvent.click(screen.getByRole("button", { name: "Done editing" }));
   expect(screen.queryByRole("complementary", { name: "Edit Orders" })).toBeNull();
 });
@@ -410,13 +389,12 @@ describe("formats", () => {
 });
 
 describe("a table's columns", () => {
-  it("wraps a text column unless it is turned off, and says so in its row", async () => {
+  it("turns off wrapping without losing the width or another column's formatting", async () => {
     const labels = { "orders.status": "Order state" };
-    const named = withFields("list", { labels });
-    // The draft comes back with the column on one line.
-    const editApp = sentOps(
-      withFields("list", { labels, cells: { "orders.status": { wrap: false } } }),
-    );
+    const cells = { "orders.status": { width: 200 }, "orders.count": { show: "bar" } };
+    const named = withFields("list", { labels, cells });
+    const oneLine = { ...cells, "orders.status": { width: 200, wrap: false } };
+    const editApp = sentOps(withFields("list", { labels, cells: oneLine }));
     const runDataset = vi.fn(pageApi().runDataset);
     await editing(pageApi({ editApp, runDataset }, named));
     const menu = await menuOf("Count and total");
@@ -429,31 +407,34 @@ describe("a table's columns", () => {
     expect(editApp).toHaveBeenCalledExactlyOnceWith("sales", {
       op: "component.update",
       id: "list",
-      set: { cells: { "orders.status": { wrap: false } } },
+      set: { cells: oneLine },
     });
     await waitFor(() => {
       expect(box.getAttribute("aria-checked")).toBe("false");
     });
     await waitFor(() => {
       expect(within(menu).getByRole("button", { name: /^Order state/ }).textContent).toBe(
-        "Order stateOne line",
+        "Order stateOne line · 200 px",
       );
     });
     expect(menu.isConnected).toBe(true);
     expect(runDataset).toHaveBeenCalledTimes(runs);
   });
 
-  it("sets a column's width in pixels, and an empty box lets it fit again", async () => {
-    const sized = withFields("list", { cells: { "orders.status": { width: 200 } } });
+  it("caps a column's first width at 960 pixels and lets it fit again when cleared", async () => {
+    const sized = withFields("list", { cells: { "orders.status": { width: 960 } } });
     const editApp = sentOps(sized);
-    await editing(pageApi({ editApp }, sized));
+    await editing(pageApi({ editApp }));
     const menu = await menuOf("Count and total");
     const width = within(openField(menu, "Status")).getByRole("textbox", {
       name: "Width of Status in pixels",
     });
-    expect(width).toHaveProperty("value", "200");
+    expect(width).toHaveProperty("value", "");
     fireEvent.change(width, { target: { value: "5000" } });
     fireEvent.blur(width);
+    await waitFor(() => {
+      expect(width).toHaveProperty("value", "960");
+    });
     fireEvent.change(width, { target: { value: "" } });
     fireEvent.blur(width);
     await waitFor(() => {

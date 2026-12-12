@@ -40,7 +40,7 @@ test("a Developer can retry cleanup from Models without reopening the removed mo
   fireEvent.keyDown(picker, { key: "ArrowDown" });
   const menu = await screen.findByRole("menu");
   fireEvent.click(within(menu).getByRole("menuitemradio", { name: "fct_old_orders" }));
-  expect(within(dialog).getByRole("button", { name: /Model name.*fct_old_orders/ })).toBe(picker);
+  expect(within(dialog).getByRole("button", { name: /Model name.*fct_old_orders/ })).toBeDefined();
   expect(submit).toHaveProperty("disabled", false);
   expect(cleanupModel).not.toHaveBeenCalled();
   fireEvent.click(submit);
@@ -145,8 +145,13 @@ test("says what a model is built from and used by, folding a long list behind a 
     "stg_shopify_orders__agreement_sales",
     "stg_shopify_orders__agreements",
   ]);
-  const used = screen.getByText("Used by").nextElementSibling;
-  expect(used?.textContent).toBe("fct_orderssales cubemargins cube");
+  expect(screen.getByRole("link", { name: "fct_orders" }).getAttribute("href")).toBe(
+    "/data/models/fct_orders",
+  );
+  for (const name of ["sales cube", "margins cube"]) {
+    expect(screen.getByText(name)).toBeDefined();
+    expect(screen.queryByRole("link", { name })).toBeNull();
+  }
   const first = screen.getByRole("link", { name: "stg_shopify_costs__sale_costs" });
   expect(first.getAttribute("href")).toBe("/data/staging/stg_shopify_costs__sale_costs");
   fireEvent.click(screen.getByRole("button", { name: "+2 more" }));
@@ -158,6 +163,12 @@ test("links a cube the person can open by its title", async () => {
   render(<ModelsPage api={acme()} model="fct_orders" />);
   const cube = await screen.findByRole("link", { name: "Orders cube" });
   expect(cube.getAttribute("href")).toBe("/data/orders");
+  expect(screen.getByRole("link", { name: "fct_sales" }).getAttribute("href")).toBe(
+    "/data/models/fct_sales",
+  );
+  expect(
+    screen.getByRole("link", { name: "stg_shopify_orders__orders" }).getAttribute("href"),
+  ).toBe("/data/staging/stg_shopify_orders__orders");
 });
 
 test("shows a cleaned table's columns from Pipelines, and the models that read it", async () => {
@@ -168,7 +179,10 @@ test("shows a cleaned table's columns from Pipelines, and the models that read i
   // has a column.
   expect(heads(table)).toEqual(["Column"]);
   expect(screen.getByText(/^Shopify orders data, cleaned up after each load/u)).toBeDefined();
-  expect(screen.getByText("Used by").nextElementSibling?.textContent).toBe("fct_ordersfct_sales");
+  expect(screen.queryByText("Built from")).toBeNull();
+  for (const name of ["fct_orders", "fct_sales"]) {
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/data/models/${name}`);
+  }
 });
 
 const headings = (list: HTMLElement) =>
@@ -184,25 +198,47 @@ test("lists only the client's marts under Models", async () => {
   expect(headings(list)).toEqual(["Built for your workspace"]);
   const current = within(list).getByRole("link", { current: "page" });
   expect(current.textContent).toBe("fct_sales6");
-  fireEvent.change(within(list).getByRole("searchbox"), { target: { value: "refund" } });
+  const search = within(list).getByRole("searchbox");
+  fireEvent.change(search, { target: { value: " CANCELLED Orders " } });
+  expect(within(list).getByRole("link").getAttribute("href")).toBe("/data/models/fct_orders");
+  fireEvent.change(search, { target: { value: "refund" } });
   expect(within(list).queryAllByRole("link")).toEqual([]);
 });
 
-test("lists the client's staging models, then each source's cleaned tables, under Staging", async () => {
-  const listModels = async () => [
-    ...(await sampleModels().listModels()),
+test("lists staging and intermediate models before sources that load or feed a model", async () => {
+  const staging = {
+    name: "stg_wholesale__orders",
+    file: "transform/models/staging/stg_wholesale__orders.sql",
+    layer: "staging" as const,
+    columns: 0,
+    cubes: [],
+    models: [],
+    sources: [],
+    readBy: [],
+  };
+  const samples = sampleModels();
+  const listModels: Api["listModels"] = async () => [
+    ...(await samples.listModels()),
     {
-      name: "stg_wholesale__orders",
-      file: "transform/models/staging/stg_wholesale__orders.sql",
-      layer: "staging" as const,
-      columns: 0,
-      cubes: [],
-      models: [],
-      sources: [],
-      readBy: [],
+      ...staging,
+      name: "int_wholesale",
+      layer: "intermediate",
+      file: "transform/models/intermediate/int_wholesale.sql",
     },
+    staging,
   ];
-  render(<ModelsPage api={acme({ listModels })} layer="staging" />);
+  const listCleanedTables: Api["listCleanedTables"] = async () => {
+    const cleaned = await samples.listCleanedTables();
+    // Shopify costs is off but fct_sales still reads it. Nothing reads Klaviyo.
+    return {
+      ...cleaned,
+      sources: cleaned.sources.map((source) => ({
+        ...source,
+        added: source.source === "shopify_orders",
+      })),
+    };
+  };
+  render(<ModelsPage api={acme({ listModels, listCleanedTables })} layer="staging" />);
   const heading = await screen.findByRole("heading", { level: 1, name: "stg_wholesale__orders" });
   expect(
     within(screen.getByRole("navigation", { name: "Layers of data" })).getByRole("link", {
@@ -211,7 +247,17 @@ test("lists the client's staging models, then each source's cleaned tables, unde
   ).toBe("Staging");
   fireEvent.click(within(heading).getByRole("button"));
   const list = await screen.findByRole("navigation", { name: "Staging tables" });
-  expect(headings(list)).toEqual(["Built for your workspace", "Shopify costs", "Shopify orders"]);
+  expect(headings(list)).toEqual([
+    "Built for your workspace",
+    "Intermediate",
+    "Shopify costs",
+    "Shopify orders",
+  ]);
+  expect(
+    within(list)
+      .getByRole("link", { name: /int_wholesale/ })
+      .getAttribute("href"),
+  ).toBe("/data/staging/int_wholesale");
   fireEvent.change(within(list).getByRole("searchbox"), { target: { value: "refund" } });
   expect(
     within(list)
@@ -257,7 +303,8 @@ test("still lists the client's models where Pipelines publishes no tables", asyn
   const api = acme({ listCleanedTables: failing("Sources aren't set up here.", "not_set_up") });
   render(<ModelsPage api={api} model="fct_orders" />);
   expect(await screen.findByRole("heading", { level: 1, name: "fct_orders" })).toBeDefined();
-  expect(screen.getByText("stg_shopify_orders__orders").tagName).toBe("SPAN");
+  expect(screen.getByText("stg_shopify_orders__orders")).toBeDefined();
+  expect(screen.queryByRole("link", { name: "stg_shopify_orders__orders" })).toBeNull();
 });
 
 test("a link to a model that isn't there says so", async () => {

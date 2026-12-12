@@ -1,6 +1,7 @@
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
+import { startsDrag } from "../layout/edit/handle.ts";
 import { PageChatProvider } from "../page-chat.ts";
 import { fakeApi, THEME } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";
@@ -68,30 +69,17 @@ describe("Frame", () => {
         />
       </PageChatProvider>
     );
-    const { rerender } = render(view(titled));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
+    const { container, rerender } = render(view(titled));
+    const ask = await screen.findByRole("button", { name: "Ask about this" });
+    expect(startsDrag(ask, container)).toBe(false);
+    fireEvent.click(ask);
     expect(askAbout).toHaveBeenCalledWith({ id: "orders", title: "Orders" });
     rerender(view({ ...app, layout: { fill: { id: "orders", type: "table", dataset: "whole" } } }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
     expect(askAbout).toHaveBeenLastCalledWith({ id: "orders", title: "Orders Count" });
   });
 
-  it("marks its title bar as what drags it, and its actions as what doesn't", async () => {
-    const api = fakeApi({ runDataset: async () => Promise.resolve(whole) });
-    const chat = { conversations: [], ask: vi.fn(), open: vi.fn(), askAbout: vi.fn() };
-    const { container } = render(
-      <PageChatProvider value={chat}>
-        <AppView app={app} theme={THEME} weekStart="monday" timezone="America/New_York" api={api} />
-      </PageChatProvider>,
-    );
-    const ask = (await screen.findAllByRole("button", { name: "Ask about this" }))[0];
-    const header = container.querySelector("[data-component='cut-kpi'] header");
-    expect(header?.hasAttribute("data-drag-handle")).toBe(true);
-    expect(ask?.closest("[data-no-drag]")?.parentElement).toBe(ask?.closest("header"));
-    expect(header?.querySelector("h2")?.closest("[data-no-drag]")).toBeNull();
-  });
-
-  it("keeps no room for a title over a note that has none", async () => {
+  it("shows a heading for a note only when it has a title", async () => {
     const note = (extra: { title?: string }) => ({
       ...app,
       layout: {
@@ -107,22 +95,14 @@ describe("Frame", () => {
         api={fakeApi({})}
       />
     );
-    const { container, rerender } = render(view(note({})));
-    const card = (): Element | null => container.querySelector("[data-component='note']");
+    const { rerender } = render(view(note({})));
     expect(await screen.findByText("Rates are directional.")).toBeTruthy();
-    expect(card()?.querySelector("h2")).toBeNull();
-    // The title bar is out of the flow, so the text starts at the card's top.
-    expect(card()?.querySelector("header")?.className).toContain("absolute");
-    expect(card()?.className).not.toContain("grid-rows-[auto_");
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     rerender(view(note({ title: "Notes" })));
-    expect(
-      within(card()?.querySelector("header") ?? document.body).getByRole("heading").textContent,
-    ).toBe("Notes");
-    expect(card()?.querySelector("header")?.className).not.toContain("absolute");
-    expect(card()?.className).toContain("grid-rows-[auto_");
+    expect(screen.getByRole("heading", { level: 2, name: "Notes" })).toBeTruthy();
   });
 
-  it("gives a card with no title no heading, and keeps its actions on the right", async () => {
+  it("keeps the actions without an empty heading when a chart fails to load", async () => {
     // A chart takes its title from its measures, which a dataset that failed doesn't say.
     const api = fakeApi({ runDataset: async () => Promise.reject(new Error("Unavailable")) });
     const chart = {
@@ -132,20 +112,22 @@ describe("Frame", () => {
       x: "orders.created_at",
       y: ["orders.count"],
     };
-    const { container } = render(
-      <AppView
-        app={{ ...app, layout: { fill: chart } }}
-        theme={THEME}
-        weekStart="monday"
-        timezone="America/New_York"
-        api={api}
-      />,
+    const chat = { conversations: [], ask: vi.fn(), open: vi.fn(), askAbout: vi.fn() };
+    render(
+      <PageChatProvider value={chat}>
+        <AppView
+          app={{ ...app, layout: { fill: chart } }}
+          theme={THEME}
+          weekStart="monday"
+          timezone="America/New_York"
+          api={api}
+        />
+      </PageChatProvider>,
     );
     await screen.findByRole("alert");
-    const header = container.querySelector("[data-component='trend'] header");
-    expect(header?.querySelector("h2")).toBeNull();
-    expect(header?.firstElementChild?.className).toContain("flex-1");
-    expect(header?.lastElementChild?.hasAttribute("data-no-drag")).toBe(true);
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
+    expect(chat.askAbout).toHaveBeenCalledWith({ id: "trend", title: "trend" });
   });
 
   it("has no Ask about this where there is no chat", async () => {

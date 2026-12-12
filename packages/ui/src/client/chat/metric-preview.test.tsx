@@ -109,8 +109,6 @@ it("shows a changed metric's number as it is now, and each month before and afte
     "Nov 202547401,375",
     "Dec 202561521,402",
   ]);
-  expect(screen.getByRole("cell", { name: "61" }).classList.contains("font-medium")).toBe(true);
-  expect(screen.getByRole("cell", { name: "52" }).classList.contains("font-medium")).toBe(false);
 });
 
 it("says why there are no numbers for someone whose groups wouldn't see the metric", () => {
@@ -133,7 +131,7 @@ it("gives a cube with no date one number over all time", () => {
   expect(screen.queryByRole("button", { name: "Each month" })).toBeNull();
 });
 
-it("becomes a row of the chat when draft.preview of a metric ends", () => {
+it("adds the returned draft preview to the conversation", () => {
   const running = chatReducer(EMPTY_VIEW, {
     type: "event",
     event: { type: "tool_start", tool: "draft.preview", callId: "call-1" },

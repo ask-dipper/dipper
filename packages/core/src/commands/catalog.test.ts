@@ -15,16 +15,23 @@ function as(email: string, surface: Surface = CHAT) {
   return { ...contextIn("/nowhere", email, CUBE), surface };
 }
 
+const CommandList = Type.Object({
+  ok: Type.Literal(true),
+  result: Type.Object({
+    commands: Type.Array(Type.Object({ name: Type.String(), about: Type.String() })),
+  }),
+});
+
 describe("command.list", () => {
   it("lists a group's commands with a line each, leaving out what the role can't run", async () => {
-    const viewer = await runCommand("command.list", { group: "app" }, as("sam@acme.com"));
-    const editor = await runCommand("command.list", { group: "app" }, as("li@acme.com"));
-    const names = (answer: unknown) => JSON.stringify(answer).match(/"name":"[^"]+"/g)?.length ?? 0;
-    expect(viewer).toMatchObject({ ok: true });
-    expect(JSON.stringify(viewer)).toContain('{"name":"app.list","about":"Lists');
-    expect(JSON.stringify(viewer)).not.toContain("app.set");
-    expect(JSON.stringify(editor)).toContain("app.set");
-    expect(names(editor)).toBeGreaterThan(names(viewer));
+    const apps = async (email: string) =>
+      Value.Parse(CommandList, await runCommand("command.list", { group: "app" }, as(email))).result
+        .commands;
+    const viewer = await apps("sam@acme.com");
+    const editor = await apps("li@acme.com");
+    expect(viewer.find(({ name }) => name === "app.list")?.about).toMatch(/^[^.]+\.$/);
+    expect(viewer.map(({ name }) => name)).not.toContain("app.set");
+    expect(editor.map(({ name }) => name)).toContain("app.set");
   });
 
   it("names a group that doesn't exist or has nothing for the person", async () => {
@@ -38,23 +45,6 @@ describe("command.list", () => {
 /** The names of the commands the person may run there. */
 const names = (email: string, surface: Surface = CHAT): string[] =>
   listCommands(as(email, surface)).map(({ name }) => name);
-
-describe("the flat list of commands", () => {
-  it("has every command the person may run, each with its first sentence", () => {
-    const sam = listCommands(as("sam@acme.com"));
-    const about = sam.find(({ name }) => name === "app.list")?.about ?? "";
-    expect(about).toMatch(/^Lists .*\.$/);
-    expect(about).not.toContain(". ");
-    expect(new Set(sam.map(({ name }) => name.split(".")[0])).size).toBeGreaterThan(10);
-  });
-
-  it("leaves out what the role can't run and what the surface doesn't offer", () => {
-    expect(names("sam@acme.com")).not.toContain("app.set");
-    expect(names("li@acme.com")).toContain("app.set");
-    expect(names("li@acme.com")).not.toContain("home.metric.run");
-    expect(names("li@acme.com", { name: "cli" })).toContain("home.metric.run");
-  });
-});
 
 describe("a command only a support account may run", () => {
   const support = (surface: Surface) => ({ ...supportContext("/nowhere", CUBE), surface });
@@ -159,16 +149,12 @@ describe("the home page's commands", () => {
 describe("the catalog on an MCP connection that only reads", () => {
   const readOnly = (email: string) => as(email, { name: "mcp", scope: "read" });
   const effectsOf = new Map(commands.map((command) => [command.name, command.effects]));
-  const Listed = Type.Object({
-    ok: Type.Literal(true),
-    result: Type.Object({ commands: Type.Array(Type.Object({ name: Type.String() })) }),
-  });
 
   it("lists no write command in any group, even for a developer", async () => {
     const omar = readOnly("omar@acme.com");
     const listedNames: string[] = [];
     for (const { group } of listGroups(omar)) {
-      const answer = Value.Parse(Listed, await runCommand("command.list", { group }, omar));
+      const answer = Value.Parse(CommandList, await runCommand("command.list", { group }, omar));
       listedNames.push(...answer.result.commands.map(({ name }) => name));
     }
     expect(listedNames).toContain("app.list");
@@ -221,8 +207,7 @@ describe("command.describe", () => {
       { name: "metric.list" },
       as("li@acme.com"),
     );
-    const guidance = commands.find(({ name }) => name === "metric.list")?.guidance;
-    expect(guidance).toContain("discover");
+    const guidance: unknown = expect.stringContaining("discover");
     expect(described).toMatchObject({ ok: true, result: { guidance } });
   });
 
@@ -288,12 +273,12 @@ describe("command.describe for a command that takes a list of ops", () => {
   it("gives one op's whole schema, as the full schema has it", async () => {
     const command = commands.find(({ name }) => name === "app.edit");
     const whole = JSON.stringify(command === undefined ? {} : describeCommand(command).input);
-    const { ops, size } = await describeOps({ name: "app.edit", op: "component.add" });
+    const { ops } = await describeOps({ name: "app.edit", op: "component.add" });
     expect(ops.items).toMatchObject({
       properties: { op: { const: "component.add" }, component: {}, at: {} },
     });
     expect(whole).toContain(JSON.stringify(ops.items));
-    expect(size).toBeGreaterThan(20 * 1024);
+    expect(whole).toContain("reference_lines");
   });
 
   it("gives an access op's fields", async () => {
@@ -320,12 +305,6 @@ describe("command.describe for a command that takes a list of ops", () => {
       ok: false,
       error: { code: "invalid_input", message: "app.set takes no ops." },
     });
-  });
-
-  it("leaves the full schema whole for help and the external MCP", () => {
-    const command = commands.find(({ name }) => name === "app.edit");
-    const whole = JSON.stringify(command === undefined ? {} : describeCommand(command));
-    expect(whole).toContain("reference_lines");
   });
 });
 
@@ -375,22 +354,22 @@ describe("component setting help", () => {
     expect(text).toContain('"y_axis"');
     expect(text).toContain('"placeholder"');
   });
-  it.each(["stacked_bar", "stacked_area"])(
-    "exposes percent on command.describe for app.edit component.add (%s) and answer.show",
-    async (type) => {
+  it("explains 100% stacking for both app edits and chat answers", async () => {
+    for (const type of ["stacked_bar", "stacked_area"]) {
       const edit = await lookup({ op: "component.add", type, field: "percent" });
       expect(edit.ok).toBe(true);
       expect(JSON.stringify(edit)).toContain("normalizes each bucket to 100%");
-      const shown = await runCommand(
-        "command.describe",
-        { name: "answer.show" },
-        as("omar@acme.com"),
-      );
-      expect(shown.ok).toBe(true);
-      expect(JSON.stringify(shown)).toContain('"percent"');
-      expect(JSON.stringify(shown)).toContain("normalizes each bucket to 100%");
-    },
-  );
+    }
+    const shown = await runCommand(
+      "command.describe",
+      { name: "answer.show" },
+      as("omar@acme.com"),
+    );
+    expect(shown.ok).toBe(true);
+    const text = JSON.stringify(shown);
+    expect(text).toContain('"percent"');
+    expect(text).toContain("normalizes each bucket to 100%");
+  });
   it.each([
     [{ field: "cells" }, "type"],
     [{ type: "pie" }, "table"],
@@ -407,7 +386,6 @@ describe("COMMAND_GROUPS", () => {
   it("lists every registered command group once with a non-empty summary", () => {
     const listed = COMMAND_GROUPS.map(({ group }) => group);
     const registered = [...new Set(commands.map(({ name }) => commandGroup(name)))];
-    expect(new Set(listed).size).toBe(listed.length);
     expect(listed.toSorted()).toEqual(registered.toSorted());
     expect(
       COMMAND_GROUPS.filter(({ about }) => about.trim().length === 0).map(({ group }) => group),

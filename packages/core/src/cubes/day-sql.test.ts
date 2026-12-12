@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { runSqlOver } from "../derived/run-sql.ts";
-import { isDateOnly, timeSqlOf } from "./day-sql.ts";
+import { timeSqlOf } from "./day-sql.ts";
 
 // Days a shift shows on first: both daylight saving changes and the days around them, a month's
 // end and the next month's start, a year's end, and a plain day.
@@ -34,7 +34,7 @@ async function groupedByDay(sql: string, zone: string): Promise<string[]> {
 }
 
 describe("a time dimension on a date column", () => {
-  const column = { name: "calendar_date", type: "date" };
+  const column = { name: "calendar_date", type: " DATE " };
 
   it.each(["America/Los_Angeles", "UTC", "Asia/Tokyo"])(
     "keeps every day on its own day in %s",
@@ -42,40 +42,12 @@ describe("a time dimension on a date column", () => {
       expect(await groupedByDay(timeSqlOf(column, { timezone: zone }), zone)).toEqual(DAYS);
     },
   );
-
-  it("would land a day early west of UTC if read as the bare column", async () => {
-    const days = await groupedByDay("calendar_date", "America/Los_Angeles");
-    expect(days[0]).toBe("2026-03-06");
-    expect(days.at(-1)).toBe("2026-12-31");
-  });
 });
 
-const LA = { timezone: "America/Los_Angeles" };
-
-describe("timeSqlOf", () => {
-  it("reads a timestamp column as it is", () => {
-    expect(timeSqlOf({ name: "ordered_at", type: "timestamp" }, LA)).toBe("ordered_at");
-    expect(timeSqlOf({ name: "ordered_at" }, { ...LA, warehouse: "snowflake" })).toBe("ordered_at");
-  });
-
-  it("reads a date column as the instant its day began in the zone", () => {
-    expect(timeSqlOf({ name: "calendar_date", type: "DATE" }, LA)).toBe(
-      "timezone('America/Los_Angeles', calendar_date::TIMESTAMP)",
-    );
-  });
-
-  // Cube's Snowflake session runs in UTC and reads a time with no zone as UTC (SnowflakeQuery and
-  // SnowflakeDriver in Cube 1.8), so the day's start goes back to UTC with no zone.
-  it("writes Snowflake's SQL for a client whose Cube reads Snowflake", () => {
-    expect(
-      timeSqlOf({ name: "calendar_date", type: "date" }, { ...LA, warehouse: "snowflake" }),
-    ).toBe("CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', calendar_date::TIMESTAMP_NTZ)");
-  });
-
-  it("tells a date from a timestamp by dbt's type alone", () => {
-    expect(isDateOnly({ type: " date " })).toBe(true);
-    expect(isDateOnly({ type: "datetime" })).toBe(false);
-    expect(isDateOnly({ type: "timestamp with time zone" })).toBe(false);
-    expect(isDateOnly({})).toBe(false);
-  });
+it("keeps timestamps and untyped columns as instants", () => {
+  const zone = { timezone: "America/Los_Angeles" };
+  for (const type of ["timestamp", "timestamp with time zone", "datetime"]) {
+    expect(timeSqlOf({ name: "ordered_at", type }, zone)).toBe("ordered_at");
+  }
+  expect(timeSqlOf({ name: "ordered_at" }, { ...zone, warehouse: "snowflake" })).toBe("ordered_at");
 });

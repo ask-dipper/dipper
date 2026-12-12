@@ -13,7 +13,6 @@ test("an answer shows plain text while the renderer loads, then draws its Markdo
   const tag = "[Sales](app:sales)";
   const other = render(<AgentAnswer text={`Example:\n\n    ${tag}`} />);
   const number = await screen.findByText("$41,200");
-  expect(number.tagName).toBe("SPAN");
   expect(answer.textContent).toBe("Net revenue was $41,200 (see [Sales](app:sales)).");
   await waitFor(() => {
     expect(other.container.querySelector("code")?.textContent.trim()).toBe(tag);

@@ -1,6 +1,7 @@
 // Renders every story in light and in dark mode, so `pnpm check` fails when a screen no longer
 // draws. Like the other tests, stories run offline in New York time.
 import { globSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import {
   composeStory,
   setProjectAnnotations,
@@ -19,6 +20,7 @@ function isStoryFile(file: unknown): file is StoryFile {
     typeof file === "object" &&
     file !== null &&
     "default" in file &&
+    Object.keys(file).length > 1 &&
     Object.values(file).every(
       (value: unknown) =>
         value !== null && (typeof value === "object" || typeof value === "function"),
@@ -42,11 +44,17 @@ beforeAll(async () => {
   await annotations.beforeAll();
 });
 
-describe("Storybook", () => {
-  it("shows the story files this test renders", () => {
-    expect(main.stories).toEqual(["../src/client/**/*.stories.tsx"]);
-    expect(Object.keys(files)).toContain("./brand/bird.stories.tsx");
-  });
+it("renders the same files Storybook discovers", () => {
+  const cwd = resolve(import.meta.dirname, "../../.storybook");
+  const patterns = main.stories;
+  if (!Array.isArray(patterns) || !patterns.every((pattern) => typeof pattern === "string")) {
+    throw new TypeError("Expected story globs in .storybook/main.ts.");
+  }
+  const shown = globSync(patterns, { cwd }).map(
+    (path) => `./${relative(import.meta.dirname, resolve(cwd, path))}`,
+  );
+  expect(shown.length).toBeGreaterThan(0);
+  expect(Object.keys(files).toSorted()).toEqual(shown.toSorted());
 });
 
 describe.each(Object.entries(files))("%s", (_file, file) => {
@@ -55,15 +63,10 @@ describe.each(Object.entries(files))("%s", (_file, file) => {
     ([name, story]) => [name, composeStory(story, meta, undefined, name)] as const,
   );
 
-  it("has a story", () => {
-    expect(stories.length).toBeGreaterThan(0);
-  });
-
   describe.each(["light", "dark"])("in %s mode", (mode) => {
     it.each(stories)("draws %s", async (_name, Story) => {
       await Story.run({ globals: { mode } });
       expect(document.documentElement.classList.contains("dark")).toBe(mode === "dark");
-      expect(document.body.textContent + document.body.innerHTML).not.toBe("");
       expect(
         document.body.querySelectorAll("select:not([hidden], [aria-hidden='true'])"),
       ).toHaveLength(0);

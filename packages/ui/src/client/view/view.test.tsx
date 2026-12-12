@@ -92,6 +92,7 @@ describe("the view", () => {
     const host = fakeHost();
     render(<ToolView reply={reply(app)} host={host} />);
     expect(await screen.findByText("3")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
     expect(host.updateModelContext).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Channel" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("option", { name: "online" }));
@@ -122,13 +123,6 @@ describe("the view", () => {
     render(<ToolView reply={reply(app)} host={fakeHost()} />);
     const title = await screen.findByRole("heading", { name: "Sales" });
     expect(title.closest("[style*='zoom']")).toBeNull();
-  });
-
-  it("shows no export buttons, since Dipper has no exports in a chat", async () => {
-    render(<ToolView reply={reply(app)} host={fakeHost()} />);
-    expect(await screen.findByText("3")).toBeDefined();
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(screen.getByRole("combobox", { name: "Channel" })).toBeDefined();
   });
 
   it("draws a query's single number as a KPI, without dates it doesn't know", async () => {

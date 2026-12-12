@@ -38,10 +38,6 @@ test("a / lists the skills by title with what each does, narrowed by what is typ
     "Weekly review/weekly-reviewLast week against the week before.",
     "Why did this change/why-did-this-changeWhy a number moved.",
   ]);
-  const hint = screen.getByText("/why-did-this-change");
-  expect(hint.className).not.toContain("truncate");
-  expect(hint.className).toContain("wrap-anywhere");
-  expect(hint.parentElement?.className).toContain("flex-wrap");
   typeIn(box, "/why");
   expect(options()).toEqual(["Why did this change/why-did-this-changeWhy a number moved."]);
 });

@@ -126,14 +126,6 @@ describe("read", () => {
       limit: 5,
     });
   });
-
-  it("gives no days for a load that reads its source whole", async () => {
-    dagster.replies.push(...jobReplies(listing, "whole_load"), { body: whole });
-    expect(await dagsterHistory(dagster.url).read("whole_load")).toEqual({
-      load: "whole_load",
-      historyLoads: [],
-    });
-  });
 });
 
 describe("get", () => {

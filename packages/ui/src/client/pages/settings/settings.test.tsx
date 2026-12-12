@@ -64,41 +64,25 @@ test("adds Workspace's All tokens for an admin", () => {
   );
 });
 
-test("offers an admin picked on this machine Usage, and no tokens, which need a sign-in", () => {
-  show(undefined, { ...PICKED, current: "maya@acme.com", admin: true });
-  expect(links()).toEqual([
-    "Profile",
-    "Appearance",
-    "People",
-    "Groups and scopes",
-    "All alerts",
-    "Usage",
-    "Stack",
-  ]);
+test.each([
+  ["without a sign-in", false],
+  ["while signed in as someone else", true],
+] as const)("offers a picked admin Usage but no token pages %s", (_how, signedIn) => {
+  show(undefined, { ...PICKED, signedIn, current: "maya@acme.com", admin: true });
+  expect(links()).toContain("Usage");
+  expect(within(list()).queryByRole("link", { name: /tokens/i })).toBeNull();
 });
 
-test("offers no tokens to someone signed in who views as a picked person, whom the server refuses", () => {
-  show(undefined, { ...PICKED, signedIn: true, current: "maya@acme.com", admin: true });
-  expect(links()).toEqual([
-    "Profile",
-    "Appearance",
-    "People",
-    "Groups and scopes",
-    "All alerts",
-    "Usage",
-    "Stack",
-  ]);
-});
-
-test("offers Stack under Workspace to non-admin developers and Dipper's support account", () => {
-  show(undefined, sampleSession({ role: "developer", admin: false }));
+test.each([
+  ["a developer", sampleSession({ role: "developer", admin: false })],
+  [
+    "support without the developer role",
+    sampleSession({ role: "viewer", admin: false, support: true }),
+  ],
+] as const)("offers only Stack under Workspace to %s", (_who, session) => {
+  show(undefined, session);
   expect(links()).toEqual(["Profile", "Appearance", "Tokens", "Stack"]);
   expect(list().textContent).toContain("Workspace");
-});
-
-test("offers Stack under Workspace to Dipper's support account even without the developer role", () => {
-  show(undefined, sampleSession({ role: "viewer", admin: false, support: true }));
-  expect(links()).toEqual(["Profile", "Appearance", "Tokens", "Stack"]);
 });
 
 test.each([

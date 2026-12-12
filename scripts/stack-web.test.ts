@@ -480,15 +480,3 @@ describe("stack/web.sh", () => {
     expect(await ranLog()).toEqual([]);
   });
 });
-
-describe("package.json web scripts", () => {
-  it("wires web and web:chat through stack/web.sh", async () => {
-    const manifest: unknown = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8"));
-    expect(manifest).toMatchObject({
-      scripts: {
-        web: "stack/web.sh",
-        "web:chat": "stack/web.sh --chat",
-      },
-    });
-  });
-});

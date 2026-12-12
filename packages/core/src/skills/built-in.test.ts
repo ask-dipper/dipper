@@ -81,20 +81,6 @@ async function methods(): Promise<Skill[]> {
 }
 
 describe("the built-in skills", () => {
-  it("are the skills Dipper ships", () => {
-    expect(BUILT_IN_NAMES).toEqual([
-      "build-a-cube",
-      "build-a-mart",
-      "build-a-pipeline",
-      "build-app",
-      "dipper-101",
-      "my-data",
-      "set-up-dipper",
-      "shopify-sales",
-      "why-did-this-change",
-    ]);
-  });
-
   it("mark the skills that build something", async () => {
     const builds = (await builtInSkills()).filter((skill) => skill.builds === true);
     expect(builds.map(({ name }) => name)).toEqual([

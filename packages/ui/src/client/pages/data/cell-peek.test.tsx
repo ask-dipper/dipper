@@ -70,11 +70,7 @@ describe("a cut-off cell", () => {
 });
 
 describe("a cell's full value", () => {
-  it("indents a JSON list or object", () => {
-    expect(fullValueOf('["wholesale","vip","repeat-buyer","holiday-2026"]')).toEqual({
-      text: '[\n  "wholesale",\n  "vip",\n  "repeat-buyer",\n  "holiday-2026"\n]',
-      json: true,
-    });
+  it("indents a JSON object", () => {
     expect(fullValueOf('{"name":"gift_message","value":"Happy birthday"}').text).toBe(
       '{\n  "name": "gift_message",\n  "value": "Happy birthday"\n}',
     );
@@ -93,23 +89,18 @@ describe("a cell's full value", () => {
     });
     expect(fullValueOf("[not json")).toEqual({ text: "[not json", json: false });
   });
-
-  it("shows indented JSON in a monospace font", async () => {
-    const tags = `["wholesale","vip","repeat-buyer","holiday-2026","gift"]`;
-    hover(cell(tags));
-    await screen.findByRole("dialog");
-    const shown = document.querySelector("[data-full-value] pre");
-    expect(shown?.textContent).toBe(fullValueOf(tags).text);
-    expect(shown?.className).toContain("font-mono");
-  });
 });
 
 describe("the copy button", () => {
-  it("copies the text as the cell holds it, and says so", async () => {
+  it("shows indented JSON but copies the original text and confirms the copy", async () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     const tags = `["wholesale","vip","repeat-buyer","holiday-2026","gift"]`;
     hover(cell(tags));
-    fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(
+      '[\n  "wholesale",\n  "vip",\n  "repeat-buyer",\n  "holiday-2026",\n  "gift"\n]',
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(await screen.findByText("Copied.")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(tags);
   });

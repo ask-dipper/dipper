@@ -63,54 +63,31 @@ function sourceFiles(): string[] {
   return [...styleSources(), "ui/index.html", "ui/view.html"].toSorted();
 }
 
-describe("the scan", () => {
-  it.each([
-    'fill="#fff"',
-    "color: #1F2430;",
-    "background: #d9574f80",
-    "rgb(16 24 40 / 0.04)",
-    '"--chart-1": "oklch(0.511 0.2 261.4)"',
-    'className="text-red-500"',
-    'className="hover:bg-slate-50 p-2"',
-    'className="bg-white"',
-    'stopColor="white"',
-  ])("finds the color in %s", (text) => {
-    expect(findColors(text)).toHaveLength(1);
-  });
-
-  it.each([
-    'fill="var(--theme-accent)"',
-    'className="bg-card text-muted-foreground fill-brand shadow-card"',
-    "color-mix(in oklab, var(--chart-1) 40%, transparent)",
-    "Dipper can&#39;t draw this.",
-    "// Fixed in #226, where the fill was #fff.",
-    "/* rgb(0 0 0) */ const a = 1;",
-    'className="text-right text-base border-t whitespace-nowrap"',
-    "The background is white in light mode.",
-  ])("finds no color in %s", (text) => {
-    expect(findColors(text)).toEqual([]);
-  });
-
-  it("names the line of each color", () => {
-    expect(findColors('const a = 1;\n/* one\n two */\nconst b = "#fff";')).toEqual(["4: #fff"]);
-  });
-});
-
 describe("the interface's colors", () => {
-  it("scans the components, the vendored code, and the pages", () => {
-    const files = sourceFiles();
-    expect(files).toContain("ui/src/client/shell/top-bar.tsx");
-    expect(files).toContain("ui/src/vendor/shadcn/button.tsx");
-    expect(files).toContain("charts/src/grid.tsx");
-    expect(files).toContain("ui/index.html");
-    expect(files).toContain(TOKENS);
-    expect(files).not.toContain("ui/src/colors.test.ts");
+  it("flags hard-coded colors, ignoring comments and theme tokens", () => {
+    const sample = [
+      "/* #fff */",
+      '<div className="bg-card hover:text-red-500 border-white" />',
+      '<path fill="#123456" stroke="white" />',
+      "color: rgb(0 0 0)",
+    ].join("\n");
+    expect(findColors(sample)).toEqual([
+      "2: text-red-500",
+      "2: border-white",
+      "3: #123456",
+      '3: "white"',
+      "4: rgb(",
+    ]);
   });
 
   it("come from the theme's tokens, never from a color written in a file", () => {
-    const found = sourceFiles()
-      .filter((file) => file !== TOKENS)
-      .flatMap((file) => findColors(read(file), ALLOWED[file]).map((color) => `${file}:${color}`));
+    const files = sourceFiles().filter((file) => file !== TOKENS);
+    expect(files.some((file) => file.startsWith("ui/src/client/"))).toBe(true);
+    expect(files.some((file) => file.startsWith("ui/src/vendor/"))).toBe(true);
+    expect(files.some((file) => file.startsWith("charts/src/"))).toBe(true);
+    const found = files.flatMap((file) =>
+      findColors(read(file), ALLOWED[file]).map((color) => `${file}:${color}`),
+    );
     expect(found).toEqual([]);
   });
 

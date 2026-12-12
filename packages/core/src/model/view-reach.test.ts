@@ -101,7 +101,7 @@ describe("buildModelReach", () => {
     expect(reach.sharedDimensionCubes(["sales", "paid_ads"])).toEqual(["calendar"]);
   });
 
-  it("tracks multi-fact measure origins and derived measures", () => {
+  it("uses each measure's source facts to decide which dimensions can split it", () => {
     const reach = buildModelReach(cubesFrom(CALENDAR, SALES, PAID_ADS), [{ text: SCORECARD_VIEW }]);
     const view = reach.views.get("scorecard");
     if (view === undefined) {
@@ -113,14 +113,7 @@ describe("buildModelReach", () => {
     expect(sorted(view.measureFacts("total_ad_spend"))).toEqual(["paid_ads"]);
     expect(sorted(view.measureFacts("mer"))).toEqual(["paid_ads", "sales"]);
     expect(sorted(view.measureFacts("mer_pct"))).toEqual(["paid_ads", "sales"]);
-  });
 
-  it("identifies one-fact vs shared dimensions across multi-fact measures", () => {
-    const reach = buildModelReach(cubesFrom(CALENDAR, SALES, PAID_ADS), [{ text: SCORECARD_VIEW }]);
-    const view = reach.views.get("scorecard");
-    if (view === undefined) {
-      throw new Error("Expected scorecard view");
-    }
     expect(view.dimensionSource("platform")).toBe("paid_ads");
     expect(view.dimensionSource("day")).toBe("calendar");
     expect(view.canSplit("total_ad_spend", "platform")).toBe(true);

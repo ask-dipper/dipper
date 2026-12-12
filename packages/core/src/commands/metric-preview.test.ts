@@ -1,12 +1,15 @@
 // draft.preview of a metric over a made-up client repo and a fake Cube.
 import { mkdir, readdir, readFile, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import type { Context, Envelope } from "../command.ts";
-import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { CubeQuery } from "../cube/schema.ts";
+import { fakeCube } from "../test/fake-cube.ts";
 import { draftsOf, storesIn } from "../test/metric-repo.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn, supportContext } from "./client-repo.ts";
+import { clientRepo, supportContext } from "./client-repo.ts";
 
 const SALES = `cubes:
   - name: sales
@@ -56,27 +59,15 @@ const RETURNS = {
   better: "lower",
 };
 
-let fake: FakeCube;
-
-beforeAll(async () => {
-  fake = await startFakeCube();
-});
-
-afterAll(() => {
-  fake.close();
-});
-
-beforeEach(() => {
-  fake.replies.length = 0;
-  fake.queries.length = 0;
-  fake.members.set(
+const fake = fakeCube(({ members }) => {
+  members.set(
     "everyone",
     ["sales.units", "sales.revenue", "sales.refunded_revenue", "stock.items", "stock.spare"].map(
       (name) => ({ name, kind: "measure" as const }),
     ),
   );
-  fake.members.get("everyone")?.push({ name: "sales.sold_at", kind: "dimension", type: "time" });
-  fake.members.set("finance", [{ name: "sales.cost", kind: "measure" }]);
+  members.get("everyone")?.push({ name: "sales.sold_at", kind: "dimension", type: "time" });
+  members.set("finance", [{ name: "sales.cost", kind: "measure" }]);
 });
 
 async function repoWithModel(): Promise<string> {
@@ -92,7 +83,7 @@ const stores = (repoDir: string) => ({
   draftStores: storesIn(repoDir),
 });
 const omar = (repoDir: string): Context => ({
-  ...contextIn(repoDir, "omar@acme.com", fake.cube),
+  ...fake.as("omar@acme.com", repoDir),
   ...stores(repoDir),
 });
 
@@ -105,25 +96,27 @@ async function previewDrafted(
   if (!drafted.ok) {
     throw new Error(`metric.draft refused: ${drafted.error.message}`);
   }
-  const metric = /"name":"([^"]+)"/.exec(JSON.stringify(drafted.result))?.[1];
+  const { name } = Value.Parse(Type.Object({ name: Type.String() }), drafted.result);
   return runCommand(
     "draft.preview",
-    { kind: "metric", name: metric, ...(compare === undefined ? {} : { compare }) },
+    { kind: "metric", name, ...(compare === undefined ? {} : { compare }) },
     context,
   );
 }
+
+const PreviewQuery = Type.Object({
+  measures: Type.Array(Type.String()),
+  timeDimensions: CubeQuery.properties.timeDimensions,
+});
 
 /** Cube's answer to a query: one row of 7s, or two months of them when it asks by month. */
 const answer = (query: unknown): Record<string, unknown> => answering(query, 7);
 
 /** The same answer with another number in each cell. */
 function answering(query: unknown, value: number): Record<string, unknown> {
-  const asked = JSON.stringify(query);
-  const names = ["sales.refunded_revenue", "sales.revenue", "sales.units", "stock.spare"].filter(
-    (name) => asked.includes(`"${name}"`),
-  );
+  const { measures: names, timeDimensions } = Value.Parse(PreviewQuery, query);
   const row = Object.fromEntries(names.map((name) => [name, value]));
-  const months = asked.includes('"month"');
+  const months = timeDimensions?.some(({ granularity }) => granularity === "month") ?? false;
   const key = "sales.sold_at.month";
   return {
     annotation: {
@@ -138,10 +131,11 @@ function answering(query: unknown, value: number): Record<string, unknown> {
 }
 
 describe("draft.preview of a metric", () => {
-  it("runs the metric over the last 30 days and 12 months, beside the nearest metric", async () => {
+  it("compares a new metric over the last 30 days and 12 months without publishing it", async () => {
     const repoDir = await repoWithModel();
     fake.replies.push(answer, answer);
     const preview = await previewDrafted(RETURNS, omar(repoDir));
+    const row = { "sales.refunded_revenue": 7, "sales.revenue": 7 };
     expect(preview).toMatchObject({
       ok: true,
       result: {
@@ -154,21 +148,21 @@ describe("draft.preview of a metric", () => {
         comparedWith: ["sales.revenue"],
         days: { from: "2026-10-19", to: "2026-11-17" },
         months: { from: "2025-11-01", to: "2026-10-31" },
-        total: { rows: [{ "sales.refunded_revenue": 7, "sales.revenue": 7 }] },
+        total: { rows: [row] },
+        byMonth: { rows: [row, row] },
       },
     });
-    // One row for each month the fake Cube answers with.
-    expect(JSON.stringify(preview)).toContain(
-      '"rows":[{"sales.refunded_revenue":7,"sales.revenue":7},{"sales.refunded_revenue":7,"sales.revenue":7}]',
-    );
-    expect(JSON.stringify(fake.queries)).toContain('"granularity":"month"');
-    expect(JSON.stringify(fake.queries)).toContain('"dateRange":["2026-10-19","2026-11-17"]');
-  });
+    expect(preview).not.toHaveProperty("result.before");
+    expect(fake.queries).toHaveLength(2);
+    for (const period of [
+      { dateRange: ["2026-10-19", "2026-11-17"] },
+      { dateRange: ["2025-11-01", "2026-10-31"], granularity: "month" },
+    ]) {
+      expect(fake.queries).toContainEqual<unknown>(
+        expect.objectContaining({ timeDimensions: [{ dimension: "sales.sold_at", ...period }] }),
+      );
+    }
 
-  it("saves nothing, and leaves no draft behind", async () => {
-    const repoDir = await repoWithModel();
-    fake.replies.push(answer, answer);
-    await previewDrafted(RETURNS, omar(repoDir));
     expect(await readFile(join(repoDir, "model", "cubes", "sales.yml"), "utf8")).toBe(SALES);
     expect(await readdir(draftsOf(repoDir))).toEqual([]);
   });
@@ -207,21 +201,12 @@ describe("draft.preview of a metric", () => {
         name: "sales.revenue",
         comparedWith: ["sales.units"],
         total: { rows: [{ "sales.revenue": 7 }] },
-        before: { total: { rows: [{ "sales.revenue": 5 }] } },
+        before: {
+          total: { columns: [{ name: "sales.revenue" }], rows: [{ "sales.revenue": 5 }] },
+        },
       },
     });
-    expect(JSON.stringify(preview)).toContain(
-      '"before":{"total":{"columns":[{"name":"sales.revenue"',
-    );
     expect(fake.queries).toHaveLength(4);
-  });
-
-  it("shows nothing from before for a new metric", async () => {
-    const repoDir = await repoWithModel();
-    fake.replies.push(answer, answer);
-    const preview = await previewDrafted(RETURNS, omar(repoDir));
-    expect(JSON.stringify(preview)).not.toContain('"before"');
-    expect(fake.queries).toHaveLength(2);
   });
 
   it("gives a cube with no date one number over all time", async () => {
@@ -243,7 +228,8 @@ describe("draft.preview of a metric", () => {
         byMonth: null,
       },
     });
-    expect(JSON.stringify(preview)).not.toContain('"days"');
+    expect(preview).not.toHaveProperty("result.days");
+    expect(preview).not.toHaveProperty("result.months");
     expect(fake.queries).toHaveLength(1);
   });
 

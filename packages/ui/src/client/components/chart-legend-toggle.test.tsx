@@ -94,7 +94,7 @@ describe("a series chart's legend", () => {
     },
   );
 
-  it("shows a series alone on a double-click, and every series on the next", async () => {
+  it("isolates even a hidden series on double-click and restores all on the next", async () => {
     const { container } = render(<SeriesChart kind="line" data={data} />);
     await drawn(container, LINES, 2);
     const doubleClick = (name: string): void => {
@@ -107,7 +107,10 @@ describe("a series chart's legend", () => {
     await drawn(container, LINES, 1);
     expect([pressed("Returning"), pressed("New")]).toEqual(["true", "false"]);
 
-    doubleClick("Returning");
+    doubleClick("New");
+    expect([pressed("Returning"), pressed("New")]).toEqual(["false", "true"]);
+
+    doubleClick("New");
     await drawn(container, LINES, 2);
   });
 

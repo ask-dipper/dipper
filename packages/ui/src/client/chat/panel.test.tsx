@@ -322,7 +322,7 @@ describe("the chat panel", () => {
     expect(arrival()).toBeNull();
   });
 
-  it("keeps the editor in place while the first visual answer loads", async () => {
+  it("keeps the follow-up draft and keyboard focus while the first visual answer loads", async () => {
     const chat = fakeChat();
     await ask(chat, "Orders?");
     chat.open();
@@ -330,6 +330,8 @@ describe("the chat panel", () => {
       expect(chat.sent).toHaveLength(1);
     });
     const editor = screen.getByRole("textbox");
+    editor.focus();
+    typeIn(editor, "And last month?");
     const call = { tool: "answer.show", callId: "show" };
     const line = "Orders yesterday";
     const field = "orders.count";
@@ -358,7 +360,9 @@ describe("the chat panel", () => {
     expect(screen.getByText("Loading…")).toBeTruthy();
     const card = await screen.findByRole("region", { name: line });
     expect(card.textContent).toContain("42");
-    expect(screen.getByRole("textbox")).toBe(editor);
+    const followUp = screen.getByRole("textbox");
+    expect(followUp.textContent).toBe("And last month?");
+    expect(document.activeElement).toBe(followUp);
   });
 
   it("streams the answer, shows the command running, and folds it in when done", async () => {

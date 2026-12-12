@@ -43,12 +43,14 @@ test("a description opens in a box: Escape puts it back, and Cmd+Enter saves it"
   show({ describeNamed });
   fireEvent.click(await screen.findByRole("button", { name: "Describe finance" }));
   const box = screen.getByRole("textbox", { name: "What finance is for" });
-  expect(box.tagName).toBe("TEXTAREA");
+  fireEvent.change(box, { target: { value: "Discard me" } });
   fireEvent.keyDown(box, { key: "Escape" });
   expect(screen.queryByRole("textbox", { name: "What finance is for" })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Describe finance" }));
   const again = screen.getByRole("textbox", { name: "What finance is for" });
+  expect(again).toHaveProperty("value", "Margins");
+  expect(describeNamed).not.toHaveBeenCalled();
   fireEvent.change(again, { target: { value: "  Margins, COGS, and the planner " } });
   fireEvent.keyDown(again, { key: "Enter", metaKey: true });
   expect(describeNamed).toHaveBeenCalledWith(

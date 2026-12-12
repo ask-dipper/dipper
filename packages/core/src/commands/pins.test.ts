@@ -158,14 +158,13 @@ describe("pins", () => {
 
   it("need a database to live in", async () => {
     const { pins: _pins, usage: _usage, ...bare } = contextAs("sam@acme.com", { name: "cli" });
-    for (const [name, input] of [
-      ["pin.add", { app: "weekly-sales" }],
-      ["app.recent", {}],
+    for (const [name, input, message] of [
+      ["pin.add", { app: "weekly-sales" }, /^Pins .*database/],
+      ["app.recent", {}, /^Opened apps .*database/],
     ] as const) {
-      expect(await runCommand(name, input, bare)).toMatchObject({
-        ok: false,
-        error: { code: "not_set_up" },
-      });
+      const answer = await runCommand(name, input, bare);
+      expect(answer).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+      expect(answer.ok ? undefined : answer.error.message).toMatch(message);
     }
   });
 });
