@@ -15,6 +15,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Large queries and repeated reads in the same request spend less time checking and preparing rows. Upgrade step: none.
 - Queries check freshness faster when their sources load on different schedules. Upgrade step: none.
 - Open an email sign-in link in another tab and the first tab returns to the page you asked for. Signing out from the account menu returns all open Dipper tabs in that browser to sign-in. Upgrade step: none.
+- Dipper keeps source key notes private and refuses unsafe credential paths. Upgrade step: check that the settings directory is outside the client checkout, only its owner can write it, its `.dipper` subdirectory is private and the directories and files aren't links. See [source credential setup](docs/new-client.md#share-source-credentials-with-dagster).
 
 ## 0.1.28
 
