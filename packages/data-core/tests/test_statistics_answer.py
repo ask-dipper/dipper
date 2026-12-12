@@ -46,7 +46,29 @@ def _imports_without_clustering_or_seasons() -> set[str]:
     return {"sklearn", "statsmodels"}.intersection(sys.modules)
 
 
-def test_drivers_and_nonseasonal_series_leave_clustering_and_decomposition_unloaded(
+def _imports_without_season_detection_or_ranking() -> set[str]:
+    weekly = Request(
+        method="anomaly",
+        rows=[{"value": n * 3} for n in range(52)],
+        value="value",
+        candidate_seasons=[52],
+    )
+    assert Result.model_validate_json(answer(weekly.model_dump_json())).strength.value == 0
+    weekly.method = "trend"
+    weekly.seasons = [4]
+    assert Result.model_validate_json(answer(weekly.model_dump_json())).strength.value == 3
+    drivers = Request(
+        method="drivers",
+        rows=[{"segment": n < 30, "trait": str(n % 3)} for n in range(60)],
+        group="segment",
+        group_value=True,
+        traits=["trait"],
+    )
+    assert Result.model_validate_json(answer(drivers.model_dump_json())).strength.value == 0
+    return {"scipy.signal", "scipy.stats"}.intersection(sys.modules)
+
+
+def test_only_load_the_libraries_each_method_uses(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Other tests may already have loaded both libraries. Each sandbox starts a fresh process.
@@ -54,6 +76,7 @@ def test_drivers_and_nonseasonal_series_leave_clustering_and_decomposition_unloa
     monkeypatch.setattr(sys, "path", [str(Path(__file__).parents[3]), *sys.path])
     fresh = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(max_workers=1, mp_context=fresh) as pool:
+        assert pool.submit(_imports_without_season_detection_or_ranking).result() == set()
         assert pool.submit(_imports_without_clustering_or_seasons).result() == set()
 
 

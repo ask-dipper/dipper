@@ -4,7 +4,7 @@ import math
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy import signal, stats
+import scipy
 
 from dipper_data_core.statistics.common import (
     CAUSATION,
@@ -15,6 +15,7 @@ from dipper_data_core.statistics.common import (
     about,
     evidence,
     moved,
+    normal_p_value,
     numbers,
     result,
     table,
@@ -41,7 +42,7 @@ def correlate(request: Request) -> Result:
     answer.method.settings = {"lag": request.lag, "detrend": "linear", "minimum": MIN_POINTS}
     if len(a) - abs(request.lag) < MIN_POINTS:
         return answer
-    a, b = signal.detrend(a), signal.detrend(b)
+    a, b = scipy.signal.detrend(a), scipy.signal.detrend(b)
     if request.lag > 0:
         a, b = a[: -request.lag], b[request.lag :]
     elif request.lag < 0:
@@ -50,7 +51,7 @@ def correlate(request: Request) -> Result:
     if np.ptp(a) < CONSTANT_TOLERANCE or np.ptp(b) < CONSTANT_TOLERANCE:
         answer.verdict = "One of these doesn't change over the period, so there is no link to find."
         return answer
-    test = stats.spearmanr(a, b)
+    test = scipy.stats.spearmanr(a, b)
     rho, p = float(test.statistic), float(test.pvalue)
     size = "strong" if abs(rho) >= STRONG else "moderate" if abs(rho) >= MODERATE else "weak"
     answer.strength, answer.confidence = evidence(
@@ -94,7 +95,7 @@ def _seasonal(values: Vector, period: int) -> tuple[float, float]:
     """Pool scores and within-season pair slopes; slope remains per observation period."""
     score, variance = seasonal_score(values, period)
     z = (score - np.sign(score)) / math.sqrt(variance) if variance else 0.0
-    return sen_slope(values, period), float(2 * stats.norm.sf(abs(z)))
+    return sen_slope(values, period), normal_p_value(float(z))
 
 
 def trend(request: Request) -> Result:
@@ -117,7 +118,7 @@ def trend(request: Request) -> Result:
         p = (
             1.0
             if np.ptp(values) == 0
-            else float(stats.kendalltau(np.arange(len(values)), values).pvalue)
+            else float(scipy.stats.kendalltau(np.arange(len(values)), values).pvalue)
         )
     answer.strength, answer.confidence = evidence(
         "Typical change per period", slope, p, ("Clear trend", "No clear trend")
