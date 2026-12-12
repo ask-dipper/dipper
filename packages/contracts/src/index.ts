@@ -4,6 +4,7 @@ export {
   NumberFormat,
   decimalsOf,
   formatCell,
+  formatDateTime,
   formatDay,
   formatNumber,
   formatSingle,
