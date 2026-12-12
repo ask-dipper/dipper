@@ -106,7 +106,11 @@ beforeEach(async () => {
     sources: { contract, settingsDir: join(folder, "settings") },
   });
   await runCommand("source.pipe.draft", HELPDESK, as(OMAR));
-  const key = { source: "helpdesk", values: { api_token: "secret-token" } };
+  const key = {
+    source: "helpdesk",
+    confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+    values: { api_token: "secret-token" },
+  };
   await runCommand("source.key.set", key, as(OMAR));
   checked = await checkHelpdesk(dagster, as(OMAR));
   dagster.replies.push(passedPipeCheck(checked));

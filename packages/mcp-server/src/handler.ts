@@ -93,11 +93,25 @@ export function mcpHandler<R extends McpRequest>(
       return server;
     }, handlerOptions);
     try {
-      await toNodeHandler(handler)(request, response, request.body);
+      await privateReplies(handler)(request, response, request.body);
     } finally {
       await handler.close();
     }
   };
+}
+
+/**
+ * The SDK sets its own stream headers after Express. Keep its no-transform directive and
+ * prevent caches from retaining a person's tool results.
+ */
+function privateReplies(handler: Parameters<typeof toNodeHandler>[0]) {
+  return toNodeHandler({
+    fetch: async (input, options) => {
+      const reply = await handler.fetch(input, options);
+      reply.headers.set("cache-control", "no-store, no-transform");
+      return reply;
+    },
+  });
 }
 
 /**

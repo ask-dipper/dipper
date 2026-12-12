@@ -6,6 +6,7 @@ import { Role, type GroupInfo } from "./result.ts";
 export type { Role } from "./result.ts";
 import { CommandError } from "../errors.ts";
 import { parseYaml } from "../parse.ts";
+import { latestParsed } from "../repo/parsed-files.ts";
 
 const ROLE_RANK: Readonly<Record<Role, number>> = { viewer: 0, editor: 1, developer: 2 };
 
@@ -257,12 +258,19 @@ export function parseAccess(accessYaml: string): Access {
   };
 }
 
+// Only lookups reuse the parsed file. Edits call parseAccess directly. The permission checks
+// run for the person and the exact text read for this request.
+const currentAccess = latestParsed(parseAccess);
+
 /**
  * Every name Cube can get for a person: `everyone`, the scopes, then the groups. A cube's access
  * policy, an event, and a skill can name any of them. Throws if the file is invalid.
  */
 export function listGroups(accessYaml: string): string[] {
-  const { groups, scopes } = parseAccess(accessYaml);
+  return groupNames(currentAccess(accessYaml));
+}
+
+function groupNames({ groups, scopes }: Access): string[] {
   const [everyone, ...teams] = groups.map((group) => group.name);
   return [
     ...(everyone === undefined ? [] : [everyone]),
@@ -280,11 +288,11 @@ export interface AccessNames {
 
 /** The names in the text of access.yaml, built-in scopes first. Throws if the file is invalid. */
 export function accessNames(accessYaml: string): AccessNames {
-  const access = parseAccess(accessYaml);
+  const access = currentAccess(accessYaml);
   return {
-    groups: listGroups(accessYaml),
+    groups: groupNames(access),
     scopes: access.scopes.map((scope) => scope.name),
-    carried: new Map(access.groups.map((group) => [group.name, group.scopes])),
+    carried: new Map(access.groups.map((group) => [group.name, [...group.scopes]])),
   };
 }
 
@@ -294,14 +302,14 @@ export function accessNames(accessYaml: string): AccessNames {
  * the file is invalid.
  */
 export function describeGroups(accessYaml: string): GroupInfo[] {
-  return parseAccess(accessYaml)
+  return currentAccess(accessYaml)
     .groups.filter((group) => group.name !== EVERYONE)
     .map(({ name, description }) => described(name, description));
 }
 
 /** Every person's email, in the file's order. Throws if the file is invalid. */
 export function listPeople(accessYaml: string): string[] {
-  return parseAccess(accessYaml).people.map((person) => person.email);
+  return currentAccess(accessYaml).people.map((person) => person.email);
 }
 
 /**
@@ -310,8 +318,9 @@ export function listPeople(accessYaml: string): string[] {
  * use Dipper.
  */
 export function findPerson(accessYaml: string, email: string): Person {
-  const person = parseAccess(accessYaml).people.find(
-    (listed) => listed.email.toLowerCase() === email.toLowerCase(),
+  const lower = email.toLowerCase();
+  const person = currentAccess(accessYaml).people.find(
+    (listed) => listed.email.toLowerCase() === lower,
   );
   if (person === undefined) {
     throw new CommandError(
@@ -319,5 +328,5 @@ export function findPerson(accessYaml: string, email: string): Person {
       `${email} isn't listed in access.yaml, so they can't use Dipper.`,
     );
   }
-  return person;
+  return structuredClone(person);
 }

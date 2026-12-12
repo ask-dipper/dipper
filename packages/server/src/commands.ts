@@ -2,6 +2,7 @@
 // and one that sends a dataset's CSV as it is written.
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { constants, createGzip } from "node:zlib";
 import {
   CommandError,
   commands,
@@ -11,6 +12,7 @@ import {
   runCommand,
   type Config,
   type Context,
+  type Envelope,
   type RenderScope,
   type RoutineRunner,
   type Stores,
@@ -105,7 +107,7 @@ export function commandRoutes(
     // A write can have a committed change to finish or restore after its caller leaves.
     const answer = await runCommand(name, input, running);
     if (!response.closed) {
-      response.json(answer);
+      await sendReply(request, response, name, answer);
     }
   });
   router.post("/api/downloads/dataset", async (request, response) => {
@@ -120,6 +122,51 @@ export function commandRoutes(
     await sendDataset(request, response, stopOnClose(resolved.context, response));
   });
   return router;
+}
+
+/** Allow only data rows and metric definitions. Other commands can return credentials. */
+const COMPRESSIBLE = new Set(["dataset.run", "query.run", "metric.list"]);
+
+async function sendReply(
+  request: Request,
+  response: Response,
+  name: string,
+  answer: Envelope,
+): Promise<void> {
+  if (!answer.ok || !COMPRESSIBLE.has(name)) {
+    response.json(answer);
+    return;
+  }
+  response.type("application/json");
+  await sendData(request, response, JSON.stringify(answer));
+}
+
+/** Stream at the browser's pace. CSV has no known length, so never collect it to check the size. */
+async function sendData(
+  request: Request,
+  response: Response,
+  data: string | AsyncIterable<string>,
+): Promise<void> {
+  response.vary("Accept-Encoding");
+  response.setHeader("cache-control", "no-store");
+  const gzip = request.acceptsEncodings("gzip", "identity") === "gzip";
+  if (typeof data === "string" && (data.length < 16_384 || !gzip)) {
+    response.send(data);
+    return;
+  }
+  const source = Readable.from(data, { highWaterMark: 1 });
+  try {
+    if (gzip) {
+      response.setHeader("content-encoding", "gzip");
+      // Flush each CSV chunk so even a highly repetitive page reaches the browser before the next.
+      const flush = typeof data === "string" ? constants.Z_NO_FLUSH : constants.Z_SYNC_FLUSH;
+      await pipeline(source, createGzip({ level: constants.Z_BEST_SPEED, flush }), response);
+    } else {
+      await pipeline(source, response);
+    }
+  } catch (error) {
+    response.destroy(error instanceof Error ? error : new Error(String(error)));
+  }
 }
 
 function refuseRenderCommand(
@@ -203,10 +250,5 @@ async function sendDataset(request: Request, response: Response, context: Contex
   const { filename, pieces } = opened.download;
   response.setHeader("content-type", "text/csv; charset=utf-8");
   response.setHeader("content-disposition", `attachment; filename="${filename}"`);
-  try {
-    // One piece waits at a time, so a slow browser holds back Cube instead of filling memory.
-    await pipeline(Readable.from(pieces, { highWaterMark: 1 }), response);
-  } catch (error) {
-    response.destroy(error instanceof Error ? error : new Error(String(error)));
-  }
+  await sendData(request, response, pieces);
 }

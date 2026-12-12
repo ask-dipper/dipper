@@ -172,6 +172,9 @@ importers:
       '@dipper/core':
         specifier: workspace:*
         version: link:packages/core
+      '@dipper/server':
+        specifier: workspace:*
+        version: link:packages/server
       '@eslint-community/eslint-plugin-eslint-comments':
         specifier: 4.8.1
         version: 4.8.1(eslint@10.13.0(jiti@2.7.0)(supports-color@9.4.0))

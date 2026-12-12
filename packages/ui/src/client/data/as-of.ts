@@ -1,7 +1,7 @@
 // "As of 6:00 AM" on an app's filter bar (concept/interface.md#app-and-hub-pages): the time up to
 // which the page's data is known to be complete. Each dataset.run says it for its own data
 // (concept/data-stack.md#freshness), and the page is only as complete as its oldest dataset.
-import { todayIn } from "@dipper/core/browser";
+import { formatDateTime, todayIn } from "@dipper/core/browser";
 import type { DatasetAnswer } from "../api.ts";
 import type { Load } from "./load.ts";
 
@@ -33,6 +33,5 @@ export function formatAsOf(asOf: string, timezone: string, now: Date): string {
     minute: "2-digit",
     ...(sameDay ? {} : { month: "short", day: "numeric" }),
   });
-  // Newer ICU puts a narrow space before AM and PM.
-  return format.format(time).replaceAll(" ", " ");
+  return formatDateTime(format, time);
 }

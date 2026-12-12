@@ -58,7 +58,11 @@ const as = (email: string, surface: Context["surface"]["name"] = "web"): Context
   sources: { contract, settingsDir },
 });
 
-const KEY = { source: "helpdesk", values: { api_token: "secret-token" } };
+const KEY = {
+  source: "helpdesk",
+  confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+  values: { api_token: "secret-token" },
+};
 const PII = { tickets: [] };
 
 /** Why a command refused, or undefined when it ran. */
@@ -114,7 +118,11 @@ describe("source.pipe.draft", () => {
     });
     const withBigquery = await setUp();
     const library = { ...withBigquery.context, draftStores: { "source.pipe": drafts } };
-    const input = { source: "bigquery_vendor", values: { api_token: "secret-token" } };
+    const input = {
+      source: "bigquery_vendor",
+      confirmed: { file: "bigquery_vendor.json", hosts: ["api.helpdesk.example"] },
+      values: { api_token: "secret-token" },
+    };
     const set = await runCommand("source.key.set", input, library);
     expect(set).toMatchObject({ ok: false, error: { code: "not_found" } });
     const file = join(withBigquery.settingsDir, "bigquery_vendor.json");

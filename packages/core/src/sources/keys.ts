@@ -7,7 +7,7 @@ import { CommandError } from "../errors.ts";
 import { credentialNote, saveCredential } from "./credential-files.ts";
 export { removeKey } from "./credential-files.ts";
 import type { Placement } from "./placement.ts";
-import type { KeyField, KeyStatus } from "./schemas.ts";
+import { publicHostField, type KeyField, type KeyForm, type KeyStatus } from "./schemas.ts";
 
 const Note = Type.Object({
   setBy: Type.String(),
@@ -37,19 +37,47 @@ function jsonOrUndefined(text: string): unknown {
   }
 }
 
-/** The hosts a form's values go to: a host in braces names the field that holds it. */
+/** Only a public text field may become part of a hostname, including in a saved note. */
 export function hostsOf(
-  hosts: readonly string[],
+  form: Pick<KeyForm, "hosts" | "fields">,
   values?: Readonly<Record<string, unknown>>,
 ): string[] {
-  return hosts.map((host) => {
-    const field = /^\{(\w+)\}$/.exec(host)?.[1];
-    if (field === undefined) {
+  return form.hosts.map((host) => {
+    if (/^[a-zA-Z0-9.-]+$/u.test(host)) {
       return host;
     }
-    const value = values?.[field];
-    return typeof value === "string" ? value : `the ${field.replaceAll("_", " ")} you enter`;
+    const match = /^\{(\w+)\}((?:\.[a-zA-Z0-9-]+)*)$/u.exec(host);
+    const name = match?.[1];
+    const field = publicHostField(form.fields, name);
+    if (field === undefined) {
+      throw new CommandError(
+        "upstream",
+        "The key form must name only public text fields in its hosts.",
+      );
+    }
+    const value = values?.[field.name];
+    const label =
+      typeof value === "string" ? value : `the ${field.name.replaceAll("_", " ")} you enter`;
+    return label + (match?.[2] ?? "");
   });
+}
+
+/** A changed draft or library entry needs fresh confirmation on a new form. */
+function checkDestination(
+  confirmed: Writer["confirmed"],
+  file: string,
+  hosts: readonly string[],
+): void {
+  if (
+    file !== confirmed.file ||
+    hosts.length !== confirmed.hosts.length ||
+    hosts.some((host, index) => host !== confirmed.hosts[index])
+  ) {
+    throw new CommandError(
+      "conflict",
+      "The destination for this key changed. Open a new key form and check the hosts before saving.",
+    );
+  }
 }
 
 /** A JSON field's object. Errors name the field and never echo the value. */
@@ -111,10 +139,11 @@ function settingsFrom(
   return settings;
 }
 
-/** Who writes a key, and when. */
+/** Who writes a key, when, and the destination they saw in the form. */
 export interface Writer {
   readonly email: string;
   readonly at: Date;
+  readonly confirmed: Pick<KeyForm, "file" | "hosts">;
 }
 
 /** Writes the form's settings and the note on who set them. Returns only the public status. */
@@ -133,10 +162,12 @@ export async function writeKey(
     );
   }
   const settings = settingsFrom(form.fields, values);
+  const hosts = hostsOf(form, settings);
+  checkDestination(writer.confirmed, file, hosts);
   const note = {
     setBy: writer.email,
     setAt: writer.at.toISOString(),
-    hosts: hostsOf(form.hosts, settings),
+    hosts,
   };
   await saveCredential(settingsDir, file, settings, `${JSON.stringify(note, null, 2)}\n`);
   return { set: true, ...note };

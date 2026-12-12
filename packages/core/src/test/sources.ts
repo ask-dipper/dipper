@@ -496,7 +496,11 @@ export async function setUp(
   return { repoDir, settingsDir, loads, context, clientYaml };
 }
 
-export const KEY = { source: "klaviyo", values: { api_key: "pk_live_secret" } };
+export const KEY = {
+  source: "klaviyo",
+  confirmed: { file: "klaviyo.json", hosts: ["a.klaviyo.com"] },
+  values: { api_key: "pk_live_secret" },
+};
 
 /** A failed command's message, or "" for one that succeeded. */
 export function messageOf(result: Awaited<ReturnType<typeof runCommand>>): string {

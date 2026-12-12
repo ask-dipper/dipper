@@ -17,7 +17,11 @@ describe("source.add with settings", () => {
     settings: [],
     schedules: [],
   };
-  const LOOP_KEY = { source: "loop_returns", values: { api_key: "loop_secret" } };
+  const LOOP_KEY = {
+    source: "loop_returns",
+    confirmed: { file: "loop_returns.json", hosts: ["api.loopreturns.com"] },
+    values: { api_key: "loop_secret" },
+  };
 
   it("names the settings a source needs when they're missing", async () => {
     const { context } = await setUp("omar@acme.com", undefined, LOOP);
@@ -121,6 +125,10 @@ describe("a source with named connections", () => {
   const BIGQUERY_KEY = {
     source: "bigquery",
     connection: "vendor",
+    confirmed: {
+      file: "bigquery_vendor.json",
+      hosts: ["bigquery.googleapis.com", "oauth2.googleapis.com"],
+    },
     values: { service_account: ACCOUNT },
   };
   const SETTINGS = {

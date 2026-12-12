@@ -58,6 +58,7 @@ describe("images in the chat routes", () => {
     const sent = await as(SAM, messages, { text: "", images: [PNG] });
     expect(sent).toMatchObject({ status: 200, body: { ok: true } });
     const detail = await as(SAM, `/api/chat/conversations/${id}`);
+    expect(detail.headers["cache-control"]).toBe("no-store");
     const ref = /"ref":"([^"]+)"/.exec(JSON.stringify(detail.body))?.[1] ?? "";
     expect(ref).not.toBe("");
     expect(JSON.stringify(detail.body)).not.toContain(PNG.base64);
@@ -68,7 +69,7 @@ describe("images in the chat routes", () => {
       "content-type": "image/png",
       "content-length": "70",
       "x-content-type-options": "nosniff",
-      "cache-control": "private, max-age=31536000, immutable",
+      "cache-control": "no-store",
     });
     expect((await as("maya@acme.com", path)).status).toBe(404);
     expect((await as(SAM, `/api/chat/conversations/${id}/images/none.0`)).status).toBe(404);

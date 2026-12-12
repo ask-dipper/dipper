@@ -139,6 +139,10 @@ describe("source.key.set", () => {
       first: {
         source: "bigquery",
         connection: "vendor",
+        confirmed: {
+          file: "bigquery_vendor.json",
+          hosts: ["bigquery.googleapis.com", "oauth2.googleapis.com"],
+        },
         values: { service_account: '{"type":"service_account","private_key":"first"}' },
       },
       next: { service_account: '{"type":"service_account","private_key":"replacement"}' },
@@ -190,7 +194,7 @@ describe("source.key.set", () => {
 
   it("names the field that is wrong, never its value", async () => {
     const { context } = await setUp();
-    const wrong = { source: "klaviyo", values: { api_key: "sk_wrong" } };
+    const wrong = { ...KEY, values: { api_key: "sk_wrong" } };
     const set = await runCommand("source.key.set", wrong, context);
     expect(set).toEqual({
       ok: false,
@@ -212,7 +216,15 @@ describe("source.key.set", () => {
   it("has Dagster load a source client.yaml already turns on", async () => {
     const { context, loads } = await setUp();
     const values = { shop_domain: "acme.myshopify.com", access_token: "shpat_token" };
-    const set = await runCommand("source.key.set", { source: "shopify_orders", values }, context);
+    const set = await runCommand(
+      "source.key.set",
+      {
+        source: "shopify_orders",
+        confirmed: { file: "shopify.json", hosts: [values.shop_domain] },
+        values,
+      },
+      context,
+    );
     expect(set).toMatchObject({
       ok: true,
       result: { key: { hosts: ["acme.myshopify.com"] }, reloaded: true },
@@ -240,6 +252,10 @@ describe("source.key.set", () => {
     const input = {
       source: "bigquery",
       connection: "vendor",
+      confirmed: {
+        file: "bigquery_vendor.json",
+        hosts: ["bigquery.googleapis.com", "oauth2.googleapis.com"],
+      },
       values: { service_account: account },
     };
     const set = await runCommand("source.key.set", input, context);
@@ -281,7 +297,15 @@ describe("source.key.remove", () => {
   it("refuses while client.yaml turns on a source that reads the key", async () => {
     const { context, settingsDir } = await setUp();
     const values = { shop_domain: "acme.myshopify.com", access_token: "shpat_token" };
-    await runCommand("source.key.set", { source: "shopify_orders", values }, context);
+    await runCommand(
+      "source.key.set",
+      {
+        source: "shopify_orders",
+        confirmed: { file: "shopify.json", hosts: [values.shop_domain] },
+        values,
+      },
+      context,
+    );
     const removed = await runCommand("source.key.remove", { source: "shopify_orders" }, context);
     expect(removed).toEqual({
       ok: false,
@@ -302,7 +326,15 @@ describe("source.key.remove", () => {
     const missing = { ok: false, error: { code: "not_found" } };
     await expect(runCommand("source.key.form", input, context)).resolves.toMatchObject(missing);
     await expect(
-      runCommand("source.key.set", { ...input, values: { token: "replacement" } }, context),
+      runCommand(
+        "source.key.set",
+        {
+          ...input,
+          confirmed: { file: "helpdesk.json", hosts: ["api.helpdesk.example"] },
+          values: { token: "replacement" },
+        },
+        context,
+      ),
     ).resolves.toMatchObject(missing);
     const removed = await runCommand("source.key.remove", input, context);
     expect(removed).toEqual({ ok: true, result: { source: "helpdesk", key: { set: false } } });
@@ -419,7 +451,15 @@ describe("source.add", () => {
     const fast = await runCommand("source.add", { source: "klaviyo", cadence: "hourly" }, context);
     expect(fast).toMatchObject({ ok: false, error: { code: "invalid_input" } });
     const values = { shop_domain: "acme.myshopify.com", access_token: "shpat_token" };
-    await runCommand("source.key.set", { source: "shopify_orders", values }, context);
+    await runCommand(
+      "source.key.set",
+      {
+        source: "shopify_orders",
+        confirmed: { file: "shopify.json", hosts: [values.shop_domain] },
+        values,
+      },
+      context,
+    );
     const again = await runCommand("source.add", { source: "shopify_orders" }, context);
     expect(again).toMatchObject({ ok: false, error: { code: "conflict" } });
   });

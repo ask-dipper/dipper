@@ -1,8 +1,9 @@
 // The Home mirror in a DuckDB file in the stack's data folder: Dipper's own state, like the stores
 // beside it, holding only what Cube answered. DuckDB lets one process write a file, so only the
 // web server opens it: the CLI reads Cube itself.
-import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
+import type { DuckDBConnection } from "@duckdb/node-api";
 import { Value } from "typebox/value";
+import { openDuckDB } from "../db/duckdb.ts";
 import { daysKey, MirroredTile, type HomeMirror, type TileKey } from "../home/mirror/store.ts";
 
 /**
@@ -51,12 +52,14 @@ function tileOf(text: string | undefined): MirroredTile | undefined {
 
 /** Opens the mirror in the file, making the file and its tables if they are missing. */
 export async function duckdbMirror(path: string): Promise<HomeMirror> {
-  const instance = await DuckDBInstance.create(path);
-  const connection = await instance.connect();
+  using setup = new DisposableStack();
+  // These are single-row lookups and writes. Keep no parallel scan workers idle.
+  const connection = await openDuckDB(setup, path, { threads: "1" });
   for (const table of TABLES) {
     await connection.run(table);
   }
   const keyOf = ({ metric, range, today }: TileKey) => [metric, daysKey(range), today];
+  const resources = setup.move();
   return {
     get: async (key) => tileOf(await first(connection, GET, keyOf(key))),
     put: async (key, tile, at) => {
@@ -71,8 +74,7 @@ export async function duckdbMirror(path: string): Promise<HomeMirror> {
       await connection.run(MARK, [at]);
     },
     close: () => {
-      connection.closeSync();
-      instance.closeSync();
+      resources.dispose();
     },
   };
 }
