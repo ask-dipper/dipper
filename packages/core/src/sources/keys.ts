@@ -138,11 +138,6 @@ export async function writeKey(
     setAt: writer.at.toISOString(),
     hosts: hostsOf(form.hosts, settings),
   };
-  await saveCredential(
-    settingsDir,
-    file,
-    `${JSON.stringify(settings, null, 2)}\n`,
-    `${JSON.stringify(note, null, 2)}\n`,
-  );
+  await saveCredential(settingsDir, file, settings, `${JSON.stringify(note, null, 2)}\n`);
   return { set: true, ...note };
 }

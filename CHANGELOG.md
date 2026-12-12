@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: Dipper encrypts source keys for Pipelines ingestion and refuses to save them without a compatible contract and public key. Upgrade step: [prepare a new settings folder](docs/new-client.md#share-source-credentials-with-dagster) with the upgraded Pipelines release before enabling saves. Existing files are never converted in place.
 - Dipper keeps source key notes private and refuses unsafe credential paths. Upgrade step: check that the settings directory is outside the client checkout, only its owner can write it, its `.dipper` subdirectory is private and the directories and files aren't links. See [source credential setup](docs/new-client.md#share-source-credentials-with-dagster).
 
 ## 0.1.28

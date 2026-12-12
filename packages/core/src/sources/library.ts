@@ -6,6 +6,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "../repo/files.ts";
+import { requireEncryption } from "./encrypt.ts";
 import { KeyField } from "./schemas.ts";
 
 const Form = Type.Object({
@@ -53,6 +54,7 @@ const Contract = Type.Object({
     }),
   ),
   secrets_folder: Type.Object({
+    encryption: Type.Optional(Type.Unknown()),
     files: Type.Record(Type.String(), Type.String()),
     forms: Type.Optional(Type.Record(Type.String(), Form)),
   }),
@@ -196,8 +198,15 @@ export async function pipelineDropJobs(setup: SourceSetup): Promise<ReadonlySet<
 }
 
 /** The library's presets, from the contract file. */
-export async function readLibrary(setup: SourceSetup): Promise<Preset[]> {
-  return presetsOf(await readContract(setup));
+export async function readLibrary(
+  setup: SourceSetup,
+  options?: { forKeyWrite: boolean },
+): Promise<Preset[]> {
+  const contract = await readContract(setup);
+  if (options?.forKeyWrite === true) {
+    requireEncryption(contract.secrets_folder.encryption);
+  }
+  return presetsOf(contract);
 }
 
 /** Pipelines' rules for a pipe's Python: the modules its code may import. */

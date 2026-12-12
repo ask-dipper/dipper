@@ -37,7 +37,7 @@ async function keyed(
   connection: string | undefined,
   action: "set" | "remove",
 ): Promise<Keyed> {
-  const all = await readLibrary(sourcesOf(context));
+  const all = await readLibrary(sourcesOf(context), { forKeyWrite: action === "set" });
   const preset = await findPresetOrPipe(context, all, source);
   if (preset === undefined) {
     const left = action === "remove" ? await leftPipeKey(context, all, source) : undefined;
