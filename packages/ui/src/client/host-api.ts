@@ -2,7 +2,6 @@
 // such as Claude.ai, to call Dipper's MCP tools. Every reply is checked against a schema.
 import {
   CalendarResult,
-  DatasetResult,
   Event,
   OptionsResult,
   QueryInput,
@@ -10,7 +9,14 @@ import {
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { ApiError, parsed, type Api, type AppApi, type DatasetAnswer } from "./api.ts";
+import {
+  ApiError,
+  datasetAnswer,
+  parsed,
+  type Api,
+  type AppApi,
+  type DatasetAnswer,
+} from "./api.ts";
 
 /** An MCP Apps host, such as Claude.ai, that calls Dipper's MCP tools for a view in a chat. */
 export interface Host {
@@ -90,9 +96,7 @@ export function hostApi(host: Host): AppApi & Pick<Api, "theme" | "calendar"> {
         ...(options?.splitBy === undefined ? {} : { splitBy: options.splitBy }),
         ...(options?.slice === undefined ? {} : { slice: options.slice }),
       };
-      const { result, asOf } = await answer("run_dataset", args);
-      const parsedResult = parsed(DatasetResult, result);
-      return asOf === undefined ? parsedResult : { ...parsedResult, asOf };
+      return datasetAnswer(await answer("run_dataset", args));
     },
     options: async (app, input) => read("input.options", { app, input }, OptionsResult),
     listEvents: async (range) => read("event.list", range, Type.Array(Event)),
