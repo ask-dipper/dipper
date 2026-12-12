@@ -1,4 +1,6 @@
 // Serves the browser app: Vite in middleware mode while developing, or the built files.
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,12 +34,47 @@ export async function mountClient(app: Express, devServer?: Server): Promise<voi
   mountBuild(app, DIST_DIR);
 }
 
+/**
+ * Only the built entry page has the short, inline theme initializer. Hash its exact contents
+ * once per build, with the line endings a browser sees. Client state never contributes markup.
+ * Vite development and the standalone document served to MCP hosts have separate runtimes.
+ */
+function pagePolicy(index: string): string {
+  const html = existsSync(index) ? readFileSync(index, "utf8").replace(/\r\n?/gu, "\n") : "";
+  const scripts = ["script-src 'self'"];
+  for (const match of html.matchAll(/<script>(.*?)<\/script>/gsu)) {
+    scripts.push(
+      `'sha256-${createHash("sha256")
+        .update(match[1] ?? "")
+        .digest("base64")}'`,
+    );
+  }
+  return [
+    "default-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    scripts.join(" "),
+    "connect-src 'self'",
+    "font-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    // Tables may load HTTPS product images. Chat embeds images and the tab icon uses a data URL.
+    "img-src 'self' https: data: blob:",
+  ].join("; ");
+}
+
 /** A file from Vite's output, or its precompressed copy under .br/ or .gzip/. */
-function builtFiles(root: string, encoding?: "br" | "gzip"): RequestHandler {
+function builtFiles(
+  root: string,
+  { encoding, policy }: { encoding?: "br" | "gzip"; policy?: string } = {},
+): RequestHandler {
   // Vite puts a content hash in these filenames. The HTML must still pick up the next build.
   const assets = resolve(root, "assets");
   return express.static(root, {
     setHeaders(response, file) {
+      if (policy !== undefined && file === resolve(root, "index.html")) {
+        response.setHeader("content-security-policy", policy);
+      }
       if (encoding !== undefined) {
         response.setHeader("content-encoding", encoding);
       }
@@ -56,8 +93,8 @@ function builtFiles(root: string, encoding?: "br" | "gzip"): RequestHandler {
 /** The released web build, including pages reached by following a link directly. */
 export function mountBuild(app: Express, dist: string): void {
   const encoded = {
-    br: builtFiles(resolve(dist, ".br"), "br"),
-    gzip: builtFiles(resolve(dist, ".gzip"), "gzip"),
+    br: builtFiles(resolve(dist, ".br"), { encoding: "br" }),
+    gzip: builtFiles(resolve(dist, ".gzip"), { encoding: "gzip" }),
   };
   app.get(/^\/assets\/[\w.-]+\.(?:js|css)$/u, (request, response, next) => {
     response.vary("Accept-Encoding");
@@ -69,9 +106,11 @@ export function mountBuild(app: Express, dist: string): void {
     }
   });
   // Older builds, small scripts and range requests use the original file.
-  app.use(builtFiles(dist));
+  const policy = pagePolicy(resolve(dist, "index.html"));
+  app.use(builtFiles(dist, { policy }));
   // Every page is the same single-page app, which reads the path itself.
   app.get("/{*path}", (_request, response) => {
+    response.setHeader("content-security-policy", policy);
     response.sendFile("index.html", { root: dist });
   });
 }

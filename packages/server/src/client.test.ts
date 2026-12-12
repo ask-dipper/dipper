@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -92,5 +93,33 @@ it("reuses fingerprinted build files but revalidates pages, plain files and repl
     const reply = await get(page);
     expect(reply.status).toBe(200);
     expect(reply.headers["cache-control"]).toContain("max-age=0");
+  }
+});
+
+it("allows only the shipped scripts and same-origin connections on every route into the app", async () => {
+  await using dist = await mkdtempDisposable(join(tmpdir(), "dipper-client-"));
+  const script = "\n  initTheme();\n";
+  const hash = createHash("sha256").update(script).digest("base64");
+  await writeFile(
+    join(dist.path, "index.html"),
+    `<script>${script.replaceAll("\n", "\r\n")}</script><script type="module" src="/app.js"></script>`,
+  );
+  const app = express();
+  mountBuild(app, dist.path);
+  await using server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  for (const path of ["/", "/index.html", "/sign-in", "/apps/weekly-sales?filter=example"]) {
+    const reply = await call(portOf(server), path);
+    expect(reply.status).toBe(200);
+    const header = reply.headers["content-security-policy"];
+    const policy = typeof header === "string" ? header.split("; ") : [];
+    expect(policy).toContain(`script-src 'self' 'sha256-${hash}'`);
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("base-uri 'none'");
+    expect(policy).toContain("form-action 'self'");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).toContain("connect-src 'self'");
+    expect(policy).toContain("font-src 'self' data:");
+    expect(policy).toContain("img-src 'self' https: data: blob:");
   }
 });
