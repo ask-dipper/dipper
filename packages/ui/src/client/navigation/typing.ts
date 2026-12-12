@@ -5,6 +5,8 @@ export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
-  const field = target.closest("input, textarea, select, [contenteditable]");
+  const field = target.closest(
+    'input, textarea, select, [contenteditable], [role="combobox"], [role="listbox"]',
+  );
   return field !== null && field.getAttribute("contenteditable") !== "false";
 }

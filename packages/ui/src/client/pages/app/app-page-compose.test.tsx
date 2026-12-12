@@ -107,13 +107,29 @@ it.each([
   expect(editApp).toHaveBeenCalledWith("sales", { op: "component.update", id: "orders", set });
 });
 
+it("leaves the editor open when a press outside the comparison choices dismisses them", async () => {
+  render(<AppPage id="sales" api={pageApi()} />);
+  await startEditing();
+  const menu = await menuOf("Orders");
+  fireEvent.keyDown(within(menu).getByRole("combobox", { name: "Compare with" }), {
+    key: "ArrowDown",
+  });
+  expect(screen.getByRole("listbox")).toBeDefined();
+  fireEvent.pointerDown(document.documentElement);
+  expect(menu.isConnected).toBe(true);
+});
+
 it("sets which direction is better without changing the value", async () => {
   const editApp = sentOps();
   render(<AppPage id="sales" api={pageApi({ editApp })} />);
   await startEditing();
-  fireEvent.change(within(await menuOf("Orders")).getByLabelText("Better result"), {
-    target: { value: "lower" },
-  });
+  fireEvent.keyDown(
+    within(await menuOf("Orders")).getByRole("combobox", { name: "Better result" }),
+    { key: "ArrowDown" },
+  );
+  const lower = screen.getByRole("option", { name: "Lower is better" });
+  fireEvent.pointerDown(lower);
+  fireEvent.click(lower);
   expect(editApp).toHaveBeenCalledWith("sales", {
     op: "component.update",
     id: "orders",
@@ -166,7 +182,8 @@ it("sets a fixed target only after a number is entered", async () => {
   await startEditing();
   const menu = within(await menuOf("Orders"));
   expect(menu.queryByLabelText("Show sparkline")).toBeNull();
-  fireEvent.change(menu.getByLabelText("Compare with"), { target: { value: "fixed" } });
+  fireEvent.keyDown(menu.getByRole("combobox", { name: "Compare with" }), { key: "ArrowDown" });
+  fireEvent.click(screen.getByRole("option", { name: "Fixed target" }));
   expect(editApp).not.toHaveBeenCalled();
   const box = menu.getByLabelText("Target");
   fireEvent.change(box, { target: { value: "42" } });

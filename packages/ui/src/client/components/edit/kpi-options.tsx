@@ -1,6 +1,7 @@
 import { unbucketable, type Component, type DatasetResult } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { update, type SendOp } from "../../data/app-edit.ts";
+import { Choice } from "../../inputs/fields.tsx";
 import { usePage } from "../../page.ts";
 import { formatAxisBound, parseAxisBound } from "./numbers.ts";
 import { MENU_BOX } from "./title-box.tsx";
@@ -71,24 +72,24 @@ function Target({ component, edit, percent }: TargetProps): ReactNode {
   const fixed = target !== undefined || adding;
   return (
     <>
-      <label className={ROW}>
+      <div className={ROW}>
         Compare with
-        <select
-          className={MENU_BOX}
+        <Choice
+          label="Compare with"
           value={fixed ? "fixed" : "default"}
-          onChange={(e) => {
-            const next = e.target.value === "fixed";
+          options={[
+            { value: "default", label: "Dashboard default" },
+            { value: "fixed", label: "Fixed target" },
+          ]}
+          onChange={(value) => {
+            const next = value === "fixed";
             setAdding(next);
-
             if (!next && compare) {
               void edit(update(id, { compare: null }));
             }
           }}
-        >
-          <option value="default">Dashboard default</option>
-          <option value="fixed">Fixed target</option>
-        </select>
-      </label>
+        />
+      </div>
       {fixed ? <TargetValue component={component} percent={percent} edit={edit} /> : null}
     </>
   );
@@ -141,18 +142,19 @@ export function KpiOptions({ component, edit, result }: Props): ReactNode {
       <DisplayToggles component={component} edit={edit} numeric={numeric} />
       {numeric ? (
         <>
-          <label className={ROW}>
+          <div className={ROW}>
             Better result
-            <select
-              className={MENU_BOX}
+            <Choice
+              label="Better result"
               value={better ?? ""}
-              onChange={(e) => void edit(update(id, { better: e.target.value || null }))}
-            >
-              <option value="">{column.better ? `Default (${column.better})` : "Default"}</option>
-              <option value="higher">Higher is better</option>
-              <option value="lower">Lower is better</option>
-            </select>
-          </label>
+              options={[
+                { value: "", label: column.better ? `Default (${column.better})` : "Default" },
+                { value: "higher", label: "Higher is better" },
+                { value: "lower", label: "Lower is better" },
+              ]}
+              onChange={(value) => void edit(update(id, { better: value || null }))}
+            />
+          </div>
           <Target
             component={component}
             edit={edit}

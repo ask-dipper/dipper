@@ -224,13 +224,17 @@ function useDismiss(own: RefObject<HTMLElement | null>, id: string): void {
       open?.(undefined);
     };
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         close();
         buttonOf(id)?.focus();
       }
     };
     const onDown = (event: PointerEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
+      // A portaled choice owns the first outside press, even when Radix targets the root.
+      if (own.current?.querySelector('[role="combobox"][aria-expanded="true"]')) {
+        return;
+      }
       if (
         target !== null &&
         own.current?.contains(target) !== true &&
@@ -240,10 +244,10 @@ function useDismiss(own: RefObject<HTMLElement | null>, id: string): void {
       }
     };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerdown", onDown, true);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerdown", onDown, true);
     };
   }, [open, own, id]);
 }
