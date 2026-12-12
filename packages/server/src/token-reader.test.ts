@@ -27,20 +27,24 @@ interface Changes {
   readonly typ?: string;
   readonly issuer?: string;
   readonly audience?: string;
-  readonly expires?: string;
+  readonly expires?: string | null;
   /** Signs with a key /mcp doesn't know. */
   readonly key?: "other";
 }
 
 /** An access token as Better Auth signs it, with these changes. */
 async function token(changes: Changes = {}): Promise<string> {
-  return new SignJWT({ ...CLAIMS, ...changes.claims })
+  const signed = new SignJWT({ ...CLAIMS, ...changes.claims })
     .setProtectedHeader({ alg: "EdDSA", kid: KEY_ID, typ: changes.typ ?? "at+jwt" })
     .setIssuer(changes.issuer ?? `${BASE}/api/auth`)
     .setAudience(changes.audience ?? `${BASE}/mcp`)
-    .setIssuedAt()
-    .setExpirationTime(changes.expires ?? "1h")
-    .sign(changes.key === "other" ? (await generateKeyPair("EdDSA")).privateKey : keys.privateKey);
+    .setIssuedAt();
+  if (changes.expires !== null) {
+    signed.setExpirationTime(changes.expires ?? "1h");
+  }
+  return signed.sign(
+    changes.key === "other" ? (await generateKeyPair("EdDSA")).privateKey : keys.privateKey,
+  );
 }
 
 describe("tokenReader", () => {
@@ -66,11 +70,15 @@ describe("tokenReader", () => {
     ["not an access token", { typ: "JWT" }],
     ["from another issuer", { issuer: "https://evil.example/api/auth" }],
     ["for another audience", { audience: `${BASE}/api/commands` }],
+    ["without a lifetime", { expires: null }],
     ["expired", { expires: "1 minute ago" }],
     ["without the read scope", { claims: { scope: "offline_access" } }],
     ["with write but not read", { claims: { scope: "write" } }],
     ["bound to the app's key (DPoP)", { claims: { cnf: { jkt: "thumbprint" } } }],
     ["without an app as holder", { claims: { azp: undefined } }],
+    ["with an empty app name", { claims: { azp: "  " } }],
+    ["with a list in place of an app name", { claims: { azp: ["app"] } }],
+    ["with an empty person", { claims: { email: "" } }],
     ["without an email", { claims: { email: undefined } }],
   ] satisfies [string, Changes][])("reads no one from a token %s", async (_why, changes) => {
     await expect(read(`Bearer ${await token(changes)}`)).resolves.toBeUndefined();
