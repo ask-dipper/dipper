@@ -42,6 +42,10 @@ if [[ ! -f $env_file ]]; then
   exit 2
 fi
 
+# shellcheck source=stack/private-settings.sh
+source "$root/stack/private-settings.sh"
+require_private_settings "$env_file" || exit 2
+
 # The Dipper release the client pins: an annotated tag v<version> whose VERSION matches, checked
 # out once, unchanged, in ~/.dipper/releases/<version>. Every check here runs before anything stops.
 dipper_version=$(sed -n 's/^DIPPER_VERSION=//p' "$dir/dipper.env" 2>/dev/null || true)
