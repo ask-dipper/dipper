@@ -1,7 +1,7 @@
 ---
 title: Shape tables
 for: developers
-commands: [source.declared, source.declare, dbt.draft, dbt.get, dbt.edit, draft.check, draft.check.get, dbt.snapshot.draft, dbt.snapshot.remove, dbt.seed.draft, dbt.seed.edit, dbt.seed.remove, draft.preview, draft.publish, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
+commands: [source.declared, source.declare, dbt.draft, dbt.get, dbt.edit, draft.check, draft.check.get, dbt.snapshot.draft, dbt.snapshot.get, dbt.snapshot.edit, dbt.snapshot.remove, dbt.seed.draft, dbt.seed.edit, dbt.seed.remove, draft.preview, draft.publish, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
 ---
 
 # Shape tables
@@ -55,6 +55,7 @@ Developers.
    test it, and `draft.preview` and `draft.publish` show and publish it, each with the kind
    `dbt.snapshot`. Its history starts at the first build after you
    publish it. A change is dated when a build sees it, not when someone made it.
+   For an existing SQL snapshot, read its file with `dbt.snapshot.get`. If its file holds only that snapshot and starts with a check strategy and a literal list of columns, use `dbt.snapshot.edit` to replace the list. Check, preview and publish the draft as above. The key and query stay the same.
 6. **Keep a small table you were handed, if you have one.** A seed is a small table you paste
    into the chat as CSV, header row first, such as a list of regions and their targets. Dipper
    proposes each column's type, description, and whether it holds personal data, from the header

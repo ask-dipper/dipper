@@ -105,6 +105,8 @@ const WORDS: Readonly<Record<string, Words>> = {
   "dbt.cleanup": ["Requested leftover table cleanup", "Requesting leftover table cleanup"],
   "dbt.cleanup.list": ["Found leftover tables", "Looking for leftover tables"],
   "dbt.snapshot.draft": ["Saved a dbt snapshot's draft", "Saving a dbt snapshot's draft"],
+  "dbt.snapshot.get": ["Read a SQL snapshot", "Reading a SQL snapshot"],
+  "dbt.snapshot.edit": ["Changed a SQL snapshot draft", "Changing a SQL snapshot draft"],
   "dbt.snapshot.remove": ["Removed a dbt snapshot", "Removing a dbt snapshot"],
   "dbt.seed.edit": ["Edited a seed row in draft", "Editing a seed row in draft"],
   "dbt.seed.draft": ["Saved a dbt seed's draft", "Saving a dbt seed's draft"],

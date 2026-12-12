@@ -7,7 +7,12 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { Previewed } from "../dbt/previewed.ts";
-import { SnapshotDraft, SnapshotDraftBody, SnapshotName } from "../dbt/snapshot.ts";
+import {
+  SnapshotDraft,
+  SnapshotDraftBody,
+  SnapshotName,
+  type StoredSnapshot,
+} from "../dbt/snapshot.ts";
 import { SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
 import { snapshotFilesOf, snapshotRemoval } from "../dbt/snapshot-files.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
@@ -25,7 +30,7 @@ const Kept = Type.Object({ ...SnapshotDraftBody.properties, version: Version });
 
 export const dbtSnapshotDraft = defineCommand({
   name: "dbt.snapshot.draft",
-  description: `Checks one of the client's dbt snapshots, new or changed, and saves it as that snapshot's draft, replacing the draft it had. A snapshot keeps each version of a record in a table it watches, such as a product's category and price over time, with when a build first saw each version. ${ONLY} Returns the YAML file publishing would write, whether the project has the snapshot already, and the draft's new version. It watches a model, read with ref(), or a declared source table, read with source(); its key is the one column that names a record, and checkCols are the columns to compare: a change in one closes the record's version and opens a new one. Rows that leave the watched table are kept as they were. Every column takes its description and pii decision from the watched table's YAML, and columns gives those for the columns the YAML doesn't describe: a column left without either is refused, naming it. A published snapshot keeps its key, its strategy, and the table it watches: a draft that changes them is refused, so make a new snapshot under another name; its columns to compare can change. A snapshot can't share a name with a model or a seed. Where Pipelines builds the project (the client repo has client.yaml), Dipper runs Pipelines' rules check on the draft as it saves it, as dbt.draft does: a draft that fails it is saved all the same, and rules.fix says what to change before drafting again. It doesn't build the snapshot: draft.check does.`,
+  description: `Checks one of the client's YAML snapshots, new or changed, and saves it as that snapshot's draft, replacing the draft it had. A snapshot keeps each version of a record in a table it watches, such as a product's category and price over time, with when a build first saw each version. ${ONLY} Returns the YAML file publishing would write, whether the project has the snapshot already, and the draft's new version. It watches a model, read with ref(), or a declared source table, read with source(); its key is the one column that names a record, and checkCols are the columns to compare: a change in one closes the record's version and opens a new one. Rows that leave the watched table are kept as they were. Every column takes its description and pii decision from the watched table's YAML, and columns gives those for the columns the YAML doesn't describe: a column left without either is refused, naming it. A published snapshot keeps its key, its strategy, and the table it watches: a draft that changes them is refused, so make a new snapshot under another name; its columns to compare can change. A snapshot can't share a name with a model or a seed. Where Pipelines builds the project (the client repo has client.yaml), Dipper runs Pipelines' rules check on the draft as it saves it, as dbt.draft does: a draft that fails it is saved all the same, and rules.fix says what to change before drafting again. It doesn't build the snapshot: draft.check does.`,
   guidance:
     "Offer a snapshot when someone wants the history of a table over time, such as each product's category or price as it changes. Read the table with mart.get first for its columns, and ask which column names one record and which columns to watch for changes.",
   input: Type.Object(
@@ -74,7 +79,7 @@ const dbtSnapshotKept = developerKept({
 });
 
 /** The file a snapshot's draft writes, as its check builds it and its publish commits it. */
-const filesOf = async (context: Context, draft: SnapshotDraft) =>
+const filesOf = async (context: Context, draft: StoredSnapshot) =>
   snapshotFilesOf(context.repoDir, draft);
 
 /** What draft.check and draft.check.get run for a dbt snapshot. */

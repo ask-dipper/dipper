@@ -8,13 +8,22 @@ import { basename, join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse, YAMLMap, YAMLSeq, type Document } from "yaml";
+import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { projectFiles, seedFiles, snapshotFiles } from "../marts/dbt.ts";
 import { entryNodeOf, withEntry } from "./files.ts";
 import { withoutEntry } from "./remove.ts";
 import { readsOf } from "../marts/feeds.ts";
-import { relationOf, type SnapshotColumn, type SnapshotDraft, type Watched } from "./snapshot.ts";
+import { withComparisonColumns } from "./sql-snapshot.ts";
+import {
+  relationOf,
+  type SnapshotColumn,
+  type SnapshotDraft,
+  type SqlSnapshot,
+  type StoredSnapshot,
+  type Watched,
+} from "./snapshot.ts";
 import { watchedColumns, type WatchedColumn } from "./watched.ts";
 
 /** The schema dbt builds a snapshot in, which Pipelines' namespace goes before. */
@@ -106,9 +115,20 @@ async function projectSnapshots(
   };
 }
 
-/** The name of every snapshot the project's YAML describes. */
+/** Index legacy snapshots by declaration, even when the file has a different name. */
+async function sqlEntries(repoDir: string, sql: readonly string[]) {
+  const entries = await Promise.all(
+    sql.map(async (file) => {
+      const text = await readFile(join(repoDir, file), "utf8");
+      return snapshotBlocks(file, text).map(({ name }) => ({ name, file, text }));
+    }),
+  );
+  return entries.flat();
+}
+
 export async function snapshotNames(repoDir: string): Promise<string[]> {
-  return (await projectSnapshots(repoDir)).snapshots.map(({ name }) => name);
+  const { snapshots, sql } = await projectSnapshots(repoDir);
+  return [...snapshots, ...(await sqlEntries(repoDir, sql))].map(({ name }) => name);
 }
 
 /** Each snapshot block of an older form SQL file, by its declared name, or the file's name. */
@@ -313,15 +333,55 @@ export interface SnapshotFiles {
   readonly changes: boolean;
 }
 
-/** Refuses a snapshot the project writes in SQL, which changes only in the client repo. */
-function mustBeYaml(sql: readonly string[], name: string): void {
-  const file = sql.find((each) => basename(each) === `${name}.sql`);
-  if (file !== undefined) {
+/** YAML commands must never shadow a SQL declaration. */
+async function mustBeYaml(repoDir: string, sql: readonly string[], name: string): Promise<void> {
+  const found = (await sqlEntries(repoDir, sql)).find((entry) => entry.name === name);
+  if (found !== undefined) {
     throw new CommandError(
       "invalid_input",
-      `${file} writes ${name} in SQL, so it changes only in the client repo.`,
+      `${found.file} writes ${name} in SQL. Use dbt.snapshot.edit to change its comparison columns. SQL removal is not supported.`,
     );
   }
+}
+
+/** Resolve the file from the project. Never accept a path from the caller. */
+export async function sqlSnapshot(
+  repoDir: string,
+  snapshot: string,
+): Promise<{ file: string; text: string; base: string }> {
+  const { snapshots, sql } = await projectSnapshots(repoDir);
+  const entries = await sqlEntries(repoDir, sql);
+  const matches = entries.filter((entry) => entry.name === snapshot);
+  const [match] = matches;
+  if (!match) {
+    throw new CommandError("not_found", `No SQL snapshot named ${snapshot}.`);
+  }
+  if (
+    matches.length !== 1 ||
+    snapshots.some((entry) => entry.name === snapshot) ||
+    entries.some((entry) => entry.file === match.file && entry.name !== snapshot)
+  ) {
+    throw new CommandError(
+      "invalid_input",
+      "The SQL snapshot needs a unique name and a file of its own.",
+    );
+  }
+  return { file: match.file, text: match.text, base: hashOf(match.text) };
+}
+
+async function sqlFilesOf(repoDir: string, draft: SqlSnapshot): Promise<SnapshotFiles> {
+  const { file, base, snapshot, checkCols } = draft;
+  const reader = { name: snapshot, readCommand: "dbt.snapshot.get" };
+  const current = await sqlSnapshot(repoDir, snapshot);
+  if (file !== current.file) {
+    throw new CommandError(
+      "conflict",
+      "The SQL snapshot moved. Discard the draft and read it again.",
+    );
+  }
+  const before = await mustStillBe(repoDir, { file, base }, reader);
+  const text = withComparisonColumns(before, snapshot, checkCols);
+  return { files: [{ file, text }], changes: true };
 }
 
 /**
@@ -331,13 +391,16 @@ function mustBeYaml(sql: readonly string[], name: string): void {
  */
 export async function snapshotFilesOf(
   repoDir: string,
-  draft: SnapshotDraft,
+  draft: StoredSnapshot,
 ): Promise<SnapshotFiles> {
+  if ("file" in draft) {
+    return sqlFilesOf(repoDir, draft);
+  }
   const [{ snapshots, folders, sql }, described] = await Promise.all([
     projectSnapshots(repoDir),
     watchedColumns(repoDir, draft.watches),
   ]);
-  mustBeYaml(sql, draft.snapshot);
+  await mustBeYaml(repoDir, sql, draft.snapshot);
   const columns = mustBeDescribed(columnsOf(described, draft), draft);
   const published = snapshots.find(({ name }) => name === draft.snapshot);
   if (published !== undefined) {
@@ -362,7 +425,7 @@ export async function snapshotRemoval(
   name: string,
 ): Promise<{ readonly file: string; readonly text: string | undefined }> {
   const { snapshots, sql } = await projectSnapshots(repoDir);
-  mustBeYaml(sql, name);
+  await mustBeYaml(repoDir, sql, name);
   const published = snapshots.find((each) => each.name === name);
   if (published === undefined) {
     throw new CommandError("not_found", `The dbt project has no snapshot named ${name}.`);
