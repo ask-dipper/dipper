@@ -143,6 +143,21 @@ describe("readConfig", () => {
     expect(readConfig(ENV)).not.toHaveProperty("piAuthFile");
   });
 
+  it("does not use a personal Pi account for a public or remote server", () => {
+    const local = { ...ENV, DIPPER_PI_AUTH_FILE: "/local/pi.json", DIPPER_ULTRAFAST: "1" };
+    for (const address of [
+      { DIPPER_PUBLIC_URL: "https://app.example.test" },
+      { DIPPER_WEB_URL: "https://app.example.test" },
+    ]) {
+      const settings = readConfig({ ...local, ...address });
+      expect(settings.piAuthFile).toBeUndefined();
+      expect(settings.ultrafast).toBeUndefined();
+    }
+    expect(readConfig(local).piAuthFile).toBe("/local/pi.json");
+    expect(readConfig(local, { allowPersonalModels: false }).piAuthFile).toBeUndefined();
+    expect(readConfig({ ...local, DIPPER_WEB_URL: "" }).piAuthFile).toBe("/local/pi.json");
+  });
+
   it("offers Ultrafast only when DIPPER_ULTRAFAST is 1", () => {
     expect(readConfig({ ...ENV, DIPPER_ULTRAFAST: "1" })).toMatchObject({ ultrafast: true });
     expect(readConfig({ ...ENV, DIPPER_ULTRAFAST: "0" })).not.toHaveProperty("ultrafast");
