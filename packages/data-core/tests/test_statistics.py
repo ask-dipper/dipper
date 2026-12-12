@@ -1,5 +1,7 @@
 """Checked answers for fixed statistics methods, including refusal and privacy boundaries."""
 
+import math
+
 import numpy as np
 import pytest
 from dipper_data_core.statistics import analyze
@@ -32,6 +34,16 @@ def test_trend_reports_no_clear_trend_for_a_flat_series() -> None:
     flat = analyze(Request(method="trend", rows=[{"value": 5.0}] * 16, value="value"))
     assert flat.verdict == "This showed no clear trend."
     assert flat.confidence.label == "No clear trend"
+
+
+def test_seasonal_confidence_corrects_for_ties_within_each_season() -> None:
+    # [1, 1, 2, 3] has five rises. [10, 10, 10, 8] has three falls.
+    # Their tie-corrected variances are 138/18 and 90/18. Correct the score of 2 by one.
+    rows: list[Row] = [{"value": n} for n in (1, 10, 1, 10, 2, 10, 3, 8)]
+    result = analyze(Request(method="trend", rows=rows, value="value", seasons=[2]))
+    expected = math.erfc(1 / math.sqrt(2 * (138 + 90) / 18))
+    assert result.confidence.p_value == pytest.approx(expected)
+    assert result.strength.value == 0
 
 
 def test_correlate_detrends_and_warns_about_causation() -> None:
