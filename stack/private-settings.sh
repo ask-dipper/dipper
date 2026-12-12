@@ -12,3 +12,29 @@ require_private_settings() {
   echo "$file must be a regular file you own with no links and mode 0600 or 0400." >&2
   return 1
 }
+
+# Keep logs and process records out of other accounts' reach. New files start
+# private even when the caller's umask allows shared files. Existing files can
+# belong to an active server, so never truncate them during preflight.
+prepare_web_files() {
+  local dir=$1 name file
+  shift
+  [[ $dir == /* ]] || dir=$PWD/$dir
+  while [[ $dir == */ && $dir != / ]]; do dir=${dir%/}; done
+  (umask 077 && mkdir -p "$dir") || return 1
+  if [[ ! -O $dir || $(find "$dir" -maxdepth 0 -type d ! -perm -020 ! -perm -002 -print) != "$dir" ]]; then
+    echo "$dir must be a real directory you own and only you can write." >&2
+    return 1
+  fi
+  for name in "$@"; do
+    file=$dir/$name
+    if [[ ! -e $file && ! -L $file ]]; then
+      (umask 077 && : >>"$file") || return 1
+    fi
+    if [[ ! -O $file || $(find "$file" -maxdepth 0 -type f -links 1 ! -perm -020 ! -perm -002 -print) != "$file" ]]; then
+      echo "$file must be a regular file with one link, owned and writable only by you." >&2
+      return 1
+    fi
+    chmod 0600 "$file" || return 1
+  done
+}
