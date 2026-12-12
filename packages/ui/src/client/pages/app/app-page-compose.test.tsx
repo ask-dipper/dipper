@@ -121,6 +121,45 @@ it("sets which direction is better without changing the value", async () => {
   });
 });
 
+it("duplicates a card immediately below its displayed row under a legacy heading", async () => {
+  const app: App = {
+    id: "sales",
+    title: "Sales",
+    layout: [
+      { id: "heading", type: "section", title: "Sales", at: { x: 0, y: 0, w: 12, h: 20 } },
+      {
+        id: "note",
+        type: "markdown",
+        title: "Notes",
+        text: "Details",
+        at: { x: 0, y: 20, w: 12, h: 4 },
+      },
+    ],
+  };
+  const editApp = sentOps(app);
+  render(<AppPage id="sales" api={pageApi({ editApp }, app)} />);
+  await startEditing();
+  fireEvent.click(within(await menuOf("Notes")).getByRole("button", { name: "Duplicate" }));
+  expect(editApp.mock.calls[0]?.[1]).toMatchObject({ at: { y: 7 } });
+});
+
+it("reads whole percentages for a KPI formatted as a percent", async () => {
+  const app = withFields("orders", {
+    format: { style: "percent" },
+    compare: { label: "goal", value: 0.1 },
+  });
+  const editApp = sentOps(app);
+  render(<AppPage id="sales" api={pageApi({ editApp }, app)} />);
+  await startEditing();
+  const input = within(await menuOf("Orders")).getByLabelText("Target (%)");
+  expect(input).toHaveProperty("value", "10");
+  fireEvent.change(input, { target: { value: "25" } });
+  fireEvent.blur(input);
+  expect(editApp.mock.calls[0]?.[1]).toMatchObject({
+    set: { compare: { label: "goal", value: 0.25 } },
+  });
+});
+
 it("sets a fixed target only after a number is entered", async () => {
   const editApp = sentOps();
   render(<AppPage id="sales" api={pageApi({ editApp })} />);

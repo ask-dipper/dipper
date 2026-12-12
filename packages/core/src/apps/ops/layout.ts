@@ -9,6 +9,7 @@ import {
   freeSpot,
   place,
   type Block,
+  type AppOp,
   At,
   type Component,
   driverTree,
@@ -51,16 +52,46 @@ export function findComponent(doc: Document, id: string): Location | undefined {
 
 /** The block of each component in the list that has a place. */
 function blocksIn(doc: Document, list: YAMLSeq): Block[] {
+  return list.items.flatMap((node) => {
+    const id = idOf(node);
+    const at: unknown = isMap(node) ? doc.createNode(node.get("at", true)).toJS(doc) : undefined;
+    return typeof id === "string" && Value.Check(At, at) ? [{ id, ...at }] : [];
+  });
+}
+
+/** Old draft entries used the saved heights. Switch grids only for placements made in the new editor. */
+export function normalizeSections(doc: Document, op: AppOp): void {
+  if (!placesCards(op)) {
+    return;
+  }
+  const list = doc.get("layout", true);
+  if (!isSeq(list)) {
+    return;
+  }
   const sections = new Set<string>();
-  const blocks = list.items.flatMap((node) => {
+  for (const node of list.items) {
     const id = idOf(node);
     if (typeof id === "string" && isMap(node) && node.get("type") === "section") {
       sections.add(id);
     }
-    const at: unknown = isMap(node) ? doc.createNode(node.get("at", true)).toJS(doc) : undefined;
-    return typeof id === "string" && Value.Check(At, at) ? [{ id, ...at }] : [];
-  });
-  return standardSections(blocks, sections);
+  }
+  if (!sections.size) {
+    return;
+  }
+  const blocks = blocksIn(doc, list);
+  const fixed = standardSections(blocks, sections);
+  if (fixed !== blocks) {
+    write(doc, list, fixed);
+  }
+}
+function placesCards(op: AppOp): boolean {
+  return (
+    op.op === "layout.resize" ||
+    op.op === "layout.move" ||
+    op.op === "component.remove" ||
+    op.op === "component.add" ||
+    (op.op === "component.update" && Object.hasOwn(op.set, "sparkline"))
+  );
 }
 
 const PARTS = ["x", "y", "w", "h"] as const;
@@ -126,9 +157,7 @@ export function add(doc: Document, component: Component, request: Request = {}):
   const blocks = blocksIn(doc, list);
   const { at: own, ...rest } = component;
   const size = { ...usualSizeOf(component), ...own, ...request };
-  if (component.type === "section") {
-    size.h = usualSizeOf(component).h;
-  }
+
   const asked = { ...own, ...request };
   const spot = asked.y === undefined ? freeSpot(blocks, size, asked.x) : { x: asked.x ?? 0 };
   const block = { id: component.id, w: size.w, h: size.h, y: asked.y ?? 0, ...spot };

@@ -3,7 +3,6 @@ import { Trash2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { SendOp } from "../../data/app-edit.ts";
-import { usePage } from "../../page.ts";
 
 function label(component: Component): string {
   if (component.type === "section") {
@@ -32,9 +31,8 @@ export function DeleteComponent({
   component: Component;
   edit: SendOp;
 }): ReactNode {
-  const { app } = usePage();
   const [pending, setPending] = useState(false);
-  if (!Array.isArray(app.layout)) {
+  if (component.at === undefined) {
     return null;
   }
   const section = component.type === "section";

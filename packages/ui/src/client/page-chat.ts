@@ -2,6 +2,7 @@
 // panel, and its recent conversations open there. The shell hands it down. Without chat set up
 // there is none, and a page shows no chat parts.
 import { createContext, useContext } from "react";
+import { useEdit } from "./data/app-edit.ts";
 import type {
   Attachment,
   BarSelection,
@@ -55,3 +56,9 @@ const PageChatContext = createContext<PageChat | undefined>(undefined);
 export const PageChatProvider = PageChatContext.Provider;
 
 export const usePageChat = (): PageChat | undefined => useContext(PageChatContext);
+
+/** Data selections are for reading, not editing, even before the first draft change. */
+export function useReadingChat(): PageChat | undefined {
+  const chat = usePageChat();
+  return useEdit() === undefined ? chat : undefined;
+}

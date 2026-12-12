@@ -153,7 +153,11 @@ export function KpiOptions({ component, edit, result }: Props): ReactNode {
               <option value="lower">Lower is better</option>
             </select>
           </label>
-          <Target component={component} edit={edit} percent={column.format === "percent"} />
+          <Target
+            component={component}
+            edit={edit}
+            percent={(component.format?.style ?? column.format) === "percent"}
+          />
         </>
       ) : null}
     </section>

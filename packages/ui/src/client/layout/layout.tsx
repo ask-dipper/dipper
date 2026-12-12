@@ -11,7 +11,6 @@ import {
   GAP_PX,
   ROW_PX,
   smallestSize,
-  standardSections,
   withBlocks,
   type App,
   type Component,
@@ -148,13 +147,7 @@ interface GridProps {
 
 function Grid({ components, edit }: GridProps): ReactNode {
   const container = useRef<HTMLDivElement>(null);
-  const standard = useMemo(() => {
-    const sections = new Set(components.filter((c) => c.type === "section").map((c) => c.id));
-    const blocks = blocksOf([...components]);
-    const fixed = standardSections(blocks, sections);
-    return blocks === fixed ? components : withBlocks(components, fixed);
-  }, [components]);
-  const pending = usePending(standard, edit);
+  const pending = usePending(components, edit);
   const ops = edit === undefined ? undefined : pending.edit;
   const { gesture, onPointerDown } = useGestures(container, pending.components, ops);
   const drawn = useMemo(() => around(pending.components, gesture), [pending.components, gesture]);
