@@ -129,7 +129,7 @@ const ranLog = async (): Promise<string[]> => {
 };
 
 describe("stack/web.sh", () => {
-  it("starts built mode without compiling or enabling Vite", async () => {
+  async function releaseCheckout() {
     const checkout = join(home, "release");
     await cp(join(ROOT, "stack"), join(checkout, "stack"), { recursive: true });
     const dist = join(checkout, "packages/ui/dist");
@@ -142,10 +142,40 @@ describe("stack/web.sh", () => {
     );
     await writeFile(join(dist, "assets/app.js"), "app");
     await writeFile(join(dist, "view.html"), "MCP");
-    execFileSync(join(checkout, "stack/web.sh"), ["--built"], { env: webEnv() });
+    return join(checkout, "stack/web.sh");
+  }
+
+  it("starts built mode without compiling or enabling Vite", async () => {
+    execFileSync(await releaseCheckout(), ["--built"], { env: webEnv() });
     expect(await ranLog()).toEqual<unknown>([
       expect.stringMatching(/^node args=packages\/server\/src\/main\.ts\|/u),
     ]);
+  });
+
+  it("starts a release with the client's model and never the developer's Pi credentials", async () => {
+    const web = await releaseCheckout();
+    const env = webEnv({ DIPPER_PI_AUTH_FILE: "/home/example/personal.json" });
+    execFileSync(web, ["--built", "--chat", "sample-shop"], { env });
+    execFileSync(web, ["--built", "--chat", "--model", "provider/selected"], { env });
+    const lines = await ranLog();
+    expect(lines[0]).toStartWith("node args=packages/server/src/main.ts|client=");
+    expect(lines[1]).toStartWith(
+      "node args=packages/server/src/main.ts --model provider/selected|client=",
+    );
+    for (const line of lines) {
+      expect(line).toEndWith("|pi=");
+    }
+  });
+
+  it("drops the personal model even when the public address comes from client settings", async () => {
+    await writeFile(
+      join(sampleShop, ".env"),
+      "CUBEJS_API_SECRET=made-up\nDIPPER_PORT_OFFSET=4\nDIPPER_PUBLIC_URL=https://example.test\nDIPPER_PI_AUTH_FILE=/private/example\n",
+    );
+    runWeb(["--chat", "sample-shop"]);
+    const lines = await ranLog();
+    expect(lines[1]).toStartWith("node args=packages/server/src/main.ts --dev|client=");
+    expect(lines[1]).toEndWith("|pi=");
   });
 
   it("defaults to Acme without chat", async () => {

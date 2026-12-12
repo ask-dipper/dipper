@@ -2,12 +2,11 @@
 # `pnpm web [--chat] [client]` and `pnpm web:chat [client]`: builds the MCP view and starts
 # Dipper's dev web server. Without a client, serves DIPPER_CLIENT_DIR or Acme. <client> is a
 # client folder or its name in ../clients (or DIPPER_CLIENTS_DIR), just as `pnpm client:restart`
-# resolves it. With --chat, enables the in-app agent with the developer's Pi login and default
-# model unless --model names another.
+# resolves it. Only a local development server uses a personal Pi login with --chat.
+# Built servers use the configured provider and the client's model or an explicit --model.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-chat_model=openai-codex/gpt-6.2-sol
 usage="Usage: pnpm web [--built] [--chat] [client folder, or its name in ../clients] [--model <provider/model>] [--thinking <level>] [--fixed-port]"
 
 chat=0
@@ -108,13 +107,6 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
   check_host "$DIPPER_CLIENT_DIR" || exit 2
 fi
 
-if [[ $chat -eq 1 ]]; then
-  export DIPPER_PI_AUTH_FILE=${DIPPER_PI_AUTH_FILE:-$HOME/.pi/agent/auth.json}
-  if [[ $has_model -eq 0 ]]; then
-    server_args+=(--model "$chat_model")
-  fi
-fi
-
 cd "$root"
 if [[ $built == 1 ]]; then
   "$root/stack/check-web-build.sh"
@@ -123,4 +115,9 @@ else
   server_args=(packages/server/src/main.ts --dev "${server_args[@]:1}")
 fi
 export DIPPER_WEB_URL=${DIPPER_WEB_URL:-http://127.0.0.1:5173}
-exec "$root/stack/client.sh" "$root/stack/web-server.sh" node "${server_args[@]}"
+launch=(node "${server_args[@]}")
+# Decide on local defaults only after client.sh has loaded the public address.
+if [[ $built == 0 ]]; then
+  launch=(--development "$chat" "$has_model" "${launch[@]}")
+fi
+exec "$root/stack/client.sh" "$root/stack/web-server.sh" "${launch[@]}"
