@@ -19,7 +19,7 @@ from dipper_data_core.statistics.common import (
     result,
     table,
 )
-from dipper_data_core.statistics.slope import sen_slope
+from dipper_data_core.statistics.slope import seasonal_score, sen_slope
 
 if TYPE_CHECKING:
     from dipper_data_core.statistics.schema import Request, Result
@@ -90,19 +90,9 @@ def _unlinked(request: Request) -> str:
     return f"{_pair(request)} show no clear link.{_later(request)}"
 
 
-def _score(values: Vector) -> tuple[float, float]:
-    """Mann-Kendall score and tie-corrected null variance, without a quadratic matrix."""
-    n = len(values)
-    score = sum(float(np.sign(values[i + 1 :] - values[i]).sum()) for i in range(n - 1))
-    _, counts = np.unique(values, return_counts=True)
-    ties = float(np.sum(counts * (counts - 1) * (2 * counts + 5)))
-    return score, (n * (n - 1) * (2 * n + 5) - ties) / 18
-
-
 def _seasonal(values: Vector, period: int) -> tuple[float, float]:
     """Pool scores and within-season pair slopes; slope remains per observation period."""
-    scores = [_score(values[offset::period]) for offset in range(period)]
-    score, variance = (sum(pair[i] for pair in scores) for i in (0, 1))
+    score, variance = seasonal_score(values, period)
     z = (score - np.sign(score)) / math.sqrt(variance) if variance else 0.0
     return sen_slope(values, period), float(2 * stats.norm.sf(abs(z)))
 
