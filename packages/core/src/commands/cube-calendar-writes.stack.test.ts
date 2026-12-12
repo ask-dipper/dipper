@@ -3,7 +3,7 @@
 // by a plain day joins it with no conversion. `pnpm test:stack` starts the stack first. Each test
 // removes what it published.
 import { Value } from "typebox/value";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { QueryResult, type QueryInput } from "../cube/schema.ts";
@@ -65,12 +65,13 @@ it("reads sales and paid ads through the calendar with each cube's own daily num
     await run("cube.view.remove", { view });
     await run("draft.discard", { kind: "cube.view", name: view });
   });
-  await expect(run("cube.view.draft", { ...definition, version: 0 })).resolves.toMatchObject({
+  expect(await run("cube.view.draft", { ...definition, version: 0 })).toMatchObject({
     ok: true,
   });
-  await expect(
-    run("draft.publish", { kind: "cube.view", name: view, version: 1 }),
-  ).resolves.toMatchObject({ ok: true, result: { file: `model/views/${view}.yml` } });
+  expect(await run("draft.publish", { kind: "cube.view", name: view, version: 1 })).toMatchObject({
+    ok: true,
+    result: { file: `model/views/${view}.yml` },
+  });
 
   const revenue = await byDay(`${view}.net_revenue`, `${view}.day`);
   const spend = await byDay(`${view}.spend`, `${view}.day`);
@@ -126,7 +127,7 @@ it("joins a cube dated by a plain day to the calendar on that day", async () => 
     await run("cube.remove", { cube: name });
     await run("draft.discard", { kind: "cube", name });
   });
-  await expect(run("cube.draft", draft)).resolves.toMatchObject({ ok: true });
+  expect(await run("cube.draft", draft)).toMatchObject({ ok: true });
   const published = await run("draft.publish", { kind: "cube", name });
   expect(published).toMatchObject({ ok: true });
   // dbt types report_day as a date, so the join compares the day itself.

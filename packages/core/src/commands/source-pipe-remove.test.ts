@@ -3,7 +3,7 @@
 // model or a run of its load still needs the pipe.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { ifMissing } from "../repo/files.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";

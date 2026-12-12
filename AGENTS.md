@@ -14,8 +14,8 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - [README.md](README.md) maps the repo. Each package and top-level folder has an `AGENTS.md` (its
   `CLAUDE.md` imports it) saying where things are in it; read it before you change that folder.
   `prototypes/` holds throwaway spikes outside every check. *(advice)*
-- Use Node 24, pinned pnpm (`package.json`), and uv from the repo root. Node runs TypeScript
-  directly; no build step. *(check: `package.json`, `pyproject.toml`)*
+- Use Node 24, pinned pnpm, and uv from the repo root. Node runs TypeScript directly.
+  pnpm installs the pinned Bun runtime for tests. *(check: `package.json`, `pyproject.toml`)*
 - `pnpm stack` loads Acme, the made-up client in `fixtures/client`, into `~/.dipper/acme`, copies it once to `repo/` there, its own git repo
   (`pnpm acme:reset` copies it again), then starts Cube, Postgres for sign-ins, and Smokescreen, the proxy `web.read` reads pages through (`pnpm web:chat` adds chat on a real AI model). `pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'`
   then runs a command as a person from that repo's `access.yaml`, and changes commit there. Set `DIPPER_CLIENT_DIR` to another
@@ -57,15 +57,15 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 ## Tests
 
 - For a change in behavior, write a failing test first, then make it pass. *(advice)*
-- Name TypeScript tests `*.test.ts`, or `*.test.tsx` for a component test that starts with
-  `// @vitest-environment happy-dom`. Put Python tests in `packages/<name>/tests/test_*.py`. A
-  file named like a test that no runner collects fails the check.
+- Import from `bun:test` and run a file with `pnpm test <path>`. Name TypeScript tests
+  `*.test.ts`, or `*.test.tsx` for a test that needs happy-dom. Put Python tests in
+  `packages/<name>/tests/test_*.py`. A test file no runner collects fails the check.
   *(check: `scripts/checks/test-files.ts`)*
-- Tests run offline, in the America/New_York time zone. A missing snapshot fails instead of being written. *(check: `vitest.setup.ts`, `conftest.py`, `pyproject.toml`, `package.json`)*
+- Tests run offline, in the America/New_York time zone. A missing snapshot fails instead of being written. *(check: `scripts/test/setup.ts`, `conftest.py`, `pyproject.toml`, `package.json`)*
 - For data stack changes, run relevant offline and synthetic stack tests. Report coverage and gaps in the pull request. Live `pnpm e2e` is not a Dipper merge requirement;
   run it only on an approved machine when needed and attach its report ([docs/end-to-end-check.md](docs/end-to-end-check.md)). *(advice)*
 - Name a test that needs the local stack `*.stack.test.ts`. `pnpm check` skips it, and `pnpm test:stack` starts the stack and runs it: run it after
-  changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. No CI job runs it on its own. *(check: `vitest.config.ts`)*
+  changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. No CI job runs it on its own. *(check: `scripts/checks/run-tests.ts`, `bunfig.toml`)*
 
 ## Secrets, data, and git
 

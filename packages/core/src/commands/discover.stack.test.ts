@@ -2,7 +2,7 @@
 // the starter model in fixtures/client/model through Cube's /meta. `pnpm test:stack` starts the stack first.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";

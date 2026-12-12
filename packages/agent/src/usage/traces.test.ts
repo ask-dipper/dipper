@@ -1,7 +1,7 @@
 // A run's steps as the host's tracer gets them: the run, each AI model call, and each tool call, in
 // one trace, with names and numbers and never the conversation's words.
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import type { StepAttributes, StepTracer } from "../types.ts";

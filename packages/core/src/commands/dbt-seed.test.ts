@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";
@@ -552,8 +553,8 @@ describe("dbt.seed.remove", () => {
     expect(await git(repoDir, ["log", "-1", "--format=%ae %s"])).toBe(
       `${OMAR} Remove dbt seed ${NAME}\n`,
     );
-    await expect(readFile(join(repoDir, CSV_FILE), "utf8")).rejects.toThrow();
-    await expect(readFile(join(repoDir, YAML_FILE), "utf8")).rejects.toThrow();
+    expect(await rejectionOf(readFile(join(repoDir, CSV_FILE), "utf8"))).toBeInstanceOf(Error);
+    expect(await rejectionOf(readFile(join(repoDir, YAML_FILE), "utf8"))).toBeInstanceOf(Error);
     expect(drop).toHaveBeenCalledWith(DROPS.modelTable, NAME, expect.anything(), undefined);
   });
 

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { recentOf } from "./job-runs.ts";
 
 const run = (runId: string, status: string, startTime: number, endTime: number | null = null) => ({

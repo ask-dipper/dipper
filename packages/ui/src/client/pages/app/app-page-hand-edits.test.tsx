@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // Hand edits on an app's page (concept/apps.md#hand-edits): while editing is on, an editor renames
 // a card on the card itself and changes the rest from its Edit menu. Each change is the op the
 // agent sends.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { AppPage } from "./app-page.tsx";
 import {
   startEditing,
@@ -112,7 +111,7 @@ it("scrolls the docked menu's exact tile even when its ID contains a quote", asy
   );
   expect(tile).toBeDefined();
   await waitFor(() => {
-    expect(scrolled.mock.instances).toContain(tile);
+    expect(scrolled.mock.contexts).toContain(tile);
   });
 });
 
@@ -313,7 +312,7 @@ describe("names", () => {
   });
 });
 
-const update = (id: string, set: Readonly<Record<string, unknown>>) => [
+const update = (id: string, set: Readonly<Record<string, unknown>>): Parameters<Api["editApp"]> => [
   "sales",
   { op: "component.update", id, set },
 ];

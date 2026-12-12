@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // Writing while the agent works (concept/chat.md#a-run-in-progress): the message waits at the
 // bottom until the agent reads it, can be taken back until then, and then sits where it joined.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter, mocked } from "../../../../../scripts/test/stubs.ts";
 import { ApiError } from "../api.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { loadMarkdown } from "./messages.tsx";
@@ -14,7 +14,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 afterEach(() => {
@@ -56,8 +56,8 @@ it("leaves earlier messages in view while a reply grows, then follows again at t
   if (scroller === null) {
     throw new Error("The transcript is not scrollable.");
   }
-  vi.spyOn(scroller, "clientHeight", "get").mockReturnValue(300);
-  const height = vi.spyOn(scroller, "scrollHeight", "get").mockReturnValue(900);
+  spyOnGetter(scroller, "clientHeight").mockReturnValue(300);
+  const height = spyOnGetter(scroller, "scrollHeight").mockReturnValue(900);
   const scrollTo = vi.spyOn(scroller, "scrollTo");
   scroller.scrollTop = 350;
   fireEvent.scroll(scroller);
@@ -95,7 +95,7 @@ describe("a message written while the agent works", () => {
     if (first === undefined || followUp === undefined) {
       throw new Error("Expected both messages to have been sent.");
     }
-    vi.mocked(chat.api.get).mockResolvedValueOnce({
+    mocked(chat.api.get).mockResolvedValueOnce({
       ...DETAIL,
       history: [
         { type: "person", text: first.text, requestId: first.requestId },
@@ -124,7 +124,7 @@ describe("a message written while the agent works", () => {
 
   it("shows why it couldn't be taken back, but not when the agent already read it", async () => {
     const chat = await writtenMidRun();
-    vi.mocked(chat.api.withdraw)
+    mocked(chat.api.withdraw)
       .mockRejectedValueOnce(
         new ApiError("Dipper has already read this message.", { code: "conflict" }),
       )

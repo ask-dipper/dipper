@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { queriesOf, quotedAt, says, saysQuoted } from "./numbers.ts";
 import type { SavedQuery } from "@dipper/agent/browser";
 

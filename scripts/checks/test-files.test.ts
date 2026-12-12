@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { uncollected, unrenderedStories } from "./test-files.ts";
+import { expect, test } from "bun:test";
+import { testGroups, uncollected, unrenderedStories } from "./test-files.ts";
 
 test("names test files that no runner collects", () => {
   const files = [
@@ -39,4 +39,21 @@ test("names story files that Storybook and the stories test leave out", () => {
     `packages/core/src/a.stories.tsx ${problem}`,
     `packages/ui/src/client/intro.stories.mdx ${problem}`,
   ]);
+});
+
+test("unit and stack invocations collect each TypeScript file exactly once", () => {
+  const files = [
+    "scripts/task.test.ts",
+    "packages/ui/test/button.test.tsx",
+    "packages/core/src/query.stack.test.ts",
+    "packages/core/src/draft-writes.stack.test.ts",
+    "packages/core/src/ignored.spec.ts",
+    "packages/server/src/bad.stack.test.tsx",
+    "scripts/task.ts",
+  ] as const;
+  expect(testGroups(files)).toEqual({
+    unit: files.slice(0, 2),
+    stack: [files[2]],
+    writes: [files[3]],
+  });
 });

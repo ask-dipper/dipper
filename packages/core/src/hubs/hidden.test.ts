@@ -1,5 +1,5 @@
 // Where hub.save keeps a hub's apps the person can't see (concept/apps.md#hubs).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { hiddenProblems, keepHidden } from "./hidden.ts";
 import type { Hub, HubFilter } from "./schema.ts";
 

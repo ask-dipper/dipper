@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "bun:test";
 import type { Envelope } from "../command.ts";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
@@ -99,7 +99,7 @@ it("moves three metrics, and commits the file exactly as drafted", async () => {
     [FOURTH, ""],
     [FIRST, `${FOURTH}${FIRST}`],
   ]);
-  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  expect(await run("draft.publish", { ...KIND, version })).toMatchObject({ ok: true });
   expect(await published()).toBe(
     `${HEAD}${FOURTH}${FIRST}${SECOND}${THIRD}${KEY}${TYPE}${SIZE}${SKU}${TAIL}`,
   );
@@ -108,7 +108,7 @@ it("moves three metrics, and commits the file exactly as drafted", async () => {
 it("adds a metric and one that reads it in one draft, which Cube then answers for", async () => {
   const twice = metric("twice", '        sql: "{base} * 2"\n        type: number\n');
   const version = await edit([[KEY, `${metric("base")}${twice}${KEY}`]]);
-  await expect(run("draft.preview", KIND)).resolves.toMatchObject({
+  expect(await run("draft.preview", KIND)).toMatchObject({
     ok: true,
     result: { changes: ["Adds the metrics base, twice."], version },
   });
@@ -128,7 +128,7 @@ it("adds a metric and one that reads it in one draft, which Cube then answers fo
   );
   expectDoubled(JSON.stringify(drafted));
   expect(await published()).toBe(CUBE);
-  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  expect(await run("draft.publish", { ...KIND, version })).toMatchObject({ ok: true });
   expectDoubled(said(await run("query.run", query)));
 });
 
@@ -160,9 +160,9 @@ it("adds three dimensions, removes two, and retitles one with one publish and on
 it("keeps a key Dipper doesn't model, which Cube accepts", async () => {
   const drill = "        drill_members: [type, size]\n";
   const version = await edit([[SECOND, `${SECOND}${drill}`]]);
-  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  expect(await run("draft.publish", { ...KIND, version })).toMatchObject({ ok: true });
   expect(await published()).toContain(`${SECOND}${drill}`);
-  await expect(run("query.run", { measures: [`${NAME}.second`] })).resolves.toMatchObject({
+  expect(await run("query.run", { measures: [`${NAME}.second`] })).toMatchObject({
     ok: true,
   });
 });
@@ -200,7 +200,7 @@ it("commits nothing and keeps the draft when Cube can't compile the file", async
   }
   expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
   expect(await published()).toBe(CUBE);
-  await expect(run("draft.get", KIND)).resolves.toMatchObject({
+  expect(await run("draft.get", KIND)).toMatchObject({
     ok: true,
     result: { version, definition: { text: CUBE.replace(KEY, `${broken}${KEY}`) } },
   });
@@ -217,7 +217,7 @@ it("compiles a retitled key no query may name, and runs a segment with a key tha
       "        primary_key: true\n        title: Stack test variant\n",
     ],
   ]);
-  await expect(run("draft.publish", { ...KIND, version: first })).resolves.toMatchObject({
+  expect(await run("draft.publish", { ...KIND, version: first })).toMatchObject({
     ok: true,
   });
   // Only the key can be queried, so the segment runs with it.
@@ -226,7 +226,7 @@ it("compiles a retitled key no query may name, and runs a segment with a key tha
   await commitFile(REPO, FILE, SETUP);
   const segment = `    segments:\n      - name: stack_test_sized\n        sql: "{CUBE}.size is not null"\n`;
   const second = await edit([[TAIL, `${segment}${TAIL}`]]);
-  await expect(run("draft.publish", { ...KIND, version: second })).resolves.toMatchObject({
+  expect(await run("draft.publish", { ...KIND, version: second })).toMatchObject({
     ok: true,
   });
   expect(await published()).toBe(closed.replace(TAIL, `${segment}${TAIL}`));
@@ -247,7 +247,7 @@ it("changes a join and the access policy in one publish, and says it does", asyn
     ['member_level: { includes: "*" }', 'member_level: { includes: "*", excludes: [fourth] }'],
   ] as const;
   const version = await edit(edits);
-  await expect(run("draft.preview", KIND)).resolves.toMatchObject({
+  expect(await run("draft.preview", KIND)).toMatchObject({
     ok: true,
     result: {
       warnings: [
@@ -257,13 +257,13 @@ it("changes a join and the access policy in one publish, and says it does", asyn
     },
   });
   const before = await commits();
-  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
+  expect(await run("draft.publish", { ...KIND, version })).toMatchObject({ ok: true });
   expect(await commits()).toBe(before + 1);
   expect(await published()).toBe(joined.replace(edits[0][0], edits[0][1]).replace(...edits[1]));
-  await expect(run("query.run", { measures: [`${NAME}.first`] })).resolves.toMatchObject({
+  expect(await run("query.run", { measures: [`${NAME}.first`] })).toMatchObject({
     ok: true,
   });
-  await expect(run("query.run", { measures: [`${NAME}.fourth`] })).resolves.toMatchObject({
+  expect(await run("query.run", { measures: [`${NAME}.fourth`] })).toMatchObject({
     ok: false,
     error: {
       code: "invalid_input",
@@ -294,7 +294,7 @@ it("refuses to remove a dimension only another cube's join reads, which Cube wou
   await commitFile(REPO, FILE, SETUP);
   // The join works as published: Cube answers a query that crosses it.
   const across = { measures: [`${NAME}_reader.read`], dimensions: [`${NAME}.type`], limit: 1 };
-  await expect(run("query.run", across)).resolves.toMatchObject({ ok: true });
+  expect(await run("query.run", across)).toMatchObject({ ok: true });
   const head = await git(REPO, ["rev-parse", "HEAD"]);
   const refused = await run("cube.edit", { cube: NAME, edits: [{ old: SKU, new: "" }] });
   expect(refused).toMatchObject({ ok: false, error: { code: "conflict" } });
@@ -303,7 +303,7 @@ it("refuses to remove a dimension only another cube's join reads, which Cube wou
   );
   expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
   expect(await published()).toBe(both);
-  await expect(run("draft.get", KIND)).resolves.toMatchObject({ ok: false });
+  expect(await run("draft.get", KIND)).toMatchObject({ ok: false });
 });
 
 it("runs a member added to another cube of the file, and publishes nothing when Cube can't", async () => {
@@ -325,7 +325,7 @@ it("runs a member added to another cube of the file, and publishes nothing when 
   }
   expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
   expect(await published()).toBe(both);
-  await expect(run("draft.get", KIND)).resolves.toMatchObject({
+  expect(await run("draft.get", KIND)).toMatchObject({
     ok: true,
     result: { version, definition: { text: both.replace(at, `${broken}${at}`) } },
   });
@@ -349,7 +349,7 @@ it("refuses a saved draft, at preview and at publish, once another file's join r
     }
     expect(await git(REPO, ["rev-parse", "HEAD"])).toBe(head);
     expect(await published()).toBe(CUBE);
-    await expect(run("draft.get", KIND)).resolves.toMatchObject({
+    expect(await run("draft.get", KIND)).toMatchObject({
       ok: true,
       result: { version, definition: { text: CUBE.replace(SKU, "") } },
     });
@@ -374,26 +374,26 @@ it("publishes a change to another cube of the file and a view beside them, which
     edits: [{ old: both.replace(at, `${sized}${at}`), new: drafted }],
   });
   expect(second).toMatchObject({ ok: true, result: { version: version + 1 } });
-  await expect(run("draft.preview", KIND)).resolves.toMatchObject({
+  expect(await run("draft.preview", KIND)).toMatchObject({
     ok: true,
     result: { changes: [`In ${NAME}_reader: Adds the metric sized.`] },
   });
-  await expect(run("draft.publish", { ...KIND, version: version + 1 })).resolves.toMatchObject({
+  expect(await run("draft.publish", { ...KIND, version: version + 1 })).toMatchObject({
     ok: true,
   });
   expect(await published()).toBe(drafted);
   for (const measure of [`${NAME}_reader.sized`, `${NAME}_view.first`]) {
-    await expect(run("query.run", { measures: [measure] })).resolves.toMatchObject({ ok: true });
+    expect(await run("query.run", { measures: [measure] })).toMatchObject({ ok: true });
   }
 });
 
 it("removes a metric, which Cube then has no answer for", async () => {
   const version = await edit([[FOURTH, ""]]);
-  await expect(run("draft.publish", { ...KIND, version })).resolves.toMatchObject({ ok: true });
-  await expect(run("query.run", { measures: [`${NAME}.fourth`] })).resolves.toMatchObject({
+  expect(await run("draft.publish", { ...KIND, version })).toMatchObject({ ok: true });
+  expect(await run("query.run", { measures: [`${NAME}.fourth`] })).toMatchObject({
     ok: false,
   });
-  await expect(run("query.run", { measures: [`${NAME}.third`] })).resolves.toMatchObject({
+  expect(await run("query.run", { measures: [`${NAME}.third`] })).toMatchObject({
     ok: true,
   });
 });

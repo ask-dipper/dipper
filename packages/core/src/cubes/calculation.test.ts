@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { calculationsOf } from "./calculation.ts";
 
 test("says how each measure is worked out, with its filters and window", () => {

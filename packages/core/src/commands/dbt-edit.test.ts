@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { chainFiles } from "../dbt/below.ts";
 import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
@@ -136,32 +136,33 @@ const GetResult = Type.Object({
 describe("dbt.get and dbt.edit", () => {
   it("refuses non-developer admins and MCP callers for dbt.get and dbt.edit", async () => {
     for (const email of ["nia@acme.com", "maya@acme.com", "li@acme.com"]) {
-      await expect(
-        runCommand("dbt.get", { model: "fct_refunds" }, as(email)),
-      ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
-      await expect(
-        runCommand(
+      expect(await runCommand("dbt.get", { model: "fct_refunds" }, as(email))).toMatchObject({
+        ok: false,
+        error: { code: "forbidden" },
+      });
+      expect(
+        await runCommand(
           "dbt.edit",
           { model: "fct_refunds", sql: [{ old: "amount > 0", new: "amount >= 0" }] },
           as(email),
         ),
-      ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+      ).toMatchObject({ ok: false, error: { code: "forbidden" } });
     }
     const mcp = as(OMAR, { surface: { name: "mcp", scope: "write" } });
-    await expect(runCommand("dbt.get", { model: "fct_refunds" }, mcp)).resolves.toMatchObject({
+    expect(await runCommand("dbt.get", { model: "fct_refunds" }, mcp)).toMatchObject({
       ok: false,
       error: { code: "unknown_command" },
     });
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "dbt.edit",
         { model: "fct_refunds", sql: [{ old: "amount > 0", new: "amount >= 0" }] },
         mcp,
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "unknown_command" } });
+    ).toMatchObject({ ok: false, error: { code: "unknown_command" } });
 
     const support = { ...supportContext(repoDir, CUBE), draftStores: { dbt: drafts } };
-    await expect(runCommand("dbt.get", { model: "fct_refunds" }, support)).resolves.toMatchObject({
+    expect(await runCommand("dbt.get", { model: "fct_refunds" }, support)).toMatchObject({
       ok: true,
     });
   });
@@ -256,18 +257,18 @@ describe("dbt.get and dbt.edit", () => {
       draftStores: openDraftStores((folder, isBody) => fileStore(join(dir, folder), isBody)),
       dbtChecks: checks,
     });
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "dbt.edit",
         { model: "fct_refunds", sql: [{ old: "amount > 0", new: "amount >= 2" }] },
         diskContext(),
       ),
-    ).resolves.toMatchObject({ ok: true, result: { version: 1 } });
+    ).toMatchObject({ ok: true, result: { version: 1 } });
 
     // Reopen from disk using a fresh store instance.
-    await expect(
-      runCommand("draft.get", { kind: "dbt", name: "fct_refunds" }, diskContext()),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("draft.get", { kind: "dbt", name: "fct_refunds" }, diskContext()),
+    ).toMatchObject({
       ok: true,
       result: {
         name: "fct_refunds",
@@ -275,43 +276,44 @@ describe("dbt.get and dbt.edit", () => {
         definition: { edit: true, model: "fct_refunds" },
       },
     });
-    await expect(runCommand("draft.list", { kind: "dbt" }, diskContext())).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "dbt" }, diskContext())).toMatchObject({
       ok: true,
       result: [expect.objectContaining({ name: "fct_refunds", version: 1 })],
     });
   });
 
   it("requires at least one of sql or yaml and enforces version conflicts", async () => {
-    await expect(runCommand("dbt.edit", { model: "fct_refunds" }, as(OMAR))).resolves.toMatchObject(
-      { ok: false, error: { code: "invalid_input" } },
-    );
-    await expect(
-      runCommand(
+    expect(await runCommand("dbt.edit", { model: "fct_refunds" }, as(OMAR))).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(
+      await runCommand(
         "dbt.edit",
         { model: "fct_refunds", version: 1, sql: [{ old: "amount > 0", new: "amount >= 1" }] },
         as(OMAR),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
 
     await runCommand(
       "dbt.edit",
       { model: "fct_refunds", sql: [{ old: "amount > 0", new: "amount >= 1" }] },
       as(OMAR),
     );
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "dbt.edit",
         { model: "fct_refunds", sql: [{ old: "amount >= 1", new: "amount >= 2" }] },
         as(OMAR),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-    await expect(
-      runCommand(
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(
+      await runCommand(
         "dbt.edit",
         { model: "fct_refunds", version: 9, sql: [{ old: "amount >= 1", new: "amount >= 2" }] },
         as(OMAR),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
   });
 
   it("refuses non-unique or missing replacements with file, field, and index without modifying the draft", async () => {
@@ -376,21 +378,21 @@ describe("dbt.get and dbt.edit", () => {
     expect(errorOf(bareYaml).code).toBe("invalid_input");
     expect(errorOf(bareYaml).message).toContain("dbt.draft");
 
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "dbt.edit",
         { model: "fct_bare", sql: [{ old: "select 1 as id", new: "select 2 as id" }] },
         as(OMAR),
       ),
-    ).resolves.toMatchObject({ ok: true, result: { version: 1 } });
+    ).toMatchObject({ ok: true, result: { version: 1 } });
 
     const kept = await readDraft(DBT_DRAFTS, as(OMAR), "fct_bare");
     expect(kept.definition.description).toBe("fct_bare");
   });
 
   it("refuses unsafe SQL/Jinja including published models with unsupported Jinja", async () => {
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "dbt.edit",
         {
           model: "fct_refunds",
@@ -398,7 +400,7 @@ describe("dbt.get and dbt.edit", () => {
         },
         as(OMAR),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 
     await commitFile(
       "transform/models/fct_jinja.sql",
@@ -434,8 +436,8 @@ describe("dbt.get and dbt.edit", () => {
   });
 
   it("refuses invalid YAML, removing the target model, or editing sibling models in a shared YAML file", async () => {
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "dbt.edit",
         {
           model: "fct_refunds",
@@ -445,7 +447,7 @@ describe("dbt.get and dbt.edit", () => {
         },
         as(OMAR),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 
     const renamed = await runCommand(
       "dbt.edit",
@@ -639,12 +641,12 @@ describe("dbt.get and dbt.edit", () => {
     expect(errorOf(staleSave).code).toBe("conflict");
     expect(errorOf(staleSave).message).toContain("fct_refunds.sql");
     expect(errorOf(staleSave).message).toContain("draft.discard");
-    await expect(
-      runCommand("draft.check", { kind: "dbt", name: "fct_refunds", version: 1 }, as(OMAR)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-    await expect(
-      runCommand("draft.preview", { kind: "dbt", name: "fct_refunds" }, as(OMAR)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(
+      await runCommand("draft.check", { kind: "dbt", name: "fct_refunds", version: 1 }, as(OMAR)),
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(
+      await runCommand("draft.preview", { kind: "dbt", name: "fct_refunds" }, as(OMAR)),
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
 
     // 2. Unset base (brand new model converted to dbt.edit) where file is then added on main.
     await runCommand(

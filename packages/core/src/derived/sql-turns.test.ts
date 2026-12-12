@@ -1,5 +1,6 @@
 // One request's SQL runs take turns and share one time limit.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import type { SqlRun } from "./run-sql.ts";
 import { sqlTurns } from "./sql-turns.ts";
@@ -44,7 +45,7 @@ describe("sqlTurns", () => {
       },
     });
     await runSql(RUN);
-    await expect(runSql(RUN)).rejects.toMatchObject({
+    expect(await rejectionOf(runSql(RUN))).toMatchObject({
       code: "invalid_input",
       message: "The SQL took longer than 30 seconds. Simplify it.",
     });
@@ -58,7 +59,7 @@ describe("sqlTurns", () => {
     });
     const failed = runSql({ ...RUN, sql: "bad" });
     const next = runSql(RUN);
-    await expect(failed).rejects.toThrow("no");
-    await expect(next).resolves.toEqual(EMPTY);
+    expect((await rejectionOf(failed)).message).toMatch("no");
+    expect(await next).toEqual(EMPTY);
   });
 });

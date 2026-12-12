@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Call, Dipper, Reply } from "./dipper.ts";
 import { petstorePath } from "./petstore.ts";
 import { at, listAt, textAt } from "./read.ts";

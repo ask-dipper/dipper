@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
 import { contextIn } from "./client-repo.ts";
@@ -42,7 +42,7 @@ const as = (email: string, loads: LoadRunner) => ({
 describe("load.list", () => {
   it("lists the loads for a viewer", async () => {
     const loads = runner();
-    await expect(runCommand("load.list", {}, as("sam@acme.com", loads))).resolves.toEqual({
+    expect(await runCommand("load.list", {}, as("sam@acme.com", loads))).toEqual({
       ok: true,
       result: { loads: [ORDERS] },
     });
@@ -50,7 +50,7 @@ describe("load.list", () => {
 
   it("says loads aren't set up where there is no Dagster", async () => {
     const context = contextIn("/nowhere", "sam@acme.com", CUBE);
-    await expect(runCommand("load.list", {}, context)).resolves.toEqual({
+    expect(await runCommand("load.list", {}, context)).toEqual({
       ok: false,
       error: { code: "not_set_up", message: "Loads aren't set up here. Set DIPPER_DAGSTER_URL." },
     });
@@ -65,7 +65,7 @@ describe("load.start", () => {
     async (email) => {
       const loads = runner();
       const context = as(email, loads);
-      await expect(runCommand("load.start", input, context)).resolves.toEqual({
+      expect(await runCommand("load.start", input, context)).toEqual({
         ok: true,
         result: { run: RUN },
       });
@@ -83,21 +83,21 @@ describe("load.start", () => {
   it("starts the run one of the load's schedules would start now", async () => {
     const loads = runner();
     const asked = { load: "shop_orders_load", schedule: "shop_orders_refresh_schedule" };
-    await expect(
-      runCommand("load.start", asked, as("omar@acme.com", loads)),
-    ).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("load.start", asked, as("omar@acme.com", loads))).toMatchObject({
+      ok: true,
+    });
     expect(loads.start.mock.calls[0]?.[0]).toMatchObject({ ...asked, settings: {} });
   });
 
   it("refuses settings beside a schedule, whose run brings its own, and starts nothing", async () => {
     const loads = runner();
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "load.start",
         { ...input, schedule: "shop_orders_refresh_schedule" },
         as("omar@acme.com", loads),
       ),
-    ).resolves.toEqual({
+    ).toEqual({
       ok: false,
       error: {
         code: "invalid_input",
@@ -117,7 +117,7 @@ describe("load.start", () => {
     "refuses anyone without the developer role, an admin included (%s), and starts nothing",
     async (email) => {
       const loads = runner();
-      await expect(runCommand("load.start", input, as(email, loads))).resolves.toEqual({
+      expect(await runCommand("load.start", input, as(email, loads))).toEqual({
         ok: false,
         error: { code: "forbidden", message: "load.start needs the developer role or higher." },
       });
@@ -127,11 +127,11 @@ describe("load.start", () => {
 
   it("refuses before it says loads aren't set up", async () => {
     const context = contextIn("/nowhere", "sam@acme.com", CUBE);
-    await expect(runCommand("load.start", input, context)).resolves.toMatchObject({
+    expect(await runCommand("load.start", input, context)).toMatchObject({
       error: { code: "forbidden" },
     });
     const omar = contextIn("/nowhere", "omar@acme.com", CUBE);
-    await expect(runCommand("load.start", input, omar)).resolves.toMatchObject({
+    expect(await runCommand("load.start", input, omar)).toMatchObject({
       error: { code: "not_set_up" },
     });
   });
@@ -139,9 +139,10 @@ describe("load.start", () => {
   it("refuses a setting that is a list or an object", async () => {
     const loads = runner();
     const nested = { load: "shop_orders_load", settings: { start: ["2026-11-01"] } };
-    await expect(
-      runCommand("load.start", nested, as("omar@acme.com", loads)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await runCommand("load.start", nested, as("omar@acme.com", loads))).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
     expect(loads.start).not.toHaveBeenCalled();
   });
 });
@@ -153,7 +154,7 @@ describe("load.schedule", () => {
     "switches the schedule for a developer (%s), and answers with the load",
     async (email) => {
       const loads = runner();
-      await expect(runCommand("load.schedule", input, as(email, loads))).resolves.toEqual({
+      expect(await runCommand("load.schedule", input, as(email, loads))).toEqual({
         ok: true,
         result: { load: ORDERS },
       });
@@ -165,7 +166,7 @@ describe("load.schedule", () => {
     "refuses anyone without the developer role, an admin included (%s), and switches nothing",
     async (email) => {
       const loads = runner();
-      await expect(runCommand("load.schedule", input, as(email, loads))).resolves.toEqual({
+      expect(await runCommand("load.schedule", input, as(email, loads))).toEqual({
         ok: false,
         error: { code: "forbidden", message: "load.schedule needs the developer role or higher." },
       });
@@ -176,9 +177,10 @@ describe("load.schedule", () => {
   it("needs on to be true or false", async () => {
     const loads = runner();
     const wrong = { ...input, on: "yes" };
-    await expect(
-      runCommand("load.schedule", wrong, as("omar@acme.com", loads)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await runCommand("load.schedule", wrong, as("omar@acme.com", loads))).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
     expect(loads.switchSchedule).not.toHaveBeenCalled();
   });
 

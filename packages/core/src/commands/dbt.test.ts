@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { dagsterChecks } from "../dagster/client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
@@ -125,7 +125,7 @@ describe("dbt.draft", () => {
 `,
       },
     ]);
-    await expect(runCommand("draft.list", { kind: "dbt" }, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "dbt" }, as(OMAR))).toMatchObject({
       ok: true,
       result: [{ kind: "dbt", name: "fct_returns", by: OMAR, version: 1 }],
     });
@@ -167,13 +167,13 @@ describe("dbt.draft", () => {
 
   it("still refuses a type that isn't a type's name", async () => {
     const [first, ...rest] = RETURNS.columns;
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "dbt.draft",
         { ...RETURNS, columns: [{ ...first, type: "bigint; drop table x" }, ...rest] },
         as(OMAR),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("changes only the model's own entry in the YAML that describes it", async () => {
@@ -312,11 +312,11 @@ where updated_at > (select max(updated_at) from {{ this }})
 
   it("refuses unsafe Jinja, and saves nothing", async () => {
     const draft = { ...RETURNS, sql: "{{ config(post_hook='drop table orders') }} select 1" };
-    await expect(runCommand("dbt.draft", draft, as(OMAR))).resolves.toMatchObject({
+    expect(await runCommand("dbt.draft", draft, as(OMAR))).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
-    await expect(runCommand("draft.list", { kind: "dbt" }, as(OMAR))).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "dbt" }, as(OMAR))).toEqual({
       ok: true,
       result: [],
     });
@@ -325,15 +325,16 @@ where updated_at > (select max(updated_at) from {{ this }})
   it("refuses a draft over a version someone changed since", async () => {
     await runCommand("dbt.draft", RETURNS, as(OMAR));
     await runCommand("dbt.draft", RETURNS, as(OMAR));
-    await expect(
-      runCommand("dbt.draft", { ...RETURNS, version: 1 }, as(OMAR)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await runCommand("dbt.draft", { ...RETURNS, version: 1 }, as(OMAR))).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
   });
 
   it.each(["nia@acme.com", "maya@acme.com", "li@acme.com"])(
     "refuses anyone but a developer or the support account (%s)",
     async (email) => {
-      await expect(runCommand("dbt.draft", RETURNS, as(email))).resolves.toMatchObject({
+      expect(await runCommand("dbt.draft", RETURNS, as(email))).toMatchObject({
         ok: false,
         error: { code: "forbidden" },
       });
@@ -342,7 +343,7 @@ where updated_at > (select max(updated_at) from {{ this }})
 
   it("lets the support account draft", async () => {
     const support = { ...supportContext(repoDir, CUBE), draftStores: { dbt: drafts } };
-    await expect(runCommand("dbt.draft", RETURNS, support)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("dbt.draft", RETURNS, support)).toMatchObject({ ok: true });
   });
 });
 
@@ -387,18 +388,18 @@ describe("draft.check", () => {
 
   it("refuses a version the draft no longer has, and starts nothing", async () => {
     await runCommand("dbt.draft", RETURNS, as(OMAR));
-    await expect(
-      runCommand("draft.check", { kind: "dbt", name: "fct_returns", version: 2 }, as(OMAR)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(
+      await runCommand("draft.check", { kind: "dbt", name: "fct_returns", version: 2 }, as(OMAR)),
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(dagster.received).toEqual([]);
   });
 
   it("says checks aren't set up where there is no Dagster", async () => {
     const context = { ...contextIn(repoDir, OMAR, CUBE), draftStores: { dbt: drafts } };
     await runCommand("dbt.draft", RETURNS, context);
-    await expect(
-      runCommand("draft.check", { kind: "dbt", name: "fct_returns" }, context),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("draft.check", { kind: "dbt", name: "fct_returns" }, context),
+    ).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },
     });
@@ -412,9 +413,9 @@ describe("draft.check.get", () => {
 
   it("returns a passed check's models with the rows each wrote", async () => {
     dagster.replies.push({ body: checkPassed });
-    await expect(
-      runCommand("draft.check.get", { kind: "dbt", name: "fct_returns" }, as(OMAR)),
-    ).resolves.toEqual({
+    expect(
+      await runCommand("draft.check.get", { kind: "dbt", name: "fct_returns" }, as(OMAR)),
+    ).toEqual({
       ok: true,
       result: {
         version: 1,
@@ -498,9 +499,9 @@ describe("draft.check.get", () => {
 
   it("returns no check for a draft nobody has checked", async () => {
     dagster.replies.push({ body: checkNone });
-    await expect(
-      runCommand("draft.check.get", { kind: "dbt", name: "fct_returns" }, as(OMAR)),
-    ).resolves.toEqual({
+    expect(
+      await runCommand("draft.check.get", { kind: "dbt", name: "fct_returns" }, as(OMAR)),
+    ).toEqual({
       ok: true,
       result: { version: 1 },
     });

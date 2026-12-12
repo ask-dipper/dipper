@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { ConfirmRemove } from "./confirm-remove.tsx";
 
 it("asks first, then cannot run again or cancel while the change is pending", async () => {

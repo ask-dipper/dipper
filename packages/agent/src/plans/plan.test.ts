@@ -1,7 +1,8 @@
 // The agent's plan (concept/chat.md#plans): a step that names a run takes its state from the run,
 // and the chat is sent the plan as each `plan` call left it, live and from the stored history.
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import { statusFrom } from "../browser.ts";
 import { checkedPlan, type RunLook, type WrittenPlan } from "./plan.ts";
@@ -69,7 +70,7 @@ describe("a step that names a run", () => {
 
   it("keeps the agent's word when the run can't be read", async () => {
     const { plan, notes, problems } = await checkedPlan(PLAN, looks({}));
-    expect(plan.steps[1]).toEqual({ ...PLAN.steps[1] });
+    expect(plan.steps[1]).toEqual(PLAN.steps[1]);
     expect([...notes, ...problems]).toEqual([]);
   });
 });
@@ -88,7 +89,7 @@ async function chat(steps: WrittenPlan["steps"]) {
   const stop = await agent.watch("Sam@acme.com", id, (event) => events.push(event));
   await agent.send("Sam@acme.com", id, { text: "Bring in our Klaviyo data" });
   await agent.idle("Sam@acme.com", id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(events.at(-1)).toMatchObject({ type: "run_end" });
   });
   await stop();
@@ -102,10 +103,10 @@ describe("the plan tool", () => {
     // Acme's test agent has no Dagster, so the step's run can't be read and its word stands.
     const { events, history } = await chat(PLAN.steps);
     const plan = { title: PLAN.title, steps: PLAN.steps };
-    expect(events).toContainEqual(
+    expect(events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", tool: "plan", ok: true, plan }),
     );
-    expect(history).toContainEqual(
+    expect(history).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_result", callId: "call-1", ok: true, plan }),
     );
   });

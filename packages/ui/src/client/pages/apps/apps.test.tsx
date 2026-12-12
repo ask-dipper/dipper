@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 import type { AppSummary } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { appSummary, failing, fakeApi, CALENDAR } from "../../../../test/client/fake-api.ts";

@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { failed, logOf } from "./client-repo.ts";
 import { cubeAnswers, EVENTS, REFUNDS, repoWithMarts } from "../test/cube-repo.ts";
@@ -34,7 +34,7 @@ describe("draft.publish of a cube", () => {
     });
     const text = await readFile(fileOf(repoDir, "refunds"), "utf8");
     expect(drafted).toMatchObject({ result: { definition: text } });
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await logOf(repoDir)).toEqual([
       'omar@acme.com: Add cube "Refunds", with the calendar cube',
       "setup@acme.com: Add marts",
       "setup@acme.com: Add model",
@@ -49,7 +49,7 @@ describe("draft.publish of a cube", () => {
         timezone: "America/New_York",
       },
     ]);
-    await expect(runCommand("draft.list", { kind: "cube" }, omar)).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "cube" }, omar)).toEqual({
       ok: true,
       result: [],
     });
@@ -70,7 +70,7 @@ describe("draft.publish of a cube", () => {
       format: "number",
       better: "lower",
     };
-    await expect(runCommand("metric.draft", big, omar)).resolves.toMatchObject({
+    expect(await runCommand("metric.draft", big, omar)).toMatchObject({
       ok: true,
       result: { name: "refunds.big_refunds", visibleTo: ["finance"] },
     });
@@ -80,7 +80,7 @@ describe("draft.publish of a cube", () => {
     const repoDir = await repoWithMarts();
     const omar = authorIn(fake, "omar@acme.com", repoDir);
     const reasons = { ...REFUNDS, name: "refund_reasons", metrics: [] };
-    await expect(runCommand("cube.draft", reasons, omar)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("cube.draft", reasons, omar)).toMatchObject({ ok: true });
     const dimensions = ["refund_reasons.refunded_at", "refund_reasons.reason"];
     fake.members.set("finance", [
       ...(fake.members.get("finance") ?? []),
@@ -90,9 +90,9 @@ describe("draft.publish of a cube", () => {
       annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
       data: [],
     });
-    await expect(
-      runCommand("draft.publish", { kind: "cube", name: "refund_reasons" }, omar),
-    ).resolves.toMatchObject({ ok: true, result: { name: "refund_reasons" } });
+    expect(
+      await runCommand("draft.publish", { kind: "cube", name: "refund_reasons" }, omar),
+    ).toMatchObject({ ok: true, result: { name: "refund_reasons" } });
     expect(fake.queries).toEqual([
       {
         // The calendar's field has Cube run the cube's join to it.
@@ -122,12 +122,12 @@ describe("draft.publish of a cube", () => {
       ...REFUNDS,
       joins: [{ to: "order_keys", column: "order_id", to_column: "order_id" }],
     };
-    await expect(runCommand("cube.draft", joined, omar)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("cube.draft", joined, omar)).toMatchObject({ ok: true });
     cubeAnswers(fake, "finance", { "refunds.refund_count": 1, "order_keys.count": 1 });
     cubeAnswers(fake, "finance", NUMBERS);
-    await expect(
-      runCommand("draft.publish", { kind: "cube", name: "refunds" }, omar),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("draft.publish", { kind: "cube", name: "refunds" }, omar),
+    ).toMatchObject({ ok: true });
     expect(fake.queries).toEqual([
       {
         measures: ["refunds.refund_count", "order_keys.count"],
@@ -148,7 +148,7 @@ describe("draft.publish of a cube", () => {
   it("refuses a cube with no metric and no dimension", async () => {
     const repoDir = await repoWithMarts();
     const omar = authorIn(fake, "omar@acme.com", repoDir);
-    await expect(runCommand("cube.draft", { ...EVENTS, metrics: [] }, omar)).resolves.toEqual(
+    expect(await runCommand("cube.draft", { ...EVENTS, metrics: [] }, omar)).toEqual(
       failed("invalid_input", "A cube needs at least one metric or dimension."),
     );
   });
@@ -163,9 +163,7 @@ describe("draft.publish of a cube", () => {
       "Cube couldn't run refunds.refund_count, refunds.refunded_amount, so nothing was published.",
     );
     expect(existsSync(fileOf(repoDir, "refunds"))).toBe(false);
-    await expect(
-      runCommand("draft.get", { kind: "cube", name: "refunds" }, omar),
-    ).resolves.toMatchObject({
+    expect(await runCommand("draft.get", { kind: "cube", name: "refunds" }, omar)).toMatchObject({
       ok: true,
       result: { version: 1 },
     });
@@ -176,9 +174,9 @@ describe("draft.publish of a cube", () => {
     const omar = authorIn(fake, "omar@acme.com", repoDir);
     await runCommand("cube.draft", REFUNDS, omar);
     await runCommand("cube.draft", { ...REFUNDS, description: "Each refund." }, omar);
-    await expect(
-      runCommand("draft.publish", { kind: "cube", name: "refunds", version: 1 }, omar),
-    ).resolves.toEqual(
+    expect(
+      await runCommand("draft.publish", { kind: "cube", name: "refunds", version: 1 }, omar),
+    ).toEqual(
       failed(
         "conflict",
         "The draft of refunds changed since you read it. Read it again with draft.get, then use that version.",
@@ -191,9 +189,7 @@ describe("draft.publish of a cube", () => {
     const omar = authorIn(fake, "omar@acme.com", repoDir);
     await runCommand("cube.draft", EVENTS, omar);
     cubeAnswers(fake, "everyone", { "events.dipper_rows": 10, "events.dipper_keys": 9 });
-    await expect(
-      runCommand("draft.publish", { kind: "cube", name: "events" }, omar),
-    ).resolves.toEqual(
+    expect(await runCommand("draft.publish", { kind: "cube", name: "events" }, omar)).toEqual(
       failed(
         "invalid_input",
         "event_id isn't different on every row of fct_events: its 10 rows hold 9 values. Nothing was published. Pick another key with primary_key.",
@@ -202,11 +198,11 @@ describe("draft.publish of a cube", () => {
     expect(existsSync(fileOf(repoDir, "events"))).toBe(false);
     cubeAnswers(fake, "everyone", { "events.dipper_rows": 10, "events.dipper_keys": 10 });
     cubeAnswers(fake, "everyone", { "events.event_count": 10 });
-    await expect(
-      runCommand("draft.publish", { kind: "cube", name: "events" }, omar),
-    ).resolves.toMatchObject({
-      ok: true,
-    });
+    expect(await runCommand("draft.publish", { kind: "cube", name: "events" }, omar)).toMatchObject(
+      {
+        ok: true,
+      },
+    );
     const text = await readFile(fileOf(repoDir, "events"), "utf8");
     // The counts Cube made of the key are never part of the cube.
     expect(text).not.toContain("dipper_rows");
@@ -264,17 +260,17 @@ describe("draft.preview of a cube", () => {
     const listed = authorIn(fake, "nia@acme.com", repoDir);
     const nia = { ...listed, person: { ...listed.person, role: "developer" as const } };
     await runCommand("cube.draft", REFUNDS, nia);
-    await expect(
-      runCommand("draft.preview", { kind: "cube", name: "refunds" }, nia),
-    ).resolves.toMatchObject({
-      ok: true,
-      result: {
-        hidden:
-          "You can't see this cube's numbers. It would be for finance, and you aren't in that group.",
-        total: null,
-        byMonth: null,
+    expect(await runCommand("draft.preview", { kind: "cube", name: "refunds" }, nia)).toMatchObject(
+      {
+        ok: true,
+        result: {
+          hidden:
+            "You can't see this cube's numbers. It would be for finance, and you aren't in that group.",
+          total: null,
+          byMonth: null,
+        },
       },
-    });
+    );
     expect(fake.queries).toEqual([]);
   });
 
@@ -284,11 +280,11 @@ describe("draft.preview of a cube", () => {
     await runCommand("cube.draft", EVENTS, omar);
     cubeAnswers(fake, "everyone", { "events.dipper_rows": 10, "events.dipper_keys": 9 });
     cubeAnswers(fake, "everyone", { "events.event_count": 10 });
-    await expect(
-      runCommand("draft.preview", { kind: "cube", name: "events" }, omar),
-    ).resolves.toMatchObject({
-      ok: true,
-      result: { key: { column: "event_id", tested: false }, keyCount: { rows: 10, keys: 9 } },
-    });
+    expect(await runCommand("draft.preview", { kind: "cube", name: "events" }, omar)).toMatchObject(
+      {
+        ok: true,
+        result: { key: { column: "event_id", tested: false }, keyCount: { rows: 10, keys: 9 } },
+      },
+    );
   });
 });

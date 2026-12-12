@@ -1,6 +1,6 @@
 // Usage events, as the registry records them for every surface (concept/measurement.md).
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -83,7 +83,7 @@ describe("a command call", () => {
   it("is recorded when the surface refuses it", async () => {
     // A personal token only reads.
     const { context, events } = recording(TOKEN);
-    await expect(runCommand("pin.add", { app: "weekly-sales" }, context)).resolves.toMatchObject({
+    expect(await runCommand("pin.add", { app: "weekly-sales" }, context)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -92,13 +92,13 @@ describe("a command call", () => {
 
   it("is recorded without its app when it fails, since the app is then only what the caller typed", async () => {
     const { context, events } = recording(SESSION);
-    await expect(runCommand("app.get", { app: "no-such-app" }, context)).resolves.toMatchObject({
+    expect(await runCommand("app.get", { app: "no-such-app" }, context)).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
     // Sam can't see it, so for Sam it isn't there either.
     await runCommand("app.get", { app: "margins" }, context);
-    expect(events).toEqual([
+    expect(events).toEqual<unknown>([
       {
         at: "2026-11-18T12:00:00.000Z",
         command: "app.get",
@@ -213,7 +213,7 @@ describe("the usage log", () => {
       () => undefined,
     );
     const { context } = recording(CLI);
-    await expect(runCommand("app.list", {}, { ...context, usage: log })).resolves.toMatchObject({
+    expect(await runCommand("app.list", {}, { ...context, usage: log })).toMatchObject({
       ok: true,
     });
     expect(store.events()).toEqual([]);

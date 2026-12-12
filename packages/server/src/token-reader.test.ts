@@ -1,6 +1,6 @@
 // The checks /mcp makes on an access token, one claim at a time, with tokens signed here.
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { tokenReader } from "./oauth.ts";
 
 const BASE = "https://dipper.example";
@@ -49,7 +49,7 @@ async function token(changes: Changes = {}): Promise<string> {
 
 describe("tokenReader", () => {
   it("reads the email from a token Better Auth signs for /mcp, which only reads", async () => {
-    await expect(read(`Bearer ${await token()}`)).resolves.toEqual({
+    expect(await read(`Bearer ${await token()}`)).toEqual({
       email: "sam@acme.com",
       scope: "read",
       via: "app",
@@ -58,7 +58,7 @@ describe("tokenReader", () => {
 
   it("lets a token granted write change things", async () => {
     const granted = await token({ claims: { scope: "read write offline_access" } });
-    await expect(read(`Bearer ${granted}`)).resolves.toEqual({
+    expect(await read(`Bearer ${granted}`)).toEqual({
       email: "sam@acme.com",
       scope: "write",
       via: "app",
@@ -81,6 +81,6 @@ describe("tokenReader", () => {
     ["with an empty person", { claims: { email: "" } }],
     ["without an email", { claims: { email: undefined } }],
   ] satisfies [string, Changes][])("reads no one from a token %s", async (_why, changes) => {
-    await expect(read(`Bearer ${await token(changes)}`)).resolves.toBeUndefined();
+    expect(await read(`Bearer ${await token(changes)}`)).toBeUndefined();
   });
 });

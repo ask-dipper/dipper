@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { BarsPlot, ChartSkeleton, DotsPlot } from "./skeleton.tsx";
 import { TileError } from "./tile-states.tsx";
 

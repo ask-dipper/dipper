@@ -1,6 +1,7 @@
 // Issues filed through GitHub's API, sent to a local server that stands in for GitHub.
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { githubIssues } from "./issues.ts";
 
 let server: Server | undefined;
@@ -46,7 +47,7 @@ describe("githubIssues", () => {
   it("files the issue in the repo with the token and the feedback label", async () => {
     const { url, received } = await fakeGithub(201, CREATED);
     const issues = githubIssues({ token: "github-token", repo: "dipper/dipper" }, url);
-    await expect(issues.file(ISSUE)).resolves.toEqual({
+    expect(await issues.file(ISSUE)).toEqual({
       url: "https://github.com/dipper/dipper/issues/7",
       number: 7,
     });
@@ -74,7 +75,7 @@ describe("githubIssues", () => {
   it("names the status and never the token when GitHub refuses", async () => {
     const { url } = await fakeGithub(403, { message: "Resource not accessible" });
     const filing = githubIssues({ token: "github-token", repo: "dipper/dipper" }, url).file(ISSUE);
-    await expect(filing).rejects.toMatchObject({
+    expect(await rejectionOf(filing)).toMatchObject({
       name: "CommandError",
       code: "upstream",
       message: "GitHub didn't file the issue (403).",
@@ -83,19 +84,20 @@ describe("githubIssues", () => {
 
   it("refuses a reply it can't read", async () => {
     const { url } = await fakeGithub(201, { number: "seven" });
-    await expect(
-      githubIssues({ token: "t", repo: "dipper/dipper" }, url).file(ISSUE),
-    ).rejects.toThrow("GitHub sent a reply Dipper can't read.");
+    expect(
+      (await rejectionOf(githubIssues({ token: "t", repo: "dipper/dipper" }, url).file(ISSUE)))
+        .message,
+    ).toMatch("GitHub sent a reply Dipper can't read.");
   });
 
   it("follows no redirect, so the token goes nowhere else", async () => {
     const { url, received } = await fakeGithub(307, {});
     const filing = githubIssues({ token: "secret-token", repo: "dipper/dipper" }, url).file(ISSUE);
-    await expect(filing).rejects.toMatchObject({
+    expect(await rejectionOf(filing)).toMatchObject({
       code: "upstream",
       message: "Can't reach GitHub.",
     });
-    await expect(filing).rejects.not.toThrow("secret-token");
+    expect((await rejectionOf(filing)).message).not.toMatch("secret-token");
     expect(received).toHaveLength(1);
   });
 
@@ -105,7 +107,7 @@ describe("githubIssues", () => {
       ISSUE,
       AbortSignal.abort(),
     );
-    await expect(filing).rejects.toMatchObject({ code: "upstream" });
+    expect(await rejectionOf(filing)).toMatchObject({ code: "upstream" });
     expect(received).toHaveLength(0);
   });
 });

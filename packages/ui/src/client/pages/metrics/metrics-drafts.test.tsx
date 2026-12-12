@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // The metrics' drafts on the Metrics page (concept/interface.md#drafts-in-the-app).
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "bun:test";
 import { ApiError, type Api } from "../../api.ts";
 import { CALENDAR, fakeApi } from "../../../../test/client/fake-api.ts";
 import {

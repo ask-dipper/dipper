@@ -1,21 +1,21 @@
-// @vitest-environment happy-dom
 // The agent's plan in the chat (concept/chat.md#plans): each step's state in words as well as an
 // icon, a run's own state in place of the plan's word, and one line once every step is done.
 import type { OneRun } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../scripts/test/clock.ts";
 import { ApiError } from "../api.ts";
 import { PlanCard } from "./plan.tsx";
 import type { GetRun } from "./use-runs.ts";
 import type { Plan } from "@dipper/agent/browser";
 
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  fakeTimers({ shouldAdvanceTime: true });
 });
 
 afterEach(() => {
   cleanup();
-  vi.useRealTimers();
+  restoreClock();
 });
 
 /** How long the card waits before it reads a run that still goes again. */
@@ -67,7 +67,7 @@ it("keeps what the plan says when the run can't be read, and stops reading it", 
   await waitFor(() => {
     expect(getRun).toHaveBeenCalled();
   });
-  await vi.advanceTimersByTimeAsync(EVERY_MS * 3);
+  await currentClock().tickAsync(EVERY_MS * 3);
   expect(getRun).toHaveBeenCalledTimes(1);
   expect(states()).toEqual(["done", "running", "waiting", "pending"]);
 });
@@ -82,13 +82,13 @@ it("keeps following a run after a read fails on the way, until it ends", async (
   await waitFor(() => {
     expect(getRun).toHaveBeenCalledTimes(1);
   });
-  await vi.advanceTimersByTimeAsync(EVERY_MS);
+  await currentClock().tickAsync(EVERY_MS);
   expect(getRun).toHaveBeenCalledTimes(2);
-  await vi.advanceTimersByTimeAsync(EVERY_MS);
+  await currentClock().tickAsync(EVERY_MS);
   await waitFor(() => {
     expect(states()).toEqual(["done", "done", "waiting", "pending"]);
   });
-  await vi.advanceTimersByTimeAsync(EVERY_MS * 3);
+  await currentClock().tickAsync(EVERY_MS * 3);
   expect(getRun).toHaveBeenCalledTimes(3);
 });
 

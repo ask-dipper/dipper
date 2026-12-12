@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -29,9 +29,9 @@ it.each(drafts)(
   async ({ command, input }) => {
     const context = await developer();
     const sql = command === "metric.draft" ? "customer_email" : "customer_email IS NOT NULL";
-    await expect(
-      runCommand(command, { ...input, cube: "unflagged_refunds", sql }, context),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand(command, { ...input, cube: "unflagged_refunds", sql }, context),
+    ).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -43,8 +43,8 @@ it.each(drafts)(
   async ({ command, input }) => {
     const context = await developer();
     const sql = command === "metric.draft" ? "cost" : "cost > 50";
-    await expect(
-      runCommand(command, { ...input, cube: "public_orders", sql }, context),
-    ).resolves.toMatchObject({ ok: true, result: { visibleTo: ["finance"] } });
+    expect(
+      await runCommand(command, { ...input, cube: "public_orders", sql }, context),
+    ).toMatchObject({ ok: true, result: { visibleTo: ["finance"] } });
   },
 );

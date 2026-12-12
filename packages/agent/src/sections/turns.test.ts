@@ -1,6 +1,6 @@
 // How the in-app agent ends a turn (concept/chat.md#a-run-in-progress): never on a promise, and
 // never waiting on a run Dipper follows for it (concept/chat.md#a-followed-run).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { rules } from "./rules.ts";
 import { setRules, sharedRules } from "./sets.ts";
 

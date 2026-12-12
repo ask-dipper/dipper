@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // A number the agent quotes from a query (concept/chat.md#numbers): highlighted words that open a
 // card saying where the number is from, and plain words when it isn't the stored value.
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { ACME_METRICS } from "../../../stories/sample-metrics.ts";
 import { AgentAnswer, loadMarkdown } from "./messages.tsx";
 import { MetricsProvider, metricsByName } from "../components/metric-card.tsx";

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { hourIn } from "./clock.ts";
 
 test("the hour is the time zone's, not UTC's", () => {

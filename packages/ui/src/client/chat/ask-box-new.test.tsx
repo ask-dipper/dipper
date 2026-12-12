@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // Typing /new in the ask box starts a new conversation instead of sending a message.
 import { ChatCatalogProvider, EMPTY_CATALOG } from "./chat-catalog.ts";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { AskBox } from "./ask-box.tsx";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 

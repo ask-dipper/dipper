@@ -2,7 +2,8 @@
 // (concept/external-mcp.md#profiles). A command is offered on both unless it says `mcp: false` or
 // `mcp: "developer"`, so these lists are what keep a new command from reaching a third party's
 // model by default.
-import { assert, describe, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "bun:test";
 import { commands } from "./registry.ts";
 import { offers } from "./surface.ts";
 

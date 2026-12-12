@@ -1,7 +1,8 @@
 // A dataset's CSV, a page at a time, against a fake Cube on this machine.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
-import type * as Download from "../cube/download.ts";
+import * as download from "../cube/download.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { openDatasetCsv } from "./export.ts";
 import type { App } from "@dipper/contracts";
@@ -26,10 +27,10 @@ const compared = { ...range, compare: "previous_period" };
  * The download's rows a request, so a reply this long has another page after it. Smaller than
  * Cube's 50,000, which made a busy CI machine take seconds to send and read the pages.
  */
-const PAGE = vi.hoisted(() => 1_000);
-vi.mock(import("../cube/download.ts"), async (importOriginal) => {
-  const actual: typeof Download = await importOriginal();
-  return { ...actual, startDownload: () => actual.startDownload(undefined, PAGE) };
+const PAGE = 1_000;
+const { startDownload } = download;
+beforeEach(() => {
+  vi.spyOn(download, "startDownload").mockImplementation(() => startDownload(undefined, PAGE));
 });
 
 let fake: FakeCube;
@@ -174,7 +175,7 @@ describe("openDatasetCsv", () => {
         ? reply(PAGE, "2026-01-01", 600_000)
         : reply(PAGE, "2025-09-23", 400_001);
     fake.replies.push(response, response);
-    await expect(open(compared)).rejects.toMatchObject({
+    expect(await rejectionOf(open(compared))).toMatchObject({
       code: "invalid_input",
       message: "The download has more than 1,000,000 rows. Narrow the filters and try again.",
     });

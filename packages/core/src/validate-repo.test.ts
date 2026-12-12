@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { startFakeCube } from "./cube/fake.ts";
 import { calendarCubeText } from "./cubes/calendar-file.ts";
 import { calendarWarnings } from "./cubes/calendar-check.ts";
@@ -38,7 +39,7 @@ describe("validateRepo", () => {
 `,
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toContainEqual({
+    expect(await validateRepo({ repoDir, cube })).toContainEqual({
       file: "model/views/sales.yml",
       problems: ["View sales: everyone can't query orders.count on its source cube."],
     });
@@ -67,7 +68,7 @@ describe("validateRepo", () => {
 `,
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toContainEqual({
+    expect(await validateRepo({ repoDir, cube })).toContainEqual({
       file: "model/views/sales.yml",
       problems: [`View sales: ${problem}`],
     });
@@ -91,7 +92,7 @@ describe("validateRepo", () => {
 `,
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toContainEqual({
+    expect(await validateRepo({ repoDir, cube })).toContainEqual({
       file: "model/views/sales.yml",
       problems: ["View sales: Dipper can't check the source policy of orders."],
     });
@@ -102,7 +103,7 @@ describe("validateRepo", () => {
       "access.yaml": "people:\n  - { email: sam@acme.com, role: viewer, groups: [pii] }\n",
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).rejects.toThrow(
+    expect((await rejectionOf(validateRepo({ repoDir, cube }))).message).toMatch(
       "access.yaml lists pii among sam@acme.com's groups. It is a scope: list it under scopes.",
     );
   });
@@ -123,7 +124,7 @@ describe("validateRepo", () => {
       'palette: ["#ffd700", "#b8801f", "#548264", "#7277b5", "#3c8d90", "#995b9d", "#99624a", "#8a7a3a"]\n',
     );
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "themes/acme.yaml",
         problems: [
@@ -141,7 +142,7 @@ describe("validateRepo", () => {
       ].join("\n"),
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "terms.yml",
         problems: [
@@ -161,7 +162,7 @@ describe("validateRepo", () => {
         "wholesale_account: { title: Wholesale account, aliases: [retailer], description: A store. }\n",
     });
     try {
-      await expect(validateRepo({ repoDir, cube: fake.cube })).resolves.toEqual([
+      expect(await validateRepo({ repoDir, cube: fake.cube })).toEqual([
         {
           file: "terms.yml",
           problems: [],
@@ -189,7 +190,7 @@ describe("validateRepo", () => {
         "timezone: UTC\nhome: { metrics: [sales.net_revenue, customers.count, budget.target, sales.nothing] }\n",
     });
     try {
-      await expect(validateRepo({ repoDir, cube: fake.cube })).resolves.toEqual([
+      expect(await validateRepo({ repoDir, cube: fake.cube })).toEqual([
         {
           file: "dipper.config.yaml",
           problems: [
@@ -209,7 +210,7 @@ describe("validateRepo", () => {
       "{ id: sale, type: promotion, title: Sale, dates: { start: 2026-11-27 }, added: { by: sam@acme.com, at: 2026-11-01 } }";
     const repoDir = await repoWith({ "events.yaml": `- ${event}\n- ${event}\n` });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "events.yaml",
         problems: ["More than one event has the id sale. Give each its own."],
@@ -234,7 +235,7 @@ describe("validateRepo", () => {
       ].join("\n"),
     });
     try {
-      await expect(validateRepo({ repoDir, cube: fake.cube })).resolves.toEqual([
+      expect(await validateRepo({ repoDir, cube: fake.cube })).toEqual([
         {
           file: "events.yaml",
           problems: [
@@ -270,7 +271,7 @@ describe("validateRepo", () => {
       ].join("\n"),
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "model/cubes/sales_days.yml",
         problems: [],
@@ -303,7 +304,7 @@ describe("validateRepo", () => {
       ].join("\n"),
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test", warehouse: "snowflake" as const };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "model/cubes/sales_days.yml",
         problems: [],
@@ -339,7 +340,7 @@ ${joins}    measures: [{ name: count, type: count }]
   it("warns about a cube with a date and no join to the calendar cube", async () => {
     const repoDir = await datedRepo("");
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "model/cubes/orders.yml",
         problems: [],
@@ -358,7 +359,7 @@ ${joins}    measures: [{ name: count, type: count }]
         relationship: many_to_one
 `);
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "model/cubes/orders.yml",
         problems: [],
@@ -376,7 +377,7 @@ ${joins}    measures: [{ name: count, type: count }]
         relationship: many_to_one
 `);
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([]);
+    expect(await validateRepo({ repoDir, cube })).toEqual([]);
   });
 
   it("gives no calendar warning for Acme's model as shipped", async () => {
@@ -395,7 +396,7 @@ ${joins}    measures: [{ name: count, type: count }]
       "context.md": "Acme sells outdoor apparel. Wholesale is 40% of revenue.\n",
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "context.md",
         problems: [],
@@ -416,7 +417,7 @@ ${joins}    measures: [{ name: count, type: count }]
       "skills/notes.md": "Ideas.\n",
     });
     const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    await expect(validateRepo({ repoDir, cube })).resolves.toEqual([
+    expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "skills/notes.md",
         problems: ["Put each skill in its own folder, as skills/<name>/SKILL.md."],

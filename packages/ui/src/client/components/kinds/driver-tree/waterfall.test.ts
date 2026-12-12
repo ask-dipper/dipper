@@ -1,5 +1,5 @@
 import type { ResolvedDriverNode } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { waterfallSteps } from "./waterfall.ts";
 
 function node(

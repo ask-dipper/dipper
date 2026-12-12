@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runSqlOver } from "../derived/run-sql.ts";
 import { cubesIn } from "../model/model.ts";
 import { CALENDAR_FILE, calendarCubeText, calendarSql, isCalendar } from "./calendar-file.ts";

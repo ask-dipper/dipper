@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { escapeAttribute, escapeClosingTag } from "./closing-tag.ts";
 
 const broken = "<\\/brand-context";

@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { commands } from "../registry.ts";
 import { draftsRepo, salesCube } from "../test/drafts-repo.ts";
 
@@ -64,24 +64,24 @@ describe("the build-app skill", () => {
     const repo = await draftsRepo(fake.cube);
     const run = async (name: string, input: unknown) => repo.run("li@acme.com", name, input);
     const app = "the-app-id";
-    await expect(run("command.describe", { name: "app.edit" })).resolves.toMatchObject({
+    expect(await run("command.describe", { name: "app.edit" })).toMatchObject({
       ok: true,
     });
-    await expect(run("app.create", { app, title: "The app's title" })).resolves.toMatchObject({
+    expect(await run("app.create", { app, title: "The app's title" })).toMatchObject({
       ok: true,
     });
-    await expect(run("app.edit", exampleEdit(text))).resolves.toMatchObject({
+    expect(await run("app.edit", exampleEdit(text))).toMatchObject({
       ok: true,
       result: { problems: [] },
     });
     const draft = await run("app.draft.get", { app });
     expect(draft).toMatchObject({ ok: true, result: { problems: [] } });
     const version = draft.ok ? Value.Parse(versionOf, draft.result).version : -1;
-    await expect(run("app.publish", { app, version })).resolves.toMatchObject({
+    expect(await run("app.publish", { app, version })).toMatchObject({
       ok: true,
       result: { app: { id: app, components: ["Purchases", "Weekly purchases"] } },
     });
-    await expect(run("view.open", { page: "app", app })).resolves.toMatchObject({ ok: true });
+    expect(await run("view.open", { page: "app", app })).toMatchObject({ ok: true });
   });
 });
 

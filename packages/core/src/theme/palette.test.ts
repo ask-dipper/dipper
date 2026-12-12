@@ -1,5 +1,5 @@
 import { wcagContrast } from "culori";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { modeProblems, resolvePalette } from "./palette-check.ts";
 import { CHART_BACKGROUNDS, MODES, OTHER, PALETTES, type Palette } from "./palette.ts";
 

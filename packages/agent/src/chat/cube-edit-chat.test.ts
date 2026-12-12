@@ -3,7 +3,8 @@
 // someone whose own request lets other writes run unasked.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import type { Judge } from "../hooks/judge.ts";
 import { questionsIn, runs } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
@@ -40,10 +41,10 @@ it("drafts unasked, and asks before the publish though the judge would allow it"
   );
   await t.agent.send(DEV, t.id, { text: "Retitle gross profit and the channel, and publish." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-1", ok: true }),
   );
   const [asked] = questionsIn(t.events);
@@ -66,7 +67,7 @@ it("doesn't let someone who can't change the model edit a cube's file", async ()
   await t.agent.send(PRIYA, t.id, { text: "Retitle gross profit." });
   await t.agent.idle(PRIYA, t.id);
   expect(questionsIn(t.events)).toEqual([]);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-1", ok: false }),
   );
 });

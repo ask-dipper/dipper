@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render } from "@testing-library/react";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "bun:test";
 import { pageTitleNow, usePageTitle } from "./title.ts";
 
 beforeEach(() => {

@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // A metric the agent names in an answer: highlighted words that open the metric's card, on hover
 // with a mouse and on a tap without one, and plain words for a metric the person can't query.
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { ACME_METRICS } from "../../../stories/sample-metrics.ts";
 import { AgentAnswer, loadMarkdown } from "./messages.tsx";
 import { MetricsProvider, metricsByName } from "../components/metric-card.tsx";
@@ -24,7 +24,7 @@ function touchScreen(): void {
   const ask = window.matchMedia.bind(window);
   vi.spyOn(window, "matchMedia").mockImplementation((query) => {
     const list = ask(query);
-    vi.spyOn(list, "matches", "get").mockReturnValue(query === "(hover: none)");
+    spyOnGetter(list, "matches").mockReturnValue(query === "(hover: none)");
     return list;
   });
 }
@@ -47,9 +47,13 @@ describe("a metric tag", () => {
     });
     const link = await screen.findByRole("link", { name: "Open in Metrics" });
     expect(link.getAttribute("href")).toBe("/metrics#sales.net_revenue");
-    expect(document.body.textContent).toContain(
-      ACME_METRICS.metrics.find((metric) => metric.name === "sales.net_revenue")?.description,
-    );
+    const description = ACME_METRICS.metrics.find(
+      (metric) => metric.name === "sales.net_revenue",
+    )?.description;
+    if (description === undefined) {
+      throw new Error("Missing the metric description.");
+    }
+    expect(document.body.textContent).toContain(description);
   });
 
   it("shows the card on a tap where nothing can hover", async () => {

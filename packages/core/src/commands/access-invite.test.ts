@@ -1,6 +1,6 @@
 // access.person.invite: emails a listed person that they can sign in, and access.list says who
 // hasn't signed in yet.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import type { Invite, Invites } from "../access/invites.ts";
 import { runCommand } from "../registry.ts";
@@ -51,29 +51,27 @@ describe("access.person.invite", () => {
 
   it("refuses someone access.yaml doesn't list, a second invite within the hour, and a viewer", async () => {
     const { invites, sent } = invitesWith();
-    await expect(
-      run("omar@acme.com", "access.person.invite", { email: "zoe@acme.com" }, invites),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
-    await expect(
-      run("sam@acme.com", "access.person.invite", { email: "li@acme.com" }, invites),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(
+      await run("omar@acme.com", "access.person.invite", { email: "zoe@acme.com" }, invites),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await run("sam@acme.com", "access.person.invite", { email: "li@acme.com" }, invites),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
     expect(sent).toEqual([]);
-    await expect(
-      run(
+    expect(
+      await run(
         "omar@acme.com",
         "access.person.invite",
         { email: "sam@acme.com" },
         invitesWith(false).invites,
       ),
-    ).resolves.toEqual(
+    ).toEqual(
       failed("invalid_input", "An invite went to sam@acme.com in the last hour. Try again later."),
     );
   });
 
   it("says so where this Dipper sends no email", async () => {
-    await expect(
-      run("omar@acme.com", "access.person.invite", { email: "sam@acme.com" }),
-    ).resolves.toEqual(
+    expect(await run("omar@acme.com", "access.person.invite", { email: "sam@acme.com" })).toEqual(
       failed(
         "not_set_up",
         "This Dipper sends no email, so tell them yourself that they can sign in.",

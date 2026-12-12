@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
 // A KPI's `compare` (concept/apps.md#components): the value its number is compared with, read from
 // another column, another row, another dataset, or a fixed number, in place of a date period.
 import type { App, Component, DatasetResult } from "@dipper/core/browser";
 import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../../scripts/test/stubs.ts";
 import type { Api } from "../../api.ts";
 import { fakeApi, THEME } from "../../../../test/client/fake-api.ts";
 import { AppView } from "../../app-view/app-view.tsx";
@@ -11,8 +11,8 @@ import { reduceMotion } from "../../../../test/client/components/reduced-motion.
 
 beforeEach(() => {
   reduceMotion();
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
 });
 
 type Kpi = Extract<Component, { type: "kpi" }>;

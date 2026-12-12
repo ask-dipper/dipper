@@ -29,9 +29,9 @@ const NO_PI = {
   group: ["@earendil-works/*"],
   message: "Only packages/agent imports Pi. Use @dipper/agent.",
 };
-// Test helpers that import vitest live in a test/ folder or a test file, so source code never
+// Test helpers that import bun:test live in a test/ folder or a test file, so source code never
 // loads the test runner.
-const NO_VITEST = { name: "vitest", message: "Move test helpers into a test/ folder." };
+const NO_BUN_TEST = { name: "bun:test", message: "Move test helpers into a test/ folder." };
 
 /**
  * The rules of ESLint's recommended set, typescript-eslint's strict and stylistic type-checked
@@ -242,25 +242,26 @@ const TYPESCRIPT_FILES: DummyRuleMap = {
   "prefer-spread": "error",
 };
 
-/** Every rule in the Vitest plugin's recommended set, as an error. */
-const VITEST: DummyRuleMap = {
-  "vitest/expect-expect": "error",
-  "vitest/no-commented-out-tests": "error",
-  "vitest/no-conditional-expect": "error",
-  "vitest/no-disabled-tests": "error",
-  "vitest/no-focused-tests": "error",
-  "vitest/no-identical-title": "error",
+/** The JS plugin recognizes imports from bun:test. Oxlint's two standalone checks
+ * recognize the import and matcher patterns regardless of the runner. */
+const TEST_RULES: DummyRuleMap = {
+  "bun-test/expect-expect": ["error", { assertFunctionNames: ["expect", "assert.deepEqual"] }],
+  "bun-test/no-commented-out-tests": "error",
+  "bun-test/no-conditional-expect": "error",
+  "bun-test/no-disabled-tests": "error",
+  "bun-test/no-focused-tests": "error",
+  "bun-test/no-identical-title": "error",
   "vitest/no-import-node-test": "error",
-  "vitest/no-interpolation-in-snapshots": "error",
-  "vitest/no-mocks-import": "error",
-  "vitest/no-standalone-expect": "error",
-  "vitest/no-unneeded-async-expect-function": "error",
+  "bun-test/no-interpolation-in-snapshots": "error",
+  "bun-test/no-mocks-import": "error",
+  "bun-test/no-standalone-expect": "error",
+  "bun-test/no-unneeded-async-expect-function": "error",
   "vitest/prefer-called-exactly-once-with": "error",
-  "vitest/require-local-test-context-for-concurrent-snapshots": "error",
-  "vitest/valid-describe-callback": "error",
-  "vitest/valid-expect": "error",
-  "vitest/valid-expect-in-promise": "error",
-  "vitest/valid-title": "error",
+  "dipper/no-concurrent-snapshots": "error",
+  "bun-test/valid-describe-callback": "error",
+  "bun-test/valid-expect": ["error", { maxArgs: 2 }],
+  "bun-test/valid-expect-in-promise": "error",
+  "bun-test/valid-title": "error",
 };
 
 /** The React Hooks plugin's recommended set. */
@@ -350,7 +351,12 @@ const NOT_TYPED: DummyRuleMap = {
 
 export default defineConfig({
   plugins: ["typescript"],
-  jsPlugins: ["@eslint-community/eslint-plugin-eslint-comments", "./scripts/lint/rules.ts"],
+  jsPlugins: [
+    "@eslint-community/eslint-plugin-eslint-comments",
+    "./scripts/lint/rules.ts",
+    { name: "bun-test", specifier: "eslint-plugin-jest" },
+  ],
+  settings: { jest: { globalPackage: "bun:test" } },
   categories: { correctness: "off" },
   options: { typeAware: true, reportUnusedDisableDirectives: "error" },
   env: { builtin: true },
@@ -395,7 +401,7 @@ export default defineConfig({
     "no-restricted-properties": ["error", NO_ENV, ...NO_STREAMS],
     "no-restricted-imports": [
       "error",
-      { paths: [NO_VITEST, ...NO_ENV_IMPORTS], patterns: [NO_PI] },
+      { paths: [NO_BUN_TEST, ...NO_ENV_IMPORTS], patterns: [NO_PI] },
     ],
 
     // Each outside API has one module that calls it (CONCEPT.md), so its errors, retries, and
@@ -445,7 +451,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["**/*.test.{ts,tsx}", "**/test/**/*.{ts,tsx}", "vitest.*.ts"],
+      files: ["**/*.test.{ts,tsx}", "**/test/**/*.{ts,tsx}"],
       rules: {
         "no-restricted-imports": ["error", { paths: NO_ENV_IMPORTS, patterns: [NO_PI] }],
       },
@@ -453,7 +459,7 @@ export default defineConfig({
     {
       files: ["**/*.test.{ts,tsx}"],
       plugins: ["vitest"],
-      rules: { ...VITEST, "max-lines-per-function": "off", "max-nested-callbacks": "off" },
+      rules: { ...TEST_RULES, "max-lines-per-function": "off", "max-nested-callbacks": "off" },
     },
     {
       // Dipper does not use the React Compiler.
@@ -476,7 +482,7 @@ export default defineConfig({
     {
       // The one package that imports Pi.
       files: ["packages/agent/**/*.ts"],
-      rules: { "no-restricted-imports": ["error", { paths: [NO_VITEST, ...NO_ENV_IMPORTS] }] },
+      rules: { "no-restricted-imports": ["error", { paths: [NO_BUN_TEST, ...NO_ENV_IMPORTS] }] },
     },
     {
       files: ["packages/agent/**/*.test.ts", "packages/agent/**/test/**/*.ts"],
@@ -509,7 +515,7 @@ export default defineConfig({
         "packages/core/src/typesafe/client.ts",
         "packages/ui/src/client/api.ts",
         "packages/server/src/email.ts",
-        "vitest.setup.test.ts",
+        "scripts/test/setup.test.ts",
       ],
       rules: { "no-restricted-globals": "off" },
     },

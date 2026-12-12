@@ -1,7 +1,7 @@
 // The plain words rule: every conversation reads it, and someone who doesn't build also gets
 // core's list of words, so the agent explains a load, a cube, or a publish the same way.
 import { PLAIN_WORDS, type Person } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { personSection } from "./person.ts";
 import { sharedRules } from "./sets.ts";
 

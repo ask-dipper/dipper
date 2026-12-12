@@ -2,7 +2,7 @@
 // access.yaml, each change commits as them, and the next request sees it.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runAccess } from "../test/access-op.ts";

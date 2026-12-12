@@ -1,5 +1,5 @@
 // Reading the apps a hub file with problems names (concept/apps.md#hubs).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { appsNamedIn } from "./files.ts";
 
 describe("appsNamedIn", () => {

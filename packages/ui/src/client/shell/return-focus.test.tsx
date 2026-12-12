@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { renderHook } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { useReturnFocus } from "./return-focus.ts";
 
 it("takes over dialog focus restoration and returns focus to the original control", () => {

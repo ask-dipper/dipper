@@ -1,5 +1,5 @@
 import type { DateRangeValue, Unit } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { datesText, periodName, ruleText } from "./date-range-text.ts";
 
 // November 18, 2026 is a Wednesday.

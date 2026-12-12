@@ -10,7 +10,8 @@ import {
 } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { messageText } from "../conversations/shown.ts";
 import { answerAfter, questionsIn, runs, testAgent, testRepo } from "../test/fixtures.ts";
@@ -125,7 +126,7 @@ describe("RoutineRunner", () => {
       expect.objectContaining({ type: "agent", text: "Conversion held at 3.4%." }),
     ]);
 
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(ledger.runs().length).toBeGreaterThanOrEqual(2);
       expect(ledger.runs().at(-1)?.inputTokens).toBeGreaterThan(0);
     });
@@ -285,7 +286,7 @@ Check orders for the named campaign.`,
     await routines.create({
       ...oneOff({ id: "r-del", conversation: id }),
     });
-    await expect(agent.remove(SAM, id)).resolves.toBe(true);
+    expect(await agent.remove(SAM, id)).toBe(true);
     const after = await routines.get("r-del");
     expect(after?.state).toBe("paused");
     expect(after?.pausedReason).toContain("removed from chat history");

@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { ListedCube, QueryInput } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi, afterEach } from "vitest";
+import { expect, test, vi, afterEach } from "bun:test";
 import type { Api } from "../../api.ts";
 import { PageChatProvider } from "../../page-chat.ts";
 import { reportWrote } from "../../data/change-signal.ts";
@@ -270,7 +269,9 @@ test("a filter narrows the rows and the metrics, and its pill removes it", async
   const pill = await screen.findByRole("button", {
     name: "Remove filter: Sales channel is web",
   });
-  const filters = [{ member: "orders.sales_channel", operator: "equals", values: ["web"] }];
+  const filters = [
+    { member: "orders.sales_channel", operator: "equals" as const, values: ["web"] },
+  ];
   expect(asked.at(-1)?.filters).toEqual(filters);
   fireEvent.click(pill);
   await waitFor(() => {

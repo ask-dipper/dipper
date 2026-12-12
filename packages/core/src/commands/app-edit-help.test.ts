@@ -1,6 +1,6 @@
 import { parseDocument, type Document } from "yaml";
 import Value from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { AppOp, COMPONENT_TYPES } from "@dipper/contracts";
 import { applyOp } from "../apps/ops/apply.ts";
 import { appEdit } from "./app-drafts.ts";

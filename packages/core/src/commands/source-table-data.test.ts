@@ -3,7 +3,7 @@
 // connection, and table.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { CommandError } from "../errors.ts";
 import type { Drops } from "../loads/drop-runner.ts";
 import { DROPS } from "../loads/drop-runner.ts";
@@ -104,12 +104,12 @@ describe("source.table.data.remove", () => {
     start.mockRejectedValueOnce(
       new CommandError("not_set_up", "Dagster has no source_table_drop job."),
     );
-    await expect(runCommand("source.table.data.remove", OLD, context)).resolves.toMatchObject({
+    expect(await runCommand("source.table.data.remove", OLD, context)).toMatchObject({
       ok: false,
       error: { code: "not_set_up", message: "Dagster has no source_table_drop job." },
     });
     const { drops: _none, ...without } = context;
-    await expect(runCommand("source.table.data.remove", OLD, without)).resolves.toMatchObject({
+    expect(await runCommand("source.table.data.remove", OLD, without)).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },
     });

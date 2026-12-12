@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { KeyForm } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { AnswerToolsProvider, PLAIN_LOOK } from "./answer-tools.ts";
 import { KeyFormCard, type SetKey } from "./key-form.tsx";
 import { rowsOf } from "./rows.ts";

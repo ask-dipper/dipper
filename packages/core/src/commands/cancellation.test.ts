@@ -2,7 +2,8 @@
 import { writeFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { contextFor } from "../context.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { runCommand } from "../registry.ts";
@@ -95,17 +96,17 @@ it.each(cases)("cancels $name during $target after $skip earlier requests", asyn
   };
   const running = runCommand(scenario.name, scenario.input, context);
   try {
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(held).toBeDefined();
     });
     expect(caller.signal.aborted).toBe(false);
     const sent = paths.length;
     caller.abort();
     // The server sees the active HTTP connection close without sending a reply.
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(held?.destroyed).toBe(true);
     });
-    await expect(running).resolves.toEqual({
+    expect(await running).toEqual({
       ok: false,
       error: {
         code: "upstream",
@@ -128,8 +129,8 @@ it("keeps static input options local even with a cancelled caller", async () => 
     ...(await contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" })),
     signal: AbortSignal.abort(),
   };
-  await expect(
-    runCommand("input.options", { app: "weekly-sales", input: "region" }, context),
-  ).resolves.toEqual({ ok: true, result: { options: ["north", "south"] } });
+  expect(
+    await runCommand("input.options", { app: "weekly-sales", input: "region" }, context),
+  ).toEqual({ ok: true, result: { options: ["north", "south"] } });
   expect(paths).toEqual([]);
 });

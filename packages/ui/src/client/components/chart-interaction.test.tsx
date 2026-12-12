@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { scaleLinear, scaleTime } from "@visx/scale";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { useChartInteraction, timeX } from "@dipper/charts";
 
 const domain = [new Date(0), new Date(1000)];

@@ -1,13 +1,13 @@
-// @vitest-environment happy-dom
 // The chat panel grows to a full page from where it is docked, and docks the same way (expand.ts).
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter, stubGlobal, restoreStubs } from "../../../../../scripts/test/stubs.ts";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { navigate } from "../navigation/location.tsx";
 import { ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 function panel(): HTMLElement {
@@ -129,7 +129,7 @@ describe("the chat panel's expand", () => {
   });
 
   it("is a full page in a window too narrow to dock in, with no way to dock", async () => {
-    vi.stubGlobal("innerWidth", 500);
+    stubGlobal("innerWidth", 500);
     try {
       show(fakeChat());
       await screen.findByRole("button", { name: "Ask" });
@@ -143,14 +143,14 @@ describe("the chat panel's expand", () => {
       expect(screen.getByRole("button", { name: "Close chat" })).toBeTruthy();
 
       // Widened, it docks, and can expand again.
-      vi.stubGlobal("innerWidth", 1280);
+      stubGlobal("innerWidth", 1280);
       act(() => {
         window.dispatchEvent(new Event("resize"));
       });
       expect(fillsPage()).toBe(false);
       expect(screen.getByRole("button", { name: "Expand chat" })).toBeTruthy();
     } finally {
-      vi.unstubAllGlobals();
+      restoreStubs();
     }
   });
 });

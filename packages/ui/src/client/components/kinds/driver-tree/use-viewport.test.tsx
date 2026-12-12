@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { stubGlobal } from "../../../../../../../scripts/test/stubs.ts";
 import { useTreeViewport } from "./use-viewport.ts";
 
 it("observes a hidden tree just until it can fit, then fits only changes of size", () => {
@@ -10,7 +10,7 @@ it("observes a hidden tree just until it can fit, then fits only changes of size
   const disconnect = vi.fn();
   const observe = vi.fn();
   let resize: (() => void) | undefined;
-  vi.stubGlobal(
+  stubGlobal(
     "ResizeObserver",
     class Observer {
       constructor(callback: (entries: { contentRect: DOMRect }[]) => void) {

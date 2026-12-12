@@ -1,6 +1,6 @@
 // lineage.get command tests: role enforcement, neighborhood slicing, and unknown-node errors.
 import { Value } from "typebox/value";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { LineageGraph } from "../lineage/schema.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";

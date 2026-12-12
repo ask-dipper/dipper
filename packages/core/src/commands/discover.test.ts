@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
@@ -159,32 +159,30 @@ describe("discover", () => {
   });
 
   it("lists everything the caller can see for empty text", async () => {
-    await expect(runCommand("discover", { text: " " }, contextAs("sam@acme.com"))).resolves.toEqual(
-      {
-        ok: true,
-        result: {
-          definitions: [channel, count, grossSales, netRevenue, orderedAt, visitsChannel],
-          terms: [wholesaleAccount],
-          apps: [
-            { id: "customer-retention", title: "Customer retention" },
-            { id: "executive-overview", title: "Executive overview" },
-            { id: "inventory-health", title: "Inventory health" },
-            { id: "paid-acquisition", title: "Paid acquisition" },
-            productPerformance,
-            { id: "returns-exchanges", title: "Returns & exchanges" },
-            { id: "storefront-funnel", title: "Storefront funnel" },
-            weeklySales,
-          ],
-          ambiguous: [],
-        },
+    expect(await runCommand("discover", { text: " " }, contextAs("sam@acme.com"))).toEqual({
+      ok: true,
+      result: {
+        definitions: [channel, count, grossSales, netRevenue, orderedAt, visitsChannel],
+        terms: [wholesaleAccount],
+        apps: [
+          { id: "customer-retention", title: "Customer retention" },
+          { id: "executive-overview", title: "Executive overview" },
+          { id: "inventory-health", title: "Inventory health" },
+          { id: "paid-acquisition", title: "Paid acquisition" },
+          productPerformance,
+          { id: "returns-exchanges", title: "Returns & exchanges" },
+          { id: "storefront-funnel", title: "Storefront funnel" },
+          weeklySales,
+        ],
+        ambiguous: [],
       },
-    );
+    });
   });
 
   it("marks what the text names by title or alias, and lists it first", async () => {
-    await expect(
-      runCommand("discover", { text: "Net revenue, by channel?" }, contextAs("sam@acme.com")),
-    ).resolves.toEqual({
+    expect(
+      await runCommand("discover", { text: "Net revenue, by channel?" }, contextAs("sam@acme.com")),
+    ).toEqual({
       ok: true,
       result: {
         definitions: [
@@ -201,9 +199,9 @@ describe("discover", () => {
   });
 
   it("flags a word that names more than one metric, with each one it could mean", async () => {
-    await expect(
-      runCommand("discover", { text: "sales by channel" }, contextAs("sam@acme.com")),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("discover", { text: "sales by channel" }, contextAs("sam@acme.com")),
+    ).toMatchObject({
       ok: true,
       result: {
         ambiguous: [{ words: "sales", names: ["orders.gross_sales", "orders.net_revenue"] }],
@@ -212,9 +210,9 @@ describe("discover", () => {
   });
 
   it("lets a longer name win over a word inside it", async () => {
-    await expect(
-      runCommand("discover", { text: "gross sales" }, contextAs("sam@acme.com")),
-    ).resolves.toEqual({
+    expect(
+      await runCommand("discover", { text: "gross sales" }, contextAs("sam@acme.com")),
+    ).toEqual({
       ok: true,
       result: {
         definitions: [{ ...grossSales, exact: true }, netRevenue],
@@ -226,42 +224,38 @@ describe("discover", () => {
   });
 
   it("matches whole words, so count doesn't match discounts or account", async () => {
-    await expect(
-      runCommand("discover", { text: "counts" }, contextAs("sam@acme.com")),
-    ).resolves.toEqual({
+    expect(await runCommand("discover", { text: "counts" }, contextAs("sam@acme.com"))).toEqual({
       ok: true,
       result: { definitions: [{ ...count, exact: true }], terms: [], apps: [], ambiguous: [] },
     });
   });
 
   it("scores a word that appears in the singular or the plural", async () => {
-    await expect(
-      runCommand("discover", { text: "refund" }, contextAs("sam@acme.com")),
-    ).resolves.toEqual({
+    expect(await runCommand("discover", { text: "refund" }, contextAs("sam@acme.com"))).toEqual({
       ok: true,
       result: { definitions: [grossSales, netRevenue], terms: [], apps: [], ambiguous: [] },
     });
   });
 
   it("doesn't count one-letter words, which appear in almost every entry", async () => {
-    await expect(
-      runCommand("discover", { text: "what's net revenue" }, contextAs("sam@acme.com")),
-    ).resolves.toEqual({
+    expect(
+      await runCommand("discover", { text: "what's net revenue" }, contextAs("sam@acme.com")),
+    ).toEqual({
       ok: true,
       result: { definitions: [{ ...netRevenue, exact: true }], terms: [], apps: [], ambiguous: [] },
     });
   });
 
   it("finds only the members and apps the person's groups can see", async () => {
-    await expect(
-      runCommand("discover", { text: "cost margins" }, contextAs("sam@acme.com")),
-    ).resolves.toEqual({
+    expect(
+      await runCommand("discover", { text: "cost margins" }, contextAs("sam@acme.com")),
+    ).toEqual({
       ok: true,
       result: { definitions: [], terms: [], apps: [], ambiguous: [] },
     });
-    await expect(
-      runCommand("discover", { text: "cost margins" }, contextAs("maya@acme.com")),
-    ).resolves.toEqual({
+    expect(
+      await runCommand("discover", { text: "cost margins" }, contextAs("maya@acme.com")),
+    ).toEqual({
       ok: true,
       result: {
         definitions: [
@@ -286,9 +280,13 @@ describe("discover", () => {
   });
 
   it("marks a term the text names, which has no data to query", async () => {
-    await expect(
-      runCommand("discover", { text: "Which retailer orders most?" }, contextAs("sam@acme.com")),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand(
+        "discover",
+        { text: "Which retailer orders most?" },
+        contextAs("sam@acme.com"),
+      ),
+    ).toMatchObject({
       ok: true,
       result: { terms: [{ ...wholesaleAccount, exact: true }], ambiguous: [] },
     });
@@ -298,7 +296,7 @@ describe("discover", () => {
     const brokenRepo = await mkdtemp(join(tmpdir(), "dipper-discover-"));
     await writeFile(join(brokenRepo, "terms.yml"), "wholesale_account: { title: Wholesale }\n");
     const context = { ...contextAs("sam@acme.com"), repoDir: brokenRepo };
-    await expect(runCommand("discover", { text: "retailer" }, context)).resolves.toMatchObject({
+    expect(await runCommand("discover", { text: "retailer" }, context)).toMatchObject({
       ok: false,
       error: { code: "invalid_file" },
     });
@@ -319,16 +317,16 @@ describe("discover", () => {
     ]);
     try {
       const context = contextAs("sam@acme.com");
-      await expect(runCommand("discover", { text: "revenue" }, context)).resolves.toMatchObject({
+      expect(await runCommand("discover", { text: "revenue" }, context)).toMatchObject({
         ok: true,
         result: {
           definitions: [{ name: "orders.net_revenue", exact: true }],
           ambiguous: [],
         },
       });
-      await expect(
-        runCommand("discover", { text: "revenue", include_unlisted: true }, context),
-      ).resolves.toMatchObject({
+      expect(
+        await runCommand("discover", { text: "revenue", include_unlisted: true }, context),
+      ).toMatchObject({
         ok: true,
         result: {
           definitions: [
@@ -419,24 +417,16 @@ describe("discover", () => {
         { text: "" },
         { ...contextAs("maya@acme.com"), repoDir: dir },
       );
-      const mayaPlatform: unknown = expect.arrayContaining([
-        expect.objectContaining({
-          name: "scorecard.platform",
-          splitsOnly: ["scorecard.total_ad_spend"],
-        }),
-      ]);
-      expect(maya).toMatchObject({
-        ok: true,
-        result: {
-          definitions: mayaPlatform,
-        },
+      expect(maya.ok).toBe(true);
+      const definitions = maya.ok
+        ? Value.Parse(Type.Object({ definitions: Type.Array(Definition) }), maya.result).definitions
+        : [];
+      expect(
+        definitions.find((definition) => definition.name === "scorecard.platform"),
+      ).toMatchObject({
+        splitsOnly: ["scorecard.total_ad_spend"],
       });
-      const day = maya.ok
-        ? Value.Parse(
-            Type.Object({ definitions: Type.Array(Definition) }),
-            maya.result,
-          ).definitions.find((definition) => definition.name === "scorecard.day")
-        : undefined;
+      const day = definitions.find((definition) => definition.name === "scorecard.day");
       expect(day).toBeDefined();
       expect(day).not.toHaveProperty("splitsOnly");
     } finally {

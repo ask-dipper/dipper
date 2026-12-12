@@ -1,6 +1,7 @@
 // Pages a download through the real Cube in the local stack (compose.yaml), which must send each
 // query's total. `pnpm test:stack` starts the stack first.
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { readTestStack } from "../config.ts";
 import type { LoadRequest } from "./client.ts";
 import { startDownload } from "./download.ts";
@@ -31,7 +32,7 @@ it("reads Cube's total with the first page, then the rest of the rows a page at 
     days.push(...page.rows.map((row) => row["orders.ordered_at.day"]));
   }
   expect(days).toEqual([1, 2, 3, 4, 5, 6, 7].map((day) => `2025-03-0${String(day)}T00:00:00.000`));
-  await expect(startDownload(6, 3)(cube, request)).rejects.toMatchObject({
+  expect(await rejectionOf(startDownload(6, 3)(cube, request))).toMatchObject({
     code: "invalid_input",
   });
 });

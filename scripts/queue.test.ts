@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 
 const QUEUE = resolve(import.meta.dirname, "queue.sh");
 const COMMAND = ["sh", "-c", 'printf "finished\\n"; exit 7'];

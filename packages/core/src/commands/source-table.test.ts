@@ -5,7 +5,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { parse } from "yaml";
 import { locationRunner } from "../test/location-runner.ts";
@@ -142,7 +142,7 @@ describe("source.table.options", () => {
   it("lists a pasted URL's tabs through Pipelines' job, started as the person", async () => {
     const { context, lookups } = await client();
     const pasted = { ...CATALOG, from: URL };
-    await expect(runCommand("source.table.options", pasted, context)).resolves.toEqual({
+    expect(await runCommand("source.table.options", pasted, context)).toEqual({
       ok: true,
       result: { ...CATALOG, run: { id: "r-tabs", status: "succeeded" }, options: OPTIONS },
     });
@@ -158,7 +158,7 @@ describe("source.table.options", () => {
   it("looks for a connection client.yaml doesn't list yet, once its key is saved", async () => {
     const { context, lookups } = await client();
     const unlisted = { ...LOOKUP, connection: "unlisted" };
-    await expect(runCommand("source.table.options", unlisted, context)).resolves.toMatchObject({
+    expect(await runCommand("source.table.options", unlisted, context)).toMatchObject({
       ok: true,
       result: { connection: "unlisted", options: OPTIONS },
     });
@@ -180,7 +180,7 @@ describe("source.table.options", () => {
       return Promise.resolve({ run: { id: "r-tabs", status: "queued" } });
     });
     const asked = { ...context, signal: stop.signal };
-    await expect(runCommand("source.table.options", LOOKUP, asked)).resolves.toEqual({
+    expect(await runCommand("source.table.options", LOOKUP, asked)).toEqual({
       ok: true,
       result: {
         ...CATALOG,
@@ -230,7 +230,7 @@ describe("source.table.options", () => {
     expect(older.lookups.start).not.toHaveBeenCalled();
     const { context } = await client();
     const { lookups: _none, ...without } = context;
-    await expect(runCommand("source.table.options", LOOKUP, without)).resolves.toMatchObject({
+    expect(await runCommand("source.table.options", LOOKUP, without)).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },
     });
@@ -393,7 +393,7 @@ describe("source.table.add", () => {
     const { context, clientYaml, repoDir, lookups } = await client();
     cube.replies.push(holding("orders", "inventory"));
     const returns = { ...VENDOR, table: "returns", settings: { mode: "snapshot" } };
-    await expect(runCommand("source.table.add", returns, context)).resolves.toMatchObject({
+    expect(await runCommand("source.table.add", returns, context)).toMatchObject({
       ok: true,
       result: {
         ...VENDOR,
@@ -521,7 +521,7 @@ describe("source.table.remove", () => {
   it("takes a BigQuery connection's table out the same way", async () => {
     const { context, clientYaml } = await client();
     const orders = { ...VENDOR, table: "orders" };
-    await expect(runCommand("source.table.remove", orders, context)).resolves.toMatchObject({
+    expect(await runCommand("source.table.remove", orders, context)).toMatchObject({
       ok: true,
       result: {
         ...orders,
@@ -613,7 +613,7 @@ describe("source.table.remove", () => {
     expect(messageOf(unknown)).toBe(
       "client.yaml lists no table budget under google_sheets.catalog. It lists item_master, targets.",
     );
-    await expect(runCommand("source.table.remove", TARGETS_TAB, context)).resolves.toMatchObject({
+    expect(await runCommand("source.table.remove", TARGETS_TAB, context)).toMatchObject({
       ok: true,
     });
     const last = await runCommand(
@@ -650,7 +650,7 @@ describe("the source.table commands", () => {
       ["source.table.remove", TARGETS_TAB],
       ["source.table.data.remove", { ...CATALOG, table: "old_tab" }],
     ] as const) {
-      await expect(runCommand(name, input, context)).resolves.toMatchObject({
+      expect(await runCommand(name, input, context)).toMatchObject({
         ok: false,
         error: { code: "forbidden" },
       });

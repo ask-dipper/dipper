@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { historyGoing, type HistoryLoad } from "./history.ts";
 
 const load = (status: HistoryLoad["status"]): HistoryLoad => ({

@@ -1,11 +1,10 @@
-// @vitest-environment happy-dom
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { renderComponent } from "../../../../test/client/components/page.tsx";
 
-vi.mock("../data-table.tsx", () => ({ DataTable: () => <table /> }));
-vi.mock("../combo-chart.tsx", () => ({ ComboChart: () => <div>Chart drawn</div> }));
+await vi.mock("../data-table.tsx", () => ({ DataTable: () => <table /> }));
+await vi.mock("../combo-chart.tsx", () => ({ ComboChart: () => <div>Chart drawn</div> }));
 
 const columns: DatasetResult["columns"] = [
   { name: "channel", title: "Channel", type: "string" },

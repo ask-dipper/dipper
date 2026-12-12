@@ -1,5 +1,5 @@
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { combo, AnswerComponent, boundOf } from "@dipper/contracts";
 
 const chart = {

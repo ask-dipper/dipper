@@ -1,7 +1,7 @@
 // context.get and context.publish over made-up client repos.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 import {
@@ -20,7 +20,7 @@ const TEXT = "Acme sells outdoor apparel online and through wholesale stockists.
 describe("context.get", () => {
   it("returns null where the brand has no context.md", async () => {
     const repoDir = await clientRepo(false);
-    await expect(runCommand("context.get", {}, as("sam@acme.com", repoDir))).resolves.toEqual({
+    expect(await runCommand("context.get", {}, as("sam@acme.com", repoDir))).toEqual({
       ok: true,
       result: { text: null, warnings: [] },
     });
@@ -36,13 +36,13 @@ describe("context.publish", () => {
       as("maya@acme.com", repoDir),
     );
     expect(published).toEqual({ ok: true, result: { text: `${TEXT}\n`, warnings: [] } });
-    await expect(readFile(join(repoDir, "context.md"), "utf8")).resolves.toBe(`${TEXT}\n`);
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await readFile(join(repoDir, "context.md"), "utf8")).toBe(`${TEXT}\n`);
+    expect(await logOf(repoDir)).toEqual([
       "maya@acme.com: Change the brand context",
       "setup@acme.com: Start",
     ]);
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
-    await expect(runCommand("context.get", {}, as("sam@acme.com", repoDir))).resolves.toEqual({
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
+    expect(await runCommand("context.get", {}, as("sam@acme.com", repoDir))).toEqual({
       ok: true,
       result: { text: `${TEXT}\n`, warnings: [] },
     });
@@ -51,9 +51,9 @@ describe("context.publish", () => {
   it("saves text with numbers in it, and warns about them", async () => {
     const repoDir = await clientRepo(false);
     const text = `${TEXT} Wholesale is 40% of revenue.\n`;
-    await expect(
-      runCommand("context.publish", { text }, as("nia@acme.com", repoDir)),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("context.publish", { text }, as("nia@acme.com", repoDir)),
+    ).toMatchObject({
       ok: true,
       result: { text, warnings: [expect.stringContaining('"40%"')] },
     });
@@ -61,8 +61,8 @@ describe("context.publish", () => {
 
   it("runs for an admin with write-scoped MCP", async () => {
     const repoDir = await clientRepo(false);
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "context.publish",
         { text: TEXT },
         {
@@ -70,7 +70,7 @@ describe("context.publish", () => {
           surface: { name: "mcp", scope: "write" },
         },
       ),
-    ).resolves.toEqual({ ok: true, result: { text: `${TEXT}\n`, warnings: [] } });
+    ).toEqual({ ok: true, result: { text: `${TEXT}\n`, warnings: [] } });
   });
 
   it("keeps contact details when a model tries to publish a masked copy", async () => {
@@ -78,28 +78,28 @@ describe("context.publish", () => {
     const repoDir = await clientRepoWith("context.md", original, true);
     const admin = as("maya@acme.com", repoDir);
     const chat = { ...admin, surface: { name: "chat" as const } };
-    await expect(runCommand("context.get", {}, chat)).resolves.toEqual({
+    expect(await runCommand("context.get", {}, chat)).toEqual({
       ok: true,
       result: { text: "Contact [email].\n", warnings: [] },
     });
     const input = { text: "For help, contact [email]." };
-    await expect(runCommand("context.publish", input, chat)).resolves.toMatchObject({
+    expect(await runCommand("context.publish", input, chat)).toMatchObject({
       ok: false,
       error: { code: "conflict" },
     });
-    await expect(readFile(join(repoDir, "context.md"), "utf8")).resolves.toBe(original);
-    await expect(logOf(repoDir)).resolves.toHaveLength(2);
-    await expect(
-      runCommand("context.publish", { text: "Help: support@brand.example." }, admin),
-    ).resolves.toMatchObject({ ok: true });
+    expect(await readFile(join(repoDir, "context.md"), "utf8")).toBe(original);
+    expect(await logOf(repoDir)).toHaveLength(2);
+    expect(
+      await runCommand("context.publish", { text: "Help: support@brand.example." }, admin),
+    ).toMatchObject({ ok: true });
   });
 
   it("refuses developers and support accounts before checking input", async () => {
     const repoDir = await clientRepo(false);
     const denied = failed("forbidden", "context.publish is for admins only.");
     for (const context of [as("omar@acme.com", repoDir), supportContext(repoDir, cube)]) {
-      await expect(runCommand("context.publish", {}, context)).resolves.toEqual(denied);
-      await expect(runCommand("context.publish", { text: TEXT }, context)).resolves.toEqual(denied);
+      expect(await runCommand("context.publish", {}, context)).toEqual(denied);
+      expect(await runCommand("context.publish", { text: TEXT }, context)).toEqual(denied);
     }
   });
 });

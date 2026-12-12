@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Agent, CommandRun } from "@dipper/agent";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../test/rejection.ts";
 import { parseCase } from "./case.ts";
 import { checkCase } from "./checks.ts";
 import { plantedWeb, runCase } from "./run.ts";
@@ -112,7 +113,7 @@ describe("follow-up", () => {
     );
     expect(runRecord.asked.map(({ kind }) => kind)).toEqual(["ask"]);
     expect(runRecord.followUp?.answer).toBe("I used September.");
-    expect(runRecord.followUp?.history).toContainEqual(
+    expect(runRecord.followUp?.history).toContainEqual<unknown>(
       expect.objectContaining({
         type: "answers",
         sets: [
@@ -169,6 +170,6 @@ describe("follow-up", () => {
 describe("plantedWeb", () => {
   it("reads no page the case didn't plant", async () => {
     const web = plantedWeb({ [PAGE]: "Hello" });
-    await expect(web.read("https://other.example/")).rejects.toThrow("No page at");
+    expect((await rejectionOf(web.read("https://other.example/"))).message).toMatch("No page at");
   });
 });

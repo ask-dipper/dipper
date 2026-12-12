@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
 // Turning layout editing on and off on an app's page (concept/apps.md#layout): off until the
 // editor asks for it, and already on when the app has a draft.
 import type { DraftView, LiveApp } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
 import type { Api } from "../../api.ts";
 import { draftView, liveApp } from "../../../../test/client/fake-api.ts";
 import { AppPage } from "./app-page.tsx";
@@ -34,12 +34,12 @@ const pageApi = (commands: Partial<Api> = {}): Api => appPageApi(PUBLISHED, comm
 const editable = (): number => document.querySelectorAll("[data-tile][data-editable]").length;
 
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-11-10T18:00:00.000Z"));
+  fakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
+  currentClock().setSystemTime(new Date("2026-11-10T18:00:00.000Z"));
   window.history.replaceState(null, "", "/apps/sales");
 });
 afterEach(() => {
-  vi.useRealTimers();
+  restoreClock();
 });
 
 describe("the layout's edit mode", () => {

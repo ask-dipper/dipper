@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { DatasetResult } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter, stubGlobal } from "../../../../../scripts/test/stubs.ts";
 import type { Cell } from "../data/format.ts";
 import { Kpi } from "./kpi.tsx";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
@@ -98,8 +98,8 @@ describe("Kpi", () => {
     };
     // Simulate a narrow 160px card barrier where each character is 0.65 * fontSize wide.
     const availableWidth = 160;
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(availableWidth);
-    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
+    spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(availableWidth);
+    spyOnGetter(HTMLElement.prototype, "scrollWidth").mockImplementation(function (
       this: HTMLElement,
     ) {
       const p = this.closest("p");
@@ -142,9 +142,9 @@ describe("Kpi", () => {
         triggerResize = undefined;
       }
     }
-    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => availableWidth);
-    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
+    stubGlobal("ResizeObserver", FakeResizeObserver);
+    spyOnGetter(HTMLElement.prototype, "clientWidth").mockImplementation(() => availableWidth);
+    spyOnGetter(HTMLElement.prototype, "scrollWidth").mockImplementation(function (
       this: HTMLElement,
     ) {
       const p = this.closest("p");

@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { contractWithoutStaging, messageOf, setUp } from "../test/sources.ts";
 
 describe("source.tables", () => {
   it("lists each source's tables by name, with how many columns each has", async () => {
     const { context } = await setUp();
-    await expect(runCommand("source.tables", {}, context)).resolves.toEqual({
+    expect(await runCommand("source.tables", {}, context)).toEqual({
       ok: true,
       result: {
         schema: "<DBT_NAMESPACE>_staging",
@@ -111,7 +111,7 @@ describe("source.tables", () => {
 
   it("answers with no sources when nothing holds the word", async () => {
     const { context } = await setUp();
-    await expect(runCommand("source.tables", { search: "weather" }, context)).resolves.toEqual({
+    expect(await runCommand("source.tables", { search: "weather" }, context)).toEqual({
       ok: true,
       result: { schema: "<DBT_NAMESPACE>_staging", sources: [] },
     });
@@ -136,7 +136,7 @@ describe("source.tables", () => {
 
   it("is for developers", async () => {
     const { context } = await setUp("sam@acme.com");
-    await expect(runCommand("source.tables", {}, context)).resolves.toMatchObject({
+    expect(await runCommand("source.tables", {}, context)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });

@@ -1,6 +1,6 @@
 // Who may run each draft command: editors only, on an app they can see
 // (concept/edit-lifecycle.md#who-can-edit-and-publish). The lock's rule is in apps/permissions.ts.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { git } from "../repo/git.ts";
 import { failed } from "./client-repo.ts";
 import { draftsRepo } from "../test/drafts-repo.ts";
@@ -26,10 +26,10 @@ describe("the draft commands", () => {
     const repo = await draftsRepo(fake.cube);
     const commit = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
     for (const [name, input] of calls(commit)) {
-      await expect(repo.run("sam@acme.com", name, input)).resolves.toEqual(
+      expect(await repo.run("sam@acme.com", name, input)).toEqual(
         failed("forbidden", `${name} needs the editor role or higher.`),
       );
-      await expect(repo.run("ana@acme.com", name, input)).resolves.toEqual(
+      expect(await repo.run("ana@acme.com", name, input)).toEqual(
         failed("not_found", "There is no app sales."),
       );
     }

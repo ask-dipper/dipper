@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { AlertStart, AlertView, CheckResult } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { pickChoice } from "../../../../test/client/pick-choice.ts";
 import type { NewAlert } from "../../stack-api.ts";
 import { ApiError } from "../../api.ts";

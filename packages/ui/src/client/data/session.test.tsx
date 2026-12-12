@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
 import type { Session } from "../api.ts";
 import { NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
@@ -38,7 +38,7 @@ test("a name saved on Profile shows in the top bar without loading the page agai
     target: { value: "Robin Park" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(avatar.textContent).toBe("RP");
   });
   fireEvent.keyDown(avatar, { key: "Enter" });

@@ -1,5 +1,5 @@
 // A group's names in a file change in place, and every other character stays.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { namesGroup, removeGroupIn, renameGroupIn } from "./group-names.ts";
 
 const CUBES = `cubes:

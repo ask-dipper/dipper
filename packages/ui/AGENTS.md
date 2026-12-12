@@ -46,7 +46,7 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
 
 ## Tests and stories
 
-- A component test is `*.test.tsx` and starts with `// @vitest-environment happy-dom`.
+- Bun gives each `*.test.tsx` file its own happy-dom window (`test/client/setup.ts`).
   `test/client/fake-api.ts` answers commands for tests and stories. Sample data is in `stories/`.
 - `src/client/stories.test.tsx` draws every story in light and dark mode, so a story that stops
   drawing fails `pnpm check`.

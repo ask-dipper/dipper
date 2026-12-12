@@ -2,7 +2,7 @@
 // made-up client repo and a fake Cube.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { memoryAlerts } from "../alerts/store.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
@@ -107,7 +107,7 @@ describe("model.rename of a metric", () => {
     cubeRuns(fake, "orders.cost");
     const renamed = await runCommand("model.rename", COGS, who);
     expect(renamed).toMatchObject({ ok: true });
-    await expect(read(repoDir, file)).resolves.toBe(
+    expect(await read(repoDir, file)).toBe(
       view.replace("includes: [cogs] #", "includes: [{ name: cost, alias: cogs }] #"),
     );
     expect((await logOf(repoDir))[0]).toBe(
@@ -137,7 +137,7 @@ describe("model.rename of a metric", () => {
     await git(repoDir, [...SETUP, "commit", "--quiet", "--message=Add a view by hand"]);
     cubeRuns(fake, "orders.cost");
     expect(await runCommand("model.rename", COGS, who)).toMatchObject({ ok: true });
-    await expect(read(repoDir, file)).resolves.toBe(
+    expect(await read(repoDir, file)).toBe(
       view
         .replace("includes: [count, cogs]", "includes: [count, { name: cost, alias: cogs }]")
         // Only the path that ends in orders: products has no cogs to rename.
@@ -148,7 +148,7 @@ describe("model.rename of a metric", () => {
   it("renames it in its cube, the access policy, and the app that shows it, in one commit", async () => {
     const { repoDir, who } = await omar();
     cubeRuns(fake, "orders.cost");
-    await expect(runCommand("model.rename", COGS, who)).resolves.toEqual({
+    expect(await runCommand("model.rename", COGS, who)).toEqual({
       ok: true,
       result: {
         name: "orders.cost",
@@ -158,13 +158,13 @@ describe("model.rename of a metric", () => {
         also: [],
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       ORDERS.replace("- name: cogs", "- name: cost").replace(
         "excludes: [cogs]",
         "excludes: [cost]",
       ),
     );
-    await expect(read(repoDir, "apps/sales/app.yaml")).resolves.toBe(
+    expect(await read(repoDir, "apps/sales/app.yaml")).toBe(
       SALES.replace("orders.cogs", "orders.cost"),
     );
     const log = await logOf(repoDir);
@@ -192,7 +192,7 @@ describe("model.rename of a metric", () => {
     expect(orders).toContain('sql: "{cost} / NULLIF({CUBE.cost} + {orders.cost}, 0)"');
     expect(orders).toContain("- name: cogs_share");
     expect(orders).toContain('sql: "{cogs_share}"');
-    await expect(read(repoDir, "model/cubes/products.yml")).resolves.toBe(
+    expect(await read(repoDir, "model/cubes/products.yml")).toBe(
       built.replace("{orders.cogs}", "{orders.cost}"),
     );
   });
@@ -201,29 +201,29 @@ describe("model.rename of a metric", () => {
     const { repoDir, who } = await omar();
     const rename = async (input: unknown): Promise<string> =>
       text(await runCommand("model.rename", input, who));
-    await expect(rename({ kind: "metric", name: "orders.cogs", to: "email" })).resolves.toBe(
+    expect(await rename({ kind: "metric", name: "orders.cogs", to: "email" })).toBe(
       "orders already has a metric, dimension, or segment named email. Pick another name.",
     );
-    await expect(rename({ kind: "metric", name: "orders.cogs", to: "cogs" })).resolves.toBe(
+    expect(await rename({ kind: "metric", name: "orders.cogs", to: "cogs" })).toBe(
       "orders.cogs already has that name.",
     );
-    await expect(rename({ kind: "metric", name: "orders.margin", to: "profit" })).resolves.toBe(
+    expect(await rename({ kind: "metric", name: "orders.margin", to: "profit" })).toBe(
       "There is no metric orders.margin.",
     );
-    await expect(rename({ kind: "metric", name: "orders.email", to: "address" })).resolves.toBe(
+    expect(await rename({ kind: "metric", name: "orders.email", to: "address" })).toBe(
       "orders.email isn't a metric. Rename it with kind dimension.",
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("refuses while a draft would change it", async () => {
     const { repoDir, who } = await omar();
     await runCommand("metric.draft", { ...BIG, name: "cogs", title: "Cost of goods" }, who);
-    await expect(runCommand("model.rename", COGS, who).then(text)).resolves.toBe(
+    expect(await runCommand("model.rename", COGS, who).then(text)).toBe(
       "orders.cogs has a draft. Publish it or discard it with draft.discard first, since a draft is kept by the name.",
     );
     await runCommand("draft.discard", { kind: "metric", name: "orders.cogs" }, who);
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("renames it in the drafts, alerts, and Home choices Dipper keeps, and says which", async () => {
@@ -252,7 +252,7 @@ describe("model.rename of a metric", () => {
         ],
       },
     });
-    await expect(homeChoices.get("li@acme.com")).resolves.toEqual(["orders.count", "orders.cost"]);
+    expect(await homeChoices.get("li@acme.com")).toEqual(["orders.count", "orders.cost"]);
     expect((await alerts.get("a1"))?.query).toEqual({
       measures: ["orders.cost", "orders.cogs_total"],
     });
@@ -266,8 +266,8 @@ describe("model.rename of a metric", () => {
     fake.replies.push({ error: "Compile error" });
     const failed = await runCommand("model.rename", COGS, who);
     expect(text(failed)).toContain("Cube couldn't run orders.cost, so nothing was renamed.");
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    await expect(read(repoDir, "apps/sales/app.yaml")).resolves.toBe(SALES);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await read(repoDir, "apps/sales/app.yaml")).toBe(SALES);
   });
 
   it("is for the people who may change the model", async () => {
@@ -307,7 +307,7 @@ describe("model.rename of a dimension or a segment", () => {
       ok: true,
       result: { name: "orders.large", was: "orders.big" },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(BUILT.replace("- name: big", "- name: large"));
+    expect(await ordersIn(repoDir)).toBe(BUILT.replace("- name: big", "- name: large"));
     expect(JSON.stringify(fake.queries)).toContain('"segments":["orders.large"]');
   });
 
@@ -322,11 +322,11 @@ describe("model.rename of a dimension or a segment", () => {
     fake.members.get("everyone")?.push({ name: "orders.large", kind: "segment" });
     cubeRuns(fake, "orders.count");
     const large = { kind: "segment", name: "orders.big", to: "large" };
-    await expect(runCommand("model.rename", large, who)).resolves.toMatchObject({
+    expect(await runCommand("model.rename", large, who)).toMatchObject({
       ok: true,
       result: { files: ["model/cubes/orders.yml", "apps/sales/app.yaml"] },
     });
-    await expect(read(repoDir, "apps/sales/app.yaml")).resolves.toBe(
+    expect(await read(repoDir, "apps/sales/app.yaml")).toBe(
       app.replace("segments: [orders.big]", "segments: [orders.large]"),
     );
   });
@@ -376,7 +376,7 @@ layout:
       data: [{ "orders.placed_at": "2026-11-01" }],
     });
     const placed = { kind: "dimension", name: "orders.ordered_at", to: "placed_at" };
-    await expect(runCommand("model.rename", placed, { ...who, alerts })).resolves.toMatchObject({
+    expect(await runCommand("model.rename", placed, { ...who, alerts })).toMatchObject({
       ok: true,
     });
     const after = await read(repoDir, "apps/weekly/app.yaml");

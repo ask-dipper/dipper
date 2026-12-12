@@ -1,6 +1,6 @@
 // A TypeBox schema as JSON Schema 2020-12.
 import Type from "typebox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { draft2020 } from "./json-schema.ts";
 
 describe("a schema as JSON Schema 2020-12", () => {

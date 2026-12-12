@@ -1,7 +1,7 @@
 // Images and CSV files in the chat routes (concept/chat.md#images): a message may carry them, past
 // the size other requests are held to, and only their owner reads images back.
 import { scriptedAgent } from "@dipper/agent/testing";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { call } from "../test/http-harness.ts";
 import { closeServers, NO_CUBE_URL, repoDir, startTestServer } from "../test/server-harness.ts";
 
@@ -88,9 +88,10 @@ describe("images in the chat routes", () => {
     await start();
     const { messages } = await conversation();
     const wrong = await as(SAM, messages, { text: "Look", images: [{ ...PNG, base64: "AAAA" }] });
+    const message: unknown = expect.stringMatching(/claims to be/);
     expect(wrong).toMatchObject({
       status: 400,
-      body: { ok: false, error: { code: "invalid_input", message: /claims to be/ } },
+      body: { ok: false, error: { code: "invalid_input", message } },
     });
   });
 
@@ -133,9 +134,10 @@ describe("CSV files in the chat routes", () => {
       status: 400,
       body: { ok: false, error: { code: "invalid_input" } },
     });
+    const message: unknown = expect.stringMatching(/a header row, then/);
     expect(await as(SAM, messages, { text: "", files: [csv("store,region\n")] })).toMatchObject({
       status: 400,
-      body: { ok: false, error: { code: "invalid_input", message: /a header row, then/ } },
+      body: { ok: false, error: { code: "invalid_input", message } },
     });
   });
 

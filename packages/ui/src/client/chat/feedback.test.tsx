@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // Thumbs under an answer: the box says where the rating goes before anything is sent.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { FeedbackProvider, type FeedbackTools } from "./feedback-tools.ts";
 import { AnswerFeedback } from "./feedback.tsx";
 

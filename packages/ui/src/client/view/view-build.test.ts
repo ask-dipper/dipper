@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 

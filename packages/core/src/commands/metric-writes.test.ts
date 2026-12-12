@@ -1,7 +1,8 @@
 // metric.draft and draft.publish of a metric over made-up client repos and a fake Cube.
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Envelope } from "../command.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
@@ -78,7 +79,7 @@ describe("metric.draft", () => {
         version: 1,
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("writes the metric a copy holds, and refuses one the model lacks", async () => {
@@ -88,24 +89,25 @@ describe("metric.draft", () => {
     expect(drafted).toMatchObject({ ok: true });
     expect(JSON.stringify(drafted)).toContain("copy_of: products.count");
     for (const copy_of of ["orders.big_orders", "products.nothing", "nowhere.count"]) {
-      await expect(
-        runCommand("metric.draft", { ...copy, copy_of }, as("omar@acme.com", repoDir)),
-      ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+      expect(
+        await runCommand("metric.draft", { ...copy, copy_of }, as("omar@acme.com", repoDir)),
+      ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
     }
   });
 
   it("is for developers and the support account", async () => {
     const repoDir = await repoWithModel();
-    await expect(runCommand("metric.draft", BIG, as("li@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("metric.draft", BIG, as("li@acme.com", repoDir))).toEqual(
       failed(
         "forbidden",
         "metric.draft needs the developer role or higher, or Dipper's support account.",
       ),
     );
     // An admin without the developer role doesn't build.
-    await expect(
-      runCommand("metric.draft", BIG, as("nia@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await runCommand("metric.draft", BIG, as("nia@acme.com", repoDir))).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
     const support = { ...supportContext(repoDir, fake.cube).person, role: "viewer" as const };
     const drafted = await runCommand("metric.draft", BIG, {
       ...as("omar@acme.com", repoDir),
@@ -124,13 +126,13 @@ describe("metric.draft", () => {
     );
     expect(drafted).toMatchObject({ ok: true, result: { visibleTo: ["finance"] } });
     const ratio = { ...BIG, title: "Cost per order", type: "number", sql: "{cogs} / {count}" };
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "metric.draft",
         stripped({ ...ratio, filter: undefined }),
         as("omar@acme.com", repoDir),
       ),
-    ).resolves.toMatchObject({ ok: true, result: { visibleTo: ["finance"] } });
+    ).toMatchObject({ ok: true, result: { visibleTo: ["finance"] } });
   });
 
   it("reads a column's name in any case, and a member that names its cube", async () => {
@@ -139,7 +141,7 @@ describe("metric.draft", () => {
     await writeFile(file, ORDERS.replace("sql: cost\n", 'sql: "{orders}.cost"\n'));
     const omar = as("omar@acme.com", repoDir);
     const cost = stripped({ ...BIG, type: "sum", sql: "COST", filter: undefined });
-    await expect(runCommand("metric.draft", cost, omar)).resolves.toMatchObject({
+    expect(await runCommand("metric.draft", cost, omar)).toMatchObject({
       ok: true,
       result: { visibleTo: ["finance"] },
     });
@@ -162,9 +164,9 @@ describe("metric.draft", () => {
   it("narrows who sees it, and refuses to widen", async () => {
     const repoDir = await repoWithModel();
     const omar = as("omar@acme.com", repoDir);
-    await expect(
-      runCommand("metric.draft", { ...BIG, groups: ["marketing"] }, omar),
-    ).resolves.toMatchObject({ ok: true, result: { visibleTo: ["marketing"] } });
+    expect(await runCommand("metric.draft", { ...BIG, groups: ["marketing"] }, omar)).toMatchObject(
+      { ok: true, result: { visibleTo: ["marketing"] } },
+    );
     const cost = stripped({
       ...BIG,
       type: "sum",
@@ -172,7 +174,7 @@ describe("metric.draft", () => {
       filter: undefined,
       groups: ["marketing"],
     });
-    await expect(runCommand("metric.draft", cost, omar)).resolves.toEqual(
+    expect(await runCommand("metric.draft", cost, omar)).toEqual(
       failed(
         "forbidden",
         "marketing can't see everything this metric is built from, so the metric can't be shown to it. The groups that can: finance.",
@@ -251,12 +253,12 @@ describe("metric.draft on Acme's model", () => {
   it("reads the fixture's cube files", async () => {
     const repoDir = await fixtureRepo();
     const omar = as("omar@acme.com", repoDir);
-    await expect(runCommand("metric.draft", BIG, omar)).resolves.toMatchObject({
+    expect(await runCommand("metric.draft", BIG, omar)).toMatchObject({
       ok: true,
       result: { file: "model/cubes/orders.yml", visibleTo: ["everyone"] },
     });
     const costly = { ...BIG, cube: "margins", title: "Costly sales", filter: "cost > 100" };
-    await expect(runCommand("metric.draft", costly, omar)).resolves.toMatchObject({
+    expect(await runCommand("metric.draft", costly, omar)).toMatchObject({
       ok: true,
       result: { file: "model/cubes/margins.yml", visibleTo: ["finance"] },
     });
@@ -267,7 +269,7 @@ describe("draft.publish of a metric", () => {
   it("adds the metric to the cube's file, leaves other lines alone, and commits as the person", async () => {
     const repoDir = await repoWithModel();
     cubeRuns("orders.big_orders");
-    await expect(publishDrafted(BIG, as("omar@acme.com", repoDir))).resolves.toEqual({
+    expect(await publishDrafted(BIG, as("omar@acme.com", repoDir))).toEqual({
       ok: true,
       result: {
         name: "orders.big_orders",
@@ -279,10 +281,10 @@ describe("draft.publish of a metric", () => {
         uses: [],
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       ORDERS.replace("    dimensions:\n", `${BIG_YAML}    dimensions:\n`),
     );
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await logOf(repoDir)).toEqual([
       'omar@acme.com: Add metric "Big orders"',
       "setup@acme.com: Add model",
       "setup@acme.com: Start",
@@ -315,21 +317,21 @@ describe("draft.publish of a metric", () => {
 
   it("saves nothing when Cube can't run the metric", async () => {
     const repoDir = await repoWithModel();
-    await expect(publishDrafted(BIG, as("omar@acme.com", repoDir))).resolves.toEqual(
+    expect(await publishDrafted(BIG, as("omar@acme.com", repoDir))).toEqual(
       failed(
         "invalid_input",
         "Cube couldn't run orders.big_orders, so nothing was published. orders.big_orders isn't in the Cube model.",
       ),
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    await expect(logOf(repoDir)).resolves.toHaveLength(2);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await logOf(repoDir)).toHaveLength(2);
   });
 
   it("runs the metric in a Cube draft, and leaves no draft behind", async () => {
     const repoDir = await repoWithModel();
     cubeRuns("orders.big_orders");
     await publishDrafted(BIG, as("omar@acme.com", repoDir));
-    await expect(readdir(draftsOf(repoDir))).resolves.toEqual([]);
+    expect(await readdir(draftsOf(repoDir))).toEqual([]);
   });
 
   it("says so where there is nowhere to keep a draft for Cube", async () => {
@@ -337,7 +339,7 @@ describe("draft.publish of a metric", () => {
     const { cubeDrafts: _none, ...context } = as("omar@acme.com", repoDir);
     const published = await publishDrafted(BIG, context);
     expect(published).toMatchObject({ ok: false, error: { code: "not_set_up" } });
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("removes the term the metric replaces, in the same commit, and leaves the other terms", async () => {
@@ -349,10 +351,10 @@ describe("draft.publish of a metric", () => {
       ok: true,
       result: { retires: [{ id: "whale_order", title: "Whale order" }] },
     });
-    await expect(readFile(join(repoDir, "terms.yml"), "utf8")).resolves.toBe(
+    expect(await readFile(join(repoDir, "terms.yml"), "utf8")).toBe(
       `${TERMS.slice(0, TERMS.indexOf("# Orders people")).trimEnd()}\n`,
     );
-    await expect(ordersIn(repoDir)).resolves.toContain("big_orders");
+    expect(await ordersIn(repoDir)).toContain("big_orders");
     const [latest] = await logOf(repoDir);
     expect(latest).toBe(
       'omar@acme.com: Add metric "Big orders", in place of the term "Whale order"',
@@ -371,15 +373,17 @@ describe("draft.publish of a metric", () => {
     cubeRuns("orders.big_orders");
     const published = await publishDrafted(BIG, as("omar@acme.com", repoDir));
     expect(published.ok).toBe(true);
-    await expect(readFile(join(repoDir, "terms.yml"), "utf8")).rejects.toThrow("ENOENT");
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
+    expect((await rejectionOf(readFile(join(repoDir, "terms.yml"), "utf8"))).message).toMatch(
+      "ENOENT",
+    );
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
   });
 
   it("leaves the term when Cube can't run the metric", async () => {
     const repoDir = await repoWithModel();
     await writeFile(join(repoDir, "terms.yml"), TERMS);
     await publishDrafted(BIG, as("omar@acme.com", repoDir));
-    await expect(readFile(join(repoDir, "terms.yml"), "utf8")).resolves.toBe(TERMS);
+    expect(await readFile(join(repoDir, "terms.yml"), "utf8")).toBe(TERMS);
   });
 });
 

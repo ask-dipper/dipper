@@ -2,7 +2,7 @@
 // made-up client repos with a dbt project and a fake Cube.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { failed, logOf } from "./client-repo.ts";
@@ -71,7 +71,7 @@ describe("dimension.draft", () => {
   it("saves the draft and returns the dimension as it would be written, and writes nothing", async () => {
     const repoDir = await repoWithMarts();
     const omar = as("omar@acme.com", repoDir);
-    await expect(runCommand("dimension.draft", ORDERED, omar)).resolves.toEqual({
+    expect(await runCommand("dimension.draft", ORDERED, omar)).toEqual({
       ok: true,
       result: {
         name: "orders.ordered_at",
@@ -85,8 +85,8 @@ describe("dimension.draft", () => {
         version: 1,
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    await expect(runCommand("draft.list", { kind: "dimension" }, omar)).resolves.toMatchObject({
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await runCommand("draft.list", { kind: "dimension" }, omar)).toMatchObject({
       ok: true,
       result: [{ name: "orders.ordered_at", title: "Ordered at", version: 1 }],
     });
@@ -110,9 +110,7 @@ describe("dimension.draft", () => {
 
   it("is for developers and the support account", async () => {
     const repoDir = await repoWithMarts();
-    await expect(
-      runCommand("dimension.draft", ORDERED, as("li@acme.com", repoDir)),
-    ).resolves.toEqual(
+    expect(await runCommand("dimension.draft", ORDERED, as("li@acme.com", repoDir))).toEqual(
       failed(
         "forbidden",
         "dimension.draft needs the developer role or higher, or Dipper's support account.",
@@ -127,9 +125,10 @@ describe("dimension.draft", () => {
   it("shows a dimension only to the groups that see its column in the cube", async () => {
     const repoDir = await repoWithMarts();
     const cost = { cube: "orders", column: "cost", title: "Unit cost", type: "number" };
-    await expect(
-      runCommand("dimension.draft", cost, as("omar@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: { visibleTo: ["finance"] } });
+    expect(await runCommand("dimension.draft", cost, as("omar@acme.com", repoDir))).toMatchObject({
+      ok: true,
+      result: { visibleTo: ["finance"] },
+    });
   });
 
   it("flags a column as personal data when another member of the cube that reads it is", async () => {
@@ -155,7 +154,7 @@ describe("dimension.draft", () => {
     const drafted = await runCommand("dimension.draft", { ...ORDERED, ...change }, omar);
     expect(drafted.ok).toBe(false);
     expect(text(drafted)).toContain(why);
-    await expect(runCommand("draft.list", { kind: "dimension" }, omar)).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "dimension" }, omar)).toEqual({
       ok: true,
       result: [],
     });
@@ -166,7 +165,7 @@ describe("draft.publish of a dimension", () => {
   it("adds the dimension to the cube's file, has Cube run it first, and commits as the person", async () => {
     const repoDir = await repoWithMarts();
     const omar = as("omar@acme.com", repoDir);
-    await expect(publishDrafted(ORDERED, omar)).resolves.toMatchObject({
+    expect(await publishDrafted(ORDERED, omar)).toMatchObject({
       ok: true,
       result: { name: "orders.ordered_at", visibleTo: ["everyone"], changes: false },
     });
@@ -176,7 +175,7 @@ describe("draft.publish of a dimension", () => {
     const after = await ordersIn(repoDir);
     expect(after).toContain(`        meta: { pii: true }\n${ORDERED_YAML}    access_policy:`);
     expect((await logOf(repoDir))[0]).toBe('omar@acme.com: Add dimension "Ordered at"');
-    await expect(runCommand("draft.list", { kind: "dimension" }, omar)).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "dimension" }, omar)).toEqual({
       ok: true,
       result: [],
     });
@@ -203,7 +202,7 @@ describe("draft.publish of a dimension", () => {
     expect(text(published)).toContain(
       "Cube couldn't run orders.ordered_at, so nothing was published.",
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("changes a dimension made in Dipper in place when it is drafted again", async () => {
@@ -211,7 +210,7 @@ describe("draft.publish of a dimension", () => {
     const omar = as("omar@acme.com", repoDir);
     expect((await publishDrafted(ORDERED, omar)).ok).toBe(true);
     const again = { ...ORDERED, title: "Order date", description: "When the order was placed." };
-    await expect(publishDrafted(again, omar)).resolves.toMatchObject({
+    expect(await publishDrafted(again, omar)).toMatchObject({
       ok: true,
       result: { changes: true },
     });
@@ -234,9 +233,9 @@ describe("a dimension written in the model by hand", () => {
       ),
     );
     const email = { cube: "orders", column: "customer_email", name: "email", type: "string" };
-    await expect(
-      runCommand("dimension.draft", { ...email, title: "Customer email" }, omar),
-    ).resolves.toMatchObject({ ok: true, result: { changes: true, uses: ["orders.buyers"] } });
+    expect(
+      await runCommand("dimension.draft", { ...email, title: "Customer email" }, omar),
+    ).toMatchObject({ ok: true, result: { changes: true, uses: ["orders.buyers"] } });
   });
 
   it("changes in place, and stays flagged as personal data", async () => {
@@ -248,7 +247,7 @@ describe("a dimension written in the model by hand", () => {
     );
     expect(published).toMatchObject({ ok: true, result: { changes: true } });
     expect(text(published)).toContain("written in the model by hand");
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       ORDERS.replace(
         "      - name: email\n",
         "      - name: email\n        title: Customer email\n",

@@ -1,7 +1,8 @@
 // The numbered schema changes on this run's Postgres: a new database, one at an older version, and
 // one made before the changes were numbered all end with the same tables, columns, and indexes.
 import { Pool } from "pg";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { readTestStack } from "../config.ts";
 import { CHANGES } from "./changes.ts";
 import { postgres } from "./postgres.ts";
@@ -65,7 +66,7 @@ it("brings a new, an older, and an unnumbered database to the same shape", async
   await updateSchema(connect(empty));
   // An older database: one a server updated when change 1 was the last.
   await updateSchema(connect(older), CHANGES.slice(0, 1));
-  await expect(checkSchema(connect(older))).rejects.toThrow(
+  expect((await rejectionOf(checkSchema(connect(older)))).message).toMatch(
     new RegExp(`version 1 .* needs version ${String(CHANGES.length)}`),
   );
   await updateSchema(connect(older));
@@ -89,7 +90,8 @@ it("brings a new, an older, and an unnumbered database to the same shape", async
   );
   expect(await shapeOf(older)).toEqual(shape);
   expect(await shapeOf(unnumbered)).toEqual(shape);
-  await expect(checkSchema(connect(empty))).resolves.toBeUndefined();
+  const completion: Promise<unknown> = checkSchema(connect(empty));
+  expect(await completion).toBeUndefined();
 });
 
 it("lets two servers start at once, one after the other", async () => {

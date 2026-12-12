@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { rulesFirst } from "../test/rules-first.ts";
 import { answerAfter, calls, testAgent, toolTexts } from "../test/fixtures.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";

@@ -1,7 +1,7 @@
 // model.rename of a cube (concept/metrics.md#renaming-a-cube), over a made-up client repo and a fake Cube.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { memoryAlerts } from "../alerts/store.ts";
 import { readApp } from "../apps/files.ts";
 import { runDataset } from "../apps/run.ts";
@@ -90,8 +90,8 @@ describe("model.rename of a cube", () => {
 `;
     await addView(repoDir, file, view);
     cubeRuns(fake, "purchases.count");
-    await expect(runCommand("model.rename", PURCHASES, who)).resolves.toMatchObject({ ok: true });
-    await expect(read(repoDir, file)).resolves.toBe(
+    expect(await runCommand("model.rename", PURCHASES, who)).toMatchObject({ ok: true });
+    expect(await read(repoDir, file)).toBe(
       view.replace("join_path: orders", "join_path: purchases"),
     );
   });
@@ -101,11 +101,11 @@ describe("model.rename of a cube", () => {
     const file = "model/views/order_summary.yml";
     await addView(repoDir, file, BY_HAND);
     cubeRuns(fake, "purchases.count");
-    await expect(runCommand("model.rename", PURCHASES, who)).resolves.toMatchObject({
+    expect(await runCommand("model.rename", PURCHASES, who)).toMatchObject({
       ok: true,
       result: { files: ["model/cubes/orders.yml", file, "apps/sales/app.yaml"] },
     });
-    await expect(read(repoDir, file)).resolves.toBe(
+    expect(await read(repoDir, file)).toBe(
       BY_HAND.replace("join_path: orders # The root.", "join_path: purchases # The root.")
         // Its fields were orders_count and so on, so the path keeps the old name as its prefix.
         .replace(
@@ -140,7 +140,7 @@ describe("model.rename of a cube", () => {
       who,
     );
     expect(text(renamed)).toContain(file);
-    await expect(read(repoDir, file)).resolves.toBe(
+    expect(await read(repoDir, file)).toBe(
       view
         .replace("join_path: orders.products,", "join_path: orders.items, alias: products,")
         .replace(
@@ -153,7 +153,7 @@ describe("model.rename of a cube", () => {
   it("renames the cube in its file and in the app that shows its metrics, in one commit", async () => {
     const { repoDir, who } = await omar();
     cubeRuns(fake, "purchases.count");
-    await expect(runCommand("model.rename", PURCHASES, who)).resolves.toEqual({
+    expect(await runCommand("model.rename", PURCHASES, who)).toEqual({
       ok: true,
       result: {
         name: "purchases",
@@ -164,10 +164,8 @@ describe("model.rename of a cube", () => {
       },
     });
     // Only the cube's own name moves: its table, its members, and its file's name stay.
-    await expect(ordersIn(repoDir)).resolves.toBe(
-      ORDERS.replace("- name: orders", "- name: purchases"),
-    );
-    await expect(read(repoDir, "apps/sales/app.yaml")).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(ORDERS.replace("- name: orders", "- name: purchases"));
+    expect(await read(repoDir, "apps/sales/app.yaml")).toBe(
       SALES.replaceAll("orders.c", "purchases.c"),
     );
     const log = await logOf(repoDir);
@@ -188,13 +186,13 @@ describe("model.rename of a cube", () => {
       ok: true,
       result: { files: ["model/cubes/products.yml", "model/cubes/orders.yml"] },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       ORDERS.replace("- name: products", "- name: items").replace(
         "{products.variant_id}",
         "{items.variant_id}",
       ),
     );
-    await expect(read(repoDir, "model/cubes/products.yml")).resolves.toContain("- name: items\n");
+    expect(await read(repoDir, "model/cubes/products.yml")).toContain("- name: items\n");
   });
 
   it("renames its metrics in the alerts and Home choices Dipper keeps, and says so", async () => {
@@ -224,10 +222,7 @@ describe("model.rename of a cube", () => {
       ok: true,
       result: { also: ['maya@acme.com\'s alert "Orders fell"', "people's Home"] },
     });
-    await expect(homeChoices.get("li@acme.com")).resolves.toEqual([
-      "purchases.count",
-      "products.count",
-    ]);
+    expect(await homeChoices.get("li@acme.com")).toEqual(["purchases.count", "products.count"]);
     expect(await alerts.get("a1")).toMatchObject({
       query: { measures: ["purchases.count"] },
       note: "Watches purchases.count, not reorders.count or orders.country.",
@@ -238,30 +233,30 @@ describe("model.rename of a cube", () => {
     const { repoDir, who } = await omar();
     const rename = async (input: unknown): Promise<string> =>
       text(await runCommand("model.rename", input, who));
-    await expect(rename({ kind: "cube", name: "orders", to: "visits" })).resolves.toBe(
+    expect(await rename({ kind: "cube", name: "orders", to: "visits" })).toBe(
       "The model already has a cube named visits, or a draft of one. Pick another name.",
     );
-    await expect(rename({ kind: "cube", name: "orders", to: "orders" })).resolves.toBe(
+    expect(await rename({ kind: "cube", name: "orders", to: "orders" })).toBe(
       "orders already has that name.",
     );
     await runCommand("metric.draft", BIG, who);
-    await expect(rename(PURCHASES)).resolves.toBe(
+    expect(await rename(PURCHASES)).toBe(
       "orders has the draft of the metric orders.big_orders. Publish or discard it first, since a draft is kept by the cube's name.",
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("refuses a name that isn't the shape its kind's names have", async () => {
     const { repoDir, who } = await omar();
     const rename = async (input: unknown): Promise<string> =>
       text(await runCommand("model.rename", input, who));
-    await expect(rename({ ...PURCHASES, name: "orders.count" })).resolves.toBe(
+    expect(await rename({ ...PURCHASES, name: "orders.count" })).toBe(
       "orders.count isn't a cube's name in queries, which looks like orders.",
     );
-    await expect(rename({ kind: "metric", name: "orders", to: "cost" })).resolves.toBe(
+    expect(await rename({ kind: "metric", name: "orders", to: "cost" })).toBe(
       "orders isn't a metric's name in queries, which looks like orders.cogs.",
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("changes nothing when Cube can't run it, and is for the people who may change the model", async () => {
@@ -269,8 +264,8 @@ describe("model.rename of a cube", () => {
     fake.replies.push({ error: "Compile error" });
     const failed = await runCommand("model.rename", PURCHASES, who);
     expect(text(failed)).toContain("Cube couldn't run purchases, so nothing was renamed.");
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    await expect(read(repoDir, "apps/sales/app.yaml")).resolves.toBe(SALES);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await read(repoDir, "apps/sales/app.yaml")).toBe(SALES);
     const sam = { ...who, ...authorIn(fake, "sam@acme.com", repoDir) };
     const refused = await runCommand("model.rename", PURCHASES, sam);
     expect(refused).toMatchObject({ ok: false, error: { code: "forbidden" } });
@@ -291,9 +286,9 @@ describe("model.rename of a cube", () => {
     ]);
     const dev = authorIn(fake, "omar@acme.com", repoDir);
     cubeRuns(fake, "revenue.net_revenue");
-    await expect(
-      runCommand("model.rename", { kind: "cube", name: "sales", to: "revenue" }, dev),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("model.rename", { kind: "cube", name: "sales", to: "revenue" }, dev),
+    ).toMatchObject({ ok: true });
 
     fake.members
       .get("everyone")
@@ -302,13 +297,13 @@ describe("model.rename of a cube", () => {
       annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
       data: [{ "revenue.sold_at": "2026-11-01" }],
     });
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "model.rename",
         { kind: "dimension", name: "revenue.happened_at", to: "sold_at" },
         dev,
       ),
-    ).resolves.toMatchObject({ ok: true });
+    ).toMatchObject({ ok: true });
 
     const yaml = await read(repoDir, "apps/products/app.yaml");
     expect(yaml).not.toMatch(/(?<![\w.])sales[._]/);
@@ -443,7 +438,7 @@ layout: []
       updatedAt: NOW,
     });
     cubeRuns(fake, "purchases.count");
-    await expect(runCommand("model.rename", PURCHASES, { ...who, drafts })).resolves.toMatchObject({
+    expect(await runCommand("model.rename", PURCHASES, { ...who, drafts })).toMatchObject({
       ok: true,
     });
     const updated = (await drafts.get("sales")).draft;

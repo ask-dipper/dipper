@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../../scripts/test/stubs.ts";
 import { Updated } from "./updated.tsx";
 
 let visibility: DocumentVisibilityState = "visible";
@@ -19,7 +19,7 @@ const pass = (ms: number) => {
 beforeEach(() => {
   vi.useFakeTimers();
   visibility = "visible";
-  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+  spyOnGetter(document, "visibilityState").mockImplementation(() => visibility);
 });
 afterEach(() => {
   vi.useRealTimers();

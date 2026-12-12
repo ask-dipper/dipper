@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "./test/rejection.ts";
 import { makeAcmeRepo, targetProblem } from "./acme-repo.ts";
 
 let home: string;
@@ -26,14 +27,14 @@ const logOf = () => git(["log", "--format=%ae %ce: %s"]).trim().split("\n");
 
 describe("makeAcmeRepo", () => {
   it("copies what Dipper reads, without the generator, and commits it once as Setup", async () => {
-    await expect(makeAcmeRepo(target)).resolves.toBe("made");
+    expect(await makeAcmeRepo(target)).toBe("made");
     const files = await readdir(target);
-    expect(files).toEqual(
+    expect(files).toEqual<unknown>(
       expect.arrayContaining(["access.yaml", "dipper.config.yaml", "apps", "transform"]),
     );
     expect(files).not.toContain("generator");
     // The dbt project, whose YAML mart.list and cube.draft read.
-    await expect(readdir(join(target, "transform"))).resolves.toContain("dbt_project.yml");
+    expect(await readdir(join(target, "transform"))).toContain("dbt_project.yml");
     expect(logOf()).toEqual(["setup@acme.com setup@acme.com: Copy Acme from fixtures/client"]);
     expect(git(["status", "--porcelain"])).toBe("");
     expect(git(["rev-parse", "--show-toplevel"]).trim()).toBe(target);
@@ -44,32 +45,31 @@ describe("makeAcmeRepo", () => {
     await writeFile(join(target, "notes.md"), "Tried a rename.\n");
     git(["add", "notes.md"]);
     git(["-c", "user.name=Maya", "-c", "user.email=maya@acme.com", "commit", "-qm", "Notes"]);
-    await expect(makeAcmeRepo(target)).resolves.toBe("kept");
+    expect(await makeAcmeRepo(target)).toBe("kept");
     expect(logOf()).toHaveLength(2);
-    await expect(readFile(join(target, "notes.md"), "utf8")).resolves.toBe("Tried a rename.\n");
+    expect(await readFile(join(target, "notes.md"), "utf8")).toBe("Tried a rename.\n");
   });
 
   it("copies the fixture again on reset, leaving the folder above it alone", async () => {
     await makeAcmeRepo(target);
     await writeFile(join(target, "access.yaml"), "people: []\n");
     await writeFile(join(home, "catalog.duckdb"), "the lake");
-    await expect(makeAcmeRepo(target, { reset: true })).resolves.toBe("made");
-    await expect(readFile(join(target, "access.yaml"), "utf8")).resolves.toContain("maya@acme.com");
+    expect(await makeAcmeRepo(target, { reset: true })).toBe("made");
+    expect(await readFile(join(target, "access.yaml"), "utf8")).toContain("maya@acme.com");
     expect(logOf()).toHaveLength(1);
-    await expect(readFile(join(home, "catalog.duckdb"), "utf8")).resolves.toBe("the lake");
+    expect(await readFile(join(home, "catalog.duckdb"), "utf8")).toBe("the lake");
   });
 
   it("writes an eval's planted files over the copy, inside its one commit", async () => {
     const files = { "apps/plant/app.yaml": "title: Planted\n", "context.md": "Planted.\n" };
     await makeAcmeRepo(target, { files });
-    await expect(readFile(join(target, "apps/plant/app.yaml"), "utf8")).resolves.toBe(
-      "title: Planted\n",
-    );
+    expect(await readFile(join(target, "apps/plant/app.yaml"), "utf8")).toBe("title: Planted\n");
     expect(logOf()).toHaveLength(1);
     expect(git(["status", "--porcelain"])).toBe("");
-    await expect(
-      makeAcmeRepo(target, { reset: true, files: { "../out.md": "x" } }),
-    ).rejects.toThrow("../out.md is outside the client repo.");
+    expect(
+      (await rejectionOf(makeAcmeRepo(target, { reset: true, files: { "../out.md": "x" } })))
+        .message,
+    ).toMatch("../out.md is outside the client repo.");
   });
 
   // These call only the check, which deletes nothing, so a broken check can't cost a real folder.
@@ -90,6 +90,6 @@ describe("makeAcmeRepo", () => {
   it("refuses the fixture's own folder", async () => {
     // Without reset, so a broken check would keep the folder that is there and delete nothing.
     const fixture = resolve(import.meta.dirname, "../fixtures/client");
-    await expect(makeAcmeRepo(fixture)).rejects.toThrow("holds fixtures/client");
+    expect((await rejectionOf(makeAcmeRepo(fixture))).message).toMatch("holds fixtures/client");
   });
 });

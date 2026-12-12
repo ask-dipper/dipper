@@ -4,7 +4,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { rulesFirst } from "../test/rules-first.ts";
 import { calls, testAgent, testRepo } from "../test/fixtures.ts";
 import { sharedCube } from "../test/fixture-hooks.ts";
@@ -42,7 +43,7 @@ async function created(
     text: from === undefined ? `Make an app called ${title}` : `Copy ${from} as ${title}`,
   });
   await agent.idle(person, id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(events.some((event) => event.type === "run_end")).toBe(true);
   });
   await stop();

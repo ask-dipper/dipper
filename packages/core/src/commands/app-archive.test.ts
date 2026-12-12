@@ -1,7 +1,7 @@
 // Archive and Restore from the settings menu, and what app.list and app.get say about each app.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { AppSummary } from "@dipper/contracts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, failed, fileIn, logOf, NOW, SALES } from "./client-repo.ts";
@@ -22,20 +22,18 @@ describe("app.set with archived", () => {
     const repoDir = await clientRepo(true);
     const omar = contextAs("omar@acme.com", repoDir);
     const archived = { by: "omar@acme.com", at: NOW };
-    await expect(
-      runCommand("app.set", { app: "sales", archived: true }, omar),
-    ).resolves.toMatchObject({
+    expect(await runCommand("app.set", { app: "sales", archived: true }, omar)).toMatchObject({
       ok: true,
       result: { id: "sales", archived, can: { edit: false, archive: false, restore: true } },
     });
-    await expect(fileIn(repoDir)).resolves.toBe(
+    expect(await fileIn(repoDir)).toBe(
       SALES.replace("li@acme.com\n", `li@acme.com\narchived: { by: omar@acme.com, at: ${NOW} }\n`),
     );
     const restored = await runCommand("app.set", { app: "sales", archived: false }, omar);
     expect(restored).toMatchObject({ ok: true, result: { can: { archive: true } } });
     expect(restored).not.toHaveProperty("result.archived");
-    await expect(fileIn(repoDir)).resolves.toBe(SALES);
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await fileIn(repoDir)).toBe(SALES);
+    expect(await logOf(repoDir)).toEqual([
       'omar@acme.com: Restore app "Weekly sales"',
       'omar@acme.com: Archive app "Weekly sales"',
       "setup@acme.com: Start",
@@ -46,24 +44,24 @@ describe("app.set with archived", () => {
     const repoDir = await clientRepo(false);
     const li = contextAs("li@acme.com", repoDir);
     const sam = contextAs("sam@acme.com", repoDir);
-    await expect(runCommand("app.list", { archived: true }, li)).resolves.toEqual({
+    expect(await runCommand("app.list", { archived: true }, li)).toEqual({
       ok: true,
       result: [],
     });
     await runCommand("app.set", { app: "sales", archived: true }, li);
-    await expect(runCommand("app.list", {}, li)).resolves.toEqual({ ok: true, result: [] });
-    await expect(runCommand("app.list", {}, sam)).resolves.toEqual({ ok: true, result: [] });
-    await expect(runCommand("app.list", { archived: true }, li)).resolves.toMatchObject({
+    expect(await runCommand("app.list", {}, li)).toEqual({ ok: true, result: [] });
+    expect(await runCommand("app.list", {}, sam)).toEqual({ ok: true, result: [] });
+    expect(await runCommand("app.list", { archived: true }, li)).toMatchObject({
       ok: true,
       result: [{ id: "sales", archived: { by: "li@acme.com", at: NOW }, can: { restore: true } }],
     });
-    await expect(runCommand("app.list", { archived: true }, sam)).resolves.toEqual(
+    expect(await runCommand("app.list", { archived: true }, sam)).toEqual(
       failed("forbidden", "Only editors see archived apps."),
     );
-    await expect(
-      runCommand("app.list", { archived: true }, contextAs("ana@acme.com", repoDir)),
-    ).resolves.toEqual({ ok: true, result: [] });
-    await expect(runCommand("discover", { text: "sales" }, li)).resolves.toMatchObject({
+    expect(
+      await runCommand("app.list", { archived: true }, contextAs("ana@acme.com", repoDir)),
+    ).toEqual({ ok: true, result: [] });
+    expect(await runCommand("discover", { text: "sales" }, li)).toMatchObject({
       ok: true,
       result: { apps: [] },
     });
@@ -85,21 +83,19 @@ describe("app.set with archived", () => {
       restore: false,
     };
     const notice = { id: "sales", title: "Weekly sales", archived: { by: "li@acme.com", at: NOW } };
-    await expect(
-      runCommand("app.get", { app: "sales" }, contextAs("sam@acme.com", repoDir)),
-    ).resolves.toEqual({ ok: true, result: { ...notice, can: nothing } });
-    await expect(
-      runCommand("app.get", { app: "sales" }, contextAs("omar@acme.com", repoDir)),
-    ).resolves.toEqual({ ok: true, result: { ...notice, can: { ...nothing, restore: true } } });
+    expect(
+      await runCommand("app.get", { app: "sales" }, contextAs("sam@acme.com", repoDir)),
+    ).toEqual({ ok: true, result: { ...notice, can: nothing } });
+    expect(
+      await runCommand("app.get", { app: "sales" }, contextAs("omar@acme.com", repoDir)),
+    ).toEqual({ ok: true, result: { ...notice, can: { ...nothing, restore: true } } });
     const missing = failed("not_found", "There is no app sales.");
     const ana = contextAs("ana@acme.com", repoDir);
-    await expect(runCommand("app.get", { app: "sales" }, ana)).resolves.toEqual(missing);
-    await expect(runCommand("app.get", { app: "nope" }, ana)).resolves.toEqual(
+    expect(await runCommand("app.get", { app: "sales" }, ana)).toEqual(missing);
+    expect(await runCommand("app.get", { app: "nope" }, ana)).toEqual(
       failed("not_found", "There is no app nope."),
     );
-    await expect(runCommand("app.set", { app: "sales", archived: false }, ana)).resolves.toEqual(
-      missing,
-    );
+    expect(await runCommand("app.set", { app: "sales", archived: false }, ana)).toEqual(missing);
   });
 
   it("runs nothing on an archived app, and changes nothing but its restore", async () => {
@@ -107,22 +103,22 @@ describe("app.set with archived", () => {
     const li = contextAs("li@acme.com", repoDir);
     await runCommand("app.set", { app: "sales", archived: true }, li);
     const archived = failed("archived", "The app sales was archived by li@acme.com.");
-    await expect(
-      runCommand("dataset.run", { app: "sales", dataset: "totals" }, li),
-    ).resolves.toEqual(archived);
-    await expect(
-      runCommand(
+    expect(await runCommand("dataset.run", { app: "sales", dataset: "totals" }, li)).toEqual(
+      archived,
+    );
+    expect(
+      await runCommand(
         "dataset.run",
         { app: "sales", dataset: "totals" },
         contextAs("ana@acme.com", repoDir),
       ),
-    ).resolves.toEqual(failed("not_found", "There is no app sales."));
+    ).toEqual(failed("not_found", "There is no app sales."));
     for (const [command, input] of [
       ["app.set", { title: "Sales" }],
       ["app.set", { locked: true }],
       ["app.set", { archived: true }],
     ] as const) {
-      await expect(runCommand(command, { app: "sales", ...input }, li)).resolves.toEqual(archived);
+      expect(await runCommand(command, { app: "sales", ...input }, li)).toEqual(archived);
     }
   });
 });
@@ -156,9 +152,7 @@ describe("app.list and app.get", () => {
     expect(updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T[\d:]{8}\.000Z$/);
     // The app's file has one commit, so it was made when it last changed.
     expect(createdAt).toBe(updatedAt);
-    await expect(
-      runCommand("app.list", {}, contextAs("maya@acme.com", repoDir)),
-    ).resolves.toMatchObject({
+    expect(await runCommand("app.list", {}, contextAs("maya@acme.com", repoDir))).toMatchObject({
       result: [{ can: { edit: true, setOwner: true, lock: true, archive: true } }],
     });
   });
@@ -173,18 +167,16 @@ describe("app.list and app.get", () => {
       ].join("\n"),
     );
     const repoDir = await clientRepo(false, titled);
-    await expect(
-      runCommand("app.list", {}, contextAs("sam@acme.com", repoDir)),
-    ).resolves.toMatchObject({
+    expect(await runCommand("app.list", {}, contextAs("sam@acme.com", repoDir))).toMatchObject({
       result: [{ id: "sales", components: ["Orders this week", "Every order"] }],
     });
   });
 
   it("returns an app's definition with what the person may do", async () => {
     const repoDir = await clientRepo(false);
-    await expect(
-      runCommand("app.get", { app: "sales" }, contextAs("li@acme.com", repoDir)),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("app.get", { app: "sales" }, contextAs("li@acme.com", repoDir)),
+    ).toMatchObject({
       ok: true,
       result: {
         id: "sales",

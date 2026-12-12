@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepoWith, contextIn, logOf } from "./client-repo.ts";
@@ -221,9 +221,9 @@ describe("load.time.set", () => {
       "invalid_input",
       "shopify_sessions_lookback_schedule runs at times Pipelines sets, so its time of day can't change here.",
     ],
-  ])("refuses %s, and writes nothing", async (_what, given, code, message) => {
+  ] as const)("refuses %s, and writes nothing", async (_what, given, code, message) => {
     const { context, file, loads } = await setUp();
-    await expect(runCommand("load.time.set", given, context)).resolves.toEqual({
+    expect(await runCommand("load.time.set", given, context)).toEqual({
       ok: false,
       error: { code, message },
     });
@@ -233,7 +233,7 @@ describe("load.time.set", () => {
 
   it("refuses a time that isn't HH:MM", async () => {
     const { context } = await setUp();
-    await expect(runCommand("load.time.set", input("6:30"), context)).resolves.toMatchObject({
+    expect(await runCommand("load.time.set", input("6:30"), context)).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
@@ -241,7 +241,7 @@ describe("load.time.set", () => {
 
   it("refuses someone who isn't a developer", async () => {
     const { context, file } = await setUp("sam@acme.com");
-    await expect(runCommand("load.time.set", input("00:00"), context)).resolves.toMatchObject({
+    expect(await runCommand("load.time.set", input("00:00"), context)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });

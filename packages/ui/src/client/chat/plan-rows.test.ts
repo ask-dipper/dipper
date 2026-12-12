@@ -1,6 +1,6 @@
 // Where the agent's plan sits among the chat's rows (concept/chat.md#plans): once, in the newest
 // reply that changed it, and never as a step under "View activity".
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { rowsOf, type Row } from "./rows.ts";
 import { chatReducer, EMPTY_VIEW } from "./state.ts";
 import type { HistoryItem, Plan, PlanStatus } from "@dipper/agent/browser";

@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
 import type { Watcher } from "./chat-api.ts";
 import { watchWithRetry } from "./stream-watch.ts";
 

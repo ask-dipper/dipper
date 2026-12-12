@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // "Add to app" under an answer (concept/chat.md#answers): editors only, it asks which app or a new
 // one, and the draft opens with the new component highlighted.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerCard } from "./answer-card.tsx";
 import { AnswerToolsProvider, PLAIN_LOOK, type AddToApp } from "./answer-tools.ts";
@@ -81,8 +81,8 @@ const tools = (add: AddToApp["add"] = added): AddToApp => ({
 });
 
 beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
 });
 
 afterEach(() => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { allPassed, markdown, stepLine, summary } from "./report.ts";
 import type { PathReport } from "./steps.ts";
 

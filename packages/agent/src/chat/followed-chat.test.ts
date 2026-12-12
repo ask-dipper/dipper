@@ -12,7 +12,8 @@ import {
 } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { carriesOn, QUIET_TURNS } from "../follow/follow.ts";
 import { GO_ON } from "../follow/followed-entry.ts";
 import { answerAfter, calls, testAgent, testRepo } from "../test/fixtures.ts";
@@ -91,12 +92,12 @@ async function startedLoad({ responses, ledger }: Started) {
   });
   await agent.send(DEV, id, { text: "Load the shop's orders, then tell me how it went." });
   await agent.idle(DEV, id);
-  await vi.waitFor(() => {
-    expect(events).toContainEqual(expect.objectContaining({ type: "questions" }));
+  await eventually(() => {
+    expect(events).toContainEqual<unknown>(expect.objectContaining({ type: "questions" }));
   });
   await agent.answer(DEV, id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
   await agent.idle(DEV, id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(read).toHaveBeenCalledWith({ kind: "run", id: "run-1" }, expect.anything());
   });
   const end = (now: FollowedNow) => {
@@ -131,13 +132,13 @@ describe("a run the agent started", () => {
       responses: [answerAfter(seen, "The load failed, so I'll look at why.")],
     });
     // While Dipper follows it, the chat can show what it waits on.
-    await expect(t.agent.get(DEV, t.id)).resolves.toMatchObject({
+    expect(await t.agent.get(DEV, t.id)).toMatchObject({
       waiting: true,
       following: [{ kind: "run", id: "run-1" }],
     });
-    await expect(t.agent.list(DEV)).resolves.toMatchObject([{ id: t.id, waiting: true }]);
+    expect(await t.agent.list(DEV)).toMatchObject([{ id: t.id, waiting: true }]);
     t.end(FAILED);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const detail = await t.agent.get(DEV, t.id);
       expect(detail?.history.slice(-2)).toMatchObject([
         { type: "dipper", text: "Run of shop orders failed." },
@@ -153,7 +154,7 @@ describe("a run the agent started", () => {
     const reads = t.read.mock.calls.length;
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(t.read.mock.calls.length).toBe(reads);
-    await expect(t.agent.list(DEV)).resolves.toMatchObject([{ id: t.id, unread: true }]);
+    expect(await t.agent.list(DEV)).toMatchObject([{ id: t.id, unread: true }]);
     const [listed] = await t.agent.list(DEV);
     expect(listed?.waiting).toBeUndefined();
     const after = await t.agent.get(DEV, t.id);
@@ -189,7 +190,7 @@ describe("a run the agent started", () => {
     expect(t.read.mock.calls.length).toBe(reads);
     expect(seen).toEqual([]);
     await replaceFile(accessFile, listed);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const detail = await t.agent.get(DEV, t.id);
       expect(detail?.history.slice(-2)).toMatchObject([
         { type: "dipper", text: "Run of shop orders failed." },
@@ -204,13 +205,13 @@ describe("a run the agent started", () => {
     const t = await startedLoad({ responses: [answerAfter(seen, "Never sent.")] });
     t.whileRead(async () => t.agent.remove(DEV, t.id));
     t.end(FAILED);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(t.read.mock.calls.length).toBeGreaterThan(0);
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(seen).toEqual([]);
     expect(t.onError).not.toHaveBeenCalled();
-    await expect(t.agent.list(DEV)).resolves.toEqual([]);
+    expect(await t.agent.list(DEV)).toEqual([]);
   });
 
   it("only adds its line, without the AI model, for an owner over the month's ceiling", async () => {
@@ -230,7 +231,7 @@ describe("a run the agent started", () => {
       costUsd: 150,
     });
     t.end(FAILED);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const detail = await t.agent.get(DEV, t.id);
       expect(detail?.history.at(-1)).toEqual({
         type: "dipper",
@@ -250,7 +251,7 @@ describe("a run the agent started", () => {
       responses: [answerAfter(seen, "That run is gone; want me to start it again?")],
     });
     t.fail(new CommandError("not_found", "Dagster has no run run-1."));
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const detail = await t.agent.get(DEV, t.id);
       expect(detail?.history.slice(-2)).toMatchObject([
         { type: "dipper", text: "Run run-1 can't be found." },
@@ -272,13 +273,13 @@ describe("a run the agent started", () => {
     });
     t.fail(new CommandError("upstream", "Dagster timed out."));
     const before = t.read.mock.calls.length;
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(t.read.mock.calls.length).toBeGreaterThanOrEqual(before + 2);
     });
     const during = await t.agent.get(DEV, t.id);
     expect(during?.history.some((item) => item.type === "dipper")).toBe(false);
     t.end(FAILED);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const detail = await t.agent.get(DEV, t.id);
       expect(detail?.history.slice(-2)).toMatchObject([
         { type: "dipper", text: "Run of shop orders failed." },

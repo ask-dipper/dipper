@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { QueryResult, type QueryInput } from "../cube/schema.ts";
@@ -128,7 +128,7 @@ async function expectStitched(view: string, email: string) {
     row[visits],
     row[rate],
   ]);
-  expect(summary).toEqual(
+  expect(summary).toEqual<unknown>(
     expect.arrayContaining([
       ["2026-01-01T00:00:00.000", "web", 2, 4, 0.5],
       ["2026-01-01T00:00:00.000", "store", 1, null, null],
@@ -145,20 +145,20 @@ it("stitches orders and visits by day and channel without changing either total"
     const { orders, visits, rate, channel } = fields(VIEW);
     const [sourceOrders] = await rows({ measures: [`${ORDERS_CUBE}.count`] });
     const [sourceVisits] = await rows({ measures: [`${VISITS_CUBE}.count`] });
-    await expect(rows({ measures: [orders, visits, rate] })).resolves.toEqual([
+    expect(await rows({ measures: [orders, visits, rate] })).toEqual<Record<string, unknown>[]>([
       {
         [orders]: sourceOrders?.[`${ORDERS_CUBE}.count`],
         [visits]: sourceVisits?.[`${VISITS_CUBE}.count`],
         [rate]: 0.6,
       },
     ]);
-    await expect(
-      rows({
+    expect(
+      await rows({
         measures: [orders, visits, rate],
         filters: [{ member: channel, operator: "equals", values: ["web"] }],
       }),
-    ).resolves.toEqual([{ [orders]: 5, [visits]: 10, [rate]: 0.5 }]);
-    await expect(rows({ measures: [rate] })).resolves.toEqual([{ [rate]: 0.6 }]);
+    ).toEqual([{ [orders]: 5, [visits]: 10, [rate]: 0.5 }]);
+    expect(await rows({ measures: [rate] })).toEqual([{ [rate]: 0.6 }]);
   } finally {
     await unlink(FILE);
   }
@@ -209,7 +209,7 @@ views:
         },
       ],
     });
-    expect(result).toEqual([
+    expect(result).toEqual<unknown>([
       expect.objectContaining({ "shift_view.revenue": 23, "shift_view.prior": 10 }),
     ]);
   } finally {
@@ -270,16 +270,14 @@ it("publishes a managed conversion view for finance and protects both source joi
     }
   });
 
-  await expect(
-    run(DEV, "draft.preview", { kind: "cube.view", name: named.view }),
-  ).resolves.toMatchObject({
+  expect(await run(DEV, "draft.preview", { kind: "cube.view", name: named.view })).toMatchObject({
     ok: true,
     result: { ...definition, version: 1, changes: false },
   });
   expect(existsSync(viewPath)).toBe(false);
-  await expect(
-    run(DEV, "draft.publish", { kind: "cube.view", name: named.view, version: 1 }),
-  ).resolves.toMatchObject({
+  expect(
+    await run(DEV, "draft.publish", { kind: "cube.view", name: named.view, version: 1 }),
+  ).toMatchObject({
     ok: true,
     result: { file },
   });
@@ -287,10 +285,8 @@ it("publishes a managed conversion view for finance and protects both source joi
   await expectStitched(named.view, FINANCE);
   const { orders, visits, rate } = fields(named.view);
   const totals = { measures: [orders, visits, rate] };
-  await expect(rows(totals, FINANCE)).resolves.toEqual([
-    { [orders]: 6, [visits]: 10, [rate]: 0.6 },
-  ]);
-  await expect(run(MARKETING, "query.run", totals)).resolves.toMatchObject({ ok: false });
+  expect(await rows(totals, FINANCE)).toEqual([{ [orders]: 6, [visits]: 10, [rate]: 0.6 }]);
+  expect(await run(MARKETING, "query.run", totals)).toMatchObject({ ok: false });
 
   const search = { text: "" };
   const includesRate: unknown = expect.arrayContaining([
@@ -299,7 +295,7 @@ it("publishes a managed conversion view for finance and protects both source joi
       description: definition.multi_fact.measures[0]?.description,
     }),
   ]);
-  await expect(run(FINANCE, "discover", search)).resolves.toMatchObject({
+  expect(await run(FINANCE, "discover", search)).toMatchObject({
     ok: true,
     result: { definitions: includesRate },
   });
@@ -312,5 +308,5 @@ it("publishes a managed conversion view for finance and protects both source joi
     expect(removed).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(JSON.stringify(removed)).toContain(named.view);
   }
-  await expect(readFile(FILE, "utf8")).resolves.toBe(SOURCES);
+  expect(await readFile(FILE, "utf8")).toBe(SOURCES);
 }, 90_000);

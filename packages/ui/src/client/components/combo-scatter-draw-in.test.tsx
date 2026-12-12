@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // The draw-in of a combo chart and a scatter chart (DESIGN.md, "Motion"): a combo's bars grow as
 // its line is uncovered from the left, and a scatter's points fade in. Not with reduced motion on.
 import { render, waitFor } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { ComboData } from "../data/combo.ts";
 import type { ScatterData } from "../data/scatter.ts";
 import { ComboChart } from "./combo-chart.tsx";

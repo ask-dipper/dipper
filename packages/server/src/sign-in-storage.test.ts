@@ -1,6 +1,7 @@
 // A real Better Auth database with a made-up identity provider and no outgoing requests.
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "bun:test";
+import { stubGlobal, restoreStubs } from "../../../scripts/test/stubs.ts";
 import { Value } from "typebox/value";
 import Type from "typebox";
 import {
@@ -16,7 +17,7 @@ import { startSignIn } from "./sign-in.ts";
 const email = "sam@acme.com";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  restoreStubs();
   closeServers();
 });
 
@@ -31,7 +32,7 @@ it("keeps only a digest of an emailed sign-in token and still redeems it once", 
   expect(rows).toHaveLength(1);
   expect(JSON.stringify(rows).includes(token)).toBe(false);
   const cookie = cookiesOf(await call(started.port, path ?? ""));
-  await expect(started.signIn.emailOf({ cookie })).resolves.toBe(email);
+  expect(await started.signIn.emailOf({ cookie })).toBe(email);
   expect(started.database.prepare("SELECT identifier FROM verification").all()).toHaveLength(0);
 });
 
@@ -41,7 +42,7 @@ it("redeems a link issued just before upgrading, only once", async () => {
   const token = new URL(path, started.baseUrl).searchParams.get("token") ?? "";
   started.database.prepare("UPDATE verification SET identifier = ?").run(`magic-link:${token}`);
   const cookie = cookiesOf(await call(started.port, path));
-  await expect(started.signIn.emailOf({ cookie })).resolves.toBe(email);
+  expect(await started.signIn.emailOf({ cookie })).toBe(email);
   expect(started.database.prepare("SELECT identifier FROM verification").all()).toHaveLength(0);
 });
 
@@ -57,7 +58,7 @@ async function fakeProvider(): Promise<void> {
     .setExpirationTime("5m")
     .setProtectedHeader({ alg: key.alg, kid: key.kid })
     .sign(privateKey);
-  vi.stubGlobal("fetch", async (input: Request | string | URL) => {
+  stubGlobal("fetch", async (input: Request | string | URL) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url === "https://www.googleapis.com/oauth2/v3/certs") {
       return Promise.resolve(Response.json({ keys: [key] }));
@@ -90,7 +91,7 @@ async function signInWithGoogle({ signIn, port }: Started): Promise<string> {
     cookie: cookiesOf(begin),
   });
   const cookie = cookiesOf(end);
-  await expect(signIn.emailOf({ cookie })).resolves.toBe(email);
+  expect(await signIn.emailOf({ cookie })).toBe(email);
   return cookie;
 }
 
@@ -129,6 +130,6 @@ it("clears previously stored provider tokens on restart without dropping the acc
     secret: "a-test-secret-that-is-at-least-32-characters",
     isListed: async (who) => Promise.resolve(who === email),
   });
-  await expect(restarted.emailOf({ cookie })).resolves.toBe(email);
+  expect(await restarted.emailOf({ cookie })).toBe(email);
   expect(googleAccount(started)).toEqual(identity);
 });

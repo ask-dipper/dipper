@@ -1,7 +1,7 @@
 // Model edits on a dimension-only lookup cube with the hidden key Dipper writes first.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
@@ -46,18 +46,22 @@ async function lookup() {
 
 it("renames a lookup cube after querying a public dimension under the new name", async () => {
   const { who, file } = await lookup();
-  await expect(
-    runCommand("model.rename", { kind: "cube", name: "lookup", to: "places" }, who),
-  ).resolves.toMatchObject({ ok: true });
+  expect(
+    await runCommand("model.rename", { kind: "cube", name: "lookup", to: "places" }, who),
+  ).toMatchObject({ ok: true });
   expect(fake.queries).toMatchObject([{ dimensions: ["places.label"], limit: 1 }]);
-  await expect(readFile(file, "utf8")).resolves.toContain("name: places");
+  expect(await readFile(file, "utf8")).toContain("name: places");
 });
 
 it("checks a renamed lookup segment over a public dimension", async () => {
   const { who } = await lookup();
-  await expect(
-    runCommand("model.rename", { kind: "segment", name: "lookup.active", to: "current" }, who),
-  ).resolves.toMatchObject({ ok: true });
+  expect(
+    await runCommand(
+      "model.rename",
+      { kind: "segment", name: "lookup.active", to: "current" },
+      who,
+    ),
+  ).toMatchObject({ ok: true });
   expect(fake.queries).toMatchObject([
     { dimensions: ["lookup.label"], segments: ["lookup.current"], limit: 1 },
   ]);

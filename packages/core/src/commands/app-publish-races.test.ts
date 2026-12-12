@@ -2,7 +2,7 @@
 // who may restore a version that was shared differently.
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "bun:test";
 import { git } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
@@ -64,9 +64,10 @@ describe("publish beside other changes to the draft", () => {
     const text = await fileIn(repo.repoDir);
     expect(text).toContain("title: Cost of goods,");
     expect(text).not.toContain("id: trend");
-    await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toMatchObject(
-      { ok: true, result: { drift: false, changes: [{ summary: "add Revenue trend" }] } },
-    );
+    expect(await repo.run("li@acme.com", "app.draft.get", { app: "sales" })).toMatchObject({
+      ok: true,
+      result: { drift: false, changes: [{ summary: "add Revenue trend" }] },
+    });
   });
 
   it("lets drafts change while Cube is checking, and refuses to publish the old version", async () => {
@@ -88,8 +89,8 @@ describe("publish beside other changes to the draft", () => {
     } finally {
       check.resume();
     }
-    await expect(publish).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-    await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
+    expect(await publish).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await fileIn(repo.repoDir)).toBe(SALES);
   });
 
   it("refuses a draft that changed since the version the caller read, and publishes that version", async () => {
@@ -97,20 +98,18 @@ describe("publish beside other changes to the draft", () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [retitleMargin] });
     const { version } = await repo.drafts.get("sales");
     await repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [addTrend] });
-    await expect(
-      repo.run("li@acme.com", "app.publish", { app: "sales", version }),
-    ).resolves.toEqual(
+    expect(await repo.run("li@acme.com", "app.publish", { app: "sales", version })).toEqual(
       failed(
         "conflict",
         "The draft of sales changed since you read it. Read it again with app.draft.get, then publish that version.",
       ),
     );
-    await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
+    expect(await fileIn(repo.repoDir)).toBe(SALES);
     const read = await repo.drafts.get("sales");
-    await expect(
-      repo.run("li@acme.com", "app.publish", { app: "sales", version: read.version }),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(fileIn(repo.repoDir)).resolves.toContain("id: trend");
+    expect(
+      await repo.run("li@acme.com", "app.publish", { app: "sales", version: read.version }),
+    ).toMatchObject({ ok: true });
+    expect(await fileIn(repo.repoDir)).toContain("id: trend");
   });
 
   it("never publishes a change someone undid while it published", async () => {
@@ -148,14 +147,14 @@ it("refuses a checked settings edit if the published text changed during validat
   });
   try {
     await check.checking;
-    await expect(
-      repo.run("omar@acme.com", "app.set", { app: "sales", title: "New title" }),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await repo.run("omar@acme.com", "app.set", { app: "sales", title: "New title" }),
+    ).toMatchObject({ ok: true });
   } finally {
     check.resume();
   }
-  await expect(sharing).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-  await expect(fileIn(repo.repoDir)).resolves.toContain("title: New title");
+  expect(await sharing).toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(await fileIn(repo.repoDir)).toContain("title: New title");
 });
 
 /** A memory store that fails to delete a draft while `failing` is set. */
@@ -180,19 +179,19 @@ describe("publish when the draft can't be cleared", () => {
     const repo = await draftsRepo(fake.cube, SALES, store);
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [retitleMargin] });
     store.failing = true;
-    await expect(repo.run("li@acme.com", "app.publish", { app: "sales" })).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.publish", { app: "sales" })).toMatchObject({
       ok: true,
       result: {
         message: "Weekly sales: change Margin",
         warning: "Published, but the draft remains: The draft store is down.",
       },
     });
-    await expect(logOf(repo.repoDir)).resolves.toHaveLength(2);
+    expect(await logOf(repo.repoDir)).toHaveLength(2);
     store.failing = false;
-    await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toEqual(
+    expect(await repo.run("li@acme.com", "app.draft.get", { app: "sales" })).toEqual(
       failed("not_found", "Weekly sales has no draft."),
     );
-    await expect(store.get("sales")).resolves.toMatchObject({ draft: undefined });
+    expect(await store.get("sales")).toMatchObject({ draft: undefined });
   });
 
   it("clears a draft of added and removed components that publish couldn't clear", async () => {
@@ -202,12 +201,12 @@ describe("publish when the draft can't be cleared", () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops });
     store.failing = true;
     await repo.run("li@acme.com", "app.publish", { app: "sales" });
-    await expect(logOf(repo.repoDir)).resolves.toHaveLength(2);
+    expect(await logOf(repo.repoDir)).toHaveLength(2);
     store.failing = false;
-    await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toEqual(
+    expect(await repo.run("li@acme.com", "app.draft.get", { app: "sales" })).toEqual(
       failed("not_found", "Weekly sales has no draft."),
     );
-    await expect(store.get("sales")).resolves.toMatchObject({ draft: undefined });
+    expect(await store.get("sales")).toMatchObject({ draft: undefined });
   });
 
   it("clears that draft for a reader only once no change to the repo is running", async () => {
@@ -221,10 +220,10 @@ describe("publish when the draft can't be cleared", () => {
     await withWriteLock(repo.repoDir, async () => {
       read = repo.run("li@acme.com", "app.draft.get", { app: "sales" });
       await new Promise((resolve) => setTimeout(resolve, 100));
-      await expect(store.get("sales")).resolves.toHaveProperty("draft.app", "sales");
+      expect(await store.get("sales")).toHaveProperty("draft.app", "sales");
     });
-    await expect(read).resolves.toEqual(failed("not_found", "Weekly sales has no draft."));
-    await expect(store.get("sales")).resolves.toMatchObject({ draft: undefined });
+    expect(await read).toEqual(failed("not_found", "Weekly sales has no draft."));
+    expect(await store.get("sales")).toMatchObject({ draft: undefined });
   });
 
   it("keeps only the changes made after that publish", async () => {
@@ -234,9 +233,9 @@ describe("publish when the draft can't be cleared", () => {
     store.failing = true;
     await repo.run("li@acme.com", "app.publish", { app: "sales" });
     store.failing = false;
-    await expect(
-      repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [addTrend] }),
-    ).resolves.toMatchObject({
+    expect(
+      await repo.run("omar@acme.com", "app.edit", { app: "sales", ops: [addTrend] }),
+    ).toMatchObject({
       result: {
         drift: false,
         problems: [],
@@ -260,17 +259,15 @@ describe("publish when the draft can't be cleared", () => {
     const { sent, ...unnoted } = draft;
     expect(sent).toBeDefined();
     await store.update("sales", version, unnoted);
-    await expect(repo.run("li@acme.com", "app.draft.get", { app: "sales" })).resolves.toMatchObject(
-      {
-        ok: true,
-        result: { problems: [], changes: [{ summary: "change Cost of goods" }] },
-      },
-    );
-    await expect(repo.run("li@acme.com", "app.publish", { app: "sales" })).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.draft.get", { app: "sales" })).toMatchObject({
+      ok: true,
+      result: { problems: [], changes: [{ summary: "change Cost of goods" }] },
+    });
+    expect(await repo.run("li@acme.com", "app.publish", { app: "sales" })).toMatchObject({
       ok: true,
     });
-    await expect(logOf(repo.repoDir)).resolves.toHaveLength(2);
-    await expect(store.get("sales")).resolves.toMatchObject({ draft: undefined });
+    expect(await logOf(repo.repoDir)).toHaveLength(2);
+    expect(await store.get("sales")).toMatchObject({ draft: undefined });
   });
 });
 
@@ -283,26 +280,26 @@ describe("publish when git refuses the commit", () => {
     await writeFile(hook, "#!/bin/sh\nexit 1\n");
     await chmod(hook, 0o755);
     const publish = { app: "sales", version };
-    await expect(repo.run("li@acme.com", "app.publish", publish)).resolves.toEqual(
+    expect(await repo.run("li@acme.com", "app.publish", publish)).toEqual(
       failed(
         "upstream",
         "Git couldn't commit the change to apps/sales/app.yaml, so Dipper undid it.",
       ),
     );
     await rm(hook);
-    await expect(fileIn(repo.repoDir)).resolves.toBe(SALES);
+    expect(await fileIn(repo.repoDir)).toBe(SALES);
     // The refused publish noted what it sent, which changed the draft's version.
-    await expect(repo.run("li@acme.com", "app.publish", publish)).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.publish", publish)).toMatchObject({
       ok: false,
       error: { code: "conflict" },
     });
     const read = await repo.run("li@acme.com", "app.draft.get", { app: "sales" });
     expect(read).toMatchObject({ result: { changes: [{ summary: "change Margin" }] } });
     const now = (await repo.drafts.get("sales")).version;
-    await expect(
-      repo.run("li@acme.com", "app.publish", { app: "sales", version: now }),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(fileIn(repo.repoDir)).resolves.toContain("title: Cost of goods,");
+    expect(
+      await repo.run("li@acme.com", "app.publish", { app: "sales", version: now }),
+    ).toMatchObject({ ok: true });
+    expect(await fileIn(repo.repoDir)).toContain("title: Cost of goods,");
   });
 });
 
@@ -314,24 +311,24 @@ describe("app.restore_version", () => {
       repo.repoDir,
       SALES.replace("groups: [finance] }", "groups: [finance, marketing] }"),
     );
-    await expect(
-      repo.run("omar@acme.com", "app.restore_version", { app: "sales", commit }),
-    ).resolves.toEqual(
+    expect(
+      await repo.run("omar@acme.com", "app.restore_version", { app: "sales", commit }),
+    ).toEqual(
       failed(
         "forbidden",
         "That version was shared with different people, so only the app's owner and admins can restore it.",
       ),
     );
-    await expect(
-      repo.run("li@acme.com", "app.restore_version", { app: "sales", commit }),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await repo.run("li@acme.com", "app.restore_version", { app: "sales", commit }),
+    ).toMatchObject({ ok: true });
   });
 
   it("checks the lock before it reads the version", async () => {
     const locked = await draftsRepo(fake.cube, SALES.replace("owner:", "locked: true\nowner:"));
-    await expect(
-      locked.run("omar@acme.com", "app.restore_version", { app: "sales", commit: "abcdef0" }),
-    ).resolves.toEqual(
+    expect(
+      await locked.run("omar@acme.com", "app.restore_version", { app: "sales", commit: "abcdef0" }),
+    ).toEqual(
       failed("forbidden", "Weekly sales is locked, so only its owner and admins can change it."),
     );
   });

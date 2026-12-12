@@ -23,6 +23,12 @@ const ID_REFERENCE =
 export default definePlugin({
   meta: { name: "dipper" },
   rules: {
+    // Bun has no test-local expect for snapshots in concurrent tests.
+    "no-concurrent-snapshots": forbid(
+      "CallExpression[callee.property.name=/^concurrent(If)?$/] " +
+        "CallExpression[callee.property.name=/(Inline)?Snapshot$/]",
+      "Run snapshot tests serially so each snapshot belongs to the right test.",
+    ),
     // An error is handled or rethrown, never swallowed. A comment is not handling.
     "no-swallowed-errors": forbid(
       "CatchClause > BlockStatement[body.length=0]",

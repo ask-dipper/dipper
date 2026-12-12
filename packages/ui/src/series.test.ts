@@ -5,7 +5,7 @@
 // equal to the chart background core checks the colors against.
 import { readFileSync } from "node:fs";
 import { CHART_BACKGROUNDS, chartVariables, PALETTES } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 const css = readFileSync(new URL("client/styles.css", import.meta.url), "utf8").replaceAll(
   /\/\*[\s\S]*?\*\//g,

@@ -1,17 +1,15 @@
-// @vitest-environment happy-dom
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import type { ComponentProps } from "react";
-import type { SankeyChart } from "@dipper/charts";
+import * as charts from "@dipper/charts";
 import { fireEvent, screen, within } from "@testing-library/react";
 
 import type { App, DatasetResult, SankeyComponent } from "@dipper/core/browser";
 import { renderComponent } from "../../../../test/client/components/page.tsx";
 // happy-dom does not measure CSS boxes. Supply only the plot size; use the real marks and descriptions.
-vi.mock(import("@dipper/charts"), async (importOriginal) => {
-  const charts = await importOriginal();
+await vi.mock("@dipper/charts", () => {
   return {
     ...charts,
-    SankeyChart: (props: ComponentProps<typeof SankeyChart>) => (
+    SankeyChart: (props: ComponentProps<typeof charts.SankeyChart>) => (
       <charts.SankeyPlot {...props} width={560} height={270} />
     ),
   };
@@ -90,7 +88,7 @@ it("shows the same endpoints, counts and unit on keyboard focus and in the trans
         .map((td) => td.textContent);
       return `${a ?? ""} → ${b ?? ""}. ${unit}: ${n ?? ""}`;
     });
-  expect(read).toEqual(descriptions);
+  expect(read).toEqual<(string | null)[]>(descriptions);
 });
 it("refuses invalid counts", () => {
   tile([{ ...row, n: -1 }]);

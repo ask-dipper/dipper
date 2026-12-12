@@ -3,7 +3,7 @@
 // declaration, stays under 10,000 tokens. A token is taken as four characters, a little more than
 // the AI models Dipper runs on count for this text, so the measure errs on the safe side.
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { testAgent } from "../test/fixtures.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 

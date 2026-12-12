@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { App } from "@dipper/core/browser";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { AppApi } from "../api.ts";
 import { reportWrote } from "./change-signal.ts";
 import { useGaps } from "./use-gaps.ts";

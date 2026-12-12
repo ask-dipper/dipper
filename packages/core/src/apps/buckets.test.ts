@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Column, QueryResult } from "../cube/schema.ts";
 import type { Resolved, CubeDataset } from "@dipper/contracts";
 import { fillBuckets, zeroEmptySums } from "./buckets.ts";
@@ -57,7 +57,7 @@ describe("zeroEmptySums", () => {
       { name: "orders.revenue", title: "Revenue", type: "number", aggType: "sum" },
       { name: "orders.average", title: "Average", type: "number", aggType: "avg" },
     ];
-    const rows = [
+    const rows: [QueryResult["rows"][number], QueryResult["rows"][number]] = [
       {
         "orders.channel": null,
         "orders.count": null,

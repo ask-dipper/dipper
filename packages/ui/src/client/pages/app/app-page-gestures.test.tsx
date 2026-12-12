@@ -1,10 +1,10 @@
-// @vitest-environment happy-dom
 // An app's page for an editor: dragging and resizing components (concept/apps.md#layout). The
 // test stands in for the browser's layout: a grid 1184 pixels wide at the window's corner, so
 // columns are 100 pixels apart, with each tile where its grid placement puts it.
 import type { DraftView, LiveApp } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../../scripts/test/stubs.ts";
 import type { Api } from "../../api.ts";
 import { draftView, liveApp } from "../../../../test/client/fake-api.ts";
 import { AppPage } from "./app-page.tsx";
@@ -81,7 +81,7 @@ function standInForLayout(): void {
   });
   // The glide is tested on its own (layout/edit/glide-hook.test.tsx).
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-  vi.spyOn(calm, "matches", "get").mockReturnValue(true);
+  spyOnGetter(calm, "matches").mockReturnValue(true);
   vi.spyOn(window, "matchMedia").mockReturnValue(calm);
 }
 
