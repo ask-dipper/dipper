@@ -44,7 +44,7 @@ export interface PageChat {
   readonly open: (id: string) => void;
   /** Opens the panel with the component of the open app in the ask box, to ask about it. */
   readonly askAbout?: (component: Mentionable) => void;
-  /** Opens the composer with the bar as a removable attachment. Does not send. */
+  /** Opens the composer with a bar or line point as a removable attachment. Does not send. */
   readonly askAboutBar?: (selection: BarSelection) => void;
   /** Opens the composer with the driver-tree node as a removable attachment. Does not send. */
   readonly askAboutNode?: (selection: DriverNodeSelection) => void;

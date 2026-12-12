@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { chartData } from "../../data/series.ts";
 import { BY_CHANNEL, CHANNEL, REVENUE, REVENUE_WEEKLY } from "../../../../stories/sample.ts";
-import { barSelection } from "./bar-selection.ts";
+import { barSelection, pointSelection } from "./bar-selection.ts";
 
 const chart = { y: [REVENUE.name] };
 const timeDimension = { dimension: "sales.happened_at", granularity: "week" } as const;
@@ -12,6 +12,24 @@ const context = {
   inputs: { channel: "all" },
   cube: { measures: [REVENUE.name], dimensions: [CHANNEL.name] },
 };
+
+it("resolves line points by timestamp even when bar labels overlap", () => {
+  const data = chartData(chart, REVENUE_WEEKLY, {}, [timeDimension.dimension]);
+  if (!data?.buckets) {
+    throw new Error("Expected dated buckets");
+  }
+  const selection = {
+    ...context,
+    cube: { ...context.cube, timeDimension },
+    result: REVENUE_WEEKLY,
+    data: {
+      ...data,
+      buckets: { ...data.buckets, overlapping: new Set(data.rows.map((row) => row["label"])) },
+    },
+  };
+  expect(barSelection(selection, 1, "s0")).toBeUndefined();
+  expect(pointSelection(selection, 1, "s0")?.bucket?.start).toBe("2026-03-09T00:00:00.000");
+});
 
 it("uses the raw category and original chart inputs and dates", () => {
   const data = chartData(chart, BY_CHANNEL, {}, [CHANNEL.name]);

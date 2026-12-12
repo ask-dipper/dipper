@@ -7,7 +7,7 @@ import {
 } from "@dipper/core/browser";
 import type { Inputs } from "../../api.ts";
 import type { BarSelection } from "@dipper/agent/browser";
-import { columnLabel } from "../../data/format.ts";
+import { columnLabel, formatNumber } from "../../data/format.ts";
 import { datesLabel } from "../../data/periods.ts";
 import { COMPARISON, type ChartData, type ChartSeries } from "../../data/series.ts";
 
@@ -39,6 +39,13 @@ export function barSelection(
   index: number,
   key: string,
 ): BarSelection | undefined {
+  if (context.data.buckets?.overlapping.has(context.data.rows[index]?.["label"]) === true) {
+    return undefined;
+  }
+  return selectionAt(context, index, key);
+}
+
+function selectionAt(context: BarContext, index: number, key: string): BarSelection | undefined {
   const { result, cube } = context;
   const mark = markOf(context, index, key);
   if (mark === undefined || !chartCanSelect(cube)) {
@@ -63,6 +70,47 @@ export function barSelection(
     ...cut,
     label: labelOf(series, row[previous ? `label${COMPARISON}` : "label"], period.dates, cube),
   };
+}
+
+/** Resolve both sides from the plotted row. The paired period can have fewer buckets. */
+export function pointSelection(
+  context: BarContext,
+  index: number,
+  key: string,
+): BarSelection | undefined {
+  const selected = selectionAt(context, index, key);
+  const mark = markOf(context, index, key);
+  if (!selected?.bucket || !mark) {
+    return undefined;
+  }
+  const { row, series } = mark;
+  const value = row[key];
+  if (typeof value !== "number") {
+    return undefined;
+  }
+  const other = key === series.key ? series.comparisonKey : series.key;
+  const comparison = other === undefined ? undefined : pairedPoint(context, index, other);
+  const written = formatNumber(value, series.column.format, series.format);
+  return {
+    ...selected,
+    label: [
+      columnLabel(series.column),
+      series.splitValue,
+      row[key === series.key ? "label" : `label${COMPARISON}`],
+      written,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    point: { value, ...(comparison === undefined ? {} : { comparison }) },
+  };
+}
+
+function pairedPoint(context: BarContext, index: number, key: string) {
+  const pair = selectionAt(context, index, key);
+  const value = context.data.rows[index]?.[key];
+  return pair?.bucket !== undefined && typeof value === "number"
+    ? { value, bucket: pair.bucket, dates: pair.dates }
+    : undefined;
 }
 
 function markOf({ data, cube }: BarContext, index: number, key: string) {
@@ -108,8 +156,8 @@ function cutOf({ cube, data }: BarContext, { index, previous, splitValue }: Pick
   return { ...axis, ...split, categories: [...axis.categories, ...split.categories] };
 }
 
-function plottedBucket({ buckets, rows }: ChartData, index: number, previous: boolean) {
-  if (buckets?.x === undefined || buckets.overlapping.has(rows[index]?.["label"])) {
+function plottedBucket({ buckets }: ChartData, index: number, previous: boolean) {
+  if (buckets?.x === undefined) {
     return undefined;
   }
   const bucket = (previous ? buckets.previous : buckets.current)[index];
