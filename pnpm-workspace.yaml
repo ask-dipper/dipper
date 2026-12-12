@@ -33,3 +33,11 @@ overrides:
   cross-spawn@7.0.6: "7.1.2"
   undici@8.10.2: "8.12.4"
   "@earendil-works/pi-coding-agent@1.4.0>minimatch": "11.0.10"
+  # Keep build and documentation tooling on the fixed glob matchers.
+  "@joshwooding/vite-plugin-react-docgen-typescript@0.7.0>glob": "14.0.7"
+  "@npmcli/map-workspaces@3.0.6>glob": "14.0.7"
+  "@npmcli/package-json@5.2.1>glob": "14.0.7"
+  "unified-engine@11.2.2>glob": "14.0.7"
+  "@npmcli/map-workspaces@3.0.6>minimatch": "11.0.10"
+  "@eslint/config-array@0.23.5>minimatch": "11.0.10"
+  "eslint@10.13.0>minimatch": "11.0.10"
