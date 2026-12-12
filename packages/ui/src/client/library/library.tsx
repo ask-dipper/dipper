@@ -3,7 +3,7 @@
 // from the apps, so the list shows while they come, and the archive loads for editors only.
 import type { AppSummary, HubSummary } from "@dipper/core/browser";
 import { ArchiveIcon, LayoutGridIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { AskButton } from "../chat/ask-button.tsx";
 import type { Load } from "../data/load.ts";
 import { usePins, type Pins, type PinsApi } from "../data/pins.ts";
@@ -98,7 +98,7 @@ function useMarks(api: LibraryApi) {
   const store = usePins(api);
   const opened =
     store.recent.state === "failed" ? { ...store.recent, retry: store.refresh } : store.recent;
-  const all = pinnedIds(store);
+  const all = useMemo(() => pinnedIds(store), [store]);
   const pins: Load<ReadonlySet<string>> =
     all.state === "loaded" ? { state: "loaded", value: all.value.apps } : all;
   return { pins, opened, pinned: all.state === "loaded" ? all.value : NO_PINS };
@@ -147,15 +147,18 @@ export function Library(props: LibraryProps): ReactNode {
   const [view, change, search] = useLibraryView(viewer.editor);
   const { pins, opened, pinned } = useMarks(api);
   const archive = useArchive(api, viewer.editor, { apps: props.apps, hubs });
-  const context = {
-    email: viewer.email,
-    pinned: pinned.apps,
-    pinnedHubs: pinned.hubs,
-    now,
-    timezone,
-    menu,
-    hubMenu: props.hubMenu,
-  };
+  const context = useMemo(
+    () => ({
+      email: viewer.email,
+      pinned: pinned.apps,
+      pinnedHubs: pinned.hubs,
+      now,
+      timezone,
+      menu,
+      hubMenu: props.hubMenu,
+    }),
+    [viewer.email, pinned, now, timezone, menu, props.hubMenu],
+  );
   return (
     <div className="grid items-start gap-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8">
       <div className="flex flex-col">
