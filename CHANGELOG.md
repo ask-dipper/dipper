@@ -11,6 +11,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Hosted code runs, statistics and offline Python pipe tests require an isolated runtime. Upgrade step: [configure the sandbox runtime](docs/new-client.md#isolate-code-runs) to use these commands.
 - Breaking: the stack refuses shared or linked settings files. Upgrade step: [check the owner and permissions of each settings file](docs/new-client.md#keep-settings-files-private) before restarting.
 - CSV downloads without time buckets start faster on large results when the native reader is installed. Upgrade step: none.
+- Comparing customer groups runs faster and uses less memory for traits such as channel and region. Upgrade step: none.
 
 ## 0.2.2
 

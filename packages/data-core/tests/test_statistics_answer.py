@@ -30,15 +30,23 @@ def test_shared_statistics_contract(case: ContractCase) -> None:
     assert response == case["response"]
 
 
-def _nonseasonal_imports() -> set[str]:
+def _imports_without_clustering_or_seasons() -> set[str]:
     request = Request(method="trend", rows=[{"value": n * 3} for n in range(12)], value="value")
     assert Result.model_validate_json(answer(request.model_dump_json())).strength.value == 3
     request.method = "anomaly"
     assert Result.model_validate_json(answer(request.model_dump_json())).strength.value == 0
+    request = Request(
+        method="drivers",
+        rows=[{"segment": n < 30, "trait": n} for n in range(60)],
+        group="segment",
+        group_value=True,
+        traits=["trait"],
+    )
+    assert Result.model_validate_json(answer(request.model_dump_json())).strength.value == -1
     return {"sklearn", "statsmodels"}.intersection(sys.modules)
 
 
-def test_nonseasonal_series_leave_clustering_and_decomposition_unloaded(
+def test_drivers_and_nonseasonal_series_leave_clustering_and_decomposition_unloaded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Other tests may already have loaded both libraries. Each sandbox starts a fresh process.
@@ -46,7 +54,7 @@ def test_nonseasonal_series_leave_clustering_and_decomposition_unloaded(
     monkeypatch.setattr(sys, "path", [str(Path(__file__).parents[3]), *sys.path])
     fresh = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(max_workers=1, mp_context=fresh) as pool:
-        assert pool.submit(_nonseasonal_imports).result() == set()
+        assert pool.submit(_imports_without_clustering_or_seasons).result() == set()
 
 
 @pytest.mark.parametrize(
