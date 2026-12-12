@@ -64,7 +64,7 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
     (said) => {
       setOpened((count) => count + 1);
       if (said !== undefined) {
-        showToast(said.text, said.ms);
+        showToast(said.text, said.ms === undefined ? { success: true } : { ms: said.ms });
       }
     },
     [showToast],

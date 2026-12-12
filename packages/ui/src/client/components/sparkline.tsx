@@ -7,6 +7,7 @@
 // (sparkline-scrub.tsx). Unlike a full chart, its scale fits the values instead of starting at
 // zero, so a change of a few percent still shows.
 import { useId, type ReactNode } from "react";
+import { useDrawIn } from "./draw-in.tsx";
 import { SparklineScrub, type Inspect, type Spot } from "./sparkline-scrub.tsx";
 
 /** The drawing's size in its own units. It stretches to the tile's width. */
@@ -18,6 +19,8 @@ const CLEAR = HEIGHT / 8;
 type Values = readonly (number | null)[];
 
 interface SparklineProps {
+  /** The line's name on its page, by which the page remembers it has drawn in once. */
+  readonly id?: string | undefined;
   /** The metric on each day of the period, in day order. Null on a day it has no value. */
   readonly current: Values;
   /** The same for the days before, drawn dashed beneath. Empty when there are none. */
@@ -29,8 +32,13 @@ interface SparklineProps {
 }
 
 export function Sparkline(props: SparklineProps): ReactNode {
-  const { current, previous, className = "h-10", inspect } = props;
+  const { id, current, previous, className = "h-10", inspect } = props;
   const water = useId();
+  const reveal = useDrawIn(id);
+  const draw =
+    id !== undefined && reveal > 0
+      ? "motion-safe:[&_[data-line]:not([data-line=previous])]:animate-sparkline"
+      : "";
   const numbers = [...current, ...previous].filter((value) => value !== null);
   // One day alone has nothing to join it to.
   if (current.filter((value) => value !== null).length < 2) {
@@ -43,7 +51,7 @@ export function Sparkline(props: SparklineProps): ReactNode {
     <svg
       viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
       preserveAspectRatio="none"
-      className={`pointer-events-none w-full overflow-visible ${height}`}
+      className={`pointer-events-none w-full overflow-visible ${height} ${draw}`}
       aria-hidden="true"
     >
       <defs>

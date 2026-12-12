@@ -264,10 +264,13 @@ function AskWhy({ title, onAsk }: AskWhyProps): ReactNode {
       onClick={() => {
         onAsk({ text: `Why did ${title} change?` });
       }}
-      className="absolute right-3 bottom-3 flex h-7 items-center gap-1.5 rounded-full border bg-card px-2.5 text-[12.5px] font-medium text-fg-2 opacity-0 shadow-card group-hover/tile:opacity-100 hover:text-foreground focus-visible:opacity-100 motion-safe:transition-opacity"
+      className="group/ask absolute right-3 bottom-3 flex h-7 items-center gap-1.5 rounded-full border bg-card px-2.5 text-[12.5px] font-medium text-fg-2 opacity-0 shadow-card group-hover/tile:opacity-100 hover:text-foreground focus-visible:opacity-100 motion-safe:translate-y-0.5 motion-safe:transition-[opacity,translate,color] motion-safe:duration-150 motion-safe:group-hover/tile:translate-y-0 motion-safe:focus-visible:translate-y-0"
     >
       Why did this change?
-      <ArrowRightIcon aria-hidden="true" className="size-3.5 text-brand-strong" />
+      <ArrowRightIcon
+        aria-hidden="true"
+        className="size-3.5 text-brand-strong motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover/ask:translate-x-0.5"
+      />
     </button>
   );
 }
@@ -321,9 +324,13 @@ function MetricTile({ metric, api, progress, again, onLoad }: MetricTileProps): 
           ) : (
             <div className="flex h-full min-w-0 flex-col gap-2">
               <div className="min-h-0 min-w-0 flex-1">
-                <Kpi field={name} result={result} large />
+                <Kpi id={`home-kpi-${name}`} field={name} result={result} large />
               </div>
-              <Sparkline current={result.trend.current} previous={result.trend.previous} />
+              <Sparkline
+                id={`home-sparkline-${name}`}
+                current={result.trend.current}
+                previous={result.trend.previous}
+              />
               {ask === undefined ? null : <AskWhy title={title} onAsk={ask} />}
             </div>
           )

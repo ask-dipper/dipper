@@ -91,7 +91,7 @@ export function AppCard({ app, hub = false, onUnpin, unpinning = false }: AppCar
     <li className="group relative">
       <Link
         href={hub ? pathOf({ page: "hub", hub: app.id }) : pathOf({ page: "app", app: app.id })}
-        className="flex h-full items-center gap-3 rounded-card bg-card p-4 shadow-card hover:bg-hover"
+        className="flex h-full items-center gap-3 rounded-card bg-card p-4 shadow-card transition-[background-color,scale] duration-150 hover:bg-hover motion-safe:active:scale-[0.99]"
       >
         <Tile look={app} hub={hub} />
         <span className="flex min-w-0 flex-col gap-0.5 pr-6">
@@ -110,7 +110,7 @@ export function AppCard({ app, hub = false, onUnpin, unpinning = false }: AppCar
           title="Unpin"
           onClick={onUnpin}
           disabled={unpinning}
-          className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-chip text-fg-3 [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-sunken hover:text-foreground focus-visible:opacity-100 [&_svg]:size-3.5"
+          className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-chip text-fg-3 transition-[opacity,background-color,color] duration-150 [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-sunken hover:text-foreground focus-visible:opacity-100 [&_svg]:size-3.5"
         >
           <PinOffIcon aria-hidden="true" />
         </button>
@@ -135,7 +135,10 @@ interface RecentRowProps {
 export function RecentRow({ app, openedAt, ago }: RecentRowProps): ReactNode {
   return (
     <li>
-      <Link href={href(app)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-hover">
+      <Link
+        href={href(app)}
+        className="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-hover"
+      >
         <Tile look={app} small />
         <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">
           {app.title}
@@ -175,7 +178,7 @@ export function ConversationRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-hover"
+        className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-hover"
       >
         <TileIcon small>
           <MessageCircleIcon />

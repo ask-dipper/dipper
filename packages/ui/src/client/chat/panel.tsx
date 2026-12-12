@@ -260,10 +260,22 @@ interface TranscriptProps {
 const settingDisabled = (chat: ChatController): boolean =>
   chat.thinking?.disabled === true || chat.speed?.disabled === true;
 
+function liveReply(row: Row, view: ChatController["view"]): boolean {
+  if (row.kind === "answer") {
+    return row.streaming;
+  }
+  return (
+    row.kind === "shown" &&
+    view.running &&
+    view.live.some((segment) => "callId" in segment && segment.callId === row.callId)
+  );
+}
+
 interface EntryRenderProps {
   readonly api: CardApi;
   readonly chat: ChatController;
   readonly entry: TranscriptEntry;
+  readonly fresh: boolean;
   readonly newest: boolean;
   readonly revealOnHover: boolean;
   readonly answer: number | undefined;
@@ -273,6 +285,7 @@ interface EntryRenderProps {
 }
 
 function EntryRow({
+  fresh,
   api,
   chat,
   entry,
@@ -283,16 +296,21 @@ function EntryRow({
   steps,
 }: EntryRenderProps): ReactNode {
   const { row } = entry;
+  // Decide on mount only: don't replay history, or restart with each streamed word.
+  const [arriving] = useState(() => fresh && liveReply(row, chat.view));
+  const content = (
+    <RowView
+      row={row}
+      api={api}
+      newest={newest}
+      place={place}
+      onWithdraw={chat.withdraw}
+      onRunsEnded={chat.readAgain}
+    />
+  );
   return (
     <>
-      <RowView
-        row={row}
-        api={api}
-        newest={newest}
-        place={place}
-        onWithdraw={chat.withdraw}
-        onRunsEnded={chat.readAgain}
-      />
+      {arriving ? <div className="min-w-0 motion-safe:animate-row-in">{content}</div> : content}
       {answer === undefined || row.kind !== "answer" ? null : (
         <AnswerFeedback
           answer={answer}
@@ -330,9 +348,11 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
     () => keyedRows(rows, current).map((item, index) => ({ ...item, index })),
     [rows, current],
   );
+  const [initial] = useState(() => new Set(entries.map((entry) => entry.key)));
   const renderEntry = (entry: TranscriptEntry, quiet: boolean): ReactNode => (
     <EntryRow
       entry={entry}
+      fresh={!quiet && !initial.has(entry.key)}
       api={api}
       chat={chat}
       newest={!quiet && entry.index === rows.length - 1}
@@ -589,7 +609,7 @@ export function ChatPanel({
           <Empty starters={starters} onPick={sendStarter} />
         ) : (
           <QueriesProvider value={queries}>
-            <Transcript api={api} chat={chat} rows={rows} />
+            <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
           </QueriesProvider>
         )}
         <Composer

@@ -41,7 +41,7 @@ const nameOf = (title: string): string => (title === "" ? "New chat" : title);
 function copyConversationId(id: string, notify: ShowToast): void {
   copy(id).then(
     () => {
-      notify("Conversation ID copied");
+      notify("Conversation ID copied", { success: true });
     },
     () => {
       notify("Couldn’t copy the conversation ID.");

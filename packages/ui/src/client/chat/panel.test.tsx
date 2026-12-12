@@ -302,6 +302,25 @@ describe("the chat panel", () => {
     expect(screen.getByRole("complementary", { name: "Ask Dipper" })).toBeDefined();
   });
 
+  it("does not replay a reply when chat reopens mid-stream", async () => {
+    const chat = fakeChat();
+    await ask(chat, "Revenue?");
+    chat.open();
+    await waitFor(() => {
+      expect(chat.sent).toHaveLength(1);
+    });
+    chat.play({ type: "run_start" });
+    chat.play({ type: "text", delta: "Revenue so far" });
+    const arrival = () => screen.getByText("Revenue so far").closest("[class*='animate-row-in']");
+    expect(arrival()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Revenue so far")).toBeNull();
+    });
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    expect(arrival()).toBeNull();
+  });
+
   it("streams the answer, shows the command running, and folds it in when done", async () => {
     const chat = fakeChat();
     await ask(chat, "Revenue?");

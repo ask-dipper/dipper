@@ -9,6 +9,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api, Session } from "../api.ts";
 import { UnreadDot } from "../chat/unread.tsx";
 import { Bird } from "../brand/bird.tsx";
+import { Selection } from "../components/selection.tsx";
 import { AvatarMenu } from "./avatar-menu.tsx";
 import { Kbd } from "../navigation/kbd.tsx";
 import { chatKeys, searchKeys } from "../navigation/keys.ts";
@@ -38,13 +39,18 @@ function PageLink({ href, icon: Icon, current, children }: PageLinkProps): React
       title={children}
       className={cn(
         // A ring of its own: the browser's outline would also circle the underline below the bar.
-        "relative flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-4",
-        current &&
-          "text-brand-strong after:absolute after:inset-x-2.5 after:-bottom-3 after:h-0.5 after:bg-brand hover:text-brand-strong",
+        "relative flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 outline-none transition-colors duration-150 hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-[0.98] [&_svg]:size-4",
+        current && "text-brand-strong hover:text-brand-strong",
       )}
     >
       <Icon />
       <span className="max-sm:sr-only">{children}</span>
+      {current ? (
+        <Selection
+          group="top-bar-current"
+          className="inset-x-2.5 -bottom-3 h-0.5 rounded-full bg-brand"
+        />
+      ) : null}
     </Link>
   );
 }
@@ -78,7 +84,7 @@ function AskButton({ open, onToggle, unread }: NonNullable<TopBarProps["chat"]>)
       aria-keyshortcuts="Meta+J Control+J"
       title={`Ask Dipper (${chatKeys()})`}
       className={cn(
-        "flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 hover:bg-hover hover:text-foreground [&_svg]:size-4",
+        "flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 transition-colors duration-150 hover:bg-hover hover:text-foreground motion-safe:active:scale-[0.98] [&_svg]:size-4",
         open && "bg-brand-tint text-brand-strong hover:bg-brand-tint hover:text-brand-strong",
       )}
     >
@@ -120,9 +126,9 @@ export function TopBar(props: TopBarProps): ReactNode {
         <Link
           href={topPage("home").path}
           aria-label="Dipper home"
-          className="mr-1 shrink-0 rounded-full"
+          className="group/logo mr-1 shrink-0 rounded-full"
         >
-          <Bird size={32} />
+          <Bird size={32} followsPointer />
         </Link>
         <nav aria-label="Pages" className="flex shrink-0 items-center gap-1">
           {TOP_BAR_PAGES.map((id) => {

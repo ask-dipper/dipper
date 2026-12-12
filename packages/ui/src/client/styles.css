@@ -383,20 +383,73 @@
     }
   }
 
-  /* A toast rises in, stays, and fades out. The toast sets how long (components/toast.tsx). */
-  --animate-toast: toast 4s ease-in-out both;
+  /* A toast rises in, stays, and settles back out the same way (components/toast.tsx). */
+  --animate-toast: toast 4s cubic-bezier(0.32, 0.72, 0, 1) both;
   @keyframes toast {
     0% {
       opacity: 0;
       transform: translateY(8px);
     }
-    5%,
-    85% {
+    4.5%,
+    95.5% {
       opacity: 1;
       transform: translateY(0);
     }
     100% {
       opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* The search palette unfolds downward from the top-bar pill and folds back up the same way
+     (shell/search/palette.tsx). */
+  --animate-palette-in: palette 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-palette-out: palette-close 150ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes palette {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98, 0.94);
+    }
+  }
+  @keyframes palette-close {
+    to {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98, 0.94);
+    }
+  }
+
+  /* Uncover the line and its water together, without clipping the stroke at rest. */
+  --animate-sparkline: sparkline 600ms cubic-bezier(0.32, 0.72, 0, 1);
+  @keyframes sparkline {
+    from {
+      clip-path: inset(-4px 100% -4px -4px);
+    }
+    to {
+      clip-path: inset(-4px);
+    }
+  }
+
+  /* A single quiet blink when hovering or focusing the top-bar bird (brand/bird.tsx). */
+  --animate-bird-hover-blink: bird-hover-blink 220ms ease-in-out 1;
+  @keyframes bird-hover-blink {
+    0%,
+    100% {
+      transform: scaleY(1);
+    }
+    45% {
+      transform: scaleY(0.12);
+    }
+  }
+
+  /* New answers and expanded connector rows settle into place. */
+  --animate-row-in: row-in 150ms cubic-bezier(0.32, 0.72, 0, 1);
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
       transform: translateY(0);
     }
   }

@@ -4,7 +4,8 @@
 // (history-button.tsx). A connector's loads sit in a group that opens from its summary row
 // (load-group-row.tsx) onto a subtly recessed band with a left guide rail.
 import type { LoadList } from "@dipper/core/browser";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { EASE_CSS, MOVE_MS, isReduced } from "../../motion.ts";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { BuildStrip } from "./build-strip.tsx";
 import { HistoryButton } from "./history-button.tsx";
@@ -64,12 +65,69 @@ export function LoadsTable(props: LoadsTableProps): ReactNode {
   );
 }
 
+// Keep native table rows and column spans. On a toggle, ease the table's height and move
+// the rows below the group from their previous positions, without stretching their text.
+function useDisclosure() {
+  const frame = useRef<HTMLDivElement>(null);
+  const running = useRef<Animation[]>([]);
+  const before = useRef<{ height: number; tops: Map<HTMLTableRowElement, number> } | undefined>(
+    undefined,
+  );
+  const remember = () => {
+    const box = frame.current;
+    if (!box || !("animate" in Element.prototype) || isReduced()) {
+      return;
+    }
+    const tops = new Map(
+      Array.from(
+        box.querySelectorAll("tr"),
+        (row) => [row, row.getBoundingClientRect().top] as const,
+      ),
+    );
+    before.current = { height: box.getBoundingClientRect().height, tops };
+    // Measure the visible positions before canceling, then compare with untransformed rows.
+    for (const animation of running.current) {
+      animation.cancel();
+    }
+    running.current = [];
+  };
+  useLayoutEffect(() => {
+    const box = frame.current;
+    const old = before.current;
+    before.current = undefined;
+    if (!box || !old || old.height === 0) {
+      return;
+    }
+    const timing = { duration: MOVE_MS, easing: EASE_CSS };
+    const height = box.querySelector("table")?.offsetHeight ?? box.scrollHeight;
+    running.current.push(
+      box.animate(
+        [{ height: `${String(old.height)}px` }, { height: `${String(height)}px` }],
+        timing,
+      ),
+    );
+    for (const [row, top] of old.tops) {
+      const delta = top - row.getBoundingClientRect().top;
+      if (row.isConnected && delta !== 0) {
+        running.current.push(
+          row.animate(
+            [{ transform: `translateY(${String(delta)}px)` }, { transform: "none" }],
+            timing,
+          ),
+        );
+      }
+    }
+  });
+  return { frame, remember };
+}
+
 function SourcesTable(props: LoadsTableProps): ReactNode {
+  const { frame, remember } = useDisclosure();
   const { loads, clock, edits, history, getRun, groups, drafts } = props;
   const rows = { clock, edits, history, getRun };
   const columns = columnsOf(edits !== undefined);
   return (
-    <div className="overflow-x-auto">
+    <div ref={frame} className="overflow-x-auto overflow-y-hidden">
       <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-[13.5px]">
         <colgroup>
           {columns.map(({ name, width }) => (
@@ -102,6 +160,7 @@ function SourcesTable(props: LoadsTableProps): ReactNode {
             const { group } = entry;
             const open = groups.isOpen(group);
             const toggle = () => {
+              remember();
               groups.toggle(group);
             };
             return [
@@ -138,8 +197,10 @@ function LoadRows({ load, inGroup, clock, edits, history, getRun }: LoadRowsProp
     <tr
       key={rowKey(load.name, way.schedule?.name)}
       className={cn(
-        "transition-colors",
-        nested ? "bg-background/55 hover:bg-hover/60" : "first:border-t-0 hover:bg-hover/40",
+        "transition-colors duration-150",
+        nested
+          ? "animate-row-in bg-background/55 hover:bg-hover/60 motion-reduce:animate-none"
+          : "first:border-t-0 hover:bg-hover/40",
         at === 0
           ? nested
             ? "border-t border-line-faint"

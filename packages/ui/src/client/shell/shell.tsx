@@ -29,6 +29,7 @@ import { SearchPalette } from "./search/palette.tsx";
 import { PinsProvider } from "./search/pins.ts";
 import type { Action } from "./search/results.ts";
 import { ShortcutsDialog } from "./shortcuts.tsx";
+import { DrawnProvider } from "../components/draw-in.tsx";
 import { TopBarSlotProvider } from "./slot.tsx";
 import { TopBar, type TopBarProps } from "./top-bar.tsx";
 import { stripShown, ViewingAs } from "./viewing-as.tsx";
@@ -155,7 +156,9 @@ function useOverlays() {
 function CurrentPage({ match }: { readonly match: Match | undefined }): ReactNode {
   return (
     <Suspense fallback={null}>
-      {match === undefined ? <NotFoundPage /> : match.route.page(match.params)}
+      <DrawnProvider>
+        {match === undefined ? <NotFoundPage /> : match.route.page(match.params)}
+      </DrawnProvider>
     </Suspense>
   );
 }

@@ -140,23 +140,41 @@ interface RowProps {
   readonly onHide?: (() => void) | undefined;
 }
 
+function StepIcon({
+  done,
+  icon: Icon,
+}: {
+  readonly done: boolean;
+  readonly icon: LucideIcon;
+}): ReactNode {
+  return (
+    <span
+      className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 ${done ? "bg-good-bg text-good" : "bg-hover text-fg-2"}`}
+    >
+      <Icon
+        aria-hidden="true"
+        className={`size-4 motion-safe:transition-[opacity,scale] motion-safe:duration-150 ${done ? "scale-75 opacity-0" : ""}`}
+      />
+      <CheckIcon
+        aria-hidden={!done}
+        aria-label={done ? "Done" : undefined}
+        className={`absolute size-4 motion-safe:transition-[opacity,scale] motion-safe:duration-150 ${done ? "" : "scale-75 opacity-0"}`}
+      />
+    </span>
+  );
+}
+
 function Row({ thing, words, isNew, onPress, onHide }: RowProps): ReactNode {
   const { title, about, icon: Icon, action } = words;
   const { done } = thing;
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <span
-        className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${done ? "bg-good-bg text-good" : "bg-hover text-fg-2"}`}
-      >
-        {done ? (
-          <CheckIcon aria-label="Done" className="size-4" />
-        ) : (
-          <Icon aria-hidden="true" className="size-4" />
-        )}
-      </span>
+      <StepIcon done={done} icon={Icon} />
       <span className="flex min-w-0 flex-1 basis-56 flex-col">
         <span className="flex flex-wrap items-center gap-x-2 text-[14px] font-medium text-foreground">
-          <span className={done ? "text-fg-2" : undefined}>{title}</span>
+          <span className={`transition-colors duration-150 ${done ? "text-fg-2" : ""}`}>
+            {title}
+          </span>
           {isNew ? (
             <span className="rounded-full bg-brand-tint px-2 py-px text-[11.5px] font-semibold text-brand-strong">
               New
@@ -235,9 +253,21 @@ interface ProgressProps {
 
 /** How far through the first things the person is, and the way to put them away. */
 function Progress({ done, of, onHide }: ProgressProps): ReactNode {
+  const pct = of > 0 ? Math.min(100, (done / of) * 100) : 0;
   return (
-    <span className="flex items-center gap-2 text-[13px] text-fg-2">
-      {done} of {of} done
+    <span className="flex shrink-0 items-center gap-2.5 text-[13px] whitespace-nowrap text-fg-2 tabular-nums">
+      <span>
+        {done} of {of} done
+      </span>
+      <span
+        aria-hidden="true"
+        className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-sunken sm:block"
+      >
+        <span
+          className="block h-full rounded-full bg-good motion-safe:transition-[width] motion-safe:duration-[240ms]"
+          style={{ width: `${String(pct)}%` }}
+        />
+      </span>
       {onHide === undefined ? null : (
         <Button type="button" variant="ghost" size="sm" onClick={onHide}>
           Hide

@@ -5,6 +5,7 @@ import type { Look } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { CommandItem } from "../../../vendor/shadcn/command.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
+import { Selection } from "../../components/selection.tsx";
 import { Bird } from "../../brand/bird.tsx";
 import { MetricIcon } from "../../components/metric-icon.tsx";
 import { iconOf, inkOf } from "../../components/look.tsx";
@@ -50,11 +51,12 @@ function partsOf(row: Row): Parts {
 }
 
 interface SearchRowProps {
+  readonly selected: boolean;
   readonly row: Row;
   readonly onPick: (row: Row) => void;
 }
 
-export function SearchRow({ row, onPick }: SearchRowProps): ReactNode {
+export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode {
   const { icon, title, note, keys } = partsOf(row);
   return (
     <CommandItem
@@ -62,8 +64,11 @@ export function SearchRow({ row, onPick }: SearchRowProps): ReactNode {
       onSelect={() => {
         onPick(row);
       }}
-      className="group gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-hover"
+      className="group relative isolate gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-transparent"
     >
+      {selected ? (
+        <Selection group="search-row" className="inset-0 -z-10 rounded-lg bg-hover" />
+      ) : null}
       {icon}
       <span className="min-w-0 flex-1">
         <span className="block truncate">{title}</span>
@@ -80,19 +85,23 @@ export function SearchRow({ row, onPick }: SearchRowProps): ReactNode {
 }
 
 interface AskRowProps {
+  readonly selected: boolean;
   readonly value: string;
   readonly question: string;
   readonly onPick: () => void;
 }
 
 /** "Ask dipper: …" with what was typed, or before anything is, what it can be asked. */
-export function AskRow({ value, question, onPick }: AskRowProps): ReactNode {
+export function AskRow({ value, question, onPick, selected }: AskRowProps): ReactNode {
   return (
     <CommandItem
       value={value}
       onSelect={onPick}
-      className="group gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-brand-tint"
+      className="group relative isolate gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-transparent"
     >
+      {selected ? (
+        <Selection group="search-row" className="inset-0 -z-10 rounded-lg bg-brand-tint" />
+      ) : null}
       <Bird size={22} />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-semibold text-brand-strong">Ask dipper:</span>{" "}

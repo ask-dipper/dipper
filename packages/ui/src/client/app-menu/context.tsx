@@ -3,7 +3,7 @@
 // one lives here instead. The page that shows a menu renders <AppMenuProvider> once, around it.
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { api as dipperApi } from "../api.ts";
-import { useToast } from "../components/toast.tsx";
+import { useToast, type ShowToast } from "../components/toast.tsx";
 import { MenuDialog, type OpenDialog } from "./dialogs.tsx";
 import type { MenuApi } from "./types.ts";
 
@@ -11,7 +11,7 @@ interface AppMenuContext {
   readonly api: MenuApi;
   readonly open: (dialog: OpenDialog) => void;
   /** Shows a short line at the foot of the screen, such as "Link copied." */
-  readonly notify: (text: string) => void;
+  readonly notify: ShowToast;
 }
 
 const Context = createContext<AppMenuContext | undefined>(undefined);
