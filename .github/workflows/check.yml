@@ -197,14 +197,17 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-node-pnpm
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - uses: actions/download-artifact@v8
         with:
           pattern: bun-coverage-*
           path: coverage
           merge-multiple: true
       - name: Enforce coverage across all three reports
-        run: pnpm exec node scripts/checks/coverage.ts
+        run: node scripts/checks/coverage-report.ts
 
   release:
     needs: [last-pass, checks, test, coverage]
