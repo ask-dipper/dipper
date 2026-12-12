@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Envelope } from "../command.ts";
 import { converse } from "./converse.ts";
 import { callLine, doneLine, fakeSandbox } from "./fake.ts";
@@ -46,28 +47,33 @@ describe("converse", () => {
       }
     });
     const limits = { ...LIMITS, calls: 3, bytesIn: 1000 };
-    await expect(converse(calling, { code: "", call: ok, limits })).rejects.toThrow(
+    expect((await rejectionOf(converse(calling, { code: "", call: ok, limits }))).message).toMatch(
       "The run stopped: it called more than 3 commands.",
     );
     const big = async (): Promise<Envelope> =>
       Promise.resolve({ ok: true, result: "x".repeat(600) });
-    await expect(converse(calling, { code: "", call: big, limits })).rejects.toThrow(
+    expect((await rejectionOf(converse(calling, { code: "", call: big, limits }))).message).toMatch(
       "it read more than",
     );
     const long = fakeSandbox(async (run) => {
       await run.read();
       run.write("x".repeat(200));
     });
-    await expect(
-      converse(long, { code: "", call: ok, limits: { ...LIMITS, bytesOut: 100 } }),
-    ).rejects.toThrow("it returned more than");
+    expect(
+      (
+        await rejectionOf(
+          converse(long, { code: "", call: ok, limits: { ...LIMITS, bytesOut: 100 } }),
+        )
+      ).message,
+    ).toMatch("it returned more than");
     const quiet = fakeSandbox(async (run) => {
       await run.read();
       await run.read();
     });
-    await expect(
-      converse(quiet, { code: "", call: ok, limits: { ...LIMITS, ms: 20 } }),
-    ).rejects.toThrow("it took longer than 0.02 seconds.");
+    expect(
+      (await rejectionOf(converse(quiet, { code: "", call: ok, limits: { ...LIMITS, ms: 20 } })))
+        .message,
+    ).toMatch("it took longer than 0.02 seconds.");
     expect(quiet.stops).toBe(1);
   });
 
@@ -76,19 +82,21 @@ describe("converse", () => {
       await run.read();
       run.write("hello\n");
     });
-    await expect(converse(noisy, { code: "", call: ok })).rejects.toThrow(
+    expect((await rejectionOf(converse(noisy, { code: "", call: ok }))).message).toMatch(
       "it wrote a line Dipper couldn't read",
     );
     const wrong = fakeSandbox(async (run) => {
       await run.read();
       run.write('{"call": 3}\n');
     });
-    await expect(converse(wrong, { code: "", call: ok })).rejects.toThrow("couldn't read");
+    expect((await rejectionOf(converse(wrong, { code: "", call: ok }))).message).toMatch(
+      "couldn't read",
+    );
     const broken = fakeSandbox(async (run) => {
       run.complain("Unable to find image 'dipper-sandbox:local'");
       await run.read();
     });
-    await expect(converse(broken, { code: "", call: ok })).rejects.toMatchObject({
+    expect(await rejectionOf(converse(broken, { code: "", call: ok }))).toMatchObject({
       code: "upstream",
       message: "The run ended without finishing. Unable to find image 'dipper-sandbox:local'",
     });
@@ -105,7 +113,9 @@ describe("converse", () => {
       stop.abort();
       return ok();
     };
-    await expect(converse(waiting, { code: "", call, signal: stop.signal })).rejects.toMatchObject({
+    expect(
+      await rejectionOf(converse(waiting, { code: "", call, signal: stop.signal })),
+    ).toMatchObject({
       code: "upstream",
       message: "The run was stopped before it finished.",
     });

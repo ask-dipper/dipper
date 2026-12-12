@@ -3,7 +3,7 @@
 import { stat } from "node:fs/promises";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";
@@ -127,7 +127,7 @@ describe("a dbt draft on top of another draft", () => {
       ...REFUNDS,
       sql: "select week as refund_id from {{ ref('fct_refund_weeks') }}",
     };
-    await expect(runCommand("dbt.draft", looped, as()).then(text)).resolves.toBe(
+    expect(await runCommand("dbt.draft", looped, as()).then(text)).toBe(
       "The draft of fct_refund_weeks reads fct_refunds back, so they would read each other. Change one of them.",
     );
   });
@@ -140,7 +140,7 @@ describe("a dbt draft on top of another draft", () => {
     expect(shown).toContain("fct_refunds.sql");
     expect(shown).toContain("fct_refund_weeks.sql");
 
-    await expect(dbtDraftSummary(as(), WEEKS.model, 1)).resolves.toBe(
+    expect(await dbtDraftSummary(as(), WEEKS.model, 1)).toBe(
       `Publishes the dbt model fct_refund_weeks, version 1, in one commit with the drafts of the models it reads: fct_refunds (version 1, last changed by ${OMAR}).`,
     );
     const preview = await runCommand("draft.preview", { kind: "dbt", name: WEEKS.model }, as());
@@ -152,10 +152,10 @@ describe("a dbt draft on top of another draft", () => {
       as(),
     );
     expect(published).toMatchObject({ ok: true });
-    await expect(git(repoDir, ["log", "-1", "--format=%s"])).resolves.toBe(
+    expect(await git(repoDir, ["log", "-1", "--format=%s"])).toBe(
       "Publish dbt model fct_refund_weeks, fct_refunds\n",
     );
-    await expect(runCommand("draft.list", { kind: "dbt" }, as())).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "dbt" }, as())).toMatchObject({
       ok: true,
       result: [],
     });

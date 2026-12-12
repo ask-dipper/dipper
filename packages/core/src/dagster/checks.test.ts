@@ -1,5 +1,5 @@
 // latestCheck reads the nodes of a dbt_check run as Pipelines reports them (dagster/checks.ts).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { latestCheck } from "./checks.ts";
 
 /** A failed dbt_check run whose report names these nodes, as Pipelines writes them. */

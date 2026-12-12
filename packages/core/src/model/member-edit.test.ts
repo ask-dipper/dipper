@@ -1,5 +1,5 @@
 // editMember over cube files written by hand: what a change keeps, and what it refuses.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { editMember } from "./member-edit.ts";
 
 const FILE = `cubes:

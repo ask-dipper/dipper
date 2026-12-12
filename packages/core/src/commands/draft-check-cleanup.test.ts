@@ -5,7 +5,7 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";

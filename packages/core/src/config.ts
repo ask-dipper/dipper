@@ -356,7 +356,7 @@ function optionalUrl<K extends string>(
   return set;
 }
 
-/** The disposable Acme that stack/test.sh prepared for this Vitest run. */
+/** The disposable Acme that stack/test.sh prepared for this test run. */
 export function readTestStack(env: Env = process.env): Config & {
   databaseUrl: string;
   outboundProxyUrl: string;

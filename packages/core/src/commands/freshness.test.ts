@@ -1,7 +1,7 @@
 // freshness.list, with a fake Cube: how far each source the person's cubes read is known to be
 // complete (concept/data-stack.md#freshness).
 import { fileURLToPath } from "node:url";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
@@ -48,7 +48,7 @@ const COVERAGE = {
 describe("freshness.list", () => {
   it("lists each source the person's cubes read, with its time and the cubes that read it", async () => {
     fake.replies.push(coverageReply(COVERAGE));
-    await expect(runCommand("freshness.list", {}, as("sam@acme.com"))).resolves.toEqual({
+    expect(await runCommand("freshness.list", {}, as("sam@acme.com"))).toEqual({
       ok: true,
       result: {
         sources: [
@@ -68,14 +68,14 @@ describe("freshness.list", () => {
     const sam = await runCommand("freshness.list", {}, as("sam@acme.com"));
     expect(JSON.stringify(sam)).not.toContain("meta.ads");
     fake.replies.push(coverageReply(COVERAGE));
-    await expect(runCommand("freshness.list", {}, as("maya@acme.com"))).resolves.toMatchObject({
+    expect(await runCommand("freshness.list", {}, as("maya@acme.com"))).toMatchObject({
       result: { sources: [{ source: "meta.ads", cubes: ["costs"] }, {}, {}] },
     });
   });
 
   it("gives no time to a source the coverage cube has no row for", async () => {
     fake.replies.push(coverageReply({ "shopify.orders": "2026-11-18T13:00:00Z" }));
-    await expect(runCommand("freshness.list", {}, as("sam@acme.com"))).resolves.toMatchObject({
+    expect(await runCommand("freshness.list", {}, as("sam@acme.com"))).toMatchObject({
       result: {
         sources: [
           { source: "sheets.costs", cubes: ["sales"] },
@@ -113,7 +113,7 @@ describe("freshness.list", () => {
           )
         : coverageReply(COVERAGE),
     );
-    await expect(runCommand("freshness.list", {}, as("sam@acme.com"))).resolves.toMatchObject({
+    expect(await runCommand("freshness.list", {}, as("sam@acme.com"))).toMatchObject({
       result: {
         sources: [
           {
@@ -130,7 +130,7 @@ describe("freshness.list", () => {
 
   it("lists nothing where no cube names a source", async () => {
     fake.cubeMeta.clear();
-    await expect(runCommand("freshness.list", {}, as("sam@acme.com"))).resolves.toEqual({
+    expect(await runCommand("freshness.list", {}, as("sam@acme.com"))).toEqual({
       ok: true,
       result: { sources: [] },
     });

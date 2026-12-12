@@ -15,7 +15,8 @@ import {
 } from "@dipper/core";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import type { Judge, Verdict } from "../hooks/judge.ts";
 import { calls, questionsIn, runs, type watchedChat } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
@@ -146,8 +147,8 @@ async function started(
   };
   /** Waits for exactly these questions to be open, and nothing else asked. */
   const asked = async (ids: readonly string[]) => {
-    await vi.waitFor(() => {
-      expect(questionsIn(chat.events).map(({ id }) => id)).toEqual(ids);
+    await eventually(() => {
+      expect(questionsIn(chat.events).map(({ id }) => id)).toEqual([...ids]);
     });
   };
   return { ...chat, judge, ran, title, say, asked };
@@ -171,7 +172,7 @@ describe("a write the person already asked for", () => {
     expect(JSON.stringify(removals[0]?.envelope)).toContain(
       "Cube couldn't run the model without spare",
     );
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(t.events).toContainEqual({ type: "unasked", callId: "call-3", text: line });
     });
     // On reload the step itself says so, and the chat gets no line of its own for it.
@@ -192,8 +193,8 @@ describe("a write the person already asked for", () => {
     ]);
     await t.say("Rename weekly sales to Weekly revenue.");
     expect(questionsIn(t.events)).toEqual([]);
-    await expect(t.title()).resolves.toBe("Weekly revenue");
-    expect(t.events).toContainEqual(
+    expect(await t.title()).toBe("Weekly revenue");
+    expect(t.events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", callId: "call-1", ok: true }),
     );
   });
@@ -203,7 +204,7 @@ describe("a write the person already asked for", () => {
     const t = await openChat(cube, MAYA, [rename("Weekly revenue", "call-1")]);
     await t.agent.send(MAYA, t.id, { text: "Rename weekly sales to Weekly revenue." });
     await t.agent.idle(MAYA, t.id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(questionsIn(t.events).map(({ id }) => id)).toEqual(["write-call-1"]);
     });
     const outside = fetched.mock.calls.filter(
@@ -267,7 +268,7 @@ describe("a write the person already asked for", () => {
     });
     await t.say("Would Weekly revenue be a better name?");
     await t.asked(["write-call-1"]);
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(await t.title()).toBe("Weekly sales");
   });
 });
 
@@ -343,7 +344,7 @@ describe("what never runs without asking", () => {
     await t.say("Rename weekly sales to Weekly revenue.");
     await t.asked(["write-call-1"]);
     expect(t.judge).not.toHaveBeenCalled();
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(await t.title()).toBe("Weekly sales");
   });
 
   it("asks once about a batch of cube drafts", async () => {
@@ -352,7 +353,7 @@ describe("what never runs without asking", () => {
       calls("publish_cube_drafts", { drafts: CHANGES }, "batch"),
     ]);
     await t.say("Publish the catalog cube and join orders to coverage.");
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(questionsIn(t.events)).toHaveLength(1);
     });
     expect(t.judge).not.toHaveBeenCalled();
@@ -368,7 +369,7 @@ describe("a turn Dipper started", () => {
     ]);
     t.judge.mockImplementation(yesWhenSaid("Rename weekly sales"));
     await t.say("Rename weekly sales to Weekly revenue.");
-    await expect(t.title()).resolves.toBe("Weekly revenue");
+    expect(await t.title()).toBe("Weekly revenue");
     const routine = oneOff(t.id, "Check how conversion held up.");
     const at = new Date("2026-11-19T14:00:00.000Z");
     await t.agent.routineRunner.start(routine, { requestId: "once-1", at });
@@ -378,7 +379,7 @@ describe("a turn Dipper started", () => {
       expect.objectContaining({ person: "Check how conversion held up.", agentBefore: "" }),
       expect.anything(),
     );
-    await expect(t.title()).resolves.toBe("Weekly revenue");
+    expect(await t.title()).toBe("Weekly revenue");
   });
 
   it("runs a one-off routine's write its prompt asked for", async () => {
@@ -401,7 +402,7 @@ describe("a turn Dipper started", () => {
       }),
       expect.anything(),
     );
-    await expect(t.title()).resolves.toBe("Weekly revenue");
+    expect(await t.title()).toBe("Weekly revenue");
   });
 
   it("judges a followed run's write on the message that started the run, not a later one", async () => {
@@ -420,13 +421,13 @@ describe("a turn Dipper started", () => {
     const asked = "Load the shop's orders, then rename weekly sales to Weekly revenue.";
     t.judge.mockImplementation(yesWhenSaid("rename weekly sales"));
     await t.say(asked);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(run.read).toHaveBeenCalled();
     });
     await t.say("How many orders came in yesterday?");
     run.end();
-    await vi.waitFor(async () => {
-      await expect(t.title()).resolves.toBe("Weekly revenue");
+    await eventually(async () => {
+      expect(await t.title()).toBe("Weekly revenue");
     });
     expect(questionsIn(t.events)).toEqual([]);
     expect(t.judge).toHaveBeenLastCalledWith(
@@ -451,14 +452,14 @@ describe("a turn Dipper started", () => {
     t.judge.mockResolvedValue(YES);
     await t.agent.answer(DEV, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
     await t.agent.idle(DEV, t.id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(run.read).toHaveBeenCalled();
     });
     run.end();
     // The person's last word before the run was "Allow" on a card, not the message they typed.
     await t.asked(["write-call-1", "write-call-2"]);
     expect(t.judge).toHaveBeenCalledOnce();
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(await t.title()).toBe("Weekly sales");
   });
 
   it("asks, without the judge, after a followed run started past a refusal", async () => {
@@ -482,12 +483,12 @@ describe("a turn Dipper started", () => {
     await t.asked(["write-call-1", "write-call-2"]);
     await t.agent.answer(DEV, t.id, "write-call-2", [{ question: 0, picked: ["Allow"] }]);
     await t.agent.idle(DEV, t.id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(run.read).toHaveBeenCalled();
     });
     run.end();
     await t.asked(["write-call-1", "write-call-2", "write-call-3"]);
     expect(t.judge).toHaveBeenCalledOnce();
-    await expect(t.title()).resolves.toBe("Weekly sales");
+    expect(await t.title()).toBe("Weekly sales");
   });
 });

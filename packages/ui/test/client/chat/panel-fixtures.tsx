@@ -2,7 +2,7 @@
 // the agent's events into.
 import { act, fireEvent, render, screen, waitFor, type RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { expect, vi } from "vitest";
+import { expect, vi } from "bun:test";
 import type { Session } from "../../../src/client/api.ts";
 import { useReportOpenApp, type OpenApp } from "../../../src/client/data/open-app.ts";
 import { fakeApi } from "../fake-api.ts";

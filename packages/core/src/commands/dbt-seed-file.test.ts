@@ -4,7 +4,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { folderFiles, type AttachedFiles } from "../chat/attached-files.ts";
 import type { Context } from "../command.ts";
 import type { DbtChecks } from "../dbt/checks.ts";

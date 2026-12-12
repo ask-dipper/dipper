@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
@@ -30,7 +30,7 @@ describe("token commands", () => {
       { name: "Script", days: 365 },
       { name: "  ", days: 7 },
     ]) {
-      await expect(runCommand("token.create", input, context)).resolves.toMatchObject({
+      expect(await runCommand("token.create", input, context)).toMatchObject({
         ok: false,
         error: { code: "invalid_input" },
       });
@@ -47,23 +47,23 @@ describe("token commands", () => {
       contextAs("maya@acme.com", store),
     );
     const sam = contextAs("sam@acme.com", store);
-    await expect(runCommand("token.list", { everyone: true }, sam)).resolves.toMatchObject({
+    expect(await runCommand("token.list", { everyone: true }, sam)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
-    await expect(runCommand("token.revoke", { id: "t2" }, sam)).resolves.toMatchObject({
+    expect(await runCommand("token.revoke", { id: "t2" }, sam)).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
     const maya = contextAs("maya@acme.com", store);
-    await expect(runCommand("token.list", { everyone: true }, maya)).resolves.toMatchObject({
+    expect(await runCommand("token.list", { everyone: true }, maya)).toMatchObject({
       ok: true,
       result: [{ owner: "sam@acme.com" }, { owner: "maya@acme.com" }],
     });
-    await expect(runCommand("token.revoke", { id: "t1" }, maya)).resolves.toEqual({
+    expect(await runCommand("token.revoke", { id: "t1" }, maya)).toEqual({
       ok: true,
       result: { id: "t1" },
     });
-    await expect(runCommand("token.list", {}, sam)).resolves.toEqual({ ok: true, result: [] });
+    expect(await runCommand("token.list", {}, sam)).toEqual({ ok: true, result: [] });
   });
 });

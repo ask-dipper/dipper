@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../../scripts/test/eventually.ts";
 import { ApiError, type Session } from "../../api.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { MAYA, sampleSession } from "../../../../stories/sample.ts";
@@ -76,7 +76,7 @@ test("renames the person who signed in, then shows the name the server keeps", a
   expect(field).toHaveProperty("value", "Sam Lee");
   fireEvent.change(field, { target: { value: "  Samuel Lee " } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await vi.waitFor(async () => {
+  await eventually(async () => {
     expect((await row("Name")).textContent).toContain("Samuel Lee");
   });
   expect(updateName).toHaveBeenCalledWith("Samuel Lee");

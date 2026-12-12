@@ -1,6 +1,6 @@
 // The phrases Dipper settles without the AI model (concept/agent-runtime.md#phrases): an exact
 // match after trimming, lowercasing, and dropping trailing punctuation, and nothing looser.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { checkPhrases, matchPhrase, PHRASES, type Phrase } from "./phrases.ts";
 
 describe("matching a phrase", () => {

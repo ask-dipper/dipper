@@ -1,3 +1,4 @@
+import { NODE } from "../../../scripts/test/node.ts";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -5,7 +6,8 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { commandGroup, commandsOn } from "@dipper/core";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
+import { eventually } from "../../../scripts/test/eventually.ts";
 import { main as run } from "./cli.ts";
 
 const main = fileURLToPath(new URL("main.ts", import.meta.url));
@@ -39,7 +41,7 @@ const dipper = async (...args: string[]) => cli(env, ...args);
 // --version prints the release in the repo's VERSION file.
 test("node runs the CLI and its workspace imports from source", () => {
   const released = readFileSync(new URL("../../../VERSION", import.meta.url), "utf8").trim();
-  const started = spawnSync(process.execPath, [main, "--version"], { encoding: "utf8", env });
+  const started = spawnSync(NODE, [main, "--version"], { encoding: "utf8", env });
   expect(started).toMatchObject({ status: 0, stdout: `${released}\n`, stderr: "" });
 });
 
@@ -182,7 +184,7 @@ describe("dipper", () => {
 
 describe("the pnpm dipper launcher", () => {
   test("shows anonymous help even when the client's folder is invalid", () => {
-    const help = spawnSync(process.execPath, [launcher, "--help"], {
+    const help = spawnSync(NODE, [launcher, "--help"], {
       env: { DIPPER_CLIENT_DIR: "/dev/null" },
       encoding: "utf8",
       timeout: 15_000,
@@ -192,15 +194,11 @@ describe("the pnpm dipper launcher", () => {
   }, 20_000);
 
   test("prints one strict JSON setup failure when stack setup cannot start Node", () => {
-    const failed = spawnSync(
-      process.execPath,
-      [launcher, "--json", "--as", "sam@acme.com", "app.list"],
-      {
-        env: { DIPPER_CLIENT_DIR: "/dev/null" },
-        encoding: "utf8",
-        timeout: 15_000,
-      },
-    );
+    const failed = spawnSync(NODE, [launcher, "--json", "--as", "sam@acme.com", "app.list"], {
+      env: { DIPPER_CLIENT_DIR: "/dev/null" },
+      encoding: "utf8",
+      timeout: 15_000,
+    });
     expect(failed.status).toBe(1);
     expect(failed.stderr).toContain("which is not a folder");
     expect(JSON.parse(failed.stdout)).toMatchObject({ ok: false, error: { code: "not_set_up" } });
@@ -257,7 +255,7 @@ describe("dipper input files", () => {
       const file = join(dir, "app.json");
       writeFileSync(file, input);
       expect(await dipper(...who, "--input-file", file)).toEqual(inline);
-      const piped = spawnSync(process.execPath, [main, ...who, "--input-file", "-"], {
+      const piped = spawnSync(NODE, [main, ...who, "--input-file", "-"], {
         input,
         encoding: "utf8",
         env,
@@ -279,7 +277,7 @@ describe("dipper input files", () => {
     const result = await cli({}, ...who, "--input-file", "missing.json");
     expect(result).toMatchObject({ status: 1, stdout: "" });
     expect(result.stderr).toContain("Couldn't read JSON input");
-    const piped = spawnSync(process.execPath, [main, ...who, "--input-file", "-"], {
+    const piped = spawnSync(NODE, [main, ...who, "--input-file", "-"], {
       input: "{",
       encoding: "utf8",
       env: {},
@@ -379,7 +377,9 @@ describe("dipper mcp", () => {
     for (const [index, request] of requests.entries()) {
       input.write(`${JSON.stringify({ jsonrpc: "2.0", id: index + 1, ...request })}\n`);
       // Each reply is one line, so wait for as many lines as requests sent.
-      await expect.poll(() => replies.split("\n").length - 1).toBe(index + 1);
+      await eventually(() => {
+        expect(replies.split("\n").length - 1).toBe(index + 1);
+      });
     }
     input.end();
     return { status: await status, replies, stdout: out.join(""), stderr: err.join("") };

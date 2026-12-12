@@ -1,10 +1,9 @@
-// @vitest-environment happy-dom
 // CSV files in the ask box (concept/data-stack.md#seeds): attaching, pasting, or dropping one adds
 // it above the text by its name and size, and it is sent with the message, or alone. One too large
 // is refused before it is sent.
 import { ChatCatalogProvider, EMPTY_CATALOG } from "./chat-catalog.ts";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { AskBox } from "./ask-box.tsx";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { MAX_FILE_BYTES } from "@dipper/agent/browser";

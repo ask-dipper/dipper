@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { BUILT_IN_NAMES } from "../skills/built-in.ts";
 import { clientRepo, contextIn, failed } from "./client-repo.ts";
@@ -211,10 +211,10 @@ describe("skill.get", () => {
     const get = async (email: string) =>
       runCommand("skill.get", { name: "margin-check" }, contextIn(repoDir, email, cube));
     const missing = failed("not_found", "There is no skill named margin-check.");
-    await expect(get("ana@acme.com")).resolves.toEqual(missing);
-    await expect(get("li@acme.com")).resolves.toEqual(missing);
-    await expect(get("nia@acme.com")).resolves.toMatchObject({ error: { code: "invalid_file" } });
-    await expect(get("omar@acme.com")).resolves.toMatchObject({ error: { code: "invalid_file" } });
+    expect(await get("ana@acme.com")).toEqual(missing);
+    expect(await get("li@acme.com")).toEqual(missing);
+    expect(await get("nia@acme.com")).toMatchObject({ error: { code: "invalid_file" } });
+    expect(await get("omar@acme.com")).toMatchObject({ error: { code: "invalid_file" } });
   });
 
   it("refuses a name that could reach outside the skills folder", async () => {

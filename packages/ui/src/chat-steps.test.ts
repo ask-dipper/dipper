@@ -1,7 +1,7 @@
 // Every command the agent can run in the chat reads as plain words in its steps
 // (client/chat/steps.ts). This sits outside client/, which can't import the command registry.
 import { commandsOn } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { workingText } from "./client/chat/steps.ts";
 
 /** Commands the steps name as they are. steps.test.ts shows one so that nothing is hidden. */

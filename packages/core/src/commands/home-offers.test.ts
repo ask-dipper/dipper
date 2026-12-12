@@ -1,6 +1,6 @@
 // home.offer.list and home.offer.mark: which things a person's role gets, what counts as done, and
 // what a mark changes.
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { memoryPins } from "../home/pins.ts";
 import { memoryHomeOffers } from "../home/offer-store.ts";

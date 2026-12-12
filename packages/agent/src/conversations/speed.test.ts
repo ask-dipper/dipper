@@ -7,7 +7,8 @@ import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-code
 import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { startAgent } from "../agent.ts";
 import { requestSpeeds } from "./speed.ts";
 
@@ -77,8 +78,8 @@ it("keeps Fast for one conversation and checks the owner's role on each request"
     const first = await agent.create(DEV, { speed: "fast" });
     const second = await agent.create(DEV);
     const speeds = ["standard", "fast"];
-    await expect(agent.get(DEV, first.id)).resolves.toMatchObject({ speed: "fast", speeds });
-    await expect(agent.get(DEV, second.id)).resolves.toMatchObject({ speed: "standard", speeds });
+    expect(await agent.get(DEV, first.id)).toMatchObject({ speed: "fast", speeds });
+    expect(await agent.get(DEV, second.id)).toMatchObject({ speed: "standard", speeds });
     await Promise.all([ask(first.id), ask(second.id)]);
     await ask(first.id);
     expect(faster).toHaveBeenCalledTimes(2);
@@ -102,9 +103,9 @@ it("asks for Ultrafast in the request on a model that offers it", async () => {
     ultrafast: true,
   });
   try {
-    await expect(agent.speeds(DEV)).resolves.toEqual(["standard", "fast", "ultrafast"]);
+    expect(await agent.speeds(DEV)).toEqual(["standard", "fast", "ultrafast"]);
     const { id } = await agent.create(DEV, { speed: "ultrafast" });
-    await expect(agent.get(DEV, id)).resolves.toMatchObject({ speed: "ultrafast" });
+    expect(await agent.get(DEV, id)).toMatchObject({ speed: "ultrafast" });
     await ask(id);
     expect(standard).not.toHaveBeenCalled();
     const options = faster.mock.calls[0]?.[2];
@@ -113,7 +114,7 @@ it("asks for Ultrafast in the request on a model that offers it", async () => {
     if (model === undefined) {
       throw new Error("The request did not reach the provider.");
     }
-    await expect(options?.onPayload?.({ model: ULTRAFAST }, model)).resolves.toEqual({
+    expect(await options?.onPayload?.({ model: ULTRAFAST }, model)).toEqual({
       model: ULTRAFAST,
       service_tier: "ultrafast",
     });
@@ -138,9 +139,11 @@ it("offers no Ultrafast until the setting turns it on, and sends a saved one at 
     await on.agent.close();
     const off = await start(await openNodeSqliteStorage(file), { modelId: ULTRAFAST });
     try {
-      await expect(off.agent.speeds(DEV)).resolves.toEqual(["standard", "fast"]);
-      await expect(off.agent.setSpeed(DEV, id, "ultrafast")).rejects.toThrow("doesn't offer");
-      await expect(off.agent.get(DEV, id)).resolves.toMatchObject({ speed: "standard" });
+      expect(await off.agent.speeds(DEV)).toEqual(["standard", "fast"]);
+      expect((await rejectionOf(off.agent.setSpeed(DEV, id, "ultrafast"))).message).toMatch(
+        "doesn't offer",
+      );
+      expect(await off.agent.get(DEV, id)).toMatchObject({ speed: "standard" });
       await off.ask(id);
       expect(off.faster).not.toHaveBeenCalled();
       expect(off.standard).toHaveBeenCalledOnce();
@@ -155,12 +158,14 @@ it("offers no Ultrafast until the setting turns it on, and sends a saved one at 
 it("refuses Ultrafast on a model that offers only Fast", async () => {
   const { agent } = await start(new MemoryStorage(), { ultrafast: true });
   try {
-    await expect(agent.speeds(DEV)).resolves.toEqual(["standard", "fast"]);
-    await expect(agent.create(DEV, { speed: "ultrafast" })).rejects.toThrow(
+    expect(await agent.speeds(DEV)).toEqual(["standard", "fast"]);
+    expect((await rejectionOf(agent.create(DEV, { speed: "ultrafast" }))).message).toMatch(
       "doesn't offer the ultrafast speed",
     );
     const { id } = await agent.create(DEV);
-    await expect(agent.setSpeed(DEV, id, "ultrafast")).rejects.toThrow("it offers: standard, fast");
+    expect((await rejectionOf(agent.setSpeed(DEV, id, "ultrafast"))).message).toMatch(
+      "it offers: standard, fast",
+    );
   } finally {
     await agent.close();
   }
@@ -170,12 +175,16 @@ it("rejects a faster speed for a viewer and does not let someone else change a c
   const { agent } = await start();
   try {
     const viewer = await agent.create(VIEWER);
-    await expect(agent.speeds(VIEWER)).resolves.toEqual([]);
-    await expect(agent.create(VIEWER, { speed: "fast" })).rejects.toThrow("Only Developers");
-    await expect(agent.setSpeed(VIEWER, viewer.id, "fast")).rejects.toThrow("Only Developers");
-    await expect(agent.get(VIEWER, viewer.id)).resolves.not.toHaveProperty("speed");
+    expect(await agent.speeds(VIEWER)).toEqual([]);
+    expect((await rejectionOf(agent.create(VIEWER, { speed: "fast" }))).message).toMatch(
+      "Only Developers",
+    );
+    expect((await rejectionOf(agent.setSpeed(VIEWER, viewer.id, "fast"))).message).toMatch(
+      "Only Developers",
+    );
+    expect(await agent.get(VIEWER, viewer.id)).not.toHaveProperty("speed");
     const owned = await agent.create(DEV);
-    await expect(agent.setSpeed(VIEWER, owned.id, "fast")).rejects.toThrow(
+    expect((await rejectionOf(agent.setSpeed(VIEWER, owned.id, "fast"))).message).toMatch(
       "There is no conversation",
     );
   } finally {
@@ -196,7 +205,7 @@ it("keeps the chosen conversation Fast after the server reopens its store", asyn
     }
     const reopened = await start(await openNodeSqliteStorage(file));
     try {
-      await expect(reopened.agent.get(DEV, id)).resolves.toMatchObject({ speed: "fast" });
+      expect(await reopened.agent.get(DEV, id)).toMatchObject({ speed: "fast" });
       await reopened.ask(id);
       expect(reopened.faster).toHaveBeenCalledOnce();
     } finally {

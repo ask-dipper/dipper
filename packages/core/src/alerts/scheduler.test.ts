@@ -1,6 +1,6 @@
 // One pass of the scheduler, over alerts in memory and a fake Cube on this machine.
 import { resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Person } from "../access/access.ts";
 import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { testContext } from "../test/context.ts";
@@ -124,7 +124,7 @@ describe("runDueAlerts", () => {
   it("runs a due alert as its owner, records the run, and sends on the turn to true", async () => {
     await alert();
     cube.replies.push(value(60_000));
-    await expect(runDueAlerts(scheduler())).resolves.toBe(1);
+    expect(await runDueAlerts(scheduler())).toBe(1);
     expect(await store.runs("a", 10)).toEqual([
       {
         at: "2026-11-18T14:00:00.000Z",
@@ -139,7 +139,7 @@ describe("runDueAlerts", () => {
       { kind: "triggered", alert: { id: "a" }, check: { triggered: true, row: { value: 60_000 } } },
     ]);
     // It ran for this time, so the next pass leaves it alone.
-    await expect(passAt("2026-11-18T14:01:00.000Z")).resolves.toBe(0);
+    expect(await passAt("2026-11-18T14:01:00.000Z")).toBe(0);
     expect(cube.queries).toHaveLength(1);
   });
 
@@ -147,7 +147,7 @@ describe("runDueAlerts", () => {
     await alert({ schedule: "0 10 * * *" });
     await alert({ id: "b", state: "paused" });
     await alert({ id: "c", state: "expired" });
-    await expect(runDueAlerts(scheduler())).resolves.toBe(0);
+    expect(await runDueAlerts(scheduler())).toBe(0);
     expect(cube.queries).toEqual([]);
   });
 
@@ -168,20 +168,20 @@ describe("runDueAlerts", () => {
     await runDueAlerts(scheduler());
     expect(await store.get("a")).toMatchObject({ state: "expired" });
     expect(sent).toMatchObject([{ kind: "triggered", alert: { state: "expired" } }]);
-    await expect(passAt("2026-11-19T14:00:00.000Z")).resolves.toBe(0);
+    expect(await passAt("2026-11-19T14:00:00.000Z")).toBe(0);
   });
 
   it("runs nothing in the quiet period, then each held alert once when it ends", async () => {
     quiet = { start: "22:00", end: "06:00" };
     await alert({ schedule: "0 * * * *", updatedAt: "2026-11-18T02:30:00.000Z" });
     // 11:00 PM and 5:59 AM in New York.
-    await expect(passAt("2026-11-18T04:00:00.000Z")).resolves.toBe(0);
-    await expect(passAt("2026-11-18T10:59:00.000Z")).resolves.toBe(0);
+    expect(await passAt("2026-11-18T04:00:00.000Z")).toBe(0);
+    expect(await passAt("2026-11-18T10:59:00.000Z")).toBe(0);
     expect(cube.queries).toEqual([]);
     cube.replies.push(value(1), value(2));
-    await expect(passAt("2026-11-18T11:00:00.000Z")).resolves.toBe(1);
-    await expect(passAt("2026-11-18T11:30:00.000Z")).resolves.toBe(0);
-    await expect(passAt("2026-11-18T12:00:00.000Z")).resolves.toBe(1);
+    expect(await passAt("2026-11-18T11:00:00.000Z")).toBe(1);
+    expect(await passAt("2026-11-18T11:30:00.000Z")).toBe(0);
+    expect(await passAt("2026-11-18T12:00:00.000Z")).toBe(1);
     expect(await outcomes()).toEqual(["false", "false"]);
   });
 
@@ -247,7 +247,7 @@ describe("runDueAlerts", () => {
 
   it("pauses an alert whose schedule it can't read", async () => {
     await alert({ schedule: "*/5 * * * *" });
-    await expect(runDueAlerts(scheduler())).resolves.toBe(0);
+    expect(await runDueAlerts(scheduler())).toBe(0);
     expect(await store.get("a")).toMatchObject({ state: "paused" });
     expect(sent).toMatchObject([{ kind: "paused" }]);
   });
@@ -259,7 +259,7 @@ describe("runDueAlerts", () => {
     const failing = scheduler({
       deliver: async () => Promise.reject(new Error("Postmark is down")),
     });
-    await expect(runDueAlerts(failing)).resolves.toBe(2);
+    expect(await runDueAlerts(failing)).toBe(2);
     expect(reported).toHaveLength(2);
     expect(await store.runs("b", 10)).toMatchObject([{ outcome: "true", sent: false }]);
     // Nothing went out, so the alert that expires after sending is still active.
@@ -304,7 +304,7 @@ describe("runDueAlerts", () => {
     const pass = interrupted(async () =>
       store.update({ ...b, state: "paused", updatedAt: EDITED }),
     );
-    await expect(runDueAlerts(pass)).resolves.toBe(1);
+    expect(await runDueAlerts(pass)).toBe(1);
     expect(await store.get("b")).toMatchObject({ state: "paused", updatedAt: EDITED });
     expect(cube.queries).toHaveLength(1);
     expect(sent.map(({ alert: { id } }) => id)).toEqual(["a"]);
@@ -321,7 +321,7 @@ describe("runDueAlerts", () => {
       schedule: "0 10 * * *",
       updatedAt: EDITED,
     };
-    await expect(runDueAlerts(interrupted(async () => store.update(edited)))).resolves.toBe(1);
+    expect(await runDueAlerts(interrupted(async () => store.update(edited)))).toBe(1);
     expect(await store.get("b")).toEqual({ ...edited, lastRun: null });
     expect(cube.queries).toHaveLength(1);
   });

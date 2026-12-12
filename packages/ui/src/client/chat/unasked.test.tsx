@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // A change Dipper made without asking first, since the person had asked for it, is marked on its
 // step: a lightning bolt beside "View activity", and the change named in the opened list
 // (concept/chat.md, concept/commands.md).
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "bun:test";
 import { ActivityLine } from "./messages.tsx";
 import { chatReducer, EMPTY_VIEW, type ChatAction } from "./state.ts";
 

@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // What the shell reads as it opens: each list once, shared by everything that shows it.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import type { Session } from "../api.ts";
 import { fakeChatApi, NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { driverTreeDepth } from "@dipper/contracts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";

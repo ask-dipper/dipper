@@ -1,5 +1,5 @@
 import type { HomeMetrics, HomeRange } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { comparedLabel, progressNote, rangeTitle } from "./home-range-words.ts";
 
 const PERIOD: HomeMetrics["period"] = {

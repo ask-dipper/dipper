@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import type { Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
@@ -144,13 +145,13 @@ describe("routine.create", () => {
       scheduleInWords: "Weekdays at 9:00 AM",
       nextRunAt: "2026-11-19T14:00:00.000Z",
     });
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.create",
         { name: "Bad", schedule: "0 9 * * *", prompt: "Hi", conversation: "conv-existing" },
         as(SAM),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("creates one-off routines targeting current, explicit, or new conversations", async () => {
@@ -182,21 +183,21 @@ describe("routine.create", () => {
     );
     expect(deferredNew.conversation).toBeNull();
 
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.create",
         { name: "No origin", runAt: FUTURE, prompt: "Hi", conversation: "current" },
         as(SAM),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.create",
         { name: "Missing", runAt: FUTURE, prompt: "Hi", conversation: "missing-conv" },
         as(SAM),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
   it("validates schedule vs runAt, past runAt, quiet delivery on one-offs, and content", async () => {
@@ -214,7 +215,7 @@ describe("routine.create", () => {
         skillInputs: { a: "1" },
       },
     ]) {
-      await expect(runCommand("routine.create", bad, as(SAM))).resolves.toMatchObject({
+      expect(await runCommand("routine.create", bad, as(SAM))).toMatchObject({
         ok: false,
         error: { code: "invalid_input" },
       });
@@ -252,32 +253,32 @@ access:
 Run finance check.`,
     );
 
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.create",
         { name: "Missing skill", schedule: "0 9 * * *", skill: "no-such-skill" },
         as(SAM, { repoDir }),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
 
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.create",
         { name: "Restricted skill", schedule: "0 9 * * *", skill: "finance-only" },
         as(SAM, { repoDir }),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
 
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.create",
         { name: "Missing required input", schedule: "0 9 * * *", skill: "weekly-review" },
         as(SAM, { repoDir }),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.create",
         {
           name: "Unknown input",
@@ -287,7 +288,7 @@ Run finance check.`,
         },
         as(SAM, { repoDir }),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 
     const created = Value.Parse(
       RoutineView,
@@ -319,9 +320,13 @@ Run finance check.`,
     for (let i = 0; i < MAX_ACTIVE_ROUTINES; i += 1) {
       await done("routine.create", { name: `R${String(i)}`, runAt: FUTURE, prompt: "Hi" }, as(SAM));
     }
-    await expect(
-      runCommand("routine.create", { name: "Over limit", runAt: FUTURE, prompt: "Hi" }, as(SAM)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await runCommand(
+        "routine.create",
+        { name: "Over limit", runAt: FUTURE, prompt: "Hi" },
+        as(SAM),
+      ),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });
 
@@ -346,8 +351,8 @@ describe("routine.update, pause, resume, list, get, remove", () => {
         return routines.setSettings(id, settings, prev);
       },
     };
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.update",
         { id: created.id, name: "New name" },
         {
@@ -355,8 +360,8 @@ describe("routine.update, pause, resume, list, get, remove", () => {
           routines: concurrent,
         },
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
-    await expect(routines.get(created.id)).resolves.toMatchObject({
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await routines.get(created.id)).toMatchObject({
       name: "Routine",
       state: "paused",
       pausedReason: "Run failed",
@@ -389,17 +394,17 @@ describe("routine.update, pause, resume, list, get, remove", () => {
     expect(updated.name).toBe("Updated check");
     expect(updated.runAt).toBe("2026-11-20T15:00:00.000Z");
 
-    await expect(
-      runCommand("routine.update", { id: created.id, schedule: "0 9 * * *" }, as(SAM)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await runCommand("routine.update", { id: created.id, schedule: "0 9 * * *" }, as(SAM)),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 
     // Non-owner non-admin sees nothing.
-    await expect(runCommand("routine.get", { id: created.id }, as(LI))).resolves.toMatchObject({
+    expect(await runCommand("routine.get", { id: created.id }, as(LI))).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
-    await expect(done("routine.list", {}, as(LI))).resolves.toEqual([]);
-    await expect(runCommand("routine.list", { everyone: true }, as(LI))).resolves.toMatchObject({
+    expect(await done("routine.list", {}, as(LI))).toEqual([]);
+    expect(await runCommand("routine.list", { everyone: true }, as(LI))).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -434,7 +439,7 @@ describe("routine.update, pause, resume, list, get, remove", () => {
       ["routine.run", { id: created.id }],
       ["routine.runs", { id: created.id }],
     ] as const) {
-      await expect(runCommand(cmd, input, as(MAYA))).resolves.toMatchObject({
+      expect(await runCommand(cmd, input, as(MAYA))).toMatchObject({
         ok: false,
         error: { code: "forbidden" },
       });
@@ -446,9 +451,9 @@ describe("routine.update, pause, resume, list, get, remove", () => {
       await done("routine.list", { conversation: "conv-existing" }, as(SAM)),
     );
     expect(byConversation.map(({ id }) => id)).toEqual([created.id]);
-    await expect(
-      runCommand("routine.list", { everyone: true, conversation: "conv-existing" }, as(MAYA)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await runCommand("routine.list", { everyone: true, conversation: "conv-existing" }, as(MAYA)),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 
     const resumed = Value.Parse(
       RoutineView,
@@ -459,12 +464,12 @@ describe("routine.update, pause, resume, list, get, remove", () => {
     // Resume refuses one-off whose runAt is now in the past.
     await done("routine.pause", { id: created.id }, as(SAM));
     now = new Date("2026-11-21T00:00:00.000Z");
-    await expect(runCommand("routine.resume", { id: created.id }, as(SAM))).resolves.toMatchObject({
+    expect(await runCommand("routine.resume", { id: created.id }, as(SAM))).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
 
-    await expect(done("routine.remove", { id: created.id }, as(MAYA))).resolves.toEqual({
+    expect(await done("routine.remove", { id: created.id }, as(MAYA))).toEqual({
       id: created.id,
     });
   });
@@ -485,7 +490,7 @@ describe("routine.update, pause, resume, list, get, remove", () => {
       ["routine.resume", { id: created.id }],
       ["routine.run", { id: created.id }],
     ] as const) {
-      await expect(runCommand(cmd, input, as(SAM))).resolves.toMatchObject({
+      expect(await runCommand(cmd, input, as(SAM))).toMatchObject({
         ok: false,
         error: { code: "invalid_input" },
       });
@@ -501,19 +506,19 @@ describe("routine.run and routine.runs", () => {
     );
     const started = await done("routine.run", { id: created.id }, as(SAM));
     expect(started).toEqual({ id: created.id, conversation: "conv-1", status: "started" });
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect((await routines.get(created.id))?.state).toBe("completed");
     });
     const runs = await done("routine.runs", { id: created.id, query: "WEEKLY" }, as(SAM));
     expect(runs).toMatchObject([{ outcome: "ran", conversation: "conv-1", costUsd: 0.05 }]);
 
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "routine.runs",
         { id: created.id, from: "2026-11-20T00:00:00Z", to: "2026-11-19T00:00:00Z" },
         as(SAM),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("maps skipped and fatal failures on routine.run while recording the run", async () => {
@@ -534,7 +539,7 @@ describe("routine.run and routine.runs", () => {
           costUsd: null,
         }),
       });
-    await expect(runCommand("routine.run", { id: created.id }, as(SAM))).resolves.toMatchObject({
+    expect(await runCommand("routine.run", { id: created.id }, as(SAM))).toMatchObject({
       ok: false,
       error: { code: "forbidden", message: "Ceiling reached." },
     });
@@ -562,7 +567,7 @@ describe("routine.run and routine.runs", () => {
           fatal: true,
         }),
       });
-    await expect(runCommand("routine.run", { id: recurring.id }, as(SAM))).resolves.toMatchObject({
+    expect(await runCommand("routine.run", { id: recurring.id }, as(SAM))).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
@@ -581,7 +586,7 @@ describe("routine.run and routine.runs", () => {
       routines,
       now: () => now,
     });
-    await expect(runCommand("routine.run", { id: created.id }, ctx)).resolves.toMatchObject({
+    expect(await runCommand("routine.run", { id: created.id }, ctx)).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },
     });
@@ -621,7 +626,7 @@ describe("routine.run and routine.runs", () => {
         }),
       });
     };
-    await expect(runCommand("routine.run", { id: recurring.id }, as(SAM))).resolves.toMatchObject({
+    expect(await runCommand("routine.run", { id: recurring.id }, as(SAM))).toMatchObject({
       ok: false,
       error: { code: "conflict", message: "Skipped while the conversation is busy." },
     });
@@ -657,17 +662,17 @@ describe("routine.grant.revoke", () => {
     };
     await routines.update({ ...raw, grants: [grant] });
 
-    await expect(
-      runCommand("routine.grant.revoke", { id: created.id, grantId: grant.id }, as(MAYA)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(
+      await runCommand("routine.grant.revoke", { id: created.id, grantId: grant.id }, as(MAYA)),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
-    await expect(
-      runCommand("routine.grant.revoke", { id: created.id, grantId: grant.id }, as(LI)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await runCommand("routine.grant.revoke", { id: created.id, grantId: grant.id }, as(LI)),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
 
-    await expect(
-      runCommand("routine.grant.revoke", { id: created.id, grantId: "missing" }, as(SAM)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(
+      await runCommand("routine.grant.revoke", { id: created.id, grantId: "missing" }, as(SAM)),
+    ).toMatchObject({ ok: false, error: { code: "not_found" } });
 
     const after = Value.Parse(
       RoutineView,

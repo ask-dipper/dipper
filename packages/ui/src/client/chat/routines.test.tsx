@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
 import type { ConversationDetail, ConversationSummary } from "@dipper/agent/browser";
 import type { Rating, RoutineGrant, RoutineView } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
 import { ApiError } from "../api.ts";
@@ -118,7 +118,7 @@ function PanelWithRoutines({
 
 describe("Routines chat UI", () => {
   beforeEach(() => {
-    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+    spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
   });
 
   afterEach(() => {

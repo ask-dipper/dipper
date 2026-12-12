@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { standardSections } from "./sections.ts";
 it("keeps a neighboring stack in place beside a short-width legacy heading", () => {
   const adjacent = [

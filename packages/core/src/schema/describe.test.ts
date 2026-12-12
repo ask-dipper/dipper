@@ -1,5 +1,5 @@
 import Type from "typebox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { Component } from "@dipper/contracts";
 import { describeErrors } from "./describe.ts";
 

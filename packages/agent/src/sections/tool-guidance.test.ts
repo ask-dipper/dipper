@@ -1,7 +1,7 @@
 // The tool guidance section (concept/agent-runtime.md#how-the-agent-sees-commands): each typed
 // tool's command says when to reach for it, so the prompt can't fall behind the commands.
 import { commands } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sharedRepoAndCube, systemText } from "../test/fixture-hooks.ts";
 import { TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
 import { toolGuidance } from "../tools/commands.ts";

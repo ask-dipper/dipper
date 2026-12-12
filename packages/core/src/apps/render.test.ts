@@ -1,12 +1,13 @@
 // Playwright stands in here, so this runs without Chromium; render.stack.test.ts drives the real one.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 
-const playwright = vi.hoisted(() => ({
+const playwright = {
   loads: 0,
   launch: vi.fn<() => Promise<unknown>>(),
-}));
+};
 
-vi.mock("playwright", () => {
+await vi.mock("playwright", () => {
   playwright.loads += 1;
   return {
     chromium: { launch: playwright.launch },
@@ -20,9 +21,11 @@ describe("capturePage", () => {
     const { capturePage } = await import("./render.ts");
     expect(playwright.loads).toBe(0);
 
-    await expect(
-      capturePage({ url: "http://127.0.0.1:1/apps/weekly-sales", format: "png" }),
-    ).rejects.toMatchObject({
+    expect(
+      await rejectionOf(
+        capturePage({ url: "http://127.0.0.1:1/apps/weekly-sales", format: "png" }),
+      ),
+    ).toMatchObject({
       code: "upstream",
       message: "Chromium didn't start. Run pnpm exec playwright install chromium-headless-shell.",
     });
@@ -44,7 +47,7 @@ describe("capturePage", () => {
     });
     const { capturePage } = await import("./render.ts");
     const url = "http://127.0.0.1:5173/apps/weekly-sales";
-    await expect(capturePage({ url, format: "png" })).resolves.toEqual(Buffer.from("image"));
+    expect(await capturePage({ url, format: "png" })).toEqual(Buffer.from("image"));
     expect(goto).toHaveBeenCalledWith(url, { waitUntil: "commit", timeout: 30_000 });
     expect(waitForSelector).toHaveBeenCalledWith("[data-ready]", {
       state: "attached",

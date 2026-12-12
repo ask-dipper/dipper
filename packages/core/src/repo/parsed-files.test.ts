@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { latestParsed, parsedFiles } from "./parsed-files.ts";
 
 it("keeps only the last pair of settings, dropping it even when a replacement fails", () => {

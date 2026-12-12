@@ -1,5 +1,5 @@
 import type { Column, QueryResult } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { shapeOf } from "./shape.ts";
 
 const week: Column = { name: "orders.ordered_at.week", title: "Orders Ordered at", type: "time" };

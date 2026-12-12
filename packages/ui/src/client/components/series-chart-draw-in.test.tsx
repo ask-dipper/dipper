@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
 // A series chart's draw-in (DESIGN.md, "Motion"): a line is uncovered from the left and bars grow
 // from the axis, once on a page, and not at all with reduced motion on.
 import { render, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
 import type { ChartData } from "../data/series.ts";
 import { DrawnProvider, REVEAL_MS } from "./draw-in.tsx";
 import { SeriesChart } from "./series-chart.tsx";
@@ -66,7 +66,7 @@ describe("a series chart's draw-in", () => {
   });
 
   it("lets the browser grow the bars in order, within one draw-in", async () => {
-    vi.stubGlobal("CSS", Object.assign(CSS, { supports: () => true }));
+    stubGlobal("CSS", { ...CSS, supports: () => true });
     const { container } = render(<SeriesChart kind="bar" data={data} />);
     expect(await drawnBars(container)).toEqual([0, 0, 0]);
     const marks = [...container.querySelectorAll<SVGRectElement>("rect.animate-bar-in")];
@@ -84,7 +84,7 @@ describe("a series chart's draw-in", () => {
   });
 
   it("still animates bars when the browser cannot animate SVG geometry with CSS", async () => {
-    vi.stubGlobal("CSS", Object.assign(CSS, { supports: () => false }));
+    stubGlobal("CSS", { ...CSS, supports: () => false });
     const { container } = render(<SeriesChart kind="bar" data={data} />);
     expect(await drawnBars(container)).toEqual([0, 0, 0]);
     expect(container.querySelector(".animate-bar-in")).toBeNull();

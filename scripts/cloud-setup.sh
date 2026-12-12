@@ -50,6 +50,7 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   rm -rf "$tmp"
 fi
 
+# pnpm installs the pinned Bun test runtime.
 # `prepare` sets core.hooksPath and fetches the DuckDB extensions from extensions.duckdb.org.
 pnpm install --frozen-lockfile
 uv sync --locked

@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // The Data page's layers read the models once, and keep them while the person moves between layers.
 import { fireEvent, render, screen } from "@testing-library/react";
 import { isValidElement, type ReactNode } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { ACME_CUBES } from "../../../../stories/sample-data.ts";

@@ -1,6 +1,6 @@
 // Labels on tool results, and how the runaway guard counts turns.
 import type { JsonValue } from "@earendil-works/pi-ai";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { resultName } from "../conversations/shown.ts";
 import { labeled, sourceOf, turnsSince, webReadUrl } from "./results.ts";
 

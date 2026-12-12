@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { pickChoice } from "../../../../test/client/pick-choice.ts";
 import type { TrimHistoryCommands } from "../../stack-api.ts";
 import { HistoryTrim } from "./history-trim.tsx";

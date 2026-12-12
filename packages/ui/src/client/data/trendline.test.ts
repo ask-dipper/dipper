@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { trendOf, type Trend, type XY } from "./trendline.ts";
 
 const at = (pairs: readonly (readonly [number, number])[]): XY[] =>

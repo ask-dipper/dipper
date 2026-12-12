@@ -1,5 +1,5 @@
 // Unit tests for the unified cube member reference matcher (model/refs.ts).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { ModelMember } from "./model.ts";
 import {
   granularitiesOf,

@@ -2,7 +2,7 @@ import { mkdir, mkdtempDisposable, readFile, readdir, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { compressAssets } from "./compress-assets.ts";
 
 it("builds compressed copies of large scripts and styles, leaving all originals in place", async () => {

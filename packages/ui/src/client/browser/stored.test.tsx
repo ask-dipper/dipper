@@ -1,12 +1,12 @@
-// @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
+import { restoreStubs, spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { readKept, storedChoice, writeKept } from "./stored.ts";
 
 const KEY = "dipper.mode";
 const choice = storedChoice(KEY, ["light", "dark", "system"], "system");
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  restoreStubs();
   window.localStorage.clear();
 });
 
@@ -24,7 +24,7 @@ describe("what the browser keeps", () => {
   });
 
   it("reads the fallback and keeps nothing when the browser blocks storage", () => {
-    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    spyOnGetter(window, "localStorage").mockImplementation(() => {
       throw new Error("Storage is blocked.");
     });
     expect(readKept(KEY)).toBeNull();

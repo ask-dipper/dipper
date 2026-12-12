@@ -1,6 +1,6 @@
 // Why a queued run waits, worked out as Dagster's queue takes runs: by priority, then oldest
 // first, each as soon as no limit holds it back.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { queueOf, type FlightRun, type QueueLimits } from "./queue.ts";
 
 const NOW = 10_000;

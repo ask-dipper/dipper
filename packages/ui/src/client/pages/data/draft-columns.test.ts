@@ -1,5 +1,5 @@
 import type { DbtColumn, ModelColumn } from "@dipper/core/browser";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { markedColumns } from "./draft-columns.ts";
 
 const drafted = (name: string, more: Partial<DbtColumn> = {}): DbtColumn => ({

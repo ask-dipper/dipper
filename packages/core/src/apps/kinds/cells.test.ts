@@ -1,5 +1,5 @@
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { Cells, cellsFields, cellsProblems } from "@dipper/contracts";
 
 describe("a column's width and wrapping", () => {

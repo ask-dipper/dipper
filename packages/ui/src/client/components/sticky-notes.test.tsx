@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import type { SendOp } from "../data/app-edit.ts";
 import { StickyNotes } from "./sticky-notes.tsx";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { namedIn, spansIn, type Named } from "./match-names.ts";
 
 describe("namedIn", () => {

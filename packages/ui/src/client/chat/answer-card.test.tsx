@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { AnswerCard } from "./answer-card.tsx";
 import { AnswerToolsProvider, PLAIN_LOOK } from "./answer-tools.ts";
 import { rowsOf } from "./rows.ts";
@@ -39,8 +39,8 @@ const answer: ShownAnswer = {
 
 // happy-dom lays nothing out, so give the table's scroller a size for its rows to fill.
 beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
 });
 
 /** Opens the answer's "..." menu and picks one of its items. */

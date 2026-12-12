@@ -3,7 +3,7 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { dagsterPipeChecks } from "../dagster/client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
@@ -205,9 +205,10 @@ describe("source.pipe.diagnose.get", () => {
 
   it("leaves out a check of the pipe's draft, which draft.check.get reads", async () => {
     dagster.replies.push({ body: passed });
-    await expect(
-      runCommand("source.pipe.diagnose.get", { pipe: "helpdesk" }, as(OMAR)),
-    ).resolves.toEqual({ ok: true, result: { version: 0 } });
+    expect(await runCommand("source.pipe.diagnose.get", { pipe: "helpdesk" }, as(OMAR))).toEqual({
+      ok: true,
+      result: { version: 0 },
+    });
   });
 
   it("refuses a pipe that isn't published", async () => {
@@ -231,8 +232,8 @@ describe("draft.check.get of a published pipe", () => {
   it("leaves out a check of the pipe as published, once it has a draft", async () => {
     await runCommand("source.pipe.draft", HELPDESK, as(OMAR));
     dagster.replies.push({ body: failed });
-    await expect(
-      runCommand("draft.check.get", { kind: "source.pipe", name: "helpdesk" }, as(OMAR)),
-    ).resolves.toEqual({ ok: true, result: { version: 1 } });
+    expect(
+      await runCommand("draft.check.get", { kind: "source.pipe", name: "helpdesk" }, as(OMAR)),
+    ).toEqual({ ok: true, result: { version: 1 } });
   });
 });

@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { contextFor, readTestStack, runCommand, type Config } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { portOf } from "../test/http-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
 import { startServer } from "./server.ts";
@@ -66,9 +66,10 @@ describe("export.app", () => {
   }, 120_000);
 
   it("answers not_found for an app outside the person's groups", async () => {
-    await expect(
-      exportAs("sam@acme.com", { app: "margins", format: "pdf" }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(await exportAs("sam@acme.com", { app: "margins", format: "pdf" })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
   });
 });
 

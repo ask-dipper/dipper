@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import type { LoadHistories, LoadHistory } from "../loads/history.ts";
 import { runCommand } from "../registry.ts";
 import { setUp } from "../test/sources.ts";
@@ -35,7 +35,7 @@ async function setup(email?: string) {
 it("extends the date through Dagster without starting a backfill or touching the schedule", async () => {
   const { context, clientYaml, loads, read, start, repoDir } = await setup();
   read.mockResolvedValueOnce(history(OLD)).mockResolvedValue(history(ASK.from));
-  await expect(runCommand("load.history.extend", ASK, context)).resolves.toMatchObject({
+  expect(await runCommand("load.history.extend", ASK, context)).toMatchObject({
     ok: true,
     result: { days: { first: ASK.from } },
   });
@@ -50,7 +50,7 @@ it("extends the date through Dagster without starting a backfill or touching the
 
 it("restores the original file when Dagster still exposes the old range", async () => {
   const { context, clientYaml, loads } = await setup();
-  await expect(runCommand("load.history.extend", ASK, context)).resolves.toMatchObject({
+  expect(await runCommand("load.history.extend", ASK, context)).toMatchObject({
     ok: false,
     error: { code: "upstream" },
   });
@@ -60,12 +60,10 @@ it("restores the original file when Dagster still exposes the old range", async 
 
 it.each(["2026-11-02", "2026-02-30"])("refuses %s without writing or reloading", async (from) => {
   const { context, clientYaml, loads } = await setup();
-  await expect(runCommand("load.history.extend", { ...ASK, from }, context)).resolves.toMatchObject(
-    {
-      ok: false,
-      error: { code: "invalid_input" },
-    },
-  );
+  expect(await runCommand("load.history.extend", { ...ASK, from }, context)).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
   expect(await clientYaml()).toBe(BASE);
   expect(loads.reload).not.toHaveBeenCalled();
 });
@@ -85,10 +83,10 @@ it("allows an extension to the retained date but refuses any day before it", asy
   expect(loads.reload).not.toHaveBeenCalled();
 
   read.mockResolvedValueOnce(history(OLD)).mockResolvedValue(history(floor));
-  await expect(
-    runCommand("load.history.extend", { load: LOAD, from: floor }, context),
-  ).resolves.toMatchObject({ ok: true, result: { days: { first: floor }, retainFrom: floor } });
-  await expect(runCommand("load.history", { load: LOAD }, context)).resolves.toMatchObject({
+  expect(
+    await runCommand("load.history.extend", { load: LOAD, from: floor }, context),
+  ).toMatchObject({ ok: true, result: { days: { first: floor }, retainFrom: floor } });
+  expect(await runCommand("load.history", { load: LOAD }, context)).toMatchObject({
     ok: true,
     result: { retainFrom: floor, canExtend: false },
   });
@@ -112,7 +110,7 @@ it("waits for an active backfill rather than changing its range", async () => {
       },
     ],
   });
-  await expect(runCommand("load.history.extend", ASK, context)).resolves.toMatchObject({
+  expect(await runCommand("load.history.extend", ASK, context)).toMatchObject({
     ok: false,
     error: { code: "conflict" },
   });
@@ -124,15 +122,15 @@ it("offers the edit only to a Developer with a matching client setting", async (
   const developer = await setup();
   const viewer = await setup("sam@acme.com");
   const input = { load: LOAD };
-  await expect(runCommand("load.history", input, developer.context)).resolves.toMatchObject({
+  expect(await runCommand("load.history", input, developer.context)).toMatchObject({
     ok: true,
     result: { canExtend: true },
   });
-  await expect(runCommand("load.history", input, viewer.context)).resolves.toEqual({
+  expect(await runCommand("load.history", input, viewer.context)).toEqual({
     ok: true,
     result: history(OLD),
   });
-  await expect(runCommand("load.history.extend", ASK, viewer.context)).resolves.toMatchObject({
+  expect(await runCommand("load.history.extend", ASK, viewer.context)).toMatchObject({
     ok: false,
     error: { code: "forbidden" },
   });

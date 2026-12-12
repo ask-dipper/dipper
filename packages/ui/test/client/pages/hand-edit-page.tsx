@@ -4,7 +4,7 @@
 import { App, type DatasetResult } from "@dipper/core/browser";
 import { fireEvent, screen } from "@testing-library/react";
 import { Value } from "typebox/value";
-import { vi, type Mock } from "vitest";
+import { vi, type Mock } from "bun:test";
 import type { Api } from "../../../src/client/api.ts";
 import { draftView, liveApp } from "../fake-api.ts";
 import { appPageApi } from "./app-page-fixtures.ts";

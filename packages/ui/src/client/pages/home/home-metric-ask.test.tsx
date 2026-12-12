@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // The question a Home tile offers the chat about its number.
 import type { CalendarResult, HomeMetrics } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
 import type { HomeMetricAnswer } from "../../api.ts";
 import type { Load } from "../../data/load.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";

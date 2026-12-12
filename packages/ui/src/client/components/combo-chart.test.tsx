@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "bun:test";
 import type { ComboData } from "../data/combo.ts";
 import { ComboChart } from "./combo-chart.tsx";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";

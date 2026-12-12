@@ -1,7 +1,7 @@
 // The address sign-in names as every app token's audience is one /mcp answers at, however the
 // server's addresses are set.
 import type { Config } from "@dipper/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { call } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";

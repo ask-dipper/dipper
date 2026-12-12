@@ -2,7 +2,7 @@
 // made-up client repo with a small dbt project and a fake Cube.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { failed } from "./client-repo.ts";
 import { cubeAnswers, REFUNDS, repoWithMarts } from "../test/cube-repo.ts";
@@ -29,9 +29,13 @@ describe("cube.change of a cube's key", () => {
     const { omar, file } = await published();
     cubeAnswers(fake, "finance", { "refunds.dipper_rows": 10, "refunds.dipper_keys": 10 });
     cubeAnswers(fake, "finance", NUMBERS);
-    await expect(
-      runCommand("cube.change", { cube: "refunds", primary_key: ["order_id", "reason"] }, omar),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand(
+        "cube.change",
+        { cube: "refunds", primary_key: ["order_id", "reason"] },
+        omar,
+      ),
+    ).toMatchObject({ ok: true });
     const text = await file();
     // The old key is a hidden dimension still, and a new hidden one reads the columns together.
     expect(text).toContain(
@@ -46,22 +50,22 @@ describe("cube.change of a cube's key", () => {
     const { omar, file } = await published();
     const before = await file();
     cubeAnswers(fake, "finance", { "refunds.dipper_rows": 10, "refunds.dipper_keys": 7 });
-    await expect(
-      runCommand("cube.change", { cube: "refunds", primary_key: "reason" }, omar),
-    ).resolves.toEqual(
+    expect(
+      await runCommand("cube.change", { cube: "refunds", primary_key: "reason" }, omar),
+    ).toEqual(
       failed(
         "conflict",
         "reason isn't different on every row, or is empty on some: its 10 rows hold 7 values. Nothing was changed. Pick another key with primary_key.",
       ),
     );
-    await expect(file()).resolves.toBe(before);
+    expect(await file()).toBe(before);
   });
 
   it("refuses the key it has, and a column the mart lacks", async () => {
     const { omar } = await published();
-    await expect(
-      runCommand("cube.change", { cube: "refunds", primary_key: "refund_id" }, omar),
-    ).resolves.toEqual(failed("invalid_input", "refund_id is already the key of refunds."));
+    expect(
+      await runCommand("cube.change", { cube: "refunds", primary_key: "refund_id" }, omar),
+    ).toEqual(failed("invalid_input", "refund_id is already the key of refunds."));
     const odd = await runCommand("cube.change", { cube: "refunds", primary_key: "nope" }, omar);
     expect(JSON.stringify(odd)).toContain("fct_refunds has no column nope");
   });
@@ -77,10 +81,10 @@ describe("cube.change of a cube's mart", () => {
   it("points the cube at another table of its mart once Cube has run every metric", async () => {
     const { omar, file } = await published();
     cubeAnswers(fake, "finance", NUMBERS);
-    await expect(
-      runCommand("cube.change", { cube: "refunds", table: "lake.finance.fct_refunds" }, omar),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(file()).resolves.toContain("sql_table: lake.finance.fct_refunds");
+    expect(
+      await runCommand("cube.change", { cube: "refunds", table: "lake.finance.fct_refunds" }, omar),
+    ).toMatchObject({ ok: true });
+    expect(await file()).toContain("sql_table: lake.finance.fct_refunds");
     expect(fake.queries).toMatchObject([
       { measures: ["refunds.refund_count", "refunds.refunded_amount"], limit: 1 },
     ]);

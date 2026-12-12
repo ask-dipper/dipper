@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../test/rejection.ts";
 import type { Dipper } from "./dipper.ts";
 import { kitFor, runPath, StepFailed, type Step, type StepReport } from "./steps.ts";
 
@@ -36,22 +37,23 @@ describe("running a path", () => {
 
   it("lets an error that isn't a step's failure through", async () => {
     const steps: Step[] = [{ name: "one", run: async () => Promise.reject(new Error("bug")) }];
-    await expect(
-      runPath("path", steps, { kit: kitOver(passing), tell: () => undefined }),
-    ).rejects.toThrow("bug");
+    expect(
+      (await rejectionOf(runPath("path", steps, { kit: kitOver(passing), tell: () => undefined })))
+        .message,
+    ).toMatch("bug");
   });
 });
 
 describe("a step's kit", () => {
   it("returns a passed command's result and fails the step with a failed command's error", async () => {
-    await expect(kitOver(passing).ok({ as: "a", command: "load.list" })).resolves.toEqual({
+    expect(await kitOver(passing).ok({ as: "a", command: "load.list" })).toEqual({
       fine: true,
     });
     const refusing: Dipper = async () =>
       Promise.resolve({ ok: false, code: "forbidden", message: "Only an admin." });
-    await expect(kitOver(refusing).ok({ as: "dev", command: "source.add" })).rejects.toThrow(
-      "source.add as dev failed (forbidden): Only an admin.",
-    );
+    expect(
+      (await rejectionOf(kitOver(refusing).ok({ as: "dev", command: "source.add" }))).message,
+    ).toMatch("source.add as dev failed (forbidden): Only an admin.");
   });
 
   it("looks again until the probe answers", async () => {
@@ -64,8 +66,12 @@ describe("a step's kit", () => {
   });
 
   it("fails the step once the wait runs out", async () => {
-    await expect(
-      kitOver(passing, 5).until("the run to end", async () => Promise.resolve(undefined)),
-    ).rejects.toThrow("for the run to end");
+    expect(
+      (
+        await rejectionOf(
+          kitOver(passing, 5).until("the run to end", async () => Promise.resolve(undefined)),
+        )
+      ).message,
+    ).toMatch("for the run to end");
   });
 });

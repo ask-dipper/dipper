@@ -1,5 +1,5 @@
 // Which words of a typed question name metrics and dimensions, and how they are tagged when sent.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ACME_METRICS } from "../../../stories/sample-metrics.ts";
 import { choicesIn, taggedIn, vocabularyOf, withTags } from "./names.ts";
 

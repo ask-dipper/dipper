@@ -3,7 +3,7 @@
 // project and a fake Cube.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
@@ -62,7 +62,7 @@ describe("a dimension written as SQL", () => {
       who,
     );
     expect(published.ok).toBe(true);
-    await expect(ordersIn(repoDir)).resolves.toContain(
+    expect(await ordersIn(repoDir)).toContain(
       "      - name: order_day\n        title: Order day\n        sql: CAST(ordered_at AS TIMESTAMP)\n        type: time\n",
     );
   });
@@ -86,22 +86,22 @@ describe("a dimension written as SQL", () => {
     const { who } = await omar();
     const draft = async (change: object): Promise<string> =>
       text(await runCommand("dimension.draft", { ...DAY, ...change }, who));
-    await expect(draft({ sql: "(SELECT max(x) FROM lake.raw.t)" })).resolves.toBe(
+    expect(await draft({ sql: "(SELECT max(x) FROM lake.raw.t)" })).toBe(
       "The dimension's sql can't hold a subquery.",
     );
-    await expect(draft({ sql: "CAST(shipped_at AS TIMESTAMP)" })).resolves.toContain(
+    expect(await draft({ sql: "CAST(shipped_at AS TIMESTAMP)" })).toContain(
       "fct_orders has no column shipped_at in the dbt project's YAML",
     );
-    await expect(draft({ sql: "{count} + 1" })).resolves.toBe(
+    expect(await draft({ sql: "{count} + 1" })).toBe(
       "orders.count isn't a dimension. A dimension's sql reads the mart's columns and other dimensions, not metrics or segments.",
     );
-    await expect(draft({ column: "ordered_at" })).resolves.toBe(
+    expect(await draft({ column: "ordered_at" })).toBe(
       "Give the dimension a column or sql, not both.",
     );
-    await expect(draft({ sql: undefined })).resolves.toBe(
+    expect(await draft({ sql: undefined })).toBe(
       "Give the dimension a column of the mart, or sql over its columns.",
     );
-    await expect(draft({ name: undefined })).resolves.toBe(
+    expect(await draft({ name: undefined })).toBe(
       "A dimension written as sql needs a name, such as order_day.",
     );
   });
@@ -176,7 +176,7 @@ describe("the date a cube's metrics are counted by", () => {
       who,
     );
     expect(published.ok).toBe(true);
-    await expect(ordersIn(repoDir)).resolves.toContain(
+    expect(await ordersIn(repoDir)).toContain(
       "      - name: ordered_at\n        title: Ordered at\n        sql: CAST(ordered_at AS TIMESTAMP)\n        type: time\n",
     );
   });

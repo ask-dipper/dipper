@@ -16,7 +16,8 @@ import {
 } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { eventually } from "./test/eventually.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const RUNNING = '{"data":{"runsOrError":{"results":[{"runId":"r1","jobName":"shopify_orders"}]}}}';
@@ -186,7 +187,7 @@ const ranLog = async () => {
 describe("pnpm client:restart", () => {
   it("restarts the client's Pipelines, then its pinned Dipper release, then the web app", async () => {
     const out = restart([client]);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
     const env = join(home, ".dipper/clients/Beta Dipper/pipelines/pipelines.env");
@@ -194,7 +195,7 @@ describe("pnpm client:restart", () => {
     // The release runs with this checkout's .env, and a sandbox image of its own.
     const settings = `release contract ${join(dipper, ".env")} dipper-sandbox:1.2.0`;
     const ran = await ranLog();
-    expect(ran).toEqual([
+    expect(ran).toEqual<unknown>([
       `pnpm install --frozen-lockfile in ${release} DIPPER_CLIENT_DIR=${client} ${settings}`,
       expect.stringContaining("pnpm --filter @dipper/ui build"),
       expect.stringContaining("build transformations-check"),
@@ -215,10 +216,10 @@ describe("pnpm client:restart", () => {
 
   it("reads a relative DIPPER_ENV_FILE from where it was run, not from the release", async () => {
     restart([client], { DIPPER_ENV_FILE: "repo.env" });
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
-    expect(await ranLog()).toContainEqual(
+    expect(await ranLog()).toContainEqual<unknown>(
       expect.stringMatching(new RegExp(`^pnpm stack .* ${join(home, "repo.env")} `)),
     );
   });
@@ -252,7 +253,7 @@ describe("pnpm client:restart", () => {
       env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, DIPPER_PIPELINES_DIR: pipelines },
     });
     expect(stderr.match(/names no DIPPER_HOST/gu)).toHaveLength(1);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
   });
@@ -304,7 +305,7 @@ describe("pnpm client:restart", () => {
       const release = join(home, ".dipper/releases/1.2.0");
       const revision = gitIn(pipelines, ["rev-parse", "HEAD"]);
       const contract = join(home, ".dipper/clients/Beta Dipper/toolkit", revision, "contract.json");
-      expect(await ranLog()).toEqual([
+      expect(await ranLog()).toEqual<unknown>([
         expect.stringContaining("pnpm install --frozen-lockfile"),
         expect.stringContaining("pnpm --filter @dipper/ui build"),
         expect.stringContaining("build transformations-check"),
@@ -406,7 +407,7 @@ describe("pnpm client:restart", () => {
     it("starts the service again when a load started just before it stopped", async () => {
       await writeFile(join(home, "after-stop.json"), RUNNING);
       expect(failure([client])).toMatch(/shopify_orders/);
-      expect(await ranLog()).toEqual([
+      expect(await ranLog()).toEqual<unknown>([
         expect.stringContaining("pnpm install"),
         expect.stringContaining("pnpm --filter @dipper/ui build"),
         expect.stringContaining("build transformations-check"),
@@ -471,7 +472,7 @@ describe("pnpm client:restart", () => {
     gitIn(pipelines, ["tag", "nightly"]);
     await writeFile(join(client, "toolkit.env"), "TOOLKIT_VERSION=nightly\n");
     const out = restart([client]);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
     expect((await ranLog())[3]).toMatch(/up --no-build .*analytics-ingestion:nightly /);
@@ -527,7 +528,7 @@ describe("pnpm client:restart", () => {
   it("checks again when a load enters the queue during the build", async () => {
     await writeFile(join(home, "after-build.json"), RUNNING);
     expect(failure([client])).toMatch(/shopify_orders/);
-    expect(await ranLog()).toEqual([
+    expect(await ranLog()).toEqual<unknown>([
       expect.stringContaining("pnpm install"),
       expect.stringContaining("pnpm --filter @dipper/ui build"),
       expect.stringContaining("build transformations-check"),

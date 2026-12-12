@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // A section on an app's page (concept/apps.md#components): an editor renames it in place while the
 // layout is edited, which ends in the op the agent calls.
 import type { DraftView, LiveApp } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "bun:test";
 import { draftView, fakeApi, liveApp, CALENDAR, THEME } from "../../../../test/client/fake-api.ts";
 import { AppPage } from "./app-page.tsx";
 

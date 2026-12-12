@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import { calculate } from "./client.ts";
 import { analysisFixture, requestOf } from "./fixtures.ts";
@@ -16,9 +17,7 @@ it("sends the request inside the script, and reads the result back", async () =>
     received.push(requestOf(await run.read()));
     run.write(doneLine({ answer: JSON.stringify(analysisFixture()) }));
   });
-  await expect(calculate(sandbox, body, AbortSignal.timeout(1000))).resolves.toEqual(
-    analysisFixture(),
-  );
+  expect(await calculate(sandbox, body, AbortSignal.timeout(1000))).toEqual(analysisFixture());
   expect(received).toEqual([body]);
 });
 it("stops a stalled run at the call's deadline", async () => {
@@ -26,7 +25,7 @@ it("stops a stalled run at the call's deadline", async () => {
     await run.read();
     await new Promise((resolve) => setTimeout(resolve, 1000));
   });
-  await expect(calculate(sandbox, body, AbortSignal.timeout(20))).rejects.toMatchObject({
+  expect(await rejectionOf(calculate(sandbox, body, AbortSignal.timeout(20)))).toMatchObject({
     code: "upstream",
     message: "Statistics stopped: the caller canceled or the 30-second limit was reached.",
   });
@@ -37,7 +36,7 @@ it("validates the result rather than trusting its JSON", async () => {
     await run.read();
     run.write(doneLine({ answer: '{"label":"Analysis","verdict":"all good"}' }));
   });
-  await expect(calculate(sandbox, body, AbortSignal.timeout(1000))).rejects.toMatchObject({
+  expect(await rejectionOf(calculate(sandbox, body, AbortSignal.timeout(1000)))).toMatchObject({
     code: "upstream",
     message: "Statistics returned an invalid result.",
   });
@@ -47,7 +46,7 @@ it("blames the input when the method refuses it", async () => {
     await run.read();
     run.write(doneLine({ answer: '{"error":"Invalid statistics input."}' }));
   });
-  await expect(calculate(sandbox, body, AbortSignal.timeout(1000))).rejects.toMatchObject({
+  expect(await rejectionOf(calculate(sandbox, body, AbortSignal.timeout(1000)))).toMatchObject({
     code: "invalid_input",
   });
 });
@@ -57,7 +56,7 @@ it("passes on no traceback, which can quote the rows", async () => {
     run.write(doneLine({ error: "Traceback: row secret-customer" }));
   });
   const failed = calculate(sandbox, body, AbortSignal.timeout(1000));
-  await expect(failed).rejects.toMatchObject({
+  expect(await rejectionOf(failed)).toMatchObject({
     code: "upstream",
     message: "The statistics calculation failed.",
   });

@@ -3,7 +3,8 @@
 // tables by day, raw/toy/orders and raw/toy/lines, seven days a run, and one table it reads whole.
 // Its four oldest history loads were started before it had a backfill policy, so each of their
 // runs loads one day.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { dagsterHistory } from "./client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "./fake.ts";
 import cancel from "./fixtures/history-cancel.json" with { type: "json" };
@@ -128,7 +129,7 @@ describe("read", () => {
 
   it("gives no days for a load that reads its source whole", async () => {
     dagster.replies.push(...jobReplies(listing, "whole_load"), { body: whole });
-    await expect(dagsterHistory(dagster.url).read("whole_load")).resolves.toEqual({
+    expect(await dagsterHistory(dagster.url).read("whole_load")).toEqual({
       load: "whole_load",
       historyLoads: [],
     });
@@ -138,7 +139,7 @@ describe("read", () => {
 describe("get", () => {
   it("reads one history load by id directly without listing newest backfills", async () => {
     dagster.replies.push({ body: running });
-    await expect(dagsterHistory(dagster.url).get("uvgtejbk")).resolves.toMatchObject({
+    expect(await dagsterHistory(dagster.url).get("uvgtejbk")).toMatchObject({
       id: "uvgtejbk",
       status: "running",
     });
@@ -149,7 +150,7 @@ describe("get", () => {
 
   it("throws not_found when Dagster has no such history load", async () => {
     dagster.replies.push({ body: missing });
-    await expect(dagsterHistory(dagster.url).get("nope")).rejects.toMatchObject({
+    expect(await rejectionOf(dagsterHistory(dagster.url).get("nope"))).toMatchObject({
       code: "not_found",
       message: "There is no history load nope.",
     });
@@ -252,9 +253,9 @@ describe("start", () => {
 
   it("refuses while another history load of the load is running, and starts nothing", async () => {
     dagster.replies.push(...toyLoad(daysRunning));
-    await expect(
-      dagsterHistory(dagster.url).start({ ...asked, reload: false }),
-    ).rejects.toMatchObject({
+    expect(
+      await rejectionOf(dagsterHistory(dagster.url).start({ ...asked, reload: false })),
+    ).toMatchObject({
       code: "conflict",
       message:
         "History load uvgtejbk of toy_load is still running. Wait for it to end, or stop it with load.history.cancel.",
@@ -270,16 +271,20 @@ describe("start", () => {
     [{ from: "2026-09-20", to: "2026-09-01" }, "from, 2026-09-20, is after to, 2026-09-01."],
   ])("refuses days it doesn't have (%o)", async (days_, message) => {
     dagster.replies.push(...toyLoad(days));
-    await expect(
-      dagsterHistory(dagster.url).start({ load: "toy_load", reload: false, tags, ...days_ }),
-    ).rejects.toMatchObject({ code: "invalid_input", message });
+    expect(
+      await rejectionOf(
+        dagsterHistory(dagster.url).start({ load: "toy_load", reload: false, tags, ...days_ }),
+      ),
+    ).toMatchObject({ code: "invalid_input", message });
   });
 
   it("refuses a load that reads its source whole", async () => {
     dagster.replies.push(...jobReplies(listing, "whole_load"), { body: whole });
-    await expect(
-      dagsterHistory(dagster.url).start({ load: "whole_load", reload: false, tags }),
-    ).rejects.toMatchObject({
+    expect(
+      await rejectionOf(
+        dagsterHistory(dagster.url).start({ load: "whole_load", reload: false, tags }),
+      ),
+    ).toMatchObject({
       code: "invalid_input",
       message:
         "whole_load has no past days to load: it reads its source whole each run, so load.start brings it up to date.",
@@ -291,13 +296,11 @@ describe("start", () => {
     dagster.replies.push(...toyLoad(days), {
       body: { data: { launchPartitionBackfill: refused } },
     });
-    await expect(
-      dagsterHistory(dagster.url).start({ ...asked, reload: false }),
-    ).rejects.toMatchObject({ code: "forbidden" });
+    expect(
+      await rejectionOf(dagsterHistory(dagster.url).start({ ...asked, reload: false })),
+    ).toMatchObject({ code: "forbidden" });
     dagster.replies.push(...toyLoad(days), { body: launched }, { body: started });
-    await expect(
-      dagsterHistory(dagster.url).start({ ...asked, reload: false }),
-    ).resolves.toMatchObject({
+    expect(await dagsterHistory(dagster.url).start({ ...asked, reload: false })).toMatchObject({
       historyLoad: { id: "uvgtejbk" },
     });
   });
@@ -312,7 +315,7 @@ describe("cancel", () => {
       { body: stopped },
       { body: canceling },
     );
-    await expect(dagsterHistory(dagster.url).cancel("uvgtejbk")).resolves.toMatchObject({
+    expect(await dagsterHistory(dagster.url).cancel("uvgtejbk")).toMatchObject({
       id: "uvgtejbk",
       status: "canceling",
     });
@@ -326,7 +329,7 @@ describe("cancel", () => {
 
   it("says when there is no such history load", async () => {
     dagster.replies.push({ body: missing });
-    await expect(dagsterHistory(dagster.url).cancel("nope")).rejects.toMatchObject({
+    expect(await rejectionOf(dagsterHistory(dagster.url).cancel("nope"))).toMatchObject({
       code: "not_found",
       message: "There is no history load nope.",
     });
@@ -337,7 +340,7 @@ describe("cancel", () => {
     dagster.replies.push({
       body: { data: { partitionBackfillOrError: { __typename: "PartitionBackfill", ...ended } } },
     });
-    await expect(dagsterHistory(dagster.url).cancel("vnlhjvqh")).rejects.toMatchObject({
+    expect(await rejectionOf(dagsterHistory(dagster.url).cancel("vnlhjvqh"))).toMatchObject({
       code: "conflict",
       message: "History load vnlhjvqh has already ended (succeeded), so there is nothing to stop.",
     });

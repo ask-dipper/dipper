@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
@@ -64,7 +64,7 @@ describe("cube.change", () => {
   it("writes the cube's title, description, date, and sources, and commits as the person", async () => {
     const { repoDir, who } = await repoAs();
     cubeRuns();
-    await expect(runCommand("cube.change", DETAILS, who)).resolves.toEqual({
+    expect(await runCommand("cube.change", DETAILS, who)).toEqual({
       ok: true,
       result: {
         name: "orders",
@@ -76,7 +76,7 @@ describe("cube.change", () => {
         calendar: "Joined to the calendar cube on ordered_at.",
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       DATED.replace(
         "  - name: orders\n",
         "  - name: orders\n    title: Orders\n    description: One row per order.\n",
@@ -110,7 +110,7 @@ describe("cube.change", () => {
         description: "One row per order.",
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await ordersIn(repoDir)).toBe(
       DATED.replace(
         "  - name: orders\n",
         "  - name: orders\n    title: All orders\n    description: One row per order.\n",
@@ -121,21 +121,21 @@ describe("cube.change", () => {
   it("sets a cube's icon alone, and takes it off", async () => {
     const { repoDir, who } = await repoAs();
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", icon: "shopping-cart" }, who),
-    ).resolves.toEqual({
-      ok: true,
-      result: { name: "orders", file: "model/cubes/orders.yml", icon: "shopping-cart" },
-    });
-    await expect(ordersIn(repoDir)).resolves.toBe(
+    expect(await runCommand("cube.change", { cube: "orders", icon: "shopping-cart" }, who)).toEqual(
+      {
+        ok: true,
+        result: { name: "orders", file: "model/cubes/orders.yml", icon: "shopping-cart" },
+      },
+    );
+    expect(await ordersIn(repoDir)).toBe(
       DATED.replace(/$/, "    meta:\n      icon: shopping-cart\n"),
     );
     cubeRuns();
-    await expect(runCommand("cube.change", { cube: "orders", icon: null }, who)).resolves.toEqual({
+    expect(await runCommand("cube.change", { cube: "orders", icon: null }, who)).toEqual({
       ok: true,
       result: { name: "orders", file: "model/cubes/orders.yml" },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(DATED);
+    expect(await ordersIn(repoDir)).toBe(DATED);
   });
 
   it("refuses an icon that isn't an icon's name", async () => {
@@ -160,19 +160,19 @@ describe("cube.change", () => {
     const changed = await runCommand("cube.change", given, who);
     expect(changed.ok).toBe(false);
     expect(text(changed)).toContain(why);
-    await expect(ordersIn(repoDir)).resolves.toBe(DATED);
+    expect(await ordersIn(repoDir)).toBe(DATED);
   });
 
   it("writes nothing when Cube can't run the cube as changed", async () => {
     const { repoDir, who } = await repoAs();
     const changed = await runCommand("cube.change", DETAILS, who);
     expect(text(changed)).toContain("Cube couldn't run orders, so nothing was changed.");
-    await expect(ordersIn(repoDir)).resolves.toBe(DATED);
+    expect(await ordersIn(repoDir)).toBe(DATED);
   });
 
   it("is for developers and the support account", async () => {
     const { who } = await repoAs("li@acme.com");
-    await expect(runCommand("cube.change", DETAILS, who)).resolves.toEqual(
+    expect(await runCommand("cube.change", DETAILS, who)).toEqual(
       failed(
         "forbidden",
         "cube.change needs the developer role or higher, or Dipper's support account.",
@@ -190,14 +190,14 @@ describe("cube.change", () => {
       return { annotation: { measures: {}, dimensions: {}, timeDimensions: {} }, data: [] };
     });
     const before = await logOf(repoDir);
-    await expect(runCommand("cube.change", DETAILS, who)).resolves.toEqual(
+    expect(await runCommand("cube.change", DETAILS, who)).toEqual(
       failed(
         "conflict",
         "The model changed while Cube was checking it, so nothing was changed. Try again.",
       ),
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(edited);
-    await expect(logOf(repoDir)).resolves.toEqual(before);
+    expect(await ordersIn(repoDir)).toBe(edited);
+    expect(await logOf(repoDir)).toEqual(before);
   });
 
   it("keeps an icon written by hand that isn't an icon's name, and doesn't tell it as set", async () => {
@@ -205,12 +205,10 @@ describe("cube.change", () => {
     const file = join(repoDir, "model", "cubes", "orders.yml");
     await writeFile(file, `${DATED}    meta:\n      icon: Shopping Cart\n`);
     cubeRuns();
-    await expect(
-      runCommand("cube.change", { cube: "orders", title: "Orders" }, who),
-    ).resolves.toEqual({
+    expect(await runCommand("cube.change", { cube: "orders", title: "Orders" }, who)).toEqual({
       ok: true,
       result: { name: "orders", file: "model/cubes/orders.yml", title: "Orders" },
     });
-    await expect(ordersIn(repoDir)).resolves.toContain("      icon: Shopping Cart\n");
+    expect(await ordersIn(repoDir)).toContain("      icon: Shopping Cart\n");
   });
 });

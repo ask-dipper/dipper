@@ -2,7 +2,7 @@
 // cleaned tables, whose steps name only metrics their own cubes define, and which Acme's folder
 // holds exactly as they are fitted for Acme.
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
@@ -164,7 +164,7 @@ describe("the Shopify sales plugin", () => {
       config,
     ).home.metrics;
     const skill = (await builtInSkills()).find(({ name }) => name === "shopify-sales");
-    expect(membersOf((await shopifySales()).cubes)).toEqual(expect.arrayContaining(home));
+    expect(membersOf((await shopifySales()).cubes)).toEqual<unknown>(expect.arrayContaining(home));
     for (const metric of home) {
       expect(skill?.instructions).toContain(`\`${metric}\``);
     }

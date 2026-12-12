@@ -1,7 +1,8 @@
 import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import * as parser from "../parse.ts";
 import { readModel, runnableMemberOf } from "./model.ts";
 
@@ -57,14 +58,12 @@ it("reuses unchanged model files without sharing mutations or draft edits", asyn
     throw new Error("Expected one cube");
   }
   first.cube.name = "changed";
-  await expect(readModel(repo.path)).resolves.toMatchObject([{ cube: { name: "orders" } }]);
+  expect(await readModel(repo.path)).toMatchObject([{ cube: { name: "orders" } }]);
   expect(parse).toHaveBeenCalledOnce();
-  await expect(readModel(repo.path, new Map([[file, edit]]))).resolves.toMatchObject([
+  expect(await readModel(repo.path, new Map([[file, edit]]))).toMatchObject([
     { text: edit, cube: { name: "edited" } },
   ]);
-  await expect(readModel(repo.path)).resolves.toMatchObject([
-    { text: live, cube: { name: "orders" } },
-  ]);
+  expect(await readModel(repo.path)).toMatchObject([{ text: live, cube: { name: "orders" } }]);
   await writeFile(join(repo.path, file), "cubes: [");
-  await expect(readModel(repo.path)).rejects.toMatchObject({ code: "invalid_file" });
+  expect(await rejectionOf(readModel(repo.path))).toMatchObject({ code: "invalid_file" });
 });

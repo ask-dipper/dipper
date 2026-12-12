@@ -1,7 +1,8 @@
 // How many rows a derived dataset's SQL reads from the datasets above it
 // (concept/datasets.md#row-limits), which a fake Cube on this machine answers.
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { testContext } from "../test/context.ts";
 import { runDataset } from "./run.ts";
@@ -90,7 +91,7 @@ describe("runDataset on a derived dataset with long upstreams", () => {
 
   it("refuses a derived dataset above it that is missing rows", async () => {
     fake.replies.push(costs(6000));
-    await expect(run("recounted")).rejects.toMatchObject({
+    expect(await rejectionOf(run("recounted"))).toMatchObject({
       code: "invalid_input",
       message:
         "Dataset many has more than 10,000 rows, so recounted would be worked out from only some of them. Narrow many with a filter, or group it more coarsely.",

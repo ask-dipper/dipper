@@ -1,7 +1,7 @@
 // segment.draft, draft.preview and draft.publish of a segment, and a segment's stored draft, over made-up
 // client repos and a fake Cube.
 import { readdir } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { failed, logOf, supportContext } from "./client-repo.ts";
@@ -83,15 +83,15 @@ describe("segment.draft", () => {
         version: 1,
       },
     });
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    await expect(
-      runCommand("draft.list", { kind: "segment" }, as("omar@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: [{ name: "orders.big_orders", version: 1 }] });
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(
+      await runCommand("draft.list", { kind: "segment" }, as("omar@acme.com", repoDir)),
+    ).toMatchObject({ ok: true, result: [{ name: "orders.big_orders", version: 1 }] });
   });
 
   it("is for developers and the support account", async () => {
     const repoDir = await repoWithModel();
-    await expect(runCommand("segment.draft", BIG, as("li@acme.com", repoDir))).resolves.toEqual(
+    expect(await runCommand("segment.draft", BIG, as("li@acme.com", repoDir))).toEqual(
       failed(
         "forbidden",
         "segment.draft needs the developer role or higher, or Dipper's support account.",
@@ -109,9 +109,10 @@ describe("segment.draft", () => {
   it("shows a segment only to the groups that see the columns its condition reads", async () => {
     const repoDir = await repoWithModel();
     const costly = { ...BIG, title: "Costly orders", sql: "cost > 50" };
-    await expect(
-      runCommand("segment.draft", costly, as("omar@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: { visibleTo: ["finance"] } });
+    expect(await runCommand("segment.draft", costly, as("omar@acme.com", repoDir))).toMatchObject({
+      ok: true,
+      result: { visibleTo: ["finance"] },
+    });
   });
 
   it.each([
@@ -129,9 +130,9 @@ describe("segment.draft", () => {
     );
     expect(drafted.ok).toBe(false);
     expect(text(drafted)).toContain(why);
-    await expect(
-      runCommand("draft.list", { kind: "segment" }, as("omar@acme.com", repoDir)),
-    ).resolves.toEqual({ ok: true, result: [] });
+    expect(
+      await runCommand("draft.list", { kind: "segment" }, as("omar@acme.com", repoDir)),
+    ).toEqual({ ok: true, result: [] });
   });
 });
 
@@ -157,8 +158,8 @@ describe("draft.preview of a segment", () => {
       },
     });
     expect(JSON.stringify(fake.queries)).toContain('"segments":["orders.big_orders"]');
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    await expect(readdir(draftsOf(repoDir))).resolves.toEqual([]);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await readdir(draftsOf(repoDir))).toEqual([]);
   });
 
   it("gives no numbers to someone whose groups wouldn't see the segment", async () => {
@@ -168,7 +169,7 @@ describe("draft.preview of a segment", () => {
       person: supportContext(repoDir, fake.cube).person,
     };
     await runCommand("segment.draft", { ...BIG, sql: "cost > 50" }, support);
-    await expect(runCommand("draft.preview", DRAFTED, support)).resolves.toMatchObject({
+    expect(await runCommand("draft.preview", DRAFTED, support)).toMatchObject({
       ok: true,
       result: {
         visibleTo: ["finance"],
@@ -190,9 +191,7 @@ describe("draft.publish of a segment", () => {
     await runCommand("segment.draft", BIG, omar);
     cubeKnows();
     fake.replies.push(answer);
-    await expect(
-      runCommand("draft.publish", { ...DRAFTED, version: 1 }, omar),
-    ).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", { ...DRAFTED, version: 1 }, omar)).toMatchObject({
       ok: true,
       result: { name: "orders.big_orders", visibleTo: ["everyone"], retires: [] },
     });
@@ -207,7 +206,7 @@ describe("draft.publish of a segment", () => {
     expect(await ordersIn(repoDir)).toContain(BIG_YAML);
     const [latest] = await logOf(repoDir);
     expect(latest).toBe('omar@acme.com: Add segment "Big orders"');
-    await expect(runCommand("draft.list", { kind: "segment" }, omar)).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "segment" }, omar)).toEqual({
       ok: true,
       result: [],
     });
@@ -221,8 +220,8 @@ describe("draft.publish of a segment", () => {
     expect(text(published)).toContain(
       "Cube couldn't run orders.big_orders, so nothing was published.",
     );
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
-    await expect(runCommand("draft.list", { kind: "segment" }, omar)).resolves.toMatchObject({
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+    expect(await runCommand("draft.list", { kind: "segment" }, omar)).toMatchObject({
       ok: true,
       result: [{ name: "orders.big_orders" }],
     });
@@ -241,7 +240,7 @@ describe("draft.publish of a segment", () => {
       expect(refused.ok ? "" : refused.error.code).toBe("conflict");
     }
     const drafted = { kind: "segment", name: SEGMENT.segment };
-    await expect(runCommand("draft.get", drafted, omar)).resolves.toMatchObject({
+    expect(await runCommand("draft.get", drafted, omar)).toMatchObject({
       ok: true,
       result: { definition: { description: "Over $200." }, by: "omar@acme.com", version: 2 },
     });

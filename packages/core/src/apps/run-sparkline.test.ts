@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runSparkline } from "./run.ts";
@@ -90,7 +91,7 @@ describe("runSparkline", () => {
       dataset: "totals",
       inputs: { range },
     });
-    expect(granularities()).toEqual(
+    expect(granularities()).toEqual<unknown>(
       expect.arrayContaining([
         [
           {
@@ -136,9 +137,9 @@ describe("runSparkline", () => {
   });
 
   it("refuses a derived dataset, which can't be split by date", async () => {
-    await expect(
-      runSparkline(context(), { app, dataset: "margin", inputs: {} }),
-    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(
+      await rejectionOf(runSparkline(context(), { app, dataset: "margin", inputs: {} })),
+    ).toMatchObject({ code: "invalid_input" });
     expect(fake.queries).toEqual([]);
   });
 });

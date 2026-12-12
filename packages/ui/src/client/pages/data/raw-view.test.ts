@@ -1,5 +1,5 @@
 // How the Raw tables layer finds loads and tables.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { rawLoads, rawPath, tableIn } from "./raw-view.ts";
 
 const ORDERS = { name: "ORDERS", columns: { id: "NUMBER", email: "TEXT" }, sample: [] };

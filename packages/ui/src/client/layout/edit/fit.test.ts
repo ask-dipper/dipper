@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { rowsFor } from "./fit.ts";
 
 it("turns a card height into rows, rounded up to a step of two, within the component's limits", () => {

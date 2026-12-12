@@ -2,7 +2,7 @@
 import { createServer, type Server } from "node:http";
 import { readTestStack } from "@dipper/core";
 import { Pool } from "pg";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "bun:test";
 import { call, portOf } from "../test/http-harness.ts";
 import { cookiesOf } from "../test/sign-in-harness.ts";
 import { startSignIn, type SignIn } from "./sign-in.ts";
@@ -75,7 +75,7 @@ it("creates its tables, keeps sessions across a restart, and starts again over t
   const keys = (await call(port, "/api/auth/jwks")).body;
 
   const restarted = await start(new Map());
-  await expect(restarted.emailOf({ cookie })).resolves.toBe("sam@acme.com");
+  expect(await restarted.emailOf({ cookie })).toBe("sam@acme.com");
   const saved = await pool.query<{ cleared: boolean }>(`SELECT
     "accessToken" IS NULL AND "refreshToken" IS NULL AND "idToken" IS NULL AS cleared
     FROM account WHERE "accountId" = 'google-subject'`);
@@ -92,7 +92,7 @@ it("creates the tables MCP clients sign in with", async () => {
   const { rows } = await pool.query<{ table_name: string }>(
     "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
   );
-  expect(rows.map((row) => row.table_name)).toEqual(
+  expect(rows.map((row) => row.table_name)).toEqual<unknown>(
     expect.arrayContaining([
       "jwks",
       "oauthClient",
@@ -113,7 +113,7 @@ it("keeps personal tokens, which read as their owner and list with when they wer
   await call(port, link.pathname + link.search);
 
   const made = await signIn.tokens.create("sam@acme.com", "Script", 7);
-  await expect(signIn.tokenEmailOf(`Bearer ${made.token}`)).resolves.toBe("sam@acme.com");
+  expect(await signIn.tokenEmailOf(`Bearer ${made.token}`)).toBe("sam@acme.com");
   const [listed] = await signIn.tokens.list("sam@acme.com");
   expect(listed?.id).toBe(made.id);
   expect(Date.parse(listed?.lastUsedAt ?? "")).toBeGreaterThanOrEqual(Date.parse(made.createdAt));

@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { ActivityLine } from "./messages.tsx";
 import { rowsOf } from "./rows.ts";
 import { ScriptCard } from "./script.tsx";

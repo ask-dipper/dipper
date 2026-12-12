@@ -1,10 +1,9 @@
-// @vitest-environment happy-dom
 // A chart redraws when the charts it shares a scale with report new values, and no other chart
 // on the page does.
 import type { YAxis } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { SharedScalesProvider, useYDomain } from "./shared-scales.tsx";
 
 type Drawn = (id: string, domain: [number, number] | undefined) => void;

@@ -3,7 +3,7 @@ import { PassThrough } from "node:stream";
 import { fixtureRepo, type Config } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { localMcp, type LocalConnection, type LocalMcp } from "./stdio.ts";
 
 const open: LocalMcp[] = [];
@@ -111,6 +111,7 @@ describe("dipper mcp over stdio", () => {
   it("settles closed when the host closes the input", async () => {
     const { input, mcp } = await connect({ email: "dev@acme.com" });
     input.end();
-    await expect(mcp.closed).resolves.toBeUndefined();
+    const completion: Promise<unknown> = mcp.closed;
+    expect(await completion).toBeUndefined();
   });
 });

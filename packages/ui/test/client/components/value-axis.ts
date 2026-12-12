@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect } from "bun:test";
 import { waitFor } from "@testing-library/react";
 
 /** The value axis' labels in one chart, top to bottom, once it has drawn them. */

@@ -2,7 +2,8 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import {
   ConversationNotFound,
   createConversation,
@@ -38,11 +39,11 @@ describe("a deleted conversation", () => {
     expect(found).toBeDefined();
     await deleteConversation(store, "sam@acme.com", id);
     const owner = { id: found?.id ?? harnessIdMissing(), owner: "sam@acme.com" };
-    await expect(
-      harness.commit(async (tx) => touch(tx, store, owner, "Hello"), context),
-    ).rejects.toThrow(ConversationNotFound);
-    await expect(harness.snapshot(InfoDoc, owner.id, context)).resolves.toBeUndefined();
-    await expect(listConversations(store, "sam@acme.com")).resolves.toEqual([]);
+    expect(
+      await rejectionOf(harness.commit(async (tx) => touch(tx, store, owner, "Hello"), context)),
+    ).toBeInstanceOf(ConversationNotFound);
+    expect(await harness.snapshot(InfoDoc, owner.id, context)).toBeUndefined();
+    expect(await listConversations(store, "sam@acme.com")).toEqual([]);
     await harness.close(context);
   });
 
@@ -95,7 +96,7 @@ describe("a conversation with a followed run", () => {
     expect(listed.find((talk) => talk.id === id)?.waiting).toBe(true);
     expect(listed.find((talk) => talk.id === other.id)?.waiting).toBeUndefined();
     await deleteConversation(store, "sam@acme.com", id);
-    await expect(followedIn(harness)).resolves.toEqual([]);
+    expect(await followedIn(harness)).toEqual([]);
     await harness.close(context);
   });
 });

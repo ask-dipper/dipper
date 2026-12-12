@@ -1,7 +1,8 @@
 // web.read's reader against the local stack's Smokescreen (compose.yaml). Inside the stack's
 // network the names `cube` and `postgres` resolve to private addresses, as a public name pointed
 // at an internal service would, so Smokescreen must refuse them after its DNS lookup.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { readTestStack } from "../config.ts";
 import { proxyWebReader } from "./proxy-reader.ts";
 
@@ -26,6 +27,6 @@ describe("web.read through Smokescreen", () => {
     "http://169.254.169.254/latest/meta-data/",
     "http://10.0.0.1/",
   ])("refuses %s", async (url) => {
-    await expect(reader.read(url)).rejects.toThrow(refused(new URL(url).href));
+    expect((await rejectionOf(reader.read(url))).message).toMatch(refused(new URL(url).href));
   });
 });

@@ -1,5 +1,5 @@
 // Exhaustive enforcement and unit tests for routine-scoped command grants (concept/routines.md).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { asksFirst } from "../asks.ts";
 import { commands } from "../registry.ts";
 import { addRoutineGrant, grantMatches, grantTargetOf, ROUTINE_GRANT_POLICY } from "./grants.ts";

@@ -1,5 +1,5 @@
 // How the SQL tab splits a dbt file into the pieces it colors.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sqlTokens } from "./sql-highlight.ts";
 
 describe("sqlTokens", () => {

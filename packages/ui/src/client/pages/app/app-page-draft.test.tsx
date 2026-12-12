@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
 // An app's page for an editor whose app has a draft: its heading, the draft drawn with its changed
 // components marked, Review with its changes and conflicts, and Publish and Discard.
 import type { DraftView, LiveApp } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
 import type { Api } from "../../api.ts";
 import { PageChatProvider } from "../../page-chat.ts";
 import { reportDraftChanged } from "../../data/change-signal.ts";
@@ -60,12 +60,12 @@ async function review() {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-11-10T18:00:00.000Z"));
+  fakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
+  currentClock().setSystemTime(new Date("2026-11-10T18:00:00.000Z"));
   window.history.replaceState(null, "", "/apps/sales");
 });
 afterEach(() => {
-  vi.useRealTimers();
+  restoreClock();
 });
 
 describe("the draft in the heading", () => {
@@ -159,7 +159,7 @@ describe("the draft in the heading", () => {
   });
 
   it("shows another editor's change while the page is open", async () => {
-    vi.useFakeTimers({
+    fakeTimers({
       shouldAdvanceTime: true,
       toFake: ["Date", "setInterval", "clearInterval"],
     });
@@ -168,7 +168,7 @@ describe("the draft in the heading", () => {
     await banner();
     const added = { id: "c3", by: "lee@acme.com", at: INFO.updatedAt, summary: "add Returns" };
     getDraft.mockResolvedValue({ ...DRAFT, version: 5, changes: [...DRAFT.changes, added] });
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    await act(async () => currentClock().tickAsync(10_000));
     await waitFor(async () => {
       expect((await banner()).textContent).toContain("3 changes,");
     });
@@ -241,7 +241,7 @@ describe("Review", () => {
   });
 
   it("publishes the whole draft, then shows the published app and any warning", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
+    fakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
     const getApp = vi.fn(async () => Promise.resolve(PUBLISHED));
     const publishDraft = vi.fn(async () => {
       const { draft: _gone, ...published } = PUBLISHED;
@@ -270,7 +270,7 @@ describe("Review", () => {
     expect(publishDraft).toHaveBeenCalledWith("sales", 4);
     expect(screen.queryByRole("complementary", { name: "Draft" })).toBeNull();
     // It goes away by itself.
-    await act(async () => vi.advanceTimersByTimeAsync(8000));
+    await act(async () => currentClock().tickAsync(8000));
     expect(screen.queryByText(said)).toBeNull();
   });
 

@@ -6,7 +6,7 @@ import Type from "typebox";
 import { Check, Meta } from "typebox/schema";
 import { Value } from "typebox/value";
 import { fixtureRepo, memoryStores } from "@dipper/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { call, closeServers, listen, VIEW_HTML } from "./mcp-harness.ts";
 
 /** The copy of the fixture client every endpoint serves. */
@@ -178,7 +178,7 @@ describe("the MCP endpoint", () => {
     expect(app.result.structuredContent.result.commands.map(({ name }) => name)).toContain(
       "app.set",
     );
-    await expect(run("command.describe", { name: "app.set" })).resolves.toMatchObject({
+    expect(await run("command.describe", { name: "app.set" })).toMatchObject({
       result: {
         structuredContent: {
           result: { name: "app.set", effects: "write", input: { type: "object" } },
@@ -228,16 +228,16 @@ describe("the MCP endpoint", () => {
   });
 
   it("runs each tool as the person in ?as, so their groups apply", async () => {
-    await expect(callTool("maya@acme.com", "get_app", { app: "margins" })).resolves.toMatchObject({
+    expect(await callTool("maya@acme.com", "get_app", { app: "margins" })).toMatchObject({
       result: { structuredContent: { result: { id: "margins" } } },
     });
-    await expect(callTool("sam@acme.com", "get_app", { app: "margins" })).resolves.toMatchObject(
+    expect(await callTool("sam@acme.com", "get_app", { app: "margins" })).toMatchObject(
       toolError("not_found: There is no app margins."),
     );
   });
 
   it("lists the hubs with list_apps, each with the apps the person can open", async () => {
-    await expect(callTool("maya@acme.com", "list_apps", {})).resolves.toMatchObject({
+    expect(await callTool("maya@acme.com", "list_apps", {})).toMatchObject({
       result: {
         structuredContent: {
           hubs: [
@@ -260,7 +260,7 @@ describe("the MCP endpoint", () => {
         },
       },
     });
-    await expect(callTool("sam@acme.com", "list_apps", {})).resolves.toMatchObject({
+    expect(await callTool("sam@acme.com", "list_apps", {})).toMatchObject({
       result: {
         structuredContent: {
           hubs: [
@@ -277,7 +277,7 @@ describe("the MCP endpoint", () => {
   });
 
   it("fails every tool call clearly without a person access.yaml lists", async () => {
-    await expect(callTool(undefined, "list_apps", {})).resolves.toMatchObject(
+    expect(await callTool(undefined, "list_apps", {})).toMatchObject(
       toolError(
         "forbidden: Add ?as= and your email to the MCP server's URL, such as /mcp?as=you@example.com.",
       ),
@@ -303,15 +303,15 @@ describe("the MCP endpoint", () => {
     expect(runIds).toContain("products");
     expect(runIds).toContain("weekly-sales");
     for (const command of ["nope", "export.dataset"]) {
-      await expect(
-        callTool("sam@acme.com", "run_read_command", { command, input: {} }),
-      ).resolves.toMatchObject(
+      expect(
+        await callTool("sam@acme.com", "run_read_command", { command, input: {} }),
+      ).toMatchObject(
         toolError(`unknown_command: The MCP server has no command named ${command}.`),
       );
     }
-    await expect(
-      callTool("maya@acme.com", "run_read_command", { command: "app.set", input: {} }),
-    ).resolves.toMatchObject(
+    expect(
+      await callTool("maya@acme.com", "run_read_command", { command: "app.set", input: {} }),
+    ).toMatchObject(
       toolError("invalid_input: app.set isn't a read command. Run it with run_write_command."),
     );
   });
@@ -364,10 +364,8 @@ describe("the MCP endpoint behind a public address", () => {
   };
 
   it("lists the tools at /mcp, from this machine and from the public host", async () => {
-    await expect(toolNames("/mcp?as=sam@acme.com")).resolves.toEqual(TOOLS);
-    await expect(toolNames("/mcp?as=sam@acme.com", "dipper.example.ts.net")).resolves.toEqual(
-      TOOLS,
-    );
+    expect(await toolNames("/mcp?as=sam@acme.com")).toEqual(TOOLS);
+    expect(await toolNames("/mcp?as=sam@acme.com", "dipper.example.ts.net")).toEqual(TOOLS);
   });
 
   it("still refuses a host that isn't this machine or the public one", async () => {
@@ -446,9 +444,9 @@ describe("the MCP endpoint with stores", () => {
       arguments: drawn,
     });
     await stores.settled();
-    await expect(
-      stores.usage.opened("sam@acme.com", "2000-01-01T00:00:00.000Z"),
-    ).resolves.toMatchObject([{ id: "weekly-sales" }]);
+    expect(await stores.usage.opened("sam@acme.com", "2000-01-01T00:00:00.000Z")).toMatchObject([
+      { id: "weekly-sales" },
+    ]);
     const recent = { name: "run_read_command", arguments: { command: "app.recent" } };
     const reply = await call(target, "/mcp?as=sam@acme.com", "tools/call", recent);
     expect(reply.body).toMatchObject({
@@ -477,6 +475,8 @@ describe("the MCP endpoint on a client whose access.yaml is broken", () => {
       status: 500,
       body: { jsonrpc: "2.0", id: 1, error: { code: -32603, message: "Internal server error" } },
     });
-    expect(logged.map(({ message }) => message)).toEqual([expect.stringContaining("access.yaml")]);
+    expect(logged.map(({ message }) => message)).toEqual<unknown>([
+      expect.stringContaining("access.yaml"),
+    ]);
   });
 });

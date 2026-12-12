@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import { sankey, prepareSankey, type SankeyComponent } from "./sankey.ts";
 import type { DatasetResult } from "../result.ts";

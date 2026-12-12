@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
@@ -119,9 +119,14 @@ async function fixtureEveryoneMembers() {
 describe("validateApps", () => {
   it("passes the fixture apps", async () => {
     fake.members.set("everyone", await fixtureEveryoneMembers());
-    await expect(
-      validateApps({ repoDir: fixtureRepo, cube: fake.cube, weekStart: "monday", groups: GROUPS }),
-    ).resolves.toEqual([
+    expect(
+      await validateApps({
+        repoDir: fixtureRepo,
+        cube: fake.cube,
+        weekStart: "monday",
+        groups: GROUPS,
+      }),
+    ).toEqual([
       { file: "apps/customer-retention/app.yaml", problems: [] },
       { file: "apps/executive-overview/app.yaml", problems: [] },
       { file: "apps/inventory-health/app.yaml", problems: [] },
@@ -137,7 +142,7 @@ describe("validateApps", () => {
   it("reports members that aren't in the model", async () => {
     const repoDir = await repoWith(`datasets:
   main: { measures: [orders.count, orders.nope], order: [[orders.gone, desc]] }`);
-    await expect(problemsOf(repoDir)).resolves.toEqual([
+    expect(await problemsOf(repoDir)).toEqual([
       ["orders.nope isn't in the Cube model.", "orders.gone isn't in the Cube model."],
     ]);
   });
@@ -149,7 +154,7 @@ inputs:
   margin: { type: select, options: { dimension: orders.cogs } }
 datasets:
   main: { measures: [orders.count], filters: [{ member: orders.cogs, operator: gt, values: [$margin] }] }`);
-    await expect(problemsOf(marketing)).resolves.toEqual([
+    expect(await problemsOf(marketing)).toEqual([
       ["The app is shared with marketing, which can't see orders.cogs."],
     ]);
   });
@@ -159,11 +164,11 @@ datasets:
     const scoped = await repoWith(`access: { visibility: restricted, groups: [marketing] }
 datasets:
   main: { measures: [orders.count, orders.raw_total] }`);
-    await expect(problemsOf(scoped)).resolves.toEqual([[]]);
+    expect(await problemsOf(scoped)).toEqual([[]]);
     const both = await repoWith(`access: { visibility: restricted, groups: [marketing] }
 datasets:
   main: { measures: [orders.cogs, orders.raw_total] }`);
-    await expect(problemsOf(both)).resolves.toEqual([
+    expect(await problemsOf(both)).toEqual([
       ["The app is shared with marketing, which can't see orders.cogs."],
     ]);
   });
@@ -175,19 +180,19 @@ datasets:
     const shared = await repoWith(
       `access: { visibility: restricted, groups: [finance, marketing] }\n${derived}`,
     );
-    await expect(problemsOf(shared)).resolves.toEqual([
+    expect(await problemsOf(shared)).toEqual([
       ["The app is shared with marketing, which can't see orders.cogs."],
     ]);
     const finance = await repoWith(
       `access: { visibility: restricted, groups: [finance] }\n${derived}`,
     );
-    await expect(problemsOf(finance)).resolves.toEqual([[]]);
+    expect(await problemsOf(finance)).toEqual([[]]);
   });
 
   it("reports a derived dataset that reads nothing declared above it", async () => {
     const repoDir = await repoWith(`datasets:
   main: { source: derived, sql: "SELECT 1 AS one" }`);
-    await expect(problemsOf(repoDir)).resolves.toEqual([
+    expect(await problemsOf(repoDir)).toEqual([
       [
         "Dataset main is derived, so its SQL needs to read a dataset declared above it, by its name.",
       ],
@@ -196,7 +201,7 @@ datasets:
 
   it("lets an app that names no groups use any member, since only its owner and admins see it", async () => {
     const unshared = await repoWith("datasets:\n  main: { measures: [orders.cogs] }");
-    await expect(problemsOf(unshared)).resolves.toEqual([[]]);
+    expect(await problemsOf(unshared)).toEqual([[]]);
   });
 
   it("needs the client's custom week for weekly buckets when weeks don't start on Monday", async () => {
@@ -204,8 +209,8 @@ datasets:
   main:
     measures: [orders.count]
     timeDimension: { dimension: orders.ordered_at, granularity: week }`);
-    await expect(problemsOf(repoDir, "monday")).resolves.toEqual([[]]);
-    await expect(problemsOf(repoDir, "sunday")).resolves.toEqual([
+    expect(await problemsOf(repoDir, "monday")).toEqual([[]]);
+    expect(await problemsOf(repoDir, "sunday")).toEqual([
       [
         'Weeks start on sunday, so orders.ordered_at needs a custom week in the Cube model: granularities: [{ name: week_sunday, interval: 1 week, origin: "2024-01-07" }].',
       ],
@@ -214,7 +219,7 @@ datasets:
       { name: "orders.count", kind: "measure" },
       { name: "orders.ordered_at", kind: "dimension", granularities: ["week_sunday"] },
     ]);
-    await expect(problemsOf(repoDir, "sunday")).resolves.toEqual([[]]);
+    expect(await problemsOf(repoDir, "sunday")).toEqual([[]]);
   });
 
   it("needs a custom granularity in the model for buckets of 5, 10, 15, or 30 minutes", async () => {
@@ -225,7 +230,7 @@ datasets:
   main:
     measures: [orders.count]
     timeDimension: { dimension: orders.ordered_at, granularity: minute_15 }`);
-    await expect(problemsOf(repoDir)).resolves.toEqual([
+    expect(await problemsOf(repoDir)).toEqual([
       [
         "orders.ordered_at has no minute_15 granularity in the Cube model. Add it to the dimension: granularities: [{ name: minute_15, interval: 15 minutes }].",
       ],
@@ -234,7 +239,7 @@ datasets:
       { name: "orders.count", kind: "measure" },
       { name: "orders.ordered_at", kind: "dimension", granularities: ["minute_15"] },
     ]);
-    await expect(problemsOf(repoDir)).resolves.toEqual([[]]);
+    expect(await problemsOf(repoDir)).toEqual([[]]);
   });
 
   it("reports an app's own problems and skips the Cube checks", async () => {
@@ -336,14 +341,14 @@ datasets:
     measures: [scorecard.total_ad_spend]
     dimensions: [scorecard.platform]`);
     await writeModel(goodSameFact);
-    await expect(problemsOf(goodSameFact)).resolves.toEqual([[]]);
+    expect(await problemsOf(goodSameFact)).toEqual([[]]);
 
     const goodShared = await repoWith(`datasets:
   main:
     measures: [scorecard.mer]
     timeDimension: { dimension: scorecard.day, granularity: day }`);
     await writeModel(goodShared);
-    await expect(problemsOf(goodShared)).resolves.toEqual([[]]);
+    expect(await problemsOf(goodShared)).toEqual([[]]);
   });
 
   it("checks a dataset's segments like its other members: in the model, and seen by every group it is shared with", async () => {
@@ -352,19 +357,19 @@ datasets:
     const fine = await repoWith(`access: { visibility: restricted, groups: [marketing] }
 datasets:
   main: { measures: [orders.count], segments: [orders.returning_customers] }`);
-    await expect(problemsOf(fine)).resolves.toEqual([[]]);
+    expect(await problemsOf(fine)).toEqual([[]]);
     const missing = await repoWith(`datasets:
   main: { measures: [orders.count], segments: [orders.nope] }`);
-    await expect(problemsOf(missing)).resolves.toEqual([["orders.nope isn't in the Cube model."]]);
+    expect(await problemsOf(missing)).toEqual([["orders.nope isn't in the Cube model."]]);
     const hidden = await repoWith(`access: { visibility: restricted, groups: [marketing] }
 datasets:
   main: { measures: [orders.count], segments: [orders.wholesale] }`);
-    await expect(problemsOf(hidden)).resolves.toEqual([
+    expect(await problemsOf(hidden)).toEqual([
       ["The app is shared with marketing, which can't see orders.wholesale."],
     ]);
     const notSegment = await repoWith(`datasets:
   main: { measures: [orders.count], segments: [orders.count] }`);
-    await expect(problemsOf(notSegment)).resolves.toEqual([
+    expect(await problemsOf(notSegment)).toEqual([
       ["Dataset main lists orders.count in segments, and it isn't a segment."],
     ]);
   });
@@ -398,6 +403,6 @@ datasets:
     const own = await repoWith(`datasets:
   main: { measures: [orders.count], segments: [orders.big] }`);
     await writeModel(own);
-    await expect(problemsOf(own)).resolves.toEqual([[]]);
+    expect(await problemsOf(own)).toEqual([[]]);
   });
 });

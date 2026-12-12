@@ -1,5 +1,5 @@
 import type { Metric } from "@dipper/core/browser";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { appSummary, hubSummary } from "../../../../test/client/fake-api.ts";
 import { rowKey, searchResults, type Action, type Pins, type SearchData } from "./results.ts";
 

@@ -2,7 +2,8 @@
 // dbt's own layout, and outside those folders from its name.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepo } from "../commands/client-repo.ts";
 import { DEFAULT_FOLDERS, layerOf, readLayerFolders } from "./layer.ts";
 
@@ -32,7 +33,7 @@ describe("a model's layer", () => {
 
 describe("the folders of each layer", () => {
   it("are dbt's own layout when dipper.config.yaml names none", async () => {
-    await expect(readLayerFolders(await clientRepo(false))).resolves.toEqual(DEFAULT_FOLDERS);
+    expect(await readLayerFolders(await clientRepo(false))).toEqual(DEFAULT_FOLDERS);
   });
 
   it("are the client's where it names them, and dbt's for a layer it leaves out", async () => {
@@ -41,7 +42,7 @@ describe("the folders of each layer", () => {
       join(repoDir, "dipper.config.yaml"),
       "timezone: UTC\ndbt_layers:\n  staging: [base, prep/clean]\n  marts: [reporting]\n",
     );
-    await expect(readLayerFolders(repoDir)).resolves.toEqual({
+    expect(await readLayerFolders(repoDir)).toEqual({
       staging: [["base"], ["prep", "clean"]],
       intermediate: [["intermediate"]],
       mart: [["reporting"]],
@@ -51,6 +52,8 @@ describe("the folders of each layer", () => {
   it("refuses a folder outside the model path", async () => {
     const repoDir = await clientRepo(false);
     await writeFile(join(repoDir, "dipper.config.yaml"), "dbt_layers:\n  marts: [../other]\n");
-    await expect(readLayerFolders(repoDir)).rejects.toThrow(/dipper.config.yaml is invalid/u);
+    expect((await rejectionOf(readLayerFolders(repoDir))).message).toMatch(
+      /dipper.config.yaml is invalid/u,
+    );
   });
 });

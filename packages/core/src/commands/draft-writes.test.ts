@@ -1,6 +1,6 @@
 // Which writes the in-app agent runs without asking: those that change only an app's or a hub's
 // draft, which the person reviews before anyone else sees it (concept/agent-runtime.md, "Writes go to drafts").
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { asksFirst } from "../asks.ts";
 import { commandsOn } from "../registry.ts";
 
@@ -18,7 +18,7 @@ const version = { app: "weekly-sales", commit: "0123abc" };
 describe("writes the agent runs without asking", () => {
   it("leave publishing, discarding a draft, and every direct write to ask", () => {
     const asked = chatWrites.filter((command) => asksFirst(command, {})).map(({ name }) => name);
-    expect(asked).toEqual(
+    expect(asked).toEqual<unknown>(
       expect.arrayContaining([
         "app.publish",
         "app.discard",

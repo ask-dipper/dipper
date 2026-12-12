@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fixtureRepo, startFakeCube } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { call, closeServers, listen } from "./mcp-harness.ts";
 
 const PUBLIC_URL = "https://dipper.example.ts.net";
@@ -97,16 +97,16 @@ const ROW = {
 
 describe("which tools a caller sees", () => {
   it("shows a personal token that only reads the read tools alone", async () => {
-    await expect(toolNames(READ_TOKEN)).resolves.toEqual(READ_TOOLS);
+    expect(await toolNames(READ_TOKEN)).toEqual(READ_TOOLS);
   });
 
   it("shows an app that only reads every tool, since a host may keep the list it first saw", async () => {
-    await expect(toolNames(READS_ONLY)).resolves.toEqual(ALL_TOOLS);
+    expect(await toolNames(READS_ONLY)).toEqual(ALL_TOOLS);
   });
 
   it("shows a caller who may write every tool", async () => {
-    await expect(toolNames(MAYA)).resolves.toEqual(ALL_TOOLS);
-    await expect(toolNames(WRITE_TOKEN)).resolves.toEqual(ALL_TOOLS);
+    expect(await toolNames(MAYA)).toEqual(ALL_TOOLS);
+    expect(await toolNames(WRITE_TOKEN)).toEqual(ALL_TOOLS);
   });
 });
 
@@ -120,23 +120,21 @@ describe("permission-aware command discovery", () => {
     expect(JSON.stringify(reads)).toContain('"name":"app.list"');
     expect(JSON.stringify(reads)).not.toContain('"name":"app.set"');
     expect(JSON.stringify(writes)).toContain('"name":"app.set"');
-    await expect(callTool(READS_ONLY, "run_read_command", details)).resolves.toMatchObject(
+    expect(await callTool(READS_ONLY, "run_read_command", details)).toMatchObject(
       toolError("not_found: There is no command named app.set that you can run."),
     );
-    await expect(toolNames(READS_ONLY)).resolves.toEqual(ALL_TOOLS);
+    expect(await toolNames(READS_ONLY)).toEqual(ALL_TOOLS);
   });
 });
 
 describe("the MCP tools that change things", () => {
   it("creates an app in a draft, edits it with a link to the draft, and publishes it", async () => {
-    await expect(
-      callTool(MAYA, "create_app", { app: "ideas", title: "Ideas" }),
-    ).resolves.toMatchObject(
+    expect(await callTool(MAYA, "create_app", { app: "ideas", title: "Ideas" })).toMatchObject(
       result({ id: "ideas", version: 1, published: false, url: `${PUBLIC_URL}/apps/ideas` }),
     );
-    await expect(
-      callTool(MAYA, "edit_app", { app: "ideas", version: 1, ops: [ROW] }),
-    ).resolves.toMatchObject(
+    expect(
+      await callTool(MAYA, "edit_app", { app: "ideas", version: 1, ops: [ROW] }),
+    ).toMatchObject(
       result({
         id: "ideas",
         version: 2,
@@ -152,15 +150,15 @@ describe("the MCP tools that change things", () => {
 
   it("runs a write command by name, and leaves read commands to the read tool", async () => {
     const rename = { command: "app.set", input: { app: "margins", title: "Margin" } };
-    await expect(callTool(MAYA, "run_write_command", rename)).resolves.toMatchObject(
+    expect(await callTool(MAYA, "run_write_command", rename)).toMatchObject(
       result({ id: "margins", title: "Margin" }),
     );
-    await expect(readFile(join(repoDir, "apps", "margins", "app.yaml"), "utf8")).resolves.toContain(
+    expect(await readFile(join(repoDir, "apps", "margins", "app.yaml"), "utf8")).toContain(
       "title: Margin\n",
     );
-    await expect(
-      callTool(MAYA, "run_write_command", { command: "app.list", input: {} }),
-    ).resolves.toMatchObject(
+    expect(
+      await callTool(MAYA, "run_write_command", { command: "app.list", input: {} }),
+    ).toMatchObject(
       toolError("invalid_input: app.list isn't a write command. Run it with run_read_command."),
     );
   });
@@ -169,27 +167,27 @@ describe("the MCP tools that change things", () => {
     const reads = toolError(
       "forbidden: This connection to Dipper only reads. Connect with an app allowed to make changes, or make the change in Dipper.",
     );
-    await expect(
-      callTool(READS_ONLY, "create_app", { app: "other", title: "Other" }),
-    ).resolves.toMatchObject(reads);
-    await expect(
-      callTool(READS_ONLY, "run_write_command", {
+    expect(
+      await callTool(READS_ONLY, "create_app", { app: "other", title: "Other" }),
+    ).toMatchObject(reads);
+    expect(
+      await callTool(READS_ONLY, "run_write_command", {
         command: "app.set",
         input: { app: "margins", title: "No" },
       }),
-    ).resolves.toMatchObject(reads);
-    await expect(
-      callTool(READS_ONLY, "run_read_command", {
+    ).toMatchObject(reads);
+    expect(
+      await callTool(READS_ONLY, "run_read_command", {
         command: "app.get",
         input: { app: "weekly-sales" },
       }),
-    ).resolves.toMatchObject(result({ id: "weekly-sales", title: "Weekly sales" }));
+    ).toMatchObject(result({ id: "weekly-sales", title: "Weekly sales" }));
   });
 
   it("links a new and an edited draft by its path alone when Dipper has no address for its pages", async () => {
-    await expect(
-      callTool(MAYA, "create_app", { app: "notes", title: "Notes" }, noPagesPort),
-    ).resolves.toMatchObject(result({ id: "notes", version: 1, path: "/apps/notes" }));
+    expect(
+      await callTool(MAYA, "create_app", { app: "notes", title: "Notes" }, noPagesPort),
+    ).toMatchObject(result({ id: "notes", version: 1, path: "/apps/notes" }));
     const edited = await callTool(
       MAYA,
       "edit_app",
@@ -207,8 +205,8 @@ describe("the MCP tools that change things", () => {
     expect(published).toMatchObject(result({ app: { id: "ideas", title: "Ideas" } }));
     // Published, so no draft is left.
     expect(published).not.toHaveProperty("result.structuredContent.result.app.draft");
-    await expect(
-      readFile(join(cubeRepoDir, "apps", "ideas", "app.yaml"), "utf8"),
-    ).resolves.toContain("Ideas to try.");
+    expect(await readFile(join(cubeRepoDir, "apps", "ideas", "app.yaml"), "utf8")).toContain(
+      "Ideas to try.",
+    );
   });
 });

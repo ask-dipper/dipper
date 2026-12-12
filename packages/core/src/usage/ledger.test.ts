@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { monthIn, type LedgerRun } from "./ledger.ts";
 import { LEDGER_ANSWERS, playLedger } from "./ledger-scenario.ts";
 import { memoryLedger } from "./memory.ts";
@@ -22,7 +23,7 @@ function row(costUsd: number, month = "2026-11"): LedgerRun {
 
 describe("the usage ledger in memory", () => {
   it("answers the scenario", async () => {
-    await expect(playLedger(memoryLedger())).resolves.toEqual(LEDGER_ANSWERS);
+    expect(await playLedger(memoryLedger())).toEqual(LEDGER_ANSWERS);
   });
 
   it("is gone with the process", () => {
@@ -35,7 +36,7 @@ describe("booking a run's rows", () => {
     const ledger = memoryLedger();
     await ledger.add(row(40));
     await ledger.add(row(500, "2026-10"));
-    await expect(ledger.book([row(5), row(15)])).resolves.toEqual({ before: 40, after: 60 });
+    expect(await ledger.book([row(5), row(15)])).toEqual({ before: 40, after: 60 });
     expect(ledger.runs()).toHaveLength(4);
   });
 
@@ -52,8 +53,10 @@ describe("booking a run's rows", () => {
 
   it("takes rows of one month only", async () => {
     const ledger = memoryLedger();
-    await expect(ledger.book([row(5), row(5, "2026-10")])).rejects.toThrow(/one month/);
-    await expect(ledger.book([])).rejects.toThrow(/one month/);
+    expect((await rejectionOf(ledger.book([row(5), row(5, "2026-10")]))).message).toMatch(
+      /one month/,
+    );
+    expect((await rejectionOf(ledger.book([]))).message).toMatch(/one month/);
     expect(ledger.runs()).toEqual([]);
   });
 });

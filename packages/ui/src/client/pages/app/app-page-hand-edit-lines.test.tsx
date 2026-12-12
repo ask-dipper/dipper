@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // A chart's reference lines in its Edit menu (concept/apps.md#hand-edits): an editor adds, changes,
 // and removes them within the rules of reference lines, each change one component.update op.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "bun:test";
 import { pickChoice } from "../../../../test/client/pick-choice.ts";
 import {
   startEditing,
@@ -25,7 +24,7 @@ async function linesOf(lines: readonly unknown[] = []) {
   return { editApp, part: within(menu).getByRole("region", { name: "Reference lines" }) };
 }
 
-const update = (set: Readonly<Record<string, unknown>>) => [
+const update = (set: Readonly<Record<string, unknown>>): Parameters<Api["editApp"]> => [
   "sales",
   { op: "component.update", id: "trend", set },
 ];

@@ -79,10 +79,10 @@ with open_lake(Path(argv[1])) as lake:
   proxy=$(address smokescreen 4750)
   export DIPPER_TEST_CUBE_URL="http://$cube/cubejs-api/v1" DIPPER_TEST_PROXY_URL="http://$proxy"
   export DIPPER_TEST_DATABASE_URL="postgres://dipper:local-dev-only@$postgres/dipper"
-  CI=1 pnpm exec vitest run --project stack --project stack-writes "$@"
+  CI=1 pnpm exec node scripts/checks/run-tests.ts "$@"
 }
 
-# Wait on a process group so cancellation also stops dbt, Compose, or Vitest before teardown.
+# Wait on a process group so cancellation also stops dbt, Compose, or Bun before teardown.
 stop() {
   trap '' INT TERM HUP
   kill -TERM -- "-$worker" 2>/dev/null || true

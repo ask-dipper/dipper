@@ -1,5 +1,6 @@
 // A connection made for one request keeps the member lists it reads (CubeConnection.metas).
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { checkMembers, loadMembers, loadMeta, loadQuery, type CubeConnection } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
 import type { CubeQuery } from "./schema.ts";
@@ -37,7 +38,7 @@ describe("a connection that keeps its member lists", () => {
     expect(first.personal.has(email)).toBe(true);
 
     const query: CubeQuery = { ...request.query, filters: [{ member: email, operator: "set" }] };
-    await expect(checkMembers(kept, { ...request, query })).rejects.toMatchObject({
+    expect(await rejectionOf(checkMembers(kept, { ...request, query }))).toMatchObject({
       code: "restricted",
     });
     const allowed = await checkMembers(kept, { ...request, query, groups: ["everyone", "pii"] });
@@ -66,8 +67,8 @@ describe("a connection that keeps its member lists", () => {
 
   it("reads the member list again after a read fails", async () => {
     const kept: CubeConnection = { ...fake.cube, metas: new Map() };
-    await expect(loadMeta(kept, everyone, AbortSignal.abort())).rejects.toThrow();
-    await expect(loadMeta(kept, everyone)).resolves.toMatchObject({ cubes: [{}] });
+    expect(await rejectionOf(loadMeta(kept, everyone, AbortSignal.abort()))).toBeInstanceOf(Error);
+    expect(await loadMeta(kept, everyone)).toMatchObject({ cubes: [{}] });
   });
 
   it("reads the member list for every call where the connection keeps none", async () => {

@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { MultipleChoice } from "./multiple-choice.tsx";
 
 const OPTIONS = ["Online", "In store"];

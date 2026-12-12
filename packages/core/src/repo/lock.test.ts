@@ -1,19 +1,11 @@
 // The client repo's write lock, over temporary folders: an in-process queue per repo, and a lock
 // file another process would see. A fake clock stands in for waiting, so no test races real time.
 import { renameSync, writeFileSync } from "node:fs";
-import {
-  mkdtemp,
-  readdir,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { CommandError } from "../errors.ts";
 import { git } from "./git.ts";
 import {
@@ -25,7 +17,7 @@ import {
   type LockOptions,
 } from "./lock.ts";
 
-vi.mock("node:fs/promises", { spy: true });
+import * as files from "node:fs/promises";
 
 async function gitRepo(): Promise<string> {
   const repoDir = await mkdtemp(join(tmpdir(), "dipper-lock-"));
@@ -68,7 +60,7 @@ const BUSY = new CommandError(
 describe("the client repo's write lock", () => {
   it("keeps its file in the git folder of a repo, and in the temp folder for any other folder", async () => {
     const repoDir = await gitRepo();
-    await expect(lockFileFor(repoDir)).resolves.toEqual({
+    expect(await lockFileFor(repoDir)).toEqual({
       path: join(await realpath(repoDir), ".git", "dipper-write.lock"),
       gitRoot: true,
     });
@@ -76,8 +68,8 @@ describe("the client repo's write lock", () => {
     const outside = await lockFileFor(plain);
     expect(outside.gitRoot).toBe(false);
     expect(outside.path.startsWith(join(tmpdir(), "dipper-write-"))).toBe(true);
-    await expect(lockFileFor(plain)).resolves.toEqual(outside);
-    await expect(lockFileFor(repoDir)).resolves.not.toEqual(outside);
+    expect(await lockFileFor(plain)).toEqual(outside);
+    expect(await lockFileFor(repoDir)).not.toEqual(outside);
   });
 
   it("holds the file while the work runs, uncommitted, and removes it after", async () => {
@@ -92,7 +84,7 @@ describe("the client repo's write lock", () => {
       held: { pid: process.pid, host: hostname() },
       status: "",
     });
-    await expect(readdir(join(repoDir, ".git"))).resolves.not.toContainEqual(
+    expect(await readdir(join(repoDir, ".git"))).not.toContainEqual(
       expect.stringContaining("dipper-write"),
     );
   });
@@ -100,8 +92,8 @@ describe("the client repo's write lock", () => {
   it("lets go when the work fails", async () => {
     const repoDir = await gitRepo();
     const failing = withWriteLock(repoDir, async () => Promise.reject(new Error("broke")));
-    await expect(failing).rejects.toThrow("broke");
-    await expect(withWriteLock(repoDir, async () => Promise.resolve("next"))).resolves.toBe("next");
+    expect((await rejectionOf(failing)).message).toMatch("broke");
+    expect(await withWriteLock(repoDir, async () => Promise.resolve("next"))).toBe("next");
   });
 
   it("runs one change at a time per repo in this process, in the order they came", async () => {
@@ -130,7 +122,7 @@ describe("the client repo's write lock", () => {
     const [one, two] = await Promise.all([gitRepo(), gitRepo()]);
     const first = gate();
     const a = withWriteLock(one, async () => first.promise);
-    await expect(withWriteLock(two, async () => Promise.resolve("done"))).resolves.toBe("done");
+    expect(await withWriteLock(two, async () => Promise.resolve("done"))).toBe("done");
     first.resolve(undefined);
     await a;
   });
@@ -144,11 +136,9 @@ describe("the client repo's write lock", () => {
       }
     });
     await writeFile(path, heldBy(4242, clock.at));
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("mine"), options),
-    ).resolves.toBe("mine");
+    expect(await withWriteLock(repoDir, async () => Promise.resolve("mine"), options)).toBe("mine");
     expect(clock.sleeps).toBe(3);
-    await expect(readdir(join(repoDir, ".git"))).resolves.not.toContainEqual(
+    expect(await readdir(join(repoDir, ".git"))).not.toContainEqual(
       expect.stringContaining("dipper-write"),
     );
   });
@@ -168,14 +158,16 @@ describe("the client repo's write lock", () => {
       },
       options,
     );
-    await expect(waiting).rejects.toEqual(BUSY);
+    expect(await rejectionOf(waiting)).toEqual(BUSY);
     expect(ran).toBe(false);
     expect(clock.at - 1_000_000).toBeGreaterThanOrEqual(WAIT_MS);
     expect(clock.at - 1_000_000).toBeLessThan(WAIT_MS + 1_000);
-    await expect(readFile(path, "utf8")).resolves.toBe(theirs);
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("later"), fakeClock().options),
-    ).rejects.toEqual(BUSY);
+    expect(await readFile(path, "utf8")).toBe(theirs);
+    expect(
+      await rejectionOf(
+        withWriteLock(repoDir, async () => Promise.resolve("later"), fakeClock().options),
+      ),
+    ).toEqual(BUSY);
   });
 
   it("takes over a lock whose process is gone, without waiting", async () => {
@@ -184,11 +176,9 @@ describe("the client repo's write lock", () => {
     const { clock, options } = fakeClock();
     await writeFile(path, heldBy(4242, clock.at));
     const dead = { ...options, alive: (pid: number) => pid !== 4242 };
-    await expect(withWriteLock(repoDir, async () => Promise.resolve("mine"), dead)).resolves.toBe(
-      "mine",
-    );
+    expect(await withWriteLock(repoDir, async () => Promise.resolve("mine"), dead)).toBe("mine");
     expect(clock.sleeps).toBe(0);
-    await expect(readdir(join(repoDir, ".git"))).resolves.not.toContainEqual(
+    expect(await readdir(join(repoDir, ".git"))).not.toContainEqual(
       expect.stringContaining("dipper-write"),
     );
   });
@@ -209,9 +199,9 @@ describe("the client repo's write lock", () => {
           token: "old",
         }),
       );
-      await expect(
-        withWriteLock(repoDir, async () => Promise.resolve("mine"), options),
-      ).resolves.toBe("mine");
+      expect(await withWriteLock(repoDir, async () => Promise.resolve("mine"), options)).toBe(
+        "mine",
+      );
       expect(clock.sleeps).toBe(0);
     },
   );
@@ -230,9 +220,9 @@ describe("the client repo's write lock", () => {
         token: "worker",
       }),
     );
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("mine"), options),
-    ).rejects.toEqual(BUSY);
+    expect(
+      await rejectionOf(withWriteLock(repoDir, async () => Promise.resolve("mine"), options)),
+    ).toEqual(BUSY);
   });
 
   it("keeps a live lock on this machine past five minutes, as a slow change still holds it", async () => {
@@ -241,10 +231,10 @@ describe("the client repo's write lock", () => {
     const { clock, options } = fakeClock();
     const theirs = heldBy(4242, clock.at - STALE_MS - 1);
     await writeFile(path, theirs);
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("mine"), options),
-    ).rejects.toEqual(BUSY);
-    await expect(readFile(path, "utf8")).resolves.toBe(theirs);
+    expect(
+      await rejectionOf(withWriteLock(repoDir, async () => Promise.resolve("mine"), options)),
+    ).toEqual(BUSY);
+    expect(await readFile(path, "utf8")).toBe(theirs);
   });
 
   it("takes over a live lock on this machine after an hour, whose process number may be reused", async () => {
@@ -252,9 +242,7 @@ describe("the client repo's write lock", () => {
     const { path } = await lockFileFor(repoDir);
     const { clock, options } = fakeClock();
     await writeFile(path, heldBy(4242, clock.at - LIVE_STALE_MS - 1));
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("mine"), options),
-    ).resolves.toBe("mine");
+    expect(await withWriteLock(repoDir, async () => Promise.resolve("mine"), options)).toBe("mine");
   });
 
   it("never removes a lock that took the place of the one it judged stale", async () => {
@@ -271,16 +259,18 @@ describe("the client repo's write lock", () => {
       return pid !== 4242;
     };
     // And a third locks the moment the lock's place is empty, should anything ever empty it.
-    vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+    vi.spyOn(files, "rename").mockImplementationOnce(async (from, to) => {
       renameSync(from, to);
       writeFileSync(path, heldBy(4444, clock.at));
       return Promise.resolve();
     });
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("mine"), { ...options, alive }),
-    ).rejects.toEqual(BUSY);
-    await expect(readFile(path, "utf8")).resolves.toBe(taker);
-    await expect(readdir(join(repoDir, ".git"))).resolves.toEqual(
+    expect(
+      await rejectionOf(
+        withWriteLock(repoDir, async () => Promise.resolve("mine"), { ...options, alive }),
+      ),
+    ).toEqual(BUSY);
+    expect(await readFile(path, "utf8")).toBe(taker);
+    expect(await readdir(join(repoDir, ".git"))).toEqual<unknown>(
       expect.not.arrayContaining([expect.stringMatching(/dipper-write\.lock\./)]),
     );
   });
@@ -292,10 +282,8 @@ describe("the client repo's write lock", () => {
     await writeFile(path, heldBy(4242, clock.at));
     await writeFile(`${path}.breaking`, heldBy(4545, clock.at));
     const dead = { ...options, alive: (pid: number) => pid !== 4242 && pid !== 4545 };
-    await expect(withWriteLock(repoDir, async () => Promise.resolve("mine"), dead)).resolves.toBe(
-      "mine",
-    );
-    await expect(readdir(join(repoDir, ".git"))).resolves.not.toContainEqual(
+    expect(await withWriteLock(repoDir, async () => Promise.resolve("mine"), dead)).toBe("mine");
+    expect(await readdir(join(repoDir, ".git"))).not.toContainEqual(
       expect.stringContaining("dipper-write"),
     );
   });
@@ -305,13 +293,11 @@ describe("the client repo's write lock", () => {
     const { path } = await lockFileFor(repoDir);
     const { clock, options } = fakeClock();
     await writeFile(path, heldBy(4242, clock.at - STALE_MS - 1, "elsewhere"));
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("mine"), options),
-    ).resolves.toBe("mine");
+    expect(await withWriteLock(repoDir, async () => Promise.resolve("mine"), options)).toBe("mine");
     await writeFile(path, "not a lock Dipper wrote");
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("again"), options),
-    ).rejects.toEqual(BUSY);
+    expect(
+      await rejectionOf(withWriteLock(repoDir, async () => Promise.resolve("again"), options)),
+    ).toEqual(BUSY);
   });
 
   it("waits for a live lock on another machine, whose process it can't see", async () => {
@@ -320,9 +306,9 @@ describe("the client repo's write lock", () => {
     const { clock, options } = fakeClock();
     await writeFile(path, heldBy(4242, clock.at, "elsewhere"));
     const nobody = { ...options, alive: () => false };
-    await expect(
-      withWriteLock(repoDir, async () => Promise.resolve("mine"), nobody),
-    ).rejects.toEqual(BUSY);
+    expect(
+      await rejectionOf(withWriteLock(repoDir, async () => Promise.resolve("mine"), nobody)),
+    ).toEqual(BUSY);
   });
 
   it("doesn't remove a lock another process took over from it", async () => {
@@ -332,7 +318,7 @@ describe("the client repo's write lock", () => {
     await withWriteLock(repoDir, async () => {
       await writeFile(path, theirs);
     });
-    await expect(readFile(path, "utf8")).resolves.toBe(theirs);
+    expect(await readFile(path, "utf8")).toBe(theirs);
   });
 
   it("stops waiting for another process when the caller does", async () => {
@@ -350,9 +336,14 @@ describe("the client repo's write lock", () => {
       ...options,
       signal: caller.signal,
     });
-    await expect(waiting).rejects.toEqual(
-      new CommandError("upstream", "The caller stopped waiting, so Dipper made no change."),
-    );
+    const stopped = await rejectionOf(waiting);
+    const reason: unknown = caller.signal.reason;
+    expect(stopped).toMatchObject({
+      name: "CommandError",
+      code: "upstream",
+      message: "The caller stopped waiting, so Dipper made no change.",
+      cause: reason,
+    });
     expect(clock.sleeps).toBe(2);
   });
 
@@ -370,9 +361,14 @@ describe("the client repo's write lock", () => {
     });
     const c = withWriteLock(repoDir, async () => Promise.resolve(order.push("c")));
     caller.abort();
-    await expect(b).rejects.toEqual(
-      new CommandError("upstream", "The caller stopped waiting, so Dipper made no change."),
-    );
+    const stopped = await rejectionOf(b);
+    const reason: unknown = caller.signal.reason;
+    expect(stopped).toMatchObject({
+      name: "CommandError",
+      code: "upstream",
+      message: "The caller stopped waiting, so Dipper made no change.",
+      cause: reason,
+    });
     expect(order).toEqual([]);
     first.resolve(undefined);
     await Promise.all([a, c]);

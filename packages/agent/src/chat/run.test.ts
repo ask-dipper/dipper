@@ -2,7 +2,8 @@
 // labeled, masked for people outside pii, and the prompt sections in place.
 import type { Message } from "@earendil-works/pi-ai";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRules } from "../sections/sets.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, calls, testAgent, toolTexts } from "../test/fixtures.ts";
@@ -36,7 +37,7 @@ async function run(
   const stop = await agent.watch(email, id, (event) => events.push(event));
   await agent.send(email, id, { text: "What was net revenue last week?", page });
   await agent.idle(email, id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(events.at(-1)).toMatchObject({ type: "run_end" });
   });
   await stop();
@@ -70,7 +71,7 @@ describe("a run", () => {
     const query = { name, rows: [{ "sales.net_revenue": 41_200 }], asOf: null };
     expect(events.find((event) => event.type === "tool_end")).toMatchObject({ query });
     expect(history.find((item) => item.type === "tool_result")).toMatchObject({ query });
-    expect(events).toEqual(
+    expect(events).toEqual<unknown>(
       expect.arrayContaining([
         { type: "run_start" },
         expect.objectContaining({ type: "tool_start", tool: "query.run" }),
@@ -83,8 +84,11 @@ describe("a run", () => {
     const text = events.flatMap((event) => (event.type === "text" ? [event.delta] : [])).join("");
     expect(text).toBe("Net revenue was [$41,200](value:result/0/sales.net_revenue).");
     const saved = events.find((event) => event.type === "text_saved");
-    expect(saved?.entryId).toBeTypeOf("string");
-    expect(history).toContainEqual({ type: "agent", text, entryId: saved?.entryId });
+    if (saved === undefined) {
+      throw new Error("Missing the saved text event.");
+    }
+    expect(saved.entryId).toBeTypeOf("string");
+    expect(history).toContainEqual({ type: "agent", text, entryId: saved.entryId });
   });
 
   it("hands the chat an answer the agent showed, live and when the conversation opens again", async () => {
@@ -119,10 +123,12 @@ describe("a run", () => {
       },
       asOf: null,
     };
-    expect(events).toContainEqual(
+    expect(events).toContainEqual<unknown>(
       expect.objectContaining({ type: "tool_end", tool: "answer.show", ok: true, answer }),
     );
-    expect(history).toContainEqual(expect.objectContaining({ type: "tool_result", answer }));
+    expect(history).toContainEqual<unknown>(
+      expect.objectContaining({ type: "tool_result", answer }),
+    );
     // The AI model reads the rows too, to say what stands out.
     expect(toolTexts(messages)[0]).toContain("41200");
   });

@@ -2,7 +2,7 @@
 // metric kind, over made-up client repos and a fake Cube.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { metricDraftSummary } from "../metrics/summary.ts";
 import { runCommand } from "../registry.ts";
 import { supportContext } from "./client-repo.ts";
@@ -33,9 +33,9 @@ describe("a metric's stored draft", () => {
     const again = await runCommand("metric.draft", { ...BIG, description: "Over $200." }, omar);
     expect(again).toMatchObject({ ok: true, result: { version: 2 } });
     const support = { ...omar, person: supportContext(repoDir, fake.cube).person };
-    await expect(
-      runCommand("draft.get", { kind: "metric", name: "orders.big_orders" }, support),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("draft.get", { kind: "metric", name: "orders.big_orders" }, support),
+    ).toMatchObject({
       ok: true,
       result: {
         name: "orders.big_orders",
@@ -45,7 +45,7 @@ describe("a metric's stored draft", () => {
         version: 2,
       },
     });
-    await expect(runCommand("draft.list", { kind: "metric" }, support)).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "metric" }, support)).toEqual({
       ok: true,
       result: [
         {
@@ -71,19 +71,19 @@ describe("a metric's stored draft", () => {
       ["draft.publish", { kind: "metric", name: metric, version: 1 }],
       ["draft.discard", { kind: "metric", name: metric, version: 1 }],
     ] as const) {
-      await expect(runCommand(command, input, omar)).resolves.toMatchObject({
+      expect(await runCommand(command, input, omar)).toMatchObject({
         ok: false,
         error: { code: "conflict" },
       });
     }
-    await expect(ordersIn(repoDir)).resolves.toBe(ORDERS);
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
   });
 
   it("saves nothing for a metric it refuses", async () => {
     const repoDir = await repoWithModel();
     const omar = as("omar@acme.com", repoDir);
     await runCommand("metric.draft", { ...BIG, name: "email" }, omar);
-    await expect(runCommand("draft.list", { kind: "metric" }, omar)).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "metric" }, omar)).toEqual({
       ok: true,
       result: [],
     });
@@ -94,21 +94,21 @@ describe("a metric's stored draft", () => {
     const omar = as("omar@acme.com", repoDir);
     const metric = "orders.big_orders";
     await runCommand("metric.draft", BIG, omar);
-    await expect(
-      runCommand("draft.discard", { kind: "metric", name: metric }, omar),
-    ).resolves.toMatchObject({
-      ok: true,
-      result: { name: metric, version: 1 },
-    });
-    await expect(
-      runCommand("draft.publish", { kind: "metric", name: metric }, omar),
-    ).resolves.toMatchObject({
-      ok: false,
-      error: { code: "not_found" },
-    });
+    expect(await runCommand("draft.discard", { kind: "metric", name: metric }, omar)).toMatchObject(
+      {
+        ok: true,
+        result: { name: metric, version: 1 },
+      },
+    );
+    expect(await runCommand("draft.publish", { kind: "metric", name: metric }, omar)).toMatchObject(
+      {
+        ok: false,
+        error: { code: "not_found" },
+      },
+    );
     cubeRuns(metric);
     await publishDrafted(BIG, omar);
-    await expect(runCommand("draft.list", { kind: "metric" }, omar)).resolves.toEqual({
+    expect(await runCommand("draft.list", { kind: "metric" }, omar)).toEqual({
       ok: true,
       result: [],
     });
@@ -118,7 +118,7 @@ describe("a metric's stored draft", () => {
     const repoDir = await repoWithModel();
     const omar = as("omar@acme.com", repoDir);
     await publishDrafted(BIG, omar);
-    await expect(runCommand("draft.list", { kind: "metric" }, omar)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "metric" }, omar)).toMatchObject({
       ok: true,
       result: [{ name: "orders.big_orders" }],
     });
@@ -132,11 +132,11 @@ describe("a metric's stored draft", () => {
     );
     const omar = as("omar@acme.com", repoDir);
     await runCommand("metric.draft", BIG, omar);
-    await expect(metricDraftSummary(omar, "orders.big_orders", 1)).resolves.toBe(
+    expect(await metricDraftSummary(omar, "orders.big_orders", 1)).toBe(
       'Adds the metric "Big orders" to orders, for everyone to query. Orders worth over $200. Calculated as a count of rows, where {CUBE}.order_value > 200. Removes the term "Big order", which the metric replaces.',
     );
     // A draft that moved on has nothing to say goes live.
-    await expect(metricDraftSummary(omar, "orders.big_orders", 2)).resolves.toBeUndefined();
+    expect(await metricDraftSummary(omar, "orders.big_orders", 2)).toBeUndefined();
   });
 
   it("says what a publish would do to the app, which asks with the chat's words", async () => {
@@ -144,14 +144,14 @@ describe("a metric's stored draft", () => {
     const omar = as("omar@acme.com", repoDir);
     await runCommand("metric.draft", BIG, omar);
     const named = { kind: "metric", name: "orders.big_orders" };
-    await expect(runCommand("draft.summary", { ...named, version: 1 }, omar)).resolves.toEqual({
+    expect(await runCommand("draft.summary", { ...named, version: 1 }, omar)).toEqual({
       ok: true,
       result: {
         summary:
           'Adds the metric "Big orders" to orders, for everyone to query. Orders worth over $200. Calculated as a count of rows, where {CUBE}.order_value > 200.',
       },
     });
-    await expect(runCommand("draft.summary", { ...named, version: 2 }, omar)).resolves.toEqual({
+    expect(await runCommand("draft.summary", { ...named, version: 2 }, omar)).toEqual({
       ok: true,
       result: { summary: null },
     });
@@ -168,9 +168,9 @@ describe("a metric's stored draft", () => {
       { kind: "metric", name: "orders.big_orders" },
       { kind: "segment", name: "orders.big_orders" },
     ]);
-    await expect(
-      runCommand("draft.get", { kind: "metric", name: "big orders" }, omar),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await runCommand("draft.get", { kind: "metric", name: "big orders" }, omar),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("is for developers and the support account", async () => {

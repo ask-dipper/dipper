@@ -2,7 +2,7 @@
 // columns only other groups see come from Acme's model in fixtures/client/model through Cube's
 // /meta. `pnpm test:stack` starts the stack first.
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { CubeList } from "../cubes/listed.ts";
