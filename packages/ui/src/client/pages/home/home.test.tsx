@@ -14,6 +14,7 @@ import {
 } from "../../../../test/client/fake-api.ts";
 import { HomePage } from "./home.tsx";
 import { nameOf } from "../../data/person.ts";
+import { reportWrote } from "../../data/change-signal.ts";
 import { dateLine, greeting } from "./home-words.ts";
 import { loadAskBox } from "../../chat/ask-box-lazy.tsx";
 
@@ -59,6 +60,26 @@ const links = (name: string): string[] =>
   within(section(name))
     .queryAllByRole("link")
     .map((link) => link.getAttribute("href") ?? "");
+
+test("reads pins and recent apps once on first load and again on return and after writes", async () => {
+  const listPins = vi.fn(async () => Promise.resolve([pin("weekly-sales")]));
+  const recentApps = vi.fn(async () => Promise.resolve([]));
+  const api = homeApi({ listPins, recentApps });
+  const first = render(<HomePage api={api} now={NOW} />);
+  await screen.findByRole("link", { name: /Weekly sales/ });
+  expect(listPins).toHaveBeenCalledOnce();
+  expect(recentApps).toHaveBeenCalledOnce();
+  first.unmount();
+  render(<HomePage api={api} now={NOW} />);
+  await waitFor(() => {
+    expect(listPins).toHaveBeenCalledTimes(2);
+  });
+  act(reportWrote);
+  await waitFor(() => {
+    expect(listPins).toHaveBeenCalledTimes(3);
+    expect(recentApps).toHaveBeenCalledTimes(3);
+  });
+});
 
 test("greets by the time of day and shows the date, in the client's time zone", async () => {
   render(<HomePage api={homeApi()} now={NOW} />);
@@ -310,6 +331,23 @@ test("the ask box sends the question to the chat", () => {
   typeIn(box, "  Which products drive returns? ");
   fireEvent.keyDown(box, { key: "Enter" });
   expect(chat.ask).toHaveBeenCalledWith({ text: "Which products drive returns?" });
+});
+
+test("Home's @ menu uses the apps and hubs already read for its cards", async () => {
+  const listApps = vi.fn(async () => Promise.resolve(APPS));
+  const listHubs = vi.fn(async () => Promise.resolve([hubSummary("sales", "Sales")]));
+  render(
+    <PageChatProvider value={pageChat([])}>
+      <HomePage api={homeApi({ listApps, listHubs })} now={NOW} />
+    </PageChatProvider>,
+  );
+  await screen.findByRole("region", { name: "Recently opened" });
+  typeIn(screen.getByRole("textbox", { name: /^Ask about sales/ }), "Open @sales");
+  const menu = within(screen.getByRole("listbox", { name: "Things to mention" }));
+  expect(menu.getByRole("option", { name: /Weekly sales/ })).toBeDefined();
+  expect(menu.getByRole("option", { name: /Sales.*Hub/ })).toBeDefined();
+  expect(listApps).toHaveBeenCalledOnce();
+  expect(listHubs).toHaveBeenCalledOnce();
 });
 
 test("lists the five conversations changed last, newest first, and opens one in the chat", async () => {

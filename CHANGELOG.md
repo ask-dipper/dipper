@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Home and app pages make fewer requests for chat suggestions and pinned items. Upgrade step: none.
 - Bar and scatter charts draw faster and use less memory when they show many values. Upgrade step: none.
 - Large tables, metric lists, and charts in chat open faster. The browser also uses less memory for metrics with the same breakdowns. Upgrade step: none.
 - Dipper opens apps, hubs, and pinned items faster in workspaces with many files. Upgrade step: none.
