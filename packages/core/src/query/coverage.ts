@@ -29,14 +29,43 @@ export async function coverageOf(
   if (reads === null) {
     return null;
   }
-  const present = await coverageCubes(context);
-  const times: unknown[] = [];
+  const times = await coverageTimes(context, reads.keys());
+  let oldest: string | null = null;
   for (const [cube, sources] of reads) {
-    const until = await timesIn(context, cube, present);
-    times.push(...sources.map((source) => until.get(source)));
+    const bySource = times.get(cube);
+    for (const source of sources) {
+      const until = bySource?.get(source);
+      if (typeof until !== "string") {
+        return null;
+      }
+      // The times share one format, so the earliest sorts first.
+      if (oldest === null || until < oldest) {
+        oldest = until;
+      }
+    }
   }
-  // The times share one format, so the earliest sorts first.
-  return times.every((time) => typeof time === "string") ? (times.toSorted()[0] ?? null) : null;
+  return oldest;
+}
+
+/** Read independent schedules together, bounding the work even for a whole model. */
+const COVERAGE_BATCH = 4;
+
+async function coverageTimes(context: Context, cubes: Iterable<string>) {
+  const times = new Map<string, Map<unknown, unknown>>();
+  const names = [...new Set(cubes)];
+  if (names.length === 0) {
+    return times;
+  }
+  const present = await coverageCubes(context);
+  for (let i = 0; i < names.length; i += COVERAGE_BATCH) {
+    const batch = names.slice(i, i + COVERAGE_BATCH);
+    await Promise.all(
+      batch.map(async (cube) => {
+        times.set(cube, await timesIn(context, cube, present));
+      }),
+    );
+  }
+  return times;
 }
 
 /**
@@ -88,7 +117,7 @@ async function timesIn(
 async function sourcesOf(
   context: Context,
   members: readonly string[],
-): Promise<Map<string, string[]> | null> {
+): Promise<Map<string, Set<string>> | null> {
   const meta = await loadMeta(context.cube, context.person.groups, context.signal);
   const named = new Map(meta.cubes.map((cube) => [cube.name, cube]));
   const names = new Set(members.map((member) => member.split(".", 1)[0] ?? member));
@@ -98,13 +127,17 @@ async function sourcesOf(
   const metadata = cubes.flatMap((cube) =>
     Value.Check(ManagedView, cube) ? (managed?.get(cube.name) ?? [undefined]) : [cube?.meta],
   );
-  const reads = new Map<string, string[]>();
+  const reads = new Map<string, Set<string>>();
   for (const info of metadata) {
     const { sources = [], coverage = COVERAGE } = Value.Check(CoverageMeta, info) ? info : {};
     if (sources.length === 0) {
       return null;
     }
-    reads.set(coverage, [...new Set([...(reads.get(coverage) ?? []), ...sources])]);
+    const needed = reads.get(coverage) ?? new Set<string>();
+    for (const source of sources) {
+      needed.add(source);
+    }
+    reads.set(coverage, needed);
   }
   return reads.size === 0 ? null : reads;
 }
@@ -126,14 +159,15 @@ export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
   const readers = new Map<string, { coverage: string; cubes: string[] }>();
   for (const { name, meta: { sources = [], coverage = COVERAGE } = {} } of meta.cubes) {
     for (const source of sources) {
-      readers.set(source, { coverage, cubes: [...(readers.get(source)?.cubes ?? []), name] });
+      const cubes = readers.get(source)?.cubes ?? [];
+      cubes.push(name);
+      readers.set(source, { coverage, cubes });
     }
   }
-  const times = new Map<string, Map<unknown, unknown>>();
-  const present = readers.size === 0 ? new Set<string>() : await coverageCubes(context);
-  for (const coverage of new Set([...readers.values()].map((reader) => reader.coverage))) {
-    times.set(coverage, await timesIn(context, coverage, present));
-  }
+  const times = await coverageTimes(
+    context,
+    [...readers.values()].map((reader) => reader.coverage),
+  );
   return [...readers]
     .map(([source, { coverage, cubes }]): SourceCoverage => {
       const until = times.get(coverage)?.get(source);
