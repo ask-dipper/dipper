@@ -240,6 +240,29 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
    lists. Restore the prior schedule state and confirm the next scheduled run succeeds. These are
    separate checks: if the next run is not due yet, record that it is still unverified.
 
+### Upgrade the sign-in database
+
+The managed Postgres database uses one random password per stack. The first
+`pnpm client:restart <client>` on this version upgrades the existing volume in place. For a
+standalone stack, stop the web process and run `pnpm stack` before starting it again. Take a
+protected backup of the database first. Run setup and the web process under the same account.
+
+Dipper keeps the password in `~/.dipper/postgres/<compose-project>` with mode `0600` in a
+`0700` directory. Keep that folder on encrypted storage outside repos, Cube mounts and Docker
+build contexts. Only Postgres gets the read-only file mount. The CLI and web server read the
+file directly. No password belongs in a command argument. Acme's explicitly configured external
+database and the warehouse's own Postgres credentials are separate.
+
+At startup Dipper stops the managed database. For an existing volume it sets the password on
+the stack's `dipper` role over a private socket before publishing the loopback port. A fresh
+volume uses the same file at initialization. If the upgrade fails, leave the web app stopped,
+check the volume, ownership and file permissions, then retry. Do not remove the volume.
+Check that a listed person can sign in and their saved pins are present before resuming use.
+
+Keep the new stack scripts with the upgraded database. Older releases expect the shared
+development password. If you must roll back, restore a protected backup in isolation and
+keep the old service offline until it can use a private credential.
+
 ### Run the live web app as a service
 
 Run the CLI and web app under the same dedicated account. Keep `DIPPER_DATA_DIR` on an

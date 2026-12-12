@@ -29,8 +29,6 @@ services:
     restart: ${DIPPER_RESTART:-no}
     environment:
       POSTGRES_USER: dipper
-      # Local only. Each stack's real password comes from its .env file.
-      POSTGRES_PASSWORD: local-dev-only
       POSTGRES_DB: dipper
     volumes:
       - postgres:/var/lib/postgresql

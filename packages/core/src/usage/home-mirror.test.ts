@@ -70,7 +70,7 @@ describe("the Home mirror", () => {
     expect(await play(memoryMirror())).toEqual(PLAYED);
   });
 
-  it("uses one thread for tile lookups and releases both handles if setup fails", async () => {
+  it("runs local lookups on one thread without outside access and releases both handles on failure", async () => {
     const open = vi.spyOn(DuckDBInstance, "create");
     const disconnect = vi.spyOn(DuckDBConnection.prototype, "closeSync");
     const close = vi.spyOn(DuckDBInstance.prototype, "closeSync");
@@ -78,7 +78,10 @@ describe("the Home mirror", () => {
     expect((await rejectionOf(duckdbMirror(":memory:"))).message).toMatch("No space");
     expect(disconnect).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();
-    expect(open).toHaveBeenCalledWith(":memory:", expect.objectContaining({ threads: "1" }));
+    expect(open).toHaveBeenCalledWith(
+      ":memory:",
+      expect.objectContaining({ threads: "1", enable_external_access: "false" }),
+    );
   });
 
   it("keeps tiles in a DuckDB file, as memory does, and across a restart", async () => {
