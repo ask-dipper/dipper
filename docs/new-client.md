@@ -106,6 +106,13 @@ On an ordinary file you own, run `chmod 600 <path>`. To create a new settings fi
 `umask 077` before copying its template and filling in credentials. Restart checks happen
 before services stop. Rotate any credentials that other users could have read.
 
+For a client's web app, also check `DIPPER_DATA_DIR` and its `web.log`, `web.listener` and
+`web.lock` before restarting. The directory and these files must belong to the hosting account
+and only that account can write them. Keep their parents under trusted ownership. Check for
+links and unexpected files first. On a verified directory and its regular files, remove extra
+write access with `chmod go-w <path>`. Restart restricts the three files to mode `0600`.
+Protect archived logs and the systemd journal separately.
+
 ### Fill in the client's `.env`
 
 Copy `.env.example` to `.env` in the client's repo and fill in every value:

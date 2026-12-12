@@ -79,7 +79,7 @@ source "$root/stack/web-service.sh"
 web_service=$(web_service_of "$dir")
 # stack/client.sh checks the folder and reads its settings, without printing any secret.
 data_dir=$("$root/stack/client.sh" printenv DIPPER_DATA_DIR)
-
+prepare_web_files "$data_dir" web.log web.listener web.lock || exit 2
 
 export ANALYTICS_PROJECT
 ANALYTICS_PROJECT=analytics-$(tr '[:upper:]' '[:lower:]' <<<"$name" | tr -c 'a-z0-9_\n-' -)
@@ -235,7 +235,6 @@ if [[ -n $web_service ]]; then
 fi
 
 log=$data_dir/web.log
-mkdir -p "$data_dir"
 echo "Starting the web app with chat."
 # It holds none of this script's output open, so a caller reading that output stops waiting.
 set -m

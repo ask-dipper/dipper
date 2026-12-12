@@ -35,8 +35,10 @@ if [[ -z ${DIPPER_CLIENT_DIR:-} ]] || is_acme "$DIPPER_CLIENT_DIR"; then
 fi
 name=$(basename "$DIPPER_CLIENT_DIR")
 
+# shellcheck source=stack/private-settings.sh
+source "$(dirname "${BASH_SOURCE[0]}")/private-settings.sh"
+prepare_web_files "$DIPPER_DATA_DIR" web.lock || exit 2
 lock=$DIPPER_DATA_DIR/web.lock
-mkdir -p "$DIPPER_DATA_DIR"
 # When the process started, which tells it from one that reused its number, as after a reboot.
 started() { ps -p "$1" -o lstart= 2>/dev/null || true; }
 # Whether the lock's process is still the Dipper web server that took it. A server from a release

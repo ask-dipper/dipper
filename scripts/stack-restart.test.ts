@@ -7,11 +7,14 @@ import { existsSync } from "node:fs";
 import {
   chmod,
   copyFile,
+  link,
   mkdir,
   mkdtemp,
   readFile,
   realpath,
   rm,
+  stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
@@ -190,7 +193,13 @@ const ranLog = async () => {
 
 describe("pnpm client:restart", () => {
   it("restarts the client's Pipelines, then its pinned Dipper release, then the web app", async () => {
+    const data = join(home, ".dipper/clients/Beta Dipper");
+    const log = join(data, "web.log");
+    await writeFile(log, "earlier log");
+    await chmod(log, 0o644);
     const out = restart([client]);
+    expect((await stat(log)).mode & 0o777).toBe(0o600);
+    expect((await stat(join(data, "web.listener"))).mode & 0o777).toBe(0o600);
     await eventually(async () => {
       expect(await ranLog()).toHaveLength(6);
     });
@@ -566,6 +575,28 @@ describe("pnpm client:restart", () => {
     await writeFile(join(home, "listener"), "987654321");
     expect(failure([client])).toMatch(/port 5173/i);
     expect(await ranLog()).not.toContainEqual(expect.stringContaining("up --"));
+  });
+
+  it("refuses linked web files before stopping services, leaving their targets alone", async () => {
+    const data = join(home, ".dipper/clients/Beta Dipper");
+    const target = join(home, "other-file");
+    await writeFile(target, "untouched");
+    await chmod(target, 0o644);
+    const log = join(data, "web.log");
+    await symlink(target, log);
+    expect(failure([client])).toContain("web.log");
+    await rm(log);
+    await link(target, join(data, "web.listener"));
+    expect(failure([client])).toContain("web.listener");
+    expect(await ranLog()).toEqual([]);
+    expect((await stat(target)).mode & 0o777).toBe(0o644);
+    expect(await readFile(target, "utf8")).toBe("untouched");
+  });
+
+  it("refuses a data folder another user can write before launching anything", async () => {
+    await chmod(join(home, ".dipper/clients/Beta Dipper"), 0o770);
+    expect(failure([client])).toContain("directory");
+    expect(await ranLog()).toEqual([]);
   });
 
   it("refuses public Pipelines settings before starting services", async () => {
