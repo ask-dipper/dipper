@@ -11,7 +11,7 @@ import {
   type Event,
   type SeriesComponent,
 } from "@dipper/core/browser";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AppApi, DatasetAnswer, EventRange } from "../api.ts";
 import { useEventsChanges } from "./change-signal.ts";
 import { settle, type Load } from "./load.ts";
@@ -28,6 +28,46 @@ interface Period {
 const RETRIES = 2;
 const RETRY_MS = 3_000;
 
+interface Markers {
+  readonly source: AppApi["listEvents"];
+  readonly events: readonly Event[];
+  /** Undefined while waiting to retry. */
+  readonly changes: number | undefined;
+}
+
+type Ranges = ReadonlyMap<string, Markers>;
+const MAX_RANGES = 8;
+const MAX_MARKERS = 512;
+
+function markersAt(
+  ranges: Ranges,
+  key: string | undefined,
+  source: AppApi["listEvents"],
+): Markers | undefined {
+  const stored = key === undefined ? undefined : ranges.get(key);
+  return stored?.source === source ? stored : undefined;
+}
+
+/** Keep the current range, even a large one, then the most recently fetched ranges that fit. */
+function remember(before: Ranges, key: string, markers: Markers): Ranges {
+  const recent = new Map([[key, markers]]);
+  let count = markers.events.length;
+  for (const [range, prior] of before) {
+    if (recent.size === MAX_RANGES || count >= MAX_MARKERS) {
+      break;
+    }
+    if (
+      range !== key &&
+      prior.source === markers.source &&
+      count + prior.events.length <= MAX_MARKERS
+    ) {
+      recent.set(range, prior);
+      count += prior.events.length;
+    }
+  }
+  return recent;
+}
+
 /**
  * Whether the chart marks events, when its x axis turns out to be time. On unless it says not.
  * Horizontal bars have no time axis to mark them on.
@@ -39,8 +79,7 @@ export function marksEvents(component: Chart): boolean {
 /**
  * The events for the page's charts, or undefined while the datasets they read load, when no chart
  * over time marks events, or where the page can't list events. A failure marks nothing, and is
- * tried again a few seconds later. Each range is fetched once, and once more whenever the brand's
- * events change: datasets that load again with the same days reuse what came back.
+ * tried again a few seconds later. Reuse recent ranges until the brand's events change.
  */
 export function useEvents(
   app: App,
@@ -53,16 +92,12 @@ export function useEvents(
   const to = range?.to;
   const key = range === undefined ? undefined : `${from ?? ""}..${to ?? ""}`;
   const { listEvents } = api;
-  const [fetched, setFetched] = useState<ReadonlyMap<string, readonly Event[]>>(new Map());
+  const [fetched, setFetched] = useState<Ranges>(new Map());
   const changes = useEventsChanges();
-  const finished = useRef(new Map<string, { listEvents: AppApi["listEvents"]; changes: number }>());
+  const shown = markersAt(fetched, key, listEvents);
+  const finished = shown?.changes === changes;
   useEffect(() => {
-    const previous = key === undefined ? undefined : finished.current.get(key);
-    if (
-      key === undefined ||
-      listEvents === undefined ||
-      (previous?.listEvents === listEvents && previous.changes === changes)
-    ) {
+    if (key === undefined || listEvents === undefined || finished) {
       return;
     }
     let live = true;
@@ -73,19 +108,21 @@ export function useEvents(
         if (!live) {
           return;
         }
-        if (load.state === "loaded") {
-          setFetched((before) => new Map(before).set(key, load.value));
-        } else {
-          // Keep earlier markers, or mark nothing until another attempt succeeds.
-          setFetched((before) => (before.has(key) ? before : new Map(before).set(key, [])));
-          if (attempt < RETRIES) {
-            timer = setTimeout(() => {
-              ask(attempt + 1);
-            }, RETRY_MS);
-            return;
-          }
+        const retry = load.state !== "loaded" && attempt < RETRIES;
+        setFetched((before) => {
+          // On failure keep earlier markers only from this source.
+          const previous = markersAt(before, key, listEvents)?.events ?? [];
+          return remember(before, key, {
+            source: listEvents,
+            changes: retry ? undefined : changes,
+            events: load.state === "loaded" ? load.value : previous,
+          });
+        });
+        if (retry) {
+          timer = setTimeout(() => {
+            ask(attempt + 1);
+          }, RETRY_MS);
         }
-        finished.current.set(key, { listEvents, changes });
       });
     };
     ask(0);
@@ -93,8 +130,8 @@ export function useEvents(
       live = false;
       clearTimeout(timer);
     };
-  }, [key, from, to, listEvents, changes]);
-  return key === undefined ? undefined : fetched.get(key);
+  }, [key, from, to, listEvents, changes, finished]);
+  return shown?.events;
 }
 
 /** The series and combo charts that mark events. */

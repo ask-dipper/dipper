@@ -185,6 +185,21 @@ test("lists the pinned apps under Pinned, with the filter in the address", async
   expect(within(row("Contribution margin")).getByLabelText("Pinned")).toBeDefined();
 });
 
+test("keeps the menus of rows that still match while typing", async () => {
+  const menu = vi.fn((app: AppSummary) => <span>{app.title}</span>);
+  show({ menu });
+  await listed();
+  const box = screen.getByRole("searchbox", { name: "Search apps and hubs" });
+  menu.mockClear();
+  fireEvent.change(box, { target: { value: "daily" } });
+  fireEvent.change(box, { target: { value: "daily pulse" } });
+  expect(titles()).toEqual(["Daily pulse"]);
+  expect(menu).not.toHaveBeenCalled();
+  fireEvent.change(box, { target: { value: "clicks" } });
+  expect(titles()).toEqual(["Ad spend"]);
+  expect(menu).toHaveBeenCalledWith(AD_SPEND);
+});
+
 test("filters while typing but writes only the final search to the address", async () => {
   show();
   await listed();

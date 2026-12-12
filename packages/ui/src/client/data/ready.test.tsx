@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 // The ready signal headless exports wait for (concept/apps.md#headless-rendering).
 import type { App, DatasetResult } from "@dipper/core/browser";
-import { render, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api.ts";
 import { fakeApi, THEME, CALENDAR } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";
+import * as frames from "../components/frame.tsx";
 
 const app: App = {
   id: "sales",
@@ -65,6 +66,23 @@ function renderApp(target: App = app) {
 }
 
 describe("the ready signal", () => {
+  it("draws a late tile without drawing its finished neighbor again", async () => {
+    const draw = vi.spyOn(frames, "Frame");
+    const { totals, margins, options, ready } = renderApp();
+    await act(async () => {
+      options.resolve({ options: ["Web"] });
+      totals.resolve(result);
+      await totals.promise;
+    });
+    expect(draw.mock.calls.some(([props]) => props.id === "orders")).toBe(true);
+    draw.mockClear();
+    margins.resolve(result);
+    expect(await ready()).toBe(true);
+    const drawn = draw.mock.calls.map(([props]) => props.id);
+    expect(drawn).toContain("margin");
+    expect(drawn).not.toContain("orders");
+  });
+
   it("waits until every dataset has loaded or failed and every component has drawn", async () => {
     const page = renderApp();
     page.options.resolve({ options: ["online"] });

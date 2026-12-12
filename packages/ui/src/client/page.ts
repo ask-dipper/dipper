@@ -2,7 +2,7 @@
 // theme's mapped colors, the day the client's weeks start on, the client's time zone, and the
 // events its charts mark.
 import type { App, DatasetResult, Event, ThemeResult, Weekday } from "@dipper/core/browser";
-import { createContext, useContext } from "react";
+import { createContext, use } from "react";
 import type { AppApi, Inputs } from "./api.ts";
 import type { Gaps } from "./data/use-gaps.ts";
 import type { Load } from "./data/load.ts";
@@ -31,8 +31,13 @@ export interface Page {
 const PageContext = createContext<Page | undefined>(undefined);
 export const PageProvider = PageContext.Provider;
 
+// A tile only subscribes to its own page. Subscribing to the whole grid as well would
+// wake every chart each time any one dataset arrives.
+const TileContext = createContext<Page | undefined>(undefined);
+export const TilePageProvider = TileContext.Provider;
+
 export function usePage(): Page {
-  const page = useContext(PageContext);
+  const page = use(TileContext) ?? use(PageContext);
   if (page === undefined) {
     throw new Error("usePage needs a PageProvider.");
   }

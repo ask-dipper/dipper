@@ -157,6 +157,55 @@ describe("useEvents", () => {
   const weekly = (): ReadonlyMap<string, Load<DatasetAnswer>> =>
     new Map([["weekly", { state: "loaded", value: WEEKLY }]]);
 
+  it("never displays another event source's markers while the new one loads", async () => {
+    const target = app([{ dataset: "weekly" }]);
+    const events = Promise.withResolvers<typeof SAMPLE_EVENTS>();
+    const initial = fakeApi({ listEvents: async () => Promise.resolve(SAMPLE_EVENTS) });
+    const { result, rerender } = renderHook((api) => useEvents(target, weekly(), api), {
+      initialProps: initial,
+    });
+    await waitFor(() => {
+      expect(result.current).toEqual(SAMPLE_EVENTS);
+    });
+    rerender(fakeApi({ listEvents: async () => events.promise }));
+    expect(result.current).toBeUndefined();
+    await act(async () => {
+      events.resolve([]);
+      await events.promise;
+    });
+    expect(result.current).toEqual([]);
+  });
+
+  it("reuses recent days but lets old ranges go as filters change", async () => {
+    const target = app([{ dataset: "weekly" }]);
+    const listEvents = vi.fn(async () => Promise.resolve(SAMPLE_EVENTS));
+    const api = fakeApi({ listEvents });
+    const { rerender, result } = renderHook(
+      (day: string) => {
+        const dates: DatasetResult["current"]["dates"] = {
+          match: "in",
+          periods: [{ first: day, last: day }],
+        };
+        const value = { ...WEEKLY, current: { ...WEEKLY.current, dates } };
+        return useEvents(target, new Map([["weekly", { state: "loaded", value }]]), api);
+      },
+      { initialProps: "2026-01-01" },
+    );
+    const show = async (day: string): Promise<void> => {
+      rerender(day);
+      await act(async () => Promise.resolve());
+      expect(result.current).toEqual(SAMPLE_EVENTS);
+    };
+    await act(async () => Promise.resolve());
+    for (let day = 2; day <= 12; day += 1) {
+      await show(`2026-01-${String(day).padStart(2, "0")}`);
+    }
+    await show("2026-01-11");
+    expect(listEvents).toHaveBeenCalledTimes(12);
+    await show("2026-01-01");
+    expect(listEvents).toHaveBeenCalledTimes(13);
+  });
+
   it("asks again once the brand's events change, keeping the markers shown until then", async () => {
     const [first] = SAMPLE_EVENTS;
     const listEvents = vi

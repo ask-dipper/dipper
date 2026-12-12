@@ -24,7 +24,6 @@ import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";
 import type { About } from "./ask-box.tsx";
-import type { Places } from "./at-menu.ts";
 import type { ChatApi, Message } from "./chat-api.ts";
 import { FeedbackProvider, useConversationFeedback } from "./feedback-tools.ts";
 import { MentionablesProvider, type Mentionable } from "./mentions.ts";
@@ -54,6 +53,7 @@ interface DockProps {
   readonly pins: Ids;
   readonly store: OpenAppStore;
   readonly open: boolean;
+  readonly opened: boolean;
   readonly onClose: () => void;
   /** Hands the keyboard to the page, with the panel left open. */
   readonly onLeave: () => void;
@@ -74,6 +74,7 @@ interface DockCommands {
 
 interface ToolsFor {
   readonly conversation: string | undefined;
+  readonly opened: boolean;
   /** Whether the person may edit apps. */
   readonly editor: boolean;
   /** Whether the person may write skills. */
@@ -114,7 +115,7 @@ function useAddToApp(api: ChatApi, { conversation, editor }: ToolsFor): AddToApp
 /** What the conversation's answer cards draw, download, and add to an app with. */
 function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
   const { conversation, writesSkills } = options;
-  const look = useLoad(api.look);
+  const look = useLoad(options.opened ? api.look : undefined);
   const { answerPng } = api;
   const addToApp = useAddToApp(api, options);
   return useMemo(() => {
@@ -129,7 +130,6 @@ function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
   }, [look, answerPng, conversation, addToApp, writesSkills]);
 }
 
-const none = async () => Promise.resolve([]);
 const NO_SKILLS: readonly SkillSummary[] = [];
 
 /**
@@ -157,20 +157,25 @@ function useSkillList(api: ChatApi | undefined): readonly SkillSummary[] {
   return skills;
 }
 
-/**
- * The metrics an answer's tags open cards for and the ask box matches words against, the apps and
- * hubs its @ menu lists, and the skills its / menu lists, for the page and the panel. None until they load, when they fail to,
- * or while chat isn't set up.
- */
-function ChatLists({ api, children }: { api: ChatApi | undefined; children: ReactNode }) {
-  const load = useLoad(api?.metrics ?? none);
+interface ChatListsProps {
+  readonly api: ChatApi | undefined;
+  readonly home: boolean;
+  readonly opened: boolean;
+  readonly children: ReactNode;
+}
+
+/** Metric cards appear on apps too. Only an ask box needs the @ menu, / menu and attachments. */
+function ChatLists({ api, home, opened, children }: ChatListsProps) {
+  const load = useLoad(api?.metrics);
   const metrics: Metrics = useMemo(
     () => metricsByName(load.state === "loaded" ? load.value : []),
     [load],
   );
-  const skills = useSkillList(api);
-  const images = useLoad(api?.images ?? noImages);
-  const places = useLoad(api?.places ?? noPlaces);
+  const box = home || opened ? api : undefined;
+  const skills = useSkillList(box);
+  const images = useLoad(box?.images);
+  // Home provides its own lists to its ask box. Only the panel needs a separate read.
+  const places = useLoad(opened ? api?.places : undefined);
   const catalog = useMemo(
     () => ({
       skills,
@@ -226,6 +231,7 @@ function ChatDock({
   pins,
   store,
   open,
+  opened,
   onClose,
   onLeave,
   about,
@@ -256,7 +262,7 @@ function ChatDock({
     [sendNew, current, select, startNew],
   );
   useUnread(api, { conversations: chat.conversations, shown: open ? current : undefined, refresh });
-  const tools = useAnswerTools(api, { conversation: current, editor, writesSkills });
+  const tools = useAnswerTools(api, { conversation: current, editor, writesSkills, opened });
   const feedback = useConversationFeedback(api, current);
   const starters = useStarters(store, { editor, apps: useStarterApps(pins) });
   return (
@@ -266,14 +272,7 @@ function ChatDock({
         <AnswerToolsProvider value={tools}>
           <FeedbackProvider value={feedback}>
             <MentionablesProvider value={components}>
-              <ChatPanel
-                {...{ api, chat, copyId }}
-                onClose={onClose}
-                onLeave={onLeave}
-                about={about}
-                starters={starters}
-                fresh={fresh}
-              />
+              <ChatPanel {...{ api, chat, copyId, onClose, onLeave, about, starters, fresh }} />
             </MentionablesProvider>
           </FeedbackProvider>
         </AnswerToolsProvider>
@@ -302,9 +301,6 @@ export interface Dock {
   /** Where the metrics load from. Left out while chat isn't set up. */
   readonly api?: ChatApi;
 }
-
-const noImages = async (): Promise<boolean> => Promise.resolve(false);
-const noPlaces = async (): Promise<Places> => Promise.resolve(NO_PLACES);
 
 /** What pages and search ask of the chat, each of which opens the panel, until the chat takes it. */
 function useRequests(setOpen: (open: boolean) => void, commands: RefObject<DockCommands | null>) {
@@ -410,20 +406,21 @@ const UNAVAILABLE = {
 };
 
 function useOpenState() {
-  const [open, setOpen] = useState(false);
+  // Until the first opening, the answers need neither the theme nor the calendar.
+  const [open, setOpen] = useState<boolean>();
   const toggle = useCallback(() => {
-    setOpen((now) => !now);
+    setOpen((now) => now !== true);
   }, []);
   const close = useCallback(() => {
     setOpen(false);
   }, []);
-  return { open, setOpen, toggle, close };
+  return { open: open === true, opened: open !== undefined, setOpen, toggle, close };
 }
 
 export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
   const load = useLoad(api.available);
-  const { open, setOpen, toggle, close } = useOpenState();
+  const { open, opened, setOpen, toggle, close } = useOpenState();
   const { setPage, leave } = usePage();
   const available = load.state === "loaded" && load.value;
   const commands = useRef<DockCommands>(null);
@@ -466,6 +463,7 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
       ...person,
       store,
       open,
+      opened,
       onClose: close,
       onLeave: leave,
       fresh,
@@ -478,10 +476,18 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
 }
 
 /** The page, narrowed to make room for the chat docked on its right. */
-export function WithChat({ dock, children }: { dock: Dock; children: ReactNode }): ReactNode {
+export function WithChat({
+  dock,
+  home,
+  children,
+}: {
+  dock: Dock;
+  home: boolean;
+  children: ReactNode;
+}): ReactNode {
   const { setPage } = dock;
   return (
-    <ChatLists api={dock.api}>
+    <ChatLists api={dock.api} home={home} opened={dock.panel?.opened === true}>
       <div className="flex flex-1">
         {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}
         <div ref={setPage} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
