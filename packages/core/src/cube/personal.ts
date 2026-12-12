@@ -3,7 +3,7 @@
 // values. For everyone else Dipper masks them, and refuses to filter or sort by the member, since
 // a filter answers whether a value exists and a sort reveals its order.
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
+import { Compile } from "typebox/compile";
 import type { Cell } from "./schema.ts";
 import { CommandError } from "../errors.ts";
 
@@ -12,7 +12,7 @@ const PII_GROUP = "pii";
 /** What a flagged member's values show as for everyone else. */
 const HIDDEN = "[hidden]";
 
-const Flagged = Type.Object({ pii: Type.Literal(true) });
+const flagged = Compile(Type.Object({ pii: Type.Literal(true) }));
 
 interface Described {
   readonly name: string;
@@ -29,15 +29,20 @@ interface Model {
 
 /** The flagged members whose values the groups may not see. None for a person with the pii scope. */
 export function personalMembers(model: Model, groups: readonly string[]): ReadonlySet<string> {
+  const personal = new Set<string>();
   if (groups.includes(PII_GROUP)) {
-    return new Set();
+    return personal;
   }
-  return new Set(
-    model.cubes
-      .flatMap((cube) => [...cube.measures, ...cube.dimensions])
-      .filter((member) => Value.Check(Flagged, member.meta))
-      .map((member) => member.name),
-  );
+  for (const cube of model.cubes) {
+    for (const members of [cube.measures, cube.dimensions]) {
+      for (const member of members) {
+        if (flagged.Check(member.meta)) {
+          personal.add(member.name);
+        }
+      }
+    }
+  }
+  return personal;
 }
 
 /** Refuses a query that filters or sorts by a member in `personal`. */
@@ -52,13 +57,13 @@ export function refuseProbes(probed: readonly string[], personal: ReadonlySet<st
   }
 }
 
-/** The value as the caller may see it: masked when `column` shows a member in `personal`. */
-export function shown(
-  value: Static<typeof Cell>,
+/** Decide once for this caller's column, including any time granularity. Nulls stay null. */
+export function displayFor(
   column: string,
   personal: ReadonlySet<string>,
-): Static<typeof Cell> {
-  return value !== null && personal.has(memberOf(column)) ? HIDDEN : value;
+): (value: Static<typeof Cell>) => Static<typeof Cell> {
+  const hidden = personal.has(memberOf(column));
+  return (value) => (hidden && value !== null ? HIDDEN : value);
 }
 
 /**

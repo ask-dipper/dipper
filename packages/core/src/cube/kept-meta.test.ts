@@ -1,7 +1,8 @@
 // A connection made for one request keeps the member lists it reads (CubeConnection.metas).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadMembers, loadMeta, loadQuery, type CubeConnection } from "./client.ts";
+import { checkMembers, loadMembers, loadMeta, loadQuery, type CubeConnection } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
+import type { CubeQuery } from "./schema.ts";
 
 let fake: FakeCube;
 
@@ -23,6 +24,36 @@ const request = {
 const counted = { annotation: { measures: {}, dimensions: {}, timeDimensions: {} }, data: [] };
 
 describe("a connection that keeps its member lists", () => {
+  it("shares lookups only for the same request, groups and draft, and checks every query", async () => {
+    const email = "orders.email";
+    fake.members.get("everyone")?.push({ name: email, kind: "dimension", meta: { pii: true } });
+    const kept: CubeConnection = { ...fake.cube, metas: new Map() };
+    const [first, second] = await Promise.all([
+      checkMembers(kept, request),
+      checkMembers(kept, request),
+    ]);
+    expect(first.measures).toBe(second.measures);
+    expect(first.personal).toBe(second.personal);
+    expect(first.personal.has(email)).toBe(true);
+
+    const query: CubeQuery = { ...request.query, filters: [{ member: email, operator: "set" }] };
+    await expect(checkMembers(kept, { ...request, query })).rejects.toMatchObject({
+      code: "restricted",
+    });
+    const allowed = await checkMembers(kept, { ...request, query, groups: ["everyone", "pii"] });
+    expect(allowed.personal.has(email)).toBe(false);
+    expect((await checkMembers(kept, request)).personal.has(email)).toBe(true);
+
+    fake.draftMembers.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+    expect((await checkMembers({ ...kept, draft: "other" }, request)).personal.has(email)).toBe(
+      false,
+    );
+    fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+    const next = await checkMembers({ ...fake.cube, metas: new Map() }, request);
+    expect(next.personal.has(email)).toBe(false);
+    expect(fake.metaReads).toHaveLength(4);
+  });
+
   it("reads each group's member list once, and again for a draft", async () => {
     fake.replies.push(counted, counted);
     const kept: CubeConnection = { ...fake.cube, metas: new Map() };
