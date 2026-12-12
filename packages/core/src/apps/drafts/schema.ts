@@ -14,7 +14,15 @@ const Made = { id: Type.String({ minLength: 1 }), by: Email, at: Instant };
 
 /** One change in a draft: an op, or an earlier version put back (app.restore_version). */
 export const DraftEntry = Type.Union([
-  Type.Object({ ...Made, kind: Type.Literal("op"), op: AppOp }, strict),
+  Type.Object(
+    {
+      ...Made,
+      kind: Type.Literal("op"),
+      op: AppOp,
+      fixedSections: Type.Optional(Type.Literal(true)),
+    },
+    strict,
+  ),
   Type.Object(
     {
       ...Made,

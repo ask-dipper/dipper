@@ -383,7 +383,14 @@ export async function changeAppDraft(
 export function entriesOf(context: Context, ops: readonly AppOp[]): DraftEntry[] {
   const at = context.now().toISOString();
   const by = context.person.email;
-  return ops.map((op) => ({ kind: "op", id: randomUUID(), by, at, op: withAuthor(op, by) }));
+  return ops.map((op) => ({
+    kind: "op",
+    id: randomUUID(),
+    by,
+    at,
+    fixedSections: true,
+    op: withAuthor(op, by),
+  }));
 }
 
 /**

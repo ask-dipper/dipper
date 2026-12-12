@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { datasetInputsKey } from "../../data/dataset-key.ts";
 import { useReportDrawn } from "../../data/ready.tsx";
 import { usePage } from "../../page.ts";
-import { usePageChat } from "../../page-chat.ts";
+import { useReadingChat } from "../../page-chat.ts";
 import { CardMenu } from "../edit/menu.tsx";
 import { Frame } from "../frame.tsx";
 import {
@@ -166,7 +166,7 @@ function useDriverNodeAsk(
   origins: ReadonlyMap<string, DriverNodeOrigin>,
 ) {
   const page = usePage();
-  const askAboutNode = usePageChat()?.askAboutNode;
+  const askAboutNode = useReadingChat()?.askAboutNode;
   const selections = useMemo(
     () =>
       askAboutNode === undefined || page.changed !== undefined

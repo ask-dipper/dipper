@@ -7,6 +7,7 @@ import { REVENUE, REVENUE_WEEKLY, WEEKLY_SALES } from "../../../../stories/sampl
 import { reduceMotion } from "../../../../test/client/components/reduced-motion.ts";
 import { sizeCharts } from "../../../../test/client/components/sized-observer.ts";
 import { PageProvider, type Page } from "../../page.ts";
+import { EditProvider } from "../../data/app-edit.ts";
 import { PageChatProvider } from "../../page-chat.ts";
 import { drawSeries } from "./series.tsx";
 
@@ -14,7 +15,7 @@ beforeEach(reduceMotion);
 beforeEach(sizeCharts);
 
 const timeDimension = { dimension: "sales.happened_at", granularity: "week" } as const;
-function draw(compare: boolean, changes: Partial<Page> = {}, min = 0) {
+function draw(compare: boolean, changes: Partial<Page> = {}, min = 0, editing = false) {
   const result = compare ? REVENUE_WEEKLY : { ...REVENUE_WEEKLY, comparison: null };
   const page: Page = {
     app: WEEKLY_SALES,
@@ -37,11 +38,23 @@ function draw(compare: boolean, changes: Partial<Page> = {}, min = 0) {
     <PageChatProvider
       value={{ askAboutBar: choose, ask: vi.fn(), open: vi.fn(), conversations: undefined }}
     >
-      <PageProvider value={page}>{drawSeries({ ...component, y_axis: { min } }).view}</PageProvider>
+      <EditProvider value={editing ? vi.fn() : undefined}>
+        <PageProvider value={page}>
+          {drawSeries({ ...component, y_axis: { min } }).view}
+        </PageProvider>
+      </EditProvider>
     </PageChatProvider>,
   );
   return { choose, container };
 }
+
+it("hides point chat before the first change in edit mode", async () => {
+  const { container } = draw(false, {}, 0, true);
+  await waitFor(() => {
+    expect(container.querySelector("svg path[d]")).not.toBeNull();
+  });
+  expect(container.querySelector("[data-point-action]")).toBeNull();
+});
 
 it("leaves draft previews read-only", async () => {
   const { container } = draw(false, { changed: new Set() });

@@ -4,7 +4,7 @@
 // the draft alters it, and the page draws afresh, so its datasets run again.
 import { placedComponents, type App } from "@dipper/core/browser";
 
-/** What a hand edit sets. None of it reaches a dataset's query. */
+/** Settings that need no page reset. The dataset cache tracks sparkline reads separately. */
 const HAND_EDITED = new Set([
   "title",
   "text",
@@ -15,12 +15,20 @@ const HAND_EDITED = new Set([
   "colors",
   "strokes",
   "cells",
+  "dates",
+  "better",
+  "compare",
+  "sparkline",
+  "y_axis",
+  "right_axis",
 ]);
 
 export function drawKey(app: App): string {
   const { layout: _layout, callouts: _callouts, ...rest } = app;
   const components = placedComponents(app)
     .map(({ component }) => component)
+    // New notes and headings need no fresh data and keep the editor mounted.
+    .filter((component) => component.type !== "markdown" && component.type !== "section")
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((component) =>
       Object.entries(component).filter(([key]) => key !== "at" && !HAND_EDITED.has(key)),

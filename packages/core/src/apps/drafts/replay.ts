@@ -74,7 +74,7 @@ function restored(current: Document, text: string, weekStart: Weekday): Document
 function applyEntry(doc: Document, entry: DraftEntry, weekStart: Weekday): Document {
   return entry.kind === "restore"
     ? restored(doc, entry.text, weekStart)
-    : reapplyOp(doc, entry.op, weekStart);
+    : reapplyOp(doc, entry.op, weekStart, entry.fixedSections === true);
 }
 
 /** Applies each change in turn. Throws at the first that doesn't apply. */

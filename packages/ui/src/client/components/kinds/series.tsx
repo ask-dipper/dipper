@@ -2,7 +2,7 @@
 // series than a chart can hold. How each type is drawn is in series-types.tsx.
 import type { DatasetResult, SeriesComponent } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
-import { usePageChat } from "../../page-chat.ts";
+import { useReadingChat } from "../../page-chat.ts";
 import { titleOf } from "../../data/format.ts";
 import { datesLabel } from "../../data/periods.ts";
 import { chartData, measuresOf, type ChartData } from "../../data/series.ts";
@@ -77,7 +77,7 @@ interface SeriesActionsProps {
 
 function useSelection(component: SeriesComponent, data: ChartData, result: DatasetResult) {
   const { app, inputs, changed } = usePage();
-  const choose = usePageChat()?.askAboutBar;
+  const choose = useReadingChat()?.askAboutBar;
   const cube = app.datasets?.[component.dataset];
   const { dataset, id } = component;
   const select = component.type === "line" ? pointSelection : barSelection;
