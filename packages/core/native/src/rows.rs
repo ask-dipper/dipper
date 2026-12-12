@@ -4,25 +4,78 @@ use serde::de::{DeserializeSeed, Error, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{borrow::Cow, fmt};
 
-#[derive(Deserialize, Serialize)]
-#[serde(transparent)]
-pub struct Text<'a>(#[serde(borrow)] Cow<'a, str>);
+// Only text columns cross the Node boundary as JSON. A number in one must
+// defer the page to TypeScript, which preserves the original value's type.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum Cell<'a> {
+    Null,
+    Text(Cow<'a, str>),
+    #[serde(skip_serializing)]
+    Number(f64),
+}
+
+impl Cell<'_> {
+    pub fn number(&self) -> Option<f64> {
+        let value = match self {
+            Self::Null => return None,
+            Self::Text(text) => text.parse().ok()?,
+            Self::Number(value) => *value,
+        };
+        value.is_finite().then_some(value)
+    }
+}
+
+// Read each token once and borrow unescaped strings from the response.
+struct ReadCell;
+
+impl<'de> Deserialize<'de> for Cell<'de> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(ReadCell)
+    }
+}
+
+impl<'de> Visitor<'de> for ReadCell {
+    type Value = Cell<'de>;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a string, number or null")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(Cell::Null)
+    }
+
+    fn visit_borrowed_str<E>(self, text: &'de str) -> Result<Self::Value, E> {
+        Ok(Cell::Text(Cow::Borrowed(text)))
+    }
+
+    fn visit_str<E>(self, text: &str) -> Result<Self::Value, E> {
+        Ok(Cell::Text(Cow::Owned(text.into())))
+    }
+
+    fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
+        Ok(Cell::Number(value as f64))
+    }
+
+    fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+        Ok(Cell::Number(value as f64))
+    }
+
+    fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E> {
+        Ok(Cell::Number(value))
+    }
+}
 
 pub struct Field<'a> {
     pub name: &'a str,
-    pub cells: Vec<Option<Text<'a>>>,
+    pub cells: Vec<Cell<'a>>,
 }
 
 #[derive(Default)]
 pub struct Rows<'a> {
     pub count: usize,
     pub fields: Vec<Field<'a>>,
-}
-
-impl Field<'_> {
-    pub fn text(&self, row: usize) -> Option<&str> {
-        self.cells[row].as_ref().map(|cell| cell.0.as_ref())
-    }
 }
 
 impl Rows<'_> {
@@ -68,7 +121,7 @@ impl<'de> Visitor<'de> for &mut Rows<'de> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("an object of strings and nulls")
+        formatter.write_str("an object of strings, numbers and nulls")
     }
 
     fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<(), M::Error> {

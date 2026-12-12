@@ -48,6 +48,44 @@ fn uses_ecmascript_number_spelling_and_the_last_key() {
 }
 
 #[test]
+fn mixes_json_numbers_numeric_strings_and_nulls_without_rounding_twice() {
+    let data = r#"[{"sum":-0,"avg":5e-324},
+        {"sum":"-1.25","avg":1.7976931348623157e308},
+        {"sum":9007199254740993,"avg":null},
+        {"sum":null,"avg":1e-7}]"#;
+    let page = read(data).unwrap();
+    assert_eq!(
+        page.chunks.concat(),
+        "current,,0,5e-324\r\ncurrent,,-1.25,1.7976931348623157e+308\r\ncurrent,,9007199254740992,\r\ncurrent,,0,1e-7\r\n"
+    );
+    let input = format!(r#"{{"annotation":{{}},"data":{data}}}"#);
+    let batch = read_columns(input.as_bytes(), &columns()).unwrap();
+    let [_, Values::Numbers(sum), Values::Numbers(avg)] = &batch.fields[..] else {
+        panic!("wrong column order")
+    };
+    assert_eq!(sum[0].to_bits(), (-0.0_f64).to_bits());
+    assert_eq!(sum[1], -1.25);
+    assert_eq!(sum[2], 9_007_199_254_740_992.0);
+    assert!(sum[3].is_nan());
+    assert_eq!(avg[0], f64::from_bits(1));
+    assert_eq!(avg[1], f64::MAX);
+    assert!(avg[2].is_nan());
+    assert_eq!(avg[3], 1e-7);
+}
+
+#[test]
+fn refuses_out_of_range_numbers_and_numbers_in_text_columns() {
+    for data in [r#"[{"sku":"x"},{"sku":2}]"#, r#"[{"sum":1e400}]"#] {
+        assert!(read(data).is_none(), "{data}");
+        let input = format!(r#"{{"annotation":{{}},"data":{data}}}"#);
+        assert!(
+            read_columns(input.as_bytes(), &columns()).is_none(),
+            "{data}"
+        );
+    }
+}
+
+#[test]
 fn defers_unusual_or_invalid_pages_to_the_original_reader() {
     for data in [
         r#"[{"sum":" " }]"#,
