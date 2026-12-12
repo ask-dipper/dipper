@@ -10,15 +10,15 @@ export function logLines(): LogLine[] {
   return lines;
 }
 
-/** What the server reports as failures from now on (reportError), until stopLogLines. */
-export function reportedErrors(): unknown[] {
-  const errors: unknown[] = [];
+/** Detect any extra payload, such as a raw thrown error, sent alongside the line. */
+export function extraLogArguments(): unknown[] {
+  const values: unknown[] = [];
   stops.push(
-    addLogSink((_line, ...error) => {
-      errors.push(...error);
+    addLogSink((_line, ...extra: unknown[]) => {
+      values.push(...extra);
     }),
   );
-  return errors;
+  return values;
 }
 
 /** Stops every logLines from listening. A test file calls it after each test. */

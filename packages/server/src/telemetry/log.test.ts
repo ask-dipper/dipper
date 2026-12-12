@@ -77,10 +77,31 @@ it("does not remove another sink when unsubscribing twice", () => {
 });
 
 describe("reportError", () => {
-  it("logs a failure by its class, and hands what was thrown only to the sinks", () => {
+  it("keeps thrown data and arbitrary error names out of every destination", () => {
     const lines = captured();
-    const seen: [LogLine, unknown][] = [];
-    const remove = addLogSink((line, error) => seen.push([line, error]));
+    const seen: unknown[][] = [];
+    const stop = addLogSink((...args) => seen.push(args));
+    const thrown = Object.assign(new TypeError("synthetic private message"), {
+      name: "synthetic private name",
+      cause: { input: "synthetic private input" },
+    });
+    try {
+      reportError("command_failed", thrown);
+      reportError("command_failed", { input: "synthetic private input" });
+    } finally {
+      stop();
+    }
+    expect(JSON.stringify(lines)).not.toContain("synthetic private");
+    expect(seen).toEqual([
+      [{ level: "error", event: "command_failed", fields: { error: "TypeError" } }],
+      [{ level: "error", event: "command_failed", fields: { error: "object" } }],
+    ]);
+  });
+
+  it("reports the same class and severity to the console and added sinks", () => {
+    const lines = captured();
+    const seen: LogLine[] = [];
+    const remove = addLogSink((line) => seen.push(line));
     const thrown = new TypeError("No orders for jo@shop.com");
     reportError("request_crashed", thrown);
     reportError("mcp_failed", thrown, "warn");
@@ -91,8 +112,8 @@ describe("reportError", () => {
     ]);
     expect(JSON.stringify(lines.err)).not.toContain("jo@shop.com");
     expect(seen).toEqual([
-      [{ level: "error", event: "request_crashed", fields: { error: "TypeError" } }, thrown],
-      [{ level: "warn", event: "mcp_failed", fields: { error: "TypeError" } }, thrown],
+      { level: "error", event: "request_crashed", fields: { error: "TypeError" } },
+      { level: "warn", event: "mcp_failed", fields: { error: "TypeError" } },
     ]);
   });
 

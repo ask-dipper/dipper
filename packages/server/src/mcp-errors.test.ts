@@ -8,7 +8,7 @@ import { eventually } from "../../../scripts/test/eventually.ts";
 import { call } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
-import { logLines, reportedErrors, stopLogLines } from "../test/telemetry/log-harness.ts";
+import { logLines, extraLogArguments, stopLogLines } from "../test/telemetry/log-harness.ts";
 
 afterEach(async () => {
   stopLogLines();
@@ -21,7 +21,7 @@ describe("the MCP endpoint on a client whose access.yaml is broken", () => {
     await writeFile(join(repoDir, "access.yaml"), "people: [\n");
     const { port } = await startTestServer({}, testConfig({ repoDir }));
     const lines = logLines();
-    const errors = reportedErrors();
+    const extra = extraLogArguments();
     const reply = await call(port, "/mcp?as=sam@acme.com", {
       headers: { host: `127.0.0.1:${String(port)}`, accept: "application/json, text/event-stream" },
       body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_apps" } },
@@ -29,13 +29,14 @@ describe("the MCP endpoint on a client whose access.yaml is broken", () => {
     expect(reply.status).toBe(500);
     // The line waits for the reply to close, which can come just after the reply is read.
     await eventually(() => {
-      expect(errors).toHaveLength(1);
+      expect(lines.filter(({ event }) => event === "mcp_failed")).toHaveLength(1);
     });
     const failed = lines.filter(({ event }) => event === "mcp_failed");
     expect(failed.map(({ level, fields }) => [level, typeof fields["error"]])).toEqual([
       ["error", "string"],
     ]);
     expect(JSON.stringify(failed)).not.toContain("access.yaml");
+    expect(extra).toEqual([]);
   });
 });
 

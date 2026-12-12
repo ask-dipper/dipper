@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { fakeClock } from "../test/clock-harness.ts";
-import { logLines, reportedErrors, stopLogLines } from "../test/telemetry/log-harness.ts";
+import { logLines, extraLogArguments, stopLogLines } from "../test/telemetry/log-harness.ts";
 import { memoryOnly, startNightly } from "./usage.ts";
 
 afterEach(stopLogLines);
@@ -44,9 +44,9 @@ describe("the nightly rollup", () => {
     expect(days).toEqual(["2026-11-18", "2026-11-18"]);
   });
 
-  it("logs a failed run by its class with no data, and reports what was thrown", async () => {
+  it("logs a failed run by its class without sending the exception", async () => {
     const lines = logLines();
-    const errors = reportedErrors();
+    const extra = extraLogArguments();
     const { clock } = fakeClock("2026-11-18T00:10:00Z");
     startNightly(async () => Promise.reject(new TypeError("No rows for sam@acme.com")), clock);
     await new Promise((resolve) => setImmediate(resolve));
@@ -54,7 +54,7 @@ describe("the nightly rollup", () => {
       { level: "error", event: "usage_rollup_failed", fields: { error: "TypeError" } },
     ]);
     expect(JSON.stringify(lines)).not.toContain("sam@acme.com");
-    expect(errors).toEqual([expect.any(TypeError)]);
+    expect(extra).toEqual([]);
   });
 
   it("doesn't start a run while one is still going", async () => {
@@ -75,9 +75,9 @@ describe("the nightly rollup", () => {
 });
 
 describe("openStores", () => {
-  it("logs a usage event it couldn't record by its class with no data, and reports it", async () => {
+  it("logs a usage event it couldn't record by its class without sending the exception", async () => {
     const lines = logLines();
-    const errors = reportedErrors();
+    const extra = extraLogArguments();
     const stores = memoryOnly();
     const event = { command: "query.run", person: "sam@acme.com", app: null, ms: 5, ok: true };
     // A time that isn't one fails the write, as Postgres would refuse it.
@@ -87,6 +87,6 @@ describe("openStores", () => {
       { level: "error", event: "usage_store_failed", fields: { error: "RangeError" } },
     ]);
     expect(JSON.stringify(lines)).not.toContain("Invalid time");
-    expect(errors).toEqual([expect.any(RangeError)]);
+    expect(extra).toEqual([]);
   });
 });

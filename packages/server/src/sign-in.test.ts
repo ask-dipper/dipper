@@ -12,7 +12,7 @@ import {
 } from "../test/sign-in-harness.ts";
 import { repoDir } from "../test/server-harness.ts";
 import { checkPerson, listedIn, sessionPool } from "./sign-in.ts";
-import { logLines, reportedErrors, stopLogLines } from "../test/telemetry/log-harness.ts";
+import { logLines, extraLogArguments, stopLogLines } from "../test/telemetry/log-harness.ts";
 
 afterEach(() => {
   closeServers();
@@ -135,9 +135,9 @@ describe("sign-in with an emailed link", () => {
     expect(await askForLink(hangs, "sam@acme.com")).toBeUndefined();
   });
 
-  it("logs a link it couldn't send by its class with no data, and reports what was thrown", async () => {
+  it("logs a link it couldn't send by its class without sending the exception", async () => {
     const lines = logLines();
-    const errors = reportedErrors();
+    const extra = extraLogArguments();
     const fails = await start({
       send: async (email, link) =>
         Promise.reject(new TypeError(`Postmark refused ${email} ${link}`)),
@@ -151,7 +151,7 @@ describe("sign-in with an emailed link", () => {
     for (const word of ["Postmark refused", "sam@acme.com", "token"]) {
       expect(JSON.stringify(lines)).not.toContain(word);
     }
-    expect(errors).toEqual([expect.any(TypeError)]);
+    expect(extra).toEqual([]);
   });
 
   it("stops finding a person once access.yaml no longer lists them, despite their session", async () => {
@@ -294,9 +294,9 @@ describe("limits on emailed links", () => {
 });
 
 describe("sessionPool", () => {
-  it("logs a dropped connection by its class with no data, and reports what was thrown", async () => {
+  it("logs a dropped connection by its class without sending the exception", async () => {
     const lines = logLines();
-    const errors = reportedErrors();
+    const extra = extraLogArguments();
     const pool = sessionPool("postgres://dipper@127.0.0.1:1/dipper");
     pool.emit("error", new TypeError("terminating connection for dipper@127.0.0.1"));
     await pool.end();
@@ -304,7 +304,7 @@ describe("sessionPool", () => {
       { level: "error", event: "sign_in_connection_dropped", fields: { error: "TypeError" } },
     ]);
     expect(JSON.stringify(lines)).not.toContain("terminating");
-    expect(errors).toEqual([expect.any(TypeError)]);
+    expect(extra).toEqual([]);
   });
 });
 
