@@ -29,6 +29,7 @@ import {
   type Area,
   type SheetState,
 } from "./ranges.ts";
+import { Frame } from "./frame.tsx";
 import { EditRange, Inspector, RangeLabel, tone, type RangeContext } from "./inspector.tsx";
 
 export interface PlanProps {
@@ -40,6 +41,8 @@ export interface PlanProps {
   locked: (driver: Driver) => boolean;
 }
 interface SheetProps {
+  actions: ReactNode;
+  outlook: () => void;
   plan: PlanProps;
   sheet: SheetState;
   save: (next: SheetState) => void;
@@ -117,6 +120,8 @@ function sampleSelection(id: string, plan: PlanProps) {
   }
 }
 export function Spreadsheet({
+  actions,
+  outlook,
   plan,
   sheet,
   save,
@@ -128,6 +133,13 @@ export function Spreadsheet({
   toggle,
 }: SheetProps): ReactNode {
   const [directory, setDirectory] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const ask = Boolean(actions) && asking && inspected;
+  function toggleAsk() {
+    setAsking(!ask);
+    setDirectory(false);
+    inspect(true);
+  }
   const [modal, setModal] = useState(false);
   const [warning, warn] = useState("");
   const [editing, edit] = useState<string>();
@@ -265,6 +277,7 @@ export function Spreadsheet({
     save({ ...sheet, formats });
   }
   function panel(list: boolean) {
+    setAsking(false);
     setDirectory(list);
     inspect(true);
   }
@@ -372,257 +385,277 @@ export function Spreadsheet({
     );
   }
   return (
-    <div
-      className={cn(
-        "grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]",
-        inspected &&
-          "grid-cols-[minmax(0,1fr)_294px] max-md:grid-cols-[minmax(0,1fr)_min(275px,60vw)]",
+    <div className="flex h-full flex-col">
+      {actions !== undefined && (
+        <Frame
+          ranges={sheet.ranges}
+          ask={ask}
+          toggleAsk={toggleAsk}
+          outlook={outlook}
+          jump={(ref) => {
+            pick(ref, "center");
+            panel(false);
+          }}
+        />
       )}
-    >
-      <section className="flex min-w-0 flex-col overflow-hidden bg-card">
-        <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Bold"
-            aria-pressed={Boolean(sheet.formats[id]?.bold)}
-            className="aria-pressed:bg-selected"
-            onClick={() => {
-              format("bold");
-            }}
-          >
-            <Bold />
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Italic"
-            aria-pressed={Boolean(sheet.formats[id]?.italic)}
-            className="aria-pressed:bg-selected"
-            onClick={() => {
-              format("italic");
-            }}
-          >
-            <Italic />
-          </Button>
-          <div className="mx-1 h-5 border-r" />
-          <Button size="sm" variant="ghost" onClick={toggle}>
-            {visible ? <Eye /> : <EyeOff />}
-            {visible ? "Hide ranges" : "Show ranges"}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={rangeDialog}>
-            <Scan />
-            {current ? "Edit range" : "Define range"}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto"
-            onClick={() => {
-              panel(true);
-            }}
-          >
-            <List />
-            Named ranges
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="aria-pressed:bg-selected"
-            aria-pressed={inspected}
-            onClick={() => {
-              setDirectory(false);
-              inspect(!inspected);
-            }}
-          >
-            <PanelRight />
-            Inspector
-          </Button>
-        </div>
-        <div className="flex h-9 shrink-0 items-center gap-3 border-b pr-3 text-sm">
-          <b className="w-20 shrink-0 border-r text-center font-semibold text-info">
-            {bounds(selection)}
-          </b>
-          <span className="font-serif text-lg italic text-fg-3">fx</span>
-          <input
-            aria-label="Formula bar"
-            className="min-w-0 flex-1 bg-transparent font-mono text-chart-body outline-none"
-            placeholder="Enter a value or =B15*B16"
-            readOnly={Boolean(protection)}
-            value={!inline && editing !== undefined ? editing : formula}
-            onFocus={() => {
-              if (!protection) {
-                begin(false);
+      <div
+        className={cn(
+          "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]",
+          inspected &&
+            "grid-cols-[minmax(0,1fr)_294px] max-md:grid-cols-[minmax(0,1fr)_min(275px,60vw)]",
+        )}
+      >
+        <section className="flex min-w-0 flex-col overflow-hidden bg-card">
+          <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2">
+            {actions}
+            {actions !== undefined && <div className="mx-1 h-5 border-r" />}
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Bold"
+              aria-pressed={Boolean(sheet.formats[id]?.bold)}
+              className="aria-pressed:bg-selected"
+              onClick={() => {
+                format("bold");
+              }}
+            >
+              <Bold />
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Italic"
+              aria-pressed={Boolean(sheet.formats[id]?.italic)}
+              className="aria-pressed:bg-selected"
+              onClick={() => {
+                format("italic");
+              }}
+            >
+              <Italic />
+            </Button>
+            <div className="mx-1 h-5 border-r" />
+            <Button size="sm" variant="ghost" onClick={toggle}>
+              {visible ? <Eye /> : <EyeOff />}
+              {visible ? "Hide ranges" : "Show ranges"}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={rangeDialog}>
+              <Scan />
+              {current ? "Edit range" : "Define range"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto"
+              onClick={() => {
+                panel(true);
+              }}
+            >
+              <List />
+              Named ranges
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="aria-pressed:bg-selected"
+              aria-pressed={inspected && !ask}
+              onClick={() => {
+                setDirectory(false);
+                setAsking(false);
+                inspect(ask || !inspected);
+              }}
+            >
+              <PanelRight />
+              Inspector
+            </Button>
+          </div>
+          <div className="flex h-9 shrink-0 items-center gap-3 border-b pr-3 text-sm">
+            <b className="w-20 shrink-0 border-r text-center font-semibold text-info">
+              {bounds(selection)}
+            </b>
+            <span className="font-serif text-lg italic text-fg-3">fx</span>
+            <input
+              aria-label="Formula bar"
+              className="min-w-0 flex-1 bg-transparent font-mono text-chart-body outline-none"
+              placeholder="Enter a value or =B15*B16"
+              readOnly={Boolean(protection)}
+              value={!inline && editing !== undefined ? editing : formula}
+              onFocus={() => {
+                if (!protection) {
+                  begin(false);
+                }
+              }}
+              onKeyDown={submit}
+              onChange={(e) => {
+                edit(e.target.value);
+              }}
+              onBlur={(e) => {
+                if (!inline && editing !== undefined) {
+                  commit(e.currentTarget.value);
+                }
+              }}
+            />
+            {current ? (
+              <button
+                type="button"
+                onClick={() => {
+                  panel(false);
+                }}
+                className="flex max-w-[42%] shrink-0"
+              >
+                <RangeLabel type={kind(current, values, sheet)} range={current} />
+              </button>
+            ) : (
+              protection && <LockKeyhole size={14} />
+            )}
+          </div>
+          {warning && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 bg-warning-bg px-3 py-2 text-chart-body text-warning"
+            >
+              <ShieldAlert size={16} />
+              {warning}
+              <button
+                type="button"
+                className="ml-auto underline"
+                onClick={() => {
+                  panel(false);
+                }}
+              >
+                Inspect
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => {
+                  warn("");
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
+          <div
+            ref={grid}
+            role="grid"
+            aria-label="Operating plan"
+            tabIndex={0}
+            onKeyDown={keys}
+            onPaste={(e) => {
+              if (e.target instanceof HTMLInputElement) {
+                return;
+              }
+              e.preventDefault();
+              const raw = e.clipboardData.getData("text/plain").trimEnd();
+              if (protection || selection.length > 1 || /[\t\n]/u.test(raw)) {
+                warn(protection || "Paste into one editable cell at a time in this preview.");
+              } else {
+                commit(raw);
               }
             }}
-            onKeyDown={submit}
-            onChange={(e) => {
-              edit(e.target.value);
+            className="relative min-h-0 flex-1 scroll-pt-[26px] scroll-pl-9 overflow-auto outline-none [container-type:inline-size]"
+          >
+            <div
+              className="isolate grid select-none"
+              style={{
+                gridTemplateColumns: `36px 180px repeat(${String(columns.length - 1)}, minmax(clamp(112px, calc((100cqw - 216px) / 6), 144px), 1fr))`,
+                gridTemplateRows: `26px ${rows.map((r) => (visible && sheet.ranges.some((a) => Number(a.ref.split(":")[0]?.slice(1)) === r) ? "40px" : [7, 10, 13, 18].includes(r) ? "22px" : "30px")).join(" ")}`,
+              }}
+            >
+              <div className="sticky top-0 left-0 z-20 border-r border-b bg-sunken" />
+              {columns.map((c) => (
+                <span
+                  key={c}
+                  className={cn(
+                    "sticky top-0 z-10 flex items-center justify-center border-r border-b bg-sunken text-xs text-fg-3",
+                    selection.some((k) => k.startsWith(c)) && "bg-selected font-semibold text-info",
+                  )}
+                >
+                  {c}
+                </span>
+              ))}
+              {rows.map((r) => (
+                <div role="row" className="contents" key={r}>
+                  <div
+                    className={cn(
+                      "sticky left-0 z-10 flex items-center justify-center border-r border-b bg-sunken text-xs text-fg-3",
+                      selection.some((k) => k.slice(1) === String(r)) &&
+                        "bg-selected font-semibold text-info",
+                    )}
+                    style={{ gridColumn: 1, gridRow: r + 1 }}
+                  >
+                    {r}
+                  </div>
+                  {columns.map((c) => tile(c + String(r), r))}
+                </div>
+              ))}
+              {visible && sheet.ranges.map((a) => <Overlay key={a.id} range={a} ctx={ctx} />)}
+              <div
+                style={position(bounds(selection))}
+                className="pointer-events-none z-2 border-2 border-water-deep bg-selected/15"
+              />
+            </div>
+          </div>
+          <div className="flex h-8 shrink-0 items-center gap-4 overflow-x-auto border-t bg-card px-3 text-xs whitespace-nowrap text-fg-2">
+            <button
+              type="button"
+              className="font-semibold text-info hover:underline"
+              onClick={() => {
+                pick("A1");
+              }}
+            >
+              Operating plan
+            </button>
+            <button
+              type="button"
+              className="text-info hover:underline"
+              onClick={() => {
+                pick("B15", "center");
+              }}
+            >
+              Scratch calculations
+            </button>
+            <span className="hidden border-l pl-4 text-fg-3 lg:block">
+              Double-click to edit · Drag to select
+            </span>
+            <span className="ml-auto">
+              {selection.length > 1
+                ? `${String(selection.length)} cells`
+                : protection
+                  ? "Read only"
+                  : "Editable"}
+            </span>
+            <span className="border-l pl-4" aria-live="polite">
+              Q1 net revenue{" "}
+              <strong className="ml-1 text-foreground">{money(quarter(plan.book, 0))}</strong>
+            </span>
+          </div>
+        </section>
+        {inspected && (
+          <Inspector
+            ctx={ctx}
+            ask={ask}
+            toggleAsk={actions !== undefined ? toggleAsk : undefined}
+            directory={directory}
+            setDirectory={setDirectory}
+            close={() => {
+              setAsking(false);
+              inspect(false);
             }}
-            onBlur={(e) => {
-              if (!inline && editing !== undefined) {
-                commit(e.currentTarget.value);
-              }
+            edit={rangeDialog}
+            text={text}
+            formula={formula}
+          />
+        )}
+        {modal && (
+          <EditRange
+            ctx={ctx}
+            close={() => {
+              setModal(false);
             }}
           />
-          {current ? (
-            <button
-              type="button"
-              onClick={() => {
-                panel(false);
-              }}
-              className="flex max-w-[42%] shrink-0"
-            >
-              <RangeLabel type={kind(current, values, sheet)} range={current} />
-            </button>
-          ) : (
-            protection && <LockKeyhole size={14} />
-          )}
-        </div>
-        {warning && (
-          <div
-            role="alert"
-            className="flex items-center gap-2 bg-warning-bg px-3 py-2 text-chart-body text-warning"
-          >
-            <ShieldAlert size={16} />
-            {warning}
-            <button
-              type="button"
-              className="ml-auto underline"
-              onClick={() => {
-                panel(false);
-              }}
-            >
-              Inspect
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss"
-              onClick={() => {
-                warn("");
-              }}
-            >
-              <X size={15} />
-            </button>
-          </div>
         )}
-        <div
-          ref={grid}
-          role="grid"
-          aria-label="Operating plan"
-          tabIndex={0}
-          onKeyDown={keys}
-          onPaste={(e) => {
-            if (e.target instanceof HTMLInputElement) {
-              return;
-            }
-            e.preventDefault();
-            const raw = e.clipboardData.getData("text/plain").trimEnd();
-            if (protection || selection.length > 1 || /[\t\n]/u.test(raw)) {
-              warn(protection || "Paste into one editable cell at a time in this preview.");
-            } else {
-              commit(raw);
-            }
-          }}
-          className="relative min-h-0 flex-1 scroll-pt-[26px] scroll-pl-9 overflow-auto outline-none [container-type:inline-size]"
-        >
-          <div
-            className="isolate grid select-none"
-            style={{
-              gridTemplateColumns: `36px 180px repeat(${String(columns.length - 1)}, minmax(clamp(112px, calc((100cqw - 216px) / 6), 144px), 1fr))`,
-              gridTemplateRows: `26px ${rows.map((r) => (visible && sheet.ranges.some((a) => Number(a.ref.split(":")[0]?.slice(1)) === r) ? "40px" : [7, 10, 13, 18].includes(r) ? "22px" : "30px")).join(" ")}`,
-            }}
-          >
-            <div className="sticky top-0 left-0 z-20 border-r border-b bg-sunken" />
-            {columns.map((c) => (
-              <span
-                key={c}
-                className={cn(
-                  "sticky top-0 z-10 flex items-center justify-center border-r border-b bg-sunken text-xs text-fg-3",
-                  selection.some((k) => k.startsWith(c)) && "bg-selected font-semibold text-info",
-                )}
-              >
-                {c}
-              </span>
-            ))}
-            {rows.map((r) => (
-              <div role="row" className="contents" key={r}>
-                <div
-                  className={cn(
-                    "sticky left-0 z-10 flex items-center justify-center border-r border-b bg-sunken text-xs text-fg-3",
-                    selection.some((k) => k.slice(1) === String(r)) &&
-                      "bg-selected font-semibold text-info",
-                  )}
-                  style={{ gridColumn: 1, gridRow: r + 1 }}
-                >
-                  {r}
-                </div>
-                {columns.map((c) => tile(c + String(r), r))}
-              </div>
-            ))}
-            {visible && sheet.ranges.map((a) => <Overlay key={a.id} range={a} ctx={ctx} />)}
-            <div
-              style={position(bounds(selection))}
-              className="pointer-events-none z-2 border-2 border-water-deep bg-selected/15"
-            />
-          </div>
-        </div>
-        <div className="flex h-8 shrink-0 items-center gap-4 overflow-x-auto border-t bg-card px-3 text-xs whitespace-nowrap text-fg-2">
-          <button
-            type="button"
-            className="font-semibold text-info hover:underline"
-            onClick={() => {
-              pick("A1");
-            }}
-          >
-            Operating plan
-          </button>
-          <button
-            type="button"
-            className="text-info hover:underline"
-            onClick={() => {
-              pick("B15", "center");
-            }}
-          >
-            Scratch calculations
-          </button>
-          <span className="hidden border-l pl-4 text-fg-3 lg:block">
-            Double-click to edit · Drag to select
-          </span>
-          <span className="ml-auto">
-            {selection.length > 1
-              ? `${String(selection.length)} cells`
-              : protection
-                ? "Read only"
-                : "Editable"}
-          </span>
-          <span className="border-l pl-4" aria-live="polite">
-            Q1 net revenue{" "}
-            <strong className="ml-1 text-foreground">{money(quarter(plan.book, 0))}</strong>
-          </span>
-        </div>
-      </section>
-      {inspected && (
-        <Inspector
-          ctx={ctx}
-          directory={directory}
-          setDirectory={setDirectory}
-          close={() => {
-            inspect(false);
-          }}
-          edit={rangeDialog}
-          text={text}
-          formula={formula}
-        />
-      )}
-      {modal && (
-        <EditRange
-          ctx={ctx}
-          close={() => {
-            setModal(false);
-          }}
-        />
-      )}
+      </div>
     </div>
   );
 }

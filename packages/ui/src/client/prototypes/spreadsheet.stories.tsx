@@ -1,7 +1,16 @@
 // PROTOTYPE for #273. How do named ranges and locks work in a freeform sheet and its app?
 // Compare on one Storybook canvas with ?variant=A, B or C. Everything stays in memory.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ChevronLeft, ChevronRight, Database, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  Minimize2,
+  Maximize2,
+  RefreshCw,
+  RotateCcw,
+  Undo2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Bird } from "../brand/bird.tsx";
@@ -82,7 +91,8 @@ interface Snapshot {
   refreshed: boolean;
   sheet: SheetState;
 }
-function OperatingPlan({ first }: { first: Variant }) {
+function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?: boolean }) {
+  const [framed, setFramed] = useState(inDipper);
   const [view, setView] = useState(() => initialView(first));
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [{ col, row }, setCell] = useState({ col: 3, row: 4 });
@@ -129,63 +139,91 @@ function OperatingPlan({ first }: { first: Variant }) {
       });
     },
   };
+  const embedded = framed && view !== "C";
+  const actions = (
+    <div className="flex shrink-0 items-center gap-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        title="Undo"
+        disabled={!history.length}
+        onClick={() => {
+          setHistory((list) => list.slice(0, -1));
+        }}
+      >
+        <Undo2 />
+        <span className={embedded ? "sr-only" : "max-lg:sr-only"}>Undo</span>
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        title="Reset"
+        disabled={!history.length}
+        onClick={() => {
+          setHistory([]);
+          setSelection(["E6"]);
+          toggle(true);
+          setCell({ col: 3, row: 4 });
+        }}
+      >
+        <RotateCcw />
+        <span className={embedded ? "sr-only" : "max-lg:sr-only"}>Reset</span>
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        title="Refresh sample actuals"
+        disabled={current.refreshed}
+        onClick={() => {
+          setHistory((list) => [...list, { ...(list.at(-1) ?? start), refreshed: true }]);
+        }}
+      >
+        {current.refreshed ? <Database /> : <RefreshCw />}
+        <span className={embedded ? "sr-only" : "max-sm:sr-only"}>
+          {current.refreshed ? "Actuals refreshed" : "Refresh sample actuals"}
+        </span>
+      </Button>
+      {view !== "C" && (
+        <Button
+          variant="ghost"
+          size="sm"
+          title={embedded ? "Fullscreen sheet" : "Show Dipper navigation"}
+          onClick={() => {
+            setFramed(!framed);
+          }}
+        >
+          {embedded ? <Maximize2 /> : <Minimize2 />}
+          <span className={embedded ? "sr-only" : "max-lg:sr-only"}>
+            {embedded ? "Fullscreen sheet" : "Show Dipper"}
+          </span>
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground tabular-nums">
-      <header className="flex shrink-0 items-center gap-2 border-b bg-card px-4 py-2 text-sm">
-        <Bird followsPointer />
-        <span className="hidden font-semibold lg:block">Acme</span>
-        <ChevronRight className="hidden text-fg-3 lg:block" size={14} />
-        <span className="hidden lg:block">Models</span>
-        <ChevronRight className="hidden text-fg-3 lg:block" size={14} />
-        <h1 className="truncate font-semibold">Operating plan</h1>
-        <span className="hidden text-xs text-fg-3 xl:block">Prototype · Sample data</span>
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!history.length}
-            onClick={() => {
-              setHistory((list) => list.slice(0, -1));
-            }}
-          >
-            <Undo2 />
-            <span className="max-lg:sr-only">Undo</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!history.length}
-            onClick={() => {
-              setHistory([]);
-              setSelection(["E6"]);
-              toggle(true);
-              setCell({ col: 3, row: 4 });
-            }}
-          >
-            <RotateCcw />
-            <span className="max-lg:sr-only">Reset</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={current.refreshed}
-            onClick={() => {
-              setHistory((list) => [...list, { ...(list.at(-1) ?? start), refreshed: true }]);
-            }}
-          >
-            {current.refreshed ? <Database /> : <RefreshCw />}
-            <span className="max-sm:sr-only">
-              {current.refreshed ? "Actuals refreshed" : "Refresh sample actuals"}
-            </span>
-          </Button>
-        </div>
-        <div className="mx-1 h-5 border-r" />
-        <Switcher view={view} show={show} />
-      </header>
+      {!embedded && (
+        <header className="flex shrink-0 items-center gap-2 border-b bg-card px-4 py-2 text-sm">
+          <Bird followsPointer />
+          <span className="hidden font-semibold lg:block">Acme</span>
+          <ChevronRight className="hidden text-fg-3 lg:block" size={14} />
+          <span className="hidden lg:block">Models</span>
+          <ChevronRight className="hidden text-fg-3 lg:block" size={14} />
+          <h1 className="truncate font-semibold">Operating plan</h1>
+          <span className="hidden text-xs text-fg-3 xl:block">Prototype · Sample data</span>
+          <div className="ml-auto">{actions}</div>
+          <div className="mx-1 h-5 border-r" />
+          <Switcher view={view} show={show} />
+        </header>
+      )}
       <main className="min-h-0 flex-1 overflow-auto">
         {view !== "C" && (
           <Spreadsheet
             plan={plan}
+            actions={embedded ? actions : undefined}
+            outlook={() => {
+              show("C");
+            }}
             sheet={current.sheet}
             inspected={view === "B"}
             inspect={(open) => {
@@ -226,3 +264,5 @@ type Story = StoryObj<typeof meta>;
 export const Sheet: Story = { args: { first: "A" } };
 export const Inspector: Story = { args: { first: "B" } };
 export const Outlook: Story = { args: { first: "C" } };
+
+export const InDipper: Story = { args: { first: "B", inDipper: true } };

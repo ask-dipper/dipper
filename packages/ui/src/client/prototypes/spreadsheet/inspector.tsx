@@ -289,6 +289,8 @@ function Links({ title, ids, ctx }: { title: string; ids: string[]; ctx: RangeCo
   );
 }
 interface InspectorProps {
+  ask: boolean;
+  toggleAsk: (() => void) | undefined;
   ctx: RangeContext;
   directory: boolean;
   setDirectory: (value: boolean) => void;
@@ -298,6 +300,8 @@ interface InspectorProps {
   formula: string;
 }
 export function Inspector({
+  ask,
+  toggleAsk,
   ctx,
   directory,
   setDirectory,
@@ -312,7 +316,19 @@ export function Inspector({
   const inputs =
     cell?.refs ??
     (formula.startsWith("=") ? [...new Set(formula.toUpperCase().match(/[A-P]\d+/gu) ?? [])] : []);
-  const used = [...values].filter(([, item]) => item.refs.includes(id)).map(([key]) => key);
+  const used = [
+    ...[...values].filter(([, item]) => item.refs.includes(id)).map(([key]) => key),
+    ...Object.entries(sheet.notes)
+      .filter(
+        ([, raw]) =>
+          raw.startsWith("=") &&
+          raw
+            .toUpperCase()
+            .match(/[A-P]\d+/gu)
+            ?.includes(id) === true,
+      )
+      .map(([key]) => key),
+  ];
   const fixed = current && protection(current, values);
   return (
     <aside aria-label="Inspector" className="min-w-0 overflow-auto border-l bg-card">
@@ -322,14 +338,27 @@ export function Inspector({
             type="button"
             key={label}
             className="h-10 border-b-2 border-transparent text-fg-3 aria-pressed:border-water-deep aria-pressed:text-foreground"
-            aria-pressed={directory === (i === 1)}
+            aria-pressed={!ask && directory === (i === 1)}
             onClick={() => {
+              if (ask) {
+                toggleAsk?.();
+              }
               setDirectory(i === 1);
             }}
           >
             {label}
           </button>
         ))}
+        {toggleAsk && (
+          <button
+            type="button"
+            className="h-10 border-b-2 border-transparent text-fg-3 aria-pressed:border-water-deep aria-pressed:text-foreground"
+            aria-pressed={ask}
+            onClick={toggleAsk}
+          >
+            Ask
+          </button>
+        )}
         <Button
           className="ml-auto"
           size="icon-sm"
@@ -340,7 +369,16 @@ export function Inspector({
           <X />
         </Button>
       </div>
-      {directory ? (
+      {ask ? (
+        <AskSelection
+          key={bounds(selected)}
+          ctx={ctx}
+          formula={formula}
+          text={text}
+          inputs={inputs}
+          used={used}
+        />
+      ) : directory ? (
         <div className="p-3">
           <Directory
             ctx={ctx}
@@ -404,5 +442,79 @@ export function Inspector({
         </div>
       )}
     </aside>
+  );
+}
+
+// A guided Ask mock. Responses come from the selected cells, with no model calls.
+function AskSelection({
+  ctx,
+  formula,
+  text,
+  inputs,
+  used,
+}: Pick<InspectorProps, "ctx" | "formula" | "text"> & { inputs: string[]; used: string[] }) {
+  const [answer, setAnswer] = useState<"why" | "where">();
+  const { selected, current, values } = ctx;
+  const id = selected[0] ?? "";
+  const cell = values.get(id);
+  const apps = current?.users ?? [];
+  return (
+    <div className="p-4 text-sm">
+      <p className="mb-4 text-xs text-fg-3">Ask Dipper · Sample answers</p>
+      <div className="rounded-control border p-3">
+        <p className="text-xs text-fg-2">
+          {bounds(selected)} {current?.name}
+        </p>
+        <div className="mt-1 font-semibold wrap-anywhere">
+          {cell?.name ?? "Selection"} ·{" "}
+          {selected.length > 1 ? `${String(selected.length)} cells` : text || "Empty"}
+        </div>
+      </div>
+      <div className="my-4 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant={answer === "why" ? "secondary" : "outline"}
+          onClick={() => {
+            setAnswer("why");
+          }}
+        >
+          Explain {id}
+        </Button>
+        <Button
+          size="sm"
+          variant={answer === "where" ? "secondary" : "outline"}
+          onClick={() => {
+            setAnswer("where");
+          }}
+        >
+          What uses this?
+        </Button>
+      </div>
+      {answer === "why" && (
+        <div className="text-fg-2">
+          <p>
+            {id} {text ? `shows ${text}` : "is empty"}.{" "}
+            {cell?.detail ??
+              (formula.startsWith("=")
+                ? "This is a scratch calculation."
+                : "You can use this space for notes or assumptions.")}
+          </p>
+          {formula.startsWith("=") && (
+            <code className="mt-2 block text-xs wrap-anywhere">{formula}</code>
+          )}
+          <Links ctx={ctx} title="Inputs" ids={inputs} />
+        </div>
+      )}
+      {answer === "where" && (
+        <div className="text-fg-2">
+          <p>
+            {apps.length
+              ? `${apps.join(" and ")} ${apps.length === 1 ? "uses" : "use"} ${current?.name ?? id}. Its address is protected while linked.`
+              : "No app is linked to this selection."}
+          </p>
+          <Links ctx={ctx} title={`Cells that read ${id}`} ids={used} />
+        </div>
+      )}
+    </div>
   );
 }
