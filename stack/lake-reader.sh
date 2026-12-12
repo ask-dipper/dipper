@@ -6,10 +6,13 @@ cd "$(dirname "$0")/.."
 : "${DIPPER_CLIENT_DIR:?Select the client repo first}"
 file=$DIPPER_CLIENT_DIR/.env
 [[ -f $file && ! -L $file ]] || exit 2
-stack/client.sh bash -c '[[ -n $DIPPER_LAKE_NETWORK && -n $DIPPER_READY_QUERY && ${CUBEJS_DB_TYPE:-duckdb} == duckdb ]]' || {
+if ! stack/client.sh bash -s <<'CHECK'
+[[ -n $DIPPER_LAKE_NETWORK && -n $DIPPER_READY_QUERY && ${CUBEJS_DB_TYPE:-duckdb} == duckdb ]]
+CHECK
+then
   echo "Check the DuckLake client, network and readiness query." >&2
   exit 2
-}
+fi
 export DIPPER_LAKE_VOLUME='' DIPPER_LAKE_READER_SETTINGS_HOST_PATH='' DUCKLAKE_DATA_PATH=''
 if [[ $# == 3 && $1 == bucket && $3 =~ ^/[a-zA-Z0-9_./-]+$ ]]; then
   DUCKLAKE_DATA_PATH=$2
