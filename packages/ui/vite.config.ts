@@ -14,15 +14,23 @@ export default defineConfig(({ mode }) => {
         rolldownOptions: {
           output: {
             codeSplitting: {
-              // Pages load on their own (src/client/routes.tsx). The Lucide icons two or more
-              // of them share go in one file, not a file each, so the first page asks for a few
-              // files rather than dozens. NamedIcon still fetches an icon by name on its own.
+              // Group the static imports of the browser entry. Otherwise every combination
+              // of pages sharing a widget adds another request before the first page draws.
+              // Keep the libraries apart so changing a page can reuse them on the next visit.
               groups: [
+                {
+                  name: "react",
+                  tags: ["$initial"],
+                  test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+                },
+                // Share icons across lazy pages too. NamedIcon can still fetch one by name.
                 {
                   name: "icons",
                   test: /lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
                   minShareCount: 2,
                 },
+                { name: "deps", tags: ["$initial"], test: /[\\/]node_modules[\\/]/ },
+                { name: "startup", tags: ["$initial"], minShareCount: 2 },
               ],
             },
           },
