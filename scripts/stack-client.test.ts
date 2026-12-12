@@ -41,6 +41,7 @@ beforeEach(async () => {
     ["CUBEJS_API_SECRET=made-up", "DIPPER_AUTH_SECRET=client", "DIPPER_PORT_OFFSET=3", ""].join(
       "\n",
     ),
+    { mode: 0o600 },
   );
   execFileSync("git", ["init", "--quiet", client]);
   await mkdir(bin);
@@ -245,6 +246,7 @@ describe("stack/client.sh", () => {
     await writeFile(
       join(home, "repo.env"),
       "DIPPER_AUTH_DATABASE_URL=postgres://dipper:local-dev-only@127.0.0.1:5432/dipper\n",
+      { mode: 0o600 },
     );
     const set = settings({ DIPPER_CLIENT_DIR: client });
     expect(set.get("COMPOSE_PROJECT_NAME")).toBe("dipper-beta-dipper");
@@ -307,11 +309,20 @@ describe("stack/client.sh", () => {
   });
 
   it("lets the client's .env win over this repo's, and the shell win over both", async () => {
-    await writeFile(join(home, "repo.env"), "DIPPER_AUTH_SECRET=repo\nDIPPER_CLIENT=from-repo\n");
+    await writeFile(join(home, "repo.env"), "DIPPER_AUTH_SECRET=repo\nDIPPER_CLIENT=from-repo\n", {
+      mode: 0o600,
+    });
     const set = settings({ DIPPER_CLIENT_DIR: client, DIPPER_DATA_DIR: "/shell" });
     expect(set.get("DIPPER_AUTH_SECRET")).toBe("client");
     expect(set.get("DIPPER_CLIENT")).toBe("from-repo");
     expect(set.get("DIPPER_DATA_DIR")).toBe("/shell");
+  });
+
+  it("refuses to load a client login readable by another account", async () => {
+    await chmod(join(client, ".env"), 0o640);
+    const message = failure({ DIPPER_CLIENT_DIR: client });
+    expect(message).toContain("0600");
+    expect(message).not.toContain("made-up");
   });
 
   it("refuses a client .env that its git repo doesn't ignore", async () => {

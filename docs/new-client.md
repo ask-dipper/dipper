@@ -92,6 +92,20 @@ that version, and reads Compose settings and `contract.json` from the release im
 It keeps the client's existing lake and Dagster history. Don't start a pinned client with
 `platform development up` from a moving checkout.
 
+### Keep settings files private
+
+Dipper checks the client's ignored `.env`, the host's `.env` (or `DIPPER_ENV_FILE`), and the
+`pipelines.env` used by `pnpm client:restart`. Each existing file must be a regular file owned
+by the account running that command, with one link and mode `0600` or `0400`. Symlinks are
+refused. Keep these files and backups on encrypted storage, with no extra readers through
+access control lists. Only the account that runs the stack should be able to write the parent
+directories.
+
+Before upgrading, verify each path and owner and remove any extra copies or links from use.
+On an ordinary file you own, run `chmod 600 <path>`. To create a new settings file, set
+`umask 077` before copying its template and filling in credentials. Restart checks happen
+before services stop. Rotate any credentials that other users could have read.
+
 ### Fill in the client's `.env`
 
 Copy `.env.example` to `.env` in the client's repo and fill in every value:

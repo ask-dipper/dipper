@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: the stack refuses shared or linked settings files. Upgrade step: [check the owner and permissions of each settings file](docs/new-client.md#keep-settings-files-private) before restarting.
 - CSV downloads without time buckets start faster on large results when the native reader is installed. Upgrade step: none.
 
 ## 0.2.2
