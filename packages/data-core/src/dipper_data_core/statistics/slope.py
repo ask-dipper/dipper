@@ -36,6 +36,14 @@ def sen_slope(values: Vector, period: int) -> float:
     return slope
 
 
+def sen_residuals(values: Vector) -> Vector:
+    """Subtract the Theil-Sen line, using the separate medians of time and value."""
+    slope = sen_slope(values, period=1)
+    # The median of the equally spaced indices 0 through n - 1 is their midpoint.
+    intercept = float(np.median(values)) - slope * ((len(values) - 1) / 2)
+    return values - (intercept + slope * np.arange(len(values)))
+
+
 def _numpy_slope(values: Vector, period: int) -> float:
     """Use one packed array of slopes, with no temporary matrices or boxed pairs."""
     lags = range(period, len(values), period)

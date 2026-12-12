@@ -5,7 +5,7 @@ from statistics import median
 
 import numpy as np
 import pytest
-from dipper_data_core.statistics.slope import seasonal_score, sen_slope
+from dipper_data_core.statistics.slope import seasonal_score, sen_residuals, sen_slope
 from scipy import stats
 
 
@@ -54,3 +54,19 @@ def test_seasonal_score_pools_only_within_season_pairs_and_tie_variances(
         variances.append((n * (n - 1) * (2 * n + 5) - ties) / 18)
     assert seasonal_score(values, period) == (score, sum(variances))
     np.testing.assert_array_equal(values, original)
+
+
+@pytest.mark.parametrize("length", [8, 9, 10, 11, 50, 135])
+def test_residuals_match_theil_sen_with_separate_medians(length: int) -> None:
+    rng = np.random.default_rng(23)
+    for values in (
+        rng.normal(size=length),
+        rng.integers(-4, 5, length).astype(np.float64),
+        np.full(length, 3.5),
+        np.arange(length, dtype=np.float64)[::-1],
+    ):
+        original = values.copy()
+        line = stats.theilslopes(values)
+        expected = values - (float(line.intercept) + float(line.slope) * np.arange(length))
+        np.testing.assert_array_equal(sen_residuals(values), expected)
+        np.testing.assert_array_equal(values, original)
