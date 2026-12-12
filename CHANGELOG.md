@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.27
+
 - Dipper’s `build-app` skill now guides chart choices and checks drafts for clear labels, comparisons, section dividers and layout before showing them to you. In chat, it also asks Dipper to inspect a screenshot after publishing. Upgrade step: none.
 
 ## 0.1.26
