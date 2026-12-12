@@ -1,9 +1,10 @@
 // source.add with a source's own settings, checked against the shape Pipelines publishes for its
 // block, and a source with named connections, such as BigQuery.
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { Load } from "../loads/runner.ts";
+import { expectEncrypted } from "../test/source-encryption.ts";
 import { runCommand } from "../registry.ts";
 import { logOf } from "./client-repo.ts";
 import { messageOf, setUp } from "../test/sources.ts";
@@ -177,7 +178,7 @@ describe("a source with named connections", () => {
     expect(set).toMatchObject({ ok: true, result: { connection: "vendor", key: { set: true } } });
     expect(JSON.stringify(set)).not.toContain("secret-key");
     const file = join(settingsDir, "bigquery_vendor.json");
-    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+    await expectEncrypted(file, {
       service_account: { type: "service_account", private_key: "secret-key" },
     });
     expect((await stat(file)).mode & 0o777).toBe(0o600);

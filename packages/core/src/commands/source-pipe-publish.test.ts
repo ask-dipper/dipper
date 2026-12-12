@@ -1,5 +1,6 @@
 // draft.publish of a pipe turns the published pipe's load on: it lists the pipe in client.yaml and has
 // Dagster load it (pipes/turn-on.ts).
+import { ENCRYPTION, prepareSettings } from "../test/source-encryption.ts";
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const CONTRACT = {
   client_yaml: { cadences: ["daily"], lanes: {}, settings: { sources: ["klaviyo"] } },
   startable_jobs: { by_source: {} },
-  secrets_folder: { files: { klaviyo: "klaviyo.json" }, forms: {} },
+  secrets_folder: { encryption: ENCRYPTION, files: { klaviyo: "klaviyo.json" }, forms: {} },
 };
 const CLIENT_YAML = "version: 1\n# What the brand loads.\nsources:\n  klaviyo:\n";
 const OMAR = "omar@acme.com"; // a developer
@@ -94,6 +95,7 @@ beforeEach(async () => {
   const folder = await mkdtemp(join(tmpdir(), "dipper-pipe-publish-"));
   const contract = join(folder, "contract.json");
   await writeFile(contract, JSON.stringify(CONTRACT));
+  await prepareSettings(join(folder, "settings"));
   dagster = await startFakeDagster();
   drafts = memoryDrafts<PipeDraftBody>();
   const as = (email: string): Omit<Context, "loads"> => ({

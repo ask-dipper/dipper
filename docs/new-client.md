@@ -137,10 +137,23 @@ from the extension registry after that build.
 
 ### Share source credentials with Dagster
 
-Dipper saves one JSON file per connector or named connection. Several sources may use the same
-file. The file contains the credentials in clear text. Protect the volume and any backups with
-encryption and limit who can restore them. Keep both the settings directory and its parent under
-trusted ownership. Only the owner may write the directory. Use regular files and real directories,
+Dipper saves one encrypted JSON file per connector or named connection. Several sources may use
+the same file. The form sends new values to the Dipper server over HTTPS. The server encrypts
+them in memory with the workspace's public key before writing any file. Only the Pipelines
+ingestion service and its runs receive the private key. Keep Dipper under a different account,
+without access to the private key, Docker socket, ingestion state or its backups.
+
+Before the first save, follow [Pipelines' preparation and upgrade guide](https://github.com/ask-dipper/pipelines/blob/main/docs/encrypted-source-settings.md)
+on the pinned release. Stop writes and drain runs. Prepare a **new** settings directory even
+for a fresh workspace. The offline ingestion tool encrypts and verifies any existing JSON files
+and publishes only `source-settings.pub` alongside them. Preserve Dipper's private notes separately.
+Point both services at the prepared folder and mount `SOURCE_SETTINGS_KEY_HOST_PATH` only in
+Pipelines. Set `DIPPER_PIPELINES_CONTRACT` to the matching release's contract. Confirm ingestion
+can load the sources before reopening the form. A missing public key or an older contract
+prevents a save. Installing Dipper alone never converts existing files.
+
+Protect the volume and any backups with encryption and limit who can restore them. Keep both
+the settings directory and its parent under trusted ownership. Only the owner may write the directory. Use regular files and real directories,
 without symbolic links or hard links to other files. Dipper refuses to save or remove credentials
 inside the client checkout.
 
@@ -175,8 +188,13 @@ find "$settings_dir" -maxdepth 1 -type f -name '*.json' -printf '%m %U:%G %f\n'
 For each source settings file that does not match `640` and the Dagster group, confirm its path
 is a regular file owned by Dipper, then run `sudo chgrp "$dagster_gid" "$settings_file"` and
 `chmod 0640 "$settings_file"`. In the ingestion container, run `test -r` on its mounted path to
-verify access. This does not read or replace the saved key. If you roll back Dipper, the files stay
-readable with those permissions, but the older release may again save new keys with mode `0600`.
+verify access. This does not read or replace the saved key.
+
+Keep the original folder restricted and offline until verification finishes. For rollback before
+any new saves, stop both services and restore both previous versions, mounts and contract together.
+An older Dipper writer can replace an encrypted file with plaintext. After a new save, keep the
+encrypted directory paired with its key and roll forward. Retire old plaintext copies and backups
+according to policy and rotate upstream credentials where exposure is possible.
 
 ### Start Dipper and sign in
 

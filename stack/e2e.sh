@@ -55,6 +55,7 @@ platform() {
   "${clean[@]}" \
     ANALYTICS_ENVIRONMENT=development ANALYTICS_PROJECT="$platform_project" CLIENT_DIR="$client" \
     CLIENT_REPO_HOST_DIR="$client" SOURCE_SETTINGS_HOST_DIR="$sources" \
+    SOURCE_SETTINGS_KEY_HOST_PATH="$work/private/key.pem" \
     DAGSTER_POSTGRES_PASSWORD="$dagster_password" DAGSTER_PORT=0 \
     DUCKLAKE_CATALOG_PASSWORD_HOST_PATH="$work/catalog-password" \
     DUCKLAKE_READER_PASSWORD_HOST_PATH="$work/reader-password" \
@@ -111,7 +112,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 umask 077
-mkdir -p "$sources" "$work/cube-drafts" "$work/tls"
+mkdir -p "$sources" "$work/private" "$work/input" "$work/cube-drafts" "$work/tls"
 # Pipelines runs as a non-root container user. Keep the enclosing host folder private,
 # but allow readers of the mounted synthetic repo to read it.
 (
@@ -119,7 +120,7 @@ mkdir -p "$sources" "$work/cube-drafts" "$work/tls"
   cp -R "$root/stack/e2e/client" "$client"
   cp "$root/fixtures/client/cube.js" "$client/cube.js"
 )
-printf '{}\n' >"$sources/e2e_petstore.json"
+printf '{}\n' >"$work/input/e2e_petstore.json"
 # Generated for this run only. Writers and readers never share the same login.
 dagster_password=$("${clean[@]}" openssl rand -hex 24)
 cube_secret=$("${clean[@]}" openssl rand -hex 32)
@@ -155,14 +156,37 @@ address() {
 
 platform_started=true
 platform build
-# Give the synthetic settings folder to the same read-only group used by ingestion, without sudo
-# on the host. New files saved by Dipper inherit that group just as they do on a client host.
-"${clean[@]}" docker run --rm --network none --user 0:0 --entrypoint sh \
-  --mount "type=bind,source=$sources,target=/fixture" "$platform_project-ingestion:local" -ec '
-    chgrp 10001 /fixture /fixture/e2e_petstore.json
-    chmod 2750 /fixture
-    chmod 0640 /fixture/e2e_petstore.json
+# Exercise an actual offline upgrade with this run's synthetic files. Keep the new private key
+# with ingestion and give the writer only the encrypted directory and the public key.
+image=$platform_project-ingestion:local
+offline=("${clean[@]}" docker run --rm --network none --read-only)
+"${offline[@]}" --user 0:0 --entrypoint sh \
+  --mount "type=bind,source=$work/input,target=/input" \
+  --mount "type=bind,source=$work/private,target=/private" \
+  --mount "type=bind,source=$sources,target=/output" "$image" -ec '
+    chown 10001:10001 /input /input/e2e_petstore.json /private /output
   '
+tool=analytics_ingestion.kit.prepare_settings
+"${offline[@]}" --cap-drop ALL --entrypoint python \
+  --mount "type=bind,source=$work/private,target=/private" \
+  "$image" -m "$tool" create-key /private/key.pem
+"${offline[@]}" --cap-drop ALL --entrypoint python \
+  --mount "type=bind,source=$work/input,target=/input,readonly" \
+  --mount "type=bind,source=$work/private/key.pem,target=/key.pem,readonly" \
+  --mount "type=bind,source=$sources,target=/output" \
+  "$image" -m "$tool" prepare /input /output /key.pem
+"${offline[@]}" --user 0:0 --entrypoint sh \
+  --mount "type=bind,source=$sources,target=/fixture" "$image" -ec "
+    chown $(id -u):10001 /fixture /fixture/e2e_petstore.json /fixture/source-settings.pub
+    chmod 2750 /fixture
+    chmod 0640 /fixture/e2e_petstore.json /fixture/source-settings.pub
+  "
+# Docker Desktop maps the container group to wheel on macOS. The host then clears setgid
+# on writes. Within this private synthetic workspace use the writer's own group instead.
+if [[ $(uname -s) == Darwin ]]; then
+  chgrp "$(id -g)" "$sources"
+  chmod 2750 "$sources"
+fi
 platform up --detach --wait --wait-timeout 240
 # This current snapshot is unrelated to the Shopify fixture. The trim must leave it alone.
 platform exec -T ingestion python -c '

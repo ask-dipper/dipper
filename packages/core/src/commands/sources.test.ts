@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
+import { expectEncrypted } from "../test/source-encryption.ts";
 import { runCommand } from "../registry.ts";
 import { logOf } from "./client-repo.ts";
 import { KEY, messageOf, setUp } from "../test/sources.ts";
@@ -128,7 +129,7 @@ describe("source.key.set", () => {
     expect(set).toMatchObject({ ok: true, result: { key: { set: true }, reloaded: false } });
     expect(JSON.stringify(set)).not.toContain("pk_live_secret");
     const file = join(settingsDir, "klaviyo.json");
-    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ api_key: "pk_live_secret" });
+    await expectEncrypted(file, { api_key: "pk_live_secret" });
     expect((await stat(file)).mode & 0o777).toBe(0o600);
   });
 
@@ -149,7 +150,6 @@ describe("source.key.set", () => {
     },
   ])("shares $file with Dagster on save and replacement", async ({ file, first, next }) => {
     const { context, settingsDir } = await setUp();
-    await mkdir(settingsDir);
     await chmod(settingsDir, 0o2750);
     const folder = await stat(settingsDir);
     const path = join(settingsDir, file);
@@ -173,7 +173,6 @@ describe("source.key.set", () => {
     "refuses to save a key in a misconfigured shared folder (mode %i)",
     async (mode) => {
       const { context, settingsDir } = await setUp();
-      await mkdir(settingsDir);
       await chmod(settingsDir, mode);
       const saved = await runCommand("source.key.set", KEY, context);
       expect(messageOf(saved)).toContain("must have mode 2750");
@@ -185,7 +184,7 @@ describe("source.key.set", () => {
 
   it("leaves an existing group-readable key alone until its folder opts into sharing", async () => {
     const { context, settingsDir } = await setUp();
-    await mkdir(settingsDir, { mode: 0o750 });
+    await chmod(settingsDir, 0o750);
     const file = join(settingsDir, "klaviyo.json");
     await writeFile(file, '{"api_key":"pk_original"}');
     await chmod(file, 0o640);
@@ -317,7 +316,7 @@ describe("source.key.remove", () => {
           "shopify.json stays: client.yaml turns on shopify_orders, which reads it, and Dagster refuses to load the client while a source it turns on has no key. source.remove turns it off first.",
       },
     });
-    expect(JSON.parse(await readFile(join(settingsDir, "shopify.json"), "utf8"))).toEqual(values);
+    await expectEncrypted(join(settingsDir, "shopify.json"), values);
   });
 
   it("removes the key a client's own pipe left once its draft and its file are gone", async () => {

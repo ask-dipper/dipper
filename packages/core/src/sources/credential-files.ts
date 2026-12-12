@@ -4,6 +4,7 @@ import { constants, type Stats } from "node:fs";
 import { chmod, lstat, mkdir, mkdtemp, open, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { CommandError } from "../errors.ts";
+import { encryptSettings } from "./encrypt.ts";
 import { ifMissing } from "../repo/files.ts";
 
 /** Sharing is explicit. Only the operator's dedicated Dagster group gets read access. */
@@ -99,10 +100,9 @@ async function stageKey(path: string, text: string, group: number | undefined): 
 export async function saveCredential(
   settingsDir: string,
   file: string,
-  text: string,
+  settings: object,
   metadata: string,
 ): Promise<void> {
-  await mkdir(settingsDir, { recursive: true, mode: 0o700 });
   const { group, before, key, notes, note } = await locations(settingsDir, file);
   if (group === undefined && before !== undefined && (before.mode & 0o077) !== 0) {
     throw new CommandError(
@@ -110,6 +110,7 @@ export async function saveCredential(
       `Set up the folder for Dagster group access before replacing the shared key in ${file}.`,
     );
   }
+  const text = await encryptSettings(settingsDir, file, settings);
   await mkdir(notes, { recursive: true, mode: 0o700 });
   const staging = await mkdtemp(join(settingsDir, ".pending-key-"));
   try {

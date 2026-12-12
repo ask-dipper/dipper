@@ -1,5 +1,5 @@
 // Credential storage rules for the same web form developers use with the Pipelines library.
-import { chmod, link, mkdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, link, mkdir, readFile, rename, stat, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
@@ -14,7 +14,6 @@ const refused = { ok: false, error: { code: "invalid_file" } };
 describe("a source credential and its note", () => {
   it("keeps the note private even when Dagster reads the credential", async () => {
     const { context, settingsDir } = await setUp();
-    await mkdir(settingsDir);
     await chmod(settingsDir, 0o2750);
     const note = join(settingsDir, ".dipper", FILE);
     expect(await runCommand("source.key.set", KEY, context)).toMatchObject({ ok: true });
@@ -42,6 +41,9 @@ describe("a source credential and its note", () => {
     const directory = part === "folder" ? settingsDir : join(settingsDir, ".dipper");
     await mkdir(dirname(directory), { recursive: true, mode: 0o700 });
     await mkdir(outside, { mode: 0o700 });
+    if (part === "folder") {
+      await rename(settingsDir, join(dirname(settingsDir), "original"));
+    }
     await symlink(outside, directory);
     expect(await runCommand("source.key.set", KEY, context)).toMatchObject(refused);
     expect(await rejectionOf(stat(join(outside, FILE)))).toMatchObject({ code: "ENOENT" });
@@ -63,7 +65,6 @@ describe("a source credential and its note", () => {
 
   it("refuses linked notes on lookup and removal, preserving the original key", async () => {
     const { settingsDir, context } = await setUp();
-    await mkdir(settingsDir);
     const file = join(settingsDir, FILE);
     await writeFile(file, "original", { mode: 0o600 });
     await symlink(dirname(settingsDir), join(settingsDir, ".dipper"));
@@ -94,7 +95,6 @@ describe("a source credential and its note", () => {
 
   it("refuses writable shared directories without group inheritance", async () => {
     const { context, settingsDir } = await setUp();
-    await mkdir(settingsDir);
     await chmod(settingsDir, 0o770);
     expect(await runCommand("source.key.set", KEY, context)).toMatchObject(refused);
     expect(await rejectionOf(stat(join(settingsDir, FILE)))).toMatchObject({ code: "ENOENT" });
@@ -102,6 +102,7 @@ describe("a source credential and its note", () => {
 
   it("keeps settings outside the client checkout, including through a directory alias", async () => {
     const { context, settingsDir, repoDir } = await setUp();
+    await rename(settingsDir, join(dirname(settingsDir), "original"));
     await symlink(repoDir, settingsDir);
     const sources = { ...sourcesOf(context), settingsDir: join(settingsDir, "nested") };
     expect(await runCommand("source.key.set", KEY, { ...context, sources })).toMatchObject(refused);
@@ -112,7 +113,6 @@ describe("a source credential and its note", () => {
 
   it("accepts only a settings filename for a lookup or removal", async () => {
     const { settingsDir } = await setUp();
-    await mkdir(settingsDir);
     expect(await rejectionOf(keyStatus(settingsDir, "../elsewhere.json"))).toMatchObject(
       refused.error,
     );

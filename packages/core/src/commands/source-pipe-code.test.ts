@@ -1,3 +1,4 @@
+import { ENCRYPTION, prepareSettings } from "../test/source-encryption.ts";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +28,7 @@ const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const SETTINGS_ONLY = {
   client_yaml: { cadences: ["daily"], lanes: {}, settings: { sources: ["klaviyo"] } },
   startable_jobs: { by_source: {} },
-  secrets_folder: { files: { klaviyo: "klaviyo.json" }, forms: {} },
+  secrets_folder: { encryption: ENCRYPTION, files: { klaviyo: "klaviyo.json" }, forms: {} },
 };
 const CONTRACT = { ...SETTINGS_ONLY, client_pipes: { python: { imports: ["json", "re"] } } };
 
@@ -65,6 +66,7 @@ beforeEach(async () => {
   const folder = await mkdtemp(join(tmpdir(), "dipper-pipe-code-"));
   contract = join(folder, "contract.json");
   await writeFile(contract, JSON.stringify(CONTRACT));
+  await prepareSettings(join(folder, "settings"));
   settingsDir = join(folder, "settings");
   dagster = await startFakeDagster();
   drafts = memoryDrafts<PipeDraftBody>();

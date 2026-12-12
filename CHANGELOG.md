@@ -37,6 +37,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Dipper keeps source key notes private and refuses unsafe credential paths. Upgrade step: check that the settings directory is outside the client checkout, only its owner can write it, its `.dipper` subdirectory is private and the directories and files aren't links. See [source credential setup](docs/new-client.md#share-source-credentials-with-dagster).
 - Breaking: Only a developer signed in to Dipper’s web app can save a source key. The form checks that its destination hasn’t changed before saving. Upgrade step: refresh open forms and use the web app for new keys. The CLI and local user picker no longer accept them. Existing keys and scheduled loads are unchanged.
 - Conversation databases, attached CSVs and saved drafts now use owner-only permissions. Upgrade step: run the CLI and web app as the same user and keep their data on encrypted storage.
+- Breaking: Dipper encrypts source keys for Pipelines ingestion and refuses to save them without a compatible contract and public key. Upgrade step: [prepare a new settings folder](docs/new-client.md#share-source-credentials-with-dagster) with the upgraded Pipelines release before enabling saves. Existing files are never converted in place.
 
 ## 0.1.28
 
