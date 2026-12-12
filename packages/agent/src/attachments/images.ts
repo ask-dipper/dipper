@@ -6,24 +6,11 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ImageContent, Message, TextContent } from "@earendil-works/pi-ai";
 import type { Conversation, EntryId, EntryRecord } from "@earendil-works/pi-durable";
 import { MAX_IMAGE_BYTES, MAX_IMAGES, type Attachment, type ImageRef } from "../browser.ts";
+import { ImagesNotSupported, ImageRefused } from "../errors.ts";
+
+export { ImagesNotSupported, ImageRefused };
 
 const context = BACKGROUND_CONTEXT;
-
-/** The conversation's AI model can't read images. */
-export class ImagesNotSupported extends Error {
-  constructor() {
-    super("This AI model can't read images.");
-    this.name = "ImagesNotSupported";
-  }
-}
-
-/** An image that isn't what it claims, is too large, or is one too many. */
-export class ImageRefused extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ImageRefused";
-  }
-}
 
 /** A stored image, as its owner's browser is sent it. */
 export interface StoredImage {

@@ -6,17 +6,11 @@ import type { Models } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
 import type { Conversation, ModelRef } from "@earendil-works/pi-durable";
 import type { ThinkingOptions } from "../browser.ts";
+import { ThinkingLevelRefused } from "../errors.ts";
+
+export { ThinkingLevelRefused };
 
 const context = BACKGROUND_CONTEXT;
-
-export class ThinkingLevelRefused extends Error {
-  constructor(level: ThinkingLevel, supported: readonly ThinkingLevel[]) {
-    super(
-      `Thinking level "${level}" isn't supported by this model (supported: ${supported.join(", ")}).`,
-    );
-    this.name = "ThinkingLevelRefused";
-  }
-}
 
 /** The thinking levels the model supports, or `["off"]` when the model isn't in pi-ai's catalog. */
 function thinkingLevelsOf(models: Models, ref: ModelRef | undefined): readonly ThinkingLevel[] {

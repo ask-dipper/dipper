@@ -7,6 +7,7 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { signedIn } from "../surface.ts";
 import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadEach } from "../loads/reload.ts";
@@ -16,7 +17,7 @@ import { Connection, KeySet, KeyStatus } from "../sources/schemas.ts";
 import { findPresetOrPipe, leftPipeKey, pipeReading } from "../pipes/keys.ts";
 import { readLibrary, unknownSource } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
-import { sourcesOf } from "../sources/setup.ts";
+import { credentialDirectory, sourcesOf } from "../sources/setup.ts";
 
 const SourceName = Type.String({ description: "The source's name, as source.list gives it." });
 
@@ -121,12 +122,20 @@ async function reloadFor(context: Context, placements: readonly Placement[]): Pr
 
 export const sourceKeySet = defineCommand({
   name: "source.key.set",
+  webSession: true,
   description:
     "Writes a source's key to Pipelines' settings folder from its form, for developers. Only the form on the web sends it. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
   input: Type.Object(
     {
       source: SourceName,
       connection: Type.Optional(Connection),
+      confirmed: Type.Object(
+        { file: Type.String(), hosts: Type.Array(Type.String()) },
+        {
+          additionalProperties: false,
+          description: "The settings file and hosts shown when the person saves the form.",
+        },
+      ),
       values: Type.Record(Type.String(), Type.String(), {
         description: "Each field's value by name, as the form has them.",
       }),
@@ -138,15 +147,18 @@ export const sourceKeySet = defineCommand({
   mcp: false,
   agent: false,
   role: "developer",
-  run: async ({ source, connection, values }, context) => {
-    if (context.surface.name === "chat") {
-      throw new CommandError("forbidden", "A key is entered in its form, never in the chat.");
+  run: async ({ source, connection, values, confirmed }, context) => {
+    if (!signedIn(context.surface)) {
+      throw new CommandError(
+        "forbidden",
+        "Sign in to Dipper’s web app and enter the key in its form.",
+      );
     }
     const target = await keyed(context, source, connection, "set");
     await mustNotBeListedPipes(context, target);
     const { placement, sharing } = target;
-    const writer = { email: context.person.email, at: context.now() };
-    const key = await writeKey(sourcesOf(context).settingsDir, placement, values, writer);
+    const writer = { email: context.person.email, at: context.now(), confirmed };
+    const key = await writeKey(await credentialDirectory(context), placement, values, writer);
     const reloaded = await reloadFor(context, sharing);
     return {
       result: { source, ...(connection === undefined ? {} : { connection }), key, reloaded },
@@ -171,7 +183,7 @@ export const sourceKeyRemove = defineCommand({
   run: async ({ source, connection }, context) => {
     const { placement, sharing } = await keyed(context, source, connection, "remove");
     await mustBeUnread(context, placement, sharing);
-    await removeKey(sourcesOf(context).settingsDir, placement.file);
+    await removeKey(await credentialDirectory(context), placement.file);
     return { result: { source, key: { set: false } } };
   },
 });

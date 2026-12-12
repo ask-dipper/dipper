@@ -137,6 +137,17 @@ from the extension registry after that build.
 
 ### Share source credentials with Dagster
 
+Dipper saves one JSON file per connector or named connection. Several sources may use the same
+file. The file contains the credentials in clear text. Protect the volume and any backups with
+encryption and limit who can restore them. Keep both the settings directory and its parent under
+trusted ownership. Only the owner may write the directory. Use regular files and real directories,
+without symbolic links or hard links to other files. Dipper refuses to save or remove credentials
+inside the client checkout.
+
+Dipper keeps who saved a key, the time and confirmed hosts in a private `.dipper` directory
+inside the settings directory. This directory needs mode `0700` and new notes use `0600`.
+Pipelines doesn't need those notes. Check permissions on existing files without opening them.
+
 When Dipper and Dagster run as different users on Linux, give the workspace a private settings
 folder that Dipper owns and that belongs to the workspace’s dedicated Dagster group. Use the group
 ID that the ingestion service and its run containers map to on the host (normally `10001` with

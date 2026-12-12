@@ -76,13 +76,14 @@ interface StringChangers {
   readonly sql: (value: string) => string;
 }
 
-/** Every file under a folder, as paths from the folder. None where there is no such folder. */
+/** The rename plan compares two listings. Recursive readdir can return them in different orders. */
 async function filesUnder(dir: string): Promise<string[]> {
   try {
     const entries = await readdir(dir, { recursive: true, withFileTypes: true });
     return entries
       .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1));
+      .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
+      .sort();
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return [];

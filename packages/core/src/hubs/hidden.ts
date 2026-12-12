@@ -27,13 +27,13 @@ function isHidden(checked: Checked | undefined, context: Context): boolean {
 }
 
 /** The hub's entries for apps the person can see, and how many others it holds. */
-export async function seenEntries(
+export function seenEntries(
   context: Context,
-  hub: Hub,
-): Promise<{ apps: HubApp[]; hidden: number }> {
-  const read = await readEntries(context, hub.apps);
-  const apps = hub.apps.filter((_entry, i) => !isHidden(read[i], context));
-  return { apps, hidden: hub.apps.length - apps.length };
+  entries: readonly HubApp[],
+  read: readonly (Checked | undefined)[],
+): { apps: HubApp[]; hidden: number } {
+  const apps = entries.filter((_entry, i) => !isHidden(read[i], context));
+  return { apps, hidden: entries.length - apps.length };
 }
 
 /** The ids among the apps that are missing, or hidden from the person, in order. */

@@ -12,11 +12,10 @@ export interface Flat {
 /** One table's columns as SQL sees them. Two members that would share a name are an error. */
 export function flattened(columns: readonly Column[]): Flat[] {
   const flat = columns.map((column) => ({ flat: column.name.replaceAll(".", "_"), column }));
-  for (const [index, each] of flat.entries()) {
-    // DuckDB ignores case in a column's name.
-    const name = each.flat.toLowerCase();
-    const other = flat.slice(index + 1).find((later) => later.flat.toLowerCase() === name);
-    if (other !== undefined) {
+  // DuckDB ignores case. Report the first pair in the order the query named them.
+  const names = Map.groupBy(flat, (each) => each.flat.toLowerCase());
+  for (const [each, other] of names.values()) {
+    if (each !== undefined && other !== undefined) {
       throw new CommandError(
         "invalid_input",
         `${each.column.name} and ${other.column.name} would both be ${each.flat} in SQL. Leave one out.`,
@@ -27,16 +26,23 @@ export function flattened(columns: readonly Column[]): Flat[] {
 }
 
 /**
- * The member a column the SQL returned under `name` goes back to, with its title and format.
+ * Index the original members once for the columns the SQL returns, with their titles and formats.
  * Tables may share a member, such as the same metric by week and by month, and the first table's
  * column is used. When tables hold different members under that name, nothing says which one the
  * SQL meant, so there is none.
  */
-export function keptColumn(name: string, tables: readonly (readonly Flat[])[]): Column | undefined {
-  const matches = tables.flatMap((columns) => columns.filter((each) => each.flat === name));
-  const [first] = matches;
-  if (first === undefined || matches.some((each) => each.column.name !== first.column.name)) {
-    return undefined;
+export function keptColumns(
+  tables: readonly (readonly Flat[])[],
+): ReadonlyMap<string, Column | undefined> {
+  const kept = new Map<string, Column | undefined>();
+  for (const table of tables) {
+    for (const { flat, column } of table) {
+      if (!kept.has(flat)) {
+        kept.set(flat, column);
+      } else if (kept.get(flat)?.name !== column.name) {
+        kept.set(flat, undefined);
+      }
+    }
   }
-  return first.column;
+  return kept;
 }

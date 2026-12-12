@@ -17,6 +17,7 @@ import { signRenderToken, type RenderScope } from "./apps/render-token.ts";
 import { openDraftStores } from "./commands/draft.ts";
 import { fileStore, type Report } from "./drafts/file.ts";
 import { repoText } from "./repo/files.ts";
+import { latestParsed } from "./repo/parsed-files.ts";
 import { githubIssues } from "./github/issues.ts";
 import { dockerSandbox } from "./sandbox/docker.ts";
 import { HOME_METRICS } from "./metrics/result.ts";
@@ -187,12 +188,18 @@ function timeZoneOf(clientYaml: string | undefined, standalone: string | undefin
   return timezone;
 }
 
+const currentSettings = latestParsed(settingsOf);
+
 /** Reads Dipper's settings and the time zone from the client repo. Throws if invalid. */
 export async function readClientConfig(repoDir: string): Promise<ClientConfig> {
   const [text, clientYaml] = await Promise.all([
     readFile(join(repoDir, "dipper.config.yaml"), "utf8"),
     repoText(repoDir, "client.yaml"),
   ]);
+  return structuredClone(currentSettings(text, clientYaml));
+}
+
+function settingsOf(text: string, clientYaml?: string): ClientConfig {
   const file = parseYaml(ClientConfigFile, text, "dipper.config.yaml");
   return {
     timezone: timeZoneOf(clientYaml, file.timezone),

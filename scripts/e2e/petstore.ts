@@ -105,7 +105,11 @@ function pipeSteps(): Step[] {
         if (!hosts.includes(HOST)) {
           throw new StepFailed(`The key form names ${JSON.stringify(hosts)}, not ${HOST}.`);
         }
-        const input = { source: PIPE, values: { api_key: "special-key" } };
+        const input = {
+          source: PIPE,
+          confirmed: { file: `${PIPE}.json`, hosts: [HOST] },
+          values: { api_key: "special-key" },
+        };
         const set = await kit.ok({ as, command: "source.key.set", input });
         if (at(set, "key", "set") !== true) {
           throw new StepFailed("source.key.set says the key isn't set.");

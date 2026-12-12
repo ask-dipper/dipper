@@ -19,6 +19,26 @@ afterEach(() => {
 });
 
 describe("sign-in with an emailed link", () => {
+  it("signs out this browser, leaves another signed in and accepts a fresh sign-in", async () => {
+    const started = await start();
+    const { port, signIn } = started;
+    const email = "sam@acme.com";
+    const cookie = await signInAs(started, email);
+    const other = await signInAs(started, email);
+    await expect(signIn.emailOf({ cookie })).resolves.toBe(email);
+    const out = await call(port, "/api/auth/sign-out", {}, { cookie });
+    expect(out.status).toBe(200);
+    expect(JSON.parse(out.body)).toMatchObject({ success: true });
+    expect(out.headers["set-cookie"]).toEqual(
+      expect.arrayContaining([expect.stringMatching(/session_token=;.*Max-Age=0/i)]),
+    );
+    await expect(signIn.emailOf({ cookie })).resolves.toBeUndefined();
+    await expect(signIn.emailOf({ cookie: other })).resolves.toBe(email);
+    const fresh = await signInAs(started, email);
+    await expect(signIn.emailOf({ cookie: fresh })).resolves.toBe(email);
+    await expect(signIn.emailOf({ cookie })).resolves.toBeUndefined();
+  });
+
   it("sends a link to a listed person, which signs them in and returns them to the page", async () => {
     const started = await start();
     const path = await askForLink(started, "sam@acme.com");

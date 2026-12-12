@@ -69,6 +69,7 @@ async function call(method: string, path: string, as: string, body?: unknown) {
 }
 
 interface Stream {
+  readonly cache: string | undefined;
   readonly status: number;
   readonly events: unknown[];
   /** Resolves once an event of this type has arrived. */
@@ -99,6 +100,7 @@ async function stream(id: string, as: string): Promise<Stream> {
       reply.on("error", () => undefined);
       resolve({
         status: reply.statusCode ?? 0,
+        cache: reply.headers["cache-control"],
         events,
         until: async (type) =>
           vi.waitFor(
@@ -173,6 +175,7 @@ describe("the chat routes", () => {
     const id = await create(SAM);
     const events = await stream(id, SAM);
     expect(events.status).toBe(200);
+    expect(events.cache).toBe("no-store, no-transform");
     const sent = await call("POST", `/api/chat/conversations/${id}/messages`, SAM, {
       text: "What was net revenue last week?",
       page: { app: { id: "weekly-sales", title: "Weekly sales" }, inputs: { channel: "Online" } },

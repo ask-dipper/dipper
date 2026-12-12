@@ -17,6 +17,9 @@ import type { ConversationSummary } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
 import { clearMark, markUnrecorded, unrecorded } from "../usage/unrecorded.ts";
+import { ConversationNotFound } from "../errors.ts";
+
+export { ConversationNotFound };
 
 const context = BACKGROUND_CONTEXT;
 
@@ -186,14 +189,6 @@ export async function summaryOf(
   const id = String(conversation.id);
   const waiting = (await followedFor(store.harness, id)).length > 0;
   return { id, title, createdAt, updatedAt, unread, ...waitingMark(waiting) };
-}
-
-/** Thrown for a conversation the person doesn't have. */
-export class ConversationNotFound extends Error {
-  constructor(id: string) {
-    super(`There is no conversation ${id}.`);
-    this.name = "ConversationNotFound";
-  }
 }
 
 /**
