@@ -31,6 +31,7 @@ async function createClientRepo(dir: string, offset: number): Promise<void> {
   await writeFile(
     join(dir, ".env"),
     `CUBEJS_API_SECRET=made-up\nDIPPER_PORT_OFFSET=${String(offset)}\n`,
+    { mode: 0o600 },
   );
   execFileSync("git", ["init", "--quiet", dir]);
 }

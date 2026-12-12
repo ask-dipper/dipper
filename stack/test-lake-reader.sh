@@ -8,6 +8,7 @@ mkdir "$dir/model"
 touch "$dir/cube.js" "$dir/reader.json"
 echo .env >"$dir/.gitignore"
 echo "DIPPER_HOST=$(uname -n)" >"$dir/dipper.env"
+umask 077
 cat >"$dir/.env" <<'ENV'
 CUBEJS_API_SECRET=fixture
 DIPPER_PORT_OFFSET=5

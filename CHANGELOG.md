@@ -9,9 +9,14 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## Unreleased
 
 - Hosted code runs, statistics and offline Python pipe tests require an isolated runtime. Upgrade step: [configure the sandbox runtime](docs/new-client.md#isolate-code-runs) to use these commands.
+- Breaking: the stack refuses shared or linked settings files. Upgrade step: [check the owner and permissions of each settings file](docs/new-client.md#keep-settings-files-private) before restarting.
+
+## 0.2.2
+
 - Hosted chat no longer uses a developer’s personal Pi login or default model. Upgrade step: [set a provider API key and the client’s primary model](docs/new-client.md#run-the-live-web-app-as-a-service) to enable hosted chat.
 - Statistics start faster by loading only the method each question needs. Upgrade step: none.
 - Each persistent stack gets a private sign-in database password. Upgrade step: [back up the database and restart the stack](docs/new-client.md#upgrade-the-sign-in-database) before starting the web app.
+- Anomaly detection uses less memory and runs faster on long histories without a seasonal pattern. Upgrade step: none.
 
 ## 0.2.1
 
