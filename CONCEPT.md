@@ -6,7 +6,7 @@ The spec describes Dipper as it is built today. New work is one self-contained f
 
 ## Overview
 
-Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. [Pipelines](https://github.com/ask-dipper/pipelines) supplies loading and staging.
+Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. Dipper reads through Cube. [Pipelines](https://github.com/ask-dipper/pipelines) is the standard option for loading and staging, not a requirement for BI.
 
 Two modalities:
 
@@ -17,10 +17,11 @@ Expected usage: client staff open Dipper for regular dashboards and often ask qu
 
 Principles:
 
-- Text-native. Markdown and YAML in git are the source of truth for everything published.
+- Text-native and portable by default. Clients own their published work as human-readable files in Git. Prefer the format the underlying tool already reads, such as Cube YAML or dbt SQL, over a Dipper-only copy. When files alone aren't enough to reuse the work, document what else it needs, including [access rules and runtime settings](concept/metrics.md#portability).
 - Agentic from the start. Every action is a typed command callable from the CLI.
 - Commands are the only way to change a workspace. Code the agent writes runs in a [sandbox](concept/sandbox.md) and calls the same commands.
-- Nothing in the data stack is out of Dipper's reach. What a developer does to their sources, loads, models, and warehouse, they can do in Dipper, and what works only outside it is a gap to build. What can't be undone is guarded instead: the developer role, the person's confirmation, and a refusal while something still uses it. Dipper changes the warehouse only by starting a Pipelines job by name, saying what to do and never how ([data stack](concept/data-stack.md)).
+- [Three equally valid setups](concept/data-stack.md#who-runs-the-stack): the client runs its data stack, shares the work with Dipper, or manages the whole stack through Dipper. A client can keep any of the three indefinitely.
+- Aim to make every data operation available in Dipper, without requiring clients to hand over control. Dipper changes the warehouse only by starting a named job the connected stack exposes, saying what to do and never how. What can't be undone requires the developer role, the person's confirmation, and a refusal while something still uses it ([data stack](concept/data-stack.md)).
 - Typed everywhere, parsed at every boundary: input from people, files, Cube results, dbt manifest, Dagster API, MCP.
 - One chat interface across every surface.
 - No subagents.
@@ -41,9 +42,9 @@ Principles:
 | Statistics | Python (SciPy, statsmodels, scikit-learn) | Fixed methods for correlation, trend, anomaly, comparison, clustering, and drivers on governed data |
 | AI models | pi-ai: my ChatGPT subscription locally; DeepSeek on Fireworks or Claude on the Anthropic API for clients | The in-app agent's AI model, metered against monthly caps |
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
-| Transform | dbt Core | Staging and marts, written as plain SQL |
-| Ingestion | Pipelines | Loads and stages source data; publishes coverage |
-| Warehouse | DuckLake: Parquet in object storage, Postgres catalog | Acme's warehouse; DuckDB in dbt and Cube does the compute |
+| Transform | Client's existing tables or dbt Core | dbt projects Dipper manages use plain SQL for staging and marts |
+| Ingestion | Client's loaders or Pipelines | Pipelines loads and stages source data and publishes coverage |
+| Warehouse | DuckLake or Snowflake | Cube reads the client's warehouse; Acme uses DuckLake with DuckDB for compute |
 | Local compute | DuckDB (native in Node) | Derived datasets in apps; the Home mirror |
 | Rendering | Headless Chromium via Playwright | PDF and PNG exports |
 | Secrets | A `.env` file per client, never committed | Keys for the lake, sources, and services, kept out of conversations |
@@ -89,6 +90,15 @@ Guides for people who use Dipper or feed it data live in [`docs/`](docs/), start
 ## How Dipper grows
 
 Each new feature is one self-contained piece of work: it is designed in the spec, built, and finished before the next one starts. The spec describes what is built, and a new feature joins it when it is designed.
+
+### Roadmap: BI on an existing stack
+
+These are planned checks and improvements, not prerequisites for using Dipper.
+
+1. **Prove standalone BI.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Pipelines, or Dagster, set up Cube, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
+2. **Make optional controls match the installation.** Test the app and chat with no loads connected, a client's own tagged Dagster job, and the standard Pipelines stack. Offer only actions the connection supports and the person may take. An absent integration needs no setup warning; a broken connection still needs a clear error.
+3. **Prove independent adoption.** Connect a client's own refresh job without installing Pipelines. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. Disconnect it and verify the same reports still work without changing the Cube files.
+4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify access restrictions, and document what must move besides the [model files](concept/metrics.md#portability).
 
 ## Open questions
 

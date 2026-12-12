@@ -1,6 +1,16 @@
 # Data stack
 
-[Pipelines](https://github.com/ask-dipper/pipelines) owns ingestion, staging, schedules, and source coverage. Client repositories own the dbt marts and Cube models above those tables. Dipper reads warehouse data only through Cube, and reads the dbt project's files to know what marts there are. A developer's query of the warehouse goes through Cube too, though no cube is on what it reads ([below](#querying-the-warehouse)). It can optionally talk to the client's Dagster to list and start loads and to switch their schedules on and off, and it can change how often a load runs in the client's `client.yaml`, but it doesn't run those jobs or hold source credentials.
+Dipper reads warehouse data through Cube. A client can model existing reporting tables directly. When a dbt project is connected, Dipper also reads its files to understand the models.
+
+## Who runs the stack
+
+All three setups use the same metric definitions, chat, dashboards, and access rules. They differ in who runs the work behind the tables.
+
+- **Client-run.** The client's data team loads and transforms the data. Dipper needs a Cube model and read access through Cube for reporting, not control of those jobs.
+- **Shared.** The client chooses which operations to expose. For example, a developer can start a [tagged Dagster load](#loading) while the client's scheduler still decides when it runs automatically. Starting a job doesn't imply permission or support for editing its schedule, loading history, or managing credentials.
+- **Managed through Dipper.** [Pipelines](https://github.com/ask-dipper/pipelines) handles ingestion, staging, schedules, and source coverage. Client repositories own the dbt marts and Cube models. Developers manage the stack through Dipper; Dagster runs the jobs.
+
+These are choices, not stages of onboarding. The [roadmap](../CONCEPT.md#roadmap-bi-on-an-existing-stack) covers how the app and chat should reflect each choice.
 
 ## Warehouse
 
