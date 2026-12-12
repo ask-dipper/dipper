@@ -107,6 +107,18 @@ it.each([
   expect(editApp).toHaveBeenCalledWith("sales", { op: "component.update", id: "orders", set });
 });
 
+it("leaves the editor open when a press outside the comparison choices dismisses them", async () => {
+  render(<AppPage id="sales" api={pageApi()} />);
+  await startEditing();
+  const menu = await menuOf("Orders");
+  fireEvent.keyDown(within(menu).getByRole("combobox", { name: "Compare with" }), {
+    key: "ArrowDown",
+  });
+  expect(screen.getByRole("listbox")).toBeDefined();
+  fireEvent.pointerDown(document.documentElement);
+  expect(menu.isConnected).toBe(true);
+});
+
 it("sets which direction is better without changing the value", async () => {
   const editApp = sentOps();
   render(<AppPage id="sales" api={pageApi({ editApp })} />);

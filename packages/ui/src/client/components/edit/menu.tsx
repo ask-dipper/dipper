@@ -231,9 +231,8 @@ function useDismiss(own: RefObject<HTMLElement | null>, id: string): void {
     };
     const onDown = (event: PointerEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
-      // Choice paints its options outside the docked panel. They still belong to it.
-      const list = target?.closest('[role="listbox"]');
-      if (list && own.current?.querySelector(`[aria-controls="${CSS.escape(list.id)}"]`)) {
+      // A portaled choice owns the first outside press, even when Radix targets the root.
+      if (own.current?.querySelector('[role="combobox"][aria-expanded="true"]')) {
         return;
       }
       if (
@@ -245,10 +244,10 @@ function useDismiss(own: RefObject<HTMLElement | null>, id: string): void {
       }
     };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerdown", onDown, true);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerdown", onDown, true);
     };
   }, [open, own, id]);
 }
