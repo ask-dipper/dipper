@@ -205,10 +205,13 @@ and keep the mount read-only from the containers. An operator sets up group inhe
 ```sh
 # Set these to the host's settings folder and the Dagster group ID for this workspace.
 sudo chgrp "$dagster_gid" "$settings_dir"
-chmod 2750 "$settings_dir"
+sudo chmod 2750 "$settings_dir"
+test "$(stat -c '%a %g' "$settings_dir")" = "2750 $dagster_gid" || exit 1
 ```
 
-The `2` sets group inheritance: files added within the folder take its group. Dipper saves and
+Use an account allowed to set the group inheritance bit. Linux can silently drop it if the caller
+is outside the directory's group. Stop if the mode and numeric group check fails. Keep the web
+account out of ingestion's group. The `2` makes new files inherit that group. Dipper saves and
 replaces keys there with mode `0640`, readable by its owner and Dagster’s group but writable only
 by the owner. Without group inheritance, Dipper saves new keys with mode `0600` and refuses
 to replace shared keys. Running both services under the same user defeats key separation.
@@ -221,8 +224,8 @@ find "$settings_dir" -maxdepth 1 -type f \( -name '*.json' -o -name 'source-sett
 
 For each listed file that does not match `640` and the Dagster group, confirm its path
 is a regular file owned by Dipper, then run `sudo chgrp "$dagster_gid" "$settings_file"` and
-`chmod 0640 "$settings_file"`. In the ingestion container, run `test -r` on its mounted path to
-verify access. This does not read or replace the saved key.
+`sudo chmod 0640 "$settings_file"`. In the ingestion container, run `test -r` and `test ! -w` on
+each mounted path. Check the public key too. These checks leave all file contents untouched.
 
 Keep the original folder restricted and offline until verification finishes. For rollback before
 any new saves, stop both services and restore both previous versions, mounts and contract together.
