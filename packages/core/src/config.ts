@@ -300,7 +300,7 @@ function feedbackSettings(env: Env): Pick<Config, "feedback"> {
 const JEV_MODEL = "jev-1.14.0";
 
 /** TypeSafe's key and the Jev release to ask, left out when the key is unset. */
-function decisionSettings(env: Env): Pick<Config, "decisions"> {
+export function decisionSettings(env: Env = process.env): Pick<Config, "decisions"> {
   const key = (env["DIPPER_TYPESAFE_API_KEY"] ?? "").trim();
   const model = env["DIPPER_JEV_MODEL"] ?? "";
   return key === "" ? {} : { decisions: { key, model: model === "" ? JEV_MODEL : model } };

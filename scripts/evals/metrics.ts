@@ -36,6 +36,18 @@ export function casePass(records: Attempt[], name: string): boolean {
   const group = records.filter((r) => r.job.case === name);
   return group.length > 0 && group.every((r) => !r.failures.length);
 }
+export function totalCost(r: Attempt): number | undefined {
+  if (!r.usage) {
+    return undefined;
+  }
+  if (!r.discovery) {
+    return r.usage.costUsd;
+  }
+  if (r.discovery.inputTokens === undefined) {
+    return undefined;
+  }
+  return r.usage.costUsd + (r.discovery.inputTokens * 0.042) / 1000000;
+}
 export function metrics(
   records: Attempt[],
 ): Summary &
@@ -57,7 +69,7 @@ export function metrics(
   const samples = records.map((r) => ({
     ms: r.ms,
     ok: !r.failures.length,
-    cost: r.usage?.costUsd,
+    cost: totalCost(r),
   }));
   const steps = records.flatMap((r) => r.steps);
   const used = records.flatMap((r) => (r.usage ? [r.usage] : []));

@@ -4,7 +4,7 @@ export interface History {
   records: Attempt[];
   complete: boolean;
 }
-import { casePass, metrics } from "./metrics.ts";
+import { casePass, metrics, totalCost, summarize } from "./metrics.ts";
 import type { Attempt } from "./trace.ts";
 
 const esc = (text: string) =>
@@ -52,6 +52,43 @@ export function indexPage(
       : "<p>No experiments recorded yet.</p>",
   );
 }
+function discoveryDetail(a: Attempt) {
+  const d = a.discovery;
+  if (!d) {
+    return "";
+  }
+  const picks = d.picks.map(
+    (p) => `${esc(p.name)} ${format(p.score * 100)}%${p.preloaded ? " (preloaded)" : ""}`,
+  );
+  return `<p>Jev 1.14 · ${esc(d.status)} · ${format(d.ms)} ms including preloads · ${format(d.inputTokens)} input tokens · Expected: ${esc(d.target ?? "—")}<br>${picks.join(" · ") || "No recommendations"}</p>`;
+}
+function discoveryTable(groups: { name: string; items: Attempt[] }[]) {
+  if (!groups.some((g) => g.items.some((a) => a.discovery))) {
+    return "";
+  }
+  const rows = groups.map(({ name, items }) => {
+    const results = items.flatMap((a) => (a.discovery ? [a.discovery] : []));
+    const eligible = results.filter((d) => d.status === "ok" && d.target !== undefined);
+    const hits = (n: number) =>
+      eligible.length
+        ? `${format((100 * eligible.filter((d) => d.picks.slice(0, n).some((p) => p.name === d.target)).length) / eligible.length, 1)}%`
+        : "—";
+    const first = items.map((a) => ({ ok: true, ms: a.turns[0]?.toolMs }));
+    const preloads = results.flatMap((d) => d.picks).filter((p) => p.preloaded).length;
+    return row([
+      esc(name),
+      results.length,
+      results.filter((d) => d.status !== "ok").length,
+      eligible.length,
+      hits(1),
+      hits(3),
+      preloads,
+      format(summarize(results.map((d) => ({ ok: true, ms: d.ms }))).median),
+      format(summarize(first).median),
+    ]);
+  });
+  return `<h2>Command discovery</h2>${table(["Variant", "Jev calls", "Fallbacks", "Scored", "Top 1", "Top 3", "Preloads", "Discovery median ms", "First tool median ms"], rows)}<small>Hits compare suggestions with the expected command. First tool excludes catalogue lookups. Time and cost totals include Jev.</small>`;
+}
 function detail(a: Attempt) {
   const status = a.failures.length
     ? `<strong>Failed · ${a.failures.map(esc).join(", ")}</strong>`
@@ -65,7 +102,7 @@ function detail(a: Attempt) {
       s.failed ? "Failed" : s.repeat === true ? "Repeated" : "—",
     ]),
   );
-  return `<details class="${a.failures.length ? "fail" : "pass"}"><summary>${status} · ${esc(a.job.variant)} · ${esc(a.job.case)} · #${String(a.job.repetition)} · ${format(a.ms)} ms</summary><p>Thinking: ${esc(a.effective ?? "unknown")} · Cost (USD): ${a.usage === null ? "Unavailable" : format(a.usage.costUsd, 6)} · Tokens in / out / cache read / write: ${format(a.usage?.inputTokens)} / ${format(a.usage?.outputTokens)} / ${format(a.usage?.cacheReadTokens)} / ${format(a.usage?.cacheWriteTokens)}</p>${a.turns
+  return `<details class="${a.failures.length ? "fail" : "pass"}"><summary>${status} · ${esc(a.job.variant)} · ${esc(a.job.case)} · #${String(a.job.repetition)} · ${format(a.ms)} ms</summary><p>Thinking: ${esc(a.effective ?? "unknown")} · Cost (USD): ${format(totalCost(a), 6)} · Tokens in / out / cache read / write: ${format(a.usage?.inputTokens)} / ${format(a.usage?.outputTokens)} / ${format(a.usage?.cacheReadTokens)} / ${format(a.usage?.cacheWriteTokens)}</p>${discoveryDetail(a)}${a.turns
     .map(
       (t) =>
         `<article><b>You</b> · ${format(t.at)} ms<br>${esc(t.user)}<br><b>Dipper</b><br>${esc(t.answer)}${t.questions.map((q) => `<p>${esc(q)}</p>`).join("")}</article><p>Checks: ${
@@ -127,7 +164,7 @@ function comparison(history: History, names: string[], records: Attempt[]) {
       }),
     ]);
   });
-  return `<h2>Compared with ${esc(groups[0]?.name ?? "")}</h2>${table(["Variant", "Cases", "Attempts passed", "Median ms", "Δ ms", "P95 ms", "Timed", "USD", "USD / success", "Priced", "Model calls", "Tool starts", "Commands", "Lists", "Describes", "Failed commands", "Repeats", "Clarifications", "Input", "Output", "Cache read", "Cache write"], summary)}<small>Counts are totals. A dash means unavailable. A case passes only if every attempt passed.</small>${table(["Case", ...groups.map((g) => g.name)], cases)}`;
+  return `<h2>Compared with ${esc(groups[0]?.name ?? "")}</h2>${table(["Variant", "Cases", "Attempts passed", "Median ms", "Δ ms", "P95 ms", "Timed", "USD", "USD / success", "Priced", "Model calls", "Tool starts", "Commands", "Lists", "Describes", "Failed commands", "Repeats", "Clarifications", "Input", "Output", "Cache read", "Cache write"], summary)}<small>Counts are totals. A dash means unavailable. A case passes only if every attempt passed.</small>${discoveryTable(groups)}${table(["Case", ...groups.map((g) => g.name)], cases)}`;
 }
 export function page(history: History, suite: string): string {
   const { manifest: m } = history;
@@ -142,7 +179,7 @@ export function page(history: History, suite: string): string {
   const settings = m.experiment.variants
     .map(
       (v) =>
-        `<p><b>${esc(v.name)}</b> · ${esc(v.model)} · Thinking requested: ${esc(v.thinking ?? "default")} · Instructions: ${esc(v.instructions ?? "none")}</p>`,
+        `<p><b>${esc(v.name)}</b> · ${esc(v.model)} · Thinking requested: ${esc(v.thinking ?? "default")} · Instructions: ${esc(v.instructions ?? "none")} · Discovery: ${esc(v.discovery ?? "standard")}</p>`,
     )
     .join("");
   const review = cases

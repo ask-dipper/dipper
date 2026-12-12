@@ -2,11 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { openAgent, type Agent, type AgentOptions } from "@dipper/agent";
-import { contextFor, readConfig, type Config, type Context } from "@dipper/core";
+import { contextFor, readConfig, type Config, type Context, type Decider } from "@dipper/core";
 import { makeAcmeRepo } from "../acme-repo.ts";
 import { ROOT } from "../checks/files.ts";
 import type { EvalCase } from "./case.ts";
 import { groupedChecks, type Reference, type RunRecord } from "./checks.ts";
+import { suggest } from "./discovery.ts";
 import { expectedOf } from "./main.ts";
 import type { Job, Prepared } from "./manifest.ts";
 import { plantedWeb, play } from "./run.ts";
@@ -39,18 +40,41 @@ async function clean(agent: Agent | undefined, dir: string | undefined, data: At
   }
 }
 
-function settings(plan: Prepared, job: Job): AgentOptions {
+async function settings(
+  plan: Prepared,
+  data: Attempt,
+  c: EvalCase,
+  context: Context,
+  decide?: Decider,
+): Promise<AgentOptions> {
+  const { job } = data;
   const variant = plan.manifest.experiment.variants.find((v) => v.name === job.variant);
   if (!variant) {
     throw new Error("Missing variant");
   }
-  const extra =
-    variant.instructions !== undefined ? plan.prompts.get(variant.instructions) : undefined;
+  const parts = [];
+  if (variant.instructions !== undefined) {
+    parts.push(plan.prompts.get(variant.instructions));
+  }
+  if (variant.discovery !== undefined && variant.discovery !== "standard") {
+    if (!decide) {
+      throw new Error("Missing Jev decider");
+    }
+    const { instructions, report } = await suggest(variant.discovery, c.ask, context, decide);
+    data.discovery = report;
+    if (c.expect.command) {
+      report.target = c.expect.command.name;
+    }
+    if (instructions) {
+      parts.push(instructions);
+    }
+  }
+  const extra = parts.join("\n\n");
   return {
     model: variant.model,
     installedModelsOnly: true,
     ...(variant.thinking ? { thinking: variant.thinking } : {}),
-    ...(extra !== undefined ? { experimentInstructions: extra } : {}),
+    ...(extra ? { experimentInstructions: extra } : {}),
   };
 }
 async function referenceFor(base: Config, c: ReturnType<typeof selectedCase>) {
@@ -130,6 +154,7 @@ export async function attempt(
   job: Job,
   factory: Factory = openAgent,
   clock?: () => number,
+  decide?: Decider,
 ): Promise<Attempt> {
   const c = selectedCase(plan, job);
   const trace = collect(job, clock);
@@ -148,11 +173,13 @@ export async function attempt(
       web: plantedWeb(c.plant.web),
       histories: history.histories,
     });
-    const verify = await workflow(c.name, await contextOf(c.as));
+    const context = await contextOf(c.as);
+    const verify = await workflow(c.name, context);
     stage = "reference";
     const expected = await referenceFor(base, c);
     stage = "setup";
-    agent = await factory(own, { ...settings(plan, job), tracer, onCommand, contextOf }, job);
+    const options = await settings(plan, data, c, context, decide);
+    agent = await factory(own, { ...options, tracer, onCommand, contextOf }, job);
     data.effective = effective(agent);
     stage = "agent";
     const record = await run(agent, c, trace, expected);

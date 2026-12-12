@@ -1,0 +1,5 @@
+as: sam@acme.com
+ask: "Read the full saved brand context and tell me whether it has any warnings."
+expect:
+  command: { name: context.get }
+  reply: true

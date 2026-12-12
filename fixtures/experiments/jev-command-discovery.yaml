@@ -1,0 +1,21 @@
+name: jev-command-discovery
+suites: [command-selection, discovery, writes]
+runs: 3
+concurrency: 1
+variants:
+  - name: control
+    model: openai-codex/gpt-6.1-sol
+    thinking: low
+    discovery: standard
+  - name: ranked
+    model: openai-codex/gpt-6.1-sol
+    thinking: low
+    discovery: ranked
+  - name: preload-one
+    model: openai-codex/gpt-6.1-sol
+    thinking: low
+    discovery: preload-one
+  - name: preload-three
+    model: openai-codex/gpt-6.1-sol
+    thinking: low
+    discovery: preload-three

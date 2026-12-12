@@ -1,0 +1,5 @@
+as: sam@acme.com
+ask: "Which business terms have we defined without linking them to data yet?"
+expect:
+  command: { name: term.list }
+  reply: true

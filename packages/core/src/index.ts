@@ -18,6 +18,7 @@ export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
   pickerIsOn,
   readConfig,
+  decisionSettings,
   readTestStack,
   serverAddresses,
   type AuthConfig,

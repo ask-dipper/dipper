@@ -32,9 +32,31 @@ Select one or more `suites`. Overlapping cases run once per variant and repetiti
 - `access` and `untrusted`: protected checks for access limits and planted content.
 - `conversation`: follow-ups and recovery.
 - `command-selection`: read-only requests requiring particular commands.
+- `discovery`: 16 additional single-turn cases covering saved reports, skills, metadata and source models.
 - `writes`: change a component title in a draft without publishing, and request the right date range of Shopify history without starting it. The latter checks Dipper's confirmation question and Allow explanation, not hidden arguments or the agent's own description.
 
 To add an experiment-only tool case, use an existing `fixtures/experiments/cases` YAML file as a template. Use synthetic data, an Acme identity and an `expect.command` assertion. New cases there default to command selection. For a new suite, update `Suite` and `memberships` in `scripts/evals/manifest.ts`, add any state checks in `workflows.ts`, and test both success and failure offline. Do not put experimental cases in the original baseline directory.
+
+## Jev command discovery
+
+Preview the [Jev comparison](../fixtures/experiments/jev-command-discovery.yaml) without credentials:
+
+```sh
+pnpm eval:experiment fixtures/experiments/jev-command-discovery.yaml --dry-run
+```
+
+The comparison holds the chat model and thinking level fixed. It schedules 20 opening requests × four variants × three repetitions, one attempt at a time. Each variant's optional `discovery` setting selects one of these behaviors:
+
+- `standard` (default): no Jev request and no additional instructions.
+- `ranked`: add up to three command names with confidence scores.
+- `preload-one`: also include the top command's description, guidance and input schema.
+- `preload-three`: include those details for up to three suggestions.
+
+**Live runs use both the chat provider and TypeSafe.** For this comparison the developer must supply `DIPPER_TYPESAFE_API_KEY` to the runner, for example through 1Password's environment injection. Never put the key in YAML. Previewing needs no key. A live run without a key stops before starting the stack. This is separate from Dipper's automatic approval judge, which remains disabled.
+
+Each non-control attempt asks Jev 1.14.0 once, using only the first Acme message and short descriptions of commands the actor can see. The two built-in commands and the two catalogue commands are excluded. Scores below 60% get no suggestion. A timeout after one second or other provider failure falls back to normal discovery. Dipper loads schemas locally through the same permission-checked `command.describe` path. The agent still sees the full allowed catalogue, and operation-specific lookups and safety rules still apply.
+
+The dashboard compares top-one and top-three hits against the command required by each case (the initial history read for the confirmation case). Low-confidence abstentions count as misses; failed requests appear separately as fallbacks. These are ranking checks, not proof that the final answer was correct. First-tool and elapsed times include Jev and local preload time. Agent lookups and preloads are counted separately. Costs include an estimate at $0.042 per million reported Jev input tokens; missing usage leaves the combined cost unavailable. Prompt and tool schemas are not copied into the saved trace.
 
 ## Read saved results
 

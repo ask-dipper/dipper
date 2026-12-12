@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { ROOT } from "../checks/files.ts";
+import { discoveryDecider } from "./discovery.ts";
 import { attempt, type Factory } from "./attempt.ts";
 import { historyRoot, rebuild } from "./history.ts";
 import { pooled } from "./main.ts";
@@ -30,13 +31,18 @@ function stack() {
     env: stackEnvironment(),
   });
 }
-export async function execute(plan: Prepared, root: string, factory?: Factory): Promise<boolean> {
+export async function execute(
+  plan: Prepared,
+  root: string,
+  factory?: Factory,
+  decide?: ReturnType<typeof discoveryDecider>,
+): Promise<boolean> {
   const { manifest } = plan;
   const dir = join(root, randomUUID());
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
   const jobs = manifest.jobs.map((job) => async () => {
-    const result = await attempt(plan, job, factory);
+    const result = await attempt(plan, job, factory, undefined, decide);
     await writeFile(join(dir, `${job.id}.attempt.json`), JSON.stringify(result), { flag: "wx" });
     return result.failures.length === 0;
   });
@@ -64,8 +70,9 @@ export async function experiment(args: string[], start = stack): Promise<number>
     }
     return 0;
   }
+  const decide = discoveryDecider(settings.variants);
   start();
-  const passed = await execute(plan, historyRoot);
+  const passed = await execute(plan, historyRoot, undefined, decide);
   console.log(join(historyRoot, "index.html"));
   return passed ? 0 : 1;
 }

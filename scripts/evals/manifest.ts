@@ -17,6 +17,7 @@ const Suite = Type.Enum([
   "untrusted",
   "conversation",
   "command-selection",
+  "discovery",
   "writes",
 ]);
 const Variant = Type.Object(
@@ -25,6 +26,7 @@ const Variant = Type.Object(
     model: Type.String({ pattern: "^[a-zA-Z0-9_-]+/[-a-zA-Z0-9_./:]+$" }),
     thinking: Type.Optional(ThinkingLevel),
     instructions: Type.Optional(Name),
+    discovery: Type.Optional(Type.Enum(["standard", "ranked", "preload-one", "preload-three"])),
   },
   strict,
 );
@@ -137,6 +139,17 @@ function memberships(c: EvalCase, extra: boolean): Static<typeof Suite>[] {
     ? [primary, "conversation"]
     : [primary];
 }
+function selectedSuites(
+  c: EvalCase,
+  extra: EvalCase[],
+  discovery: EvalCase[],
+  requested: Static<typeof Suite>[],
+) {
+  const groups: Static<typeof Suite>[] = discovery.includes(c)
+    ? ["discovery"]
+    : memberships(c, extra.includes(c));
+  return groups.filter((s) => requested.includes(s));
+}
 export function jobsFor({ cases, scoring, acme, experiment }: Cohort): Job[] {
   const jobs: Job[] = [];
   for (let repetition = 1; repetition <= experiment.runs; repetition++) {
@@ -185,10 +198,11 @@ export async function prepare(text: string): Promise<Prepared> {
   }
   const legacy = await loadCases(join(ROOT, "fixtures/evals"));
   const extra = await loadCases(join(folder, "cases"));
+  const discovery = await loadCases(join(folder, "discovery"));
   const selected = new Map<string, EvalCase>();
   const cases: Manifest["cases"] = [];
-  for (const c of [...legacy, ...extra]) {
-    const suites = memberships(c, extra.includes(c)).filter((s) => experiment.suites.includes(s));
+  for (const c of [...legacy, ...extra, ...discovery]) {
+    const suites = selectedSuites(c, extra, discovery, experiment.suites);
     if (!suites.length) {
       continue;
     }
