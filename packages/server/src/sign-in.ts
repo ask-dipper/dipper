@@ -20,6 +20,7 @@ import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { Pool } from "pg";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
+import { currentAccount } from "./app-grants.ts";
 import { postmark, postmarkMail, type Mail } from "./email.ts";
 import { invitesFor } from "./invites.ts";
 import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
@@ -283,10 +284,9 @@ async function forgetGoogleTokens(database: SignInOptions["database"]): Promise<
   }
 }
 
-/** Creates the sign-in tables the database lacks, and starts Better Auth. */
-export async function startSignIn(options: SignInOptions): Promise<SignIn> {
+function authSettings(options: SignInOptions) {
   const { baseUrl, google, sendLink, isListed, fetchClientFile } = options;
-  const authOptions = {
+  return {
     secret: options.secret,
     baseURL: baseUrl,
     basePath: "/api/auth",
@@ -309,16 +309,31 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     ],
     // The JWT plugin's own route would hand out session JWTs, which /mcp has no use for.
     disabledPaths: ["/token", ...API_TOKEN_ROUTES],
-    user: { validateUserInfo: checkPerson(isListed) },
+    user: {
+      validateUserInfo: checkPerson(isListed),
+      additionalFields: {
+        accessVersion: { type: "string", required: false, input: false, returned: false },
+      },
+    },
     rateLimit: RATE_LIMIT,
     logger: authLogger,
   } satisfies BetterAuthOptions;
+}
+
+/** Creates the sign-in tables the database lacks, and starts Better Auth. */
+export async function startSignIn(options: SignInOptions): Promise<SignIn> {
+  const { baseUrl, isListed } = options;
+  const authOptions = authSettings(options);
   // Before Better Auth starts, since it checks the tables as it starts.
   const { runMigrations } = await getMigrations(authOptions);
   await runMigrations();
   await forgetGoogleTokens(options.database);
   const auth = betterAuth(authOptions);
-  const readToken = tokenReader(baseUrl, async () => auth.api.getJwks());
+  const readToken = tokenReader(
+    baseUrl,
+    async () => auth.api.getJwks(),
+    async (claims) => currentAccount(await auth.$context, claims),
+  );
   const tokens = tokenStore(auth, isListed);
   const listed = listedIdentity(isListed, tokens);
   const apiToken = apiTokenReader(auth);

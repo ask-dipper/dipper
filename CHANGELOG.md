@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Removing someone in Dipper also revokes their connected apps. They must approve each app again if they return. Upgrade step: none. Sign-in adds an optional account field at startup.
 - Reports with many time buckets and comparisons spend less time filling gaps and formatting dates. Upgrade step: none.
 - Removing someone in Dipper ends their sessions across browsers. Adding them back requires a fresh sign-in. Upgrade step: none.
 - Breaking: hosted sign-in and page addresses require HTTPS. Upgrade step: set `DIPPER_PUBLIC_URL` to the proxy’s HTTPS origin and keep `DIPPER_WEB_URL` on loopback. Use only a scheme, hostname and optional port.
