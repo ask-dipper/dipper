@@ -6,7 +6,7 @@ from math import sqrt
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy import stats
+import scipy
 
 from dipper_data_core.statistics.common import (
     CAUSATION,
@@ -14,6 +14,7 @@ from dipper_data_core.statistics.common import (
     SIGNIFICANCE,
     Categories,
     evidence,
+    normal_p_value,
     result,
     table,
     trait_values,
@@ -66,7 +67,7 @@ def _binary_effect(name: str, inside: int, total: int, sizes: tuple[int, int]) -
     deviation = sqrt(pairs / 12 * ((n + 1) - ties / (n * (n - 1))))
     # Continuity correction moves U half a step toward its mean.
     z = max(0.0, abs(u - pairs / 2) - 0.5) / deviation
-    return Effect(name, 2 * u / pairs - 1, float(2 * stats.norm.sf(z)))
+    return Effect(name, 2 * u / pairs - 1, normal_p_value(z))
 
 
 def drivers(request: Request) -> Result:
@@ -94,7 +95,7 @@ def drivers(request: Request) -> Result:
         if isinstance(column, Categories):
             effects.extend(_categorical(trait, column, selected, sizes))
         else:
-            test = stats.mannwhitneyu(column[selected], column[~selected])
+            test = scipy.stats.mannwhitneyu(column[selected], column[~selected])
             effect = 2 * float(test.statistic) / (sizes[0] * sizes[1]) - 1
             effects.append(Effect(trait, effect, float(test.pvalue)))
     previous = 0.0

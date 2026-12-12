@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 import numpy as np
+import scipy
 from numpy.typing import NDArray
 
 from dipper_data_core.statistics.schema import Column, Evidence, Method, Request, Result, Row, Table
@@ -17,6 +18,11 @@ CAUSATION = "A link doesn't show that one causes the other."
 NOT_ENOUGH = "There isn't enough data to answer this yet."
 WHOLE, TENTHS, HUNDREDTHS = 100, 10, 0.01
 type Vector = NDArray[np.float64]
+
+
+def normal_p_value(z: float) -> float:
+    """Two-sided standard normal tail, using SciPy's CDF without loading its ranking tests."""
+    return float(2 * scipy.special.ndtr(-abs(z)))
 
 
 def numbers(rows: list[Row], field: str) -> Vector:

@@ -10,6 +10,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Dipper limits sign-in and OAuth request bodies to 1 MiB, including streamed forms. Upgrade step: none.
 
+## 0.3.2
+
+- Short anomaly checks, trends with a chosen season and customer comparisons using only categories start faster. Upgrade step: none.
+
 ## 0.3.1
 
 - Comparing customer groups runs faster and uses less memory for traits such as channel and region. Upgrade step: none.
