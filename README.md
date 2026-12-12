@@ -65,7 +65,7 @@ pnpm web:chat  # the same, with chat on a real AI model (also takes a client nam
 pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'
 ```
 
-For faster CSV downloads past 50,000 rows, run `pnpm setup:native` with a current stable Rust
+For faster large CSV downloads and SQL over many Cube rows, run `pnpm setup:native` with a stable Rust
 toolchain in the checkout that runs the server or CLI, then restart it. This tests and builds
 the optional Cube reader for your machine. Repeat after changing the Rust sources or lockfile.
 A pinned web release tries this on its first build if Cargo is installed. Dipper uses

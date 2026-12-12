@@ -4,6 +4,7 @@
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { load, loadQuery, type CubeConnection, type LoadRequest } from "./client.ts";
+import { appendTo, columnReader, type SqlPage } from "./column-page.ts";
 import { checkedPaging, PAGE_SIZE } from "./download.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "./schema.ts";
 
@@ -25,7 +26,7 @@ export interface SqlRead {
 export interface PagedQuery {
   readonly columns: QueryResult["columns"];
   readonly total?: number;
-  readonly pages: AsyncIterable<QueryResult>;
+  readonly pages: AsyncIterable<SqlPage>;
 }
 
 /** All date ranges of one SQL query count against the same limit, even when read concurrently. */
@@ -33,7 +34,7 @@ interface RowBudget {
   remaining: number;
 }
 
-function counted(page: QueryResult, budget: RowBudget | undefined): QueryResult {
+function counted<T extends SqlPage>(page: T, budget: RowBudget | undefined): T | QueryResult {
   if (budget === undefined) {
     return page;
   }
@@ -42,7 +43,7 @@ function counted(page: QueryResult, budget: RowBudget | undefined): QueryResult 
 }
 
 /** We look up each value by name. Cube may reorder annotations, but must give every column once. */
-export function checkSqlColumns(columns: QueryResult["columns"], page: QueryResult): void {
+export function checkSqlColumns(columns: QueryResult["columns"], page: SqlPage): void {
   const received = new Map(page.columns.map((column) => [column.name, column]));
   if (
     received.size !== page.columns.length ||
@@ -78,7 +79,7 @@ export async function openForSql(
           throw new Error("The rows for this SQL query have already been opened.");
         }
         opened = true;
-        return everyPage(cube, request, options);
+        return everyPage(cube, request, options, columns);
       },
     },
   };
@@ -116,7 +117,7 @@ export async function loadEveryRow(
 
 /** App datasets and date ranges waiting their turn in DuckDB need their rows together. */
 async function collected(
-  pages: AsyncIterable<QueryResult>,
+  pages: AsyncIterable<SqlPage>,
   columns?: QueryResult["columns"],
 ): Promise<QueryResult> {
   const result: QueryResult = { columns: [], rows: [], truncated: false };
@@ -126,9 +127,7 @@ async function collected(
     }
     result.columns = page.columns;
     result.truncated = page.truncated;
-    for (const row of page.rows) {
-      result.rows.push(row);
-    }
+    appendTo(result.rows, page);
   }
   return result;
 }
@@ -137,12 +136,13 @@ async function* everyPage(
   cube: CubeConnection,
   request: LoadRequest,
   options: SqlRead,
-): AsyncGenerator<QueryResult> {
+  columns?: QueryResult["columns"],
+): AsyncGenerator<SqlPage> {
   const { timeLimitMs = SQL_READ_TIME_LIMIT_MS } = options;
   const timeUp = AbortSignal.timeout(timeLimitMs);
   const signal = AbortSignal.any([timeUp, ...(request.signal ? [request.signal] : [])]);
   try {
-    yield* pagesUntil(cube, { ...request, signal }, options);
+    yield* pagesUntil(cube, { ...request, signal }, options, columns);
   } catch (error) {
     if (timeUp.aborted) {
       const seconds = String(timeLimitMs / 1000);
@@ -161,23 +161,37 @@ async function* pagesUntil(
   cube: CubeConnection,
   request: LoadRequest,
   { maxRows = SQL_ROW_LIMIT, pageSize = PAGE_SIZE, budget }: SqlRead,
-): AsyncGenerator<QueryResult> {
+  expected: QueryResult["columns"] | undefined,
+): AsyncGenerator<SqlPage> {
   const end = Math.min(request.query.limit ?? Number.POSITIVE_INFINITY, maxRows + 1);
   const { fixed, facts } = await checkedPaging(cube, request);
+  let direct = columnReader(expected);
   let offset = 0;
   for (;;) {
     const limit = Math.min(pageSize, end - offset);
-    const { columns, rows } = await load(cube, fixed, facts, { limit, offset });
-    const count = rows.length;
-    const truncated = offset + count > maxRows;
-    if (truncated) {
-      rows.length = maxRows - offset;
+    const { columns, rows } = await load(cube, fixed, facts, { limit, offset }, direct);
+    if (offset === 0 && expected === undefined) {
+      direct = columnReader(columns);
     }
-    const page = counted({ columns, rows, truncated }, budget);
+    const count = rows.length;
+    const page = limited(columns, rows, maxRows - offset, budget);
     yield page;
     offset += count;
     if (page.truncated || count < limit || offset >= end) {
       return;
     }
   }
+}
+
+function limited(
+  columns: SqlPage["columns"],
+  rows: SqlPage["rows"],
+  remaining: number,
+  budget: RowBudget | undefined,
+): SqlPage {
+  const truncated = rows.length > remaining;
+  if (truncated) {
+    rows.length = remaining;
+  }
+  return counted({ columns, rows, truncated }, budget);
 }

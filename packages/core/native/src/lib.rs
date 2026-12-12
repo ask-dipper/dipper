@@ -1,4 +1,4 @@
-//! Read one regular Cube /load page directly into whole rows of CSV. TypeScript checks
+//! Read one regular Cube /load page directly into CSV or SQL columns. TypeScript checks
 //! the annotation and decides which columns may be read. Anything outside this subset
 //! goes back through the usual reader with the original bytes.
 use napi_derive::napi;
@@ -67,7 +67,19 @@ impl<'a, 'de: 'a> Deserialize<'de> for Row<'a> {
     }
 }
 
-fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page> {
+struct Projection<'a> {
+    annotation: &'a str,
+    rows: Vec<Row<'a>>,
+    positions: Vec<Option<usize>>,
+}
+
+impl Row<'_> {
+    fn text(&self, position: Option<usize>) -> Option<&str> {
+        position.and_then(|i| self.0[i].1.as_ref().map(|text| text.0.as_ref()))
+    }
+}
+
+fn project<'a>(input: &'a [u8], columns: &[Column]) -> Option<Projection<'a>> {
     // serde also accepts a sequence for a struct. The Cube reply must be an object.
     if !input.trim_ascii_start().starts_with(b"{") {
         return None;
@@ -76,45 +88,52 @@ fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page
     if reply.error.is_some() {
         return None;
     }
-    let mut page = Page {
-        annotation: reply.annotation.get().into(),
-        count: reply.data.len().try_into().ok()?,
-        chunks: Vec::new(),
-    };
-    let Some(Row(first)) = reply.data.first() else {
-        return Some(page);
-    };
-    // Project in query order. JSON.parse keeps the last occurrence of a repeated key.
-    let positions: Vec<_> = columns
-        .iter()
-        .map(|column| first.iter().rposition(|(key, _)| *key == column.name))
-        .collect();
-    const CHUNK_BYTES: usize = 64 * 1024;
-    let mut chunk = String::with_capacity(CHUNK_BYTES);
-    let mut number = ryu_js::Buffer::new();
+    let first = reply.data.first().map_or(&[][..], |row| &row.0[..]);
     for Row(row) in &reply.data {
         if row.len() != first.len() || row.iter().zip(first).any(|(a, b)| a.0 != b.0) {
             return None;
         }
+    }
+    // Project in query order. JSON.parse keeps the last occurrence of a repeated key.
+    let positions = columns
+        .iter()
+        .map(|column| first.iter().rposition(|(key, _)| *key == column.name))
+        .collect();
+    Some(Projection {
+        annotation: reply.annotation.get(),
+        rows: reply.data,
+        positions,
+    })
+}
+
+fn finite(text: &str) -> Option<f64> {
+    let value: f64 = text.parse().ok()?;
+    value.is_finite().then_some(value)
+}
+
+fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page> {
+    let data = project(input, columns)?;
+    let mut page = Page {
+        annotation: data.annotation.into(),
+        count: data.rows.len().try_into().ok()?,
+        chunks: Vec::new(),
+    };
+    const CHUNK_BYTES: usize = 64 * 1024;
+    let mut chunk = String::with_capacity(CHUNK_BYTES);
+    let mut number = ryu_js::Buffer::new();
+    for row in &data.rows {
         if let Some(value) = period {
             chunk.push_str(value);
         }
-        for (index, (column, position)) in columns.iter().zip(&positions).enumerate() {
+        for (index, (column, position)) in columns.iter().zip(&data.positions).enumerate() {
             if index > 0 || period.is_some() {
                 chunk.push(',');
             }
-            let value = position.and_then(|i| row[i].1.as_ref());
-            match value {
+            match row.text(*position) {
                 None if column.zero => chunk.push('0'),
                 None => (),
-                Some(Text(text)) if column.numeric => {
-                    let value: f64 = text.parse().ok()?;
-                    if !value.is_finite() {
-                        return None;
-                    }
-                    chunk.push_str(number.format_finite(value));
-                }
-                Some(Text(text)) => field(&mut chunk, text),
+                Some(text) if column.numeric => chunk.push_str(number.format_finite(finite(text)?)),
+                Some(text) => field(&mut chunk, text),
             }
         }
         chunk.push_str("\r\n");
@@ -146,4 +165,43 @@ fn field(out: &mut String, text: &str) {
     if quoted {
         out.push('"');
     }
+}
+
+// One Node-API value per column. All Cube numbers must be finite, so NaN is
+// unambiguous as a null. Text travels as a single JSON array, including its nulls.
+pub enum Values {
+    Numbers(Vec<f64>),
+    Text(String),
+}
+
+pub struct Batch {
+    pub annotation: String,
+    pub count: u32,
+    pub fields: Vec<Values>,
+}
+
+fn read_columns(input: &[u8], columns: &[Column]) -> Option<Batch> {
+    let data = project(input, columns)?;
+    let mut fields = Vec::with_capacity(columns.len());
+    for (column, position) in columns.iter().zip(data.positions) {
+        let cells = data.rows.iter().map(|row| row.text(position));
+        if column.numeric {
+            let mut numbers = Vec::with_capacity(data.rows.len());
+            for cell in cells {
+                numbers.push(match cell {
+                    Some(text) => finite(text)?,
+                    None => f64::NAN,
+                });
+            }
+            fields.push(Values::Numbers(numbers));
+        } else {
+            let text = serde_json::to_string(&cells.collect::<Vec<_>>()).ok()?;
+            fields.push(Values::Text(text));
+        }
+    }
+    Some(Batch {
+        annotation: data.annotation.into(),
+        count: data.rows.len().try_into().ok()?,
+        fields,
+    })
 }
