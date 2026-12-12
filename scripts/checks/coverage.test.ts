@@ -20,12 +20,18 @@ test("measures production source and scripts, including files no test imports", 
   expect(files.filter(measured)).toEqual(files.slice(0, 3));
 });
 
-test("counts the union of the shards, including both arms of a branch and uncalled functions", () => {
-  const path = "packages/charts/src/axis.ts";
+const path = "packages/charts/src/axis.ts";
+
+function sample() {
   const map = createCoverageMap({});
   const instrument = createInstrumenter();
   instrument.instrumentSync("function label(x) { return x ? 1 : 0; }", path);
   map.addFileCoverage(instrument.lastFileCoverage());
+  return map;
+}
+
+test("combines the shard counts and measures both arms of a branch", () => {
+  const map = sample();
   const hit = (branches: number[]): Hits => ({
     [path]: { s: { 0: 1 }, f: { 0: 1 }, b: { 0: branches } },
   });
@@ -36,12 +42,28 @@ test("counts the union of the shards, including both arms of a branch and uncall
   expect(coverageProblems(map)).toHaveLength(2);
   addHits(map, hit([0, 1]));
   expect(coverageProblems(map)).toEqual([]);
+  expect(map.fileCoverageFor(path).data).toMatchObject({
+    s: { 0: 3 },
+    f: { 0: 3 },
+    b: { 0: [2, 1] },
+  });
+});
+
+test.each([
+  ["a missing statement", { s: {}, f: { 0: 1 }, b: { 0: [1, 0] } }],
+  ["a different function ID", { s: { 0: 1 }, f: { 1: 1 }, b: { 0: [1, 0] } }],
+  ["a missing branch arm", { s: { 0: 1 }, f: { 0: 1 }, b: { 0: [1] } }],
+  ["an extra branch", { s: { 0: 1 }, f: { 0: 1 }, b: { 0: [1, 0], 1: [0] } }],
+])("rejects counters for the right file with %s", (_problem, counts) => {
+  expect(() => {
+    addHits(sample(), { [path]: counts });
+  }).toThrow(path);
 });
 
 test("rejects malformed counters and source files outside the report", () => {
-  const map = createCoverageMap({});
+  const map = sample();
   expect(() => {
-    addHits(map, { sample: { s: {}, f: {}, b: { 0: ["1"] } } });
+    addHits(map, { [path]: { s: { 0: 1 }, f: { 0: 1 }, b: { 0: ["1", 0] } } });
   }).toThrow();
   expect(() => {
     addHits(map, { sample: { s: {}, f: {}, b: {} } });

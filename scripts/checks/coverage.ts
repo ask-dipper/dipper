@@ -3,10 +3,10 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, resolve } from "node:path";
-import coverage, { type CoverageMap } from "istanbul-lib-coverage";
+import coverage, { type CoverageMap, type FileCoverage } from "istanbul-lib-coverage";
 import { createInstrumenter } from "istanbul-lib-instrument";
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
+import { Compile } from "typebox/compile";
 import { repoFiles, report, ROOT } from "./files.ts";
 import { runTests } from "./run-tests.ts";
 
@@ -54,11 +54,37 @@ const Hits = Type.Record(
 );
 export type Hits = Static<typeof Hits>;
 
+const reports = Compile(Hits);
+
+function mismatch(file: string): never {
+  throw new Error(`Coverage counters do not match ${file}.`);
+}
+
+// Every worker reads the same instrumented code. Add its counters by ID instead of
+// matching source locations again for every module loaded by every test file.
+function addFile(entry: FileCoverage, counts: Hits[string]): void {
+  for (const group of ["s", "f", "b"] as const) {
+    if (Object.keys(entry[group]).length !== Object.keys(counts[group]).length) {
+      mismatch(entry.path);
+    }
+  }
+  for (const group of ["s", "f"] as const) {
+    for (const [id, total] of Object.entries(entry[group])) {
+      entry[group][id] = total + (counts[group][id] ?? mismatch(entry.path));
+    }
+  }
+  for (const [id, branch] of Object.entries(entry.b)) {
+    const hits = counts.b[id];
+    if (hits?.length !== branch.length) {
+      mismatch(entry.path);
+    }
+    entry.b[id] = branch.map((total, i) => total + (hits[i] ?? mismatch(entry.path)));
+  }
+}
+
 export function addHits(map: CoverageMap, data: unknown): void {
-  const hits = Value.Parse(Hits, data);
-  for (const [file, counts] of Object.entries(hits)) {
-    const entry = map.fileCoverageFor(file);
-    entry.merge({ ...entry.data, ...counts });
+  for (const [file, counts] of Object.entries(reports.Parse(data))) {
+    addFile(map.fileCoverageFor(file), counts);
   }
 }
 
