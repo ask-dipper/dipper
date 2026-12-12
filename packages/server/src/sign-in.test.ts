@@ -53,6 +53,21 @@ describe("sign-in with an emailed link", () => {
     expect(await started.signIn.emailOf({ cookie: cookiesOf(opened) })).toBe("sam@acme.com");
   });
 
+  it("accepts a streamed sign-in within the limit and preserves its callback", async () => {
+    const started = await start();
+    const email = "sam@acme.com";
+    const callbackURL = "/apps/weekly-sales?region=Québec&view=orders";
+    const reply = await call(
+      started.port,
+      "/api/auth/sign-in/magic-link",
+      { email, callbackURL },
+      { "transfer-encoding": "chunked" },
+    );
+    expect(reply.status).toBe(200);
+    const link = new URL(started.sent.get(email) ?? "");
+    expect(link.searchParams.get("callbackURL")).toBe(callbackURL);
+  });
+
   it("returns to a page with its inputs, and refuses to return to another site", async () => {
     const started = await start();
     const ask = async (callbackURL: string) =>
