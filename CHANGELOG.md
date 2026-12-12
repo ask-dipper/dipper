@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.2.0
+
 - Large CSV downloads with multibyte text finish when the browser requests an uncompressed file. Upgrade step: none.
 - Chat keeps the newest answer in view as it loads, unless you scroll up to read earlier messages. Upgrade step: none.
 - Home finds its metrics faster. Search and chat respond faster as you type. A dotted capital İ no longer freezes suggestions. Upgrade step: none.
