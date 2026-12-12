@@ -120,3 +120,52 @@ fn sql_returns_no_partial_columns_when_the_response_needs_the_normal_reader() {
         );
     }
 }
+
+#[test]
+fn keeps_only_one_header_for_all_rows_and_counts_empty_objects() {
+    let response: Reply = serde_json::from_str(
+        r#"{"data":[{"sku":"a","sum":"1"},{"sku":"b","sum":null}],"annotation":{}}"#,
+    )
+    .unwrap();
+    assert_eq!(response.data.count, 2);
+    assert_eq!(response.data.fields.len(), 2);
+    assert_eq!(response.data.fields[0].name, "sku");
+    assert_eq!(response.data.fields[1].cells.len(), 2);
+    let page = read("[{},{},{}]").unwrap();
+    assert_eq!(page.count, 3);
+    assert_eq!(page.chunks.concat(), "current,,0,\r\n".repeat(3));
+}
+
+#[test]
+fn defers_changes_in_the_order_or_number_of_keys_even_on_the_last_row() {
+    for last in [
+        r#"{"sum":"1","sku":"x"}"#,
+        r#"{"sku":"x"}"#,
+        r#"{"sku":"x","sum":"1","extra":"c"}"#,
+        r#"{"sku":"x","sum":{}}"#,
+    ] {
+        let data = format!(r#"[{{"sku":"x","sum":"1"}},{{"sku":"b","sum":"2"}},{last}]"#);
+        assert!(read(&data).is_none(), "{data}");
+        let reply = format!(r#"{{"data":{data},"annotation":{{}}}}"#);
+        assert!(
+            read_columns(reply.as_bytes(), &columns()).is_none(),
+            "{data}"
+        );
+    }
+}
+
+#[test]
+fn missing_text_is_null_for_every_row_and_empty_pages_still_have_columns() {
+    for (rows, expected) in [("[]", "[]"), ("[{},{}]", "[null,null]")] {
+        let input = format!(r#"{{"annotation":{{}},"data":{rows}}}"#);
+        let page = read_columns(input.as_bytes(), &columns()).unwrap();
+        let [Values::Text(sku), Values::Numbers(sum), Values::Numbers(avg)] = &page.fields[..]
+        else {
+            panic!("wrong column order")
+        };
+        assert_eq!(sku, expected);
+        assert_eq!(sum.len(), page.count as usize);
+        assert_eq!(avg.len(), page.count as usize);
+        assert!(sum.iter().chain(avg).all(|n| n.is_nan()));
+    }
+}
