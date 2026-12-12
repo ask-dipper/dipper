@@ -84,6 +84,21 @@ describe("load.list", () => {
 });
 
 describe("load.cadence.preview", () => {
+  it.each([
+    ["every_5_minutes", true],
+    ["hourly", false],
+    ["daily", false],
+  ] as const)("advises on %s for library loads", async (cadence, canOverlap) => {
+    const { context, loads } = await setUp();
+    loads.list.mockResolvedValue([{ ...ORDERS, origin: "library" }]);
+    await expect(
+      runCommand("load.cadence.preview", input(cadence), context),
+    ).resolves.toMatchObject({
+      ok: true,
+      result: { recommended: "hourly", canOverlap },
+    });
+  });
+
   it("shows the change in words and every cadence allowed, and changes nothing", async () => {
     const { context, file, loads } = await setUp();
     await expect(runCommand("load.cadence.preview", input("daily"), context)).resolves.toEqual({

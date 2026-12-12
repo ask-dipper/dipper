@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- `load.cadence.preview` and `load.cadence.set` now report the recommended cadence and whether runs can overlap for library sources. Upgrade step: none.
+
 ## 0.1.21
 
 - Extending a source's history, changing how often it loads, and turning a source on no longer fail with "Dagster didn't answer within 15 seconds" on a stack whose code location takes longer than that to reload. Dipper now waits up to a minute for the reload. Before, it gave up, put `client.yaml` back, and left Dagster briefly showing the new setting. Upgrade step: none.
