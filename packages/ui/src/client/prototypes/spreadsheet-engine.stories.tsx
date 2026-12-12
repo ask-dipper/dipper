@@ -1,62 +1,11 @@
 // PROTOTYPE #273. Compare the native editor against Spreadsheet models in Storybook.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ChevronDown, ChevronRight, Database, LockKeyhole, RefreshCw, History } from "lucide-react";
+import { ChevronRight, RefreshCw, History } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
+import { AddTab, Sources } from "./spreadsheet/tabs.tsx";
 import { Bird } from "../brand/bird.tsx";
 import type { Editor } from "./spreadsheet/engine.ts";
-
-function Source({ editor, latest }: { editor: Editor | undefined; latest: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" disabled={!editor}>
-          <Database />
-          Acme actuals
-          <ChevronDown />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-3 bg-card text-sm">
-        <div className="flex items-center gap-2 font-semibold">
-          <LockKeyhole size={14} />
-          Actuals!B2:D4
-        </div>
-        <p className="text-fg-2">
-          Monthly totals from Acme’s sample warehouse for October through December 2026.
-        </p>
-        <dl className="space-y-1 text-xs">
-          {["Net revenue", "Cost of goods", "Marketing spend"].map((name, i) => (
-            <div key={name} className="flex justify-between">
-              <dt>{name}</dt>
-              <dd className="font-mono text-fg-2">
-                {["sales.net_revenue", "sales.cogs", "marketing.spend"][i]}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="border-t pt-3">
-          December revenue{" "}
-          <strong className="float-right">{latest ? "$955,000" : "$940,000"}</strong>
-        </p>
-        <p className="text-xs text-fg-2">
-          Refresh replaces the source values. Your formulas and assumptions stay in the workbook.
-        </p>
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => {
-            editor?.reveal();
-            setOpen(false);
-          }}
-        >
-          Show source cells
-        </Button>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 function ConnectedPlan() {
   const host = useRef<HTMLDivElement>(null);
@@ -125,7 +74,7 @@ function ConnectedPlan() {
           <span aria-live="polite" className="hidden text-fg-2 md:block">
             {latest ? "Dec revenue +$15,000" : ""}
           </span>
-          <Source editor={editor} latest={latest} />
+          {editor && <Sources editor={editor} latest={latest} />}
           <Button variant="outline" size="sm" disabled={!editor} onClick={refresh}>
             {latest ? <History /> : <RefreshCw />}
             {latest ? "Restore sample" : "Refresh sample"}
@@ -133,7 +82,8 @@ function ConnectedPlan() {
         </div>
       </header>
       <main className="relative min-h-0 flex-1">
-        <div ref={host} className="absolute inset-0" />
+        <div ref={host} className="absolute inset-0 [&_section[data-range-selector]]:pl-12!" />
+        {editor && <AddTab editor={editor} latest={latest} />}
         {(!editor || error) && (
           <div
             role="status"

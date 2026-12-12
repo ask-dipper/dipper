@@ -1,5 +1,9 @@
 // PROTOTYPE #273. Only the sample source is simulated. Univer owns all calculations after load.
 import {
+  InsertSheetMutation,
+  SetDefinedNameMutation,
+  type FWorkbook,
+  type FWorksheet,
   SetRangeFontFamilyCommand,
   SetRangeValuesMutation,
   UniverSheetsCorePreset,
@@ -7,6 +11,8 @@ import {
 import enUS from "@univerjs/preset-sheets-core/locales/en-US";
 import {
   createUniver,
+  mergeWorksheetSnapshotWithDefault,
+  CellValueType,
   BooleanNumber,
   VerticalAlign,
   LocaleType,
@@ -16,6 +22,8 @@ import {
 } from "@univerjs/presets";
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { initial, lines, model, period, type Cell } from "./plan.ts";
+
+import { baseData, extent, sample, type Dataset, type Query } from "./warehouse.ts";
 
 type Grid = Record<number, Record<number, ICellData>>;
 const currency = '"$"#,##0;[Red]("$"#,##0);"-"';
@@ -41,22 +49,34 @@ const actual: IStyleData = {
 };
 const sourceRows = [0, 3, 5];
 
-function actuals(latest: boolean): Grid {
-  const data = model(initial, latest).slice(0, 3);
-  const header: Record<number, ICellData> = { 0: { v: "Acme · Monthly", s: band } };
+function sourceGrid(data: Dataset): Grid {
+  const header: Record<number, ICellData> = { 0: { v: data.heading, s: band } };
   const cells: Grid = { 0: header };
-  for (const [i, month] of data.entries()) {
-    header[i + 1] = { v: period(i), s: band };
-    for (const [row, index] of sourceRows.entries()) {
-      const cell = month[index];
-      if (!cell) {
-        throw new Error("Missing source value");
-      }
-      const values = (cells[row + 1] ??= {
-        0: { v: cell.name, s: { bl: BooleanNumber.TRUE, vt: VerticalAlign.MIDDLE } },
-      });
-      values[i + 1] = { v: cell.value, s: actual };
+  for (const [i, month] of data.months.entries()) {
+    header[i + 1] = { v: month, s: band };
+  }
+  for (const [i, row] of data.rows.entries()) {
+    const values: Record<number, ICellData> = { 0: { v: row.label, s: band } };
+    for (const [col, v] of row.values.entries()) {
+      values[col + 1] = { v, s: actual };
     }
+    cells[i + 1] = values;
+  }
+  return cells;
+}
+
+function csvGrid(rows: string[][]): Grid {
+  const cells: Grid = {};
+  for (const [i, row] of rows.entries()) {
+    const values: Record<number, ICellData> = {};
+    for (const [j, v] of row.entries()) {
+      // Keep pasted formulas as literal text. Only plain decimal amounts become numbers.
+      const number = i > 0 && /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v) && v.length < 16;
+      values[j] = number
+        ? { v: Number(v), t: CellValueType.NUMBER }
+        : { v, t: CellValueType.STRING, s: i === 0 ? band : null };
+    }
+    cells[i] = values;
   }
   return cells;
 }
@@ -145,7 +165,7 @@ function snapshot(): Partial<IWorkbookData> {
         ...dimensions,
         id: "actuals",
         name: "Actuals",
-        cellData: actuals(false),
+        cellData: sourceGrid(baseData(false)),
       },
       scratch: { ...dimensions, id: "scratch", name: "Scratch" },
     },
@@ -155,7 +175,13 @@ function snapshot(): Partial<IWorkbookData> {
 export interface Editor {
   protectedSheet: Promise<void>;
   dispose: () => void;
-  reveal: () => void;
+  sources: (latest: boolean) => Dataset[];
+  current: () => string;
+  target: () => string | undefined;
+  insert: (key: string) => void;
+  connect: (query: Query, name: string, latest: boolean) => Promise<void>;
+  add: (name?: string, rows?: string[][]) => void;
+  reveal: (data: Dataset) => void;
   refresh: (latest: boolean) => boolean;
 }
 export function mount(container: HTMLElement): Editor {
@@ -171,6 +197,8 @@ export function mount(container: HTMLElement): Editor {
       UniverSheetsCorePreset({
         container,
         ribbonType: "simple",
+        sheets: { protectedRangeShadow: false },
+        footer: { addSheetButtonConfig: { show: false } },
         menu: { [SetRangeFontFamilyCommand.id]: { hidden: true } },
         customFontFamily: { override: true, list: [{ value: family, label: family }] },
       }),
@@ -182,40 +210,158 @@ export function mount(container: HTMLElement): Editor {
     throw new Error("Missing Actuals");
   }
   const newTab = univerAPI.addEvent(univerAPI.Event.SheetCreated, ({ worksheet }) => {
-    worksheet.setDefaultStyle({ ff: family });
+    const existing = worksheet.getDefaultStyle();
+    if (existing === undefined || existing === null) {
+      worksheet.setDefaultStyle({ ff: family });
+    }
   });
-  book.insertDefinedName("actual_revenue", "Actuals!$B$2:$D$2");
-  book.insertDefinedName("forecast_revenue", "Forecast!$E$2:$G$2");
-  book.insertDefinedName("gross_profit", "Forecast!$E$6:$G$6");
-  book.insertDefinedName("contribution", "Forecast!$E$11:$G$11");
+  const define = (key: string, ref: string) => {
+    const range = book
+      .newDefinedNameBuilder()
+      .setName(key)
+      .setRef(ref)
+      .setScopeToWorkbook()
+      .build();
+    univerAPI.syncExecuteCommand(SetDefinedNameMutation.id, range);
+  };
+  registerRows(define, baseData(false));
+  define("forecast_revenue", "Forecast!$E$2:$G$2");
+  define("gross_profit", "Forecast!$E$6:$G$6");
+  define("contribution", "Forecast!$E$11:$G$11");
   const mode = new MutationObserver(() => {
     univerAPI.toggleDarkMode(dark());
   });
   mode.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-  const permission = sheet.getWorksheetPermission();
+  const sources = new Map<string, (latest: boolean) => Dataset>([["actuals", baseData]]);
+  const guard = (event: { worksheet: FWorksheet; cancel?: boolean }) => {
+    if (sources.has(event.worksheet.getSheetId())) {
+      event.cancel = true;
+    }
+  };
+  const deletion = univerAPI.addEvent(univerAPI.Event.BeforeSheetDelete, guard);
+  const rename = univerAPI.addEvent(univerAPI.Event.BeforeSheetNameChange, guard);
+  const write = (id: string, data: Dataset) =>
+    univerAPI.syncExecuteCommand(SetRangeValuesMutation.id, {
+      unitId: book.getId(),
+      subUnitId: id,
+      cellValue: sourceGrid(data),
+    });
   return {
-    protectedSheet: permission
-      .protect({ name: "Acme actuals" })
-      .then(async () => permission.setReadOnly()),
+    protectedSheet: protect(sheet),
     dispose: () => {
       newTab.dispose();
+      deletion.dispose();
+      rename.dispose();
       mode.disconnect();
       // Let React finish removing the story before unmounting Univer's own React root.
       queueMicrotask(() => {
         univer.dispose();
       });
     },
-    reveal: () => {
-      book.setActiveSheet(sheet);
-      sheet.setActiveRange(sheet.getRange("B2:D4"));
-    },
-    refresh: (latest: boolean) => {
-      // A source refresh should never undo a person's edit or put the source on their undo stack.
-      return univerAPI.syncExecuteCommand(SetRangeValuesMutation.id, {
+    ...tabActions(book),
+    sources: (latest) => Array.from(sources.values(), (read) => read(latest)),
+    connect: async (query, name, latest) => {
+      const read = (fresh: boolean) => sample(query, name, fresh);
+      const data = read(latest);
+      checkName(book, data);
+      const id = crypto.randomUUID();
+      // Warehouse imports live outside the sheet's edit history, just like refresh.
+      const added = univerAPI.syncExecuteCommand(InsertSheetMutation.id, {
         unitId: book.getId(),
-        subUnitId: sheet.getSheetId(),
-        cellValue: actuals(latest),
+        index: book.getSheets().length,
+        sheet: mergeWorksheetSnapshotWithDefault({
+          ...dimensions,
+          id,
+          name: data.name,
+          cellData: sourceGrid(data),
+        }),
       });
+      const imported = book.getSheetBySheetId(id);
+      if (!added || !imported) {
+        throw new Error("Could not create the warehouse tab.");
+      }
+      await protect(imported);
+      registerRows(define, data);
+      sources.set(id, read);
+      book.setActiveSheet(imported);
+    },
+    refresh: (latest) => Array.from(sources).every(([id, read]) => write(id, read(latest))),
+  };
+}
+
+async function protect(sheet: FWorksheet): Promise<void> {
+  const permissions = sheet.getWorksheetPermission();
+  await permissions.protect({ name: sheet.getSheetName() });
+  await permissions.setReadOnly();
+}
+
+function checkName(book: FWorkbook, data: Dataset) {
+  if (!/^[a-zA-Z][a-zA-Z0-9 _-]{0,30}$/.test(data.name)) {
+    throw new Error(
+      "Start with a letter and use up to 31 letters, digits, spaces, dashes or underscores.",
+    );
+  }
+  if (
+    book.getSheets().some((s) => s.getSheetName().toLowerCase() === data.name.toLowerCase()) ||
+    data.rows.some((row) => book.getDefinedName(row.key))
+  ) {
+    throw new Error("This tab or its named ranges already exist. Choose another name.");
+  }
+}
+
+function registerRows(define: (key: string, ref: string) => void, data: Dataset) {
+  const end = String.fromCharCode(65 + data.months.length);
+  for (const [i, row] of data.rows.entries()) {
+    const r = String(i + 2);
+    define(row.key, `'${data.name}'!$B$${r}:$${end}$${r}`);
+  }
+}
+
+function blankTarget(book: FWorkbook) {
+  const range = book.getActiveRange();
+  if (!range || range.getWidth() !== 1 || range.getHeight() !== 1 || !range.isBlank()) {
+    return;
+  }
+  if (
+    !book.getActiveSheet().getWorksheetPermission().canEditCell(range.getRow(), range.getColumn())
+  ) {
+    return;
+  }
+  return range;
+}
+
+function tabActions(
+  book: FWorkbook,
+): Pick<Editor, "add" | "reveal" | "current" | "target" | "insert"> {
+  return {
+    current: () => book.getActiveSheet().getSheetName(),
+    target: () => blankTarget(book)?.getA1Notation(true),
+    insert: (key) => {
+      const range = blankTarget(book);
+      if (!range || !book.getDefinedName(key)) {
+        throw new Error("Choose a blank cell on an editable tab and try again.");
+      }
+      range.setValue({ f: `=SUM(${key})`, s: { n: { pattern: currency }, cl: { rgb: blue } } });
+    },
+    reveal: (data) => {
+      const source = book.getSheetByName(data.name);
+      if (!source) {
+        throw new Error("The source tab is missing.");
+      }
+      book.setActiveSheet(source);
+      source.setActiveRange(source.getRange(extent(data)));
+    },
+    add: (name, rows) => {
+      if (name !== undefined) {
+        if (!/^[a-zA-Z0-9 _-]{1,31}$/.test(name)) {
+          throw new Error("Use letters, numbers, spaces, dashes or underscores.");
+        }
+        if (book.getSheets().some((s) => s.getSheetName().toLowerCase() === name.toLowerCase())) {
+          throw new Error("That tab name is taken.");
+        }
+      }
+      const sheet = { ...dimensions, cellData: csvGrid(rows ?? []) };
+      book.insertSheet(name, { sheet });
     },
   };
 }
