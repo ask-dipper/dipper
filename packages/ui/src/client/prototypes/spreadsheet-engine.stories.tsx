@@ -1,6 +1,6 @@
 // PROTOTYPE #273. Compare the native editor against Spreadsheet models in Storybook.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ChevronRight, RefreshCw, History } from "lucide-react";
+import { ChevronRight, RefreshCw, History, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { AddTab, Sources } from "./spreadsheet/tabs.tsx";
@@ -10,6 +10,7 @@ import type { Editor } from "./spreadsheet/engine.ts";
 function ConnectedPlan() {
   const host = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor>();
+  const [source, setSource] = useState<string>();
   const [latest, setLatest] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -27,7 +28,7 @@ function ConnectedPlan() {
       void import("./spreadsheet/engine.ts")
         .then(async ({ mount }) => {
           lifecycle.signal.throwIfAborted();
-          engine = mount(container);
+          engine = mount(container, setSource);
           await engine.protectedSheet;
           if (!lifecycle.signal.aborted) {
             setEditor(engine);
@@ -81,6 +82,29 @@ function ConnectedPlan() {
           </Button>
         </div>
       </header>
+      {editor && source !== undefined && (
+        <div className="flex shrink-0 items-center gap-2 border-b bg-info-bg px-3 py-1 text-xs">
+          <LockKeyhole size={14} className="shrink-0 text-info" />
+          <span role="status" className="min-w-0">
+            <strong>{source}</strong> is read-only. Dipper refreshes these values from the
+            warehouse.
+            <span className="hidden lg:inline">
+              {" "}
+              Reference them in formulas or edit a static copy.
+            </span>
+          </span>
+          <Button
+            className="ml-auto"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              editor.copyValues(latest);
+            }}
+          >
+            Make editable copy
+          </Button>
+        </div>
+      )}
       <main className="relative min-h-0 flex-1">
         <div ref={host} className="absolute inset-0 [&_section[data-range-selector]]:pl-12!" />
         {editor && <AddTab editor={editor} latest={latest} />}

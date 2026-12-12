@@ -49,7 +49,7 @@ const actual: IStyleData = {
 };
 const sourceRows = [0, 3, 5];
 
-function sourceGrid(data: Dataset): Grid {
+function sourceGrid(data: Dataset, valueStyle: IStyleData = actual): Grid {
   const header: Record<number, ICellData> = { 0: { v: data.heading, s: band } };
   const cells: Grid = { 0: header };
   for (const [i, month] of data.months.entries()) {
@@ -58,7 +58,7 @@ function sourceGrid(data: Dataset): Grid {
   for (const [i, row] of data.rows.entries()) {
     const values: Record<number, ICellData> = { 0: { v: row.label, s: band } };
     for (const [col, v] of row.values.entries()) {
-      values[col + 1] = { v, s: actual };
+      values[col + 1] = { v, s: valueStyle };
     }
     cells[i + 1] = values;
   }
@@ -173,6 +173,7 @@ function snapshot(): Partial<IWorkbookData> {
 }
 
 export interface Editor {
+  copyValues: (latest: boolean) => void;
   protectedSheet: Promise<void>;
   dispose: () => void;
   sources: (latest: boolean) => Dataset[];
@@ -184,7 +185,10 @@ export interface Editor {
   reveal: (data: Dataset) => void;
   refresh: (latest: boolean) => boolean;
 }
-export function mount(container: HTMLElement): Editor {
+export function mount(
+  container: HTMLElement,
+  onSource: (name: string | undefined) => void,
+): Editor {
   // Match the visible shell, including browsers that force dark colors outside the canvas.
   const dark = () =>
     document.documentElement.classList.contains("dark") ||
@@ -233,6 +237,12 @@ export function mount(container: HTMLElement): Editor {
   });
   mode.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   const sources = new Map<string, (latest: boolean) => Dataset>([["actuals", baseData]]);
+  // Keep sheet protection in force. Only the permission dialog changes with the tab.
+  const active = univerAPI.addEvent(univerAPI.Event.ActiveSheetChanged, ({ activeSheet }) => {
+    const connected = sources.has(activeSheet.getSheetId());
+    univerAPI.setPermissionDialogVisible(!connected);
+    onSource(connected ? activeSheet.getSheetName() : undefined);
+  });
   const guard = (event: { worksheet: FWorksheet; cancel?: boolean }) => {
     if (sources.has(event.worksheet.getSheetId())) {
       event.cancel = true;
@@ -249,6 +259,7 @@ export function mount(container: HTMLElement): Editor {
   return {
     protectedSheet: protect(sheet),
     dispose: () => {
+      active.dispose();
       newTab.dispose();
       deletion.dispose();
       rename.dispose();
@@ -259,6 +270,18 @@ export function mount(container: HTMLElement): Editor {
       });
     },
     ...tabActions(book),
+    copyValues: (latest) => {
+      const read = sources.get(book.getActiveSheet().getSheetId());
+      if (!read) {
+        return;
+      }
+      const cellData = sourceGrid(read(latest), {
+        n: { pattern: currency },
+        vt: VerticalAlign.MIDDLE,
+      });
+      const copy = book.insertSheet(undefined, { sheet: { ...dimensions, cellData } });
+      book.setActiveSheet(copy);
+    },
     sources: (latest) => Array.from(sources.values(), (read) => read(latest)),
     connect: async (query, name, latest) => {
       const read = (fresh: boolean) => sample(query, name, fresh);
