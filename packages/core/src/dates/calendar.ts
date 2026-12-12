@@ -7,6 +7,7 @@ export {
   addDays,
   addUnits,
   daysBetween,
+  formatterIn,
   startOf,
   todayIn,
   weekOrigin,

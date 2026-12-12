@@ -45,6 +45,9 @@ export function renameWeekColumn(
     return result;
   }
   const from = `${dimension}.${custom}`;
+  if (!result.columns.some(({ name }) => name === from)) {
+    return result;
+  }
   const to = `${dimension}.week`;
   const rename = (name: string): string => (name === from ? to : name);
   return {

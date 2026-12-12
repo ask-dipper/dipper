@@ -1,7 +1,7 @@
 // "As of 6:00 AM" on an app's filter bar (concept/interface.md#app-and-hub-pages): the time up to
 // which the page's data is known to be complete. Each dataset.run says it for its own data
 // (concept/data-stack.md#freshness), and the page is only as complete as its oldest dataset.
-import { formatDateTime, todayIn } from "@dipper/core/browser";
+import { formatDateTime, formatterIn, todayIn } from "@dipper/core/browser";
 import type { DatasetAnswer } from "../api.ts";
 import type { Load } from "./load.ts";
 
@@ -21,17 +21,18 @@ export function pageAsOf(datasets: ReadonlyMap<string, Load<DatasetAnswer>>): st
   return times.reduce((oldest, time) => (Date.parse(time) < Date.parse(oldest) ? time : oldest));
 }
 
-const LOCALE = "en-US";
+const timeIn = formatterIn({ hour: "numeric", minute: "2-digit" });
+const datedTimeIn = formatterIn({
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 /** A time today in the client's time zone as "6:00 AM", and an earlier one as "Nov 8, 11:30 PM". */
 export function formatAsOf(asOf: string, timezone: string, now: Date): string {
   const time = new Date(asOf);
   const sameDay = todayIn(timezone, time) === todayIn(timezone, now);
-  const format = new Intl.DateTimeFormat(LOCALE, {
-    timeZone: timezone,
-    hour: "numeric",
-    minute: "2-digit",
-    ...(sameDay ? {} : { month: "short", day: "numeric" }),
-  });
+  const format = sameDay ? timeIn(timezone) : datedTimeIn(timezone);
   return formatDateTime(format, time);
 }

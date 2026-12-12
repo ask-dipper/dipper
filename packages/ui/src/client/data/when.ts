@@ -2,7 +2,7 @@
 // hours today, then "yesterday" and days, then the day itself. Days are the client's calendar days,
 // in its time zone (calendar.get), like every date the page shows.
 import { daysBetween, todayIn } from "@dipper/core/browser";
-import { counted, utcDateOf } from "./format.ts";
+import { counted, formatDay, monthDayWords } from "./format.ts";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -14,12 +14,7 @@ const plural = (count: number, unit: string): string => `${counted(count, unit)}
 /** The day, such as "Oct 28", with the year when it isn't this one: "Dec 2, 2025". */
 function dayText(day: string, today: string): string {
   const sameYear = day.slice(0, 4) === today.slice(0, 4);
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(sameYear ? {} : { year: "numeric" }),
-    timeZone: "UTC",
-  }).format(utcDateOf(day));
+  return sameYear ? monthDayWords(day) : formatDay(day);
 }
 
 /** When `at`, an ISO instant, happened, as seen at `now` in `timezone`. */

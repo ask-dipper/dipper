@@ -216,11 +216,11 @@ function formatTime(bucket: string): string {
   return Number.isNaN(time.getTime()) ? bucket : formatDateTime(CLOCK, time);
 }
 
+const DAY = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: "UTC" });
+
 /** A day such as 2026-03-01 as Mar 1, 2026. */
 export function formatDay(day: string): string {
-  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(`${day}T00:00:00Z`),
-  );
+  return DAY.format(new Date(`${day}T00:00:00Z`));
 }
 
 const STAMP = new Intl.DateTimeFormat(LOCALE, {
