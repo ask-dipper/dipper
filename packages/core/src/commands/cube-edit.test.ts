@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { memoryAlerts } from "../alerts/store.ts";
 import type { Command, Context, Envelope } from "../command.ts";
 import { mayAutoAllow } from "../auto-allow.ts";
@@ -86,7 +86,7 @@ const RETITLED = ORDERS.replace(...RETITLE_PAIR);
 
 /** The draft stays the retitled file at version 1 after a refused change to it. */
 async function draftStays(who: Context, published = ORDERS): Promise<void> {
-  await expect(runCommand("draft.get", KIND, who)).resolves.toMatchObject({
+  expect(await runCommand("draft.get", KIND, who)).toMatchObject({
     ok: true,
     result: { version: 1, definition: { text: published.replace(...RETITLE_PAIR) } },
   });
@@ -124,18 +124,18 @@ describe("cube.get and cube.edit", () => {
         ["draft.discard", KIND],
       ];
       for (const [name, input] of asks) {
-        await expect(runCommand(name, input, person)).resolves.toMatchObject({
+        expect(await runCommand(name, input, person)).toMatchObject({
           ok: false,
           error: { code: "forbidden" },
         });
       }
     }
     const support = { ...who, person: supportContext(repoDir, fake.cube).person };
-    await expect(runCommand("cube.get", { cube: "orders" }, support)).resolves.toMatchObject({
+    expect(await runCommand("cube.get", { cube: "orders" }, support)).toMatchObject({
       ok: true,
       result: { draft: { version: 1 } },
     });
-    await expect(runCommand("draft.list", { kind: "cube.edit" }, support)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "cube.edit" }, support)).toMatchObject({
       ok: true,
       result: [{ name: "orders" }],
     });
@@ -146,11 +146,11 @@ describe("cube.get and cube.edit", () => {
 
   it("start a shared draft from the published file, and change it by the version read", async () => {
     const { repoDir, who } = await omar();
-    await expect(runCommand("cube.get", { cube: "orders" }, who)).resolves.toEqual({
+    expect(await runCommand("cube.get", { cube: "orders" }, who)).toEqual({
       ok: true,
       result: { cube: "orders", file: "model/cubes/orders.yml", text: ORDERS },
     });
-    await expect(edit(who, RETITLE)).resolves.toEqual({
+    expect(await edit(who, RETITLE)).toEqual({
       ok: true,
       result: {
         name: "orders",
@@ -180,11 +180,11 @@ describe("cube.get and cube.edit", () => {
       result: { text: ORDERS, draft: { version: 2, by: "omar@acme.com" } },
     });
     expect(await ordersIn(repoDir)).toBe(ORDERS);
-    await expect(runCommand("draft.list", { kind: "cube.edit" }, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.list", { kind: "cube.edit" }, who)).toMatchObject({
       ok: true,
       result: [{ kind: "cube.edit", name: "orders", title: "orders", version: 2 }],
     });
-    await expect(runCommand("draft.discard", { ...KIND, version: 2 }, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.discard", { ...KIND, version: 2 }, who)).toMatchObject({
       ok: true,
     });
     expect(text(await runCommand("draft.get", KIND, who))).toMatch(/^not_found: .*cube\.edit/);
@@ -228,8 +228,8 @@ describe("cube.get and cube.edit", () => {
       text(await runCommand("cube.edit", { cube: "orders", edits: [{ old: "", new: "x" }] }, who)),
     ).toContain("invalid_input");
     // A later replacement may match what an earlier one wrote.
-    await expect(
-      edit(
+    expect(
+      await edit(
         who,
         [
           ["title: Orders placed", "title: Sold"],
@@ -237,7 +237,7 @@ describe("cube.get and cube.edit", () => {
         ],
         1,
       ),
-    ).resolves.toMatchObject({ ok: true, result: { version: 2 } });
+    ).toMatchObject({ ok: true, result: { version: 2 } });
   });
 
   const OUT = "Changes model/cubes/orders.yml outside the cube orders.";
@@ -359,7 +359,7 @@ describe("cube.get and cube.edit", () => {
 
   it.each(FREE)("let a draft change %s, and say so", async (_what, change, edits, warning) => {
     const { who } = await omar(change);
-    await expect(edit(who, edits)).resolves.toMatchObject({
+    expect(await edit(who, edits)).toMatchObject({
       ok: true,
       result: { warnings: [warning ?? []].flat(), version: 1 },
     });
@@ -465,20 +465,20 @@ describe("cube.get and cube.edit", () => {
     ];
     for (const [edits, warnings] of cases) {
       const { who } = await omar(change);
-      await expect(edit(who, edits)).resolves.toMatchObject({ ok: true, result: { warnings } });
+      expect(await edit(who, edits)).toMatchObject({ ok: true, result: { warnings } });
     }
   });
 
   it("say so where Dipper can't tell the cube's columns", async () => {
     const { who } = await omar({ noMarts: true });
-    await expect(
-      edit(who, [
+    expect(
+      await edit(who, [
         [
           DIMENSIONS,
           `${metric("avg_cost", "        sql: cost\n        type: avg\n")}${DIMENSIONS}`,
         ],
       ]),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: {
         warnings: [
@@ -570,7 +570,7 @@ describe("cube.get and cube.edit", () => {
         published: FULL.replace("    joins:\n", `${DATED}    joins:\n`),
       });
       cubeRuns("orders.ordered_at");
-      await expect(edit(who, edits)).resolves.toMatchObject({
+      expect(await edit(who, edits)).toMatchObject({
         ok: true,
         result: { warnings: [warning] },
       });
@@ -598,7 +598,7 @@ describe("cube.get and cube.edit", () => {
       await draftStays(who, published);
     }
     // Taken out with what reads it, the member is free to go.
-    await expect(edit(who, [[`${base}${reader}`, ""]], 1)).resolves.toMatchObject({
+    expect(await edit(who, [[`${base}${reader}`, ""]], 1)).toMatchObject({
       ok: true,
       result: { changes: ["Removes the metrics base, twice.", "Retitles the metric count."] },
     });
@@ -655,7 +655,7 @@ describe("cube.get and cube.edit", () => {
   it("warn that a removed member said it is public, and remove it", async () => {
     const open = `${titled("spare", "Spare")}        public: true\n`;
     const { who } = await omar({ published: ORDERS.replace(DIMENSIONS, `${open}${DIMENSIONS}`) });
-    await expect(edit(who, [[open, ""]])).resolves.toMatchObject({
+    expect(await edit(who, [[open, ""]])).toMatchObject({
       ok: true,
       result: {
         warnings: ["Changes who can see orders: spare, which said it is public, is removed."],
@@ -672,7 +672,7 @@ describe("cube.get and cube.edit", () => {
     const published = ORDERS.replace("    access_policy:\n", `${dimension}    access_policy:\n`);
     const { who } = await omar({ published });
 
-    await expect(edit(who, [[dimension, `    segments:\n${segment}`]])).resolves.toMatchObject({
+    expect(await edit(who, [[dimension, `    segments:\n${segment}`]])).toMatchObject({
       ok: true,
       result: {
         warnings: [
@@ -687,7 +687,7 @@ describe("cube.get and cube.edit", () => {
     const extra = `  - name: extra\n    sql_table: lake.marts.fct_visits\n${MEASURES}${open}`;
     const { who } = await omar({ published: `${ORDERS}${extra}` });
 
-    await expect(edit(who, [[extra, ""]])).resolves.toMatchObject({
+    expect(await edit(who, [[extra, ""]])).toMatchObject({
       ok: true,
       result: {
         changes: ["Removes the cube extra."],
@@ -703,10 +703,10 @@ describe("cube.get and cube.edit", () => {
       ?.push({ name: "all_sales.net", kind: "measure", shortTitle: "Net sales" });
     const warnings = ['orders.net has the title "net sales", which all_sales.net has too.'];
     cubeRuns("orders.net");
-    await expect(
-      edit(who, [[DIMENSIONS, `${titled("net", "net sales")}${DIMENSIONS}`]]),
-    ).resolves.toMatchObject({ ok: true, result: { warnings } });
-    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+    expect(
+      await edit(who, [[DIMENSIONS, `${titled("net", "net sales")}${DIMENSIONS}`]]),
+    ).toMatchObject({ ok: true, result: { warnings } });
+    expect(await runCommand("draft.preview", KIND, who)).toMatchObject({
       ok: true,
       result: { warnings },
     });
@@ -730,11 +730,11 @@ describe("cube.get and cube.edit", () => {
         includes: [count, cogs]
 `;
     const warnings = ['all_orders.count has the title "Orders", which orders.count has too.', OUT];
-    await expect(edit(who, [[FINANCE, `${FINANCE}${view}`]])).resolves.toMatchObject({
+    expect(await edit(who, [[FINANCE, `${FINANCE}${view}`]])).toMatchObject({
       ok: true,
       result: { warnings },
     });
-    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.preview", KIND, who)).toMatchObject({
       ok: true,
       result: { warnings },
     });
@@ -785,7 +785,7 @@ describe("cube.get and cube.edit", () => {
       },
     });
     // Cube runs the other cube's members too, so one whose SQL fails is found before publish.
-    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.preview", KIND, who)).toMatchObject({
       ok: true,
       result: { warnings: ["Changes who can see extra: its access policy.", OUT] },
     });
@@ -830,8 +830,8 @@ describe("cube.get and cube.edit", () => {
     async (_what, edits, warnings) => {
       const { who } = await omar();
       cubeRuns("orders.open", "orders.count", "extra.open");
-      await expect(edit(who, edits)).resolves.toMatchObject({ ok: true, result: { warnings } });
-      await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+      expect(await edit(who, edits)).toMatchObject({ ok: true, result: { warnings } });
+      expect(await runCommand("draft.preview", KIND, who)).toMatchObject({
         ok: true,
         result: { warnings },
       });
@@ -853,7 +853,7 @@ describe("cube.get and cube.edit", () => {
     const email =
       "      - name: email\n        sql: customer_email\n        type: string\n        meta: { pii: true }\n";
     const { who } = await omar({ published: ORDERS.replace(email, `${email}${banded}`) });
-    await expect(edit(who, [[email, ""]])).resolves.toMatchObject({
+    expect(await edit(who, [[email, ""]])).toMatchObject({
       ok: true,
       result: { changes: ["Removes the dimension email."] },
     });
@@ -982,7 +982,7 @@ describe("cube.get and cube.edit", () => {
     ];
     for (const [edits, changes] of cases) {
       const { who: each } = await omar({ published: FULL });
-      await expect(edit(each, edits)).resolves.toMatchObject({
+      expect(await edit(each, edits)).toMatchObject({
         ok: true,
         result: {
           changes,
@@ -994,8 +994,8 @@ describe("cube.get and cube.edit", () => {
       });
     }
     // Cogs is in use by the sales app, so it stays, and the rest is told kind by kind.
-    await expect(
-      edit(who, [
+    expect(
+      await edit(who, [
         [
           DIMENSIONS,
           `${metric("net")}${DIMENSIONS}      - name: day\n        sql: ordered_at\n        type: time\n`,
@@ -1003,7 +1003,7 @@ describe("cube.get and cube.edit", () => {
         ["        type: count\n        meta", "        type: count_distinct\n        meta"],
         [metric("hidden", "        type: count\n        public: false\n"), ""],
       ]),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: {
         changes: [
@@ -1026,7 +1026,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     const { repoDir, who } = await omar();
     await edit(who, [...ADD, ...RETITLE]);
     cubeRuns("orders.net", "orders.count", "orders.paid");
-    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.preview", KIND, who)).toMatchObject({
       ok: true,
       result: {
         changes: ["Adds the metric net.", "Retitles the metric count.", "Adds the segment paid."],
@@ -1051,7 +1051,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     );
     const before = await logOf(repoDir);
     cubeRuns("orders.net", "orders.count", "orders.paid");
-    await expect(runCommand("draft.publish", { ...KIND, version: 1 }, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", { ...KIND, version: 1 }, who)).toMatchObject({
       ok: true,
       result: { name: "orders", file: "model/cubes/orders.yml" },
     });
@@ -1061,7 +1061,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     const log = await logOf(repoDir);
     expect(log).toHaveLength(before.length + 1);
     expect(log[0]).toContain('Edit cube "orders"');
-    await expect(runCommand("draft.get", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.get", KIND, who)).toMatchObject({
       ok: false,
       error: { code: "not_found" },
     });
@@ -1167,7 +1167,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     const { who } = await omar();
     await edit(who, PAID_ONLY);
     fake.replies.push(counted(1), counted(7), { status: 400, error: "No such column" });
-    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.preview", KIND, who)).toMatchObject({
       ok: true,
       result: {
         numbers: [{ before: null, after: { total: { rows: [{ "orders.count": 7 }] } } }],
@@ -1189,16 +1189,16 @@ describe("draft.preview and draft.publish of a cube's file", () => {
       "orders.buyers reads the column customer_email, which dbt flags as personal data.",
       "Changes model/cubes/orders.yml outside the cube orders.",
     ];
-    await expect(
-      edit(who, [
+    expect(
+      await edit(who, [
         ["excludes: [cogs]", "excludes: [cogs, email]"],
         ["many_to_one", "one_to_one"],
         [DIMENSIONS, `${buyers}${DIMENSIONS}`],
         [FINANCE, `${FINANCE}views:\n  - name: all_orders\n`],
       ]),
-    ).resolves.toMatchObject({ ok: true, result: { warnings } });
+    ).toMatchObject({ ok: true, result: { warnings } });
     cubeRuns("orders.buyers");
-    await expect(runCommand("draft.preview", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.preview", KIND, who)).toMatchObject({
       ok: true,
       result: { warnings, version: 1 },
     });
@@ -1241,7 +1241,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     broken.close();
     expect(await ordersIn(repoDir)).toBe(ORDERS);
     expect(await logOf(repoDir)).toHaveLength(commits);
-    await expect(runCommand("draft.get", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.get", KIND, who)).toMatchObject({
       ok: true,
       result: { version: 1 },
     });
@@ -1253,13 +1253,13 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     const note = "      - name: note\n        sql: note\n        type: string\n";
     const published = ORDERS.replace(DIMENSIONS, `${spare}${paid}${DIMENSIONS}${note}`);
     const { repoDir, who } = await omar({ published });
-    await expect(
-      edit(who, [
+    expect(
+      await edit(who, [
         [spare, ""],
         [paid, ""],
         [note, ""],
       ]),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: {
         changes: [
@@ -1271,7 +1271,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
       },
     });
     const commits = (await logOf(repoDir)).length;
-    await expect(runCommand("draft.publish", { ...KIND, version: 1 }, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.publish", { ...KIND, version: 1 }, who)).toMatchObject({
       ok: true,
     });
     expect(await ordersIn(repoDir)).toBe(ORDERS);
@@ -1337,12 +1337,12 @@ describe("draft.preview and draft.publish of a cube's file", () => {
       KEYED.replace("primary_key: true\n", "primary_key: true\n        public: true\n"),
     );
     const { who: other } = await omar({ published: keyed });
-    await expect(
-      edit(other, [["    access_policy:", `${SEGMENT}    access_policy:`]]),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await edit(other, [["    access_policy:", `${SEGMENT}    access_policy:`]]),
+    ).toMatchObject({ ok: true });
     fake.members.get("everyone")?.push({ name: "orders.id", kind: "dimension" });
     cubeRuns("orders.paid");
-    await expect(runCommand("draft.preview", KIND, other)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("draft.preview", KIND, other)).toMatchObject({ ok: true });
     expect(fake.queries).toEqual([
       {
         dimensions: ["orders.id"],
@@ -1358,7 +1358,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     const titled: Edits = [
       ["        primary_key: true\n", "        primary_key: true\n        title: Order\n"],
     ];
-    await expect(edit(who, titled)).resolves.toMatchObject({
+    expect(await edit(who, titled)).toMatchObject({
       ok: true,
       result: { changes: ["Retitles the dimension id."] },
     });
@@ -1389,7 +1389,7 @@ describe("draft.preview and draft.publish of a cube's file", () => {
     );
     expect(text(refused)).toContain("model.rename");
     expect(await ordersIn(repoDir)).toBe(FULL);
-    await expect(runCommand("draft.get", KIND, who)).resolves.toMatchObject({
+    expect(await runCommand("draft.get", KIND, who)).toMatchObject({
       ok: true,
       result: {
         version: 1,

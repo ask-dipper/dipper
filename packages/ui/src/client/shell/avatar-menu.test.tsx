@@ -1,6 +1,6 @@
-// @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
 import type { Session } from "../api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { MODE_KEY, showHostMode } from "../theme/mode.ts";
@@ -121,7 +121,7 @@ test("Sign out forgets the person picked and replaces the current history entry"
   await open(SAM, fakeApi({ signOut }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
   expect(signOut).toHaveBeenCalledOnce();
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(replace).toHaveBeenCalledWith("/");
   });
   expect(document.cookie).not.toContain("dipper_as");

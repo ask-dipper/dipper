@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -85,32 +85,28 @@ describe("mart.rows", () => {
       return runCommand("mart.rows", { mart: "fct_orders", ...asked }, as("omar@acme.com"));
     };
     cube.replies.push(reply(IN_MARTS), long("w".repeat(4001)));
-    await expect(read()).resolves.toMatchObject({
+    expect(await read()).toMatchObject({
       result: { rows: [{ sales_channel: `${"w".repeat(200)}…` }] },
     });
     cube.replies.push(reply(IN_MARTS), long("w".repeat(4000)));
-    await expect(read(4000)).resolves.toMatchObject({
+    expect(await read(4000)).toMatchObject({
       result: { rows: [{ sales_channel: "w".repeat(4000) }] },
     });
     cube.replies.push(reply(IN_MARTS), long("w".repeat(4001)));
-    await expect(read(4000)).resolves.toMatchObject({
+    expect(await read(4000)).toMatchObject({
       result: { rows: [{ sales_channel: `${"w".repeat(4000)}…` }] },
     });
   });
 
   it("says so when dbt hasn't built the model, and when the project has no such model", async () => {
     cube.replies.push(reply([]));
-    await expect(
-      runCommand("mart.rows", { mart: "fct_orders" }, as("omar@acme.com")),
-    ).resolves.toEqual(
+    expect(await runCommand("mart.rows", { mart: "fct_orders" }, as("omar@acme.com"))).toEqual(
       failed(
         "not_found",
         "The warehouse has no table named fct_orders yet. dbt builds it on its next run.",
       ),
     );
-    await expect(
-      runCommand("mart.rows", { mart: "fct_payroll" }, as("omar@acme.com")),
-    ).resolves.toEqual(
+    expect(await runCommand("mart.rows", { mart: "fct_payroll" }, as("omar@acme.com"))).toEqual(
       failed(
         "not_found",
         "The dbt project has no model named fct_payroll. See the models with mart.list.",
@@ -121,12 +117,12 @@ describe("mart.rows", () => {
 
   it("is for developers only, and only the Models page reads it: the agent has warehouse.query", async () => {
     for (const email of ["sam@acme.com", "li@acme.com"]) {
-      await expect(
-        runCommand("mart.rows", { mart: "fct_orders" }, as(email)),
-      ).resolves.toMatchObject({ error: { code: "forbidden" } });
+      expect(await runCommand("mart.rows", { mart: "fct_orders" }, as(email))).toMatchObject({
+        error: { code: "forbidden" },
+      });
     }
     const chat = { ...as("omar@acme.com"), surface: { name: "chat" } as const };
-    await expect(runCommand("mart.rows", { mart: "fct_orders" }, chat)).resolves.toMatchObject({
+    expect(await runCommand("mart.rows", { mart: "fct_orders" }, chat)).toMatchObject({
       error: { code: "unknown_command" },
     });
   });

@@ -3,7 +3,7 @@
 // flight, for developers from the chat and the CLI.
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { DROPS, type Drops } from "../loads/drop-runner.ts";
 import { git } from "../repo/git.ts";

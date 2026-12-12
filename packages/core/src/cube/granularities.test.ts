@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
 import type { CubeQuery } from "./schema.ts";

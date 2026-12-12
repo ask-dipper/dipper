@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { sampleSession } from "../../stories/sample.ts";
 import { matchRoute } from "./navigation/router.tsx";
 import { appRoutes } from "./routes.tsx";

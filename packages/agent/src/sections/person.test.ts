@@ -1,7 +1,7 @@
 // The person section: the agent reads the person's role, so it offers a developer the dbt and
 // cube work a question needs instead of sending them to the Dipper team.
 import type { Person } from "@dipper/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { personSection } from "./person.ts";
 import { ASK_DESCRIPTION } from "../tools/ask.ts";
 import { GAP_DESCRIPTION } from "../tools/gap.ts";

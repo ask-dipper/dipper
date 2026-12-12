@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Column } from "../cube/schema.ts";
 import { writeMessage } from "./message.ts";
 import type { AlertMessage } from "./scheduler.ts";

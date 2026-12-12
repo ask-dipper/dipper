@@ -2,7 +2,7 @@
 import { fixtureRepo, startFakeCube } from "@dipper/core";
 import Type, { type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { call, closeServers, listen } from "./mcp-harness.ts";
 import { toolResult } from "./result.ts";
 import { commandTools, jsonSchema } from "./tools.ts";

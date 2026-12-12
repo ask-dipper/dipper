@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // Choosing Home's metrics from the section's heading, over a fake API.
 import type { CalendarResult, HomeMetrics, Metric, MetricList } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { pickChoice } from "../../../../test/client/pick-choice.ts";
 import type { Api, HomeChange } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";

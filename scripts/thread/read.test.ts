@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../test/rejection.ts";
 import {
   localStacks,
   pythonSshArgs,
@@ -154,7 +155,9 @@ describe("reading over ssh", () => {
       }),
     );
 
-    await expect(readRemote("box", "/srv/dipper", "7", run)).rejects.toThrow("Permission denied");
+    expect((await rejectionOf(readRemote("box", "/srv/dipper", "7", run))).message).toMatch(
+      "Permission denied",
+    );
     expect(run.mock.calls).toHaveLength(1);
   });
 });

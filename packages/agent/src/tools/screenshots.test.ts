@@ -3,7 +3,8 @@
 // back. A stand-in captures pages in place of Chromium.
 import type { Capture } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, calls, testAgent, toolTexts } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
@@ -41,7 +42,7 @@ async function shoot(options: { readonly textOnly?: boolean } = {}) {
   const stop = await agent.watch(SAM, id, (event) => events.push(event));
   await agent.send(SAM, id, { text: "Why is the sparkline missing?" });
   await agent.idle(SAM, id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(events.some((event) => event.type === "run_end")).toBe(true);
   });
   await stop();

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { at, entryWith, listAt, numberAt, textAt } from "./read.ts";
 
 describe("reading a command's result", () => {

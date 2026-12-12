@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, unlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { findPerson, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import * as checks from "./check.ts";
@@ -77,7 +78,7 @@ describe("app files", () => {
     const reader = contextAs("maya@acme.com", repo);
     const first = await openApp(reader, "notes");
     first.access?.groups?.push("marketing");
-    await expect(openApp(contextAs("sam@acme.com", repo), "notes")).rejects.toMatchObject({
+    expect(await rejectionOf(openApp(contextAs("sam@acme.com", repo), "notes"))).toMatchObject({
       code: "not_found",
     });
     const again = await openApp(reader, "notes");
@@ -96,9 +97,9 @@ describe("app files", () => {
     await utimes(file, time, time);
     expect((await appIn(repo, "notes")).title).toBe("Sales");
     await writeFile(file, "id: [");
-    await expect(readApp(repo, "notes", "monday")).resolves.toMatchObject({ ok: false });
+    expect(await readApp(repo, "notes", "monday")).toMatchObject({ ok: false });
     await unlink(file);
-    await expect(readApp(repo, "notes", "monday")).resolves.toBeUndefined();
+    expect(await readApp(repo, "notes", "monday")).toBeUndefined();
   });
 
   it("checks unchanged date defaults again for a different start of week", async () => {
@@ -109,12 +110,12 @@ describe("app files", () => {
     default: { operator: is, unit: week, values: [2026-11-15] }
 `,
     });
-    await expect(readApp(repo, "notes", "sunday")).resolves.toMatchObject({ ok: true });
-    await expect(readApp(repo, "notes", "monday")).resolves.toMatchObject({ ok: false });
+    expect(await readApp(repo, "notes", "sunday")).toMatchObject({ ok: true });
+    expect(await readApp(repo, "notes", "monday")).toMatchObject({ ok: false });
   });
 
   it("lists the folders under apps/ that hold an app file", async () => {
-    await expect(listAppIds(fixtureRepo)).resolves.toEqual([
+    expect(await listAppIds(fixtureRepo)).toEqual([
       "customer-retention",
       "executive-overview",
       "inventory-health",
@@ -126,18 +127,18 @@ describe("app files", () => {
       "weekly-sales",
     ]);
     const repoDir = await repoWith("empty", { "notes.md": "# Notes" });
-    await expect(listAppIds(repoDir)).resolves.toEqual([]);
-    await expect(listAppIds(join(repoDir, "nowhere"))).resolves.toEqual([]);
+    expect(await listAppIds(repoDir)).toEqual([]);
+    expect(await listAppIds(join(repoDir, "nowhere"))).toEqual([]);
   });
 
   it("reads apps from a repo given as a relative path", async () => {
     const repoDir = relative(process.cwd(), fixtureRepo);
-    await expect(readApp(repoDir, "weekly-sales", "monday")).resolves.toMatchObject({ ok: true });
+    expect(await readApp(repoDir, "weekly-sales", "monday")).toMatchObject({ ok: true });
   });
 
   it("needs the id to match the folder", async () => {
     const renamed = await repoWith("notes", { "app.yaml": NOTES_APP("other") });
-    await expect(readApp(renamed, "notes", "monday")).resolves.toEqual({
+    expect(await readApp(renamed, "notes", "monday")).toEqual({
       ok: false,
       problems: ["The app's id is other, but its folder is notes."],
     });
@@ -148,7 +149,7 @@ describe("app files", () => {
       "app.yaml": NOTES_APP("notes", "src: ./notes.md"),
       "notes.md": "# Notes",
     });
-    await expect(readApp(pointed, "notes", "monday")).resolves.toMatchObject({ ok: false });
+    expect(await readApp(pointed, "notes", "monday")).toMatchObject({ ok: false });
   });
 
   it("shows a restricted app to its groups, its owner, and admins", async () => {
@@ -175,7 +176,7 @@ describe("app files", () => {
     const broken = `${NOTES_APP("other")}access: { visibility: restricted, groups: [finance] }\n`;
     const repoDir = await repoWith("notes", { "app.yaml": broken });
     for (const email of ["maya@acme.com", "sam@acme.com"]) {
-      await expect(openApp(contextAs(email, repoDir), "notes")).rejects.toMatchObject({
+      expect(await rejectionOf(openApp(contextAs(email, repoDir), "notes"))).toMatchObject({
         code: "not_found",
         message: "There is no app notes.",
       });

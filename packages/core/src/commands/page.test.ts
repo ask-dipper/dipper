@@ -2,7 +2,7 @@
 // checks before it opens a browser. A fake Cube answers.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { Capture } from "../apps/render.ts";
 import { verifyRenderToken } from "../apps/render-token.ts";
 import { contextFor } from "../context.ts";
@@ -57,9 +57,9 @@ describe("input.options", () => {
         { "orders.channel": "web" },
       ],
     });
-    await expect(
-      run("sam@acme.com", "input.options", { app: "picker", input: "channel" }),
-    ).resolves.toEqual({ ok: true, result: { options: ["online", "web"] } });
+    expect(await run("sam@acme.com", "input.options", { app: "picker", input: "channel" })).toEqual(
+      { ok: true, result: { options: ["online", "web"] } },
+    );
     expect(fake.queries).toEqual([
       {
         dimensions: ["orders.channel"],
@@ -71,46 +71,53 @@ describe("input.options", () => {
   });
 
   it("returns a select's own options without asking Cube", async () => {
-    await expect(
-      run("sam@acme.com", "input.options", { app: "picker", input: "region" }),
-    ).resolves.toEqual({ ok: true, result: { options: ["north", "south"] } });
+    expect(await run("sam@acme.com", "input.options", { app: "picker", input: "region" })).toEqual({
+      ok: true,
+      result: { options: ["north", "south"] },
+    });
     expect(fake.queries).toEqual([]);
   });
 });
 
 describe("export.app", () => {
   it("answers not_found for an app outside the person's groups, before opening a browser", async () => {
-    await expect(
-      run("sam@acme.com", "export.app", { app: "margins", format: "pdf" }),
-    ).resolves.toEqual({
+    expect(await run("sam@acme.com", "export.app", { app: "margins", format: "pdf" })).toEqual({
       ok: false,
       error: { code: "not_found", message: "There is no app margins." },
     });
   });
 
   it("refuses a missing component, a PDF of one component, and bad input values", async () => {
-    await expect(
-      run("sam@acme.com", "export.app", { app: "weekly-sales", format: "png", component: "nope" }),
-    ).resolves.toEqual({
+    expect(
+      await run("sam@acme.com", "export.app", {
+        app: "weekly-sales",
+        format: "png",
+        component: "nope",
+      }),
+    ).toEqual({
       ok: false,
       error: { code: "not_found", message: "App weekly-sales has no component nope." },
     });
-    await expect(
-      run("sam@acme.com", "export.app", { app: "weekly-sales", format: "pdf", component: "rev" }),
-    ).resolves.toEqual({
+    expect(
+      await run("sam@acme.com", "export.app", {
+        app: "weekly-sales",
+        format: "pdf",
+        component: "rev",
+      }),
+    ).toEqual({
       ok: false,
       error: {
         code: "invalid_input",
         message: "A PDF holds the whole app. Leave out component, or ask for a PNG.",
       },
     });
-    await expect(
-      run("sam@acme.com", "export.app", {
+    expect(
+      await run("sam@acme.com", "export.app", {
         app: "weekly-sales",
         format: "png",
         inputs: { channel: "retail" },
       }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("passes a scoped render token without ?as= when auth is configured", async () => {

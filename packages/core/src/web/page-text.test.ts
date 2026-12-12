@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { pageText } from "./page-text.ts";
 
 const AT = new URL("https://docs.example/api/");

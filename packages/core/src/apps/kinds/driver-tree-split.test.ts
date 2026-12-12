@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { DatasetResult, DriverNode } from "@dipper/contracts";
 import { resolveDriverTree, type DriverDatasetState } from "./driver-tree-math.ts";
 import { applyDriverSplits, type DriverNodeSplitState } from "./driver-tree-split.ts";

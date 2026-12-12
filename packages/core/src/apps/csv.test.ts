@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Column } from "../cube/schema.ts";
 import { csvHeader, csvRows } from "./csv.ts";
 

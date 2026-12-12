@@ -2,7 +2,7 @@
 // for groups, each change commits as them, and a scope never opens an app.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runAccess } from "../test/access-op.ts";

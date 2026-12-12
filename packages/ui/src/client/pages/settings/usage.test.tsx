@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { UsageStatus } from "@dipper/core/browser";
 import { render, screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { MAYA } from "../../../../stories/sample.ts";
 import { SettingsPage } from "./settings.tsx";

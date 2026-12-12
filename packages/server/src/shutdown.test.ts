@@ -1,4 +1,5 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { runUntilShutdown } from "./shutdown.ts";
 
 it("signals shutdown and disposes resources in reverse order", async () => {
@@ -35,6 +36,6 @@ it("closes resources that opened before startup failed", async () => {
     resources.defer(close);
     return Promise.reject(error);
   });
-  await expect(running).rejects.toBe(error);
+  expect(await rejectionOf(running)).toBe(error);
   expect(close).toHaveBeenCalledOnce();
 });

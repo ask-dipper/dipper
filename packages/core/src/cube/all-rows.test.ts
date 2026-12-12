@@ -1,5 +1,6 @@
 // Reading every row of a query for SQL, against a fake Cube on this machine.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { runSql } from "../derived/run-sql.ts";
 import { loadEveryRow, loadForSql, openForSql } from "./all-rows.ts";
 import type { LoadRequest } from "./client.ts";
@@ -79,8 +80,8 @@ describe("opening a query for SQL", () => {
     serve(22_000);
     const input = await openForSql(fake.cube, request, { maxRows: 20_000, pageSize: 10_000 });
     const running = runSql(input, "not a SELECT");
-    await expect(running).rejects.toMatchObject({ code: "invalid_input" });
-    await expect(running).rejects.toThrow("would leave some out");
+    expect(await rejectionOf(running)).toMatchObject({ code: "invalid_input" });
+    expect((await rejectionOf(running)).message).toMatch("would leave some out");
     expect(fake.queries.at(-1)).toMatchObject({ offset: 20_000, limit: 1 });
   });
 
@@ -89,7 +90,7 @@ describe("opening a query for SQL", () => {
     const input = await openForSql(fake.cube, request);
     const sql = "SELECT count(*) AS n FROM result";
     expect((await runSql(input, sql)).rows).toEqual([{ n: 10_050 }]);
-    await expect(runSql(input, sql)).rejects.toThrow("already");
+    expect((await rejectionOf(runSql(input, sql))).message).toMatch("already");
   });
 
   it("never applies the first page's columns to a different schema", async () => {
@@ -104,8 +105,8 @@ describe("opening a query for SQL", () => {
     });
     const input = await openForSql(fake.cube, request, { pageSize: 10_000 });
     const running = runSql(input, "SELECT count(*) FROM result");
-    await expect(running).rejects.toMatchObject({ code: "upstream" });
-    await expect(running).rejects.toThrow("columns");
+    expect(await rejectionOf(running)).toMatchObject({ code: "upstream" });
+    expect((await rejectionOf(running)).message).toMatch("columns");
   });
 });
 
@@ -194,7 +195,7 @@ describe("loadForSql", () => {
   it("fails once reading has taken longer than its time limit", async () => {
     serve(25_000, 1);
     fake.replies.push({ delayMs: 500 });
-    await expect(loadForSql(fake.cube, request, { timeLimitMs: 100 })).rejects.toMatchObject({
+    expect(await rejectionOf(loadForSql(fake.cube, request, { timeLimitMs: 100 }))).toMatchObject({
       code: "upstream",
       message:
         "Reading the rows for the SQL took longer than 0.1 seconds. Narrow the query, or group it more coarsely.",
@@ -213,7 +214,7 @@ it.each([false, true])("refuses paged personal data with explicit sort %s", asyn
       ...(explicit ? { order: [["orders.private_channel", "asc"]] } : {}),
     },
   };
-  await expect(loadEveryRow(fake.cube, personal)).rejects.toMatchObject({
+  expect(await rejectionOf(loadEveryRow(fake.cube, personal))).toMatchObject({
     code: "restricted",
     message: explicit
       ? "You can't filter or sort by orders.private_channel. It is personal data, which only people with the pii scope see."

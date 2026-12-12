@@ -1,7 +1,7 @@
 // answer.show and answer.from_app over a fake Cube: a chat answer as a one-component app with its
 // rows, made from parts the agent gives or from a component of a published app.
 import { fileURLToPath } from "node:url";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -96,13 +96,13 @@ describe("answer.show", () => {
         },
       ],
     });
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "answer.show",
         { line: "Basket paths", dataset: { dimensions, measures: ["pairs.n"] }, component },
         context(),
       ),
-    ).resolves.toMatchObject({
+    ).toMatchObject({
       ok: true,
       result: {
         app: { layout: { fill: component } },
@@ -113,7 +113,7 @@ describe("answer.show", () => {
   it("runs the dataset and returns the answer as a one-component app with its rows", async () => {
     fake.cubeMeta.set("sales", { sources: ["shopify.orders"] });
     fake.replies.push(coverageReply({ "shopify.orders": "2026-11-18T13:00:00Z" }), byChannel);
-    await expect(runCommand("answer.show", REQUEST, context())).resolves.toEqual({
+    expect(await runCommand("answer.show", REQUEST, context())).toEqual({
       ok: true,
       asOf: "2026-11-18T13:00:00Z",
       result: {
@@ -149,7 +149,7 @@ describe("answer.show", () => {
   it("keeps the dataset's own limit", async () => {
     fake.replies.push(byChannel);
     const request = { ...REQUEST, dataset: { ...REQUEST.dataset, limit: 5 } };
-    await expect(runCommand("answer.show", request, context())).resolves.toMatchObject({
+    expect(await runCommand("answer.show", request, context())).toMatchObject({
       ok: true,
       result: { app: { datasets: { answer: { limit: 5 } } } },
     });
@@ -158,34 +158,33 @@ describe("answer.show", () => {
   it("carries horizontal bars, and refuses them on a line chart", async () => {
     fake.replies.push(byChannel);
     const horizontal = { ...REQUEST.component, horizontal: true };
-    await expect(
-      runCommand("answer.show", { ...REQUEST, component: horizontal }, context()),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("answer.show", { ...REQUEST, component: horizontal }, context()),
+    ).toMatchObject({
       ok: true,
       result: { app: { layout: { fill: { type: "bar", horizontal: true } } } },
     });
     const line = { ...horizontal, type: "line" };
-    await expect(
-      runCommand("answer.show", { ...REQUEST, component: line }, context()),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await runCommand("answer.show", { ...REQUEST, component: line }, context()),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("carries percent: true on stacked_bar and stacked_area, and refuses it on non-stacked charts", async () => {
     fake.replies.push(byChannel, byChannel);
     for (const type of ["stacked_bar", "stacked_area"] as const) {
       const component = { ...REQUEST.component, type, percent: true };
-      await expect(
-        runCommand("answer.show", { ...REQUEST, component }, context()),
-      ).resolves.toMatchObject({
+      expect(await runCommand("answer.show", { ...REQUEST, component }, context())).toMatchObject({
         ok: true,
         result: { app: { layout: { fill: { type, percent: true } } } },
       });
     }
     for (const type of ["line", "bar", "area"] as const) {
       const component = { ...REQUEST.component, type, percent: true };
-      await expect(
-        runCommand("answer.show", { ...REQUEST, component }, context()),
-      ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+      expect(await runCommand("answer.show", { ...REQUEST, component }, context())).toMatchObject({
+        ok: false,
+        error: { code: "invalid_input" },
+      });
     }
   });
 
@@ -253,9 +252,10 @@ describe("answer.from_app", () => {
 
   it("refuses a component that draws no dataset, and one the app doesn't have", async () => {
     for (const component of ["notes", "nope"]) {
-      await expect(
-        runCommand("answer.from_app", { ...request, component }, acme()),
-      ).resolves.toMatchObject({ ok: false, error: { code: "not_found" } });
+      expect(await runCommand("answer.from_app", { ...request, component }, acme())).toMatchObject({
+        ok: false,
+        error: { code: "not_found" },
+      });
     }
     expect(fake.queries).toEqual([]);
   });

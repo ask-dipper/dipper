@@ -1,5 +1,5 @@
 import type { Event } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { eventMarks } from "./event-marks.ts";
 
 const event = (id: string, start: string, end?: string): Event => ({

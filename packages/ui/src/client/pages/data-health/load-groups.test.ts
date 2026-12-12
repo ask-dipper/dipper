@@ -1,5 +1,5 @@
 import type { LoadList } from "@dipper/core/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { entriesOf, startsOpen, summaryOf, titleInGroup, type Connector } from "./load-groups.ts";
 
 type OneLoad = LoadList["loads"][number];

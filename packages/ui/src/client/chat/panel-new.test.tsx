@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 // /new in the chat panel opens a new conversation and keeps the one before it.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { typeIn } from "../../../test/client/chat/ask-box-fixtures.ts";
 import { apply, ask, fakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
 import { loadAskBox } from "./ask-box-lazy.tsx";
@@ -10,7 +10,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 afterEach(() => {

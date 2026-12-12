@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // The agent's answers in Markdown. Without the person's metrics loaded, its metric tags are plain
 // words, as its number tags are until their cards ship (metric-tag.test.tsx has the cards).
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "bun:test";
 import { AgentAnswer, AgentScreenshot, loadMarkdown } from "./messages.tsx";
 
 const EVIL = "https://evil.example/";

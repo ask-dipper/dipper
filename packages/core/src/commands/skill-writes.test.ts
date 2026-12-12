@@ -1,7 +1,7 @@
 // skill.preview, skill.publish, and skill.remove over made-up client repos.
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, contextIn, failed, logOf } from "./client-repo.ts";
@@ -44,14 +44,14 @@ describe("who writes skills", () => {
       ["skill.remove", { skill: "weekly-review" }],
     ] as const;
     for (const [name, input] of writes) {
-      await expect(runCommand(name, input, as("sam@acme.com", repoDir))).resolves.toMatchObject({
+      expect(await runCommand(name, input, as("sam@acme.com", repoDir))).toMatchObject({
         ok: false,
         error: { code: "forbidden" },
       });
     }
-    await expect(
-      runCommand("skill.preview", writes[0][1], as("nia@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("skill.preview", writes[0][1], as("nia@acme.com", repoDir)),
+    ).toMatchObject({ ok: true });
   });
 });
 
@@ -67,7 +67,7 @@ describe("skill.preview", () => {
       ok: true,
       result: { file: "skills/weekly-review/SKILL.md", text: REVIEW, replaces: null, warnings: [] },
     });
-    await expect(readdir(repoDir)).resolves.not.toContain("skills");
+    expect(await readdir(repoDir)).not.toContain("skills");
   });
 
   it("shows the file it would replace, and warns about values that go stale", async () => {
@@ -89,15 +89,13 @@ describe("skill.preview", () => {
     const repoDir = await clientRepo(false);
     const draft = async (skill: string, text: string) =>
       runCommand("skill.preview", { skill, text }, as("omar@acme.com", repoDir));
-    await expect(draft("weekly-review", MARGINS)).resolves.toEqual(
+    expect(await draft("weekly-review", MARGINS)).toEqual(
       failed(
         "invalid_input",
         "The skill's name, margin-check, doesn't match its folder, weekly-review.",
       ),
     );
-    await expect(
-      draft("margin-check", MARGINS.replace("[marketing]", "[wholesale]")),
-    ).resolves.toEqual(
+    expect(await draft("margin-check", MARGINS.replace("[marketing]", "[wholesale]"))).toEqual(
       failed(
         "invalid_input",
         "The skill's access names groups access.yaml doesn't declare: wholesale.",
@@ -118,15 +116,15 @@ describe("skill.publish", () => {
       ok: true,
       result: { file: "skills/weekly-review/SKILL.md", warnings: [] },
     });
-    await expect(skillText(repoDir, "weekly-review")).resolves.toBe(REVIEW);
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await skillText(repoDir, "weekly-review")).toBe(REVIEW);
+    expect(await logOf(repoDir)).toEqual([
       "omar@acme.com: Add skill weekly-review",
       "setup@acme.com: Start",
     ]);
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
-    await expect(
-      runCommand("skill.get", { name: "weekly-review" }, as("sam@acme.com", repoDir)),
-    ).resolves.toMatchObject({
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
+    expect(
+      await runCommand("skill.get", { name: "weekly-review" }, as("sam@acme.com", repoDir)),
+    ).toMatchObject({
       ok: true,
       result: { instructions: "1. Query net revenue by week." },
     });
@@ -146,8 +144,8 @@ describe("skill.publish", () => {
       as("nia@acme.com", repoDir),
     );
     expect(changed).toMatchObject({ ok: true });
-    await expect(skillText(repoDir, "margin-check")).resolves.toBe(text);
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await skillText(repoDir, "margin-check")).toBe(text);
+    expect(await logOf(repoDir)).toEqual([
       "nia@acme.com: Change skill margin-check",
       "omar@acme.com: Add skill margin-check",
       "setup@acme.com: Start",
@@ -162,39 +160,37 @@ describe("skill.publish", () => {
     }
     const publish = async (skill: string, text: string) =>
       runCommand("skill.publish", { skill, text }, as("omar@acme.com", repoDir));
-    await expect(publish("weekly-review", REVIEW)).resolves.toEqual(
+    expect(await publish("weekly-review", REVIEW)).toEqual(
       failed(
         "invalid_input",
         "The client has 50 skills, built-in ones included, the most it can have, since every description goes into each conversation. Remove one or switch a built-in one off first.",
       ),
     );
-    await expect(publish("skill-1", REVIEW.replace("weekly-review", "skill-1"))).resolves.toEqual(
+    expect(await publish("skill-1", REVIEW.replace("weekly-review", "skill-1"))).toEqual<unknown>(
       expect.objectContaining({ ok: true }),
     );
     // The client's own version of a built-in skill replaces it, so the count stays the same.
     const own = REVIEW.replace("weekly-review", "my-data");
-    await expect(publish("my-data", own)).resolves.toEqual(expect.objectContaining({ ok: true }));
+    expect(await publish("my-data", own)).toEqual<unknown>(expect.objectContaining({ ok: true }));
   });
 
   it("is for admins and developers", async () => {
     const repoDir = await clientRepo(false);
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "skill.publish",
         { skill: "weekly-review", text: REVIEW },
         as("sam@acme.com", repoDir),
       ),
-    ).resolves.toEqual(
-      failed("forbidden", "skill.publish needs the developer role or higher, an admin."),
-    );
+    ).toEqual(failed("forbidden", "skill.publish needs the developer role or higher, an admin."));
     // nia is an admin with the viewer role.
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "skill.publish",
         { skill: "weekly-review", text: REVIEW },
         as("nia@acme.com", repoDir),
       ),
-    ).resolves.toMatchObject({ ok: true });
+    ).toMatchObject({ ok: true });
   });
 });
 
@@ -220,9 +216,9 @@ describe("a built-in skill", () => {
 
   it("can't be removed, and says to switch it off instead", async () => {
     const repoDir = await clientRepo(false);
-    await expect(
-      runCommand("skill.remove", { skill: "my-data" }, as("omar@acme.com", repoDir)),
-    ).resolves.toEqual(
+    expect(
+      await runCommand("skill.remove", { skill: "my-data" }, as("omar@acme.com", repoDir)),
+    ).toEqual(
       failed(
         "invalid_input",
         "my-data is built into Dipper, so it can't be removed. To stop offering it, add it to skills.off in dipper.config.yaml.",
@@ -253,30 +249,28 @@ describe("skill.remove", () => {
       as("maya@acme.com", repoDir),
     );
     expect(removed).toEqual({ ok: true, result: { file: "skills/margin-check/SKILL.md" } });
-    await expect(readdir(join(repoDir, "skills"))).resolves.toEqual([]);
-    await expect(logOf(repoDir)).resolves.toEqual([
+    expect(await readdir(join(repoDir, "skills"))).toEqual([]);
+    expect(await logOf(repoDir)).toEqual([
       "maya@acme.com: Remove skill margin-check",
       "omar@acme.com: Add skill margin-check",
       "setup@acme.com: Start",
     ]);
-    await expect(git(repoDir, ["status", "--porcelain"])).resolves.toBe("");
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
   });
 
   it("says when there is no such skill", async () => {
     const repoDir = await clientRepo(false);
-    await expect(
-      runCommand("skill.remove", { skill: "weekly-review" }, as("omar@acme.com", repoDir)),
-    ).resolves.toEqual(failed("not_found", "There is no skill named weekly-review."));
+    expect(
+      await runCommand("skill.remove", { skill: "weekly-review" }, as("omar@acme.com", repoDir)),
+    ).toEqual(failed("not_found", "There is no skill named weekly-review."));
   });
 
   it("is for admins and developers", async () => {
     const repoDir = await clientRepo(false);
     await addSkill(repoDir, "weekly-review", REVIEW);
-    await expect(
-      runCommand("skill.remove", { skill: "weekly-review" }, as("ana@acme.com", repoDir)),
-    ).resolves.toEqual(
-      failed("forbidden", "skill.remove needs the developer role or higher, an admin."),
-    );
-    await expect(skillText(repoDir, "weekly-review")).resolves.toBe(REVIEW);
+    expect(
+      await runCommand("skill.remove", { skill: "weekly-review" }, as("ana@acme.com", repoDir)),
+    ).toEqual(failed("forbidden", "skill.remove needs the developer role or higher, an admin."));
+    expect(await skillText(repoDir, "weekly-review")).toBe(REVIEW);
   });
 });

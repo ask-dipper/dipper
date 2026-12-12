@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { LineageNode } from "@dipper/core/browser";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { HEALTH_NOW } from "../../../../../stories/sample-health.ts";
 import {
   SAMPLE_LINEAGE,

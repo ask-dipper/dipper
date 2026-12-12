@@ -1,7 +1,8 @@
 import { chmod, mkdtemp, readdir, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { folderFiles } from "./attached-files.ts";
 
 const FILE = {
@@ -43,12 +44,12 @@ describe("attached files", () => {
     expect((await stat(file)).mode & 0o777).toBe(0o600);
     await chmod(dir, 0o755);
     await chmod(file, 0o644);
-    await expect(files.read(id, FILE)).resolves.toMatchObject({ text: FILE.text });
+    expect(await files.read(id, FILE)).toMatchObject({ text: FILE.text });
     expect((await stat(dir)).mode & 0o777).toBe(0o700);
     expect((await stat(file)).mode & 0o777).toBe(0o600);
     const other = "00000000-0000-4000-8000-000000000000";
     await symlink(file, join(dir, `${other}.json`));
-    await expect(files.read(other, FILE)).rejects.toThrow();
+    expect(await rejectionOf(files.read(other, FILE))).toBeInstanceOf(Error);
   });
 
   it("keeps each file under its own ID", async () => {

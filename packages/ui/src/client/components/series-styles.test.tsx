@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // Dashed and dotted lines as the charts draw them (concept/apps.md#series-styles).
 import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { ComboData } from "../data/combo.ts";
 import type { ChartData, ChartSeries } from "../data/series.ts";
 import { ComboChart } from "./combo-chart.tsx";

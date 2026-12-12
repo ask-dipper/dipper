@@ -1,6 +1,7 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { runCommand } from "../registry.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { KEY, setUp } from "../test/sources.ts";
@@ -29,7 +30,9 @@ it("requires the destination from the form", async () => {
   const { context, settingsDir } = await setUp();
   const input = { source: KEY.source, values: KEY.values };
   expect(await runCommand("source.key.set", input, context)).toMatchObject({ ok: false });
-  await expect(stat(join(settingsDir, destination.file))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await rejectionOf(stat(join(settingsDir, destination.file)))).toMatchObject({
+    code: "ENOENT",
+  });
 });
 
 it("rejects a host template that names a secret field on display and save", async () => {
@@ -42,7 +45,9 @@ it("rejects a host template that names a secret field on display and save", asyn
   const saved = await runCommand("source.key.set", { ...KEY, confirmed: destination }, context);
   expect(saved).toMatchObject({ ok: false, error: { code: "upstream" } });
   expect(JSON.stringify(saved)).not.toContain(KEY.values.api_key);
-  await expect(stat(join(settingsDir, destination.file))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await rejectionOf(stat(join(settingsDir, destination.file)))).toMatchObject({
+    code: "ENOENT",
+  });
 });
 
 it("confirms the complete hostname when a public field has a fixed suffix", async () => {

@@ -1,8 +1,14 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../../scripts/test/rejection.ts";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
+import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
+import * as signIn from "../states/sign-in-ended.ts";
 import { clearSignedOut, reportSignedOut } from "../states/sign-in-ended.ts";
 import { chatApi } from "./chat-api.ts";
 
-vi.mock("../states/sign-in-ended.ts", { spy: true });
+beforeEach(() => {
+  vi.spyOn(signIn, "reportSignedOut");
+});
 
 afterEach(() => {
   clearSignedOut();
@@ -23,12 +29,12 @@ class ClosedSource {
 it.each([401, 500])(
   "checks why a stream closed and reports only an expired sign-in (%i)",
   async (status) => {
-    vi.stubGlobal("EventSource", ClosedSource);
+    stubGlobal("EventSource", ClosedSource);
     const fetch = vi.fn(async () => Promise.resolve(new Response(null, { status })));
-    vi.stubGlobal("fetch", fetch);
+    stubGlobal("fetch", fetch);
     const onDrop = vi.fn();
     const close = chatApi.watch("chat-id", { onDrop, onOpen: vi.fn(), onEvent: vi.fn() });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(onDrop).toHaveBeenCalledWith(true);
       expect(fetch).toHaveBeenCalledWith(
         "/api/chat/conversations/chat-id/events",
@@ -42,7 +48,7 @@ it.each([401, 500])(
 
 it("patches the selected conversation to update its speed", async () => {
   const fetch = vi.fn(async () => Promise.resolve(Response.json({ ok: true, result: null })));
-  vi.stubGlobal("fetch", fetch);
+  stubGlobal("fetch", fetch);
   await chatApi.setSpeed("chat-id", "ultrafast");
   expect(fetch).toHaveBeenCalledWith(
     "/api/chat/conversations/chat-id",
@@ -52,7 +58,7 @@ it("patches the selected conversation to update its speed", async () => {
 
 it("patches the selected conversation to update thinking level", async () => {
   const fetch = vi.fn(async () => Promise.resolve(Response.json({ ok: true, result: null })));
-  vi.stubGlobal("fetch", fetch);
+  stubGlobal("fetch", fetch);
   await chatApi.setThinking("chat-id", "medium");
   expect(fetch).toHaveBeenCalledWith(
     "/api/chat/conversations/chat-id",
@@ -61,16 +67,17 @@ it("patches the selected conversation to update thinking level", async () => {
 });
 
 it("reads the chat's status once for everything that asks, and again after a failed read", async () => {
-  vi.resetModules();
+  // This module caches the first successful response for the life of the page.
+  Reflect.deleteProperty(require.cache, require.resolve("./chat-api.ts"));
   const { chatApi: fresh } = await import("./chat-api.ts");
   const status = { available: true, images: true, speeds: ["standard", "fast"] };
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(new Response(null, { status: 500 }))
     .mockImplementation(async () => Promise.resolve(Response.json({ ok: true, result: status })));
-  vi.stubGlobal("fetch", fetch);
-  await expect(fresh.available()).rejects.toThrow();
-  await expect(Promise.all([fresh.available(), fresh.images(), fresh.speeds()])).resolves.toEqual([
+  stubGlobal("fetch", fetch);
+  expect(await rejectionOf(fresh.available())).toBeInstanceOf(Error);
+  expect(await Promise.all([fresh.available(), fresh.images(), fresh.speeds()])).toEqual([
     true,
     true,
     ["standard", "fast"],

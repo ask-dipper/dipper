@@ -1,5 +1,5 @@
 import { parseDocument } from "yaml";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { applyOp } from "./apply.ts";
 
 const BASE = `id: drivers

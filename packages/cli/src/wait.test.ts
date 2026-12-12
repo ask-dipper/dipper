@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { contextFor, readConfig, type Context } from "@dipper/core";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "bun:test";
 import { allSucceeded, waitOnRuns, WAIT_EVERY_MS } from "./wait.ts";
 
 type Runs = NonNullable<Context["runs"]>;

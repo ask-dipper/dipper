@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { TOP_PAGES } from "../web/view.ts";
 import {
   MENTION_PAGES,

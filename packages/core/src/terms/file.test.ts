@@ -1,7 +1,8 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { checkTerms, clashesWithCubeModel, readTerms } from "./file.ts";
 
 const wholesale = {
@@ -76,14 +77,14 @@ describe("checkTerms", () => {
 
 describe("readTerms", () => {
   it("has no terms when the repo has no terms.yml", async () => {
-    await expect(readTerms(await mkdtemp(join(tmpdir(), "dipper-terms-")))).resolves.toEqual([]);
+    expect(await readTerms(await mkdtemp(join(tmpdir(), "dipper-terms-")))).toEqual([]);
   });
 
   it("fails with the file's problems, so no question is answered without its terms", async () => {
     const repoDir = await mkdtemp(join(tmpdir(), "dipper-terms-"));
     await writeFile(join(repoDir, "terms.yml"), "gift_card: { title: Gift card }\n");
-    await expect(readTerms(repoDir)).rejects.toMatchObject({ code: "invalid_file" });
-    await expect(readTerms(repoDir)).rejects.toThrow(
+    expect(await rejectionOf(readTerms(repoDir))).toMatchObject({ code: "invalid_file" });
+    expect((await rejectionOf(readTerms(repoDir))).message).toMatch(
       /^terms\.yml has problems.*Run dipper validate\.$/,
     );
   });

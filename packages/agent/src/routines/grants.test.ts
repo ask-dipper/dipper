@@ -13,7 +13,8 @@ import {
 } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { messageText } from "../conversations/shown.ts";
 import { saveRoutineGrant } from "./routine-grants.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
@@ -71,8 +72,8 @@ function optionDescriptions(events: readonly AgentEvent[], id: string): string[]
 }
 
 async function waitForQuestion(events: readonly AgentEvent[], id: string): Promise<void> {
-  await vi.waitFor(() => {
-    expect(events).toContainEqual(expect.objectContaining({ type: "questions", id }));
+  await eventually(() => {
+    expect(events).toContainEqual<unknown>(expect.objectContaining({ type: "questions", id }));
   });
 }
 
@@ -170,11 +171,11 @@ describe("web.read routine grants", () => {
       "Read docs.example.com/releases/v1",
     );
 
-    await expect(
-      agent.answer(SAM, convId, "host-w-1", [
+    expect(
+      await agent.answer(SAM, convId, "host-w-1", [
         { question: 0, picked: ["Allow always for this routine"] },
       ]),
-    ).resolves.toEqual({ ok: true });
+    ).toEqual({ ok: true });
 
     await waitForQuestion(events, "host-w-3");
     expect(optionLabels(events, "host-w-3")).toEqual(["Allow", "Don't allow"]);
@@ -220,9 +221,9 @@ describe("web.read routine grants", () => {
       )),
       routines,
     };
-    await expect(
-      runCommand("routine.grant.revoke", { id: routine.id, grantId: initialGrant.id }, ctx),
-    ).resolves.toMatchObject({ ok: true, result: { grants: [] } });
+    expect(
+      await runCommand("routine.grant.revoke", { id: routine.id, grantId: initialGrant.id }, ctx),
+    ).toMatchObject({ ok: true, result: { grants: [] } });
 
     const revoked = (await routines.get(routine.id)) ?? routine;
     const run3 = await agent.routineRunner.start(revoked, {
@@ -266,8 +267,8 @@ describe("web.read routine grants", () => {
       requestId: "once-r1",
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "host-once-1" }),
       );
     });
@@ -280,8 +281,8 @@ describe("web.read routine grants", () => {
       requestId: "once-r2",
       at: new Date("2026-11-26T14:00:00.000Z"),
     });
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "host-once-3" }),
       );
     });
@@ -334,8 +335,8 @@ describe("write routine grants, red lines, live role checks, and code.run", () =
       requestId: "wr-1",
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-c-1" }),
       );
     });
@@ -378,8 +379,8 @@ describe("write routine grants, red lines, live role checks, and code.run", () =
       at: new Date("2026-11-26T14:00:00.000Z"),
     });
     expect(run2.status).toBe("started");
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-c-3" }),
       );
     });
@@ -388,8 +389,8 @@ describe("write routine grants, red lines, live role checks, and code.run", () =
     expect(qRed?.questions[0]?.options.map((o) => o.label)).toEqual(["Allow", "Don't allow"]);
     await agent.answer(MAYA, convId, "write-c-3", [{ question: 0, picked: ["Don't allow"] }]);
 
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-c-5" }),
       );
     });
@@ -505,8 +506,8 @@ describe("write routine grants, red lines, live role checks, and code.run", () =
       requestId: "code-batch",
       at: new Date("2026-11-19T15:00:00.000Z"),
     });
-    await vi.waitFor(() => {
-      expect(mayaEvents).toContainEqual(
+    await eventually(() => {
+      expect(mayaEvents).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-code-1" }),
       );
     });
@@ -553,8 +554,8 @@ describe("test-run-to-teach on routine.create", () => {
     closeAfterTest(stop);
 
     await agent.send(SAM, chatId, { text: "Create a Monday sales routine." });
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-cr-1" }),
       );
     });
@@ -565,9 +566,11 @@ describe("test-run-to-teach on routine.create", () => {
       "Don't allow",
     ]);
 
-    await expect(
-      agent.answer(SAM, chatId, "write-cr-1", [{ question: 0, picked: ["Create & test now"] }]),
-    ).resolves.toEqual({ ok: true });
+    expect(
+      await agent.answer(SAM, chatId, "write-cr-1", [
+        { question: 0, picked: ["Create & test now"] },
+      ]),
+    ).toEqual({ ok: true });
     await agent.idle(SAM, chatId);
 
     const createdList = await routines.list({ owner: SAM });
@@ -583,7 +586,7 @@ describe("test-run-to-teach on routine.create", () => {
 
     await agent.idle(SAM, created.conversation);
     const detail = await agent.get(SAM, created.conversation);
-    expect(detail?.history).toContainEqual(
+    expect(detail?.history).toContainEqual<unknown>(
       expect.objectContaining({ type: "agent", text: "Test check ran." }),
     );
     expect(await routines.runs(created.id, { limit: 10 })).toMatchObject([
@@ -622,8 +625,8 @@ describe("test-run-to-teach on routine.create", () => {
     closeAfterTest(stop);
 
     await agent.send(SAM, chatId, { text: "Schedule Monday sales without testing." });
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-cr-only" }),
       );
     });
@@ -640,8 +643,8 @@ describe("test-run-to-teach on routine.create", () => {
     expect(await routines.runs(createdRecurring.id, { limit: 10 })).toEqual([]);
 
     await agent.send(SAM, chatId, { text: "And remind me tomorrow." });
-    await vi.waitFor(() => {
-      expect(events).toContainEqual(
+    await eventually(() => {
+      expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-cr-oneoff" }),
       );
     });

@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { ReadyProvider } from "../data/ready.tsx";
 import { THEME } from "../../../test/client/fake-api.ts";
 import { PageProvider } from "../page.ts";
@@ -12,10 +11,10 @@ import { pageOf } from "../../../test/client/components/page.tsx";
 const table = vi.fn(({ result }: { result: DatasetResult }) => (
   <table aria-label={`${String(result.current.rows.length)} rows`} />
 ));
-vi.mock("./data-table.tsx", () => ({
+await vi.mock("./data-table.tsx", () => ({
   DataTable: (props: { result: DatasetResult }) => table(props),
 }));
-vi.mock("./series-chart.tsx", () => ({ SeriesChart: () => <div>Chart drawn</div> }));
+await vi.mock("./series-chart.tsx", () => ({ SeriesChart: () => <div>Chart drawn</div> }));
 
 const columns: DatasetResult["columns"] = [
   { name: "bucket", title: "Bucket", type: "string" },

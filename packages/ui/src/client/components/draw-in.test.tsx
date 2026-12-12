@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { ReactNode } from "react";
 import { DrawnProvider, DrawnScope, REVEAL_MS, useDrawIn } from "./draw-in.tsx";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";

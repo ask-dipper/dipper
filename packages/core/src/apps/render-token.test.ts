@@ -1,6 +1,6 @@
 // Render tokens: short-lived, read-only, scoped tokens signed with a key derived from
 // DIPPER_AUTH_SECRET.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
   RENDER_TOKEN_LIFETIME_S,
   signRenderToken,

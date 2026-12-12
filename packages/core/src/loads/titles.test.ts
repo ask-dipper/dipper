@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { NON_LOAD_JOB_NAMES, NON_LOAD_JOBS } from "./pipelines-jobs.ts";
 import { connectorTitle, loadAbout, loadTitle, scheduleTitle, sensorTitle } from "./titles.ts";
 

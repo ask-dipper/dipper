@@ -1,6 +1,7 @@
 // dagsterLookups starts one of Pipelines' lookup jobs, such as google_sheets_tabs, and reads what
 // a run reports (dagster/lookups.ts), against a fake Dagster.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { dagsterLookups } from "./client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "./fake.ts";
 import passed from "./fixtures/pipe-check-passed.json" with { type: "json" };
@@ -50,7 +51,7 @@ const TABS = [
 describe("dagsterLookups", () => {
   it("starts the job with its settings and the person's tags", async () => {
     dagster.replies.push(...jobReplies(tabsListing(), "google_sheets_tabs"), { body: started });
-    await expect(dagsterLookups(dagster.url).start(JOB, SETTINGS, tags)).resolves.toEqual({
+    expect(await dagsterLookups(dagster.url).start(JOB, SETTINGS, tags)).toEqual({
       id: "90fd7875-781f-43ee-929f-eeef18a674d8",
       status: "queued",
     });
@@ -76,10 +77,13 @@ describe("dagsterLookups", () => {
 
   it("says to upgrade Pipelines where Dagster has no such job, before starting anything", async () => {
     dagster.replies.push(...jobReplies(listing, "source_check"));
-    await expect(dagsterLookups(dagster.url).start(JOB, SETTINGS, tags)).rejects.toMatchObject({
-      code: "not_set_up",
-      message: "Dagster has no google_sheets_tabs job. Upgrade Pipelines to a version that has it.",
-    });
+    expect(await rejectionOf(dagsterLookups(dagster.url).start(JOB, SETTINGS, tags))).toMatchObject(
+      {
+        code: "not_set_up",
+        message:
+          "Dagster has no google_sheets_tabs job. Upgrade Pipelines to a version that has it.",
+      },
+    );
     expect(dagster.received).toHaveLength(1);
   });
 

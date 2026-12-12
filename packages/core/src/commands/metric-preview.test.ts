@@ -1,7 +1,7 @@
 // draft.preview of a metric over a made-up client repo and a fake Cube.
 import { mkdir, readdir, readFile, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { draftsOf, storesIn } from "../test/metric-repo.ts";
@@ -169,10 +169,8 @@ describe("draft.preview of a metric", () => {
     const repoDir = await repoWithModel();
     fake.replies.push(answer, answer);
     await previewDrafted(RETURNS, omar(repoDir));
-    await expect(readFile(join(repoDir, "model", "cubes", "sales.yml"), "utf8")).resolves.toBe(
-      SALES,
-    );
-    await expect(readdir(draftsOf(repoDir))).resolves.toEqual([]);
+    expect(await readFile(join(repoDir, "model", "cubes", "sales.yml"), "utf8")).toBe(SALES);
+    expect(await readdir(draftsOf(repoDir))).toEqual([]);
   });
 
   it("shows the metrics the calculation names, or the ones the person names", async () => {
@@ -187,13 +185,13 @@ describe("draft.preview of a metric", () => {
     };
     fake.replies.push(answer, answer, answer, answer);
     const draft = Object.fromEntries(Object.entries(price).filter(([, v]) => v !== undefined));
-    await expect(previewDrafted(draft, omar(repoDir))).resolves.toMatchObject({
+    expect(await previewDrafted(draft, omar(repoDir))).toMatchObject({
       ok: true,
       result: { comparedWith: ["sales.revenue", "sales.units"] },
     });
-    await expect(
-      previewDrafted({ ...draft, compare: ["sales.units"] }, omar(repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: { comparedWith: ["sales.units"] } });
+    expect(
+      await previewDrafted({ ...draft, compare: ["sales.units"] }, omar(repoDir)),
+    ).toMatchObject({ ok: true, result: { comparedWith: ["sales.units"] } });
   });
 
   it("shows a metric the model already has as it is now, beside what the draft makes it", async () => {
@@ -279,6 +277,6 @@ describe("draft.preview of a metric", () => {
     await utimes(recent ?? "", new Date("2026-11-18T13:30:00Z"), new Date("2026-11-18T13:30:00Z"));
     fake.replies.push(answer, answer);
     await previewDrafted(RETURNS, omar(repoDir));
-    await expect(readdir(draftsOf(repoDir))).resolves.toEqual(["recent-draft"]);
+    expect(await readdir(draftsOf(repoDir))).toEqual(["recent-draft"]);
   });
 });

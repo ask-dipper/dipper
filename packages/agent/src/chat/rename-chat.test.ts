@@ -2,7 +2,8 @@
 // Dipper asks the person before the agent's rename runs, and nothing changes until they allow it.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { questionsIn, runs } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 
@@ -15,7 +16,7 @@ it("asks before it renames a metric, with the new name, and changes nothing unti
   const t = await openChat(cube, DEV, [runs("model.rename", RENAME, "call-1")]);
   await t.agent.send(DEV, t.id, { text: "Rename orders.count to orders_placed." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   const [asked] = questionsIn(t.events);
@@ -34,7 +35,7 @@ it("asks before it renames a cube, and changes nothing until allowed", async () 
   const t = await openChat(cube, DEV, [runs("model.rename", rename, "call-1")]);
   await t.agent.send(DEV, t.id, { text: "Rename the orders cube to purchases." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
   const [asked] = questionsIn(t.events);

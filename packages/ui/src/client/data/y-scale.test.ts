@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { ChartSeries } from "./series.ts";
 import { drawnExtent, fixedDomain, unionOf } from "./y-scale.ts";
 

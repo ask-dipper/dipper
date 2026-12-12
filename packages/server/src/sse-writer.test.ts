@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { sseWriter } from "./sse-writer.ts";
 
 it("sends events in order after a blocked write drains and skips queued keep-alives", () => {
@@ -14,10 +14,10 @@ it("sends events in order after a blocked write drains and skips queued keep-ali
   stream.write("second");
   stream.write("keep-alive", false);
   stream.write("third");
-  expect(write.mock.calls).toEqual([["initial"]]);
+  expect(write.mock.calls).toEqual<[string][]>([["initial"]]);
 
   response.emit("drain");
-  expect(write.mock.calls).toEqual([["initial"], ["second"], ["third"]]);
+  expect(write.mock.calls).toEqual<[string][]>([["initial"], ["second"], ["third"]]);
   response.emit("close");
   stream.write("late");
   expect(write).toHaveBeenCalledTimes(3);

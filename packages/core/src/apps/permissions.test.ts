@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Person } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
 import { appCan, canEdit, canLock, canSee, mustEdit } from "./permissions.ts";

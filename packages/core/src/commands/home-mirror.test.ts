@@ -1,5 +1,5 @@
 // home.mirror.refresh and the refresh behind it, with a fake Cube for the model and the numbers.
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { Context, Surface } from "../command.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import { memoryMirror, type HomeMirror } from "../home/mirror/store.ts";
@@ -81,23 +81,23 @@ describe("refreshHomeMirror", () => {
       "",
     );
     queueTiles(4);
-    await expect(refreshHomeMirror({ ...context, homeMirror })).resolves.toEqual({
+    expect(await refreshHomeMirror({ ...context, homeMirror })).toEqual({
       tiles: 4,
       failed: 0,
     });
     expect(fake.queries).toHaveLength(16);
     for (const metric of ["orders.count", "margins.gross_margin"]) {
       for (const range of [undefined, WEEKS]) {
-        await expect(homeMirror.get({ metric, range, today: TODAY })).resolves.toMatchObject({
+        expect(await homeMirror.get({ metric, range, today: TODAY })).toMatchObject({
           asOf: null,
         });
       }
     }
     // Yesterday's tile is gone, and the refresh is marked at the time it started.
-    await expect(
-      homeMirror.get({ metric: "orders.count", range: undefined, today: "2026-11-17" }),
-    ).resolves.toBeUndefined();
-    await expect(homeMirror.refreshedAt()).resolves.toBe("2026-11-18T14:00:00.000Z");
+    expect(
+      await homeMirror.get({ metric: "orders.count", range: undefined, today: "2026-11-17" }),
+    ).toBeUndefined();
+    expect(await homeMirror.refreshedAt()).toBe("2026-11-18T14:00:00.000Z");
   });
 
   it("counts a tile Cube can't answer, and still reads the rest", async () => {
@@ -118,14 +118,14 @@ describe("refreshIsDue", () => {
   it("is due for a mirror never refreshed, and after each time on the schedule", async () => {
     const mirror = memoryMirror();
     const at = async (time: string) => refreshIsDue(mirror, schedule, new Date(time));
-    await expect(at("2026-11-18T03:00:00.000Z")).resolves.toBe(true);
+    expect(await at("2026-11-18T03:00:00.000Z")).toBe(true);
     await mirror.markRefreshed("2026-11-18T03:00:00.000Z");
     // 6 a.m. in New York is 11:00 UTC.
-    await expect(at("2026-11-18T10:59:00.000Z")).resolves.toBe(false);
-    await expect(at("2026-11-18T11:00:00.000Z")).resolves.toBe(true);
+    expect(await at("2026-11-18T10:59:00.000Z")).toBe(false);
+    expect(await at("2026-11-18T11:00:00.000Z")).toBe(true);
     await mirror.markRefreshed("2026-11-18T11:00:00.000Z");
-    await expect(at("2026-11-18T23:00:00.000Z")).resolves.toBe(false);
-    await expect(at("2026-11-19T12:30:00.000Z")).resolves.toBe(true);
+    expect(await at("2026-11-18T23:00:00.000Z")).toBe(false);
+    expect(await at("2026-11-19T12:30:00.000Z")).toBe(true);
   });
 });
 
@@ -145,14 +145,14 @@ describe("home.mirror.refresh", () => {
       return listed.ok ? listed.result : listed.error;
     };
     for (const email of ["omar@acme.com", "nia@acme.com"]) {
-      await expect(canRefresh(contextOf(email, memoryMirror()))).resolves.toMatchObject({
+      expect(await canRefresh(contextOf(email, memoryMirror()))).toMatchObject({
         canRefresh: true,
       });
     }
-    await expect(canRefresh(contextOf("ana@acme.com", memoryMirror()))).resolves.toMatchObject({
+    expect(await canRefresh(contextOf("ana@acme.com", memoryMirror()))).toMatchObject({
       canRefresh: false,
     });
-    await expect(canRefresh(contextOf("omar@acme.com"))).resolves.toMatchObject({
+    expect(await canRefresh(contextOf("omar@acme.com"))).toMatchObject({
       canRefresh: false,
     });
   });
@@ -160,21 +160,22 @@ describe("home.mirror.refresh", () => {
   it("refreshes the mirror for a developer and for an admin", async () => {
     for (const email of ["omar@acme.com", "nia@acme.com"]) {
       queueTiles(1);
-      await expect(
-        runCommand("home.mirror.refresh", {}, contextOf(email, memoryMirror())),
-      ).resolves.toEqual({ ok: true, result: { tiles: 1, failed: 0 } });
+      expect(await runCommand("home.mirror.refresh", {}, contextOf(email, memoryMirror()))).toEqual(
+        { ok: true, result: { tiles: 1, failed: 0 } },
+      );
     }
   });
 
   it("is refused for anyone else, and where no mirror is kept", async () => {
-    await expect(
-      runCommand("home.mirror.refresh", {}, contextOf("ana@acme.com", memoryMirror())),
-    ).resolves.toEqual(
+    expect(
+      await runCommand("home.mirror.refresh", {}, contextOf("ana@acme.com", memoryMirror())),
+    ).toEqual(
       failed("forbidden", "home.mirror.refresh needs the developer role or higher, an admin."),
     );
-    await expect(
-      runCommand("home.mirror.refresh", {}, contextOf("omar@acme.com")),
-    ).resolves.toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    expect(await runCommand("home.mirror.refresh", {}, contextOf("omar@acme.com"))).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
     expect(fake.queries).toEqual([]);
   });
 });

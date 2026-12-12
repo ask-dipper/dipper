@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "bun:test";
 import type { BarSelection } from "@dipper/agent/browser";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { REVENUE, REVENUE_WEEKLY, WEEKLY_SALES } from "../../../../stories/sample.ts";

@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 // The prompt for a sign-in that ended mid-session, and where signing in again returns to.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { returnPath, sameSitePath } from "./return-path.ts";
 import { clearSignedOut, reportSignedOut } from "./sign-in-ended.ts";

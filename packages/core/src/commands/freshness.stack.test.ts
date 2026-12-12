@@ -2,7 +2,7 @@
 // (compose.yaml). `pnpm test:stack` starts the stack first.
 import { readTestStack } from "../config.ts";
 import { Value } from "typebox/value";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { contextFor } from "../context.ts";
 import { Freshness } from "../sources/freshness.ts";
 import { runCommand } from "../registry.ts";
@@ -15,10 +15,10 @@ it("lists Acme's sources, each with a time and the cubes that read it", async ()
     throw new Error("freshness.list returned no sources.");
   }
   const bySource = new Map(outcome.result.sources.map((each) => [each.source, each]));
-  expect(bySource.get("shopify_orders")?.cubes).toEqual(
+  expect(bySource.get("shopify_orders")?.cubes).toEqual<unknown>(
     expect.arrayContaining(["orders", "sales", "blended_performance", "loop_returns"]),
   );
-  expect(bySource.get("shopify_products")?.cubes).toEqual(
+  expect(bySource.get("shopify_products")?.cubes).toEqual<unknown>(
     expect.arrayContaining(["products", "landing_pages", "store_inventory"]),
   );
   expect([...bySource.keys()].sort()).toEqual([

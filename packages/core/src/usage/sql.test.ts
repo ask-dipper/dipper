@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Sql } from "../db/sql.ts";
 import { readTotals } from "./sql.ts";
 
@@ -14,7 +14,7 @@ describe("readTotals", () => {
       transaction: async <T>(work: (tx: { readonly query: typeof query }) => Promise<T>) =>
         work({ query }),
     };
-    await expect(readTotals(sql, "2026-10-19", "2026-11-18")).resolves.toEqual([]);
+    expect(await readTotals(sql, "2026-10-19", "2026-11-18")).toEqual([]);
     expect(statements).toHaveLength(1);
     expect(statements[0]).toMatch(/^SELECT\b[^;]*\bFROM usage_daily\b/);
   });

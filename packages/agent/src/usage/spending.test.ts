@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { memoryLedger, type LedgerRun } from "@dipper/core";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { testAgent } from "../test/fixtures.ts";
 import { openAgent } from "../index.ts";
@@ -33,13 +35,13 @@ describe("the usage ledger", () => {
     const { id } = await agent.create(SAM);
     await agent.send(SAM, id, { text: "What sold best last week?" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(ledger.runs()).toHaveLength(1);
     });
     const afterFirst = await agent.usage(SAM, id);
     await agent.send(SAM, id, { text: "And the week before?" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(ledger.runs()).toHaveLength(2);
     });
     const total = await agent.usage(SAM, id);
@@ -85,7 +87,7 @@ describe("a run that can't be recorded", () => {
     const { id } = await agent.create(SAM);
     await agent.send(SAM, id, { text: "What sold best last week?" });
     await agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(errors).toEqual([down]);
     });
     await agent.close();
@@ -118,7 +120,7 @@ describe("use the last process never recorded", () => {
       file,
       ledger,
     });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(ledger.runs()).toHaveLength(1);
     });
     expect(ledger.runs()[0]).toMatchObject({
@@ -155,7 +157,7 @@ describe("use the last process never recorded", () => {
     const { id } = await first.agent.create(SAM);
     await first.agent.send(SAM, id, { text: "How was revenue?" });
     await first.agent.idle(SAM, id);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(ledger.runs()).toHaveLength(1);
     });
     await first.agent.close();
@@ -207,10 +209,10 @@ describe("the ceiling", () => {
     });
     const { id } = await agent.create(SAM);
     const refused = agent.send(SAM, id, { text: "What sold best last week?" });
-    await expect(refused).rejects.toThrow(UsageCeilingReached);
-    await expect(refused).rejects.toThrow(/reached its ceiling, so.*next month/);
-    await expect(refused).rejects.not.toThrow(/150/);
-    await expect(agent.get(SAM, id)).resolves.toMatchObject({ history: [] });
+    expect(await rejectionOf(refused)).toBeInstanceOf(UsageCeilingReached);
+    expect((await rejectionOf(refused)).message).toMatch(/reached its ceiling, so.*next month/);
+    expect((await rejectionOf(refused)).message).not.toMatch(/150/);
+    expect(await agent.get(SAM, id)).toMatchObject({ history: [] });
     await agent.close();
   });
 });

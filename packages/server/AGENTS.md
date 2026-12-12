@@ -37,6 +37,6 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
 - `test/server-harness.ts` starts a server on Acme, `test/sign-in-harness.ts` signs people in,
   `test/http-harness.ts` calls it, and `test/clock-harness.ts` fakes the timers' clock.
   *(advice)*
-- Run one file with `pnpm vitest run packages/server/src/commands.test.ts`. A test directly in
+- Run one file with `pnpm test packages/server/src/commands.test.ts`. A test directly in
   `src/` runs on every change to this package, so keep each one fast. *(advice)*
 - Tests that need the real stack are `*.stack.test.ts` and run with `pnpm test:stack`. *(advice)*

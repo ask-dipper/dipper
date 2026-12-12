@@ -4,7 +4,8 @@ import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { parse } from "yaml";
 import type { Context } from "../command.ts";
 import type { Load } from "../loads/runner.ts";
@@ -93,13 +94,15 @@ describe("source.declare", () => {
       error: { code: "conflict" },
     });
     expect(await readFile(path, "utf8")).toBe(updated);
-    await expect(readFile(join(context.repoDir, FILE))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await rejectionOf(readFile(join(context.repoDir, FILE)))).toMatchObject({
+      code: "ENOENT",
+    });
   });
 
   it("writes the load's tables as a dbt source and says how a model reads each", async () => {
     const context = await declaring();
     cube.replies.push(reply(COLUMNS));
-    await expect(runCommand("source.declare", INPUT, context)).resolves.toEqual({
+    expect(await runCommand("source.declare", INPUT, context)).toEqual({
       ok: true,
       result: {
         source: "google_sheets",
@@ -153,7 +156,7 @@ describe("source.declare", () => {
       ]),
     );
     const input = { load: SHEETS.name, pii: { ITEM_MASTER: [] } };
-    await expect(runCommand("source.declare", input, context)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("source.declare", input, context)).toMatchObject({ ok: true });
     const text = await readFile(join(context.repoDir, FILE), "utf8");
     expect(text).toContain("data_type: text");
     expect(text).toContain("data_type: decimal(38, 0)");
@@ -239,7 +242,7 @@ describe("source.declare", () => {
       "This client repo has no dbt project in transform/, so there is nothing to declare the tables to.",
     );
     const admin = await declaring("sam@acme.com");
-    await expect(runCommand("source.declare", INPUT, admin)).resolves.toMatchObject({
+    expect(await runCommand("source.declare", INPUT, admin)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -395,16 +398,20 @@ describe("source.declare incremental updates", () => {
   it("replaces an already-declared table in place when refreshed with new columns", async () => {
     const { context, repoDir } = await perTabPlanning();
     cube.replies.push(reply(PLANNING_COLUMNS), reply(PLANNING_COLUMNS));
-    await expect(
-      runCommand(
+    expect(
+      await runCommand(
         "source.declare",
         { load: PLANNING_LOAD, pii: { catalog_items: ["contact_email"] } },
         context,
       ),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(
-      runCommand("source.declare", { load: PLANNING_LOAD, pii: { daily_targets: [] } }, context),
-    ).resolves.toMatchObject({ ok: true });
+    ).toMatchObject({ ok: true });
+    expect(
+      await runCommand(
+        "source.declare",
+        { load: PLANNING_LOAD, pii: { daily_targets: [] } },
+        context,
+      ),
+    ).toMatchObject({ ok: true });
 
     const withBackupPhone = [
       ...PLANNING_COLUMNS,
@@ -510,11 +517,11 @@ describe("source.declare incremental updates", () => {
   it("is idempotent when declaring the same table and decisions again", async () => {
     const context = await declaring();
     cube.replies.push(reply(COLUMNS), reply(COLUMNS));
-    await expect(runCommand("source.declare", INPUT, context)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("source.declare", INPUT, context)).toMatchObject({ ok: true });
     const headBefore = await git(context.repoDir, ["rev-parse", "HEAD"]);
     const fileBefore = await readFile(join(context.repoDir, FILE), "utf8");
 
-    await expect(runCommand("source.declare", INPUT, context)).resolves.toMatchObject({ ok: true });
+    expect(await runCommand("source.declare", INPUT, context)).toMatchObject({ ok: true });
     expect(await git(context.repoDir, ["rev-parse", "HEAD"])).toBe(headBefore);
     expect(await readFile(join(context.repoDir, FILE), "utf8")).toBe(fileBefore);
   });
@@ -527,7 +534,7 @@ describe("source.declare incremental updates", () => {
     const invalidYaml = "version: 2\nsources: [\n";
     await writeFile(join(context.repoDir, FILE), invalidYaml);
     cube.replies.push(reply(COLUMNS));
-    await expect(runCommand("source.declare", INPUT, context)).resolves.toMatchObject({
+    expect(await runCommand("source.declare", INPUT, context)).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
@@ -536,7 +543,7 @@ describe("source.declare incremental updates", () => {
     const missingSources = "version: 2\n";
     await writeFile(join(context.repoDir, FILE), missingSources);
     cube.replies.push(reply(COLUMNS));
-    await expect(runCommand("source.declare", INPUT, context)).resolves.toMatchObject({
+    expect(await runCommand("source.declare", INPUT, context)).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });

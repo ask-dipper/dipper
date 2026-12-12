@@ -1,6 +1,6 @@
 // The guide's pages (concept/guide.md): each has the same headings, names only commands Dipper
 // has, and says who it is for as the commands themselves do.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { mayRun } from "../command.ts";
 import { commands } from "../registry.ts";
@@ -39,7 +39,7 @@ describe("the guide's pages", () => {
       headings: [...page.text.matchAll(/^## (.+)$/gmu)].map(([, heading]) => heading),
     }));
     expect(found).toEqual(
-      pages.map(({ name }) => ({ name, titled: true, headings: GUIDE_HEADINGS })),
+      pages.map(({ name }) => ({ name, titled: true, headings: [...GUIDE_HEADINGS] })),
     );
   });
 

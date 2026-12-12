@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TArrayOptions, Type } from "typebox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
   changelogRuleProblems,
   commandShapes,
@@ -135,13 +135,13 @@ describe("commandShapes", () => {
   });
 
   it("changes with the input, but not with descriptions or key order", () => {
-    const [base] = Object.values(commandShapes([command({})]));
+    const base = Object.values(commandShapes([command({})]));
     const described = command({ description: "What to count." }, "Counts.");
-    expect(Object.values(commandShapes([described]))).toEqual([base]);
+    expect(Object.values(commandShapes([described]))).toEqual(base);
     const reordered = { ...command({}), output: command({}).output, input: command({}).input };
-    expect(Object.values(commandShapes([reordered]))).toEqual([base]);
-    expect(Object.values(commandShapes([command({ minItems: 1 })]))).not.toEqual([base]);
-    expect(Object.values(commandShapes([{ ...command({}), role: "editor" }]))).not.toEqual([base]);
+    expect(Object.values(commandShapes([reordered]))).toEqual(base);
+    expect(Object.values(commandShapes([command({ minItems: 1 })]))).not.toEqual(base);
+    expect(Object.values(commandShapes([{ ...command({}), role: "editor" }]))).not.toEqual(base);
   });
 
   it.each([
@@ -155,8 +155,8 @@ describe("commandShapes", () => {
     { orAdmin: true },
     { starts: "run" },
   ])("changes when where or by whom the command runs changes: %o", (flag) => {
-    const [base] = Object.values(commandShapes([command({})]));
-    expect(Object.values(commandShapes([{ ...command({}), ...flag }]))).not.toEqual([base]);
+    const base = Object.values(commandShapes([command({})]));
+    expect(Object.values(commandShapes([{ ...command({}), ...flag }]))).not.toEqual(base);
   });
 
   it("keeps the names of properties called title or description", () => {

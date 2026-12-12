@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // The ready signal headless exports wait for (concept/apps.md#headless-rendering).
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { act, render, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { ApiError } from "../api.ts";
 import { fakeApi, THEME, CALENDAR } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";

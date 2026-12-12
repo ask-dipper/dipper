@@ -1,11 +1,12 @@
 // Exercise the runner's lifetime without starting Docker.
+import { NODE } from "./test/node.ts";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "bun:test";
 
 const runner = join(import.meta.dirname, "../stack/test.sh");
 let dir: string;
@@ -43,10 +44,10 @@ function start(name: string, env: Record<string, string> = {}) {
   const log = join(dir, name);
   const child = spawn("bash", [runner], {
     env: {
-      PATH: [join(dir, "bin"), dirname(process.execPath), "/usr/bin", "/bin"].join(":"),
+      PATH: [join(dir, "bin"), dirname(NODE), "/usr/bin", "/bin"].join(":"),
       TMPDIR: dir,
       LOG: log,
-      REAL_NODE: process.execPath,
+      REAL_NODE: NODE,
       ...env,
     },
   });

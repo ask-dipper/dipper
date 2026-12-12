@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { ApiError } from "../api.ts";
 import { reportWrote } from "./change-signal.ts";
 import { useLoad } from "./load.ts";

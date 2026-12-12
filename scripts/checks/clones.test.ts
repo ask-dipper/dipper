@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { copiesIn, tokensOf } from "./clones.ts";
 
 const APP = `import { readApp } from "./read.ts";

@@ -1,5 +1,5 @@
 import * as display from "@dipper/core/browser";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { widestTexts } from "./table-widest.ts";
 
 const store = { name: "store", title: "Store", type: "string" as const };

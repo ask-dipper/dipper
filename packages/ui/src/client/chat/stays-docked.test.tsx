@@ -1,8 +1,9 @@
-// @vitest-environment happy-dom
 // Nothing Dipper does makes the chat a full page (concept/chat.md): a skill that builds something
 // and a wide answer both leave it docked, for the person to expand.
 import { act, fireEvent, screen } from "@testing-library/react";
-import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 import type { SkillSummary } from "@dipper/core/browser";
 import { ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
@@ -20,7 +21,7 @@ const SKILLS: SkillSummary[] = [
 const skills = { skills: vi.fn(async () => Promise.resolve(SKILLS)) };
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
   reduceMotion();
 });
 
@@ -57,7 +58,7 @@ it("stays docked when the person runs a skill that builds something", async () =
 it("opens docked when such a skill is run from the page with the chat closed", async () => {
   show(fakeChat(true, skills));
   await screen.findByRole("button", { name: "Ask" });
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(skills.skills).toHaveBeenCalled();
   });
   await act(async () => Promise.resolve());

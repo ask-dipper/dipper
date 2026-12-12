@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { alertsCrossed, ceilingCheck } from "./caps.ts";
 import { memoryLedger } from "./memory.ts";
 
@@ -26,10 +26,10 @@ describe("the ceiling", () => {
     await ledger.add(run(100));
     await ledger.add(run(50));
     await ledger.add(run(400, "2026-10"));
-    await expect(ceilingCheck(ledger, CAPS, "2026-11")).resolves.toMatchObject({
+    expect(await ceilingCheck(ledger, CAPS, "2026-11")).toMatchObject({
       reached: true,
     });
-    await expect(ceilingCheck(ledger, CAPS, "2026-12")).resolves.toMatchObject({
+    expect(await ceilingCheck(ledger, CAPS, "2026-12")).toMatchObject({
       reached: false,
     });
   });

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { bandTooltipPosition } from "./band-tooltip-position.ts";
 const plot = { width: 600, height: 240 };
 const popup = { width: 160, height: 40 };

@@ -1,6 +1,6 @@
 // What a failure in the background after a run is: dropped only when closing the agent caused it.
 import { SessionFailed } from "@earendil-works/pi-durable";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { droppedOnClose } from "./after-run.ts";
 
 describe("a failure while waiting for a run to end", () => {

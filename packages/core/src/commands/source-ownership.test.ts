@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { sourceScheduleAdd } from "./source-schedule.ts";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { parse } from "yaml";
 import { runsWith } from "../test/active-runs.ts";
 import { runCommand } from "../registry.ts";
@@ -64,9 +64,9 @@ describe("overlapping per-tab job names", () => {
       writeFileSync(path, concurrent);
       return new Date();
     };
-    await expect(
-      sourceScheduleAdd.execute({ ...TARGET, cadence: "daily" }, { ...context, now }),
-    ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(
+      await sourceScheduleAdd.execute({ ...TARGET, cadence: "daily" }, { ...context, now }),
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await readFile(path, "utf8")).toBe(concurrent);
     expect(await git(repoDir, ["rev-parse", "HEAD"])).toBe(head);
     expect(loads.reload).not.toHaveBeenCalled();

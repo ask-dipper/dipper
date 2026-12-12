@@ -1,13 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { checkSelect } from "./select.ts";
 
 describe("a developer's query of the warehouse", () => {
   it("takes one SELECT over named tables, and gives it back with no comment or semicolon", async () => {
-    await expect(
-      checkSelect(
+    expect(
+      await checkSelect(
         "with d as (select sku, count(*) as n from development_check_dim_products_marts.dim_products group by sku having count(*) > 1) -- dupes\nselect * from d order by n desc;",
       ),
-    ).resolves.toBe(
+    ).toBe(
       "WITH d AS (SELECT sku, count_star() AS n FROM development_check_dim_products_marts.dim_products GROUP BY sku HAVING (count_star() > 1))SELECT * FROM d ORDER BY n DESC",
     );
   });
@@ -19,27 +20,37 @@ describe("a developer's query of the warehouse", () => {
       "select * from (select table_name from information_schema.columns) where table_name ilike '%order%'",
       "select {'a': 1} as s",
     ]) {
-      await expect(checkSelect(sql)).resolves.toEqual(expect.any(String));
+      expect(await checkSelect(sql)).toEqual<unknown>(expect.any(String));
     }
   });
 
   it("refuses anything but one SELECT", async () => {
-    await expect(checkSelect("delete from marts.fct_orders")).rejects.toThrow(
+    expect((await rejectionOf(checkSelect("delete from marts.fct_orders"))).message).toMatch(
       /isn't one SELECT DuckDB can read/u,
     );
-    await expect(checkSelect("select 1; select 2")).rejects.toThrow(/no second statement/u);
+    expect((await rejectionOf(checkSelect("select 1; select 2"))).message).toMatch(
+      /no second statement/u,
+    );
   });
 
   it("refuses a read of a file, a table function, or DESCRIBE", async () => {
-    await expect(checkSelect("select * from read_text('/proc/self/environ')")).rejects.toThrow(
-      /table function/u,
+    expect(
+      (await rejectionOf(checkSelect("select * from read_text('/proc/self/environ')"))).message,
+    ).toMatch(/table function/u);
+    expect(
+      (
+        await rejectionOf(
+          checkSelect("select * from marts.t, lateral (select * from read_csv('/etc/hosts'))"),
+        )
+      ).message,
+    ).toMatch(/table function/u);
+    expect((await rejectionOf(checkSelect("describe marts.fct_orders"))).message).toMatch(
+      /information_schema/u,
     );
-    await expect(
-      checkSelect("select * from marts.t, lateral (select * from read_csv('/etc/hosts'))"),
-    ).rejects.toThrow(/table function/u);
-    await expect(checkSelect("describe marts.fct_orders")).rejects.toThrow(/information_schema/u);
     for (const file of [`'/etc/hosts.csv'`, `"/tmp/x"."csv"`, `marts."../x.parquet"`]) {
-      await expect(checkSelect(`select * from ${file}`)).rejects.toThrow(/only letters, digits/u);
+      expect((await rejectionOf(checkSelect(`select * from ${file}`))).message).toMatch(
+        /only letters, digits/u,
+      );
     }
   });
 
@@ -51,11 +62,11 @@ describe("a developer's query of the warehouse", () => {
       "select * from system.main.duckdb_logs",
       "select * from main.duckdb_databases",
     ]) {
-      await expect(checkSelect(sql)).rejects.toMatchObject({ code: "invalid_input" });
+      expect(await rejectionOf(checkSelect(sql))).toMatchObject({ code: "invalid_input" });
     }
   });
 
   it("refuses braces, which Cube reads as its own", async () => {
-    await expect(checkSelect("select '{CUBE}' as x")).rejects.toThrow(/chr\(123\)/u);
+    expect((await rejectionOf(checkSelect("select '{CUBE}' as x"))).message).toMatch(/chr\(123\)/u);
   });
 });

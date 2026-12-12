@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { addLogSink, errorName, log, reportError, withRequestId, type LogLine } from "./log.ts";
 
 /** What a log call writes to each of the container's outputs, parsed. */

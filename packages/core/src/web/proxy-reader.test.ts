@@ -8,7 +8,8 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { CommandError } from "../errors.ts";
 import { proxyWebReader } from "./proxy-reader.ts";
 
@@ -125,7 +126,7 @@ const failure = async (read: Promise<unknown>): Promise<string> => {
 describe("proxyWebReader", () => {
   it("reads a page as text, through the proxy", async () => {
     const reader = proxyWebReader(proxyUrl);
-    await expect(reader.read("http://docs.example/docs")).resolves.toEqual({
+    expect(await reader.read("http://docs.example/docs")).toEqual({
       url: "http://docs.example/docs",
       text: "Docs\n\nUse a key.",
     });
@@ -170,16 +171,16 @@ describe("proxyWebReader", () => {
 
   it("says plainly when a page can't be read", async () => {
     const reader = proxyWebReader(proxyUrl);
-    await expect(failure(reader.read("http://gone.example/docs"))).resolves.toBe(
+    expect(await failure(reader.read("http://gone.example/docs"))).toBe(
       "Dipper couldn't reach http://gone.example/docs.",
     );
-    await expect(failure(reader.read("http://docs.example/missing"))).resolves.toBe(
+    expect(await failure(reader.read("http://docs.example/missing"))).toBe(
       "http://docs.example/missing answered with status 404.",
     );
-    await expect(failure(reader.read("http://docs.example/pdf"))).resolves.toBe(
+    expect(await failure(reader.read("http://docs.example/pdf"))).toBe(
       "http://docs.example/pdf isn't a page of text (application/pdf).",
     );
-    await expect(failure(reader.read("not a url"))).resolves.toBe(
+    expect(await failure(reader.read("not a url"))).toBe(
       "not a url isn't an http or https address.",
     );
   });
@@ -200,7 +201,7 @@ describe("proxyWebReader", () => {
 
   it("gives up on a page that takes too long", async () => {
     const reader = proxyWebReader(proxyUrl, { timeoutMs: 100 });
-    await expect(failure(reader.read("http://docs.example/slow"))).resolves.toBe(
+    expect(await failure(reader.read("http://docs.example/slow"))).toBe(
       "http://docs.example/slow took too long to answer.",
     );
   });
@@ -209,7 +210,7 @@ describe("proxyWebReader", () => {
     const stop = new AbortController();
     const read = proxyWebReader(proxyUrl).read("http://docs.example/slow", stop.signal);
     stop.abort();
-    await expect(read).rejects.toThrow();
+    expect(await rejectionOf(read)).toBeInstanceOf(Error);
   });
 
   it("refuses to read when the proxy isn't running, rather than going direct", async () => {
@@ -218,7 +219,7 @@ describe("proxyWebReader", () => {
     const port = portOf(closed);
     closed.close();
     const reader = proxyWebReader(`http://127.0.0.1:${String(port)}`);
-    await expect(failure(reader.read("http://127.0.0.1/docs"))).resolves.toBe(
+    expect(await failure(reader.read("http://127.0.0.1/docs"))).toBe(
       "Dipper's outbound proxy isn't running, so it can't read web pages.",
     );
   });

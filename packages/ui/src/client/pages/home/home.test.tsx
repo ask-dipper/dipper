@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { PinnedApp, RecentApp } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, expect, test, vi } from "bun:test";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { typeIn } from "../../../../test/client/chat/ask-box-fixtures.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
@@ -102,21 +102,21 @@ test.each([
 });
 
 test("updates the sky while Home stays open, independently of the workspace greeting", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   try {
-    vi.setSystemTime(new Date("2026-11-10T11:59:00-05:00"));
+    currentClock().setSystemTime(new Date("2026-11-10T11:59:00-05:00"));
     render(<HomePage api={homeApi()} />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
+      await currentClock().tickAsync(0);
     });
     const page = screen.getByRole("heading", { name: "Good evening" }).closest("[data-sky]");
     expect(page?.getAttribute("data-sky")).toBe("morning");
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000);
+      await currentClock().tickAsync(60_000);
     });
     expect(page?.getAttribute("data-sky")).toBe("noon");
   } finally {
-    vi.useRealTimers();
+    restoreClock();
   }
 });
 
@@ -458,11 +458,20 @@ test("pins and recent apps wear their own icon and color, and a plain one withou
     const tile = within(section(name)).getByRole("link", { name: link }).querySelector("span");
     return [tile?.getAttribute("data-color"), tile?.querySelector("svg")?.getAttribute("class")];
   };
-  expect(look("Pinned apps", /Sales/)).toEqual(["sky", expect.stringContaining("shopping-cart")]);
-  expect(look("Pinned apps", /Returns/)).toEqual(["honey", expect.stringContaining("repeat")]);
-  expect(look("Pinned apps", /Daily pulse/)).toEqual([
+  expect(look("Pinned apps", /Sales/)).toEqual<unknown>([
+    "sky",
+    expect.stringContaining("shopping-cart"),
+  ]);
+  expect(look("Pinned apps", /Returns/)).toEqual<unknown>([
+    "honey",
+    expect.stringContaining("repeat"),
+  ]);
+  expect(look("Pinned apps", /Daily pulse/)).toEqual<unknown>([
     null,
     expect.stringContaining("layout-dashboard"),
   ]);
-  expect(look("Recently opened", /Returns/)).toEqual(["honey", expect.stringContaining("repeat")]);
+  expect(look("Recently opened", /Returns/)).toEqual<unknown>([
+    "honey",
+    expect.stringContaining("repeat"),
+  ]);
 });

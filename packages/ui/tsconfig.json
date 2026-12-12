@@ -5,7 +5,7 @@
     // The app runs in the browser, and its tests, stories, and build settings in Node. One
     // project keeps the setup small; dependency-cruiser keeps Node's modules out of browser code.
     "lib": ["es2024", "dom"],
-    "types": ["node", "vite/client"],
+    "types": ["node", "bun-types/test", "vite/client"],
     "jsx": "react-jsx"
   },
   "include": ["src", "test", "stories", ".storybook", "vite.config.ts"]

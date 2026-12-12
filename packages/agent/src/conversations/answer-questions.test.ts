@@ -1,7 +1,8 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { RunAllowed } from "../hooks/allowed.ts";
 import { ALLOW_ALWAYS_ROUTINE } from "../hooks/approval.ts";
 import { answerQuestions } from "./answer-questions.ts";
@@ -65,22 +66,26 @@ it("recovers an approved write when saving its standing grant failed before laun
     ];
   }, context);
   const run = vi.fn<RunAllowed>();
-  await expect(
-    answerQuestions(store, owner, id, {
-      questionsId: "write-rename",
-      answers: [{ question: 0, picked: [ALLOW_ALWAYS_ROUTINE] }],
-      run,
-      onGrant: async () => Promise.reject(new Error("Could not save permission.")),
-    }),
-  ).rejects.toThrow("Could not save permission.");
+  expect(
+    (
+      await rejectionOf(
+        answerQuestions(store, owner, id, {
+          questionsId: "write-rename",
+          answers: [{ question: 0, picked: [ALLOW_ALWAYS_ROUTINE] }],
+          run,
+          onGrant: async () => Promise.reject(new Error("Could not save permission.")),
+        }),
+      )
+    ).message,
+  ).toMatch("Could not save permission.");
 
-  await expect(
-    answerQuestions(store, owner, id, {
+  expect(
+    await answerQuestions(store, owner, id, {
       questionsId: "details",
       answers: [{ question: 0, picked: ["Yes"] }],
       run,
     }),
-  ).resolves.toEqual({ ok: true });
+  ).toEqual({ ok: true });
   const recovered = await harness.snapshot(QuestionsDoc, conversation.id, context);
   expect(recovered?.running).toEqual([]);
   expect(recovered?.pending.join(" ")).toContain("Don't run it again");

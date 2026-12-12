@@ -1,6 +1,6 @@
 // app.check says what each component of an app would show, so whoever changed it sees a component
 // that no longer draws (concept/agent-runtime.md#checking-an-edit).
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { failed } from "./client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
@@ -100,7 +100,7 @@ describe("app.check", () => {
   });
   it("writes what each component shows as the page formats it", async () => {
     fake.replies.push(totals);
-    await expect(repo.run("li@acme.com", "app.check", { app: "sales" })).resolves.toEqual({
+    expect(await repo.run("li@acme.com", "app.check", { app: "sales" })).toEqual({
       ok: true,
       result: {
         components: [
@@ -118,7 +118,7 @@ describe("app.check", () => {
       ops: [{ op: "component.add", component }],
     });
     const input = { app: "sales", draft: true, components: ["idea"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toEqual({
+    expect(await repo.run("li@acme.com", "app.check", input)).toEqual({
       ok: true,
       result: { components: [{ id: "idea", type: "line", state: "placeholder" }] },
     });
@@ -133,7 +133,7 @@ describe("app.check", () => {
       ops: [{ op: "component.add", component }],
     });
     const input = { app: "sales", draft: true, components: ["returns"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toEqual({
+    expect(await repo.run("li@acme.com", "app.check", input)).toEqual({
       ok: true,
       result: {
         components: [
@@ -157,7 +157,7 @@ describe("app.check", () => {
     });
     fake.replies.push(totals, totals);
     const input = { app: "sales", draft: true, components: ["all"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.check", input)).toMatchObject({
       result: {
         components: [
           {
@@ -187,7 +187,7 @@ describe("app.check", () => {
     });
     fake.replies.push(totals);
     const input = { app: "sales", draft: true, components: ["costs"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.check", input)).toMatchObject({
       result: { components: [{ id: "costs", shows: [["Cost of goods"], ["$1,235"]] }] },
     });
   });
@@ -239,7 +239,7 @@ describe("app.check", () => {
       ],
     });
     const input = { app: "sales", draft: true, components: ["trend"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.check", input)).toMatchObject({
       result: {
         components: [
           {
@@ -263,7 +263,7 @@ describe("app.check", () => {
       ops: [{ op: "component.add", component: section }],
     });
     const input = { app: "sales", draft: true, components: ["top"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toEqual({
+    expect(await repo.run("li@acme.com", "app.check", input)).toEqual({
       ok: true,
       result: { components: [{ id: "top", type: "section", state: "drawn" }] },
     });
@@ -279,7 +279,7 @@ describe("app.check", () => {
       ops: notes.map((component) => ({ op: "component.add", component })),
     });
     const input = { app: "sales", draft: true, components: ["note", "blank"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toEqual({
+    expect(await repo.run("li@acme.com", "app.check", input)).toEqual({
       ok: true,
       result: {
         components: [
@@ -294,7 +294,7 @@ describe("app.check", () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [rounded, pointAt("rev")] });
     fake.replies.push(totals);
     const input = { app: "sales", draft: true, components: ["margin"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toEqual({
+    expect(await repo.run("li@acme.com", "app.check", input)).toEqual({
       ok: true,
       result: {
         components: [
@@ -313,7 +313,7 @@ describe("app.check", () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [rounded, pointAt("cogs")] });
     fake.replies.push(totals);
     const input = { app: "sales", draft: true, components: ["margin"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.check", input)).toMatchObject({
       result: { components: [{ id: "margin", state: "drawn", shows: [["cogs"], ["1,235"]] }] },
     });
   });
@@ -324,7 +324,7 @@ describe("app.check", () => {
     expect(edited).toMatchObject({ ok: true });
     fake.replies.push(totals);
     const input = { app: "sales", draft: true, components: ["margin"] };
-    await expect(repo.run("li@acme.com", "app.check", input)).resolves.toMatchObject({
+    expect(await repo.run("li@acme.com", "app.check", input)).toMatchObject({
       result: { components: [{ id: "margin", state: "drawn", shows: [["COGS"], ["$1,235"]] }] },
     });
   });
@@ -349,9 +349,9 @@ describe("app.check", () => {
   });
 
   it("refuses a component the app doesn't have", async () => {
-    await expect(
-      repo.run("li@acme.com", "app.check", { app: "sales", components: ["nope"] }),
-    ).resolves.toEqual(failed("not_found", "App sales has no component nope."));
+    expect(
+      await repo.run("li@acme.com", "app.check", { app: "sales", components: ["nope"] }),
+    ).toEqual(failed("not_found", "App sales has no component nope."));
   });
 
   it("checks a driver_tree component's visible nodes and fails when a node fails", async () => {

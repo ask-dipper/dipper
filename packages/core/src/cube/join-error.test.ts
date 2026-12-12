@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { CommandError } from "../errors.ts";
 import { cubesIn, type ModelCube } from "../model/model.ts";
 import { buildModelReach } from "../model/view-reach.ts";
@@ -184,13 +184,13 @@ describe("translatedJoinError", () => {
   it("passes non-join errors through unchanged", async () => {
     const original = new CommandError("upstream", "Cube failed (500): syntax error");
     const readJoinReach = vi.fn(async () => Promise.resolve(REACH));
-    await expect(
-      translatedJoinError(
+    expect(
+      await translatedJoinError(
         original,
         { query: { measures: ["scorecard.mer"] }, readJoinReach },
         META,
       ),
-    ).resolves.toBe(original);
+    ).toBe(original);
     expect(readJoinReach).not.toHaveBeenCalled();
   });
 

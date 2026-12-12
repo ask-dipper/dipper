@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { activityLines, workingText } from "./steps.ts";
 
 const step = (tool: string, ok: boolean | undefined = true) => ({ callId: tool, tool, ok });

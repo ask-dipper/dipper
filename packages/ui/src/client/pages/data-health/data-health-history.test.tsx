@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // The Data health page's History buttons and the dialog they open: a load's days, and loading the
 // missing ones (concept/data-stack.md#history).
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
 import { pickChoice } from "../../../../test/client/pick-choice.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { fakeApi, CALENDAR } from "../../../../test/client/fake-api.ts";
@@ -47,7 +47,7 @@ function draw({ state = "never", runsLoads = true, commands = {} }: Drawn = {}) 
 // The page keeps the range picked, which no test should hand the next.
 afterEach(() => {
   window.localStorage.clear();
-  vi.useRealTimers();
+  restoreClock();
 });
 
 const loads = () => within(screen.getByRole("region", { name: "Loads" }));
@@ -208,10 +208,10 @@ test("shows on the button how much of a history load under way has loaded", asyn
 });
 
 test("with the dialog open on a history load under way, one reading each tick serves it and the button", async () => {
-  vi.useFakeTimers();
+  fakeTimers();
   const pass = async (ms: number) =>
     act(async () => {
-      await vi.advanceTimersByTimeAsync(ms);
+      await currentClock().tickAsync(ms);
     });
   const { loadHistory } = draw({
     state: "running",

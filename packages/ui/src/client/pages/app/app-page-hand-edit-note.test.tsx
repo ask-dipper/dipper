@@ -1,10 +1,9 @@
-// @vitest-environment happy-dom
 // A note's text in its Edit menu (concept/apps.md#hand-edits): Markdown the editor changes by hand,
 // kept with one component.update op, which the card then shows.
 import { App } from "@dipper/core/browser";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Value } from "typebox/value";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "bun:test";
 import {
   startEditing,
   menuOf,

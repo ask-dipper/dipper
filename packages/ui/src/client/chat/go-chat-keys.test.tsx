@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // G then J opens the chat, G then J then N starts a new conversation in it, G then J then E
 // expands it to a full page or docks it, G then J then C closes it, and G then R reopens the person's last conversation.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it } from "bun:test";
+import { spyOnGetter, mocked } from "../../../../../scripts/test/stubs.ts";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { DETAIL } from "../../../test/client/chat/fake-chat-api.ts";
 import { apply, ask, fakeChat, show } from "../../../test/client/chat/panel-fixtures.tsx";
@@ -12,7 +12,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 afterEach(() => {
@@ -105,7 +105,7 @@ it("G then J then C closes the open chat", async () => {
 it("G then R reopens the last conversation", async () => {
   const chat = fakeChat();
   const earlier = { ...DETAIL, id: "c9", title: "Returns by channel" };
-  vi.mocked(chat.api.list).mockResolvedValue([earlier, { ...DETAIL, id: "c8" }]);
+  mocked(chat.api.list).mockResolvedValue([earlier, { ...DETAIL, id: "c8" }]);
   show(chat);
   await screen.findByRole("button", { name: "Open Returns by channel" });
   press("g", "r");

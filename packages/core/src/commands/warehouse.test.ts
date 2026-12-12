@@ -3,7 +3,7 @@
 import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -190,13 +190,13 @@ describe("warehouse.query", () => {
 
   it("is for developers only, and not on a warehouse whose SQL Dipper can't check", async () => {
     for (const email of ["sam@acme.com", "li@acme.com"]) {
-      await expect(runCommand("warehouse.query", { sql: SQL }, as(email))).resolves.toMatchObject({
+      expect(await runCommand("warehouse.query", { sql: SQL }, as(email))).toMatchObject({
         error: { code: "forbidden" },
       });
     }
-    await expect(
-      runCommand("warehouse.query", { sql: SQL }, as("omar@acme.com", "snowflake")),
-    ).resolves.toMatchObject({ error: { code: "not_set_up" } });
+    expect(
+      await runCommand("warehouse.query", { sql: SQL }, as("omar@acme.com", "snowflake")),
+    ).toMatchObject({ error: { code: "not_set_up" } });
     expect(cube.queries).toEqual([]);
   });
 });

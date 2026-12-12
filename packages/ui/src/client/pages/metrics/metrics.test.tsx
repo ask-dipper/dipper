@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { MetricList } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { reportWrote } from "../../data/change-signal.ts";

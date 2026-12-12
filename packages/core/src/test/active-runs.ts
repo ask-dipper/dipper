@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "bun:test";
 import type { ActiveRun, Runs } from "../loads/run-reader.ts";
 
 /** Dagster's queued and running jobs, without starting a runner. */

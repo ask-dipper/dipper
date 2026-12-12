@@ -1,6 +1,6 @@
 // Which metrics share a title, and Acme's own model, where none may (concept/metrics.md#metrics).
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { definitionsOf } from "../cube/definitions.ts";
 import { wordingOf } from "../cube/wording.ts";
 import { cubesIn, readModel, type ModelCube } from "../model/model.ts";

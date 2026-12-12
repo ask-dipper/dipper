@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { ComboData } from "../data/combo.ts";
 import type { ScatterData } from "../data/scatter.ts";
 import type { ChartData } from "../data/series.ts";

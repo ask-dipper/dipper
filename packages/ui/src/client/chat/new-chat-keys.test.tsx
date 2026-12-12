@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
 // ⌘⇧J (Ctrl Shift J off a Mac) starts a new conversation from any page, opening the panel if it
 // is closed, with the keyboard in the ask box.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import { apply, ask, fakeChat } from "../../../test/client/chat/panel-fixtures.tsx";
 import { loadAskBox } from "./ask-box-lazy.tsx";
 
@@ -10,7 +10,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 beforeEach(() => {
-  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
+  spyOnGetter(window.navigator, "userAgent").mockReturnValue("Macintosh");
 });
 
 afterEach(() => {

@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { App } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
 import { PageProvider } from "../page.ts";
 import { ExportMenu } from "./exports.tsx";
 import { pageOf } from "../../../test/client/components/page.tsx";
@@ -41,7 +41,7 @@ describe("ExportMenu", () => {
     expect((await pick("CSV")).getAttribute("aria-disabled")).toBe("true");
     expect(exportDataset).toHaveBeenCalledOnce();
     finish({ filename: "sales-totals.csv", csv: new Blob(["Orders\r\n3\r\n"]) });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(screen.queryByRole("status")).toBeNull();
     });
   });

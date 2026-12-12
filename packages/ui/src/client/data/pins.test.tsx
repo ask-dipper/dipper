@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { PinnedApp, RecentApp } from "@dipper/core/browser";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { failing, fakeApi } from "../../../test/client/fake-api.ts";
 import { reportWrote } from "./change-signal.ts";
 import { pinIds, usePins } from "./pins.ts";

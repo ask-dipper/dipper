@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { failing, fakeApi } from "../../../../test/client/fake-api.ts";
 import { appRoutes } from "../../routes.tsx";

@@ -1,12 +1,11 @@
-// @vitest-environment happy-dom
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { MAX_POINTS } from "../../data/scatter.ts";
 import { renderComponent } from "../../../../test/client/components/page.tsx";
 
-vi.mock("../data-table.tsx", () => ({ DataTable: () => <table /> }));
-vi.mock("../scatter-chart.tsx", () => ({ ScatterChart: () => <div>Plot drawn</div> }));
+await vi.mock("../data-table.tsx", () => ({ DataTable: () => <table /> }));
+await vi.mock("../scatter-chart.tsx", () => ({ ScatterChart: () => <div>Plot drawn</div> }));
 
 const columns: DatasetResult["columns"] = [
   { name: "sku", title: "SKU", type: "string" },

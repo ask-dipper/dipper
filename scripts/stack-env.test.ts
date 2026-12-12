@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 describe("the loader the stack scripts source", () => {
   const LOADER = resolve(import.meta.dirname, "../stack/env.sh");

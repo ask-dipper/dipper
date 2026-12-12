@@ -1,9 +1,8 @@
-// @vitest-environment happy-dom
 // The @ menu beyond the open app: the apps, hubs, metrics, and pages the person can open, each
 // sent as a tag, and shown in the conversation as a chip that opens it.
 import { ChatCatalogProvider, EMPTY_CATALOG } from "./chat-catalog.ts";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { ACME_METRICS } from "../../../stories/sample-metrics.ts";
 import { MetricsProvider, metricsByName } from "../components/metric-card.tsx";
 import { AskBox } from "./ask-box.tsx";

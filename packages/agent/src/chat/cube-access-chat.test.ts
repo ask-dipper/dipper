@@ -3,7 +3,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { questionsIn, runs } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 
@@ -24,10 +25,10 @@ it("drafts unasked, refuses a publish with no version, and asks before one with 
   ]);
   await t.agent.send(DEV, t.id, { text: "Show the margins cube to marketing too." });
   await t.agent.idle(DEV, t.id);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(questionsIn(t.events)).toHaveLength(1);
   });
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-1", ok: true }),
   );
   const [asked] = questionsIn(t.events);
@@ -49,7 +50,7 @@ it("doesn't let someone who can't change the model draft who sees a cube", async
   await t.agent.send(PRIYA, t.id, { text: "Show me the margins cube." });
   await t.agent.idle(PRIYA, t.id);
   expect(questionsIn(t.events)).toEqual([]);
-  expect(t.events).toContainEqual(
+  expect(t.events).toContainEqual<unknown>(
     expect.objectContaining({ type: "tool_end", callId: "call-1", ok: false }),
   );
 });

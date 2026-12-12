@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { needsPythonTests } from "./py-test.ts";
 
 test("a change to TypeScript, docs, or the client's apps leaves the Python tests out", () => {

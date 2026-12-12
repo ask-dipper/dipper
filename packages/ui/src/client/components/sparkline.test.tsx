@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { Sparkline } from "./sparkline.tsx";
 
 /** The lines drawn, as each path's points. */

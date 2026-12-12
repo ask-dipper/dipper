@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startFakeCube } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { answerAfter, questionsIn, runs, toolTexts } from "../test/fixtures.ts";
 import { openChat } from "../test/fixture-hooks.ts";
 
@@ -55,8 +57,8 @@ it("previews a view without an approval and asks to publish its exact version", 
 
     await agent.send(DEV, id, { text: "Publish it." });
     await agent.idle(DEV, id);
-    await vi.waitFor(() => {
-      expect(questionsIn(events)).toEqual([
+    await eventually(() => {
+      expect(questionsIn(events)).toEqual<unknown>([
         expect.objectContaining({
           id: "write-publish",
           kind: "write",
@@ -76,9 +78,9 @@ it("previews a view without an approval and asks to publish its exact version", 
         }),
       ]);
     });
-    await expect(
-      readFile(join(repoDir, "model", "views", "orders_analysis.yml"), "utf8"),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    expect(
+      await rejectionOf(readFile(join(repoDir, "model", "views", "orders_analysis.yml"), "utf8")),
+    ).toMatchObject({ code: "ENOENT" });
   } finally {
     await close();
     fake.close();

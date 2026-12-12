@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 
 const RULES = [
   "no-swallowed-errors",
@@ -110,4 +110,34 @@ test("accepts a handled error, other addresses, and other commands", async () =>
     'execFile("uv", ["run"]);',
   ].join("\n");
   expect(await reported(code)).toEqual([]);
+});
+
+// A plugin which recognizes only Jest's own imports silently accepts mistakes here.
+test("the repo lint rules recognize tests imported from bun:test", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "dipper-lint-bun-"));
+  try {
+    const file = join(folder, "example.test.ts");
+    await writeFile(
+      file,
+      [
+        'import { it as check, test, expect, mock } from "bun:test";',
+        'import { test as other } from "node:test";',
+        'check.only("focused", () => { expect(true).toBe(true); });',
+        'check.skip("disabled", () => { expect(true).toBe(true); });',
+        'check("missing assertion", () => { Math.random(); });',
+        'check.concurrent("snapshot", () => { expect(1).toMatchSnapshot(); });',
+        'test("two assertions", () => { const f = mock(); expect(f).toHaveBeenCalledOnce(); expect(f).toHaveBeenCalledWith(1); });',
+      ].join("\n"),
+    );
+    const result = spawnSync("oxlint", ["-f", "unix", file], { encoding: "utf8" });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("bun-test(no-focused-tests)");
+    expect(result.stdout).toContain("bun-test(no-disabled-tests)");
+    expect(result.stdout).toContain("bun-test(expect-expect)");
+    expect(result.stdout).toContain("no-import-node-test");
+    expect(result.stdout).toContain("prefer-called-exactly-once-with");
+    expect(result.stdout).toContain("no-concurrent-snapshots");
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });

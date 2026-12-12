@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { prepareSql, sqlParameters, upstreamsOf } from "./derived.ts";
 import type { Dataset, Input } from "./schema.ts";
 

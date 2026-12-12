@@ -1,5 +1,5 @@
 import { Value } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { Weekday } from "./calendar.ts";
 import { dateRangeProblems, DateRangeValue } from "./expression.ts";
 import { periodOf, resolveDates } from "./resolve.ts";
@@ -15,7 +15,7 @@ function resolve(value: DateRangeValue, today = TODAY, weekStart: Weekday = "mon
 }
 
 const within = (first: string | null, last: string | null) => ({
-  match: "in",
+  match: "in" as const,
   periods: [{ first, last }],
 });
 

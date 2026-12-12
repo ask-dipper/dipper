@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { DatasetAnswer } from "../api.ts";
 import { pageAsOf } from "./as-of.ts";
 import { LOADING, type Load } from "./load.ts";

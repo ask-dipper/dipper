@@ -1,6 +1,7 @@
 // A ResizeObserver for chart tests. happy-dom measures nothing, so a chart there has no size and
 // draws no marks. A file's charts get a size with beforeEach(sizeCharts).
-import { vi } from "vitest";
+import { vi } from "bun:test";
+import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
 
 /** Gives whatever it observes a 400 × 200 box, at once. */
 class SizedObserver {
@@ -19,5 +20,5 @@ class SizedObserver {
 
 /** Gives every chart a test draws a size, until the next test. */
 export function sizeCharts(): void {
-  vi.stubGlobal("ResizeObserver", SizedObserver);
+  stubGlobal("ResizeObserver", SizedObserver);
 }

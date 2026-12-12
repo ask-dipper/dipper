@@ -3,7 +3,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { fakeCube } from "../test/fake-cube.ts";
 import { runCommand } from "../registry.ts";
 import { martSql } from "./mart-sql.ts";
@@ -142,22 +142,22 @@ describe("the marts of Acme", () => {
       const answer = Value.Parse(Marts, await runCommand("mart.list", { search }, asOmar(acme)));
       return answer.result.map(({ name }) => name);
     };
-    await expect(
-      named("Product").then((rows) => rows.filter((name) => !name.startsWith("stg_"))),
-    ).resolves.toEqual([
+    expect(
+      await named("Product").then((rows) => rows.filter((name) => !name.startsWith("stg_"))),
+    ).toEqual([
       "dim_product_pages",
       "dim_products",
       "fct_inventory_snapshot",
       "fct_landing_pages",
       "fct_sales",
     ]);
-    await expect(named("customer_order_num")).resolves.toEqual(["fct_orders"]);
-    await expect(named("  ")).resolves.toHaveLength(119);
-    await expect(named("no such thing")).resolves.toEqual([]);
+    expect(await named("customer_order_num")).toEqual(["fct_orders"]);
+    expect(await named("  ")).toHaveLength(119);
+    expect(await named("no such thing")).toEqual([]);
   });
 
   it("says where to look when no mart has the name", async () => {
-    await expect(runCommand("mart.get", { mart: "fct_refunds" }, asOmar(acme))).resolves.toEqual(
+    expect(await runCommand("mart.get", { mart: "fct_refunds" }, asOmar(acme))).toEqual(
       failed(
         "not_found",
         "The dbt project has no mart named fct_refunds. See the marts with mart.list.",
@@ -185,7 +185,7 @@ describe("the marts of other dbt projects", () => {
 `,
       "models/ignored.yml": "models:\n  - name: not_in_the_model_paths\n",
     });
-    await expect(runCommand("mart.list", {}, asOmar(repoDir))).resolves.toEqual({
+    expect(await runCommand("mart.list", {}, asOmar(repoDir))).toEqual({
       ok: true,
       result: [
         {
@@ -198,29 +198,27 @@ describe("the marts of other dbt projects", () => {
         },
       ],
     });
-    await expect(runCommand("mart.get", { mart: "fct_refunds" }, asOmar(repoDir))).resolves.toEqual(
-      {
-        ok: true,
-        result: {
-          name: "fct_refunds",
-          dbtRef: "{{ ref('fct_refunds') }}",
-          file: "transform/marts/schema.yaml",
-          layer: "mart",
-          columns: [
-            { name: "refund_id", type: "bigint", unique: true, notNull: true },
-            {
-              name: "order_id",
-              unique: false,
-              notNull: false,
-              references: { mart: "fct_orders", column: "order_id" },
-            },
-            { name: "shop", unique: false, notNull: false },
-          ],
-          cubes: [],
-          ...FED_BY_NOTHING,
-        },
+    expect(await runCommand("mart.get", { mart: "fct_refunds" }, asOmar(repoDir))).toEqual({
+      ok: true,
+      result: {
+        name: "fct_refunds",
+        dbtRef: "{{ ref('fct_refunds') }}",
+        file: "transform/marts/schema.yaml",
+        layer: "mart",
+        columns: [
+          { name: "refund_id", type: "bigint", unique: true, notNull: true },
+          {
+            name: "order_id",
+            unique: false,
+            notNull: false,
+            references: { mart: "fct_orders", column: "order_id" },
+          },
+          { name: "shop", unique: false, notNull: false },
+        ],
+        cubes: [],
+        ...FED_BY_NOTHING,
       },
-    );
+    });
   });
 
   it("lists seeds and snapshots beside the models, and a key dbt tests together", async () => {
@@ -265,9 +263,9 @@ describe("the marts of other dbt projects", () => {
       ],
     });
     expect(JSON.stringify(listed)).not.toContain("uniqueTogether");
-    await expect(
-      runCommand("mart.get", { mart: "rpt_sales_days" }, asOmar(repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: { uniqueTogether: [["day", "market"]] } });
+    expect(await runCommand("mart.get", { mart: "rpt_sales_days" }, asOmar(repoDir))).toMatchObject(
+      { ok: true, result: { uniqueTogether: [["day", "market"]] } },
+    );
   });
 
   it("lists a model no YAML describes, with no columns", async () => {
@@ -276,7 +274,7 @@ describe("the marts of other dbt projects", () => {
       "models/marts/marts.yml":
         "models:\n  - name: fct_orders\n    columns: [{ name: order_id }]\n",
     });
-    await expect(runCommand("mart.list", {}, asOmar(repoDir))).resolves.toEqual({
+    expect(await runCommand("mart.list", {}, asOmar(repoDir))).toEqual({
       ok: true,
       result: [
         {
@@ -326,7 +324,7 @@ describe("the marts of other dbt projects", () => {
 
   it("says which file it can't read", async () => {
     const repoDir = await repoWithDbt({ "models/marts.yml": "models: fct_orders\n" });
-    await expect(runCommand("mart.list", {}, asOmar(repoDir))).resolves.toEqual(
+    expect(await runCommand("mart.list", {}, asOmar(repoDir))).toEqual(
       failed(
         "invalid_file",
         "transform/models/marts.yml has problems, so Dipper can't read the marts: /models must be array",
@@ -336,7 +334,7 @@ describe("the marts of other dbt projects", () => {
 
   it("says so when the repo has no dbt project", async () => {
     const repoDir = await clientRepo(false);
-    await expect(runCommand("mart.list", {}, asOmar(repoDir))).resolves.toEqual(
+    expect(await runCommand("mart.list", {}, asOmar(repoDir))).toEqual(
       failed(
         "not_found",
         "This client repo has no dbt project in transform, so Dipper can't list its marts.",
@@ -357,11 +355,11 @@ describe("who may read the marts", () => {
     };
     const allowed = [supportContext(repoDir, cube.cube), cube.as("omar@acme.com", repoDir)];
     for (const context of allowed) {
-      await expect(runCommand("mart.list", {}, context)).resolves.toEqual({
+      expect(await runCommand("mart.list", {}, context)).toEqual({
         ok: true,
         result: [{ ...orders, columns: 0 }],
       });
-      await expect(runCommand("mart.get", { mart: "fct_orders" }, context)).resolves.toEqual({
+      expect(await runCommand("mart.get", { mart: "fct_orders" }, context)).toEqual({
         ok: true,
         result: { ...orders, dbtRef: "{{ ref('fct_orders') }}", columns: [] },
       });
@@ -371,7 +369,7 @@ describe("who may read the marts", () => {
         ["mart.list", {}],
         ["mart.get", { mart: "fct_orders" }],
       ] as const) {
-        await expect(runCommand(command, input, cube.as(email, repoDir))).resolves.toEqual(
+        expect(await runCommand(command, input, cube.as(email, repoDir))).toEqual(
           failed(
             "forbidden",
             `${command} needs the developer role or higher, or Dipper's support account.`,
@@ -394,7 +392,7 @@ describe("mart.sql", () => {
       ["fct_shipments", "transform/models/marts/fct_shipments.sql", mart],
       ["stg_shipments", "transform/models/staging/stg_shipments.sql", staging],
     ]) {
-      await expect(runCommand("mart.sql", { mart: name }, asOmar(repoDir))).resolves.toEqual({
+      expect(await runCommand("mart.sql", { mart: name }, asOmar(repoDir))).toEqual({
         ok: true,
         result: { file, sql },
       });
@@ -408,7 +406,7 @@ describe("mart.sql", () => {
       { mart: "fct_shipments" },
       { ...asOmar(repoDir), surface: { name: "chat" } },
     );
-    await expect(chat).resolves.toEqual({
+    expect(await chat).toEqual({
       ok: true,
       result: { file: "transform/models/fct_shipments.sql", sql: "select 1\n" },
     });
@@ -423,7 +421,7 @@ describe("mart.sql", () => {
   it("does not follow a link instead of a model file", async () => {
     const repoDir = await repoWithDbt({ "models/fct_shipments.sql": "select 1" });
     await symlink("fct_shipments.sql", join(repoDir, "transform/models/linked.sql"));
-    await expect(runCommand("mart.sql", { mart: "linked" }, asOmar(repoDir))).resolves.toEqual({
+    expect(await runCommand("mart.sql", { mart: "linked" }, asOmar(repoDir))).toEqual({
       ok: true,
       result: null,
     });
@@ -431,13 +429,13 @@ describe("mart.sql", () => {
 
   it("returns no SQL for a model with no source file and refuses non-developers", async () => {
     const repoDir = await repoWithDbt({ "models/models.yml": "models: [{ name: fct_orders }]\n" });
-    await expect(runCommand("mart.sql", { mart: "fct_orders" }, asOmar(repoDir))).resolves.toEqual({
+    expect(await runCommand("mart.sql", { mart: "fct_orders" }, asOmar(repoDir))).toEqual({
       ok: true,
       result: null,
     });
-    await expect(
-      runCommand("mart.sql", { mart: "fct_orders" }, cube.as("sam@acme.com", repoDir)),
-    ).resolves.toEqual(
+    expect(
+      await runCommand("mart.sql", { mart: "fct_orders" }, cube.as("sam@acme.com", repoDir)),
+    ).toEqual(
       failed(
         "forbidden",
         "mart.sql needs the developer role or higher, or Dipper's support account.",

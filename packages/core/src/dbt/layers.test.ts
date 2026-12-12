@@ -3,7 +3,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { parse } from "yaml";
 import { layerSection } from "./layers.ts";
 
@@ -56,11 +56,11 @@ describe("layerSection", () => {
   });
 
   it("changes nothing for a folder that names its schema", async () => {
-    await expect(layerSection(repoDir, ["marts", "dim_products"])).resolves.toBeUndefined();
+    expect(await layerSection(repoDir, ["marts", "dim_products"])).toBeUndefined();
   });
 
   it("changes nothing where Pipelines doesn't build the project", async () => {
     await rm(join(repoDir, "client.yaml"));
-    await expect(layerSection(repoDir, ["staging", "x", "stg_x__y"])).resolves.toBeUndefined();
+    expect(await layerSection(repoDir, ["staging", "x", "stg_x__y"])).toBeUndefined();
   });
 });

@@ -1,9 +1,10 @@
-// @vitest-environment happy-dom
 // An app page asks for its charts' events once, for the days its charts over time show.
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
+import { fakeTimers, restoreClock, currentClock } from "../../../../../scripts/test/clock.ts";
 import type { DatasetAnswer, EventRange } from "../api.ts";
 import { fakeApi, THEME, CALENDAR } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";
@@ -207,7 +208,7 @@ describe("useEvents", () => {
   });
 
   it("asks again once the brand's events change, keeping the markers shown until then", async () => {
-    const [first] = SAMPLE_EVENTS;
+    const first = SAMPLE_EVENTS.slice(0, 1);
     const listEvents = vi
       .fn<() => Promise<typeof SAMPLE_EVENTS>>()
       .mockResolvedValueOnce(SAMPLE_EVENTS.slice(0, 1))
@@ -215,10 +216,10 @@ describe("useEvents", () => {
     const target = app([{ dataset: "weekly" }]);
     const { result } = renderHook(() => useEvents(target, weekly(), fakeApi({ listEvents })));
     await waitFor(() => {
-      expect(result.current).toEqual([first]);
+      expect(result.current).toEqual(first);
     });
     act(reportEventsChanged);
-    expect(result.current).toEqual([first]);
+    expect(result.current).toEqual(first);
     await waitFor(() => {
       expect(result.current).toEqual(SAMPLE_EVENTS);
     });
@@ -226,9 +227,9 @@ describe("useEvents", () => {
   });
 
   it.each(["unmount", "range change"])("cancels its pending retry on %s", async (when) => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     onTestFinished(() => {
-      vi.useRealTimers();
+      restoreClock();
     });
     const listEvents = vi
       .fn<() => Promise<typeof SAMPLE_EVENTS>>()
@@ -244,19 +245,19 @@ describe("useEvents", () => {
     );
     await act(async () => Promise.resolve());
     expect(result.current).toEqual([]);
-    expect(vi.getTimerCount()).toBe(1);
+    expect(currentClock().countTimers()).toBe(1);
     if (when === "unmount") {
       unmount();
     } else {
       rerender({ datasets: new Map([["weekly", LOADING]]) });
     }
-    expect(vi.getTimerCount()).toBe(0);
+    expect(currentClock().countTimers()).toBe(0);
   });
 
   it("asks again a few seconds after a request fails", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    fakeTimers({ toFake: ["setTimeout"] });
     onTestFinished(() => {
-      vi.useRealTimers();
+      restoreClock();
     });
     const listEvents = vi
       .fn<() => Promise<typeof SAMPLE_EVENTS>>()
@@ -264,11 +265,11 @@ describe("useEvents", () => {
       .mockResolvedValue(SAMPLE_EVENTS);
     const target = app([{ dataset: "weekly" }]);
     const { result } = renderHook(() => useEvents(target, weekly(), fakeApi({ listEvents })));
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(result.current).toEqual([]);
     });
-    await act(async () => vi.advanceTimersByTimeAsync(3_000));
-    await vi.waitFor(() => {
+    await act(async () => currentClock().tickAsync(3_000));
+    await eventually(() => {
       expect(result.current).toEqual(SAMPLE_EVENTS);
     });
     expect(listEvents).toHaveBeenCalledTimes(2);

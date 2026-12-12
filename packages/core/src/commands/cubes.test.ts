@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { failed, supportContext } from "./client-repo.ts";
 import { EVENTS, REFUNDS, repoWithMarts, SALES_DAYS } from "../test/cube-repo.ts";
@@ -80,11 +80,11 @@ cubes:
 
 describe("cube.draft", () => {
   it("returns the cube's file and who sees each member, and writes nothing", async () => {
-    await expect(draft({ ...REFUNDS, name: "refunds_first" })).resolves.toMatchObject({
+    expect(await draft({ ...REFUNDS, name: "refunds_first" })).toMatchObject({
       ok: true,
       result: { name: "refunds_first", file: "model/cubes/refunds_first.yml", version: 1 },
     });
-    await expect(draft(REFUNDS)).resolves.toEqual({
+    expect(await draft(REFUNDS)).toEqual({
       ok: true,
       result: {
         name: "refunds",
@@ -121,12 +121,12 @@ describe("cube.draft", () => {
   });
 
   it("takes a key dbt doesn't test, and says Cube will count it", async () => {
-    await expect(draft(EVENTS)).resolves.toMatchObject({
+    expect(await draft(EVENTS)).toMatchObject({
       ok: true,
       result: { key: { column: "event_id", tested: false } },
     });
     const { primary_key: _key, ...keyless } = EVENTS;
-    await expect(draft(keyless)).resolves.toEqual(
+    expect(await draft(keyless)).toEqual(
       failed(
         "invalid_input",
         "dbt tests no column of fct_events as unique and never empty. Name the cube's key with primary_key: one column, or the columns that together are different on every row, such as the day and the market of a mart with one row for each day and market. Cube counts it before the cube is published.",
@@ -136,29 +136,27 @@ describe("cube.draft", () => {
 
   it("reads only the mart's columns as the dbt project's YAML has them", async () => {
     const metric = { ...REFUNDS.metrics[1], sql: "amount - fee" };
-    await expect(draft({ ...REFUNDS, metrics: [metric] })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, metrics: [metric] })).toEqual(
       failed(
         "invalid_input",
         "fct_refunds has no column fee in the dbt project's YAML (transform/models/marts.yml). Its columns are: refund_id, order_id, refunded_at, amount, reason, customer_email.",
       ),
     );
-    await expect(draft({ ...REFUNDS, mart: "fct_returns" })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, mart: "fct_returns" })).toEqual(
       failed(
         "not_found",
         "The dbt project has no mart named fct_returns. See the marts with mart.list.",
       ),
     );
-    await expect(draft({ ...REFUNDS, mart: "fct_visits", date: undefined })).resolves.toMatchObject(
-      {
-        ok: false,
-        error: { code: "invalid_input" },
-      },
-    );
+    expect(await draft({ ...REFUNDS, mart: "fct_visits", date: undefined })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
   });
 
   it("refuses SQL a metric can't hold, as metric.draft does", async () => {
     const metric = { ...REFUNDS.metrics[1], sql: "(SELECT max(cost) FROM lake.marts.fct_orders)" };
-    await expect(draft({ ...REFUNDS, metrics: [metric] })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, metrics: [metric] })).toEqual(
       failed("invalid_input", "The metric's sql can't hold a subquery."),
     );
   });
@@ -172,11 +170,11 @@ describe("cube.draft", () => {
       format: "currency",
       better: "lower",
     };
-    await expect(
-      draft({ ...REFUNDS, name: "refunds_avg", metrics: [...REFUNDS.metrics, average] }),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await draft({ ...REFUNDS, name: "refunds_avg", metrics: [...REFUNDS.metrics, average] }),
+    ).toMatchObject({ ok: true });
     const other = { ...average, sql: "{orders.count} * 2" };
-    await expect(draft({ ...REFUNDS, metrics: [...REFUNDS.metrics, other] })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, metrics: [...REFUNDS.metrics, other] })).toEqual(
       failed(
         "invalid_input",
         "{orders.count} isn't one of this cube's metrics. A calculation in a new cube names the cube's own metrics: refund_count, refunded_amount, average_refund.",
@@ -185,23 +183,23 @@ describe("cube.draft", () => {
   });
 
   it("takes the table the draft names, but never another mart's", async () => {
-    await expect(
-      draft({ ...REFUNDS, name: "refunds_elsewhere", table: "lake.finance.fct_refunds" }),
-    ).resolves.toMatchObject({ ok: true, result: { table: "lake.finance.fct_refunds" } });
-    await expect(draft({ ...REFUNDS, table: "lake.marts.fct_orders" })).resolves.toEqual(
+    expect(
+      await draft({ ...REFUNDS, name: "refunds_elsewhere", table: "lake.finance.fct_refunds" }),
+    ).toMatchObject({ ok: true, result: { table: "lake.finance.fct_refunds" } });
+    expect(await draft({ ...REFUNDS, table: "lake.marts.fct_orders" })).toEqual(
       failed("invalid_input", "The table must be the mart's own, ending in fct_refunds."),
     );
   });
 
   it("refuses a name or a title the model already has", async () => {
-    await expect(draft({ ...REFUNDS, name: "orders" })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, name: "orders" })).toEqual(
       failed(
         "conflict",
         "The model already has a cube named orders, or the file model/cubes/orders.yml. Pick another name, or change that cube's title, description, date, and sources with cube.change.",
       ),
     );
     const orders = { ...REFUNDS.metrics[0], title: "Orders" };
-    await expect(draft({ ...REFUNDS, metrics: [orders] })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, metrics: [orders] })).toEqual(
       failed(
         "conflict",
         'orders.count is already titled "Orders". A title names one metric. Pick another.',
@@ -233,7 +231,7 @@ describe("cube.draft", () => {
   });
 
   it("needs its date to be one of its time dimensions", async () => {
-    await expect(draft({ ...REFUNDS, date: "reason" })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, date: "reason" })).toEqual(
       failed(
         "invalid_input",
         "The cube's date is reason, so one of its dimensions must be a time dimension by that name.",
@@ -276,7 +274,7 @@ describe("cube.draft", () => {
     expect(picked).toMatchObject({ ok: true });
     expect(JSON.stringify(picked)).toContain("date: refund_day");
 
-    await expect(draft({ ...twoTimeDims, date: "refunded_at" })).resolves.toEqual(
+    expect(await draft({ ...twoTimeDims, date: "refunded_at" })).toEqual(
       failed(
         "invalid_input",
         "More than one time dimension reads refunded_at (processed_at, refund_day). Name the time dimension with date.",
@@ -345,7 +343,7 @@ describe("a complete cube in one draft", () => {
       title: "Size",
       type: "string",
     };
-    await expect(inFull({ ...FULL, dimensions: [unnamed] })).resolves.toEqual(
+    expect(await inFull({ ...FULL, dimensions: [unnamed] })).toEqual(
       failed(
         "invalid_input",
         "Give the dimension Size a column of the mart, or sql over its columns with a name.",
@@ -363,7 +361,7 @@ describe("a complete cube in one draft", () => {
 
 describe("who sees a new cube", () => {
   it("is the groups it names, which access.yaml must have", async () => {
-    await expect(draft({ ...REFUNDS, groups: ["wholesale"] })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, groups: ["wholesale"] })).toEqual(
       failed("invalid_input", "access.yaml has no group wholesale."),
     );
   });
@@ -392,7 +390,7 @@ describe("who sees a new cube", () => {
       String.raw`- group: everyone\n        member_level:\n          includes:\n            - refund_id\n            - refunded_at\n            - reason\n            - refund_count\n      - group: finance\n        member_level:\n          includes: \"*\"`,
     );
     const wider = { ...amount, groups: ["marketing"] };
-    await expect(draft({ ...REFUNDS, metrics: [count, wider] })).resolves.toEqual(
+    expect(await draft({ ...REFUNDS, metrics: [count, wider] })).toEqual(
       failed(
         "invalid_input",
         "refunded_amount is narrowed to marketing, which the cube isn't for. A metric's groups are among the cube's: finance.",
@@ -426,7 +424,7 @@ describe("who sees a new cube", () => {
       ],
       groups: ["everyone", "finance"],
     };
-    await expect(draft(second)).resolves.toMatchObject({
+    expect(await draft(second)).toMatchObject({
       ok: true,
       result: {
         members: [
@@ -438,7 +436,7 @@ describe("who sees a new cube", () => {
         ],
       },
     });
-    await expect(draft({ ...second, groups: ["everyone"] })).resolves.toEqual(
+    expect(await draft({ ...second, groups: ["everyone"] })).toEqual(
       failed("forbidden", "everyone can't see cost: another cube on the mart hides cost from it."),
     );
   });
@@ -477,9 +475,9 @@ describe("who sees a new cube", () => {
     );
     const reason = { column: "reason", title: "Reason", type: "string", pii: true };
     const distinct = { ...REFUNDS.metrics[1], type: "count_distinct", sql: "reason" };
-    await expect(
-      draft({ ...REFUNDS, dimensions: [reason], date: undefined, metrics: [distinct] }),
-    ).resolves.toEqual(
+    expect(
+      await draft({ ...REFUNDS, dimensions: [reason], date: undefined, metrics: [distinct] }),
+    ).toEqual(
       failed(
         "forbidden",
         "reason holds customer details (pii: true), which a metric made in Dipper can't read. Use a hashed key or a count instead.",
@@ -497,9 +495,9 @@ describe("a cube's stored draft", () => {
     const builder = { ...nia, person: { ...nia.person, role: "developer" as const } };
     await runCommand("cube.draft", { ...mine, description: "Each refund." }, builder);
     const support = { ...as("omar@acme.com"), person: supportContext(repoDir, fake.cube).person };
-    await expect(
-      runCommand("draft.get", { kind: "cube", name: "refunds_kept" }, support),
-    ).resolves.toMatchObject({
+    expect(
+      await runCommand("draft.get", { kind: "cube", name: "refunds_kept" }, support),
+    ).toMatchObject({
       ok: true,
       result: { name: "refunds_kept", by: "nia@acme.com", version: 2 },
     });
@@ -509,16 +507,14 @@ describe("a cube's stored draft", () => {
       '{"kind":"cube","name":"refunds_kept","title":"Refunds","mart":"fct_refunds","by":"nia@acme.com","at":"2026-11-18T14:00:00.000Z","version":2}',
     );
     const discard = { kind: "cube", name: "refunds_kept", version: 1 };
-    await expect(runCommand("draft.discard", discard, support)).resolves.toMatchObject({
+    expect(await runCommand("draft.discard", discard, support)).toMatchObject({
       ok: false,
       error: { code: "conflict" },
     });
-    await expect(
-      runCommand("draft.discard", { ...discard, version: 2 }, support),
-    ).resolves.toMatchObject({ ok: true });
-    await expect(
-      runCommand("draft.get", { kind: "cube", name: "refunds_kept" }, support),
-    ).resolves.toEqual(
+    expect(await runCommand("draft.discard", { ...discard, version: 2 }, support)).toMatchObject({
+      ok: true,
+    });
+    expect(await runCommand("draft.get", { kind: "cube", name: "refunds_kept" }, support)).toEqual(
       failed(
         "not_found",
         "There is no draft of refunds_kept. Draft it with cube.draft, or see the drafts with draft.list.",
@@ -527,15 +523,16 @@ describe("a cube's stored draft", () => {
   });
 
   it("is for developers and the support account", async () => {
-    await expect(draft(REFUNDS, "li@acme.com")).resolves.toEqual(
+    expect(await draft(REFUNDS, "li@acme.com")).toEqual(
       failed(
         "forbidden",
         "cube.draft needs the developer role or higher, or Dipper's support account.",
       ),
     );
     // Nia is an admin with the viewer role: an admin manages people, and doesn't build.
-    await expect(
-      draft({ ...REFUNDS, name: "refunds_admin" }, "nia@acme.com"),
-    ).resolves.toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await draft({ ...REFUNDS, name: "refunds_admin" }, "nia@acme.com")).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
   });
 });

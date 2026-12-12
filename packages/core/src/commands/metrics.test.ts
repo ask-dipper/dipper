@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Value } from "typebox/value";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson, type Person } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
@@ -220,14 +220,14 @@ describe("metric.list", () => {
 
   it("says who may edit wording and who may open a calculation", async () => {
     const sam = findPerson(access, "sam@acme.com");
-    await expect(listAs(contextFor(sam))).resolves.toMatchObject({
+    expect(await listAs(contextFor(sam))).toMatchObject({
       can: { editWording: false, openCalculation: false, addMetric: false },
     });
     // Maya is an admin with the editor role: an admin manages people, and doesn't build.
-    await expect(listAs(contextAs("maya@acme.com"))).resolves.toMatchObject({
+    expect(await listAs(contextAs("maya@acme.com"))).toMatchObject({
       can: { editWording: false, openCalculation: false, addMetric: false },
     });
-    await expect(listAs(contextFor({ ...sam, role: "developer" }))).resolves.toMatchObject({
+    expect(await listAs(contextFor({ ...sam, role: "developer" }))).toMatchObject({
       can: { editWording: true, openCalculation: true, addMetric: true },
     });
   });

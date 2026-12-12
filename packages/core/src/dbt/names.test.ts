@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { contextIn } from "../commands/client-repo.ts";
 import { memoryDrafts } from "../drafts/store.ts";

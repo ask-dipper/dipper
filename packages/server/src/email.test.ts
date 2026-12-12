@@ -1,6 +1,7 @@
 // Sign-in links through Postmark's email API, sent to a local server that stands in for Postmark.
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { postmark } from "./email.ts";
 import { portOf } from "../test/http-harness.ts";
 
@@ -53,7 +54,7 @@ describe("postmark", () => {
   it("throws when Postmark refuses the email, so the person isn't told it's on its way", async () => {
     const { url } = await fakePostmark(422);
     const send = postmark("server-token", "sign-in@dipper.example", url);
-    await expect(send("sam@acme.com", "https://x.example/link")).rejects.toThrow(
+    expect((await rejectionOf(send("sam@acme.com", "https://x.example/link"))).message).toMatch(
       "Postmark didn't send the sign-in email (422).",
     );
   });

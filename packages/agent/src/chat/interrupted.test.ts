@@ -11,7 +11,8 @@ import {
   fauxToolCall,
   type FauxResponseStep,
 } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
@@ -53,14 +54,14 @@ async function stoppedMidWrite(first: FauxResponseStep[]) {
   const stop = await agent.watch(SUPPORT, id, (event) => events.push(event));
   await agent.send(SUPPORT, id, { text: "File feedback about the chart." });
   await agent.idle(SUPPORT, id);
-  await vi.waitFor(() => {
-    expect(events).toContainEqual(
+  await eventually(() => {
+    expect(events).toContainEqual<unknown>(
       expect.objectContaining({ type: "questions", id: "write-call-1" }),
     );
   });
   // Not awaited: the write it starts never ends, as in a process that stopped mid-write.
   void agent.answer(SUPPORT, id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(filing).toHaveBeenCalledOnce();
   });
   await stop();
@@ -91,9 +92,9 @@ describe("a write cut off by a stopped process", () => {
     const { file, id } = await stoppedMidWrite([twoIssues]);
     const seen: Message[][] = [];
     const { agent, filing } = await restarted(file, [answerAfter(seen)]);
-    await expect(
-      agent.answer(SUPPORT, id, "write-call-2", [{ question: 0, picked: ["Don't allow"] }]),
-    ).resolves.toEqual({ ok: true });
+    expect(
+      await agent.answer(SUPPORT, id, "write-call-2", [{ question: 0, picked: ["Don't allow"] }]),
+    ).toEqual({ ok: true });
     await agent.idle(SUPPORT, id);
     const sent = lastPersonMessage(seen);
     expect(sent).toContain("The person didn't allow feedback.file");

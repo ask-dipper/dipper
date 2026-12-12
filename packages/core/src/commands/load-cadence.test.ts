@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { CommandError } from "../errors.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
@@ -91,9 +91,7 @@ describe("load.cadence.preview", () => {
   ] as const)("advises on %s for library loads", async (cadence, canOverlap) => {
     const { context, loads } = await setUp();
     loads.list.mockResolvedValue([{ ...ORDERS, origin: "library" }]);
-    await expect(
-      runCommand("load.cadence.preview", input(cadence), context),
-    ).resolves.toMatchObject({
+    expect(await runCommand("load.cadence.preview", input(cadence), context)).toMatchObject({
       ok: true,
       result: { recommended: "hourly", canOverlap },
     });
@@ -101,7 +99,7 @@ describe("load.cadence.preview", () => {
 
   it("shows the change in words and every cadence allowed, and changes nothing", async () => {
     const { context, file, loads } = await setUp();
-    await expect(runCommand("load.cadence.preview", input("daily"), context)).resolves.toEqual({
+    expect(await runCommand("load.cadence.preview", input("daily"), context)).toEqual({
       ok: true,
       result: {
         setting: SETTING,
@@ -134,9 +132,9 @@ describe("load.cadence.preview", () => {
       "not_found",
       "shopify_orders_dlt_load has no schedule named klaviyo_refresh_schedule. Its schedules are shopify_orders_refresh_schedule, shopify_orders_lookback_schedule.",
     ],
-  ])("refuses %s", async (_what, given, code, message) => {
+  ] as const)("refuses %s", async (_what, given, code, message) => {
     const { context } = await setUp();
-    await expect(runCommand("load.cadence.preview", given, context)).resolves.toEqual({
+    expect(await runCommand("load.cadence.preview", given, context)).toEqual({
       ok: false,
       error: { code, message },
     });
@@ -172,7 +170,7 @@ describe("load.cadence.set", () => {
   it("puts the old cadence back, and reloads again, when Dagster can't load the new one", async () => {
     const refused = { ok: false as const, reason: "ValueError: daily is not allowed" };
     const { context, file, loads, repoDir } = await setUp("omar@acme.com", [refused, { ok: true }]);
-    await expect(runCommand("load.cadence.set", input("daily"), context)).resolves.toEqual({
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toEqual({
       ok: false,
       error: {
         code: "upstream",
@@ -245,7 +243,7 @@ describe("load.cadence.set", () => {
     "refuses someone who isn't a developer (%s)",
     async (email) => {
       const { context, file } = await setUp(email);
-      await expect(runCommand("load.cadence.set", input("daily"), context)).resolves.toMatchObject({
+      expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
         ok: false,
         error: {
           code: "forbidden",
@@ -260,7 +258,7 @@ describe("load.cadence.set", () => {
     const { context, file } = await setUp();
     const without = CLIENT_YAML.replace("      refresh: hourly # orders move all day\n", "");
     await writeFile(join(context.repoDir, "client.yaml"), without);
-    await expect(runCommand("load.cadence.set", input("daily"), context)).resolves.toMatchObject({
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
       ok: false,
       error: {
         code: "not_found",

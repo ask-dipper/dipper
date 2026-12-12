@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { memoryHomeMetrics } from "../home/metrics.ts";
 import { memoryPins } from "../home/pins.ts";
 import { playChoices, playPins, playRanges } from "./scenarios.ts";
 
 describe("pins and Home choices in memory", () => {
   it("keep each person's pins in order, without duplicates", async () => {
-    await expect(playPins(memoryPins())).resolves.toEqual({
+    expect(await playPins(memoryPins())).toEqual({
       pinned: [
         { id: "weekly-sales", pinnedAt: "2026-11-18T12:00:00.000Z" },
         { id: "margins", pinnedAt: "2026-11-18T12:00:01.000Z" },
@@ -16,7 +16,7 @@ describe("pins and Home choices in memory", () => {
   });
 
   it("keep each person's choice of Home's metrics, until they go back to the default", async () => {
-    await expect(playChoices(memoryHomeMetrics())).resolves.toEqual({
+    expect(await playChoices(memoryHomeMetrics())).toEqual({
       never: undefined,
       first: ["sales.net_revenue", "orders.count"],
       second: ["orders.count", "sales.return_rate"],
@@ -28,7 +28,7 @@ describe("pins and Home choices in memory", () => {
   });
 
   it("keep each person's weeks or months for Home apart from their metrics", async () => {
-    await expect(playRanges(memoryHomeMetrics())).resolves.toEqual({
+    expect(await playRanges(memoryHomeMetrics())).toEqual({
       never: undefined,
       first: { unit: "week", count: 4, current: false },
       second: { unit: "month", count: 1, current: true },

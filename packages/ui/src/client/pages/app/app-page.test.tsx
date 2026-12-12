@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { ThemeResult } from "@dipper/core/browser";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { showHostMode } from "../../theme/mode.ts";

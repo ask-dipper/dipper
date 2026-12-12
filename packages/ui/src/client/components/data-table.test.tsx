@@ -1,15 +1,15 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
 import type { Highlight } from "@dipper/core/browser";
 import { DataTable } from "./data-table.tsx";
 
 // happy-dom lays nothing out, so give the scroller a size for the virtualizer to fill, and each
 // row the height it measures when text may wrap.
 beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(37);
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
+  spyOnGetter(HTMLElement.prototype, "offsetHeight").mockReturnValue(37);
 });
 
 const channel = {

@@ -1,10 +1,9 @@
-// @vitest-environment happy-dom
 // A line chart and a bar chart of the same buckets, at the same width, put each bucket at the same
 // x: a line's points sit in the middle of the bands a bar chart draws its bars in.
 import type { Event, SeriesType } from "@dipper/core/browser";
 import { render, waitFor } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "bun:test";
 import type { ChartData } from "../data/series.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { sizeCharts } from "../../../test/client/components/sized-observer.ts";

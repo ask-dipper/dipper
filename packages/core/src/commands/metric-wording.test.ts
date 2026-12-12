@@ -1,7 +1,7 @@
 // metric.set_wording over a made-up client repo and a fake Cube.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
@@ -127,9 +127,13 @@ describe("metric.set_wording", () => {
 
   it("refuses another metric's title, and warns about a title that is another's alias", async () => {
     const repoDir = await repoWithModel();
-    await expect(
-      runCommand("metric.set_wording", { ...EDIT, title: "visits" }, as("omar@acme.com", repoDir)),
-    ).resolves.toEqual(
+    expect(
+      await runCommand(
+        "metric.set_wording",
+        { ...EDIT, title: "visits" },
+        as("omar@acme.com", repoDir),
+      ),
+    ).toEqual(
       failed(
         "conflict",
         'visits.count is already titled "Visits". A title names one metric. Pick another.',
@@ -158,9 +162,13 @@ describe("metric.set_wording", () => {
       kind: "measure",
       shortTitle: "Orders",
     });
-    await expect(
-      runCommand("metric.set_wording", { ...EDIT, unlisted: true }, as("omar@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true, result: { title: "Orders", unlisted: true } });
+    expect(
+      await runCommand(
+        "metric.set_wording",
+        { ...EDIT, unlisted: true },
+        as("omar@acme.com", repoDir),
+      ),
+    ).toMatchObject({ ok: true, result: { title: "Orders", unlisted: true } });
   });
 
   it("lets the support account edit with any role, and refuses an admin without the developer role", async () => {
@@ -178,7 +186,7 @@ describe("metric.set_wording", () => {
 
   it.each(["sam@acme.com", "li@acme.com"])("refuses %s, who is neither", async (email) => {
     const repoDir = await repoWithModel();
-    await expect(runCommand("metric.set_wording", EDIT, as(email, repoDir))).resolves.toEqual(
+    expect(await runCommand("metric.set_wording", EDIT, as(email, repoDir))).toEqual(
       failed(
         "forbidden",
         "metric.set_wording needs the developer role or higher, or Dipper's support account.",
@@ -229,12 +237,12 @@ describe("metric.set_wording", () => {
     };
     const listed = as("nia@acme.com", repoDir);
     const nia = { ...listed, person: { ...listed.person, role: "developer" as const } };
-    await expect(runCommand("metric.set_wording", edit, nia)).resolves.toEqual(
+    expect(await runCommand("metric.set_wording", edit, nia)).toEqual(
       failed("not_found", "There is no metric orders.cogs."),
     );
-    await expect(
-      runCommand("metric.set_wording", edit, as("omar@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: true });
+    expect(
+      await runCommand("metric.set_wording", edit, as("omar@acme.com", repoDir)),
+    ).toMatchObject({ ok: true });
     expect(await ordersIn(repoDir)).toContain(
       "        title: Cost of goods\n        description: What the goods cost.\n        sql: cost\n",
     );
@@ -248,16 +256,16 @@ describe("metric.set_wording", () => {
       description: "Visits to the store.",
       aliases: [],
     };
-    await expect(
-      runCommand("metric.set_wording", visits, as("omar@acme.com", repoDir)),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_file" } });
-    await expect(
-      runCommand(
+    expect(
+      await runCommand("metric.set_wording", visits, as("omar@acme.com", repoDir)),
+    ).toMatchObject({ ok: false, error: { code: "invalid_file" } });
+    expect(
+      await runCommand(
         "metric.set_wording",
         { ...EDIT, description: "  " },
         as("omar@acme.com", repoDir),
       ),
-    ).resolves.toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("sets and clears meta.unlisted without touching other keys", async () => {

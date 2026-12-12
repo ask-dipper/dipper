@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import type { App, DatasetResult } from "@dipper/core/browser";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../../scripts/test/rejection.ts";
 import type { Api, Inputs } from "../api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { useDatasets } from "./use-datasets.ts";
@@ -259,7 +259,7 @@ describe("useDatasets", () => {
     expect(page.result.current.get("totals")?.state).toBe("loading");
     await act(async () => {
       pending.reject(new Error("still offline"));
-      await expect(pending.promise).rejects.toThrow("still offline");
+      expect((await rejectionOf(pending.promise)).message).toMatch("still offline");
     });
     expect(page.result.current.get("totals")?.state).toBe("failed");
     expect(runDataset).toHaveBeenCalledTimes(3);

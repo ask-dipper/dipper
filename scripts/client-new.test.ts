@@ -1,9 +1,11 @@
 // A new client's repo, made in a temporary folder.
+import { NODE } from "./test/node.ts";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "./test/rejection.ts";
 import { clientFrom, makeClientRepo, pinProblem } from "./client-new.ts";
 
 /** The Dipper release this checkout is, or follows: the one a new client pins. */
@@ -81,7 +83,7 @@ describe("pinProblem", () => {
 describe("makeClientRepo", () => {
   it("writes what Pipelines and Dipper each read, and commits it once as the admin", async () => {
     await made();
-    expect(await readdir(target)).toEqual(
+    expect(await readdir(target)).toEqual<unknown>(
       expect.arrayContaining([
         "client.yaml",
         "toolkit.env",
@@ -174,9 +176,10 @@ describe("makeClientRepo", () => {
     await made();
     await writeFile(join(target, "notes.txt"), "mine");
     const client = clientFrom({ folder: target, ...ASKED });
-    await expect(
-      makeClientRepo(target, typeof client === "string" ? never() : client),
-    ).rejects.toThrow(/holds files already/u);
+    expect(
+      (await rejectionOf(makeClientRepo(target, typeof client === "string" ? never() : client)))
+        .message,
+    ).toMatch(/holds files already/u);
   });
 });
 
@@ -222,7 +225,7 @@ esac
   try {
     const helper = join(import.meta.dirname, "client-new/released.ts");
     execFileSync(
-      process.execPath,
+      NODE,
       [
         "--input-type=module",
         "--eval",
@@ -234,10 +237,8 @@ esac
       ],
       { env: { PATH: `${bin}:/usr/bin:/bin`, TMPDIR: folder } },
     );
-    await expect(readFile(join(target, "result.txt"), "utf8")).resolves.toBe("released template");
-    await expect(readFile(join(target, "dipper.env"), "utf8")).resolves.toBe(
-      "DIPPER_VERSION=1.2.3\n",
-    );
+    expect(await readFile(join(target, "result.txt"), "utf8")).toBe("released template");
+    expect(await readFile(join(target, "dipper.env"), "utf8")).toBe("DIPPER_VERSION=1.2.3\n");
     expect(runGit("worktree", "list", "--porcelain")).toBe(before);
   } finally {
     await rm(folder, { recursive: true, force: true });

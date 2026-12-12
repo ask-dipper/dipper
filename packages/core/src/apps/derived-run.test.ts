@@ -1,6 +1,8 @@
 // A derived dataset run over its upstreams, which a fake Cube on this machine answers.
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { testContext } from "../test/context.ts";
@@ -124,7 +126,7 @@ const run = async (dataset: string, inputs: Record<string, unknown> = {}) =>
 describe("runDataset on a derived dataset", () => {
   it("joins the datasets declared above it, each under its name", async () => {
     fake.replies.push(reply, reply);
-    await expect(run("margin")).resolves.toEqual({
+    expect(await run("margin")).toEqual({
       columns: [
         { name: "orders.channel", title: "Channel", type: "string" },
         { name: "margin", title: "margin", type: "number" },
@@ -364,16 +366,16 @@ describe("runDataset on a derived dataset", () => {
       },
     };
     fake.replies.push(reply);
-    await expect(
-      runDataset(context(), { app, dataset: "dropped", inputs: {} }),
-    ).rejects.toMatchObject({
+    expect(
+      await rejectionOf(runDataset(context(), { app, dataset: "dropped", inputs: {} })),
+    ).toMatchObject({
       code: "invalid_input",
       message: "The SQL must be one SELECT over the table costs.",
     });
     fake.replies.push(reply);
-    await expect(
-      runDataset(context(), { app, dataset: "files", inputs: {} }),
-    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(
+      await rejectionOf(runDataset(context(), { app, dataset: "files", inputs: {} })),
+    ).toMatchObject({ code: "invalid_input" });
   });
 
   it("runs as the person, so an upstream they can't see fails the derived dataset", async () => {
@@ -384,9 +386,9 @@ describe("runDataset on a derived dataset", () => {
     ]);
     fake.members.set("finance", [{ name: "orders.cogs", kind: "measure", aggType: "sum" }]);
     fake.replies.push(reply);
-    await expect(run("margin")).rejects.toMatchObject({ code: "restricted" });
+    expect(await rejectionOf(run("margin"))).toMatchObject({ code: "restricted" });
     // Revenue's load was already on its way, so the next test waits for it.
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(fake.queries).toHaveLength(1);
     });
   });
@@ -404,12 +406,12 @@ describe("openDatasetCsv on a derived dataset", () => {
 
   it("writes the rows the SQL returns", async () => {
     fake.replies.push(reply, reply);
-    await expect(csv({})).resolves.toBe("Channel,margin\r\npos,20\r\nweb,60\r\n");
+    expect(await csv({})).toBe("Channel,margin\r\npos,20\r\nweb,60\r\n");
   });
 
   it("marks each row's period when there is a comparison", async () => {
     fake.replies.push(reply, reply, reply);
-    await expect(csv({ range: COMPARED })).resolves.toBe(
+    expect(await csv({ range: COMPARED })).toBe(
       "period,Channel,margin\r\ncurrent,pos,20\r\ncurrent,web,60\r\ncomparison,pos,5\r\ncomparison,web,50\r\n",
     );
   });

@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
 import { StrictMode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "bun:test";
+import { eventually } from "../../../../../../scripts/test/eventually.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { ConsentPage, ResumeConnectPage, signedRequest } from "./consent.tsx";
 
@@ -28,7 +28,7 @@ test("carries on the app's request, then goes where the server says", async () =
   window.history.replaceState(null, "", `/connect?${REQUEST}&error=x`);
   const resumeConnect = vi.fn(async () => Promise.resolve("/connect/allow?next"));
   render(<ResumeConnectPage api={fakeApi({ resumeConnect })} />);
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(assign).toHaveBeenCalledWith("/connect/allow?next");
   });
   expect(resumeConnect).toHaveBeenCalledWith(REQUEST);
@@ -42,7 +42,7 @@ test("consumes a signed request only once in Strict Mode", async () => {
       <ResumeConnectPage api={fakeApi({ resumeConnect })} />
     </StrictMode>,
   );
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(assign).toHaveBeenCalledExactlyOnceWith("/connect/allow?next");
   });
   expect(resumeConnect).toHaveBeenCalledExactlyOnceWith(REQUEST);
@@ -70,7 +70,9 @@ test("names the app by its website first, and sends one answer back to the app",
   const mcpClient = vi.fn(async (clientId: string) =>
     Promise.resolve({ client_id: clientId, client_name: "Claude" }),
   );
-  const answerApp = vi.fn(async () => Promise.resolve("https://claude.ai/cb?code=1"));
+  const answerApp = vi.fn<(request: string, allow: boolean, scope?: string) => Promise<string>>(
+    async () => Promise.resolve("https://claude.ai/cb?code=1"),
+  );
   render(<ConsentPage api={fakeApi({ mcpClient, answerApp })} />);
   expect((await screen.findByRole("heading")).textContent).toBe(
     "claude.ai wants to read Dipper as you",
@@ -80,7 +82,7 @@ test("names the app by its website first, and sends one answer back to the app",
 
   fireEvent.click(screen.getByRole("button", { name: "Allow" }));
   fireEvent.click(screen.getByRole("button", { name: "Allow" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(assign).toHaveBeenCalledWith("https://claude.ai/cb?code=1");
   });
   expect(answerApp.mock.calls).toEqual([[REQUEST, true]]);
@@ -89,10 +91,12 @@ test("names the app by its website first, and sends one answer back to the app",
 test("sends a refusal back to the app", async () => {
   window.history.replaceState(null, "", `/connect/allow?${REQUEST}`);
   const mcpClient = async (clientId: string) => Promise.resolve({ client_id: clientId });
-  const answerApp = vi.fn(async () => Promise.resolve("https://claude.ai/cb?error=access_denied"));
+  const answerApp = vi.fn<(request: string, allow: boolean, scope?: string) => Promise<string>>(
+    async () => Promise.resolve("https://claude.ai/cb?error=access_denied"),
+  );
   render(<ConsentPage api={fakeApi({ mcpClient, answerApp })} />);
   fireEvent.click(await screen.findByRole("button", { name: "Don't allow" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(assign).toHaveBeenCalledWith("https://claude.ai/cb?error=access_denied");
   });
   expect(answerApp).toHaveBeenCalledWith(REQUEST, false);
@@ -116,7 +120,9 @@ test("says plainly what an app that asks to write can change, and lets the perso
   const request = asking("read write offline_access");
   window.history.replaceState(null, "", `/connect/allow?${request}`);
   const mcpClient = async (clientId: string) => Promise.resolve({ client_id: clientId });
-  const answerApp = vi.fn(async () => Promise.resolve("https://claude.ai/cb?code=1"));
+  const answerApp = vi.fn<(request: string, allow: boolean, scope?: string) => Promise<string>>(
+    async () => Promise.resolve("https://claude.ai/cb?code=1"),
+  );
   render(<ConsentPage api={fakeApi({ mcpClient, answerApp })} />);
   expect((await screen.findByRole("heading")).textContent).toBe(
     "claude.ai wants to use Dipper as you",
@@ -126,7 +132,7 @@ test("says plainly what an app that asks to write can change, and lets the perso
   expect(screen.getByText(/With reading only, the app can still read this data/)).toBeDefined();
   expect(screen.getByRole("button", { name: "Allow reading and changes" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Allow reading only" }));
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(assign).toHaveBeenCalledWith("https://claude.ai/cb?code=1");
   });
   expect(answerApp.mock.calls).toEqual([[request, true, "read offline_access"]]);

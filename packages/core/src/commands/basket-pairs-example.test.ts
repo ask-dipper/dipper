@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { runSqlOver } from "../derived/run-sql.ts";
 import { prepareSankey } from "@dipper/contracts";
 import { basketPairsSql } from "./basket-pairs-example.ts";
