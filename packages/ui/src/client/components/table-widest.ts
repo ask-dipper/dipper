@@ -2,10 +2,12 @@
 // them (concept/apps.md#components). The table sizes its columns to these instead of to the rows
 // in view, so the columns keep their widths while it sorts and scrolls.
 import {
+  decimalsOf,
   formatCell,
   formatDay,
   numberFormatOf,
   numberFormatter,
+  styleOf,
   type Column,
   type DatasetResult,
   type Formats,
@@ -19,9 +21,59 @@ const LONGEST = 3;
 /** More characters than any cell shows before it is cut, so a huge value isn't copied whole. */
 const MOST_CHARACTERS = 200;
 
+/** Up to the last whole number with this many digits, the integer part and its grouping
+ * can't get longer. Below one (especially for percentages) or past exact powers of ten,
+ * keep only the bound we've actually seen. */
+function throughSameDigits(amount: number): number {
+  if (amount < 1) {
+    return amount;
+  }
+  const digits = String(Math.trunc(amount)).length;
+  const next = 10 ** digits;
+  return Number.isSafeInteger(next) ? Math.max(amount, next - 1) : amount;
+}
+
+/** Intl writes the minus sign on negative zero too. */
+const hasMinus = (value: number): boolean => value < 0 || Object.is(value, -0);
+
+/**
+ * Once a label uses all its decimal places, no smaller magnitude with the same sign and
+ * precision can beat it. Track each separately: $100 is shorter than $99.99, and a plain
+ * 12 doesn't rule out 11.23. Compact labels change units, so always write those in full.
+ */
+function numberCandidates(column: Column, formats: Formats): (value: number) => string {
+  const set = numberFormatOf(formats, column.name);
+  const format = numberFormatter(column.format, set);
+  if (set?.compact === true) {
+    return format;
+  }
+  const style = set?.style ?? styleOf(column.format);
+  const fixed = set?.decimals !== undefined || style === "currency";
+  // In the page's en-US format the decimal places end at the last digit, before any %.
+  const end = style === "percent" ? 2 : 1;
+  const positive: number[] = [];
+  const negative: number[] = [];
+  return (value) => {
+    if (!Number.isFinite(value)) {
+      return format(value);
+    }
+    const digits = !fixed && Number.isInteger(value) ? 0 : decimalsOf(column.format, set, value);
+    const limits = hasMinus(value) ? negative : positive;
+    const amount = Math.abs(value);
+    if (amount <= (limits[digits] ?? -1)) {
+      return "";
+    }
+    const text = format(value);
+    if (fixed || digits === 0 || text.at(-digits - end) === ".") {
+      limits[digits] = throughSameDigits(amount);
+    }
+    return text;
+  };
+}
+
 /** The longest text among the column's numbers, in the format the table writes them in. */
 function widestNumber(column: Column, rows: readonly Row[], formats: Formats): string[] {
-  const format = numberFormatter(column.format, numberFormatOf(formats, column.name));
+  const format = numberCandidates(column, formats);
   let widest = "";
   for (const row of rows) {
     const value = row[column.name];

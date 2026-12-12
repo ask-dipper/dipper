@@ -1,7 +1,8 @@
 // Serves the browser app: Vite in middleware mode while developing, or the built files.
 import type { Server } from "node:http";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import express, { type Express } from "express";
+import express, { type Express, type RequestHandler } from "express";
 import { reportError } from "./telemetry/log.ts";
 
 /** The browser app's package, a sibling of this one in every checkout. */
@@ -28,9 +29,49 @@ export async function mountClient(app: Express, devServer?: Server): Promise<voi
     });
     return;
   }
-  app.use(express.static(DIST_DIR));
+  mountBuild(app, DIST_DIR);
+}
+
+/** A file from Vite's output, or its precompressed copy under .br/ or .gzip/. */
+function builtFiles(root: string, encoding?: "br" | "gzip"): RequestHandler {
+  // Vite puts a content hash in these filenames. The HTML must still pick up the next build.
+  const assets = resolve(root, "assets");
+  return express.static(root, {
+    setHeaders(response, file) {
+      if (encoding !== undefined) {
+        response.setHeader("content-encoding", encoding);
+      }
+      if (
+        dirname(file) === assets &&
+        /-[\w-]{8}\.(?:js|css|woff2)$/u.test(basename(file)) &&
+        !response.hasHeader("set-cookie") &&
+        !response.hasHeader("cache-control")
+      ) {
+        response.setHeader("cache-control", "private, max-age=31536000, immutable");
+      }
+    },
+  });
+}
+
+/** The released web build, including pages reached by following a link directly. */
+export function mountBuild(app: Express, dist: string): void {
+  const encoded = {
+    br: builtFiles(resolve(dist, ".br"), "br"),
+    gzip: builtFiles(resolve(dist, ".gzip"), "gzip"),
+  };
+  app.get(/^\/assets\/[\w.-]+\.(?:js|css)$/u, (request, response, next) => {
+    response.vary("Accept-Encoding");
+    const coding = request.acceptsEncodings("br", "gzip", "identity");
+    if (request.headers.range === undefined && (coding === "br" || coding === "gzip")) {
+      encoded[coding](request, response, next);
+    } else {
+      next();
+    }
+  });
+  // Older builds, small scripts and range requests use the original file.
+  app.use(builtFiles(dist));
   // Every page is the same single-page app, which reads the path itself.
   app.get("/{*path}", (_request, response) => {
-    response.sendFile("index.html", { root: DIST_DIR });
+    response.sendFile("index.html", { root: dist });
   });
 }

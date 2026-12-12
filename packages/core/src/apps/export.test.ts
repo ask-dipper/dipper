@@ -120,6 +120,54 @@ describe("openDatasetCsv", () => {
     expect(lines.at(-1)).toBe("1,2026-01-03T00:00:00.000,0");
   });
 
+  it("writes each first page once before the rest of its period, with a single header", async () => {
+    const page = (query: unknown) => {
+      const current = JSON.stringify(query).includes("2026-01-01");
+      if (
+        typeof query === "object" &&
+        query !== null &&
+        "offset" in query &&
+        query.offset === PAGE
+      ) {
+        return reply(1, current ? "2026-01-02" : "2025-09-24");
+      }
+      return reply(PAGE, current ? "2026-01-01" : "2025-09-23", PAGE + 1);
+    };
+    fake.replies.push(page, page, page, page);
+    const pieces = await open(compared);
+    expect(fake.queries).toHaveLength(2);
+    const lines = await linesOf(pieces);
+    expect(lines).toHaveLength(1 + 2 * (PAGE + 1));
+    expect(lines[0]).toBe("period,Channel,Day,Count");
+    expect(lines[1]).toBe("current,0,2026-01-01T00:00:00.000,0");
+    expect(lines[PAGE + 1]).toBe("current,0,2026-01-02T00:00:00.000,0");
+    expect(lines[PAGE + 2]).toBe("comparison,0,2025-09-23T00:00:00.000,0");
+    expect(lines.at(-1)).toBe("comparison,0,2025-09-24T00:00:00.000,0");
+  });
+
+  it("lets a slow reader stop partway through a large page at a row boundary", async () => {
+    const label = "a".repeat(140);
+    const day = "2026-01-01T00:00:00.000";
+    const row = { "orders.channel": label, "orders.created_at.day": day, "orders.count": 1 };
+    fake.replies.push({
+      ...reply(0, "2026-01-01", PAGE + 1),
+      data: Array.from({ length: PAGE }, () => row),
+    });
+    const pieces = await open(range);
+    const line = `${label},${day},1\r\n`;
+    let first = "";
+    for await (const piece of pieces) {
+      if (piece !== "Channel,Day,Count\r\n") {
+        first = piece;
+        break;
+      }
+    }
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.length).toBeLessThan(line.length * PAGE);
+    expect(first).toBe(line.repeat(first.length / line.length));
+    expect(fake.queries).toHaveLength(1);
+  });
+
   it("refuses a download past 1,000,000 rows across its periods before writing a line", async () => {
     const response = (query: unknown) =>
       JSON.stringify(query).includes("2026-01-01")

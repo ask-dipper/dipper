@@ -5,7 +5,7 @@
   "license": "Elastic-2.0",
   "type": "module",
   "scripts": {
-    "build": "vite build && pnpm build:mcp",
+    "build": "vite build && node src/compress-assets.ts && pnpm build:mcp",
     "build:mcp": "vite build --mode mcp",
     "storybook": "node src/storybook.ts",
     "storybook:build": "storybook build --quiet --output-dir storybook-static"
