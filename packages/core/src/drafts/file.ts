@@ -3,10 +3,11 @@
 // Whoever changes a draft holds the client repo's write lock, which holds off other processes too,
 // so no one else writes between the check and the write.
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { privateDirectory, readPrivateText } from "../private-files.ts";
 import { ifMissing } from "../repo/files.ts";
 import type { Store, Stored } from "./store.ts";
 
@@ -22,7 +23,7 @@ export type IsBody<B> = (value: unknown) => value is B;
 const NONE = { version: 0, draft: undefined };
 
 async function readStored<B>(path: string, isBody: IsBody<B>): Promise<Stored<B>> {
-  const text = await readFile(path, "utf8").catch(ifMissing(undefined));
+  const text = await readPrivateText(path).catch(ifMissing(undefined));
   if (text === undefined) {
     return NONE;
   }
@@ -65,14 +66,19 @@ export function fileStore<B>(
   isBody: IsBody<B>,
   report: Report = () => undefined,
 ): Store<B> {
-  const pathOf = (name: string): string => join(dir, `${name}.json`);
-  const ready = async (): Promise<void> => {
-    await mkdir(dir, { recursive: true });
+  const pathOf = (name: string): string => {
+    if (name.includes("/") || name.includes("\\")) {
+      throw new Error("A draft name cannot contain a path separator.");
+    }
+    return join(dir, `${name}.json`);
   };
   return {
-    get: async (name) => readStored(pathOf(name), isBody),
+    get: async (name) => {
+      await privateDirectory(dir);
+      return readStored(pathOf(name), isBody);
+    },
     list: async () => {
-      await ready();
+      await privateDirectory(dir);
       const names = (await readdir(dir)).filter((name) => name.endsWith(".json")).toSorted();
       const stored = await Promise.all(
         names.map(async (name) => readOrSkip(join(dir, name), isBody, report)),
@@ -82,13 +88,16 @@ export function fileStore<B>(
       );
     },
     update: async (name, expected, next) => {
-      await ready();
+      await privateDirectory(dir);
       const { version } = await readStored(pathOf(name), isBody);
       if (version !== expected) {
         return undefined;
       }
       const aside = join(dir, `.${name}.${randomUUID()}.tmp`);
-      await writeFile(aside, JSON.stringify({ version: version + 1, draft: next }));
+      await writeFile(aside, JSON.stringify({ version: version + 1, draft: next }), {
+        flag: "wx",
+        mode: 0o600,
+      });
       await rename(aside, pathOf(name));
       return version + 1;
     },

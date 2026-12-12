@@ -8,7 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Trend analysis uses less memory and runs faster on long histories. Upgrade step: none.
+- Breaking: hosted sign-in and page addresses require HTTPS. Upgrade step: set `DIPPER_PUBLIC_URL` to the proxy’s HTTPS origin and keep `DIPPER_WEB_URL` on loopback. Use only a scheme, hostname and optional port.
 - Long conversations update faster as Dipper replies. Upgrade step: none.
 - Driver trees keep your zoom when a branch finishes loading and release old branch data when you change filters. Upgrade step: none.
 - Typing on the Apps page updates matching rows faster in workspaces with many apps and hubs. Upgrade step: none.
@@ -20,6 +20,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - The CLI and local MCP server start faster and use less memory. Dipper also starts faster when chat is off. Upgrade step: none.
 - Dipper compresses large query results, metric catalogs, and CSV downloads for browsers. Large CSV exports also use less memory. Upgrade step: none.
 - Large tables open and scroll faster and use less memory before you sort them. Upgrade step: none.
+- Trend analysis uses less memory and runs faster on long histories. Upgrade step: none.
 - Large SQL queries use less memory and ask you to retry if Cube changes the columns partway through a read. Upgrade step: none.
 - The browser downloads smaller files to open Dipper and reuses unchanged scripts and styles on return visits. Upgrade step: none.
 - Large queries and repeated reads in the same request spend less time checking and preparing rows. Upgrade step: none.
@@ -27,6 +28,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Open an email sign-in link in another tab and the first tab returns to the page you asked for. Signing out from the account menu returns all open Dipper tabs in that browser to sign-in. Upgrade step: none.
 - Dipper keeps source key notes private and refuses unsafe credential paths. Upgrade step: check that the settings directory is outside the client checkout, only its owner can write it, its `.dipper` subdirectory is private and the directories and files aren't links. See [source credential setup](docs/new-client.md#share-source-credentials-with-dagster).
 - Breaking: Only a developer signed in to Dipper’s web app can save a source key. The form checks that its destination hasn’t changed before saving. Upgrade step: refresh open forms and use the web app for new keys. The CLI and local user picker no longer accept them. Existing keys and scheduled loads are unchanged.
+- Conversation databases, attached CSVs and saved drafts now use owner-only permissions. Upgrade step: run the CLI and web app as the same user and keep their data on encrypted storage.
 
 ## 0.1.28
 

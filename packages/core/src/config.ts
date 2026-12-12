@@ -1,7 +1,7 @@
 // The only module that reads environment variables (oxlint.config.ts). Every setting a command
 // needs is required: a missing one fails at startup instead of falling back to a default meant for
 // another place. DIPPER_WEB_URL is optional, since only export.app and the web server use it.
-// DIPPER_PUBLIC_URL is optional too, and only scripts/tunnel.sh sets it (concept/external-mcp.md).
+// DIPPER_PUBLIC_URL is the optional HTTPS origin a hosting proxy or tunnel serves.
 // Sign-in is optional too: with no DIPPER_AUTH_SECRET, the web server on this machine uses the
 // picker alone. With it, usage events and pins live in the sign-in database too. DIPPER_CLIENT
 // and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
@@ -169,8 +169,8 @@ export function readConfig(env: Env = process.env): Config {
       secret,
       ...(cubeSql === undefined ? {} : { warehouse: cubeSql }),
     },
-    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl"),
-    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl"),
+    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", browserOrigin),
+    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", browserOrigin),
     ...authSettings(env),
     ...deploymentSettings(env),
     ...agentSettings(env),
@@ -326,12 +326,32 @@ function httpUrl(name: string, url: string): string {
   return url.replace(/\/+$/, "");
 }
 
+/** These origins carry sign-in links and tokens. Only the loopback listener can use HTTP. */
+function browserOrigin(name: string, value: string): string {
+  const url = URL.parse(value);
+  if (
+    url === null ||
+    !/^https?:\/\/[^/?#@\\\s]+\/*$/iu.test(value) ||
+    (url.protocol !== "https:" && !LOCAL_HOSTS.has(url.hostname))
+  ) {
+    throw new Error(
+      `${name} must be an HTTPS origin without credentials, a path, a query or a fragment. Only loopback can use HTTP.`,
+    );
+  }
+  return url.origin;
+}
+
 /** The setting as an http or https URL under the key, or nothing when it is unset. */
-function optionalUrl<K extends string>(env: Env, name: string, key: K): Partial<Record<K, string>> {
+function optionalUrl<K extends string>(
+  env: Env,
+  name: string,
+  key: K,
+  parse = httpUrl,
+): Partial<Record<K, string>> {
   const url = env[name] ?? "";
   const set: Partial<Record<K, string>> = {};
   if (url !== "") {
-    set[key] = httpUrl(name, url);
+    set[key] = parse(name, url);
   }
   return set;
 }
