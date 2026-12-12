@@ -5,6 +5,8 @@
 // saved, and its dbt_check, which builds the whole project, when asked, under the snapshot's name.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
+import { storeOf } from "../drafts/store.ts";
+import { CommandError } from "../errors.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { Previewed } from "../dbt/previewed.ts";
 import {
@@ -60,6 +62,13 @@ export const dbtSnapshotDraft = defineCommand({
     const { snapshot } = draft;
     // Refused here before Pipelines' rules run; saving checks again under the repo lock.
     await mustBeFreeName(context, "snapshot", snapshot);
+    const prior = (await storeOf(SNAPSHOT_DRAFTS.store(context)).get(snapshot)).draft;
+    if (prior !== undefined && "file" in prior.definition) {
+      throw new CommandError(
+        "conflict",
+        "A SQL draft already uses this name. Discard it before creating a YAML snapshot.",
+      );
+    }
     const { files, changes } = await snapshotFilesOf(context.repoDir, draft);
     const saving = { name: snapshot, files, draft, expected };
     const saved = await saveRuled(context, SNAPSHOT_DRAFTS, saving);

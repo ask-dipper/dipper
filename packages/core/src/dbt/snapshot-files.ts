@@ -349,8 +349,11 @@ export async function sqlSnapshot(
   repoDir: string,
   snapshot: string,
 ): Promise<{ file: string; text: string; base: string }> {
-  const { snapshots, sql } = await projectSnapshots(repoDir);
-  const entries = await sqlEntries(repoDir, sql);
+  const { sql } = await projectSnapshots(repoDir);
+  const [entries, snapshots] = await Promise.all([
+    sqlEntries(repoDir, sql),
+    everyYamlSnapshot(repoDir),
+  ]);
   const matches = entries.filter((entry) => entry.name === snapshot);
   const [match] = matches;
   if (!match) {

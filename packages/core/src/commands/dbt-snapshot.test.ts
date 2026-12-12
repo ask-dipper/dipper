@@ -423,6 +423,20 @@ select * from {{ ref('dim_items') }}
     ).resolves.toMatchObject({ ok: false, error: { code: "conflict" } });
   });
 
+  it("refuses to replace an open SQL draft after its declaration is renamed", async () => {
+    await runCommand("dbt.snapshot.edit", edit, as(OMAR));
+    await writeFile(join(repoDir, file), original.replace(NAME, "other_history"));
+    expect(messageOf(await draft({ ...DRAFT, version: 1 }))).toContain("SQL draft");
+  });
+
+  it("refuses a second declaration in model YAML", async () => {
+    await writeFile(join(repoDir, "transform/models/other.yml"), EXPECTED);
+    await expect(runCommand("dbt.snapshot.edit", edit, as(OMAR))).resolves.toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
+
   it("refuses dynamic comparison lists and shared files", async () => {
     for (const source of [
       original.replace("['category']", "cols"),

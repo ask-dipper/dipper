@@ -23,7 +23,7 @@ const CadenceInput = Type.Object(
 export const loadCadencePreview = defineCommand({
   name: "load.cadence.preview",
   description:
-    "Shows how a change to how often a load's schedule runs would look, for developers, before load.cadence.set makes it: the cadence now and after, in words, and every cadence the schedule may take. Changes nothing.",
+    "Shows how a change to how often a load's schedule runs would look, for developers, before load.cadence.set makes it: the cadence now and after, in words, and every cadence the schedule may take. For library sources, name the recommended cadence and warn that runs can overlap when canOverlap is true before asking for confirmation. Changes nothing.",
   input: CadenceInput,
   output: CadenceChange,
   effects: "read",
@@ -35,7 +35,7 @@ export const loadCadencePreview = defineCommand({
 export const loadCadenceSet = defineCommand({
   name: "load.cadence.set",
   description:
-    "Changes how often a load's schedule runs, for developers: commits client.yaml as you, then has Dagster load it again. Only a schedule with a cadence in load.list, and only a cadence it allows. A cadence faster than daily takes out the time of day load.time.set gave it, and enables newly added audit schedules when the refresh schedule is already on. Moving to daily or weekly drops any daily audit time override. A per-tab load inherits the connection schedule until it has its own. Changing this tab leaves the other tabs alone. Whether the schedule is on stays as it was. Returns the change and the load as it now stands.",
+    "Changes how often a load's schedule runs, for developers: commits client.yaml as you, then has Dagster load it again. First use load.cadence.preview and warn about overlapping runs before confirmation if canOverlap is true. Only a schedule with a cadence in load.list, and only a cadence it allows. A cadence faster than daily takes out the time of day load.time.set gave it, and enables newly added audit schedules when the refresh schedule is already on. Moving to daily or weekly drops any daily audit time override. A per-tab load inherits the connection schedule until it has its own. Changing this tab leaves the other tabs alone. Whether the schedule is on stays as it was. Returns the change and the load as it now stands.",
   input: CadenceInput,
   output: CadenceSet,
   effects: "write",
