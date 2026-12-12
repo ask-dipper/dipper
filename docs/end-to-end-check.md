@@ -8,7 +8,7 @@
 - **The source library.** Confirm Dipper lists Shopify orders without credentials and with no Shopify load enabled. It does not contact Shopify.
 - **Trim Shopify order history.** Load three made-up orders from a Shopify HTTPS fixture on the private Docker network. An order placed in 2025 but updated in 2026 must disappear. The two 2026 days keep their exact Cube counts. Check that the trim logs the removed order and its detail, links a reporting build, and does not change dbt or Cube definitions.
 
-Each step runs a Dipper CLI command as a person in the scratch repo. A path stops at its first failed step. The check does not cover the web app, chat, live provider behavior, or Snowflake.
+The scratch developer submits made-up keys through the web API using an in-memory sign-in and a locally captured email link. Other steps run Dipper CLI commands as people in the scratch repo. A path stops at its first failed step. The check does not cover the browser UI, chat, live provider behavior, or Snowflake.
 
 ## Run it
 

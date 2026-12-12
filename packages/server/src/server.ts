@@ -83,21 +83,36 @@ function answerRendering(config: Config, picker: boolean) {
   };
 }
 
+/** Common response headers, including on errors before the routes run. */
+function webApp() {
+  const app = express();
+  app.disable("x-powered-by");
+  // First, so every request has an ID, and uptime checks pass every boundary below.
+  app.use(requestId, healthRoutes());
+  // No other site may show a page in a frame, where a hidden click could allow an app.
+  app.use((_request, response, next) => {
+    response.setHeader("x-content-type-options", "nosniff");
+    // A page address can hold an invitation, a sign-in link, or dashboard filters.
+    response.setHeader("referrer-policy", "no-referrer");
+    response.setHeader("x-frame-options", "DENY");
+    response.setHeader("content-security-policy", "frame-ancestors 'none'");
+    next();
+  });
+  // A browser may change accounts between visits. Only static assets can be reused that way.
+  app.use(["/api", "/mcp"], (_request, response, next) => {
+    response.setHeader("cache-control", "no-store");
+    next();
+  });
+  return app;
+}
+
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
   const { signIn, stores = memoryOnly() } = options;
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);
-  const app = express();
-  // First, so every request has an ID, and uptime checks pass every boundary below.
-  app.use(requestId, healthRoutes());
-  // No other site may show a page in a frame, where a hidden click could allow an app.
-  app.use((_request, response, next) => {
-    response.setHeader("x-frame-options", "DENY");
-    response.setHeader("content-security-policy", "frame-ancestors 'none'");
-    next();
-  });
+  const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
   app.all(
     "/mcp{/*rest}",
@@ -114,6 +129,11 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   // Before the JSON parser, since Better Auth reads the body itself. Better Auth also answers the
   // metadata that tells MCP clients where to sign in, which they look for at the root.
   if (signIn !== undefined) {
+    // Older versions let browsers cache chat images for a year.
+    app.post("/api/auth/sign-out", (_request, response, next) => {
+      response.setHeader("clear-site-data", '"cache"');
+      next();
+    });
     app.all("/api/auth/{*rest}", signIn.handler);
     app.get("/.well-known/{*rest}", signIn.handler);
   }

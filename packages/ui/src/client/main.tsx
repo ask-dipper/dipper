@@ -5,6 +5,7 @@ import "@fontsource-variable/plus-jakarta-sans";
 import { useCallback, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { api } from "./api.ts";
+import { useBrowserSession } from "./browser/session.ts";
 import { showTabIcon } from "./brand/tab-icon.ts";
 import { chatApi } from "./chat/chat-api.ts";
 import { Loaded } from "./states/loaded.tsx";
@@ -31,6 +32,7 @@ function Root() {
 }
 
 function Page({ session }: { readonly session: Awaited<ReturnType<typeof api.session>> }) {
+  useBrowserSession(api, session);
   const pathname = usePathname();
   const routes = useMemo(() => appRoutes(session, chatApi), [session]);
   const gated = authPage(api, session, pathname);

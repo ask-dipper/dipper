@@ -3,16 +3,20 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
+import type { Checked } from "../apps/check.ts";
+import { readApp } from "../apps/files.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
+import { parsedFiles } from "../repo/parsed-files.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { checkHub, type CheckedHub } from "./check.ts";
+import { appOf, checkHub, type CheckedHub } from "./check.ts";
 import { AppId } from "@dipper/contracts";
-import type { Hub } from "./schema.ts";
-import { tabsFor } from "./tabs.ts";
+import type { Hub, HubTab } from "./schema.ts";
+import { readTabApps, tabApp, tabsFor } from "./tabs.ts";
 
 const SUFFIX = ".yaml";
+const checkedHubs = parsedFiles<CheckedHub>((checked) => checked.ok);
 
 /** The hub file's path in the client repo, such as hubs/sales.yaml. */
 export function hubFile(id: string): string {
@@ -74,34 +78,88 @@ export async function readHub(
   weekStart: Weekday,
 ): Promise<CheckedHub | undefined> {
   const text = await hubText(repoDir, id);
-  return text === undefined ? undefined : checkHubText(text, id, weekStart);
+  return text === undefined
+    ? undefined
+    : checkedHubs([repoDir, id, weekStart], text, () => checkHubText(text, id, weekStart));
 }
 
-async function readChecked(context: Context, id: string): Promise<Hub | undefined> {
+export interface VisibleHub {
+  readonly hub: Hub;
+  readonly apps: string[];
+}
+
+interface OpenedHub {
+  readonly hub: Hub;
+  readonly tabs: HubTab[];
+  /** The same files used to decide which tabs to show, in the hub's original order. */
+  readonly read: readonly (Checked | undefined)[];
+}
+
+async function readVisible(context: Context, id: string): Promise<OpenedHub | undefined> {
   const checked = await readHub(context.repoDir, id, context.weekStart);
-  return checked?.ok === true ? checked.hub : undefined;
+  if (checked?.ok !== true) {
+    return undefined;
+  }
+  const { hub } = checked;
+  const read = await readTabApps(context, hub);
+  const tabs = tabsFor(context, hub, read);
+  return tabs.length === 0 ? undefined : { hub, tabs, read };
 }
 
 /** A hub shows to anyone who can open at least one of its apps (concept/apps.md#hubs). */
 export async function seen(context: Context, hub: Hub): Promise<boolean> {
-  return (await tabsFor(context, hub)).length > 0;
+  return (await readTabApps(context, hub)).some(
+    (checked) => tabApp(context, checked) !== undefined,
+  );
+}
+
+/** A list only needs app ids. Check each app once for this person and this list, across hubs. */
+function visibleTabs(context: Context) {
+  const visible = new Map<string, Promise<boolean>>();
+  const check = async (id: string) =>
+    tabApp(context, await readApp(context.repoDir, id, context.weekStart)) !== undefined;
+  return async (hub: Hub): Promise<string[]> => {
+    const ids = hub.apps.map(appOf);
+    const shown = await Promise.all(
+      ids.map(async (id) => {
+        const result = visible.get(id) ?? check(id);
+        visible.set(id, result);
+        return result;
+      }),
+    );
+    return ids.filter((_, i) => shown[i] === true);
+  };
 }
 
 /** The hubs the person can see. Hubs with problems are left out until dipper validate passes. */
-export async function visibleHubs(context: Context): Promise<Hub[]> {
+export async function visibleHubs(
+  context: Context,
+  only?: ReadonlySet<string>,
+): Promise<VisibleHub[]> {
+  if (only?.size === 0) {
+    return [];
+  }
+  const ids = await listHubIds(context.repoDir);
+  const tabs = visibleTabs(context);
   const hubs = await Promise.all(
-    (await listHubIds(context.repoDir)).map(async (id) => {
-      const hub = await readChecked(context, id);
-      return hub !== undefined && (await seen(context, hub)) ? [hub] : [];
-    }),
+    ids
+      .filter((id) => only === undefined || only.has(id))
+      .map(async (id) => {
+        const checked = await readHub(context.repoDir, id, context.weekStart);
+        if (checked?.ok !== true) {
+          return [];
+        }
+        const apps = await tabs(checked.hub);
+        return apps.length === 0 ? [] : [{ hub: checked.hub, apps }];
+      }),
   );
   return hubs.flat();
 }
 
 /** The hub, when the person can see it. Throws not_found otherwise, as for a missing one. */
-export async function findHub(context: Context, id: string): Promise<Hub> {
-  const hub = await readChecked(context, id);
-  if (hub === undefined || !(await seen(context, hub))) {
+export async function findHub(context: Context, id: string): Promise<OpenedHub> {
+  const hub = await readVisible(context, id);
+  if (hub === undefined) {
     throw new CommandError("not_found", `There is no hub ${id}.`);
   }
   return hub;

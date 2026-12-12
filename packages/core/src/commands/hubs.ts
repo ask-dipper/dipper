@@ -17,7 +17,6 @@ import { hubVersions, restorableHub } from "../hubs/history.ts";
 import { hiddenIds, hiddenProblems, keepHidden, seenEntries, unseenIds } from "../hubs/hidden.ts";
 import { Hub, HubId, HubSummary, LiveHub } from "../hubs/schema.ts";
 import { hubCan, listSummaries } from "../hubs/summary.ts";
-import { tabsFor } from "../hubs/tabs.ts";
 import { hubProblems } from "../hubs/validate.ts";
 
 export const hubList = defineCommand({
@@ -40,10 +39,13 @@ export const hubGet = defineCommand({
   effects: "read",
   role: "viewer",
   run: async ({ hub: id }, context) => {
-    const { apps, ...hub } = await findHub(context, id);
+    const {
+      hub: { apps, ...hub },
+      tabs,
+      read,
+    } = await findHub(context, id);
     const can = hubCan(context);
-    const tabs = await tabsFor(context, { ...hub, apps });
-    const editable = can.edit ? await seenEntries(context, { ...hub, apps }) : {};
+    const editable = can.edit ? seenEntries(context, apps, read) : {};
     return { result: { ...hub, ...editable, tabs, can } };
   },
 });
@@ -105,7 +107,7 @@ async function keepStored(context: Context, hub: Hub, before: string | undefined
  * shut them out of it, then the apps' and Cube's problems.
  */
 async function savedProblems(context: Context, hub: Hub, kept: Kept): Promise<string[]> {
-  if ((await tabsFor(context, kept.hub)).length === 0) {
+  if (!(await seen(context, kept.hub))) {
     return ["The hub needs an app you can open that isn't archived."];
   }
   const groups = listGroups(await readAccessFile(context.repoDir));
@@ -195,7 +197,7 @@ export const hubRemove = defineCommand({
   role: "editor",
   run: async ({ hub: id }, context) => {
     await changeRepoFile(context, hubFile(id), async () => {
-      const hub = await findHub(context, id);
+      const { hub } = await findHub(context, id);
       return { text: undefined, message: `Remove hub "${hub.title}"`, result: undefined };
     });
     return { result: { hub: id } };

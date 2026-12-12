@@ -151,6 +151,9 @@ describe("the Petstore path", () => {
     ]);
     const by = (key: string) => calls.find((each) => keyOf(each) === key);
     expect(by("source.pipe.draft")?.as).toBe("dev@e2e.test");
+    expect(by("source.key.set")?.input).toMatchObject({
+      confirmed: { file: "e2e_petstore.json", hosts: ["petstore.e2e.test"] },
+    });
     expect(by("draft.publish source.pipe")?.as).toBe("dev@e2e.test");
     expect(by("draft.publish source.pipe")?.input).toMatchObject({ pii: { pets: [] } });
     expect(by("dbt.draft")?.input).toMatchObject({
