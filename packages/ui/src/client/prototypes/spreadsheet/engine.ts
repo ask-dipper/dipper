@@ -1,5 +1,9 @@
 // PROTOTYPE #273. Only the sample source is simulated. Univer owns all calculations after load.
-import { SetRangeValuesMutation, UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
+import {
+  SetRangeFontFamilyCommand,
+  SetRangeValuesMutation,
+  UniverSheetsCorePreset,
+} from "@univerjs/preset-sheets-core";
 import enUS from "@univerjs/preset-sheets-core/locales/en-US";
 import {
   createUniver,
@@ -18,6 +22,8 @@ const currency = '"$"#,##0;[Red]("$"#,##0);"-"';
 // Univer draws into a canvas, so it needs resolved token values.
 const style = getComputedStyle(document.documentElement);
 const token = (name: string) => style.getPropertyValue(`--theme-${name}`).trim();
+// Worksheet styles take a single family.
+const family = token("font").replace(/,.*/, "").replaceAll('"', "").trim();
 const blue = token("info");
 const green = token("good");
 const ink = token("text");
@@ -115,6 +121,7 @@ function forecast(): Grid {
   return cells;
 }
 const dimensions = {
+  defaultStyle: { ff: family },
   rowCount: 500,
   columnCount: 52,
   defaultColumnWidth: 122,
@@ -160,13 +167,23 @@ export function mount(container: HTMLElement): Editor {
     darkMode: dark(),
     locale: LocaleType.EN_US,
     locales: { [LocaleType.EN_US]: enUS },
-    presets: [UniverSheetsCorePreset({ container, ribbonType: "simple" })],
+    presets: [
+      UniverSheetsCorePreset({
+        container,
+        ribbonType: "simple",
+        menu: { [SetRangeFontFamilyCommand.id]: { hidden: true } },
+        customFontFamily: { override: true, list: [{ value: family, label: family }] },
+      }),
+    ],
   });
   const book = univerAPI.createWorkbook(snapshot());
   const sheet = book.getSheetBySheetId("actuals");
   if (!sheet) {
     throw new Error("Missing Actuals");
   }
+  const newTab = univerAPI.addEvent(univerAPI.Event.SheetCreated, ({ worksheet }) => {
+    worksheet.setDefaultStyle({ ff: family });
+  });
   book.insertDefinedName("actual_revenue", "Actuals!$B$2:$D$2");
   book.insertDefinedName("forecast_revenue", "Forecast!$E$2:$G$2");
   book.insertDefinedName("gross_profit", "Forecast!$E$6:$G$6");
@@ -181,6 +198,7 @@ export function mount(container: HTMLElement): Editor {
       .protect({ name: "Acme actuals" })
       .then(async () => permission.setReadOnly()),
     dispose: () => {
+      newTab.dispose();
       mode.disconnect();
       // Let React finish removing the story before unmounting Univer's own React root.
       queueMicrotask(() => {
