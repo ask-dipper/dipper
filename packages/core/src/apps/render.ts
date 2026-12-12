@@ -2,6 +2,7 @@
 // Dipper page, waits until the page marks itself ready, and captures it. Playwright loads only when
 // a page is captured, since loading it would slow every CLI start.
 import type { errors, Page } from "playwright";
+import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
 import { RENDER_COOKIE } from "./render-token.ts";
 
@@ -32,7 +33,7 @@ export interface Capture {
 /** Opens the page in Chromium and returns the PDF, PNG, or JPEG bytes. */
 export async function capturePage(capture: Capture): Promise<Buffer> {
   const { chromium, errors } = await import("playwright");
-  const browser = await chromium.launch().catch((error: unknown) => {
+  const browser = await chromium.launch({ env: toolEnv("chromium") }).catch((error: unknown) => {
     throw new CommandError(
       "upstream",
       "Chromium didn't start. Run pnpm exec playwright install chromium-headless-shell.",

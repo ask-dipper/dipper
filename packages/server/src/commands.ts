@@ -154,7 +154,9 @@ async function sendData(
     response.send(data);
     return;
   }
-  const source = Readable.from(data, { highWaterMark: 1 });
+  // Let Node encode each piece before writing it. A string can cross the socket's
+  // high water mark in UTF-8 bytes alone, leaving the response waiting for drain.
+  const source = Readable.from(data, { objectMode: false, highWaterMark: 1 });
   try {
     if (gzip) {
       response.setHeader("content-encoding", "gzip");

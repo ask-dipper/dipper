@@ -18,10 +18,15 @@
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
-import type { SandboxConfig } from "./sandbox/docker.ts";
 import type { SourceSetup } from "./sources/library.ts";
 import { databaseConnection } from "./stack-database.ts";
 import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
+
+/** Where code runs: the image with Python and Dipper's module, and the runtime to run it under. */
+export interface SandboxConfig {
+  readonly image: string;
+  readonly runtime?: string | undefined;
+}
 
 /** Sign-in for the web app, through Better Auth (concept/hosting.md). */
 export interface AuthConfig {
@@ -142,12 +147,56 @@ const NAMES = ["DIPPER_REPO", "DIPPER_CUBE_URL", "DIPPER_CUBE_SECRET"] as const;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/**
- * The environment git runs in: this process's, without the GIT_ variables. A git hook sets them
- * for its own repo, and they would point Dipper's git at that repo instead of the client repo.
- */
-export function gitEnv(env: Env = process.env): Env {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("GIT_")));
+// Tools inherit ordinary OS settings. Do not send application or warehouse credentials to
+// Chromium, Docker, or the client repo's git hooks. GIT_* would also select the wrong repo.
+const SYSTEM_ENV = new Set([
+  "PATH",
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "LANG",
+  "LANGUAGE",
+  "LC_ALL",
+  "LC_CTYPE",
+  "LC_MESSAGES",
+  "TZ",
+  "TERM",
+  "XDG_RUNTIME_DIR",
+  "XDG_CACHE_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "SYSTEMROOT",
+  "USERPROFILE",
+  "PATHEXT",
+  "COMSPEC",
+  "WINDIR",
+]);
+
+const DOCKER_ENV = new Set([
+  "DOCKER_HOST",
+  "DOCKER_CONTEXT",
+  "DOCKER_CONFIG",
+  "DOCKER_API_VERSION",
+  "DOCKER_TLS",
+  "DOCKER_TLS_VERIFY",
+  "DOCKER_CERT_PATH",
+  "DOCKER_DEFAULT_PLATFORM",
+  "SSH_AUTH_SOCK",
+]);
+
+/** The host Docker client may need its configured socket or certificates to reach the daemon. */
+export function toolEnv(tool: "git" | "chromium" | "docker", env: Env = process.env): Env {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([name]) => SYSTEM_ENV.has(name.toUpperCase()) || (tool === "docker" && DOCKER_ENV.has(name)),
+    ),
+  );
 }
 
 export function readConfig(env: Env = process.env): Config {
