@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.1.25
+
 - Navigation highlights glide between tabs, search unfolds from the top bar, and the bird looks toward a nearby pointer. Home trends draw in with their numbers. Chat, checklist steps, and Data health groups give clearer feedback. These movements respect reduced motion. Upgrade step: none.
 
 ## 0.1.24
