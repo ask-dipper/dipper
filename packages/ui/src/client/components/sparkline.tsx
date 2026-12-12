@@ -8,7 +8,6 @@
 // zero, so a change of a few percent still shows.
 import { useId, type ReactNode } from "react";
 import { useDrawIn } from "./draw-in.tsx";
-import { SparklineScrub, type Inspect, type Spot } from "./sparkline-scrub.tsx";
 
 /** The drawing's size in its own units. It stretches to the tile's width. */
 const WIDTH = 100;
@@ -17,6 +16,15 @@ const HEIGHT = 40;
 const CLEAR = HEIGHT / 8;
 
 type Values = readonly (number | null)[];
+
+/** A day as fractions of the drawing's width and height, or null with no value. */
+export type Spot = { readonly x: number; readonly y: number } | null;
+
+export interface SparklineDrawing {
+  readonly spots: readonly Spot[];
+  readonly className: string;
+  readonly children: ReactNode;
+}
 
 interface SparklineProps {
   /** The line's name on its page, by which the page remembers it has drawn in once. */
@@ -27,12 +35,12 @@ interface SparklineProps {
   readonly previous: Values;
   /** Its height, in place of the 40 pixels a Home tile gives it. */
   readonly className?: string;
-  /** What scrubbing the line reads on each current day. Without it, the line is still. */
-  readonly inspect?: Inspect | undefined;
+  /** Only interactive KPIs bring the pointer handler and chart tooltip. */
+  readonly wrap?: ((drawing: SparklineDrawing) => ReactNode) | undefined;
 }
 
 export function Sparkline(props: SparklineProps): ReactNode {
-  const { id, current, previous, className = "h-10", inspect } = props;
+  const { id, current, previous, className = "h-10", wrap } = props;
   const water = useId();
   const reveal = useDrawIn(id);
   const draw =
@@ -46,7 +54,7 @@ export function Sparkline(props: SparklineProps): ReactNode {
   }
   const scale = { low: Math.min(...numbers), high: Math.max(...numbers) };
   const before = pathOf(previous, scale);
-  const height = inspect === undefined ? className : "h-full";
+  const height = wrap === undefined ? className : "h-full";
   const svg = (
     <svg
       viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
@@ -83,14 +91,9 @@ export function Sparkline(props: SparklineProps): ReactNode {
       />
     </svg>
   );
-  if (inspect === undefined) {
-    return svg;
-  }
-  return (
-    <SparklineScrub spots={spotsOf(current, scale)} inspect={inspect} className={className}>
-      {svg}
-    </SparklineScrub>
-  );
+  return wrap === undefined
+    ? svg
+    : wrap({ spots: spotsOf(current, scale), className, children: svg });
 }
 
 interface Scale {

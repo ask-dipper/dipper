@@ -1,7 +1,7 @@
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
 import { Sparkline } from "./sparkline.tsx";
-import { calloutPlace, nearestSpot } from "./sparkline-scrub.tsx";
+import { calloutPlace, nearestSpot, scrubWith } from "./sparkline-scrub.tsx";
 
 const inspect = {
   label: "Net sales",
@@ -14,7 +14,9 @@ const inspect = {
 
 /** Draws a scrubbable line 200 pixels wide, starting 100 pixels from the window's left. */
 function drawn() {
-  const view = render(<Sparkline current={[10, null, 30]} previous={[]} inspect={inspect} />);
+  const view = render(
+    <Sparkline current={[10, null, 30]} previous={[]} wrap={scrubWith(inspect)} />,
+  );
   const scrub = view.container.querySelector<HTMLElement>('[data-slot="sparkline-scrub"]');
   if (scrub === null) {
     throw new Error("no scrub area");

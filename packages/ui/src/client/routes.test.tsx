@@ -1,8 +1,28 @@
-import { render } from "@testing-library/react";
-import { expect, test } from "bun:test";
+import { render, screen } from "@testing-library/react";
+import { Suspense } from "react";
+import { expect, test, vi } from "bun:test";
 import { sampleSession } from "../../stories/sample.ts";
 import { matchRoute } from "./navigation/router.tsx";
 import { appRoutes } from "./routes.tsx";
+
+await vi.mock("./pages/app/app-page.tsx", () => ({
+  AppPage: ({ id }: { id: string }) => <p>App {id}</p>,
+}));
+
+test("opening an app keeps the page frame mounted while its code loads", async () => {
+  const match = matchRoute(appRoutes(sampleSession()), "/apps/sales");
+  if (match === undefined) {
+    throw new Error("No app route");
+  }
+  render(
+    <Suspense fallback={<p>Waiting for the page</p>}>
+      <header>Frame</header>
+      {match.route.page(match.params)}
+    </Suspense>,
+  );
+  expect(screen.getByRole("banner").textContent).toBe("Frame");
+  expect(await screen.findByText("App sales")).toBeTruthy();
+});
 
 test.each([["/tokens", "/settings/tokens"]])(
   "the old address %s goes to %s, in its place in the history",

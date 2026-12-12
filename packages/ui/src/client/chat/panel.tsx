@@ -17,8 +17,9 @@ import { Pond } from "../brand/pond.tsx";
 import { useChatChord } from "../navigation/go-hint.tsx";
 import { Kbd } from "../navigation/kbd.tsx";
 import { chatKeys } from "../navigation/keys.ts";
+import { onDemand } from "../states/on-demand.ts";
+import { LoadingLine } from "../states/skeleton.tsx";
 import { AnsweredQuestions } from "./answered.tsx";
-import { AnswerCard } from "./answer-card.tsx";
 import type { ChatApi } from "./chat-api.ts";
 import type { DraftPreview } from "@dipper/core/browser";
 import { CubePreviewCard } from "./cube-preview.tsx";
@@ -61,6 +62,12 @@ import type { ChatController } from "./use-chat.ts";
 import { WaitingLine } from "./waiting.tsx";
 import { useDocks, WidthHandle, useWidth } from "./width.tsx";
 import { starterLabel } from "./skills.ts";
+
+// Keep the chart renderers out of the shell until the conversation shows a visual answer.
+const { View: AnswerCard } = onDemand(
+  async () => (await import("./answer-card.tsx")).AnswerCard,
+  LoadingLine,
+);
 
 const STOPPED =
   "The agent stopped after many steps without an answer. Ask again, or narrow the question.";

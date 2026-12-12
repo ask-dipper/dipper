@@ -322,6 +322,45 @@ describe("the chat panel", () => {
     expect(arrival()).toBeNull();
   });
 
+  it("keeps the editor in place while the first visual answer loads", async () => {
+    const chat = fakeChat();
+    await ask(chat, "Orders?");
+    chat.open();
+    await waitFor(() => {
+      expect(chat.sent).toHaveLength(1);
+    });
+    const editor = screen.getByRole("textbox");
+    const call = { tool: "answer.show", callId: "show" };
+    const line = "Orders yesterday";
+    const field = "orders.count";
+    chat.play({ type: "run_start" });
+    chat.play({ type: "tool_start", ...call });
+    chat.play({
+      type: "tool_end",
+      ...call,
+      ok: true,
+      answer: {
+        line,
+        app: {
+          id: "answer",
+          title: line,
+          layout: { fill: { type: "kpi", id: "orders", dataset: "answer", field } },
+        },
+        result: {
+          columns: [{ name: field, title: "Orders", type: "number" }],
+          current: { dates: null, rows: [{ [field]: 42 }], truncated: false },
+          comparison: null,
+          note: null,
+        },
+        asOf: null,
+      },
+    });
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    const card = await screen.findByRole("region", { name: line });
+    expect(card.textContent).toContain("42");
+    expect(screen.getByRole("textbox")).toBe(editor);
+  });
+
   it("streams the answer, shows the command running, and folds it in when done", async () => {
     const chat = fakeChat();
     await ask(chat, "Revenue?");

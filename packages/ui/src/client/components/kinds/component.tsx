@@ -7,8 +7,8 @@ import { Suspense, type ReactNode } from "react";
 import { useReportDrawn } from "../../data/ready.tsx";
 import { Boundary } from "../../states/boundary.tsx";
 import { TileError } from "../../states/tile-states.tsx";
-import { TableSkeleton, KpiSkeleton } from "../../states/skeleton.tsx";
 import { Frame } from "../frame.tsx";
+import { PendingTile } from "./deferred.tsx";
 import { drawingOf } from "./index.ts";
 
 export function ComponentView({ component }: { component: Component }): ReactNode {
@@ -17,19 +17,7 @@ export function ComponentView({ component }: { component: Component }): ReactNod
     <Boundary
       fallback={(retry) => <Crashed component={component} retry={retry} compact={compact} />}
     >
-      <Suspense
-        fallback={
-          <div
-            data-component={component.id}
-            aria-busy="true"
-            className="h-full rounded-card bg-card p-4"
-          >
-            {component.type === "markdown" ? <KpiSkeleton /> : <TableSkeleton />}
-          </div>
-        }
-      >
-        {view}
-      </Suspense>
+      <Suspense fallback={<PendingTile component={component} />}>{view}</Suspense>
     </Boundary>
   );
 }

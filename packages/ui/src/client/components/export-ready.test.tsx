@@ -72,3 +72,31 @@ it("waits to export an app and a saved answer until their renderers have drawn",
     expect(screen.getByRole("table").textContent).toContain("Portland");
   });
 });
+
+it("loads the driver tree renderer on its first tree and waits for it to draw", async () => {
+  spyOnGetter(HTMLElement.prototype, "clientHeight").mockReturnValue(600);
+  spyOnGetter(HTMLElement.prototype, "clientWidth").mockReturnValue(800);
+  const field = "orders.count";
+  const app: App = {
+    id: "counts",
+    title: "Orders",
+    datasets: { counts: { measures: [field] } },
+    layout: { fill: { id: "tree", type: "driver_tree", root: { dataset: "counts", field } } },
+  };
+  const api = fakeApi({
+    runDataset: async () =>
+      Promise.resolve({
+        columns: [{ name: field, type: "number", title: "Orders" }],
+        current: { rows: [{ [field]: 412 }], dates: null, truncated: false },
+        comparison: null,
+        note: null,
+      }),
+  });
+  const { container } = render(<AppView app={app} {...PLAIN_LOOK} api={api} />);
+  expect(container.querySelector('[data-component="tree"][aria-busy="true"]')).not.toBeNull();
+  expect(container.querySelector("[data-ready]")).toBeNull();
+  await waitFor(() => {
+    expect(container.querySelector("[data-ready]")).not.toBeNull();
+  });
+  expect(container.querySelector('[data-slot="driver-node-card"]')?.textContent).toContain("412");
+});
