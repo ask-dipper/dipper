@@ -1,5 +1,6 @@
 """Shared numeric validation and result construction."""
 
+from dataclasses import dataclass
 from math import isfinite
 
 import numpy as np
@@ -10,6 +11,7 @@ from dipper_data_core.statistics.schema import Column, Evidence, Method, Request
 SIGNIFICANCE = 0.05
 MIN_POINTS = 8
 MIN_GROUP = 30
+MAX_CATEGORIES = 50
 SEED = 32
 CAUSATION = "A link doesn't show that one causes the other."
 NOT_ENOUGH = "There isn't enough data to answer this yet."
@@ -71,6 +73,29 @@ def about(value: float) -> str:
 
 def _trimmed(number: str) -> str:
     return number.rstrip("0").rstrip(".") if "." in number else number
+
+
+@dataclass
+class Categories:
+    """A text trait in customer order and its distinct labels in report order."""
+
+    values: list[str]
+    labels: list[str]
+
+
+def trait_values(rows: list[Row], field: str) -> Vector | Categories:
+    """Require a whole numeric column or up to 50 distinct text labels."""
+    values: list[str] = []
+    for row in rows:
+        value = row.get(field)
+        if not isinstance(value, str):
+            return numbers(rows, field)
+        values.append(value)
+    labels = sorted(set(values))
+    if len(labels) > MAX_CATEGORIES:
+        msg = "Categorical traits may have at most 50 values; customer keys are not traits."
+        raise ValueError(msg)
+    return Categories(values, labels)
 
 
 def trait_words(name: str) -> str:

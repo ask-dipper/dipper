@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Comparing customer groups runs faster and uses less memory for traits such as channel and region. Upgrade step: none.
+
 ## 0.3.0
 
 - Hosted code runs, statistics and offline Python pipe tests require an isolated runtime. Upgrade step: [configure the sandbox runtime](docs/new-client.md#isolate-code-runs) to use these commands.

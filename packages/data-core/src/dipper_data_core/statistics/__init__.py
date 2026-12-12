@@ -21,7 +21,7 @@ _MODULES: dict[MethodName, str] = {
     "anomaly": "anomaly",
     "compare": "compare",
     "cluster": "customers",
-    "drivers": "customers",
+    "drivers": "drivers",
 }
 
 
