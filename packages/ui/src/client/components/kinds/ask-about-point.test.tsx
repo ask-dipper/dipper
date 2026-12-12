@@ -14,7 +14,7 @@ beforeEach(reduceMotion);
 beforeEach(sizeCharts);
 
 const timeDimension = { dimension: "sales.happened_at", granularity: "week" } as const;
-function draw(compare: boolean, changes: Partial<Page> = {}) {
+function draw(compare: boolean, changes: Partial<Page> = {}, min = 0) {
   const result = compare ? REVENUE_WEEKLY : { ...REVENUE_WEEKLY, comparison: null };
   const page: Page = {
     app: WEEKLY_SALES,
@@ -37,7 +37,7 @@ function draw(compare: boolean, changes: Partial<Page> = {}) {
     <PageChatProvider
       value={{ askAboutBar: choose, ask: vi.fn(), open: vi.fn(), conversations: undefined }}
     >
-      <PageProvider value={page}>{drawSeries(component).view}</PageProvider>
+      <PageProvider value={page}>{drawSeries({ ...component, y_axis: { min } }).view}</PageProvider>
     </PageChatProvider>,
   );
   return { choose, container };
@@ -89,6 +89,19 @@ it("keeps the comparison dates and matching current value when asking about the 
   expect(choose.mock.calls[0]?.[0]).toMatchObject({
     dates: REVENUE_WEEKLY.comparison?.dates,
     point: { value: 35100, comparison: { value: 36200, dates: REVENUE_WEEKLY.current.dates } },
+  });
+});
+
+it("keeps keyboard navigation on the chart across a clipped value", async () => {
+  draw(false, {}, 38000);
+  const chart = screen.getByRole("group", { name: /Line chart/ });
+  fireEvent.keyDown(chart, { key: "ArrowRight" });
+  fireEvent.keyDown(chart, { key: "ArrowRight" });
+  const ask = await screen.findByRole("button", { name: "Ask Dipper about this" });
+  ask.focus();
+  fireEvent.keyDown(ask, { key: "ArrowLeft" });
+  await waitFor(() => {
+    expect(document.activeElement === chart).toBe(true);
   });
 });
 

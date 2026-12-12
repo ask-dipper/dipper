@@ -14,7 +14,9 @@ import { COMPARISON } from "../data/series.ts";
 import { MessageCircleIcon, XIcon } from "lucide-react";
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -62,9 +64,9 @@ export function AskAboutPoint({ selectionFor, choose, count, children }: Props):
   const pin = (next: number | undefined) => {
     setPicked(next === undefined ? undefined : { index: next, source: selectionFor });
   };
-  const restore = () => {
+  const restore = useCallback(() => {
     group.current?.focus({ preventScroll: true });
-  };
+  }, []);
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     if (
       event.target !== event.currentTarget &&
@@ -105,10 +107,11 @@ export function PointTooltip(props: Tooltip): ReactNode {
 }
 
 function Hint({ actions }: { readonly actions: Actions }) {
-  const { tooltipData, lines } = useChart();
+  const chart = useChart();
+  const { tooltipData, lines } = chart;
   if (
     !tooltipData ||
-    !lines.some((line) => actions.selectionFor(tooltipData.index, line.dataKey) !== undefined)
+    !lines.some((line) => mark(chart, line, tooltipData.index, actions, undefined) !== undefined)
   ) {
     return null;
   }
@@ -167,6 +170,12 @@ function PointLayer({
           .map((line, i) => mark(chart, line, index, actions, details[i]))
           .filter((m) => m !== undefined);
   const first = marks[0];
+  const { restore } = actions;
+  useEffect(() => {
+    if (index !== undefined && first === undefined) {
+      restore();
+    }
+  }, [index, first, restore]);
   return (
     <>
       <rect
@@ -202,7 +211,6 @@ function PinMarks({ x, marks, first }: Marks) {
   const { innerHeight } = useChartStable();
   return (
     <>
-      {" "}
       <line x1={x} x2={x} y2={innerHeight} className="pointer-events-none stroke-line-strong" />
       {marks.slice(1).map((m) => (
         <circle

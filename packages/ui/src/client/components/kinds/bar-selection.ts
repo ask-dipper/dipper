@@ -39,6 +39,13 @@ export function barSelection(
   index: number,
   key: string,
 ): BarSelection | undefined {
+  if (context.data.buckets?.overlapping.has(context.data.rows[index]?.["label"]) === true) {
+    return undefined;
+  }
+  return selectionAt(context, index, key);
+}
+
+function selectionAt(context: BarContext, index: number, key: string): BarSelection | undefined {
   const { result, cube } = context;
   const mark = markOf(context, index, key);
   if (mark === undefined || !chartCanSelect(cube)) {
@@ -71,7 +78,7 @@ export function pointSelection(
   index: number,
   key: string,
 ): BarSelection | undefined {
-  const selected = barSelection(context, index, key);
+  const selected = selectionAt(context, index, key);
   const mark = markOf(context, index, key);
   if (!selected?.bucket || !mark) {
     return undefined;
@@ -99,7 +106,7 @@ export function pointSelection(
 }
 
 function pairedPoint(context: BarContext, index: number, key: string) {
-  const pair = barSelection(context, index, key);
+  const pair = selectionAt(context, index, key);
   const value = context.data.rows[index]?.[key];
   return pair?.bucket !== undefined && typeof value === "number"
     ? { value, bucket: pair.bucket, dates: pair.dates }
@@ -149,8 +156,8 @@ function cutOf({ cube, data }: BarContext, { index, previous, splitValue }: Pick
   return { ...axis, ...split, categories: [...axis.categories, ...split.categories] };
 }
 
-function plottedBucket({ buckets, rows }: ChartData, index: number, previous: boolean) {
-  if (buckets?.x === undefined || buckets.overlapping.has(rows[index]?.["label"])) {
+function plottedBucket({ buckets }: ChartData, index: number, previous: boolean) {
+  if (buckets?.x === undefined) {
     return undefined;
   }
   const bucket = (previous ? buckets.previous : buckets.current)[index];
