@@ -252,6 +252,35 @@ function listedApiToken(
   };
 }
 
+// Google proves identity. Dipper never calls a Google API on the person's behalf. Better Auth
+// merges the returned fields into the account, so omitting them would still save the tokens.
+const identityOnly = {
+  before: async () =>
+    Promise.resolve({
+      data: {
+        accessToken: null,
+        refreshToken: null,
+        idToken: null,
+        accessTokenExpiresAt: null,
+        refreshTokenExpiresAt: null,
+      },
+    }),
+};
+
+/** Clear tokens saved by earlier releases without touching sessions, API keys or MCP grants. */
+async function forgetGoogleTokens(database: SignInOptions["database"]): Promise<void> {
+  const sql = `UPDATE "account"
+    SET "accessToken" = NULL, "refreshToken" = NULL, "idToken" = NULL,
+        "accessTokenExpiresAt" = NULL, "refreshTokenExpiresAt" = NULL
+    WHERE "providerId" = 'google'
+      AND ("accessToken" IS NOT NULL OR "refreshToken" IS NOT NULL OR "idToken" IS NOT NULL)`;
+  if ("exec" in database) {
+    database.exec(sql);
+  } else {
+    await database.query(sql);
+  }
+}
+
 /** Creates the sign-in tables the database lacks, and starts Better Auth. */
 export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const { baseUrl, google, sendLink, isListed, fetchClientFile } = options;
@@ -261,6 +290,9 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     basePath: "/api/auth",
     database: options.database,
     telemetry: { enabled: false },
+    // Hash at the adapter so links issued just before an upgrade still work until they expire.
+    verification: { storeIdentifier: "hashed" },
+    databaseHooks: { account: { create: identityOnly, update: identityOnly } },
     // Where a sign-in returns to must be a path on this site. Better Auth checks that, but skips
     // the check under a test runner unless told not to, and the tests should see what runs.
     advanced: { disableOriginCheck: false, ipAddress: { ipAddressHeaders: [AUTH_IP_HEADER] } },
@@ -281,6 +313,7 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   // Before Better Auth starts, since it checks the tables as it starts.
   const { runMigrations } = await getMigrations(authOptions);
   await runMigrations();
+  await forgetGoogleTokens(options.database);
   const auth = betterAuth(authOptions);
   // Someone removed from access.yaml stops counting as signed in, even with a session or a token.
   const listed = async (email: string | undefined) =>
