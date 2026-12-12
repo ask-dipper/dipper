@@ -2,7 +2,8 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
+import { describe, expect, it, vi } from "vitest";
 import { duckdbMirror } from "./home-mirror.ts";
 import { daysKey, memoryMirror, type HomeMirror, type MirroredTile } from "../home/mirror/store.ts";
 
@@ -66,6 +67,17 @@ describe("the Home mirror", () => {
 
   it("keeps tiles in memory", async () => {
     await expect(play(memoryMirror())).resolves.toEqual(PLAYED);
+  });
+
+  it("uses one thread for tile lookups and releases both handles if setup fails", async () => {
+    const open = vi.spyOn(DuckDBInstance, "create");
+    const disconnect = vi.spyOn(DuckDBConnection.prototype, "closeSync");
+    const close = vi.spyOn(DuckDBInstance.prototype, "closeSync");
+    vi.spyOn(DuckDBConnection.prototype, "run").mockRejectedValueOnce(new Error("No space"));
+    await expect(duckdbMirror(":memory:")).rejects.toThrow("No space");
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith(":memory:", expect.objectContaining({ threads: "1" }));
   });
 
   it("keeps tiles in a DuckDB file, as memory does, and across a restart", async () => {

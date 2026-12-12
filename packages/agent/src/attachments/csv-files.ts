@@ -7,14 +7,9 @@ import { CommandError, csvRow, escapeClosingTag, parseCsv, type AttachedFiles } 
 import { MAX_FILE_BYTES, MAX_FILES, type CsvFile, type FileRef } from "../browser.ts";
 import { BASE64 } from "./images.ts";
 import { dipperNote } from "../conversations/notes.ts";
+import { FileRefused } from "../errors.ts";
 
-/** A file that is too large, isn't UTF-8 CSV text with a header and rows, or is one too many. */
-export class FileRefused extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "FileRefused";
-  }
-}
+export { FileRefused };
 
 /** A checked file: the name it was attached with, its size, its text, and its rows. */
 export interface CheckedFile {
