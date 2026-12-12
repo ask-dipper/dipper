@@ -28,7 +28,7 @@ export { TooltipContent } from "./tooltip/tooltip-content.tsx";
 export type { TooltipRow } from "./tooltip/tooltip-content.tsx";
 export { useChartInteraction } from "./use-chart-interaction.ts";
 export { XAxis } from "./x-axis.tsx";
-export { categoryX, numberX, timeX } from "./x-model.ts";
+export { categoryX, nearestIndex, numberX, timeX } from "./x-model.ts";
 export type { XKind, XModel } from "./x-model.ts";
 export { BandTooltip } from "./band-tooltip.tsx";
 export { SankeyChart, SankeyPlot } from "./sankey-chart.tsx";

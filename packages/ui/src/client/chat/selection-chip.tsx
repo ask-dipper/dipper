@@ -1,5 +1,5 @@
 import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
-import { ChartNoAxesColumnIcon, GitForkIcon, XIcon } from "lucide-react";
+import { ChartLineIcon, ChartNoAxesColumnIcon, GitForkIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CHIP_CLASS } from "./chip-class.ts";
 
@@ -38,11 +38,12 @@ interface BarChipProps {
 
 /** The chart supplies a readable label that already names the selection and period. */
 export function BarChip({ bar, onRemove }: BarChipProps): ReactNode {
+  const Icon = bar.point === undefined ? ChartNoAxesColumnIcon : ChartLineIcon;
   return (
     <SelectionChip
-      icon={<ChartNoAxesColumnIcon aria-hidden className="size-3.5 shrink-0" />}
+      icon={<Icon aria-hidden className="size-3.5 shrink-0" />}
       label={bar.label}
-      removeLabel="Remove bar selection"
+      removeLabel={bar.point === undefined ? "Remove bar selection" : "Remove point selection"}
       onRemove={onRemove}
     />
   );

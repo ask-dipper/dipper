@@ -1,0 +1,104 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { BarSelection } from "@dipper/agent/browser";
+import { fakeApi } from "../../../../test/client/fake-api.ts";
+import { REVENUE, REVENUE_WEEKLY, WEEKLY_SALES } from "../../../../stories/sample.ts";
+import { reduceMotion } from "../../../../test/client/components/reduced-motion.ts";
+import { sizeCharts } from "../../../../test/client/components/sized-observer.ts";
+import { PageProvider, type Page } from "../../page.ts";
+import { PageChatProvider } from "../../page-chat.ts";
+import { drawSeries } from "./series.tsx";
+
+beforeEach(reduceMotion);
+beforeEach(sizeCharts);
+
+const timeDimension = { dimension: "sales.happened_at", granularity: "week" } as const;
+function draw(compare: boolean, changes: Partial<Page> = {}) {
+  const result = compare ? REVENUE_WEEKLY : { ...REVENUE_WEEKLY, comparison: null };
+  const page: Page = {
+    app: WEEKLY_SALES,
+    inputs: { channel: "Online store" },
+    api: fakeApi({}),
+    datasets: new Map([["revenue_weekly", { state: "loaded", value: result }]]),
+    slotMap: {},
+    weekStart: "monday",
+    timezone: "America/New_York",
+    ...changes,
+  };
+  const choose = vi.fn<(selection: BarSelection) => void>();
+  const component = Array.isArray(WEEKLY_SALES.layout)
+    ? WEEKLY_SALES.layout.find((c) => c.id === "rev_trend")
+    : undefined;
+  if (component?.type !== "line" || "placeholder" in component) {
+    throw new Error("Expected a line chart");
+  }
+  const { container } = render(
+    <PageChatProvider
+      value={{ askAboutBar: choose, ask: vi.fn(), open: vi.fn(), conversations: undefined }}
+    >
+      <PageProvider value={page}>{drawSeries(component).view}</PageProvider>
+    </PageChatProvider>,
+  );
+  return { choose, container };
+}
+
+it("leaves draft previews read-only", async () => {
+  const { container } = draw(false, { changed: new Set() });
+  await waitFor(() => {
+    expect(container.querySelector("svg path[d]")).not.toBeNull();
+  });
+  expect(screen.queryByRole("group", { name: /Line chart/ })).toBeNull();
+});
+
+it("pins a day without opening chat until the person asks", async () => {
+  const { choose, container } = draw(false);
+  await waitFor(() => {
+    expect(container.querySelector("[data-point-action]")).not.toBeNull();
+  });
+  const plot = container.querySelector("[data-point-action]");
+  if (!plot) {
+    throw new Error("Missing plot");
+  }
+  fireEvent.click(plot, { clientX: 1 });
+  const ask = await screen.findByRole("button", { name: "Ask Dipper about this" });
+  expect(choose).not.toHaveBeenCalled();
+  fireEvent.click(ask);
+  expect(choose.mock.calls[0]?.[0].label).toContain("$36,200");
+  expect(choose).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      metric: REVENUE.name,
+      inputs: { channel: "Online store" },
+      point: { value: 36200 },
+      bucket: {
+        member: timeDimension.dimension,
+        granularity: "week",
+        start: "2026-03-02T00:00:00.000",
+      },
+    }),
+  );
+});
+
+it("keeps the comparison dates and matching current value when asking about the dashed line", async () => {
+  const { choose } = draw(true);
+  const chart = screen.getByRole("group", { name: /Line chart/ });
+  fireEvent.keyDown(chart, { key: "ArrowRight" });
+  const previous = await screen.findByRole("button", { name: /Ask.*35,100/ });
+  fireEvent.click(previous);
+  expect(choose).toHaveBeenCalledTimes(1);
+  expect(choose.mock.calls[0]?.[0]).toMatchObject({
+    dates: REVENUE_WEEKLY.comparison?.dates,
+    point: { value: 35100, comparison: { value: 36200, dates: REVENUE_WEEKLY.current.dates } },
+  });
+});
+
+it("dismisses a pinned point without asking", async () => {
+  const { choose } = draw(false);
+  const chart = screen.getByRole("group", { name: /Line chart/ });
+  fireEvent.keyDown(chart, { key: "Enter" });
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Ask Dipper about this" }), {
+    key: "Escape",
+  });
+  expect(choose).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

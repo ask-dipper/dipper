@@ -13,8 +13,9 @@ import { ChartTable } from "../lazy-chart-table.ts";
 import { Frame } from "../frame.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { SeriesChart } from "../series-chart.tsx";
+import { AskAboutPoint } from "../ask-about-point.tsx";
 import { AskAboutBar } from "./ask-about-bar.tsx";
-import { barSelection, chartCanSelect } from "./bar-selection.ts";
+import { barSelection, chartCanSelect, pointSelection } from "./bar-selection.ts";
 import { useBucketChart } from "./buckets.ts";
 import { hasNoRows } from "../dataset.ts";
 import type { Drawing } from "./drawing.ts";
@@ -74,31 +75,49 @@ interface SeriesActionsProps {
   readonly children: ReactNode;
 }
 
-function SeriesActions({ component, result, data, children }: SeriesActionsProps): ReactNode {
+function useSelection(component: SeriesComponent, data: ChartData, result: DatasetResult) {
   const { app, inputs, changed } = usePage();
   const choose = usePageChat()?.askAboutBar;
   const cube = app.datasets?.[component.dataset];
   const { dataset, id } = component;
-  // The same function while the bars' meaning holds, so opening the popover doesn't redraw them.
+  const select = component.type === "line" ? pointSelection : barSelection;
   const selectionFor = useCallback(
     (index: number, key: string) =>
       cube === undefined || cube.source === "derived"
         ? undefined
-        : barSelection(
-            { app: app.id, dataset, component: id, inputs, cube, result, data },
-            index,
-            key,
-          ),
-    [app.id, dataset, id, inputs, cube, result, data],
+        : select({ app: app.id, dataset, component: id, inputs, cube, result, data }, index, key),
+    [app.id, dataset, id, inputs, cube, result, data, select],
   );
   if (
     choose === undefined ||
     changed !== undefined ||
     cube === undefined ||
     cube.source === "derived" ||
-    !chartCanSelect(cube) ||
-    (component.type !== "bar" && component.type !== "stacked_bar")
+    !chartCanSelect(cube)
   ) {
+    return undefined;
+  }
+  return {
+    choose,
+    selectionFor,
+    dated: cube.timeDimension?.granularity !== undefined,
+  };
+}
+
+function SeriesActions({ component, result, data, children }: SeriesActionsProps): ReactNode {
+  const selection = useSelection(component, data, result);
+  if (!selection) {
+    return children;
+  }
+  const { choose, selectionFor, dated } = selection;
+  if (component.type === "line" && data.time && dated) {
+    return (
+      <AskAboutPoint choose={choose} selectionFor={selectionFor} count={data.rows.length}>
+        {children}
+      </AskAboutPoint>
+    );
+  }
+  if (component.type !== "bar" && component.type !== "stacked_bar") {
     return children;
   }
   return (

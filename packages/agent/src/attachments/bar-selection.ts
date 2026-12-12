@@ -11,9 +11,27 @@ const Bucket = Type.Object(
   { additionalProperties: false },
 );
 
-/** A published app bar, as described by the browser, not an authority to access its data. */
+const Point = Type.Object(
+  {
+    value: Type.Number(),
+    comparison: Type.Optional(
+      Type.Object(
+        {
+          value: Type.Number(),
+          bucket: Bucket,
+          dates: DatasetResult.properties.current.properties.dates,
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+/** Published chart selection. The existing bar envelope also carries a line's date bucket. */
 export const BarSelection = Type.Object(
   {
+    point: Type.Optional(Point),
     label: Type.String({ minLength: 1, maxLength: 2000 }),
     app: Name,
     component: Name,
