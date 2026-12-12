@@ -12,7 +12,7 @@ import { Email, MANAGERS } from "./access-change.ts";
 export const accessPersonInvite = defineCommand({
   name: "access.person.invite",
   description:
-    "Emails a person access.yaml lists that they can sign in to Dipper, with who invited them and a link to the sign-in page. The link signs nobody in by itself. List them first with access.person.add. One invite an hour goes to each person. Refused where this Dipper sends no email. Admins and developers only.",
+    "Emails a person access.yaml lists that they can sign in to Dipper, with who invited them and a link to the sign-in page. The link signs nobody in by itself. List them first with access.edit's person.add. One invite an hour goes to each person. Refused where this Dipper sends no email. Admins and developers only.",
   input: Type.Object({ email: Email }, strict),
   output: Type.Object({ email: Type.String(), sent: Type.Literal(true) }, strict),
   effects: "write",
