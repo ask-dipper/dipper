@@ -10,8 +10,8 @@
 // So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. So is
 // DIPPER_TYPESAFE_API_KEY: without it the chat asks before every write, as it always did. And so is
 // DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
-// without it code.run and the stats.* commands run nothing; with it, DIPPER_SANDBOX_RUNTIME (such
-// as runsc for gVisor) is required unless DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 opts out for local dev.
+// code runs need it and DIPPER_SANDBOX_RUNTIME (such as runsc for gVisor). The opt-out
+// DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 only applies in local development.
 // The DIPPER_PIPELINES_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR pair is optional as well: without it
 // source.* says sources aren't set up. DIPPER_PIPELINES_CHANGELOG is optional too: without it
 // toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
@@ -210,12 +210,13 @@ function requiredConnection(env: Env) {
   return { repoDir, apiUrl, secret };
 }
 
-export function readConfig(env: Env = process.env, { allowPersonalModels = true } = {}): Config {
+export function readConfig(env: Env = process.env, { development = true } = {}): Config {
   const { repoDir, apiUrl, secret } = requiredConnection(env);
   const origins = {
     ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", browserOrigin),
     ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", browserOrigin),
   };
+  const local = development && localOrigins(origins);
   const warehouse = warehouseSettings(env);
   const dagster = optionalUrl(env, "DIPPER_DAGSTER_URL", "dagsterUrl");
   const sampleDataHealth =
@@ -231,7 +232,7 @@ export function readConfig(env: Env = process.env, { allowPersonalModels = true 
     ...origins,
     ...authSettings(env),
     ...deploymentSettings(env),
-    ...agentSettings(env, allowPersonalModels && localModels(origins)),
+    ...agentSettings(env, local),
     ...optionalUrl(env, "DIPPER_OUTBOUND_PROXY_URL", "outboundProxyUrl"),
     ...dagster,
     ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
@@ -239,7 +240,7 @@ export function readConfig(env: Env = process.env, { allowPersonalModels = true 
     ...decisionSettings(env),
     ...sourceSettings(env),
     ...changelogSettings(env),
-    ...sandboxSettings(env),
+    ...sandboxSettings(env, local),
     warehouse,
   };
 }
@@ -247,8 +248,18 @@ export function readConfig(env: Env = process.env, { allowPersonalModels = true 
 /** An image name or runtime, never one docker could read as an option. */
 const DOCKER_NAME = /^[\w][\w./:@-]*$/;
 
-/** Where code runs, left out when DIPPER_SANDBOX_IMAGE is unset. */
-function sandboxSettings(env: Env): Pick<Config, "sandbox"> {
+// Docker's ordinary Linux runtimes share the host kernel. Operators must configure an
+// isolated runtime on the sandbox daemon. A name alone cannot verify its installation.
+const HOST_KERNEL_RUNTIMES = new Set([
+  "",
+  "runc",
+  "default",
+  "io.containerd.runc.v1",
+  "io.containerd.runc.v2",
+]);
+
+/** A hosted stack without an isolated runtime can still serve requests that need no sandbox. */
+function sandboxSettings(env: Env, local: boolean): Pick<Config, "sandbox"> {
   const image = env["DIPPER_SANDBOX_IMAGE"] ?? "";
   if (image === "") {
     return {};
@@ -257,6 +268,9 @@ function sandboxSettings(env: Env): Pick<Config, "sandbox"> {
     throw new Error(`DIPPER_SANDBOX_IMAGE isn't a Docker name: ${image}`);
   }
   const runtime = env["DIPPER_SANDBOX_RUNTIME"] ?? "";
+  if (!local && HOST_KERNEL_RUNTIMES.has(runtime)) {
+    return {};
+  }
   if (runtime !== "") {
     if (!DOCKER_NAME.test(runtime)) {
       throw new Error(`DIPPER_SANDBOX_RUNTIME isn't a Docker name: ${runtime}`);
@@ -293,8 +307,8 @@ function deploymentSettings(env: Env): Pick<Config, "client" | "release"> {
   };
 }
 
-/** A private CLI can have no web address. A public address always rules out a personal login. */
-function localModels({ webUrl, publicUrl }: Pick<Config, "webUrl" | "publicUrl">): boolean {
+/** A private CLI can have no web address. A public address rules out local development defaults. */
+function localOrigins({ webUrl, publicUrl }: Pick<Config, "webUrl" | "publicUrl">): boolean {
   return (
     publicUrl === undefined && (webUrl === undefined || LOCAL_HOSTS.has(new URL(webUrl).hostname))
   );

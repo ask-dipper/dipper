@@ -157,7 +157,7 @@ describe("readConfig", () => {
       expect(settings.ultrafast).toBeUndefined();
     }
     expect(readConfig(local).piAuthFile).toBe("/local/pi.json");
-    expect(readConfig(local, { allowPersonalModels: false }).piAuthFile).toBeUndefined();
+    expect(readConfig(local, { development: false }).piAuthFile).toBeUndefined();
     expect(readConfig({ ...local, DIPPER_WEB_URL: "" }).piAuthFile).toBe("/local/pi.json");
   });
 
