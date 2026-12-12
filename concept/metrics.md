@@ -8,7 +8,7 @@ Dipper has no separate ontology layer. The Cube model says what each number mean
 
 The client owns the Cube YAML in its repository, not a second copy of the calculations in Dipper. For example, [Acme's orders cube](../fixtures/client/model/cubes/orders.yml) names the table, defines what counts as an order, and describes it for readers. Changing the loader doesn't require rewriting the metric if the table and its meaning stay the same.
 
-The files are text, but their behavior depends on Cube and the data. Moving to another Cube deployment requires the referenced tables, compatible SQL, connection settings, and equivalent access rules and user context. A different warehouse may need different table names and SQL. A tool that queries Cube can reuse the calculations; a different semantic engine needs a translation. Dipper's interpretation of metadata such as agent notes, the separate glossary files, and apps don't transfer just by copying the cubes.
+The files are text, but their behavior depends on Cube and the data. Moving to another Cube deployment requires the referenced tables, compatible SQL, connection settings, and equivalent access rules and user context. A different warehouse may need different table names and SQL. Do not rely on `meta.pii` alone outside Dipper. The destination must enforce equivalent restrictions, for example by denying access to personal columns in the warehouse for readers without permission. A tool that queries Cube can reuse the calculations; a different semantic engine needs a translation. Dipper's interpretation of metadata such as agent notes, the separate glossary files, and apps don't transfer just by copying the cubes.
 
 ## Metrics
 

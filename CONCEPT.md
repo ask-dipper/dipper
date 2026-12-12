@@ -95,10 +95,10 @@ Each new feature is one self-contained piece of work: it is designed in the spec
 
 These are planned checks and improvements, not prerequisites for using Dipper.
 
-1. **Prove standalone BI.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Pipelines, or Dagster, set up Cube, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
+1. **Prove standalone BI.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Pipelines, or Dagster, connect a client-supplied Cube model written by hand, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
 2. **Make optional controls match the installation.** Test the app and chat with no loads connected, a client's own tagged Dagster job, and the standard Pipelines stack. Offer only actions the connection supports and the person may take. An absent integration needs no setup warning; a broken connection still needs a clear error.
-3. **Prove independent adoption.** Connect a client's own refresh job without installing Pipelines. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. Disconnect it and verify the same reports still work without changing the Cube files.
-4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify access restrictions, and document what must move besides the [model files](concept/metrics.md#portability).
+3. **Prove independent adoption.** Connect a client's own refresh job without installing Pipelines. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
+4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
 
 ## Open questions
 

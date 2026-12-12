@@ -7,7 +7,7 @@ Dipper reads warehouse data through Cube. A client can model existing reporting 
 All three setups use the same metric definitions, chat, dashboards, and access rules. They differ in who runs the work behind the tables.
 
 - **Client-run.** The client's data team loads and transforms the data. Dipper needs a Cube model and read access through Cube for reporting, not control of those jobs.
-- **Shared.** The client chooses which operations to expose. For example, a developer can start a [tagged Dagster load](#loading) while the client's scheduler still decides when it runs automatically. Starting a job doesn't imply permission or support for editing its schedule, loading history, or managing credentials.
+- **Shared.** The client can expose a [tagged Dagster load](#loading) without moving its connectors to Pipelines. The tag is not a start-only permission. Today developers can switch schedules for tagged jobs and cancel runs of **any** job on the connected instance. For start-only access, the connected service must allow discovery and approved starts but deny schedule changes and cancellations. Leave Dagster disconnected if those limits are required and cannot be enforced.
 - **Managed through Dipper.** [Pipelines](https://github.com/ask-dipper/pipelines) handles ingestion, staging, schedules, and source coverage. Client repositories own the dbt marts and Cube models. Developers manage the stack through Dipper; Dagster runs the jobs.
 
 These are choices, not stages of onboarding. The [roadmap](../CONCEPT.md#roadmap-bi-on-an-existing-stack) covers how the app and chat should reflect each choice.
