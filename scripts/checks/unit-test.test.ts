@@ -35,6 +35,7 @@ test.each([
   "scripts/test/coverage.ts",
   "scripts/test/stubs.ts",
   "scripts/checks/coverage.ts",
+  "scripts/checks/coverage-report.ts",
   "scripts/checks/run-tests.ts",
   "scripts/checks/unit-test.ts",
   "scripts/checks/test-files.ts",

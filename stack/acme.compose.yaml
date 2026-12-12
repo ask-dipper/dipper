@@ -1,6 +1,10 @@
 # Acme's part of the local stack, added to compose.yaml by stack/client.sh when no client folder is
 # named. Acme's settings are local only, so they live here and need no .env.
 services:
+  postgres:
+    # Only the disposable stack test uses this password. stack/client.sh replaces it for Acme too.
+    environment:
+      POSTGRES_PASSWORD: local-dev-only
   smokescreen:
     # The proxy test checks that the Docker host is private. Linux Engine needs this name explicitly.
     extra_hosts: ["host.docker.internal:host-gateway"]

@@ -10,6 +10,11 @@ const LOCAL = constants.O_NOFOLLOW | constants.O_NONBLOCK;
 /** Apply permissions to the opened directory itself, even when upgrading an existing store. */
 export async function privateDirectory(dir: string): Promise<void> {
   await mkdir(dir, { recursive: true, mode: 0o700 });
+  await restrictDirectory(dir);
+}
+
+/** Also used for existing spill folders that must not be created on a clean start. */
+export async function restrictDirectory(dir: string): Promise<void> {
   const directory = await open(dir, constants.O_DIRECTORY | LOCAL);
   try {
     if (((await directory.stat()).mode & 0o7777) !== 0o700) {
@@ -27,6 +32,20 @@ async function restrict(file: FileHandle): Promise<void> {
   }
   if ((info.mode & 0o7777) !== 0o600) {
     await file.chmod(0o600);
+  }
+}
+
+/** Restrict an existing regular file without following links. A database may have no journal. */
+export async function restrictExisting(path: string): Promise<boolean> {
+  const file = await open(path, constants.O_RDONLY | LOCAL).catch(ifMissing(undefined));
+  if (file === undefined) {
+    return false;
+  }
+  try {
+    await restrict(file);
+    return true;
+  } finally {
+    await file.close();
   }
 }
 

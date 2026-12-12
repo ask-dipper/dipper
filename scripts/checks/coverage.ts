@@ -3,25 +3,23 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, resolve } from "node:path";
-import coverage, { type CoverageMap, type FileCoverage } from "istanbul-lib-coverage";
+import coverage, {
+  type CoverageMap,
+  type CoverageSummaryData,
+  type FileCoverage,
+} from "istanbul-lib-coverage";
 import { createInstrumenter } from "istanbul-lib-instrument";
 import Type, { type Static } from "typebox";
 import { Compile } from "typebox/compile";
-import { repoFiles, report, ROOT } from "./files.ts";
+import { checkCoverage, measured } from "./coverage-report.ts";
+import { repoFiles, ROOT } from "./files.ts";
 import { runTests } from "./run-tests.ts";
 
 const OUT = resolve(ROOT, "coverage");
 const CACHE = resolve(OUT, "instrumented");
 const HITS = resolve(OUT, "hits");
 
-export function measured(path: string): boolean {
-  return (
-    /^(?:scripts\/.+\.ts|packages\/[^/]+\/src\/.+\.tsx?)$/.test(path) &&
-    !/(?:\.test\.tsx?|\.stories\.tsx)$|\/vendor\//.test(path)
-  );
-}
-
-function prepare(cache: boolean): CoverageMap {
+function prepare(): CoverageMap {
   const map = coverage.createCoverageMap({});
   for (const file of repoFiles().filter(measured)) {
     const instrument = createInstrumenter({
@@ -32,11 +30,9 @@ function prepare(cache: boolean): CoverageMap {
     });
     const code = instrument.instrumentSync(readFileSync(resolve(ROOT, file), "utf8"), file);
     map.addFileCoverage(instrument.lastFileCoverage());
-    if (cache) {
-      const path = resolve(CACHE, file);
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, code);
-    }
+    const path = resolve(CACHE, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, code);
   }
   return map;
 }
@@ -88,51 +84,29 @@ export function addHits(map: CoverageMap, data: unknown): void {
   }
 }
 
-function saveShard(map: CoverageMap, shard: string): void {
-  const hits = map.files().map((file) => {
-    const { s, f, b } = map.fileCoverageFor(file);
-    return [file, { s, f, b }];
-  });
-  writeFileSync(resolve(OUT, `shard-${shard}.json`), JSON.stringify(Object.fromEntries(hits)));
+// Istanbul numbers counters in source order. For the union across shards we only
+// need to know whether each counter was hit. Istanbul also groups statements by line.
+function hitMask(counts: number[]): string {
+  return counts.map((count) => (count > 0 ? "1" : "0")).join("");
 }
 
-const GATES = {
-  overall: { lines: 80, branches: 80, functions: 80, statements: 80 },
-  charts: { lines: 75, branches: 60, functions: 80, statements: 75 },
-};
-
-function summaries(map: CoverageMap) {
-  const charts = coverage.createCoverageMap({});
-  for (const file of map.files().filter((path) => path.startsWith("packages/charts/src/"))) {
-    charts.addFileCoverage(map.fileCoverageFor(file));
-  }
-  return { overall: map.getCoverageSummary(), charts: charts.getCoverageSummary() };
-}
-
-export function coverageProblems(map: CoverageMap): string[] {
-  const totals = summaries(map);
-  const problems: string[] = [];
-  for (const group of ["overall", "charts"] as const) {
-    for (const metric of ["lines", "branches", "functions", "statements"] as const) {
-      const { pct, total } = totals[group][metric];
-      const required = GATES[group][metric];
-      if (total === 0 || pct < required) {
-        problems.push(`${group} ${metric} at ${String(pct)}%, requires ${String(required)}%.`);
-      }
-    }
-  }
-  return problems;
-}
-
-function check(map: CoverageMap): void {
-  const { overall, charts } = summaries(map);
-  console.log("Overall", overall.toJSON(), "Charts", charts.toJSON());
-  const files = map.files().map((file) => [file, map.fileCoverageFor(file).toSummary()]);
-  writeFileSync(
-    resolve(OUT, "coverage-summary.json"),
-    JSON.stringify({ total: overall, ...Object.fromEntries(files) }),
+export function shardReport(
+  map: CoverageMap,
+): Record<string, Record<keyof CoverageSummaryData, string>> {
+  return Object.fromEntries(
+    map.files().map((file) => {
+      const entry = map.fileCoverageFor(file);
+      return [
+        file,
+        {
+          lines: hitMask(Object.values(entry.getLineCoverage())),
+          statements: hitMask(Object.values(entry.s)),
+          functions: hitMask(Object.values(entry.f)),
+          branches: hitMask(Object.values(entry.b).flat()),
+        },
+      ];
+    }),
   );
-  report("coverage", coverageProblems(map));
 }
 
 export function runWithCoverage(tests: string[], shard?: string): void {
@@ -142,7 +116,7 @@ export function runWithCoverage(tests: string[], shard?: string): void {
   rmSync(CACHE, { force: true, recursive: true });
   rmSync(HITS, { force: true, recursive: true });
   mkdirSync(HITS, { recursive: true });
-  const map = prepare(true);
+  const map = prepare();
   const options = ["--preload", "./scripts/test/coverage.ts"];
   if (shard !== undefined) {
     options.push(shard);
@@ -155,17 +129,11 @@ export function runWithCoverage(tests: string[], shard?: string): void {
   for (const path of readdirSync(HITS)) {
     addHits(map, JSON.parse(readFileSync(resolve(HITS, path), "utf8")));
   }
+  const data = shardReport(map);
   if (shard === undefined) {
-    check(map);
+    checkCoverage(map.files(), [data]);
   } else {
-    saveShard(map, shard.slice("--shard=".length, -2));
+    const number = shard.slice("--shard=".length, -2);
+    writeFileSync(resolve(OUT, `shard-${number}.json`), JSON.stringify(data));
   }
-}
-
-if (import.meta.main) {
-  const map = prepare(false);
-  for (const shard of [1, 2, 3]) {
-    addHits(map, JSON.parse(readFileSync(resolve(OUT, `shard-${String(shard)}.json`), "utf8")));
-  }
-  check(map);
 }
