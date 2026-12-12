@@ -260,6 +260,12 @@ content there. It restricts their own folders to the account (mode `0700`) and t
 Keep other users from writing to the parent directory. Cube needs its separate `cube-drafts`
 mount. Do not grant it access to the entire data directory.
 
+For hosted chat, set `models.primary` in the client's `dipper.config.yaml` to an API-backed
+`provider/model` and give the service that provider's credentials. Keep credentials out of
+the client repo. An explicit `--model` takes precedence. Without either model, chat stays off.
+A release, public address or tunnel never uses the developer's personal Pi login. Only
+`pnpm web:chat` on the development server's local loopback address defaults to that account.
+
 The web app on port 5173 is for the person hosting the client. The one its people sign in to, such
 as behind Tailscale with Google sign-in, runs as a systemd `--user` service on the client's Linux
 machine, and `pnpm client:restart` keeps it on the pinned release too:

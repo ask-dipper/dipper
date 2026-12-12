@@ -74,7 +74,7 @@ async function openSignIn(config: Config) {
   return signInFor(config, config.auth);
 }
 
-const settings = readConfig();
+const settings = readConfig(undefined, { allowPersonalModels: values.dev });
 const config =
   values.dev && !values["fixed-port"] && settings.webUrl !== undefined
     ? { ...settings, webUrl: await onFreePort(settings.webUrl) }

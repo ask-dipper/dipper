@@ -2,7 +2,6 @@
 // (concept/models-and-usage.md#ai-models).
 import { preparePrivateSqlite } from "@dipper/core";
 import { join } from "node:path";
-import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { Models } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
@@ -32,6 +31,8 @@ export async function openModels(piAuthFile: string | undefined): Promise<Models
   if (piAuthFile === undefined) {
     return builtinModels();
   }
+  // Hosted chat needs only the providers above. Keep the developer credential runtime local.
+  const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");
   return ModelRuntime.create({
     authPath: piAuthFile,
     modelsPath: null,
