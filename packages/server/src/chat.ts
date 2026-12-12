@@ -246,7 +246,7 @@ function sendEvents(shutdown: AbortSignal | undefined): Handler {
     );
     response.writeHead(200, {
       "content-type": "text/event-stream",
-      "cache-control": "no-cache, no-transform",
+      "cache-control": "no-store, no-transform",
       connection: "keep-alive",
     });
     response.flushHeaders();
@@ -419,7 +419,6 @@ export function chatRoutes(options: ChatOptions): Router {
   const router = Router();
   const as = (handler: Handler) => route(options, handler);
   router.get("/api/chat", async (request, response) => {
-    response.setHeader("cache-control", "no-store");
     done(response, await chatStatus(options, request));
   });
   router.get(

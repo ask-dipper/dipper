@@ -64,6 +64,19 @@ async function call(
 }
 
 describe("every reply", () => {
+  it("keeps session data and command replies out of caches, including refusals", async () => {
+    const replies = [
+      await call("/api/session?as=sam@acme.com"),
+      await call("/api/commands/app.list?as=sam@acme.com", { body: {} }),
+      await call("/api/commands/app.list", { body: {} }),
+    ];
+    for (const { headers } of replies) {
+      expect(headers["cache-control"]).toBe("no-store");
+      expect(headers["referrer-policy"]).toBe("no-referrer");
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+    }
+  });
+
   it("forbids other sites to show it in a frame, where a click could allow an app", async () => {
     const reply = await call("/api/session");
     expect(reply.headers["x-frame-options"]).toBe("DENY");
@@ -253,6 +266,8 @@ async function signInSam(delivered: Promise<string>): Promise<string> {
   expect(requested.status).toBe(200);
   const link = new URL(await delivered);
   const opened = await call(link.pathname + link.search);
+  expect(opened.headers["referrer-policy"]).toBe("no-referrer");
+  expect(opened.headers["cache-control"]).toContain("no-store");
   const cookies = opened.headers["set-cookie"] ?? [];
   return (Array.isArray(cookies) ? cookies : [cookies])
     .map((text) => text.split(";")[0])
@@ -271,6 +286,13 @@ describe("sign-in", () => {
   });
 
   afterAll(async () => start(config));
+
+  it("asks the browser to clear older cached responses on sign-out", async () => {
+    const reply = await call("/api/auth/sign-out", { body: {} });
+    expect(reply.status).toBe(200);
+    expect(reply.headers["clear-site-data"]).toBe('"cache"');
+    expect(reply.headers["cache-control"]).toContain("no-store");
+  });
 
   it("asks a person who hasn't signed in or picked anyone to sign in", async () => {
     await expect(call("/api/session")).resolves.toMatchObject({
@@ -321,6 +343,8 @@ describe("sign-in", () => {
         params: { name: "list_apps", arguments: {} },
       },
     });
+    expect(mcp.headers["cache-control"]).toContain("no-store");
+    expect(mcp.headers["cache-control"]).toContain("no-transform");
     const mcpIds = Value.Parse(McpAppsBody, mcp.body).result.structuredContent.result.map(
       (app) => app["id"],
     );
