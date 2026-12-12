@@ -1,3 +1,6 @@
+import { chmod, link, mkdtempDisposable, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { pickerIsOn, readConfig, readTestStack, serverAddresses } from "./config.ts";
 
@@ -167,6 +170,41 @@ describe("readConfig", () => {
         google: { clientId: "google-id", clientSecret: "google-secret" },
         email: { postmarkToken: "postmark-token", from: "Dipper <sign-in@dipper.example>" },
       });
+    });
+
+    it("reads the managed Postgres password only for the stack's own database", async () => {
+      await using folder = await mkdtempDisposable(join(tmpdir(), "dipper-auth-db-"));
+      const file = join(folder.path, "password");
+      const url = "postgres://dipper@127.0.0.1:5435/dipper";
+      const env = {
+        ...AUTH,
+        DIPPER_AUTH_DATABASE_URL: url,
+        DIPPER_AUTH_DATABASE_PASSWORD_FILE: file,
+      };
+      expect(() => readConfig(env)).toThrow("pnpm stack");
+      const value = "a".repeat(64);
+      await writeFile(file, `${value}\n`, { mode: 0o600 });
+      expect(readConfig(env).auth?.databaseUrl).toBe(
+        `postgres://dipper:${value}@127.0.0.1:5435/dipper`,
+      );
+      expect(() =>
+        readConfig({ ...env, DIPPER_AUTH_DATABASE_URL: "postgres://dipper@elsewhere:5435/dipper" }),
+      ).toThrow("local");
+      expect(() =>
+        readConfig({ ...env, DIPPER_AUTH_DATABASE_URL: `${url}?host=elsewhere` }),
+      ).toThrow("local");
+      await symlink(file, `${file}.link`);
+      expect(() =>
+        readConfig({ ...env, DIPPER_AUTH_DATABASE_PASSWORD_FILE: `${file}.link` }),
+      ).toThrow("pnpm stack");
+      await chmod(file, 0o644);
+      expect(() => readConfig(env)).toThrow("pnpm stack");
+      await chmod(file, 0o600);
+      await writeFile(file, "bad\n");
+      expect(() => readConfig(env)).toThrow("pnpm stack");
+      await writeFile(file, `${value}\n`);
+      await link(file, `${file}.hard`);
+      expect(() => readConfig(env)).toThrow("pnpm stack");
     });
 
     it("is off when no secret is set, so this machine uses the picker alone", () => {

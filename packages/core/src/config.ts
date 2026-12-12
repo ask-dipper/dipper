@@ -20,6 +20,7 @@
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
 import type { SandboxConfig } from "./sandbox/docker.ts";
 import type { SourceSetup } from "./sources/library.ts";
+import { databaseConnection } from "./stack-database.ts";
 import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
 
 /** Sign-in for the web app, through Better Auth (concept/hosting.md). */
@@ -267,7 +268,7 @@ function authSettings(env: Env): Pick<Config, "auth"> {
   return {
     auth: {
       secret,
-      databaseUrl,
+      databaseUrl: databaseConnection(databaseUrl, env["DIPPER_AUTH_DATABASE_PASSWORD_FILE"]),
       ...(google === undefined ? {} : { google: { clientId: google[0], clientSecret: google[1] } }),
       ...(email === undefined ? {} : { email: { postmarkToken: email[0], from: email[1] } }),
     },

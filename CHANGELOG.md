@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Each persistent stack gets a private sign-in database password. Upgrade step: [back up the database and restart the stack](docs/new-client.md#upgrade-the-sign-in-database) before starting the web app.
 - Chat keeps the newest answer in view as it loads, unless you scroll up to read earlier messages. Upgrade step: none.
 - Home finds its metrics faster. Search and chat respond faster as you type. A dotted capital İ no longer freezes suggestions. Upgrade step: none.
 - Apps and hubs fetch their contents while the page loads. Dipper loads the chat editor, charts, and tables as needed. Upgrade step: none.
