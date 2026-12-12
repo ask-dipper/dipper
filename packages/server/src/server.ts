@@ -134,7 +134,10 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       response.setHeader("clear-site-data", '"cache"');
       next();
     });
-    app.all("/api/auth/{*rest}", signIn.handler);
+    // The Node adapter accepts a string body. Bound it even without Content-Length, leaving
+    // JSON and OAuth forms for Better Auth to interpret with their original content type.
+    const authBody = express.text({ limit: "1mb", type: () => true, inflate: false });
+    app.all("/api/auth/{*rest}", authBody, signIn.handler);
     app.get("/.well-known/{*rest}", signIn.handler);
   }
   // A message may hold images (concept/chat.md#images) and CSV files, so it alone may be larger. The parser

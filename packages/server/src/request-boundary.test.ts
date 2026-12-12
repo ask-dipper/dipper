@@ -99,6 +99,26 @@ describe("web request boundary", () => {
     expect((await call(port(), path)).text).toBe("sign-in reached");
   });
 
+  it("bounds JSON and chunked OAuth forms before passing them to sign-in", async () => {
+    const calls = handler.mock.calls.length;
+    const large = "x".repeat(1024 * 1024);
+    const replies = [
+      await call(port(), "/api/auth/sign-in/magic-link", {}, JSON.stringify({ email: large })),
+      await call(
+        port(),
+        "/api/auth/oauth2/token",
+        { "content-type": "application/x-www-form-urlencoded", "transfer-encoding": "chunked" },
+        `code=${large}`,
+      ),
+    ];
+    for (const reply of replies) {
+      expect(reply.status).toBe(413);
+      expect(reply.text).toContain("The request body is too large.");
+      expect(reply.text).not.toContain("xxxxx");
+    }
+    expect(handler).toHaveBeenCalledTimes(calls);
+  });
+
   it("rejects same-host Origin lookalikes and paths without treating them as origins", async () => {
     const origin = `http://127.0.0.1:${String(port())}`;
     for (const value of [`${origin}/`, `${origin}, ${origin}`, origin.replace("http:", "https:")]) {
