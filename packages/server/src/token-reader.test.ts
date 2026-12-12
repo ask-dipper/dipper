@@ -12,7 +12,11 @@ let read: ReturnType<typeof tokenReader>;
 beforeAll(async () => {
   keys = await generateKeyPair("EdDSA");
   const jwk = { ...(await exportJWK(keys.publicKey)), kid: KEY_ID, alg: "EdDSA" };
-  read = tokenReader(BASE, async () => Promise.resolve({ keys: [jwk] }));
+  read = tokenReader(
+    BASE,
+    async () => Promise.resolve({ keys: [jwk] }),
+    async ({ sub }) => Promise.resolve(sub === "sam"),
+  );
 });
 
 /** The claims Better Auth puts in an access token for Sam, from the app. */
@@ -28,6 +32,7 @@ interface Changes {
   readonly issuer?: string;
   readonly audience?: string;
   readonly expires?: string | null;
+  readonly subject?: string | null;
   /** Signs with a key /mcp doesn't know. */
   readonly key?: "other";
 }
@@ -39,6 +44,9 @@ async function token(changes: Changes = {}): Promise<string> {
     .setIssuer(changes.issuer ?? `${BASE}/api/auth`)
     .setAudience(changes.audience ?? `${BASE}/mcp`)
     .setIssuedAt();
+  if (changes.subject !== null) {
+    signed.setSubject(changes.subject ?? "sam");
+  }
   if (changes.expires !== null) {
     signed.setExpirationTime(changes.expires ?? "1h");
   }
@@ -75,6 +83,9 @@ describe("tokenReader", () => {
     ["without the read scope", { claims: { scope: "offline_access" } }],
     ["with write but not read", { claims: { scope: "write" } }],
     ["bound to the app's key (DPoP)", { claims: { cnf: { jkt: "thumbprint" } } }],
+    ["without a subject", { subject: null }],
+    ["with another subject", { subject: "other" }],
+    ["with a malformed access version", { claims: { accessVersion: 42 } }],
     ["without an app as holder", { claims: { azp: undefined } }],
     ["with an empty app name", { claims: { azp: "  " } }],
     ["with a list in place of an app name", { claims: { azp: ["app"] } }],

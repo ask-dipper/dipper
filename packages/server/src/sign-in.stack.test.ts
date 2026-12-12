@@ -84,6 +84,13 @@ it("creates its tables, keeps sessions across a restart, and starts again over t
   const restartedPort = await serve(restarted);
   expect(JSON.parse((await call(restartedPort, "/api/auth/jwks")).body)).toEqual(JSON.parse(keys));
   expect(JSON.parse(keys)).toMatchObject({ keys: [expect.anything()] });
+  await restarted.tokens.revokeAll("sam@acme.com");
+  expect(await restarted.emailOf({ cookie })).toBeUndefined();
+  const version = await pool.query<{ revoked: boolean }>(
+    'SELECT "accessVersion" IS NOT NULL AS revoked FROM "user" WHERE email = $1',
+    ["sam@acme.com"],
+  );
+  expect(version.rows).toEqual([{ revoked: true }]);
 });
 
 it("creates the tables MCP clients sign in with", async () => {

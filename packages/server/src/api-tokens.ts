@@ -2,6 +2,7 @@
 // an MCP client such as Claude Code sends one as `Authorization: Bearer dipper_…`, to /mcp or the
 // web API, and reads Dipper as the token's owner. Dipper keeps only a hash of each token. The token
 // commands (packages/core/src/commands/tokens.ts) make, list, and revoke them through TokenStore.
+import { revokeAppGrants } from "./app-grants.ts";
 import { apiKey } from "@better-auth/api-key";
 import type { TokenDays, TokenInfo, TokenStore } from "@dipper/core";
 import type { AuthContext, BetterAuthOptions } from "better-auth";
@@ -134,6 +135,7 @@ async function revokeAllOf<Options extends BetterAuthOptions>(
     return 0;
   }
   await context.internalAdapter.deleteUserSessions(found.user.id);
+  await revokeAppGrants(context, found.user.id);
   return context.adapter.deleteMany({
     model: "apikey",
     where: [{ field: "referenceId", value: found.user.id }],

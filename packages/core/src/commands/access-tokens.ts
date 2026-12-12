@@ -1,7 +1,6 @@
-// A change to access.yaml revokes the sessions and API tokens of everyone it takes off or puts on
-// (concept/access.md, API tokens: "Removing a person revokes their tokens"). Taking someone off
-// ends their sessions and deletes their tokens; putting an address on deletes any left from an earlier listing, such as
-// one a hand edit of access.yaml removed, so adding a person back never brings a token back.
+// Revoke browser sessions, app grants and API tokens when someone joins or leaves. Removing
+// access takes effect at once. Listing an address again also clears credentials that a direct
+// edit of access.yaml could have left behind (concept/access.md, API tokens).
 import { parseAccess, type Access } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -30,8 +29,8 @@ export function noteMoves<T>(editor: Editor<T>, moved: Set<string>): Editor<T> {
 }
 
 /**
- * Revokes sessions and personal tokens for these people. Where nobody signs in, as in the CLI, there is no store:
- * sign-in revokes a removed person's credentials on the first refusal instead (sign-in.ts).
+ * Where nobody signs in, as in the CLI, there is no store. Sign-in revokes a removed
+ * person's credentials on the first refusal instead (sign-in.ts).
  */
 export async function revokeTokensOf(context: Context, emails: ReadonlySet<string>): Promise<void> {
   const { tokens } = context;
@@ -45,7 +44,7 @@ export async function revokeTokensOf(context: Context, emails: ReadonlySet<strin
   } catch (error) {
     throw new CommandError(
       "upstream",
-      `access.yaml changed, but Dipper couldn't revoke all sessions and API tokens for ${listed([...emails])}. Unlisted people are still refused. Check sign-in storage before restoring access.`,
+      `access.yaml changed, but Dipper couldn't revoke all sessions, app grants and API tokens for ${listed([...emails])}. Unlisted people are still refused. Check sign-in storage before restoring access.`,
       { cause: error },
     );
   }
