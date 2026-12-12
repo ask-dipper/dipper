@@ -11,7 +11,7 @@ import { memoryHomeMetrics } from "./home/metrics.ts";
 import { testContext } from "./test/context.ts";
 import { readModel } from "./model/model.ts";
 import { renameMemberInSql, renameMemberInText } from "./model/refs.ts";
-import { refuseUsedJoin, renameInStores, usesOf, usesOfCube } from "./model-uses.ts";
+import { filesNaming, refuseUsedJoin, renameInStores, usesOf, usesOfCube } from "./model-uses.ts";
 
 const NOW = "2026-06-01T12:00:00.000Z";
 
@@ -94,6 +94,16 @@ afterEach(async () => {
 });
 
 describe("model/uses", () => {
+  it("orders references by path so the same rename plan compares equal after Cube checks it", async () => {
+    const { repoDir } = await makeRepo();
+    await mkdir(join(repoDir, "skills/weekly"), { recursive: true });
+    await writeFile(join(repoDir, "skills/yearly.md"), "Read orders.cogs yearly.");
+    await writeFile(join(repoDir, "skills/weekly/SKILL.md"), "Read orders.cogs weekly.");
+
+    const files = await filesNaming(repoDir, (text) => text.includes("orders.cogs"));
+    expect(files.map(({ file }) => file)).toEqual(["skills/weekly/SKILL.md", "skills/yearly.md"]);
+  });
+
   it("finds member references across repo files, Cube model SQL, drafts, alerts, and Home", async () => {
     const { repoDir, context, drafts, alerts, homeChoices } = await makeRepo();
     await mkdir(join(repoDir, "apps/sales"), { recursive: true });

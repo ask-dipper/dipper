@@ -10,7 +10,7 @@ import {
   type Formats,
   type Totals,
 } from "@dipper/core/browser";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { TableCell, TableFooter, TableRow } from "../../vendor/shadcn/table.tsx";
 import { columnLabel } from "../data/format.ts";
 import { alignOf } from "./table-features.ts";
@@ -25,7 +25,8 @@ interface TableTotalsProps {
   readonly partial: boolean;
 }
 
-export function TableTotals({
+// Scrolling and resizing change the visible rows without changing the totals.
+export const TableTotals = memo(function TableTotals({
   totals,
   columns,
   result,
@@ -60,4 +61,4 @@ export function TableTotals({
       </TableRow>
     </TableFooter>
   );
-}
+});
