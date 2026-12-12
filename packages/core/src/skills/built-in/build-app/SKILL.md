@@ -46,12 +46,14 @@ description: Draft a new app with the person, starting from who it is for and th
     Dipper chat, give the person the returned link instead of saying the app opened. It is still
     seen only by its owner and admins.
 12. Before finishing in Dipper chat, take and inspect a screenshot of the published app with
-    `view.screenshot`: { "app": "the-app-id" }. Pass the person's current inputs when available.
+    `view.screenshot`: { "app": "the-app-id" }. Pass inputs only if the page context's app id
+    matches the published app. Otherwise omit inputs to use the new app's defaults.
     Review the whole page against the checklist. Look for clipped labels, crowded legends,
     missing lines, empty tiles and gaps between rows. If you spot a problem, explain it and
     offer a draft fix. Check the screenshot again after any approved republish. If you can't
-    capture or read the image, say what remains unchecked. Offer to share with `app.set`
-    once the person is happy with the result.
+    capture or read the image, say what remains unchecked.
+13. In Dipper chat and external assistants, once the person is happy with the result, offer
+    to share the app with `app.set`.
 
 ## App quality checklist
 
