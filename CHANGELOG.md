@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- The browser downloads smaller files to open Dipper and reuses unchanged scripts and styles on return visits. Upgrade step: none.
 - Large queries and repeated reads in the same request spend less time checking and preparing rows. Upgrade step: none.
 - Queries check freshness faster when their sources load on different schedules. Upgrade step: none.
 
