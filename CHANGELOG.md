@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Dipper keeps source key notes private and refuses unsafe credential paths. Upgrade step: check that the settings directory is outside the client checkout, only its owner can write it, its `.dipper` subdirectory is private and the directories and files aren't links. See [source credential setup](docs/new-client.md#share-source-credentials-with-dagster).
+
 ## 0.1.28
 
 - Editors can add notes and section headings, duplicate and delete cards, reset formatting, and change KPI dates, sparklines, targets and which direction is better. Undo restores changes. Editing hides downloads, alerts and Ask about this. Section headings now have a fixed height, so older layouts may tighten. Upgrade step: none.
