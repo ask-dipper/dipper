@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Large queries and CSV downloads can now use the native reader when Cube sends numbers without quotes. Upgrade step: none.
+
 ## 0.3.4
 
 - Large queries with many numeric measures return faster when the native Cube reader is installed. Upgrade step: none.
