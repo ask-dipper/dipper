@@ -7,7 +7,7 @@ import type { RangeContext } from "./inspector.tsx";
 import { bounds } from "./ranges.ts";
 
 import type { PlanProps } from "./plan.ts";
-import { respond, confirmEdit, type Reply } from "./commands.ts";
+import { respond, type Reply } from "./commands.ts";
 interface AskProps {
   open: boolean;
   plan: PlanProps;
@@ -125,14 +125,8 @@ function Conversation({
     }
     const response = respond(question, ctx, plan);
     const ref = response.command ? `${response.command.sheet}!${response.command.ref}` : address;
-    setTurns((list) => [...list.map(cancelPreview), { question, response, ref }]);
+    setTurns((list) => [...list, { question, response, ref }]);
     setDraft("");
-  }
-  function finish(turn: Turn, apply: boolean) {
-    const next = apply
-      ? { ...turn, response: confirmEdit(turn.response, ctx, plan) }
-      : cancelPreview(turn);
-    setTurns((list) => list.map((item) => (item === turn ? next : item)));
   }
   return (
     <div className={hidden ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
@@ -140,7 +134,9 @@ function Conversation({
         {!turns.length && (
           <div className="space-y-3">
             <p className="text-xs text-fg-3">Local preview · Sample replies</p>
-            <p>Ask about your selection or describe a change to the workbook.</p>
+            <p>
+              Ask about your selection or edit the draft. You can undo changes before publishing.
+            </p>
             <div className="space-y-1.5 text-chart-body text-fg-2">
               {["Explain this cell", "What uses this?", "Set January growth to 8%"].map(
                 (prompt) => (
@@ -178,33 +174,6 @@ function Conversation({
                 </button>
               )}
               <p className="text-chart-body whitespace-pre-wrap wrap-anywhere">{response.body}</p>
-              {response.preview && (
-                <div className="space-y-2 rounded-control border p-2.5">
-                  <p className="wrap-anywhere">
-                    <span className="text-fg-3">{response.preview.before}</span> →{" "}
-                    <strong>{response.preview.after}</strong>
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        finish(turn, true);
-                      }}
-                    >
-                      Apply
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        finish(turn, false);
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              )}
               {response.command && (
                 <details className="text-xs text-fg-3">
                   <summary className="cursor-pointer">{response.command.name}</summary>
@@ -254,7 +223,4 @@ function Conversation({
       </form>
     </div>
   );
-}
-function cancelPreview(turn: Turn): Turn {
-  return turn.response.preview ? { ...turn, response: { body: "Change cancelled." } } : turn;
 }

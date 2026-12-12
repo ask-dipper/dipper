@@ -37,13 +37,12 @@ import {
   rectangle,
   rows,
   scratch,
-  type Area,
   type SheetState,
 } from "./ranges.ts";
 import { FloatingAsk } from "./ask.tsx";
 import { lockedMessage, inputProblem } from "./commands.ts";
 import { Frame } from "./frame.tsx";
-import { EditRange, Inspector, RangeLabel, tone, type RangeContext } from "./inspector.tsx";
+import { EditRange, Inspector, tone } from "./inspector.tsx";
 
 interface SheetProps {
   actions: ReactNode;
@@ -67,21 +66,6 @@ function position(ref: string) {
     gridColumn: `${String(start.charCodeAt(0) - 63)} / ${String(end.charCodeAt(0) - 62)}`,
     gridRow: `${String(Number(start.slice(1)) + 1)} / ${String(Number(end.slice(1)) + 2)}`,
   };
-}
-function Overlay({ range, ctx }: { range: Area; ctx: RangeContext }) {
-  const type = kind(range, ctx.values, ctx.sheet);
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        "pointer-events-none z-1 flex items-start border border-current/60 pl-1.5",
-        tone(type),
-      )}
-      style={position(range.ref)}
-    >
-      <RangeLabel range={range} type={type} />
-    </div>
-  );
 }
 function neighbor(id: string, key: string) {
   const c = id.charCodeAt(0),
@@ -116,6 +100,7 @@ export function Spreadsheet({
   visible,
   toggle,
 }: SheetProps): ReactNode {
+  const [hovered, hover] = useState<string>();
   const [directory, setDirectory] = useState(false);
   const [ask, setAsking] = useState(false);
   function toggleAsk() {
@@ -165,6 +150,7 @@ export function Spreadsheet({
   const areas = byCell(sheet.ranges);
   const match = areas.get(id);
   const current = selection.length === 1 || match?.ref === bounds(selection) ? match : undefined;
+  const outline = sheet.ranges.find((r) => r.id === hovered) ?? current;
   const label = caption(plan.book, id, sheet.name);
   const formula = cell?.formula ?? label ?? sheet.notes[id] ?? "";
   const text = cell?.text ?? label ?? scratch(id, page, pages);
@@ -317,6 +303,7 @@ export function Spreadsheet({
   function tile(key: string, r: number) {
     const data = values.get(key);
     const range = areas.get(key);
+    const marker = visible && range?.ref.split(":")[0] === key;
     const title = caption(plan.book, key, sheet.name);
     const value = data?.text ?? title ?? scratch(key, page, pages);
     const style = sheet.formats[key];
@@ -335,7 +322,12 @@ export function Spreadsheet({
         key={key}
         data-address={key}
         role="gridcell"
-        aria-label={`${key} ${summary}${range?.locked === true ? " locked" : ""}`}
+        aria-label={`${key} ${summary}${range ? ` ${range.name}` : ""}${range?.locked === true ? " locked" : ""}`}
+        title={
+          visible && range
+            ? `${range.name} · ${range.ref}${range.locked ? " · Locked" : ""}`
+            : value
+        }
         aria-selected={selection.includes(key)}
         className={cn(
           "relative flex min-w-0 items-center border-r border-b border-line-faint px-2.5 text-chart-body hover:bg-hover",
@@ -353,7 +345,6 @@ export function Spreadsheet({
             key.charCodeAt(0) <= 68 &&
             "bg-sunken/60 text-fg-2",
           sheet.name === "Forecast" && key === "A19" && "text-fg-3",
-          range && visible && "items-end pb-1",
           sheet.name === "Forecast" && key === "E1" && "border-l border-line-strong",
         )}
         style={position(key)}
@@ -374,6 +365,7 @@ export function Spreadsheet({
           grid.current?.focus({ preventScroll: true });
         }}
         onPointerEnter={(e) => {
+          hover(range?.id);
           if (drag.current && e.buttons === 1) {
             setSelection(rectangle(drag.current, key));
           }
@@ -391,6 +383,23 @@ export function Spreadsheet({
           begin(true);
         }}
       >
+        {marker &&
+          (range.locked ? (
+            <LockKeyhole
+              aria-hidden
+              size={11}
+              strokeWidth={1.65}
+              className="mr-auto shrink-0 text-fg-3"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className={cn(
+                "mr-auto h-3 w-0.5 shrink-0 rounded-full bg-current opacity-55",
+                tone(kind(range, values, sheet)),
+              )}
+            />
+          ))}
         {inline && editing !== undefined && id === key ? (
           <input
             autoFocus
@@ -410,8 +419,7 @@ export function Spreadsheet({
           />
         ) : (
           <span
-            className={cn("truncate", canType ? "cursor-text" : "cursor-default")}
-            title={value}
+            className={cn("truncate", marker && "ml-1", canType ? "cursor-text" : "cursor-default")}
           >
             {value}
           </span>
@@ -549,9 +557,11 @@ export function Spreadsheet({
                 onClick={() => {
                   panel(false);
                 }}
-                className="flex max-w-[42%] shrink-0"
+                className="flex max-w-[42%] shrink-0 items-center gap-1.5 text-xs text-fg-2 hover:text-foreground"
               >
-                <RangeLabel type={kind(current, values, sheet)} range={current} />
+                {current.locked && <LockKeyhole size={12} aria-label="Locked" />}
+                <span className="truncate">{current.name}</span>
+                <span className="shrink-0 text-fg-3">{current.ref}</span>
               </button>
             ) : (
               protection && <LockKeyhole size={14} />
@@ -588,6 +598,9 @@ export function Spreadsheet({
             ref={grid}
             role="grid"
             aria-label={sheet.name}
+            onPointerLeave={() => {
+              hover(undefined);
+            }}
             tabIndex={0}
             onKeyDown={keys}
             onPaste={(e) => {
@@ -608,7 +621,7 @@ export function Spreadsheet({
               className="isolate grid select-none"
               style={{
                 gridTemplateColumns: `36px 180px repeat(${String(columns.length - 1)}, minmax(clamp(112px, calc((100cqw - 216px) / 6), 144px), 1fr))`,
-                gridTemplateRows: `26px ${rows.map((r) => (visible && sheet.ranges.some((a) => Number(a.ref.split(":")[0]?.slice(1)) === r) ? "40px" : sheet.name === "Forecast" && [7, 10, 13, 18].includes(r) ? "22px" : "30px")).join(" ")}`,
+                gridTemplateRows: `26px ${rows.map((r) => (sheet.name === "Forecast" && [7, 10, 13, 18].includes(r) ? "22px" : "30px")).join(" ")}`,
               }}
             >
               <div className="sticky top-0 left-0 z-20 border-r border-b bg-sunken" />
@@ -638,7 +651,16 @@ export function Spreadsheet({
                   {columns.map((c) => tile(c + String(r), r))}
                 </div>
               ))}
-              {visible && sheet.ranges.map((a) => <Overlay key={a.id} range={a} ctx={ctx} />)}
+              {visible && outline && (
+                <div
+                  aria-hidden
+                  style={position(outline.ref)}
+                  className={cn(
+                    "pointer-events-none z-1 border border-current/35",
+                    tone(kind(outline, values, sheet)),
+                  )}
+                />
+              )}
               <div
                 style={position(bounds(selection))}
                 className="pointer-events-none z-2 border-2 border-water-deep bg-selected/15"

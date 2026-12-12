@@ -14,8 +14,9 @@ import {
 import { useEffect, useState } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Bird } from "../brand/bird.tsx";
+import { Review, type Snapshot } from "./spreadsheet/draft.tsx";
 import { Spreadsheet } from "./spreadsheet/grid.tsx";
-import { address, model, type PlanProps, type Inputs } from "./spreadsheet/plan.ts";
+import { address, model, type PlanProps } from "./spreadsheet/plan.ts";
 import { Presentation } from "./spreadsheet/presentation.tsx";
 import { start, type SheetState } from "./spreadsheet/ranges.ts";
 
@@ -86,21 +87,17 @@ function Switcher({ view, show }: { view: Variant; show: (next: Variant) => void
     </nav>
   );
 }
-interface Snapshot {
-  inputs: Inputs[];
-  refreshed: boolean;
-  sheets: SheetState[];
-}
 function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?: boolean }) {
   const [framed, setFramed] = useState(inDipper);
   const [view, setView] = useState(() => initialView(first));
+  const [published, publish] = useState<Snapshot>(start);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [{ col, row }, setCell] = useState({ col: 3, row: 4 });
   const [active, setActive] = useState("Forecast");
   const [selections, selectCells] = useState<Record<string, string[]>>({});
   const [resetKey, reset] = useState(0);
   const [visible, toggle] = useState(true);
-  const current = history.at(-1) ?? start;
+  const current = history.at(-1) ?? published;
   const sheet = current.sheets.find((s) => s.name === active) ?? current.sheets[0];
   if (!sheet) {
     throw new Error("Missing sample sheet");
@@ -115,7 +112,7 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
     }
   }
   function saveSheets(sheets: SheetState[]) {
-    setHistory((list) => [...list, { ...(list.at(-1) ?? start), sheets }]);
+    setHistory((list) => [...list, { ...(list.at(-1) ?? published), sheets }]);
   }
   const book = model(current.inputs, current.refreshed);
   function show(next: Variant) {
@@ -151,8 +148,8 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
         return;
       }
       setHistory((list) => {
-        const state = list.at(-1) ?? start;
-        const inputs = state.inputs.map((entry, i): Inputs =>
+        const state = list.at(-1) ?? published;
+        const inputs = state.inputs.map((entry, i) =>
           i === c - 3 ? { ...entry, [driver]: value } : entry,
         );
         return [...list, { ...state, inputs }];
@@ -162,6 +159,17 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
   const embedded = framed && view !== "C";
   const actions = (
     <div className="flex shrink-0 items-center gap-1">
+      <Review
+        base={published}
+        draft={current}
+        publish={() => {
+          publish(current);
+          setHistory([]);
+        }}
+        discard={() => {
+          setHistory([]);
+        }}
+      />
       <Button
         variant="ghost"
         size="sm"
@@ -177,9 +185,10 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
       <Button
         variant="ghost"
         size="sm"
-        title="Reset"
-        disabled={!history.length}
+        title="Reset sample"
+        disabled={!history.length && published === start}
         onClick={() => {
+          publish(start);
           setHistory([]);
           setActive("Forecast");
           selectCells({});
@@ -197,7 +206,7 @@ function OperatingPlan({ first, inDipper = false }: { first: Variant; inDipper?:
         title="Refresh sample actuals"
         disabled={current.refreshed}
         onClick={() => {
-          setHistory((list) => [...list, { ...(list.at(-1) ?? start), refreshed: true }]);
+          setHistory((list) => [...list, { ...(list.at(-1) ?? published), refreshed: true }]);
         }}
       >
         {current.refreshed ? <Database /> : <RefreshCw />}

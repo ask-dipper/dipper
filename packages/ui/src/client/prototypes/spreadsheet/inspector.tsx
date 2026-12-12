@@ -53,7 +53,7 @@ export function tone(type: string): string {
   }
   return "text-good";
 }
-export function RangeLabel({ type, range }: { type: string; range: Area }): ReactNode {
+function RangeLabel({ type, range }: { type: string; range: Area }): ReactNode {
   const Icon = type === "Connected" ? Database : type === "Calculated" ? FunctionSquare : Pencil;
   return (
     <span

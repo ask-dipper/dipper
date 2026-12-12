@@ -53,7 +53,6 @@ type Command = Target &
 export interface Reply {
   body: string;
   command?: Command;
-  preview?: { before: string; after: string; original: string | number | undefined };
 }
 function targetFor(input: string, ctx: RangeContext): Target | undefined {
   const address = /\b((?:[a-z]\w*!)?[A-P]\d+(?::[A-P]\d+)?)\b/iu.exec(input)?.[1];
@@ -137,7 +136,7 @@ function read(command: Command, page: Page, ctx: RangeContext, plan: PlanProps):
   }
   return { command, body: rows.join("\n") };
 }
-function execute(command: Command, ctx: RangeContext, plan: PlanProps, apply: boolean): Reply {
+function execute(command: Command, ctx: RangeContext, plan: PlanProps): Reply {
   const page = ctx.pages.find((p) => p.sheet.name === command.sheet);
   if (!page) {
     return { body: "That worksheet no longer exists." };
@@ -169,12 +168,8 @@ function execute(command: Command, ctx: RangeContext, plan: PlanProps, apply: bo
     }
   }
   const after = driver ? display(driver, number) : command.value;
-  if (!apply) {
-    return {
-      command,
-      body: "Review this change before applying it.",
-      preview: { before, after, original: cell?.value ?? page.sheet.notes[id] },
-    };
+  if ((cell && number === cell.value) || (!cell && page.sheet.notes[id] === command.value)) {
+    return { command, body: `Already set to ${before}. No change needed.` };
   }
   if (driver) {
     plan.change(monthIndex(command.sheet, id), driver, number);
@@ -182,26 +177,13 @@ function execute(command: Command, ctx: RangeContext, plan: PlanProps, apply: bo
     ctx.save({ ...page.sheet, notes: { ...page.sheet.notes, [id]: command.value } });
   }
   ctx.pick(`${command.sheet}!${id}`);
-  return { command, body: `Updated ${command.sheet}!${id} to ${after}. Use Undo to revert.` };
+  return { command, body: `Changed ${before} to ${after} in the draft.` };
 }
 export function respond(input: string, ctx: RangeContext, plan: PlanProps): Reply {
   const command = parse(input, ctx);
   return command
-    ? execute(command, ctx, plan, false)
+    ? execute(command, ctx, plan)
     : {
         body: "This local demo can explain cells, trace dependencies or edit one cell. Try “Explain gross_profit” or “Set January growth to 8%”.",
       };
-}
-export function confirmEdit(reply: Reply, ctx: RangeContext, plan: PlanProps): Reply {
-  if (!reply.preview || reply.command?.name !== "sheet.set") {
-    return { body: "No pending change." };
-  }
-  const next = execute(reply.command, ctx, plan, false);
-  if (!next.preview) {
-    return next;
-  }
-  if (next.preview.original !== reply.preview.original) {
-    return { body: "The cell changed since this preview. Ask again to review its new value." };
-  }
-  return execute(reply.command, ctx, plan, true);
 }
