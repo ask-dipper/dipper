@@ -51,7 +51,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
+      - &node-only
+        uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -120,10 +121,12 @@ jobs:
       - uses: ./.github/actions/setup-node-pnpm
         with:
           install: "false"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - &setup-uv
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
-      - uses: actions/cache@v6
+      - &duckdb-extensions
+        uses: actions/cache@v6
         with:
           path: ~/.duckdb/extensions
           key: duckdb-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('uv.lock') }}
@@ -142,16 +145,30 @@ jobs:
           if [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
-      # A release runs every Python test in the next step instead of the ones the push can affect.
+      # Ordinary pushes select the affected Python tests here. Releases run them all in parallel below.
       - name: Run non-test checks
         env:
           RELEASE: ${{ needs.last-pass.outputs.release }}
         run: |
           pattern=$(node -e 'const skip = new Set(["check:test", ...(process.env.RELEASE === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log("/^check:(" + s.join("|") + ")$/")')
           pnpm run --no-bail "$pattern"
+
+  python:
+    needs: last-pass
+    if: needs.last-pass.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - *node-only
+      - *setup-uv
+      - *duckdb-extensions
+      # The package script uses uv. This job needs no JavaScript dependencies.
+      - run: node --run setup:duckdb
       - name: Run every Python test before a release
-        if: needs.last-pass.outputs.release == 'true'
-        run: pnpm exec node scripts/checks/py-test.ts --all
+        run: node scripts/checks/py-test.ts --all
 
   test:
     needs: last-pass
@@ -197,10 +214,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 24
-          package-manager-cache: false
+      - *node-only
       - uses: actions/download-artifact@v8
         with:
           pattern: bun-coverage-*
@@ -210,11 +224,12 @@ jobs:
         run: node scripts/checks/coverage-report.ts
 
   release:
-    needs: [last-pass, checks, test, coverage]
+    needs: [last-pass, checks, python, test, coverage]
     if: >-
       !cancelled() && needs.checks.result == 'success' && needs.test.result == 'success' &&
       (needs.coverage.result == 'success' || (needs.last-pass.outputs.scope == 'related' && needs.coverage.result == 'skipped')) &&
-      (needs.last-pass.outputs.release == 'true' || needs.last-pass.outputs.publish == 'true')
+      ((needs.last-pass.outputs.release == 'true' && needs.python.result == 'success') ||
+       (needs.last-pass.outputs.release == 'false' && needs.last-pass.outputs.publish == 'true' && needs.python.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -225,10 +240,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 24
-          package-manager-cache: false
+      - *node-only
       # Every attempt, a re-run too, publishes main's version when its tag has no GitHub release.
       # The tag's message is "Dipper <version>", a blank line, and the release's notes.
       - name: Publish the release main's VERSION names, from its tag
