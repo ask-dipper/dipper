@@ -5,7 +5,7 @@ import { memo, type ReactNode, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { BarChart, type BarChartProps } from "./bar-chart.tsx";
 import { useChartStable, usePortalContainer, useYScale } from "./chart-context.tsx";
-import { labelWidth, useFontRevision } from "./label-measure.ts";
+import { widestLabel, useFontRevision } from "./label-measure.ts";
 import { resolveYAxisTicks, Y_AXIS_DEFAULT_TICK_COUNT } from "./y-axis-ticks.ts";
 
 /** Space between a category's name and its bars. */
@@ -26,17 +26,11 @@ function categoryAxisWidth(
   container: Element | null,
   chartWidth: number,
 ): number {
-  let widest = 0;
-  for (const label of labels) {
-    widest = Math.max(
-      widest,
-      container !== null ? labelWidth(label, container) : label.length * 7.2,
-    );
-  }
   const most = Math.min(
     MAX_LABELS_WIDTH,
     Math.max(NARROW_LABELS_WIDTH, chartWidth * MAX_LABELS_SHARE),
   );
+  const widest = widestLabel(labels, container, most - LABEL_GAP);
   return Math.round(Math.min(most, Math.max(MIN_LABELS_WIDTH, Math.ceil(widest) + LABEL_GAP)));
 }
 

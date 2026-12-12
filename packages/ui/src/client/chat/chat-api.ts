@@ -2,9 +2,7 @@
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
 import {
   ExportedFile,
-  lookOf,
   Rated,
-  type AppSummary,
   type AnswerParts,
   type Metric,
   type Rating,
@@ -14,7 +12,7 @@ import Type from "typebox";
 import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
-import type { Named, Places } from "./at-menu.ts";
+import { placesOf, type Places } from "./chat-catalog.ts";
 import {
   ChatStatus,
   ConversationDetail,
@@ -53,9 +51,6 @@ interface NewRating {
   readonly rating: Rating;
   readonly comment: string;
 }
-
-/** What the @ menu reads of an app or a hub. */
-type Shown = Pick<AppSummary, "id" | "title" | "icon" | "color">;
 
 /** What the chat asks of the server. Stories and tests pass their own. */
 export interface ChatApi extends Pick<
@@ -229,12 +224,7 @@ export const chatApi: ChatApi = {
   metrics: async () => (await api.listMetrics()).metrics,
   places: async () => {
     const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
-    const named = ({ id, title, icon, color }: Shown): Named => ({
-      id,
-      title,
-      look: lookOf({ icon, color }),
-    });
-    return { apps: apps.map(named), hubs: hubs.map(named) };
+    return placesOf(apps, hubs);
   },
   skills: api.listSkills,
   answerPng: async (id, callId) =>

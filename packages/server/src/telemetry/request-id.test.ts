@@ -80,6 +80,11 @@ describe("the web server", () => {
     const lines = stderrLines();
     const reply = await call(portOf(crashing), "/crash/42?channel=Wholesale");
     expect(reply.status).toBe(500);
+    expect(reply.headers["content-type"]).toContain("application/json");
+    expect(reply.body).not.toContain("jo@shop.com");
+    expect(reply.body).not.toContain("No orders");
+    expect(reply.body).not.toMatch(/:\d+:\d+\)/u);
+    expect(JSON.parse(reply.body)).toMatchObject({ ok: false, error: { code: "upstream" } });
     expect(lines).toHaveLength(1);
     const line: unknown = JSON.parse(lines[0] ?? "");
     expect(line).toMatchObject({

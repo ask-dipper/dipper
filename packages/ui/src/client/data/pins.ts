@@ -9,7 +9,7 @@
 // empty for search while Home shows the apps the person can open. Both load again after the agent
 // changes something.
 import type { PinnedApp, RecentApp } from "@dipper/core/browser";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { Api } from "../api.ts";
 import { useWrites } from "./change-signal.ts";
 import { LOADING, listOf, settle, type Load } from "./load.ts";
@@ -36,8 +36,8 @@ export interface Pins extends PinsState {
 interface PinsStore {
   /** The lists now, as a hook that follows them. */
   readonly use: () => PinsState;
-  /** Loads both lists initially and on a new write observed by any reader. */
-  readonly observeWrites: (writes: number) => void;
+  /** Loads both lists initially, on a visit to Home, or on a new write observed by any reader. */
+  readonly observe: (writes: number, visit: boolean) => void;
   readonly refresh: Pins["refresh"];
   readonly setPinned: Pins["setPinned"];
   readonly unpin: Pins["unpin"];
@@ -88,8 +88,8 @@ function pinsStore(api: PinsApi): PinsStore {
   };
   return {
     use: state.use,
-    observeWrites: (writes) => {
-      if (observed !== writes) {
+    observe: (writes, visit) => {
+      if (visit || observed !== writes) {
         observed = writes;
         refresh();
       }
@@ -115,14 +115,17 @@ function storeFor(api: PinsApi): PinsStore {
 }
 
 /** The person's pins and recent apps, shared by every reader of the same Api. */
-export function usePins(api: PinsApi): Pins {
+export function usePins(api: PinsApi, { refreshOnMount = false } = {}): Pins {
   const pins = storeFor(api);
   const state = pins.use();
   // Several readers can observe the same change. The shared store refreshes once.
   const writes = useWrites();
+  const previous = useRef<PinsStore | undefined>(undefined);
   useEffect(() => {
-    pins.observeWrites(writes);
-  }, [pins, writes]);
+    // A visit and the very first read can coincide. Start just one read for both.
+    pins.observe(writes, refreshOnMount && previous.current !== pins);
+    previous.current = pins;
+  }, [pins, writes, refreshOnMount]);
   return useMemo(
     () => ({
       ...state,

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { reduceMotion } from "../components/reduced-motion.ts";
 import { sizeCharts } from "../components/sized-observer.ts";
-import { BarChart, Bar, useChart } from "@dipper/charts";
+import { BarActions, BarChart, Bar, BarXAxis, useChart } from "@dipper/charts";
 
 // happy-dom has no SVG coordinates. Hover inside the second band of a 400 px chart.
 vi.mock(import("@visx/event"), async (original) => ({
@@ -25,6 +25,77 @@ function HoverPoint() {
     )
   );
 }
+
+it("skips measuring labels when the selected bands already allow the widest slot", async () => {
+  const measure = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+  const data = Array.from({ length: 12 }, (_, index) => ({ name: `Group ${String(index)}`, a: 2 }));
+  render(
+    <BarChart data={data} animationDuration={0}>
+      <Bar dataKey="a" />
+      <BarXAxis maxLabels={3} />
+    </BarChart>,
+  );
+  await screen.findByText("Group 0");
+  expect(screen.getAllByText(/^Group /u).map((node) => node.textContent)).toEqual([
+    "Group 0",
+    "Group 4",
+    "Group 8",
+  ]);
+  expect(measure).not.toHaveBeenCalled();
+});
+
+it("leaves room for a long label even if it lands between the selected bands", async () => {
+  const data = Array.from({ length: 12 }, (_, index) => ({
+    name: index === 2 ? "A label longer than the slot" : `Row ${String(index)}`,
+    a: 2,
+  }));
+  render(
+    <BarChart data={data} animationDuration={0} margin={{ left: 0, right: 0, bottom: 0, top: 0 }}>
+      <Bar dataKey="a" />
+      <BarXAxis maxLabels={8} labelSlot={140} />
+    </BarChart>,
+  );
+  await screen.findByText("Row 0");
+  expect(screen.getAllByText(/^Row /u).map((node) => node.textContent)).toEqual([
+    "Row 0",
+    "Row 5",
+    "Row 10",
+  ]);
+});
+
+it("highlights a group across gaps without rebuilding the actions on every bar", async () => {
+  const data = [
+    { name: "First", a: 2 },
+    { name: "Second", a: 4, b: 5 },
+  ];
+  const actionFor = vi.fn((index: number, key: string) => ({
+    label: `${key}-${String(index)}`,
+    select: vi.fn(),
+  }));
+  const { container } = render(
+    <BarActions.Provider value={actionFor}>
+      <BarChart data={data} animationDuration={0}>
+        <Bar dataKey="a" />
+        <Bar dataKey="b" />
+        <HoverPoint />
+      </BarChart>
+    </BarActions.Provider>,
+  );
+  const bar = await screen.findByLabelText("a-1");
+  actionFor.mockClear();
+  fireEvent.mouseMove(bar);
+  await screen.findByLabelText("Second");
+  expect(actionFor).not.toHaveBeenCalled();
+  const highlighted = () => [...container.querySelectorAll('rect[fill-opacity="1"]')];
+  expect(bar.parentElement?.getAttribute("fill-opacity")).toBe("0.3");
+  expect(highlighted()).toEqual([bar, screen.getByLabelText("b-1")]);
+  fireEvent.mouseLeave(bar);
+  await waitFor(() => {
+    expect(highlighted()).toHaveLength(0);
+  });
+  expect(bar.parentElement?.getAttribute("fill-opacity")).toBe("1");
+  expect(actionFor).not.toHaveBeenCalled();
+});
 
 it("places the hover point at the top center of the selected grouped bar", async () => {
   const data = [

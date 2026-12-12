@@ -68,12 +68,16 @@ export function bandLabelStep({
   count: number;
   maxLabels: number;
   step: number;
-  widest: number;
+  widest: (limit: number) => number;
   /** The widest slot labels are given room for before they are cut. */
   minSlot?: number | undefined;
 }): number {
-  let step = count <= maxLabels ? 1 : Math.ceil(count / maxLabels);
-  const needed = Math.min(widest + BAND_LABEL_GAP, minSlot);
+  let step = Math.max(1, Math.ceil(count / Math.max(1, maxLabels)));
+  // When even a cut label fits, the label count alone decides which bands to show.
+  if (step >= count || step * band >= minSlot) {
+    return step;
+  }
+  const needed = Math.min(widest(minSlot - BAND_LABEL_GAP) + BAND_LABEL_GAP, minSlot);
   while (step < count && step * band < needed) {
     step++;
   }

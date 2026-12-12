@@ -1,7 +1,7 @@
 import { logTickChoices } from "./log-ticks.ts";
 import type { NumberX } from "./x-model.ts";
 import { BAND_LABEL_GAP, bandLabelStep, bandStep } from "./band-slots.ts";
-import { labelWidth } from "./label-measure.ts";
+import { labelWidth, widestLabel } from "./label-measure.ts";
 
 export interface AxisTick {
   readonly x: number;
@@ -10,6 +10,7 @@ export interface AxisTick {
 }
 
 const LABEL_GAP = 12;
+type BandTick = AxisTick & { readonly maxWidth: number };
 
 /** A label under every step-th band, from the first, each cut to the room it has. */
 export function buildBandTicks({
@@ -21,6 +22,7 @@ export function buildBandTicks({
   labelSlot,
   container,
   at,
+  band = bandStep(data.length, innerWidth),
 }: {
   readonly data: readonly Record<string, unknown>[];
   readonly labels: readonly string[];
@@ -30,27 +32,29 @@ export function buildBandTicks({
   readonly labelSlot: number | undefined;
   readonly container: HTMLDivElement;
   readonly at: (row: Record<string, unknown>) => number;
-}): AxisTick[] {
-  const widest = Math.max(0, ...labels.map((label) => labelWidth(label, container)));
-  const band = bandStep(data.length, innerWidth);
+  readonly band?: number;
+}): BandTick[] {
   const step = bandLabelStep({
     count: data.length,
     maxLabels,
     step: band,
-    widest,
+    widest: (limit) => widestLabel(labels, container, limit),
     minSlot: labelSlot,
   });
   const slot = Math.min(step * band, innerWidth) - BAND_LABEL_GAP;
   const chartWidth = innerWidth + margin.left + margin.right;
-  return data.flatMap((point, index) => {
-    if (index % step !== 0) {
-      return [];
+  const ticks: BandTick[] = [];
+  for (let index = 0; index < data.length; index += step) {
+    const point = data[index];
+    if (point === undefined) {
+      continue;
     }
     const label = labels[index] ?? "";
     const x = at(point) + margin.left;
     const maxWidth = Math.max(0, Math.min(slot, 2 * Math.min(x, chartWidth - x)));
-    return [{ label, x, maxWidth }];
-  });
+    ticks.push({ label, x, maxWidth });
+  }
+  return ticks;
 }
 
 const NUMBER_TICK_COUNTS = [5, 4, 3, 2];
