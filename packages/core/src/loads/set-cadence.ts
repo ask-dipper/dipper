@@ -117,15 +117,16 @@ async function planned(
   }
   const inWords = `${cadenceInWords(from)} to ${cadenceInWords(input.cadence).toLowerCase()}`;
   const { origin } = await withOrigin(context, found);
+  const recommended = allowed.find((value) => cadenceAdvice(allowed, value) === "recommended");
   const change = {
     setting,
     from,
     to: input.cadence,
     inWords,
     allowed,
-    ...(origin === "library"
+    ...(origin === "library" && recommended !== undefined
       ? {
-          recommended: allowed.find((value) => cadenceAdvice(allowed, value) === "recommended"),
+          recommended,
           canOverlap: cadenceAdvice(allowed, input.cadence) === "can_overlap",
         }
       : {}),
