@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Trend analysis uses less memory and runs faster on long histories. Upgrade step: none.
 - Long conversations update faster as Dipper replies. Upgrade step: none.
 - Driver trees keep your zoom when a branch finishes loading and release old branch data when you change filters. Upgrade step: none.
 - Typing on the Apps page updates matching rows faster in workspaces with many apps and hubs. Upgrade step: none.

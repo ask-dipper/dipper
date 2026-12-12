@@ -19,6 +19,7 @@ from dipper_data_core.statistics.common import (
     result,
     table,
 )
+from dipper_data_core.statistics.slope import sen_slope
 
 if TYPE_CHECKING:
     from dipper_data_core.statistics.schema import Request, Result
@@ -103,12 +104,7 @@ def _seasonal(values: Vector, period: int) -> tuple[float, float]:
     scores = [_score(values[offset::period]) for offset in range(period)]
     score, variance = (sum(pair[i] for pair in scores) for i in (0, 1))
     z = (score - np.sign(score)) / math.sqrt(variance) if variance else 0.0
-    slopes = [
-        (float(values[j]) - float(values[i])) / (j - i)
-        for i in range(len(values))
-        for j in range(i + period, len(values), period)
-    ]
-    return float(np.median(slopes)), float(2 * stats.norm.sf(abs(z)))
+    return sen_slope(values, period), float(2 * stats.norm.sf(abs(z)))
 
 
 def trend(request: Request) -> Result:
@@ -127,7 +123,7 @@ def trend(request: Request) -> Result:
     if period > 1:
         slope, p = _seasonal(values, period)
     else:
-        slope = float(stats.theilslopes(values).slope)
+        slope = sen_slope(values, period)
         p = (
             1.0
             if np.ptp(values) == 0
