@@ -60,7 +60,7 @@ The dashboard compares top-one and top-three hits against the command required b
 
 ## Read saved results
 
-Open `.eval-history/index.html` directly in a browser. Each local run has a manifest, one JSON file per finished attempt, and HTML views. After interruption or an update to the dashboard, rebuild from disk without running models:
+Open `~/.dipper/evals/experiments/index.html` directly in a browser. Each local run has a manifest, one JSON file per finished attempt, and HTML views. After interruption or an update to the dashboard, rebuild from disk without running models:
 
 ```sh
 pnpm eval:history
@@ -73,4 +73,20 @@ Choose a run, then a suite. The outcome selectors filter the attempt list only. 
 - Tool starts are watched events. Commands are executions reported by the agent, not pending approvals. A repeat has the same command and structurally equal input within one attempt. Argument values are not saved. Model calls are measured by the agent tracer.
 - Token columns total reported input, output, cache reads and cache writes. USD is reported list-price usage, not an invoice. A reported zero differs from unavailable usage. Cost per success divides all attempt costs, including failures, by successful attempts. Incomplete cost coverage or no successes makes that ratio unavailable.
 
-The ignored history directory contains **visible Acme messages**, which may repeat user-provided text. Never use client data or secrets in fixtures or prompts. The collector includes visible confirmation wording and omits raw tool inputs/results, private reasoning and exception messages. Failure codes identify the stage rather than displaying raw errors. Legacy `.review.json` files are separate and are not imported. To remove a run, remove its local history subfolder and rebuild the index. No dashboard server is required.
+The local history directory contains **visible Acme messages**, which may repeat user-provided text. Never use client data or secrets in fixtures or prompts. The collector includes visible confirmation wording and omits raw tool inputs/results, private reasoning and exception messages. Failure codes identify the stage rather than displaying raw errors. Legacy `.review.json` files are separate and are not imported. To remove a run, remove its local history subfolder and rebuild the index. No dashboard server is required.
+
+## Share Acme results
+
+New experiments share one local history across Dipper branches and worktrees. Older `.eval-history/` runs are not moved automatically. Copy individual run directories into `~/.dipper/evals/experiments/` before removing an old worktree if you want to keep them.
+
+With Git and the GitHub CLI signed in to an account with access to the private [ask-dipper/evals](https://github.com/ask-dipper/evals) repository:
+
+```sh
+pnpm eval:publish
+pnpm eval:sync
+```
+
+- **Publish** explicitly uploads **all new complete runs**. Check the local dashboard for sensitive text first. Each `experiments/<run-id>/` contains the manifest, validated attempt records (including visible conversations and failed attempts), and a per-variant summary. Publishing also refreshes the repository README table. Incomplete runs, legacy reports and generated HTML stay local.
+- **Sync** downloads missing runs and rebuilds the local dashboard. It never uploads or deletes results. A locally removed published run returns on the next sync.
+
+Both commands check that the repository is private. Identical runs are skipped. If a run ID conflicts, compare the two copies before retrying. If another publisher updates GitHub first, retry publishing. Neither command runs a model.

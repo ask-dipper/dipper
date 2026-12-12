@@ -2,12 +2,13 @@ import { isDeepStrictEqual } from "node:util";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
-import { ROOT } from "../checks/files.ts";
+import { homedir } from "node:os";
 import { page, indexPage, type History } from "./dashboard.ts";
 import { jobsFor, Manifest } from "./manifest.ts";
 import { Attempt } from "./trace.ts";
 
-export const historyRoot = join(ROOT, ".eval-history");
+export const historyRoot = join(homedir(), ".dipper", "evals", "experiments");
+export const runId = /^[-a-f0-9]{36}$/;
 async function read(file: string): Promise<unknown> {
   try {
     return JSON.parse(await readFile(file, "utf8"));
@@ -76,7 +77,7 @@ export async function rebuild(root: string): Promise<void> {
   await mkdir(root, { recursive: true, mode: 0o700 });
   const entries = [];
   for (const folder of await readdir(root, { withFileTypes: true })) {
-    if (!folder.isDirectory() || !/^[-a-f0-9]{36}$/.test(folder.name)) {
+    if (!folder.isDirectory() || !runId.test(folder.name)) {
       continue;
     }
     const dir = join(root, folder.name);

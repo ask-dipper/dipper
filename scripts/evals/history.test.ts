@@ -1,6 +1,8 @@
 import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { exchange, requirePrivate } from "./archive.ts";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { collect, type Attempt } from "./trace.ts";
@@ -146,6 +148,66 @@ it("rejects duplicated, missing and incompatible jobs; flags a protected 2/3 reg
   for (const key of ["acme", "fingerprint", "scoring"]) {
     const changed = records.map((r) => ({ ...r, job: { ...r.job, [key]: "other" } }));
     expect(complete(manifest, changed)).toBe(false);
+  }
+});
+
+it("requires the exact private GitHub destination", () => {
+  expect(() => {
+    requirePrivate("ask-dipper/evals public");
+  }).toThrow();
+  expect(() => {
+    requirePrivate("another/evals private");
+  }).toThrow();
+  requirePrivate("ask-dipper/evals private");
+});
+
+it("round trips only complete Acme records through Git without overwriting local changes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "archive-"));
+  const local = join(root, "local");
+  const restored = join(root, "restored");
+  const id = randomUUID();
+  const dir = join(local, id);
+  const repo = join(root, "remote");
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+  try {
+    await mkdir(repo);
+    git("init", "-b", "main");
+    await writeFile(join(repo, "README.md"), "# Acme");
+    git("add", "README.md");
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-m", "Start");
+    const remote = `file://${join(root, "bare")}`;
+    git("clone", "--quiet", "--bare", repo, join(root, "bare"));
+    const { manifest } = await prepare(config);
+    await mkdir(dir, { recursive: true });
+    const partial = join(local, randomUUID());
+    await mkdir(partial);
+    for (const folder of [dir, partial]) {
+      await writeFile(join(folder, "manifest.json"), JSON.stringify(manifest));
+    }
+    for (const item of manifest.jobs) {
+      await writeFile(join(dir, `${item.id}.attempt.json`), JSON.stringify(protectedSample(item)));
+    }
+    await writeFile(join(dir, "legacy.review.json"), "not for publication");
+    await rebuild(local);
+    expect(await exchange("publish", local, remote)).toBe(1);
+    expect(await exchange("publish", local, remote)).toBe(0);
+    const files = git("--git-dir", join(root, "bare"), "ls-tree", "-r", "--name-only", "HEAD")
+      .trim()
+      .split("\n");
+    expect(files).toHaveLength(manifest.jobs.length + 3);
+    expect(files).toContain(`experiments/${id}/summary.json`);
+    expect(files).toContain("README.md");
+    expect(await exchange("sync", restored, remote)).toBe(1);
+    expect(await loadHistory(join(restored, id))).toEqual(await loadHistory(dir));
+    expect(await readFile(join(restored, "index.html"), "utf8")).toContain(id);
+    const file = join(restored, id, "manifest.json");
+    await writeFile(file, JSON.stringify({ ...manifest, commit: "different" }));
+    await expect(exchange("sync", restored, remote)).rejects.toThrow(id);
+    await expect(exchange("publish", restored, remote)).rejects.toThrow(id);
+    expect(await readFile(file, "utf8")).toContain("different");
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
 
