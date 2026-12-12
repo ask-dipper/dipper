@@ -3,18 +3,18 @@
 import type { scaleLinear } from "@visx/scale";
 import type { Transition } from "motion/react";
 import { motion } from "motion/react";
-import { memo, type ReactNode, useContext, useId, useMemo } from "react";
+import { memo, type ReactNode, useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
 import { type BarAction, BarActions, barActionProps } from "./bar-actions.ts";
-import { chartCssVars, useChart, useChartStable, useYScale } from "./chart-context.tsx";
+import { chartCssVars, useChartHover, useChartStable, useYScale } from "./chart-context.tsx";
 import { useSeriesFade } from "./series-fade.tsx";
 import { distinctKeys, type CategoryX } from "./x-model.ts";
 
 type ScaleLinear = ReturnType<typeof scaleLinear<number>>;
 
 type BarLineCap = "round" | "butt" | number;
-/** How far a bar fades while another is hovered. */
-const FADED_OPACITY = 0.3;
+/** Fading the fill lets the browser paint all bars together, even during a transition. */
+const FADE = { transition: "fill-opacity 0.15s ease-in-out" };
 /** The most space between the bars of one group. */
 const GROUP_GAP = 4;
 
@@ -39,15 +39,39 @@ interface BarRect {
   readonly height: number;
 }
 
+type Entrance =
+  | { readonly transition: Transition }
+  | { readonly animationDuration: string; readonly animationTimingFunction: string };
+
+/** Dipper uses a cubic Bézier tween. Leave other transitions and older browsers to Motion. */
+function entranceFor(transition: Transition = DEFAULT_CHART_ENTER_TRANSITION): Entrance {
+  const { type, duration, ease } = transition;
+  if (
+    type === "tween" &&
+    typeof duration === "number" &&
+    Array.isArray(ease) &&
+    ease.length === 4 &&
+    ease.every((point) => typeof point === "number") &&
+    Object.keys(transition).length === 3 &&
+    typeof CSS !== "undefined" &&
+    CSS.supports("y", "1px")
+  ) {
+    return {
+      animationDuration: `${String(duration * 1000)}ms`,
+      animationTimingFunction: `cubic-bezier(${ease.join(",")})`,
+    };
+  }
+  return { transition };
+}
+
 interface AnimatedBarProps extends BarRect {
   readonly fill: string;
   readonly rx: number;
   readonly ry: number;
   readonly index: number;
-  readonly isFaded: boolean;
   readonly innerHeight: number;
   readonly staggerDelay: number;
-  readonly enterTransition?: Transition | undefined;
+  readonly entrance: Entrance;
   readonly revealEpoch: number;
   readonly isHorizontal: boolean;
 }
@@ -61,35 +85,48 @@ function AnimatedBar({
   rx,
   ry,
   index,
-  isFaded,
   innerHeight,
   staggerDelay,
-  enterTransition,
+  entrance,
   revealEpoch,
   isHorizontal,
 }: AnimatedBarProps): ReactNode {
-  const enterAnim = {
-    ...(enterTransition ?? DEFAULT_CHART_ENTER_TRANSITION),
-    delay: index * staggerDelay,
-  };
-  const idx = String(index);
-  const epoch = String(revealEpoch);
-
+  const delay = index * staggerDelay;
+  const key = `grow-${String(index)}-${String(revealEpoch)}`;
   const initial = isHorizontal
     ? { width: 0, height, x: 0, y }
     : { width, height: 0, x, y: innerHeight };
-  const target = isHorizontal ? { width, height, x: 0, y } : { width, height, x, y };
-
-  return (
-    <g opacity={isFaded ? FADED_OPACITY : 1} style={{ transition: "opacity 0.15s ease-in-out" }}>
-      <motion.rect
-        animate={target}
+  if (!("transition" in entrance)) {
+    const style = {
+      ...entrance,
+      animationDelay: `${String(delay * 1000)}ms`,
+      "--bar-height": `${String(height)}px`,
+      "--bar-width": `${String(width)}px`,
+      "--bar-y": `${String(y)}px`,
+    };
+    return (
+      <rect
+        {...initial}
+        className="animate-bar-in"
         fill={fill}
-        initial={initial}
-        key={`grow-${idx}-${epoch}`}
+        key={key}
         rx={rx}
         ry={ry}
-        transition={enterAnim}
+        style={style}
+      />
+    );
+  }
+
+  return (
+    <g data-bar-index={index} style={FADE}>
+      <motion.rect
+        animate={{ width, height, x: initial.x, y }}
+        fill={fill}
+        initial={initial}
+        key={key}
+        rx={rx}
+        ry={ry}
+        transition={{ ...entrance.transition, delay }}
       />
     </g>
   );
@@ -209,9 +246,8 @@ interface BarRowItemProps {
   readonly animate: boolean;
   readonly isLoaded: boolean;
   readonly innerHeight: number;
-  readonly isFaded: boolean;
   readonly staggerDelay: number;
-  readonly enterTransition: Transition | undefined;
+  readonly entrance: Entrance;
   readonly revealEpoch: number;
   readonly x: CategoryX;
   readonly layoutBase: Omit<BarLayoutContext, "bandPos" | "rowIndex">;
@@ -219,7 +255,7 @@ interface BarRowItemProps {
 }
 
 function BarRowItem(props: BarRowItemProps): ReactNode {
-  const { row, rowIndex, dataKey, fill, rx, animate, isLoaded, isFaded, layoutBase } = props;
+  const { row, rowIndex, dataKey, fill, rx, animate, isLoaded, layoutBase } = props;
   const value = row[dataKey];
   if (typeof value !== "number") {
     return null;
@@ -236,12 +272,11 @@ function BarRowItem(props: BarRowItemProps): ReactNode {
   if (animate && !isLoaded) {
     return (
       <AnimatedBar
-        enterTransition={props.enterTransition}
+        entrance={props.entrance}
         fill={fill}
         height={rect.height}
         index={rowIndex}
         innerHeight={props.innerHeight}
-        isFaded={isFaded}
         isHorizontal={layoutBase.isHorizontal}
         revealEpoch={props.revealEpoch}
         rx={rx}
@@ -261,12 +296,12 @@ function BarRowItem(props: BarRowItemProps): ReactNode {
   return (
     <rect
       {...barActionProps(action)}
+      data-bar-index={rowIndex}
       fill={fill}
       height={rect.height}
-      opacity={isFaded ? FADED_OPACITY : 1}
       rx={rx}
       ry={rx}
-      style={{ transition: "opacity 0.15s ease-in-out" }}
+      style={FADE}
       width={rect.width}
       x={rect.x}
       y={rect.y}
@@ -274,7 +309,7 @@ function BarRowItem(props: BarRowItemProps): ReactNode {
   );
 }
 
-function useBarSeriesLayout(props: BarInnerProps, chart: ReturnType<typeof useChart>) {
+function useBarSeriesLayout(props: BarInnerProps, chart: ReturnType<typeof useChartStable>) {
   const { dataKey, yAxisId, lineCap = "round", stackGap = 0 } = props;
   const bandWidth = props.x.scale.bandwidth();
   const isHorizontal = chart.orientation === "horizontal";
@@ -308,31 +343,57 @@ function useBarSeriesLayout(props: BarInnerProps, chart: ReturnType<typeof useCh
   return { layoutBase, rx, staggerDelay };
 }
 
+/** Only this group follows the pointer. Moving between bands leaves the marks and actions alone. */
+function BarSeries({
+  dataKey,
+  children,
+}: {
+  readonly dataKey: string;
+  readonly children: ReactNode;
+}) {
+  const uniqueId = useId();
+  const group = useRef<SVGGElement>(null);
+  const fade = useSeriesFade(dataKey);
+  const { hoveredBarIndex: index } = useChartHover();
+  const hovering = index !== null && index !== undefined;
+  useLayoutEffect(() => {
+    if (!hovering) {
+      return undefined;
+    }
+    // Some rows have no value in this series, so the mark's position can differ from its index.
+    const mark = group.current?.querySelector(`[data-bar-index="${String(index)}"]`);
+    // All other bars inherit the group's dimmed fill.
+    mark?.setAttribute("fill-opacity", "1");
+    return () => {
+      mark?.removeAttribute("fill-opacity");
+    };
+  }, [index, hovering, children]);
+  return (
+    <g ref={group} className={`bar-series-${uniqueId}`} fillOpacity={hovering ? 0.3 : 1} {...fade}>
+      {children}
+    </g>
+  );
+}
+
 const BarInner = memo(function BarInnerImpl(props: BarInnerProps) {
   const { dataKey, fill = chartCssVars.linePrimary, fills, animate = true, x } = props;
   const actionFor = useContext(BarActions);
-  const chart = useChart();
-  const uniqueId = useId();
-  const fade = useSeriesFade(dataKey);
+  const chart = useChartStable();
+  const entrance = useMemo(() => entranceFor(chart.enterTransition), [chart.enterTransition]);
   const { layoutBase, rx, staggerDelay } = useBarSeriesLayout(props, chart);
   const keys = useMemo(() => distinctKeys(chart.data.map(x.key)), [chart.data, x]);
 
   return (
-    <g className={`bar-series-${uniqueId}`} {...fade}>
+    <BarSeries dataKey={dataKey}>
       {chart.data.map((row, i) => (
         <BarRowItem
           actionFor={actionFor}
           animate={animate}
           x={x}
           dataKey={dataKey}
-          enterTransition={chart.enterTransition}
+          entrance={entrance}
           fill={fills?.[i] ?? fill}
           innerHeight={chart.innerHeight}
-          isFaded={
-            chart.hoveredBarIndex !== null &&
-            chart.hoveredBarIndex !== undefined &&
-            chart.hoveredBarIndex !== i
-          }
           isLoaded={chart.isLoaded}
           key={`bar-${dataKey}-${keys[i] ?? ""}`}
           layoutBase={layoutBase}
@@ -343,7 +404,7 @@ const BarInner = memo(function BarInnerImpl(props: BarInnerProps) {
           staggerDelay={staggerDelay}
         />
       ))}
-    </g>
+    </BarSeries>
   );
 });
 
