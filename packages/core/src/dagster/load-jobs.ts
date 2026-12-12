@@ -145,18 +145,34 @@ async function reload(
  */
 async function reloadUntil(
   ask: Ask,
-  { location, settled }: ReloadUntil,
+  { location, settled, only }: ReloadUntil,
   signal: AbortSignal | undefined,
 ): Promise<ReloadOutcome> {
   const outcome = await reload(ask, location, signal);
-  if (!outcome.ok || settled((await listJobs(ask, signal)).map(({ load }) => load))) {
+  if (!outcome.ok) {
     return outcome;
+  }
+  const loads = await readLoads(ask, signal, only);
+  if (settled(loads)) {
+    return only === undefined || !loads[0] ? outcome : { ok: true, load: loads[0] };
   }
   return {
     ok: false,
     reason:
       "Its code location reloaded with the schedule as it was, so it may not read client.yaml again on a reload.",
   };
+}
+
+async function readLoads(
+  ask: Ask,
+  signal: AbortSignal | undefined,
+  only: string | undefined,
+): Promise<Load[]> {
+  if (only === undefined) {
+    return (await listJobs(ask, signal)).map(({ load }) => load);
+  }
+  const job = await findJob(ask, only, signal);
+  return job === undefined ? [] : [job.load];
 }
 
 /**
@@ -168,11 +184,9 @@ export function loadsThrough(
   readDropJobs?: () => Promise<ReadonlySet<string>>,
 ): LoadRunner {
   return {
-    list: async (signal) => {
+    list: async (signal, only) => {
       const dropJobs = await readDropJobs?.();
-      return (await listJobs(ask, signal))
-        .map(({ load }) => load)
-        .filter(({ name }) => !nonLoad(name, dropJobs));
+      return (await readLoads(ask, signal, only)).filter(({ name }) => !nonLoad(name, dropJobs));
     },
     locations: async (signal) => listLocations(ask, signal),
     start: async ({ load, settings, tags, schedule }: LoadStart, signal) => {

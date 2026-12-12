@@ -29,7 +29,9 @@ export async function namedSchedule(
   context: Context,
   { load, schedule }: { readonly load: string; readonly schedule: string },
 ): Promise<{ readonly found: Load; readonly named: LoadSchedule }> {
-  const found = (await loadsOf(context).list(context.signal)).find((each) => each.name === load);
+  const found = (await loadsOf(context).list(context.signal, load)).find(
+    (each) => each.name === load,
+  );
   if (found === undefined) {
     throw new CommandError("not_found", `There is no load named ${load}.`);
   }

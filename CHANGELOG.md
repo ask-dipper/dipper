@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Changing a load's cadence or time now reads recent runs only for that load. This reduces waiting and avoids 15-second timeouts caused by fetching every load's history. Upgrade step: none.
+
 ## 0.1.23
 
 - Developers can now read existing SQL snapshots with `dbt.snapshot.get` and draft comparison column changes with `dbt.snapshot.edit`. Check, preview and publish them as `dbt.snapshot`. Upgrade step: none.

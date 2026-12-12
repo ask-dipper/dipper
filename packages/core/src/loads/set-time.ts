@@ -112,7 +112,7 @@ async function applied(context: Context, changing: Changing, change: TimeChange)
     change.from === undefined
       ? withoutTime(now, settings.time)
       : withTime(now, settings, change.from);
-  await changeLoadConfiguration(
+  return changeLoadConfiguration(
     context,
     (before) => {
       const hadOwn = hasSetting(before, settings.cadence);
@@ -124,7 +124,7 @@ async function applied(context: Context, changing: Changing, change: TimeChange)
           message: `Put back ${name} at ${change.from ?? "the time Pipelines picks"}`,
           reload: async (runner) =>
             runner.reload(
-              { location, settled: (loads) => current(loads) === schedule.cron },
+              { location, only: name, settled: (loads) => current(loads) === schedule.cron },
               context.signal,
             ),
           restored: `Dipper put back ${change.from ?? "the time Pipelines picks"} in client.yaml.`,
@@ -133,10 +133,10 @@ async function applied(context: Context, changing: Changing, change: TimeChange)
     },
     async (runner) => {
       const outcome = await runner.reload(
-        { location, settled: (loads) => current(loads) === cron },
+        { location, only: name, settled: (loads) => current(loads) === cron },
         context.signal,
       );
-      return outcome.ok ? { result: undefined } : outcome;
+      return outcome.ok ? { result: outcome.load } : outcome;
     },
     `Dagster couldn't load ${name} at ${change.to}`,
   );
@@ -147,8 +147,12 @@ export async function setTime(context: Context, input: TimeInput): Promise<Stati
   if (change.from === change.to) {
     return { change, load: await loadShown(context, found) };
   }
-  await applied(context, { load: found, schedule: named, settings, cron }, change);
+  const verified = await applied(context, { load: found, schedule: named, settings, cron }, change);
   const now =
-    (await loadsOf(context).list(context.signal)).find((each) => each.name === input.load) ?? found;
+    verified ??
+    (await loadsOf(context).list(context.signal, input.load)).find(
+      (each) => each.name === input.load,
+    ) ??
+    found;
   return { change, load: await loadShown(context, now) };
 }
