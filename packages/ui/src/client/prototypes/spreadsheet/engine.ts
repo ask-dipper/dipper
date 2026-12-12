@@ -47,9 +47,12 @@ const actual: IStyleData = {
   vt: VerticalAlign.MIDDLE,
   n: { pattern: currency },
 };
+// Use a neutral fill on the whole locked sheet, including unused cells.
+const lockedFill = { rgb: token("hover") };
+const lockedStyle = { ff: family, bg: lockedFill };
 const sourceRows = [0, 3, 5];
 
-function sourceGrid(data: Dataset, valueStyle: IStyleData = actual): Grid {
+function sourceGrid(data: Dataset, valueStyle: IStyleData = { ...actual, bg: lockedFill }): Grid {
   const header: Record<number, ICellData> = { 0: { v: data.heading, s: band } };
   const cells: Grid = { 0: header };
   for (const [i, month] of data.months.entries()) {
@@ -163,6 +166,7 @@ function snapshot(): Partial<IWorkbookData> {
       },
       actuals: {
         ...dimensions,
+        defaultStyle: lockedStyle,
         id: "actuals",
         name: "Actuals",
         cellData: sourceGrid(baseData(false)),
@@ -294,6 +298,7 @@ export function mount(
         index: book.getSheets().length,
         sheet: mergeWorksheetSnapshotWithDefault({
           ...dimensions,
+          defaultStyle: lockedStyle,
           id,
           name: data.name,
           cellData: sourceGrid(data),

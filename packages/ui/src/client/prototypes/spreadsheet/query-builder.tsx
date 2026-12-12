@@ -1,5 +1,5 @@
-// #273. Compare a builder, recipes and an inline sentence without changing the workbook.
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Database, LockKeyhole } from "lucide-react";
+// #273. Two ways to prepare the same read-only warehouse tab.
+import { ArrowRight, Check, ChevronDown, Database, LockKeyhole } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { DialogContent, DialogDescription, DialogTitle } from "../../../vendor/shadcn/dialog.tsx";
@@ -11,6 +11,7 @@ import {
   firstQuery,
   metrics,
   sample,
+  sampleRequest,
   tabName,
   type Dataset,
   type Metric,
@@ -18,12 +19,11 @@ import {
   type Split,
 } from "./warehouse.ts";
 
-const measures: Metric[] = ["Revenue", "COGS", "Marketing"];
 const dimensions: Split[] = ["Channel", "Region", "Total"];
 const lengths: (3 | 6)[] = [3, 6];
 const periods = { 3: "Oct – Dec 2026", 6: "Jul – Dec 2026" };
 const groups = { Channel: "Channel", Region: "Region", Total: "No breakdown" };
-const variants = ["Builder", "Templates", "Sentence"];
+const modes = ["Browse metrics", "Ask Dipper"];
 interface Props {
   query: Query;
   update: (next: Query) => void;
@@ -105,15 +105,6 @@ function Options<T extends string | number>({ label, value, items, name, pick }:
 }
 function fields({ query, update }: Props) {
   return {
-    metric: {
-      label: "Metric",
-      items: measures,
-      name: metrics,
-      value: query.metric,
-      pick: (metric: Metric) => {
-        update({ ...query, metric });
-      },
-    },
     split: {
       label: "Break down by",
       items: dimensions,
@@ -134,47 +125,136 @@ function fields({ query, update }: Props) {
     },
   };
 }
-function VariantA(props: Props) {
-  const f = fields(props);
+const catalog = [
+  {
+    cube: "Orders",
+    entries: [
+      {
+        metric: "Revenue",
+        id: "orders.net_revenue",
+        definition: "Sales after discounts and returns, excluding tax and shipping.",
+      },
+      {
+        metric: "COGS",
+        id: "orders.cogs",
+        definition: "Cost of goods sold, excluding fulfillment and marketing.",
+      },
+    ],
+  },
+  {
+    cube: "Marketing",
+    entries: [
+      {
+        metric: "Marketing",
+        id: "marketing.spend",
+        definition: "Ad spend across paid marketing channels.",
+      },
+    ],
+  },
+] satisfies { cube: string; entries: { metric: Metric; id: string; definition: string }[] }[];
+
+function Browse({ query, update }: Props) {
+  const [search, setSearch] = useState("");
+  const words = search.trim().toLowerCase().split(/\s+/);
+  const results = catalog
+    .map(({ cube, entries }) => ({
+      cube,
+      entries: entries.filter(({ metric, id, definition }) => {
+        const text = [cube, metric, metrics[metric], id, definition].join(" ").toLowerCase();
+        return words.every((word) => text.includes(word));
+      }),
+    }))
+    .filter((group) => group.entries.length);
   return (
-    <div className="grid min-w-0 gap-6 sm:grid-cols-[180px_minmax(0,1fr)]">
-      <div className="space-y-4 border-r pr-4">
-        <Options {...f.metric} />
-        <Options {...f.split} />
-        <Options {...f.months} />
-      </div>
-      <Preview data={props.data} />
-    </div>
-  );
-}
-const examples: Query[] = [
-  firstQuery,
-  { metric: "Marketing", split: "Region", months: 6 },
-  { metric: "COGS", split: "Total", months: 3 },
-];
-function VariantB({ query, update, data }: Props) {
-  return (
-    <div className="min-w-0 space-y-5">
-      <div className="grid gap-2 sm:grid-cols-3">
-        {examples.map((ex) => (
-          <button
-            type="button"
-            key={ex.metric}
-            aria-pressed={tabName(ex) === tabName(query) && ex.months === query.months}
-            onClick={() => {
-              update(ex);
-            }}
-            className="rounded-control border p-3 text-left text-sm font-medium hover:bg-hover aria-pressed:border-info aria-pressed:bg-selected"
-          >
-            {tabName(ex)}
-            <span className="mt-1 block text-xs font-normal text-fg-2">{periods[ex.months]}</span>
-          </button>
+    <div className="space-y-3">
+      <Input
+        type="search"
+        aria-label="Search metrics"
+        placeholder="Search metrics or cubes"
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+        }}
+      />
+      <div className="max-h-72 space-y-3 overflow-auto">
+        {results.length === 0 && (
+          <p role="status" className="text-sm text-fg-2">
+            No matching metrics. Try revenue, cost or spend.
+          </p>
+        )}
+        {results.map(({ cube, entries }) => (
+          <fieldset key={cube}>
+            <legend className="mb-1 px-2 text-xs font-medium text-fg-2">{cube}</legend>
+            {entries.map(({ metric, id, definition }) => (
+              <button
+                type="button"
+                key={id}
+                title={id}
+                aria-pressed={metric === query.metric}
+                className="block w-full rounded-control p-2 text-left hover:bg-hover aria-pressed:bg-selected"
+                onClick={() => {
+                  update({ ...query, metric });
+                }}
+              >
+                <span className="flex items-center justify-between text-sm font-medium">
+                  {metrics[metric]}
+                  {metric === query.metric && <Check size={14} />}
+                </span>
+                <span className="mt-1 block text-xs leading-4 text-fg-2">{definition}</span>
+              </button>
+            ))}
+          </fieldset>
         ))}
       </div>
-      <Preview data={data} />
     </div>
   );
 }
+
+function Ask({ update, invalidate }: Props & { invalidate: () => void }) {
+  const [prompt, setPrompt] = useState("");
+  const [hint, setHint] = useState("");
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const result = sampleRequest(prompt);
+        if (typeof result === "string") {
+          setHint(result);
+          return;
+        }
+        update(result);
+        setHint("Preview ready. You can adjust the breakdown and dates before adding the tab.");
+      }}
+    >
+      <label className="block text-sm font-medium">
+        What data do you need?
+        <textarea
+          className="mt-2 block w-full resize-none rounded-control border bg-background p-3 text-sm font-normal"
+          rows={4}
+          value={prompt}
+          placeholder="Show marketing spend by region for the last 6 months"
+          onChange={(e) => {
+            invalidate();
+            setPrompt(e.target.value);
+            setHint("");
+          }}
+        />
+      </label>
+      <Button type="submit" size="sm" disabled={!prompt.trim()}>
+        Preview request <ArrowRight />
+      </Button>
+      <p role="status" className="text-xs leading-5 text-fg-2">
+        {hint}
+      </p>
+      <p className="text-xs leading-5 text-fg-2">
+        Sample requests support revenue, cost of goods or marketing spend by channel or region for 3
+        or 6 months.
+      </p>
+    </form>
+  );
+}
+
 function Pick<T extends string | number>(props: Choices<T>) {
   const [open, set] = useState(false);
   return (
@@ -195,12 +275,12 @@ function Pick<T extends string | number>(props: Choices<T>) {
     </Popover>
   );
 }
-function VariantC(props: Props) {
+function Results(props: Props) {
   const f = fields(props);
   return (
     <div className="min-w-0 space-y-5">
-      <p className="text-lg leading-10">
-        Show <Pick {...f.metric} /> for <Pick {...f.months} /> with{" "}
+      <p className="text-sm leading-8">
+        <strong>{metrics[props.query.metric]}</strong> monthly for <Pick {...f.months} /> with{" "}
         <Pick
           {...f.split}
           name={{
@@ -216,37 +296,6 @@ function VariantC(props: Props) {
   );
 }
 
-function initialVariant() {
-  const value = new URLSearchParams(window.location.search).get("variant");
-  return value === "B" ? 1 : value === "C" ? 2 : 0;
-}
-function Switch({ index, move }: { index: number; move: (delta: number) => void }) {
-  return (
-    <div className="absolute -bottom-14 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-primary px-2 py-1 text-xs whitespace-nowrap text-primary-foreground shadow-pop">
-      <button
-        type="button"
-        aria-label="Previous prototype"
-        className="p-1.5"
-        onClick={() => {
-          move(-1);
-        }}
-      >
-        <ArrowLeft size={15} />
-      </button>
-      {String.fromCharCode(65 + index)} · {variants[index]}
-      <button
-        type="button"
-        aria-label="Next prototype"
-        className="p-1.5"
-        onClick={() => {
-          move(1);
-        }}
-      >
-        <ArrowRight size={15} />
-      </button>
-    </div>
-  );
-}
 export function WarehouseDialog({
   editor,
   latest,
@@ -256,21 +305,23 @@ export function WarehouseDialog({
   latest: boolean;
   close: () => void;
 }): ReactNode {
-  const [variant, setVariant] = useState(initialVariant);
+  const [mode, setMode] = useState(0);
+  const [ready, setReady] = useState(false);
   const [query, update] = useState(firstQuery);
   const [name, rename] = useState<string>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const title = name ?? tabName(query);
   const data = sample(query, title, latest);
-  const Layout = [VariantA, VariantB, VariantC][variant] ?? VariantA;
-  function move(delta: number) {
-    const next = (variant + delta + variants.length) % variants.length;
-    const url = new URL(window.location.href);
-    url.searchParams.set("variant", String.fromCharCode(65 + next));
-    window.history.replaceState(null, "", url);
-    setVariant(next);
-  }
+  const props = {
+    query,
+    data,
+    update: (next: Query) => {
+      update(next);
+      setReady(true);
+      setError("");
+    },
+  };
   async function submit() {
     setBusy(true);
     try {
@@ -282,32 +333,54 @@ export function WarehouseDialog({
     }
   }
   return (
-    <DialogContent
-      onOpenAutoFocus={focusAfterMount}
-      className="top-[46%] block bg-card p-0 sm:max-w-4xl"
-      onKeyDown={(e) => {
-        if (
-          e.target instanceof HTMLElement &&
-          e.target.closest("input,textarea,[contenteditable]")
-        ) {
-          return;
-        }
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-          e.preventDefault();
-          e.stopPropagation();
-          move(e.key === "ArrowLeft" ? -1 : 1);
-        }
-      }}
-    >
-      <div className="max-h-[calc(90dvh-5rem)] overflow-auto p-6">
+    <DialogContent onOpenAutoFocus={focusAfterMount} className="block bg-card p-0 sm:max-w-5xl">
+      <div className="max-h-[90dvh] overflow-auto p-6">
         <DialogTitle className="flex items-center gap-2">
           <Database size={18} />
           Add warehouse tab
         </DialogTitle>
-        <DialogDescription className="mb-6 mt-1.5">
-          Choose monthly data to bring into Operating plan.
+        <DialogDescription className="sr-only">
+          Create a read-only tab using sample warehouse data.
         </DialogDescription>
-        <Layout query={query} update={update} data={data} />
+        <div className="my-5 flex gap-5 border-b">
+          {modes.map((label, index) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={mode === index}
+              disabled={busy}
+              onClick={() => {
+                setMode(index);
+                setReady(false);
+                setError("");
+              }}
+              className="-mb-px border-b-2 border-transparent pb-2 text-sm font-medium text-fg-2 aria-pressed:border-foreground aria-pressed:text-foreground"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="grid min-w-0 gap-6 sm:grid-cols-[260px_minmax(0,1fr)]">
+          <div className="sm:border-r sm:pr-5">
+            {mode === 0 ? (
+              <Browse {...props} />
+            ) : (
+              <Ask
+                {...props}
+                invalidate={() => {
+                  setReady(false);
+                }}
+              />
+            )}
+          </div>
+          {mode === 0 || ready ? (
+            <Results {...props} />
+          ) : (
+            <div className="grid place-items-center rounded-control border border-dashed p-6 text-center text-sm text-fg-2">
+              Your monthly preview will appear here.
+            </div>
+          )}
+        </div>
         {error && (
           <p role="alert" className="mt-4 text-sm text-bad">
             {error}
@@ -319,7 +392,8 @@ export function WarehouseDialog({
             <Input
               className="w-52"
               maxLength={31}
-              value={title}
+              disabled={mode !== 0 && !ready}
+              value={mode !== 0 && !ready ? "" : title}
               onChange={(e) => {
                 rename(e.target.value);
                 setError("");
@@ -330,7 +404,7 @@ export function WarehouseDialog({
             Cancel
           </Button>
           <Button
-            disabled={busy || !title.trim()}
+            disabled={busy || !title.trim() || (mode !== 0 && !ready)}
             onClick={() => {
               void submit();
             }}
@@ -339,7 +413,6 @@ export function WarehouseDialog({
           </Button>
         </div>
       </div>
-      <Switch index={variant} move={move} />
     </DialogContent>
   );
 }

@@ -41,7 +41,7 @@ export interface Dataset {
 
 export const firstQuery: Query = { metric: "Revenue", split: "Channel", months: 3 };
 export function tabName({ metric, split }: Query): string {
-  return split === "Total" ? metrics[metric] : `${metric} by ${split.toLowerCase()}`;
+  return split === "Total" ? metrics[metric] : `${metrics[metric]} by ${split.toLowerCase()}`;
 }
 
 function values(metric: Metric, latest: boolean, count: number): number[] {
@@ -88,4 +88,39 @@ export function sample(query: Query, name: string, latest: boolean): Dataset {
 }
 export function extent(data: Dataset): string {
   return `B2:${String.fromCharCode(65 + data.months.length)}${String(data.rows.length + 1)}`;
+}
+
+// Storybook only. Match a small vocabulary without sending a prompt to a model.
+export function sampleRequest(prompt: string): Query | string {
+  const matches: Metric[] = [];
+  if (/\b(revenue|sales)\b/i.test(prompt)) {
+    matches.push("Revenue");
+  }
+  if (/\b(cogs|cost of goods)\b/i.test(prompt)) {
+    matches.push("COGS");
+  }
+  if (/\b(marketing|spend)\b/i.test(prompt)) {
+    matches.push("Marketing");
+  }
+  const [metric] = matches;
+  if (!metric || matches.length !== 1) {
+    return "Choose one sample metric per request.";
+  }
+  const channel = /\bchannels?\b/i.test(prompt);
+  const region = /\bregions?\b/i.test(prompt);
+  if (channel && region) {
+    return "Choose either channel or region.";
+  }
+  if (
+    /\b(?:years?|weeks?|daily|weekly|quarterly|all time|by (?!channels?\b|regions?\b|month\b)|(?!(?:3|6)\b)\d+|twelve)\b/i.test(
+      prompt,
+    )
+  ) {
+    return "Try a monthly request for 3 or 6 months, optionally by channel or region.";
+  }
+  return {
+    metric,
+    split: channel ? "Channel" : region ? "Region" : "Total",
+    months: /\b(6|six)\b/i.test(prompt) ? 6 : 3,
+  };
 }
