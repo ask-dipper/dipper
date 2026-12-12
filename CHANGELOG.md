@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Each persistent stack gets a private sign-in database password. Upgrade step: [back up the database and restart the stack](docs/new-client.md#upgrade-the-sign-in-database) before starting the web app.
+
 ## 0.2.1
 
 - On hosts with Rust, large SQL queries and CSV downloads use less memory when reading results from Cube. Upgrade step: none.

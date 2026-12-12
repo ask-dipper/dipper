@@ -1,8 +1,11 @@
 // How the stack scripts choose a client folder, on a made-up second client in a temporary folder.
 // Stand-in pnpm and docker commands log what `pnpm stack` would run, so nothing starts.
+import { NODE } from "./test/node.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmod,
+  stat,
+  symlink,
   mkdir,
   mkdtemp,
   readdir,
@@ -17,6 +20,8 @@ import { beforeEach, describe, expect, it } from "bun:test";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLIENT = join(ROOT, "stack/client.sh");
+const POSTGRES = join(ROOT, "stack/postgres.compose.yaml");
+const SET_PASSWORD = "docker compose run --rm --no-deps -T postgres bash -s";
 /** This machine's short host name, as `hostname -s` gives it. */
 const HOST = hostname().split(".")[0] ?? "";
 
@@ -53,7 +58,12 @@ function run(command: readonly string[], env: Record<string, string> = {}): stri
     cwd: ROOT,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
-    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, DIPPER_ENV_FILE: repoEnv, ...env },
+    env: {
+      PATH: `${bin}:/usr/bin:/bin:${resolve(NODE, "..")}`,
+      HOME: home,
+      DIPPER_ENV_FILE: repoEnv,
+      ...env,
+    },
   });
 }
 
@@ -83,7 +93,12 @@ function attempt(env: Record<string, string>): { status: number | null; stderr: 
   const { status, stderr } = spawnSync(CLIENT, ["true"], {
     cwd: ROOT,
     encoding: "utf8",
-    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, DIPPER_ENV_FILE: repoEnv, ...env },
+    env: {
+      PATH: `${bin}:/usr/bin:/bin:${resolve(NODE, "..")}`,
+      HOME: home,
+      DIPPER_ENV_FILE: repoEnv,
+      ...env,
+    },
   });
   return { status, stderr };
 }
@@ -215,7 +230,9 @@ describe("stack/client.sh", () => {
     expect(set.get("DIPPER_DATA_DIR")).toBe(join(home, ".dipper/acme"));
     expect(set.get("DIPPER_CUBE_SECRET")).toBe("local-dev-only");
     expect(set.get("DIPPER_CUBE_URL")).toBe("http://localhost:4000/cubejs-api/v1");
-    expect(set.get("COMPOSE_FILE")).toBe(`${ROOT}/compose.yaml:${ROOT}/stack/acme.compose.yaml`);
+    expect(set.get("COMPOSE_FILE")).toBe(
+      `${ROOT}/compose.yaml:${ROOT}/stack/acme.compose.yaml:${POSTGRES}`,
+    );
     // What warehouse.get reads to call Acme's warehouse a lake.
     expect(set.get("CUBEJS_DB_TYPE")).toBe("duckdb");
     expect(set.get("CUBEJS_DB_DUCKDB_EXTENSIONS")).toBe("ducklake");
@@ -234,9 +251,7 @@ describe("stack/client.sh", () => {
     expect(set.get("DIPPER_CUBE_PORT")).toBe("4003");
     expect(set.get("DIPPER_CUBE_URL")).toBe("http://localhost:4003/cubejs-api/v1");
     expect(set.get("DIPPER_OUTBOUND_PROXY_URL")).toBe("http://127.0.0.1:4753");
-    expect(set.get("DIPPER_AUTH_DATABASE_URL")).toBe(
-      "postgres://dipper:local-dev-only@127.0.0.1:5435/dipper",
-    );
+    expect(set.get("DIPPER_AUTH_DATABASE_URL")).toBe("postgres://dipper@127.0.0.1:5435/dipper");
   });
 
   it("keeps a client's stack running after the machine restarts, and Acme's stopped", async () => {
@@ -257,7 +272,7 @@ describe("stack/client.sh", () => {
     expect(set.get("DIPPER_REPO")).toBe(client);
     expect(set.get("DIPPER_DATA_DIR")).toBe(join(home, ".dipper/clients/beta-dipper"));
     expect(set.get("DIPPER_CUBE_SECRET")).toBe("made-up");
-    expect(set.get("COMPOSE_FILE")).toBe(`${ROOT}/compose.yaml`);
+    expect(set.get("COMPOSE_FILE")).toBe(`${ROOT}/compose.yaml:${POSTGRES}`);
   });
 
   it("adds the lake overlay when the client's .env names a lake loaded by another stack", async () => {
@@ -272,7 +287,9 @@ describe("stack/client.sh", () => {
       ].join("\n"),
     );
     const set = settings({ DIPPER_CLIENT_DIR: client });
-    expect(set.get("COMPOSE_FILE")).toBe(`${ROOT}/compose.yaml:${ROOT}/stack/lake.compose.yaml`);
+    expect(set.get("COMPOSE_FILE")).toBe(
+      `${ROOT}/compose.yaml:${ROOT}/stack/lake.compose.yaml:${POSTGRES}`,
+    );
     expect(set.get("DIPPER_LAKE_VOLUME")).toBe("analytics-sample-shop_lake");
     expect(set.get("DIPPER_LAKE_NETWORK")).toBe("analytics-sample-shop_network");
   });
@@ -326,15 +343,71 @@ describe("pnpm stack", () => {
     expect(await ranLog()).toEqual([
       "pnpm acme",
       "pnpm acme:repo",
+      "docker compose stop postgres",
+      SET_PASSWORD,
       "docker compose up -d --wait --force-recreate --build",
       "docker build --quiet --tag dipper-sandbox:local --file stack/sandbox/Dockerfile .",
     ]);
+  });
+
+  it("keeps a stable, private Postgres password out of process settings, output and Docker arguments", async () => {
+    const env = { DIPPER_CLIENT_DIR: client };
+    const up = [join(ROOT, "stack/up.sh")];
+    const password = join(home, ".dipper/postgres/dipper-beta-dipper");
+    const first = run(up, env);
+    const value = (await readFile(password, "utf8")).trim();
+    expect(/^[a-f0-9]{64}$/u.test(value)).toBe(true);
+    expect((await stat(password)).mode & 0o777).toBe(0o600);
+    expect((await stat(join(home, ".dipper/postgres"))).mode & 0o777).toBe(0o700);
+    const set = settings(env);
+    expect(set.get("DIPPER_AUTH_DATABASE_PASSWORD_FILE")).toBe(password);
+    expect(set.get("DIPPER_AUTH_DATABASE_URL")).toBe("postgres://dipper@127.0.0.1:5435/dipper");
+    const second = run(up, env);
+    expect((await readFile(password, "utf8")).trim() === value).toBe(true);
+    for (const text of [first, second, ...(await ranLog()), ...set.values()]) {
+      expect(text.includes(value)).toBe(false);
+    }
+    run(up);
+    expect((await readFile(join(home, ".dipper/postgres/dipper"), "utf8")).trim() === value).toBe(
+      false,
+    );
+  });
+
+  it("refuses an unexpected password file before starting any service", async () => {
+    await mkdir(join(home, ".dipper/postgres"), { recursive: true, mode: 0o700 });
+    const elsewhere = join(home, "elsewhere");
+    await writeFile(elsewhere, "untouched");
+    await symlink(elsewhere, join(home, ".dipper/postgres/dipper-beta-dipper"));
+    expect(() => run([join(ROOT, "stack/up.sh")], { DIPPER_CLIENT_DIR: client })).toThrow();
+    expect(await readFile(elsewhere, "utf8")).toBe("untouched");
+    expect(await readdir(home)).not.toContain("ran.log");
+  });
+
+  it("does not start a network listener if the offline password upgrade fails", async () => {
+    await writeFile(
+      join(bin, "docker"),
+      ["#!/usr/bin/env bash", 'echo "docker $*" >>"$HOME/ran.log"', "[[ $2 != run ]]", ""].join(
+        "\n",
+      ),
+    );
+    expect(() => run([join(ROOT, "stack/up.sh")], { DIPPER_CLIENT_DIR: client })).toThrow();
+    expect(await ranLog()).toEqual(["docker compose stop postgres", SET_PASSWORD]);
+  });
+
+  it("keeps an explicitly configured external sign-in database for local Acme", () => {
+    const url = "postgres://custom@elsewhere:5432/auth";
+    const set = settings({ DIPPER_AUTH_DATABASE_URL: url });
+    expect(set.get("DIPPER_AUTH_DATABASE_URL")).toBe(url);
+    expect(set.has("DIPPER_AUTH_DATABASE_PASSWORD_FILE")).toBe(false);
+    expect(set.has("DIPPER_STACK_PASSWORD_FILE")).toBe(true);
   });
 
   it("starts another client's stack without copying or writing to its folder", async () => {
     const before = (await readdir(client, { recursive: true })).sort();
     run([join(ROOT, "stack/up.sh")], { DIPPER_CLIENT_DIR: client });
     expect(await ranLog()).toEqual([
+      "docker compose stop postgres",
+      SET_PASSWORD,
       "docker compose up -d --wait --force-recreate --build",
       "docker build --quiet --tag dipper-sandbox:local --file stack/sandbox/Dockerfile .",
     ]);
@@ -357,7 +430,7 @@ it("selects a bucket reader on the catalog network without a data volume", async
   expect(selected.get("CUBEJS_DB_TYPE")).toBe("duckdb");
   expect(selected.get("CUBEJS_DB_DUCKDB_EXTENSIONS")).toBe("ducklake,postgres,httpfs");
   expect(selected.get("COMPOSE_FILE")).toBe(
-    `${ROOT}/compose.yaml:${ROOT}/stack/lake-bucket.compose.yaml`,
+    `${ROOT}/compose.yaml:${ROOT}/stack/lake-bucket.compose.yaml:${POSTGRES}`,
   );
   expect(attempt({ ...bucket, DIPPER_LAKE_VOLUME: "volume" }).status).toBe(2);
   expect(attempt({ ...bucket, DIPPER_READY_QUERY: "" }).status).toBe(2);
@@ -366,7 +439,7 @@ it("selects a bucket reader on the catalog network without a data volume", async
 
 it("keeps Snowflake on the base stack and rejects a lake volume", () => {
   const snowflake = { DIPPER_CLIENT_DIR: client, CUBEJS_DB_TYPE: "snowflake" };
-  expect(settings(snowflake).get("COMPOSE_FILE")).toBe(`${ROOT}/compose.yaml`);
+  expect(settings(snowflake).get("COMPOSE_FILE")).toBe(`${ROOT}/compose.yaml:${POSTGRES}`);
   expect(
     attempt({ ...snowflake, DIPPER_LAKE_VOLUME: "lake", DIPPER_LAKE_NETWORK: "catalog" }).status,
   ).toBe(2);
