@@ -69,6 +69,7 @@ export function LoadsTable(props: LoadsTableProps): ReactNode {
 // the rows below the group from their previous positions, without stretching their text.
 function useDisclosure() {
   const frame = useRef<HTMLDivElement>(null);
+  const running = useRef<Animation[]>([]);
   const before = useRef<{ height: number; tops: Map<HTMLTableRowElement, number> } | undefined>(
     undefined,
   );
@@ -84,23 +85,35 @@ function useDisclosure() {
       ),
     );
     before.current = { height: box.getBoundingClientRect().height, tops };
+    // Measure the visible positions before canceling, then compare with untransformed rows.
+    for (const animation of running.current) {
+      animation.cancel();
+    }
+    running.current = [];
   };
   useLayoutEffect(() => {
     const box = frame.current;
     const old = before.current;
     before.current = undefined;
-    if (!box || !old) {
+    if (!box || !old || old.height === 0) {
       return;
     }
     const timing = { duration: MOVE_MS, easing: EASE_CSS };
     const height = box.querySelector("table")?.offsetHeight ?? box.scrollHeight;
-    box.animate([{ height: `${String(old.height)}px` }, { height: `${String(height)}px` }], timing);
+    running.current.push(
+      box.animate(
+        [{ height: `${String(old.height)}px` }, { height: `${String(height)}px` }],
+        timing,
+      ),
+    );
     for (const [row, top] of old.tops) {
       const delta = top - row.getBoundingClientRect().top;
       if (row.isConnected && delta !== 0) {
-        row.animate(
-          [{ transform: `translateY(${String(delta)}px)` }, { transform: "none" }],
-          timing,
+        running.current.push(
+          row.animate(
+            [{ transform: `translateY(${String(delta)}px)` }, { transform: "none" }],
+            timing,
+          ),
         );
       }
     }

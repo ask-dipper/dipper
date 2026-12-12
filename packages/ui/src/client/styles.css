@@ -442,7 +442,7 @@
   }
 
   /* New answers and expanded connector rows settle into place. */
-  --animate-row-in: row-in 150ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-row-in: row-in 150ms cubic-bezier(0.32, 0.72, 0, 1);
   @keyframes row-in {
     from {
       opacity: 0;
