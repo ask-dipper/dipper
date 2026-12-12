@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- After Pipelines 6 switches the lake, set `DIPPER_CLIENT_DIR` to the client repo and run `stack/lake-reader.sh bucket s3://bucket/prefix/ /absolute/reader.json` or `stack/lake-reader.sh disk volume` from Dipper. Use the exact prefix or volume from Pipelines. Set a file-backed `DIPPER_READY_QUERY` first. Only run `lake-cutover finish` after the reader succeeds. On failure keep launches paused, correct the settings and repeat the reader step.
 - Developers can now read existing SQL snapshots with `dbt.snapshot.get` and draft comparison column changes with `dbt.snapshot.edit`. Check, preview and publish them as `dbt.snapshot`. Upgrade step: none.
 
 ## 0.1.21
