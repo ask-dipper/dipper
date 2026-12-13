@@ -8,6 +8,7 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { signedIn } from "../surface.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadEach } from "../loads/reload.ts";
@@ -154,11 +155,20 @@ export const sourceKeySet = defineCommand({
         "Sign in to Dipper’s web app and enter the key in its form.",
       );
     }
-    const target = await keyed(context, source, connection, "set");
-    await mustNotBeListedPipes(context, target);
-    const { placement, sharing } = target;
-    const writer = { email: context.person.email, at: context.now(), confirmed };
-    const key = await writeKey(await credentialDirectory(context), placement, values, writer);
+    // Keep a save and its host confirmation together with the draft and client.yaml
+    // they were checked against. Release the lock before waiting for Dagster.
+    const { key, sharing } = await withWriteLock(
+      context.repoDir,
+      async () => {
+        const target = await keyed(context, source, connection, "set");
+        await mustNotBeListedPipes(context, target);
+        const writer = { email: context.person.email, at: context.now(), confirmed };
+        const folder = await credentialDirectory(context);
+        const saved = await writeKey(folder, target.placement, values, writer);
+        return { key: saved, sharing: target.sharing };
+      },
+      { signal: context.signal },
+    );
     const reloaded = await reloadFor(context, sharing);
     return {
       result: { source, ...(connection === undefined ? {} : { connection }), key, reloaded },
@@ -181,9 +191,15 @@ export const sourceKeyRemove = defineCommand({
   mcp: "developer",
   role: "developer",
   run: async ({ source, connection }, context) => {
-    const { placement, sharing } = await keyed(context, source, connection, "remove");
-    await mustBeUnread(context, placement, sharing);
-    await removeKey(await credentialDirectory(context), placement.file);
+    await withWriteLock(
+      context.repoDir,
+      async () => {
+        const { placement, sharing } = await keyed(context, source, connection, "remove");
+        await mustBeUnread(context, placement, sharing);
+        await removeKey(await credentialDirectory(context), placement.file);
+      },
+      { signal: context.signal },
+    );
     return { result: { source, key: { set: false } } };
   },
 });

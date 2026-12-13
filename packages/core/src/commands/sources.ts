@@ -20,7 +20,7 @@ import { readLibrary, unknownSource, type Preset } from "../sources/library.ts";
 import { findPresetOrPipe } from "../pipes/keys.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 import { AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
-import { addSource } from "../sources/turn-on.ts";
+import { addSource, requiredKey } from "../sources/turn-on.ts";
 import { sourcesOf } from "../sources/setup.ts";
 
 const SourceName = Type.Object(
@@ -191,13 +191,7 @@ export const sourceAdd = defineCommand({
   run: async (input, context) => {
     const { placement } = await placementFor(context, input.source, input.connection);
     const { preset } = placement;
-    const key = await keyStatus(sourcesOf(context).settingsDir, placement.file);
-    if (!key.set) {
-      throw new CommandError(
-        "invalid_input",
-        `${placement.label}'s key isn't set: source.key.form shows the person its form. Dagster can't load a source without it.`,
-      );
-    }
+    const key = await requiredKey(context, placement);
     const cadence = cadenceFor(preset, input.cadence);
     const start =
       input.start ??
