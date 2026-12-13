@@ -96,7 +96,7 @@ function lineOf({ key, color, stroke }: ChartSeries, time: boolean, reveal: numb
     // Monotone, so a line between buckets never overshoots past their values.
     <BandLine
       key={key}
-      valueKey={key}
+      dataKey={key}
       yAxisId={RIGHT}
       stroke={color}
       curve={time ? curveMonotoneX : undefined}

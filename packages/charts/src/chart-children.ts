@@ -1,4 +1,11 @@
-import { Children, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
+import {
+  Children,
+  type ComponentType,
+  Fragment,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 /** Charts read the same marks whether listed directly or grouped in fragments. */
 export function forEachChartChild(
@@ -20,4 +27,18 @@ export function forEachChartChild(
     });
   };
   visit(children);
+}
+
+/** Only the requested marks count as series. An area fill or overlaid line can use the same data key. */
+export function seriesProps<Props extends { readonly dataKey: string }>(
+  children: ReactNode,
+  mark: ComponentType<Props>,
+): Props[] {
+  const series: Props[] = [];
+  forEachChartChild(children, (child) => {
+    if (child.type === mark && isValidElement<Props>(child) && child.props.dataKey !== "") {
+      series.push(child.props);
+    }
+  });
+  return series;
 }

@@ -21,8 +21,10 @@ import { BAR_GAP } from "./band-slots.ts";
 import { BarActions, moveBarFocus } from "./bar-actions.ts";
 import { buildStackOffsets, computeBarValueScales } from "./bar-value-scales.ts";
 import { resolveDateFormat } from "./chart-formatters.ts";
-import { forEachChartChild } from "./chart-children.ts";
+import { Bar } from "./bar.tsx";
+import { seriesProps } from "./chart-children.ts";
 import {
+  chartCssVars,
   ChartProvider,
   type LineConfig,
   type Margin,
@@ -156,33 +158,13 @@ function useBarValueScales(options: {
   };
 }
 
-function nonEmptyString(value: unknown): string | undefined {
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
-
 function extractBarConfigs(children: ReactNode): LineConfig[] {
-  const configs: LineConfig[] = [];
-  forEachChartChild(children, (child) => {
-    if (typeof child.props !== "object" || child.props === null) {
-      return;
-    }
-    const props: Record<string, unknown> = Object.fromEntries(Object.entries(child.props));
-    const dataKey = nonEmptyString(props["dataKey"]);
-    if (dataKey === undefined) {
-      return;
-    }
-    const axis = props["yAxisId"];
-    configs.push({
-      dataKey,
-      stroke:
-        nonEmptyString(props["stroke"]) ??
-        nonEmptyString(props["fill"]) ??
-        "var(--chart-line-primary)",
-      strokeWidth: 0,
-      yAxisId: typeof axis === "string" || typeof axis === "number" ? axis : undefined,
-    });
-  });
-  return configs;
+  return seriesProps(children, Bar).map(({ dataKey, fill, yAxisId }) => ({
+    dataKey,
+    stroke: fill === undefined || fill === "" ? chartCssVars.linePrimary : fill,
+    strokeWidth: 0,
+    yAxisId,
+  }));
 }
 
 function useBarScales(

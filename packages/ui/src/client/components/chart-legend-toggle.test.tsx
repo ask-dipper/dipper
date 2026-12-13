@@ -263,13 +263,17 @@ describe("a combo chart's legend", () => {
     rows,
   };
 
-  it("leaves a measure out, with both axes as they were", async () => {
+  it("hides the line without changing either axis or the space for bars", async () => {
     const { container } = render(<ComboChart data={combo} />);
     await drawn(container, "g.band-line", 1);
     const axis = await axisOf(container);
+    const barWidth = () => Number(container.querySelector(`${BARS} rect`)?.getAttribute("width"));
+    const width = barWidth();
+    expect(width).toBeGreaterThan(0);
     fireEvent.click(item("New"));
     await drawn(container, "g.band-line", 0);
     expect(await axisOf(container)).toEqual(axis);
+    expect(barWidth()).toBe(width);
   });
 
   it("follows a hidden measure when measures are reordered", async () => {
