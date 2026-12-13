@@ -13,6 +13,26 @@ require_private_settings() {
   return 1
 }
 
+# Apply one assignment at a time. Only shell functions receive values. Never
+# evaluate a line, interpolate a dollar sign or write a second settings file.
+each_private_setting() {
+  local file=$1 apply=$2 line name value
+  [[ $file != /dev/null && ( -e $file || -L $file ) ]] || return 0
+  require_private_settings "$file" || return 1
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+    name=${BASH_REMATCH[1]}
+    value=${BASH_REMATCH[2]}
+    if [[ $value =~ ^\'(.*)\'$ || $value =~ ^\"(.*)\"$ ]]; then
+      value=${BASH_REMATCH[1]}
+    fi
+    if [[ -z $value ]]; then
+      continue
+    fi
+    "$apply" "$name" "$value" || return 1
+  done <"$file"
+}
+
 # Keep logs and process records out of other accounts' reach. New files start
 # private even when the caller's umask allows shared files. Existing files can
 # belong to an active server, so never truncate them during preflight.

@@ -127,6 +127,20 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
 - `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
 - `PGPASSWORD` is the reader password, from the reader password file.
 
+### Check the settings Cube reads
+
+Use `pnpm stack` or `pnpm client:restart` to recreate Cube. The stack only forwards
+`CUBEJS_*` settings and `DIPPER_READY_QUERY` from the client's file, plus the
+`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` catalog settings for
+DuckLake or `SNOWFLAKE_PRIVATE_KEY_BASE64` for Snowflake. The stack sets the cache
+and queue driver to memory. Keep each assignment on one line and use literal values.
+The stack does not expand dollar signs.
+
+If a custom `cube.js` reads another setting, give that setting a dedicated `CUBEJS_`
+name and update the reference. Keep Dipper's login, email and model credentials out
+of those settings. After upgrading, verify Cube is healthy with the new container.
+Retire the old container and rotate any credentials that may have been exposed.
+
 ### Isolate code runs
 
 On a built or publicly served web app, set `DIPPER_SANDBOX_RUNTIME` to a kernel sandbox

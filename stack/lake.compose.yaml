@@ -5,7 +5,7 @@
 # Cube mounts the lake's data files read-only at /lake/data, where the client's cube.js attaches
 # them, and joins the network where the lake's Postgres catalog answers. The catalog's read-only
 # login is in the client's .env as PGHOST, PGPORT, PGUSER, PGPASSWORD, and PGDATABASE, which Cube
-# gets with every other line of it (concept/data-stack.md#warehouse).
+# gets from stack/cube-settings.sh (concept/data-stack.md#warehouse).
 services:
   cube:
     volumes:

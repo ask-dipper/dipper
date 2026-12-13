@@ -7,22 +7,14 @@
 # shellcheck source=stack/private-settings.sh
 source "$(dirname "${BASH_SOURCE[0]}")/private-settings.sh"
 
+export_unset_setting() {
+  if [[ -z ${!1+set} ]]; then
+    export "$1=$2"
+  fi
+}
+
 load_env() {
-  local file=$1 line name value
-  [[ $file != /dev/null && ( -e $file || -L $file ) ]] || return 0
-  require_private_settings "$file" || return 1
-  while IFS= read -r line || [[ -n $line ]]; do
-    [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
-    name=${BASH_REMATCH[1]}
-    value=${BASH_REMATCH[2]}
-    if [[ $value =~ ^\'(.*)\'$ || $value =~ ^\"(.*)\"$ ]]; then
-      value=${BASH_REMATCH[1]}
-    fi
-    if [[ -z $value || -n ${!name+set} ]]; then
-      continue
-    fi
-    export "$name=$value"
-  done <"$file"
+  each_private_setting "$1" export_unset_setting
 }
 
 # A client's .env holds its secrets and warehouse login, so it loads only while its own git repo
