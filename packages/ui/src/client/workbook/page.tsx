@@ -16,6 +16,7 @@ import type { Editor, Focus } from "./editor.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
 import { availableCells, workbookWriter, type SaveState } from "./save.ts";
 import { openWithDraft } from "../drafts/open.ts";
+import { WarehouseBar } from "./warehouse.tsx";
 import { ReviewDraft } from "./review.tsx";
 import { Ranges } from "./ranges.tsx";
 import { SheetTabs, type SheetTab } from "./tabs.tsx";
@@ -421,10 +422,21 @@ function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Gri
   );
 }
 
-function Source({ grid }: { readonly grid: Grid }) {
+function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid }) {
   const sheet = grid.writer.snapshot().sheets.find((s) => s.id === grid.active);
   if (!sheet || sheet.kind === "sheet") {
     return null;
+  }
+  if (sheet.kind === "warehouse") {
+    const copy = async (name: string) => {
+      const id = `sheet-${crypto.randomUUID()}`;
+      await commit(page, grid, [{ op: "snapshot", sheetId: sheet.id, name, id }], {
+        sheetId: id,
+        name,
+        range: "A1",
+      });
+    };
+    return <WarehouseBar sheet={sheet} copy={page.editable ? copy : undefined} />;
   }
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs text-fg-2">
@@ -452,7 +464,7 @@ function SheetSurface(props: GridProps): ReactNode {
         {heading}
         <Controls page={props} grid={grid} />
       </div>
-      <Source grid={grid} />
+      <Source page={props} grid={grid} />
       {state.status === "failed" ? (
         <SaveProblem state={state} retry={retry} reopen={reopen} />
       ) : null}

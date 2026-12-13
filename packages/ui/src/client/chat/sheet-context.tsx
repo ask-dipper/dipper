@@ -31,7 +31,9 @@ export function SheetWelcome(): ReactNode {
     <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 overflow-auto px-5 pb-5 text-sm">
       <p className="font-semibold">What would you like to do?</p>
       <p className="text-fg-2">
-        Select cells to ask about a formula, change an assumption or see what it affects.
+        Select cells to change an assumption or trace a formula. To add a warehouse tab, describe a
+        metric and a breakdown, like “Monthly order value by channel for the last six complete
+        months.”
       </p>
     </div>
   );

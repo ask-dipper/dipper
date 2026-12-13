@@ -585,7 +585,7 @@ const column = (expanded: boolean): string =>
   );
 
 const FLOATING =
-  "fixed z-30 flex h-[min(32rem,calc(100dvh-var(--chrome)-4.5rem))] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width,400px)_-_10px))] bottom-[clamp(10px,var(--chat-bottom,52px),calc(100dvh_-_min(32rem,calc(100dvh_-_var(--chrome)_-_4.5rem))_-_10px))]";
+  "fixed z-30 flex h-[min(var(--chat-height,32rem),calc(100dvh-var(--chrome)-4.5rem))] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width,400px)_-_10px))] bottom-[clamp(10px,var(--chat-bottom,52px),calc(100dvh_-_min(var(--chat-height,32rem),calc(100dvh_-_var(--chrome)_-_4.5rem))_-_10px))]";
 
 const panelClass = (expanded: boolean): string =>
   cn(
@@ -622,6 +622,13 @@ function Greeting({
   );
 }
 
+function floatingClass(chat: ChatController) {
+  const preview = chat.view.questions.some((set) =>
+    set.questions.some((q) => q.warehouse !== undefined),
+  );
+  return cn(FLOATING, preview && "[--chat-height:41rem]");
+}
+
 export function ChatPanel({
   workbook,
   api,
@@ -648,7 +655,7 @@ export function ChatPanel({
       // Takes the keyboard out of the ask box, so letters are G keys again.
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={floating ? FLOATING : panelClass(expanded)}
+      className={floating ? floatingClass(chat) : panelClass(expanded)}
     >
       {expanded ? null : <WidthHandle {...handle} />}
       {floating ? <MoveChat panel={panel} /> : null}

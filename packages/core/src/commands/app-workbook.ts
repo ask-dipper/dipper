@@ -5,6 +5,8 @@ import {
   AppId,
   SheetId,
   WorkbookReading,
+  WarehouseSource,
+  WarehousePreview,
   WorkbookRange,
   WorkbookCreated,
   WorkbookOps,
@@ -13,7 +15,8 @@ import {
 } from "@dipper/contracts";
 import { saveWorkbook } from "../apps/workbook/save.ts";
 import { appFile, openApp } from "../apps/files.ts";
-import { stateOf } from "../apps/workbook/state.ts";
+import { previewOf } from "../apps/workbook/warehouse/results.ts";
+import { stateOf, editState } from "../apps/workbook/state.ts";
 import { materialize } from "../apps/workbook/links.ts";
 import { calculate, valueAt } from "../apps/workbook/calculate.ts";
 import { changeRepoFile } from "../change-repo.ts";
@@ -102,12 +105,50 @@ export const appWorkbookRead = defineCommand({
   },
 });
 
+export const appWorkbookPreview = defineCommand({
+  name: "app.workbook.preview",
+  description:
+    "Preview a read-only warehouse tab for a spreadsheet before adding it. Returns the selected dataset, layout, sample rows, resolved dates, truncation and a preview ID. Creates nothing.",
+  guidance:
+    "Use metric.list to find exact members and ask about ambiguous metrics first. Choose one cube or published view. Use separate tabs for incompatible metrics. Show the person the sample, filters, date range, shape and limits. Use the same source and preview ID in app.workbook.edit with addWarehouse.",
+  input: Type.Object(
+    { app: AppId, revision: Type.Integer({ minimum: 1 }), source: WarehouseSource },
+    strict,
+  ),
+  output: WarehousePreview,
+  effects: "read",
+  role: "editor",
+  example: {
+    app: "revenue-plan",
+    revision: 1,
+    source: {
+      layout: "monthly",
+      dataset: {
+        measures: ["orders.order_value"],
+        dimensions: ["orders.sales_channel"],
+        timeDimension: { dimension: "orders.ordered_at", granularity: "month" },
+      },
+      dates: { operator: "in_last", count: 6, unit: "month", completed: true },
+    },
+  },
+  run: async ({ app, revision, source }, context) => {
+    const state = await editState(context, app);
+    if (state.working.revision !== revision) {
+      throw new CommandError(
+        "conflict",
+        "The spreadsheet changed. Check the workbook and preview it again.",
+      );
+    }
+    return { result: await previewOf(context, source, revision) };
+  },
+});
+
 export const appWorkbookEdit = defineCommand({
   name: "app.workbook.edit",
   description:
     "Edits a spreadsheet atomically. Protected changes go into the shared draft, including changes to inputs feeding those outputs. Use app.get or, when there is a draft, app.draft.get for the current revision and sheet IDs. Add blank sheets, set row heights and column widths, replace cells including their formatting, or clear cells with null. Formulas start with = and reference tabs by name. To undo, send the returned undo as ops with the returned revision. A conflict requires reading again.",
   guidance:
-    "Use for spreadsheet apps only. Preserve the rest of a cell when changing the formula, value or formatting. Never send a formula's calculated value. Use defineRange for a named output and addOutput to link to a published range in another workbook. If a draft is returned, explain its impact and offer Review.",
+    "Use for spreadsheet apps only. Preserve the rest of a cell when changing the formula, value or formatting. Never send a formula's calculated value. Use app.workbook.preview before addWarehouse. Never write into a warehouse tab. Use snapshot only for an explicitly requested editable copy of workspace data. Use defineRange for a named output and addOutput to link to a published range in another workbook. If a draft is returned, explain its impact and offer Review.",
   input: Type.Object(
     {
       app: AppId,

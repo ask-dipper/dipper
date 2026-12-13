@@ -183,6 +183,7 @@ export {
   writeRef,
 } from "./apps/schema.ts";
 export type { DataComponent } from "./apps/schema.ts";
+export { WarehouseSource, WarehousePreview, type WarehousePlacement } from "./apps/warehouse.ts";
 export {
   Workbook,
   WorkbookCell,

@@ -33,6 +33,8 @@ import {
   WorkbookCreated,
   type WorkbookOp,
   WorkbookSaved,
+  WarehousePreview,
+  type WarehouseSource,
   OptionsResult,
   PinnedApp,
   Published,
@@ -440,6 +442,13 @@ export const api = {
   getApp: async (app: string): Promise<OpenedApp> => run("app.get", { app }, OpenedApp),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
+  previewWorkbook: async (
+    app: string,
+    revision: number,
+    source: WarehouseSource,
+    signal?: AbortSignal,
+  ): Promise<WarehousePreview> =>
+    run("app.workbook.preview", { app, revision, source }, WarehousePreview, signal),
   editWorkbook: async (app: string, revision: number, ops: WorkbookOp[]): Promise<WorkbookSaved> =>
     run("app.workbook.edit", { app, revision, ops }, WorkbookSaved),
   renameApp: async (app: string, title: string): Promise<AppSummary> => setApp(app, { title }),

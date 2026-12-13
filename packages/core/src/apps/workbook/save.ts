@@ -8,7 +8,8 @@ import { hashOf } from "../drafts/replay.ts";
 import type { DraftBody } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile } from "../files.ts";
-import { editWorkbook } from "../workbook.ts";
+import { attach, snapshot } from "./warehouse/results.ts";
+import { editWorkbook, type PreparedOp } from "../workbook.ts";
 import { assess, evaluate, sameContent, type Evaluated, type Links } from "./dependencies.ts";
 import { consumers, materialize } from "./links.ts";
 import { editState, stamp, update, type State } from "./state.ts";
@@ -25,7 +26,7 @@ function restyle(original: WorkbookCell | undefined, cell: WorkbookCell | null) 
   return Object.keys(result).length === 0 ? null : result;
 }
 
-function projection(state: State, op: WorkbookOp): WorkbookOp | undefined {
+function projection(state: State, op: PreparedOp): PreparedOp | undefined {
   const before = state.published.sheets.find((s) => s.id === op.sheetId);
   const working = state.working.sheets.find((s) => s.id === op.sheetId);
   if (!before && working) {
@@ -49,11 +50,11 @@ function projection(state: State, op: WorkbookOp): WorkbookOp | undefined {
   return { ...op, cells };
 }
 
-function proposedFile(state: State, ops: WorkbookOp[], next: Workbook) {
+function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
   if (!state.pending) {
     return { ...next, revision: state.published.revision + 1 };
   }
-  const safe: WorkbookOp[] = [];
+  const safe: PreparedOp[] = [];
   for (const op of ops) {
     const change = projection(state, op);
     if (!change) {
@@ -129,7 +130,7 @@ async function examine(
   context: Context,
   state: State,
   next: Workbook,
-  ops: WorkbookOp[],
+  ops: PreparedOp[],
   report: boolean,
 ) {
   const { published, working, app } = state;
@@ -155,6 +156,32 @@ async function examine(
   return { file, names: outputs.map((o) => o.name), impact: report ? impact : undefined };
 }
 
+async function prepare(context: Context, state: State, ops: WorkbookOp[]) {
+  const ready: PreparedOp[] = [];
+  const { app, working } = state;
+  for (const op of ops) {
+    if (op.op === "addWarehouse") {
+      const tab = await attach(
+        context,
+        app.id,
+        { id: op.sheetId, name: op.name, source: op.source },
+        op.preview,
+      );
+      ready.push({ ...op, tab });
+    } else if (op.op === "snapshot") {
+      const from = working.sheets.find((s) => s.id === op.sheetId);
+      const cells = await snapshot(context, app.id, from);
+      ready.push(
+        { op: "addSheet", sheetId: op.id, name: op.name },
+        { op: "setCells", sheetId: op.id, cells },
+      );
+    } else {
+      ready.push(op);
+    }
+  }
+  return ready;
+}
+
 interface Request {
   app: string;
   revision: number;
@@ -164,13 +191,14 @@ interface Request {
 
 export async function saveWorkbook(
   context: Context,
-  { app: id, revision, ops, report }: Request,
+  { app: id, revision, ops: requested, report }: Request,
 ): Promise<WorkbookSaved> {
   return changeRepoFile<WorkbookSaved>(context, appFile(id), async (text) => {
     const state = await editState(context, id);
     if (text === undefined) {
       throw new CommandError("invalid_input", "Choose a spreadsheet app.");
     }
+    const ops = await prepare(context, state, requested);
     const { workbook: next, undo } = editWorkbook(state.working, revision, ops);
     const analysis = await examine(
       context,

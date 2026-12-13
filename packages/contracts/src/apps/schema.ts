@@ -2,8 +2,8 @@
 // spans per row and references between parts, are in check.ts.
 import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
-import { filterTree, FilterOperator, Member } from "../cube/schema.ts";
-import { Grain } from "../dates/grain.ts";
+import { Member } from "../cube/schema.ts";
+import { CubeDataset } from "./dataset.ts";
 import { DateRangeValue } from "../dates/expression.ts";
 import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
@@ -29,64 +29,7 @@ export function parseRef(value: unknown): { name: string; bound?: "start" | "end
   return bound === "start" || bound === "end" ? { name, bound } : { name };
 }
 
-// Datasets (concept/datasets.md): Cube datasets, and derived datasets over them.
-
-const DatasetMemberFilter = Type.Object(
-  {
-    member: Member,
-    operator: FilterOperator,
-    values: Type.Optional(
-      Type.Array(Type.Union([Type.String(), Type.Number(), Type.Boolean()]), {
-        description: "Values, or inputs such as $channel and $range.start.",
-      }),
-    ),
-  },
-  strict,
-);
-export type DatasetMemberFilter = Static<typeof DatasetMemberFilter>;
-
-export const DatasetFilter = filterTree(DatasetMemberFilter);
-export type DatasetFilter = Static<typeof DatasetFilter>;
-
-export const CubeDataset = Type.Object(
-  {
-    source: Type.Optional(Type.Literal("cube")),
-    measures: Type.Optional(Type.Array(Member)),
-    dimensions: Type.Optional(Type.Array(Member)),
-    segments: Type.Optional(
-      Type.Array(Member, {
-        uniqueItems: true,
-        description:
-          "Filters saved in the Cube model by name, such as orders.returning_customers, kept beside filters. Each is of a cube the dataset's measures read or join. Prefer one that fits over repeating its filter.",
-      }),
-    ),
-    timeDimension: Type.Optional(
-      Type.Object(
-        {
-          dimension: Member,
-          granularity: Type.Optional(Grain),
-          dateRange: Type.Optional(
-            Type.String({ pattern: "^\\$[a-z][a-z0-9_]*$", description: "A date_range input." }),
-          ),
-        },
-        strict,
-      ),
-    ),
-    filters: Type.Optional(Type.Array(DatasetFilter)),
-    order: Type.Optional(
-      Type.Array(Type.Tuple([Member, Type.Union([Type.Literal("asc"), Type.Literal("desc")])])),
-    ),
-    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50_000 })),
-    compare: Type.Optional(
-      Type.Boolean({
-        description:
-          "Also fetches the period in the date input's compare. A chart or KPI shows the comparison only when its dataset has compare: true.",
-      }),
-    ),
-  },
-  strict,
-);
-export type CubeDataset = Static<typeof CubeDataset>;
+export { CubeDataset, DatasetFilter, type DatasetMemberFilter } from "./dataset.ts";
 
 /** SQL over the datasets declared above it (concept/datasets.md#derived-datasets). */
 export const DerivedDataset = Type.Object(

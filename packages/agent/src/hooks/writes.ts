@@ -217,9 +217,9 @@ export async function checkWrite(
   }
   const id = `write-${call.id}`;
   const shown = await shownOf(write.as, key.command, write.input);
-  const { question } = writeQuestion(key.command, write.input, shown);
+  const { question, warehouse } = writeQuestion(key.command, write.input, shown);
   const judged = { callId: call.id, command: write.command, input: write.input, question };
-  if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
+  if (routine === undefined && !warehouse && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
   const spec = writeOpenSpec(key, write.input, shown, routine);

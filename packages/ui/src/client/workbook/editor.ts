@@ -213,10 +213,13 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
     pending = true;
     queueMicrotask(flush);
   }
+  const kinds = new Map(options.workbook.sheets.map((s) => [s.id, s.kind]));
   function selected() {
-    const tabs = book
-      .getSheets()
-      .map((sheet) => ({ id: sheet.getSheetId(), name: sheet.getSheetName() }));
+    const tabs = book.getSheets().map((sheet) => ({
+      id: sheet.getSheetId(),
+      name: sheet.getSheetName(),
+      kind: kinds.get(sheet.getSheetId()) ?? "sheet",
+    }));
     options.selected(book.getActiveSheet().getSheetId(), tabs);
     options.highlight(focusOf(book));
   }

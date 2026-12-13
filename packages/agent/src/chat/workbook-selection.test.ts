@@ -1,5 +1,7 @@
 import type { Message } from "@earendil-works/pi-ai";
 import { contextFor, runCommand } from "@dipper/core";
+import { WarehousePreview, type WarehouseSource } from "@dipper/core/browser";
+import { Value } from "typebox/value";
 import { expect, it } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
@@ -149,3 +151,46 @@ it("denies a viewer the same edit even when they can read the selection", async 
   });
   expect(await run("app.get", { app })).toMatchObject({ result: { workbook: { revision: 2 } } });
 });
+
+it("previews the requested dataset, waits for approval and adds the same read-only result", async () => {
+  const { repoDir, run } = await ready();
+  const source: WarehouseSource = { layout: "flat", dataset: { measures: ["sales.net_revenue"] } };
+  const input = { app, revision: 2, source };
+  const first = await run("app.workbook.preview", input);
+  if (!first.ok || !Value.Check(WarehousePreview, first.result)) {
+    throw new Error("Expected a warehouse preview");
+  }
+  const { preview } = first.result;
+  const op = { op: "addWarehouse", name: "Actuals", sheetId: "actuals", source, preview };
+  const seen: Message[][] = [];
+  const t = await openChat(
+    cube,
+    owner,
+    [
+      runs("app.workbook.preview", input, "sample"),
+      runs(command, { app, revision: 2, ops: [op] }, "add-actuals"),
+      answerAfter(seen),
+    ],
+    { repoDir },
+  );
+  await t.agent.send(owner, t.id, { text: "Add a warehouse tab with net revenue", page });
+  await t.agent.idle(owner, t.id);
+  await eventually(() => {
+    expect(questionsIn(t.events)).toHaveLength(1);
+  });
+  const permission = questionsIn(t.events)[0]?.questions[0];
+  expect(permission?.warehouse).toEqual([{ ...input, preview }]);
+  expect(JSON.stringify(permission)).not.toContain("41200");
+  expect(permission?.question).toBe("Add Actuals to Operating plan?");
+  expect(permission?.options[0]?.description).toContain("read-only");
+  expect(await run("app.get", { app })).toMatchObject({ result: { workbook: { revision: 2 } } });
+  await t.agent.answer(owner, t.id, "write-add-actuals", [{ question: 0, picked: ["Allow"] }]);
+  await t.agent.idle(owner, t.id);
+  await eventually(() => {
+    expect(seen).toHaveLength(1);
+  });
+  expect(JSON.stringify(seen)).toContain("41200");
+  expect(
+    await run("app.workbook.read", { app, sheetId: "actuals", range: "A2", revision: 3 }),
+  ).toMatchObject({ result: { cells: [{ result: 41200 }] } });
+}, 20000);

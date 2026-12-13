@@ -8,8 +8,13 @@ import {
   MAX_WORKBOOK_BYTES,
   MAX_SHEETS,
 } from "@dipper/contracts";
+import type { WarehouseSheet } from "./workbook/warehouse/positions.ts";
 import { applyName, rangesProblem } from "./workbook/names.ts";
 import { CommandError } from "../errors.ts";
+
+export type PreparedOp =
+  | Exclude<WorkbookOp, { op: "snapshot" | "addWarehouse" }>
+  | (Extract<WorkbookOp, { op: "addWarehouse" }> & { tab: WarehouseSheet });
 
 function cellProblem(cell: WorkbookCell): string | undefined {
   const content = [cell.text, cell.formula, cell.value].filter((v) => v !== undefined);
@@ -32,6 +37,16 @@ function sheetProblem(sheets: WorkbookSheet[], id: string, name: string): string
   return undefined;
 }
 
+function containsResults(sheet: WorkbookSheet) {
+  if (sheet.kind === "sheet") {
+    return false;
+  }
+  if (Object.keys(sheet.cells).length > 0) {
+    return true;
+  }
+  return sheet.kind === "output" ? sheet.label !== undefined : sheet.status !== undefined;
+}
+
 function definitionProblem(book: Workbook): string | undefined {
   const seen: WorkbookSheet[] = [];
   let count = 0;
@@ -40,10 +55,7 @@ function definitionProblem(book: Workbook): string | undefined {
     if (duplicate !== undefined) {
       return duplicate;
     }
-    if (
-      sheet.kind !== "sheet" &&
-      (Object.keys(sheet.cells).length > 0 || sheet.label !== undefined)
-    ) {
+    if (containsResults(sheet)) {
       return "A linked sheet stores a source, never its results.";
     }
     seen.push(sheet);
@@ -114,7 +126,7 @@ function replaceCells(
 
 function addSheet(
   sheets: WorkbookSheet[],
-  op: Extract<WorkbookOp, { op: "addSheet" | "addOutput" }>,
+  op: Extract<PreparedOp, { op: "addSheet" | "addOutput" | "addWarehouse" }>,
 ): WorkbookOp {
   const id = op.sheetId;
   const problem = sheetProblem(sheets, id, op.name);
@@ -126,17 +138,19 @@ function addSheet(
   }
   const common = { id, name: op.name, cells: {} };
   sheets.push(
-    op.op === "addOutput"
-      ? { ...common, kind: "output", source: op.source }
-      : { ...common, kind: "sheet" },
+    op.op === "addWarehouse"
+      ? op.tab
+      : op.op === "addOutput"
+        ? { ...common, kind: "output", source: op.source }
+        : { ...common, kind: "sheet" },
   );
   return { op: "removeSheet", sheetId: id };
 }
 
-function apply(book: Workbook, op: WorkbookOp): WorkbookOp {
+function apply(book: Workbook, op: PreparedOp): WorkbookOp {
   const { sheets } = book;
   const id = op.sheetId;
-  if (op.op === "addSheet" || op.op === "addOutput") {
+  if (op.op === "addSheet" || op.op === "addOutput" || op.op === "addWarehouse") {
     return addSheet(sheets, op);
   }
   if (op.op === "defineRange" || op.op === "removeRange") {
@@ -186,6 +200,15 @@ function removeSheet(sheets: WorkbookSheet[], sheet: WorkbookSheet): WorkbookOp 
     );
   }
   sheets.pop();
+  if (sheet.kind === "warehouse") {
+    return {
+      op: "addWarehouse",
+      sheetId: sheet.id,
+      name: sheet.name,
+      source: sheet.source,
+      preview: sheet.placement.preview,
+    };
+  }
   if (sheet.kind === "output") {
     return { op: "addOutput", sheetId: sheet.id, name: sheet.name, source: sheet.source };
   }
@@ -196,7 +219,7 @@ function removeSheet(sheets: WorkbookSheet[], sheet: WorkbookSheet): WorkbookOp 
 export function editWorkbook(
   current: Workbook,
   revision: number,
-  ops: WorkbookOp[],
+  ops: PreparedOp[],
 ): { workbook: Workbook; undo: WorkbookOp[] } {
   if (current.revision !== revision) {
     throw new CommandError(

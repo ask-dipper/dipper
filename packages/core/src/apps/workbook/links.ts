@@ -13,6 +13,7 @@ import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { listAppIds, openApp, readApp } from "../files.ts";
 import { canSee } from "../permissions.ts";
+import { warehouse } from "./warehouse/results.ts";
 import { valueAt } from "./calculate.ts";
 import { evaluate, type Evaluated, type Links } from "./dependencies.ts";
 
@@ -153,12 +154,16 @@ export async function materialize(
   book: Workbook,
   visited: string[] = [],
 ): Promise<Workbook> {
-  if (!book.sheets.some((sheet) => sheet.kind === "output")) {
+  if (book.sheets.every((sheet) => sheet.kind === "sheet")) {
     return book;
   }
   const sheets: WorkbookSheet[] = [];
   for (const sheet of book.sheets) {
-    sheets.push(sheet.kind === "output" ? await linked(context, sheet, [...visited, id]) : sheet);
+    if (sheet.kind === "warehouse") {
+      sheets.push(await warehouse(context, id, sheet));
+    } else {
+      sheets.push(sheet.kind === "output" ? await linked(context, sheet, [...visited, id]) : sheet);
+    }
   }
   return { ...book, sheets };
 }

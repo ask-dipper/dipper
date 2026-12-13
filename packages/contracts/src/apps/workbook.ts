@@ -1,6 +1,7 @@
 // The client owns the authored cells. Engine snapshots also contain calculation results,
 // permission resources and selection state, none of which belong in an app file.
 import Type, { type Static } from "typebox";
+import { WarehouseSource, WarehousePlacement, WarehouseStatus, PreviewId } from "./warehouse.ts";
 import { AppId } from "./id.ts";
 import { strict } from "../strict.ts";
 
@@ -79,6 +80,16 @@ const Sheet = Type.Union([
   Type.Object(
     {
       ...CommonSheet,
+      kind: Type.Literal("warehouse"),
+      source: WarehouseSource,
+      placement: WarehousePlacement,
+      status: Type.Optional(WarehouseStatus),
+    },
+    strict,
+  ),
+  Type.Object(
+    {
+      ...CommonSheet,
       kind: Type.Literal("output"),
       source: OutputSource,
       label: Type.Optional(Type.String()),
@@ -121,6 +132,33 @@ export const Workbook = Type.Object(
 export type Workbook = Static<typeof Workbook>;
 
 export const WorkbookOp = Type.Union([
+  Type.Object(
+    {
+      op: Type.Literal("addWarehouse"),
+      sheetId: SheetId,
+      name: SheetName,
+      source: WarehouseSource,
+      preview: PreviewId,
+    },
+    {
+      ...strict,
+      description:
+        "Add a read-only tab with the exact source and preview ID returned by app.workbook.preview.",
+    },
+  ),
+  Type.Object(
+    {
+      op: Type.Literal("snapshot"),
+      sheetId: SheetId,
+      id: SheetId,
+      name: SheetName,
+    },
+    {
+      ...strict,
+      description:
+        "Copy a warehouse tab to a new editable sheet with its own id and name, only for results everyone can read.",
+    },
+  ),
   Type.Object(
     { op: Type.Literal("defineRange"), ...RangeFields },
     {

@@ -15,6 +15,7 @@ import {
   ThinkingLevel,
   ViewOpened,
   WorkbookSelection,
+  WarehouseSource,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -80,7 +81,17 @@ export const strictQuestions = questionSchemas(true);
  * One of the agent's multiple-choice questions (concept/chat.md#asking-questions), as the person
  * sees it. Dipper adds the Other choice.
  */
-export const Question = loose.Question;
+const WarehouseRequest = Type.Object({
+  app: Type.String(),
+  revision: Type.Integer({ minimum: 1 }),
+  source: WarehouseSource,
+  preview: Type.String(),
+});
+export const Question = Type.Object({
+  ...loose.Question.properties,
+  // Only Dipper can add a preview. Re-read it as the signed-in person instead of storing rows here.
+  warehouse: Type.Optional(Type.Array(WarehouseRequest)),
+});
 export type Question = Static<typeof Question>;
 
 const Kind = Type.Union([Type.Literal("ask"), Type.Literal("host"), Type.Literal("write")]);

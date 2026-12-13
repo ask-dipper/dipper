@@ -1,10 +1,11 @@
 import { MAX_SHEETS, SheetName, type WorkbookSheet } from "@dipper/core/browser";
-import { PlusIcon, FileSpreadsheetIcon, FileUpIcon } from "lucide-react";
+import { DatabaseIcon, Link2Icon, PlusIcon, FileSpreadsheetIcon, FileUpIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Value } from "typebox/value";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
+import { usePageChat } from "../page-chat.ts";
 import { ActionDialog } from "../components/action-dialog.tsx";
 
 import {
@@ -22,7 +23,9 @@ interface SheetActions {
   readonly upload: (name: string, cells: WorkbookSheet["cells"]) => Promise<void>;
 }
 
-export type SheetTab = Pick<WorkbookSheet, "id" | "name">;
+export type SheetTab = Pick<WorkbookSheet, "id" | "name"> & {
+  readonly kind?: WorkbookSheet["kind"];
+};
 interface TabsProps {
   readonly gridId: string;
   readonly tabs: readonly SheetTab[];
@@ -33,6 +36,7 @@ interface TabsProps {
 
 type Mode = "blank" | "csv";
 function NewTab({ open, full }: { readonly open: (mode: Mode) => void; readonly full: boolean }) {
+  const chat = usePageChat();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -56,6 +60,16 @@ function NewTab({ open, full }: { readonly open: (mode: Mode) => void; readonly 
         >
           <FileSpreadsheetIcon aria-hidden="true" />
           Blank sheet
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={!chat}
+          onSelect={() => {
+            chat?.ask({ text: "" });
+          }}
+          title={chat ? "Describe a dataset in Ask Dipper" : "Chat is unavailable on this server."}
+        >
+          <DatabaseIcon aria-hidden="true" />
+          Warehouse data
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
@@ -203,7 +217,7 @@ export function SheetTabs({ gridId, tabs, active, select, actions }: TabsProps):
     <div className="flex shrink-0 items-center border-t bg-card">
       {actions === undefined ? null : <AddSheet tabs={tabs} actions={actions} />}
       <div role="tablist" aria-label="Sheets" ref={list} className="flex overflow-x-auto">
-        {tabs.map(({ id, name }, i) => (
+        {tabs.map(({ id, name, kind }, i) => (
           <button
             key={id}
             type="button"
@@ -211,7 +225,7 @@ export function SheetTabs({ gridId, tabs, active, select, actions }: TabsProps):
             aria-selected={active === id}
             aria-controls={gridId}
             tabIndex={active === id ? 0 : -1}
-            className="h-10 shrink-0 border-r px-4 text-sm font-medium text-fg-2 hover:bg-hover focus-visible:outline-offset-[-3px] aria-selected:bg-selected aria-selected:text-foreground aria-selected:shadow-[inset_0_-2px_0_var(--theme-info)]"
+            className="flex h-10 shrink-0 items-center gap-1.5 border-r px-4 text-sm font-medium text-fg-2 hover:bg-hover focus-visible:outline-offset-[-3px] aria-selected:bg-selected aria-selected:text-foreground aria-selected:shadow-[inset_0_-2px_0_var(--theme-info)]"
             onKeyDown={(event) => {
               if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
                 return;
@@ -229,6 +243,8 @@ export function SheetTabs({ gridId, tabs, active, select, actions }: TabsProps):
               select(id);
             }}
           >
+            {kind === "warehouse" ? <DatabaseIcon className="size-3.5" aria-hidden="true" /> : null}
+            {kind === "output" ? <Link2Icon className="size-3.5" aria-hidden="true" /> : null}
             {name}
           </button>
         ))}

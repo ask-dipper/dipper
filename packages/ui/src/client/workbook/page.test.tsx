@@ -1,4 +1,4 @@
-import type { LiveApp } from "@dipper/core/browser";
+import type { LiveApp, WorkbookSheet } from "@dipper/core/browser";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "bun:test";
 import { appPageApi } from "../../../test/client/pages/app-page-fixtures.ts";
@@ -6,6 +6,8 @@ import { appSummary, draftView } from "../../../test/client/fake-api.ts";
 import { reportWrote } from "../data/change-signal.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
 import { ApiError } from "../response.ts";
+import { PageChatProvider } from "../page-chat.ts";
+import { WarehouseBar } from "./warehouse.tsx";
 import { SheetTabs } from "./tabs.tsx";
 
 const tab = { id: "sheet-1", name: "Sheet1" };
@@ -171,4 +173,52 @@ test("a linked tab identifies its source and read-only state beside the visible 
   render(<AppPage id={app.id} api={appPageApi({ ...app, workbook })} />);
   expect(await screen.findByText("Read-only")).toBeDefined();
   expect(screen.getByText(/Operating plan · quarter_revenue/)).toBeDefined();
+});
+
+test("Warehouse data opens the real chat without sending a message or changing the grid", async () => {
+  const ask = vi.fn();
+  const actions = { blank: vi.fn(), upload: vi.fn(), available: 100 };
+  render(
+    <PageChatProvider value={{ ask, open: vi.fn(), conversations: [] }}>
+      <SheetTabs tabs={[tab]} gridId="grid" active={tab.id} select={vi.fn()} actions={actions} />
+    </PageChatProvider>,
+  );
+  await chooseSheet("Warehouse data");
+  expect(ask).toHaveBeenCalledWith({ text: "" });
+  expect(actions.blank).not.toHaveBeenCalled();
+  expect(actions.upload).not.toHaveBeenCalled();
+});
+
+test("the source explains restricted data and only editors can make a permitted copy", async () => {
+  const placed = {
+    rows: [],
+    columns: [],
+    preview: "a".repeat(64),
+    refreshedAt: "2026-12-01T12:00:00Z",
+  };
+  const sheet = {
+    id: "actuals",
+    name: "Actuals",
+    kind: "warehouse",
+    cells: {},
+    placement: placed,
+    source: { dataset: { measures: ["orders.count"] }, layout: "flat" },
+    status: { loadedAt: placed.refreshedAt, truncated: true, canSnapshot: false },
+  } satisfies Extract<WorkbookSheet, { kind: "warehouse" }>;
+  const copy = vi.fn(async () => Promise.resolve());
+  const { rerender } = render(<WarehouseBar sheet={sheet} copy={copy} />);
+  expect(screen.getByText("Read-only")).toBeDefined();
+  expect(screen.getByText(/Limited result/u)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Make editable copy" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Warehouse source" }));
+  expect(await screen.findByText("orders.count")).toBeDefined();
+  expect(screen.getByText(/everyone in the workspace/u)).toBeDefined();
+  fireEvent.keyDown(document, { key: "Escape" });
+  const permitted = { ...sheet, status: { ...sheet.status, canSnapshot: true } };
+  rerender(<WarehouseBar sheet={permitted} copy={undefined} />);
+  expect(screen.queryByRole("button", { name: "Make editable copy" })).toBeNull();
+  rerender(<WarehouseBar sheet={permitted} copy={copy} />);
+  fireEvent.click(screen.getByRole("button", { name: "Make editable copy" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create copy" }));
+  expect(copy).toHaveBeenCalledWith("Actuals copy");
 });

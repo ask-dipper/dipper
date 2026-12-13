@@ -26,6 +26,8 @@ export {
 export { boundOf } from "@dipper/contracts";
 export {
   Workbook,
+  WarehousePreview,
+  WarehouseSource,
   WorkbookCell,
   type OutputInfo,
   type NamedRange,
