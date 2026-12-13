@@ -8,7 +8,7 @@ import { AFTER_TRIM, TRIM_CHECK_JOB, TRIM_JOB, type Drops } from "../loads/drop-
 import type { LoadHistories } from "../loads/history.ts";
 import { startedRuns } from "../loads/followed.ts";
 import { warningsDigest } from "../loads/history-trim-report.ts";
-import { TrimPreview } from "../loads/history-trim.ts";
+import { TrimPreview, TrimStatus } from "../loads/history-trim.ts";
 import { runCommand } from "../registry.ts";
 import { headCommit } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
@@ -517,6 +517,47 @@ it("keeps a later history start when there are no rows to remove", async () => {
   expect(await clientYaml()).toContain(`retain_from: ${PREVIEW.cutoff}`);
 });
 
+it("shows the counts and receipt in a partial report but refuses to rebuild from it", async () => {
+  const { ctx, get, loads, trimBuild, preview, detail } = await setup();
+  const applied: OneRun = {
+    ...preview,
+    id: "trim",
+    reported: [
+      { step: "another_step", details: detail },
+      {
+        step: "trim_history",
+        details: {
+          mode: "apply",
+          source: detail.source,
+          cutoff: detail.cutoff,
+          receipt_run: "trim",
+          "removed:orders": "0",
+          "removed:negative": "-2",
+          "removed:fraction": "0.5",
+          "removed:unsafe": "9007199254740992",
+        },
+      },
+    ],
+  };
+  get.mockResolvedValue(applied);
+  const status = await runCommand("load.history.trim.status", { run: "trim" }, ctx);
+  if (!status.ok || !Value.Check(TrimStatus, status.result)) {
+    throw new Error("Expected the partial report.");
+  }
+  expect(status.result.rows).toEqual({ orders: 0 });
+  expect(status.result.receipt).toBe("trim");
+  expect(status.result.appliedBy).toBe(ctx.person.email);
+  expect(status.result.cutoff).toBeUndefined();
+  expect(status.result.timeZone).toBeUndefined();
+  expect(trimBuild).toHaveBeenCalledTimes(1);
+  expect(await runCommand("load.history.trim.rebuild", { run: "trim" }, ctx)).toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  expect(trimBuild).toHaveBeenCalledTimes(1);
+  expect(loads.start).not.toHaveBeenCalled();
+});
+
 it("starts one build from a receipt and retries only the build", async () => {
   const { ctx, loads, startTrim, trimBuild, get, preview, detail } = await setup();
   const applied: OneRun = {
@@ -555,11 +596,13 @@ it("reconciles a completed apply from Dagster after a restart without retrying a
     id,
     reported: [{ step: "trim_history", details: { ...detail, mode, receipt_run } }],
   });
-  const runs = new Map([
+  const runs = new Map<string, OneRun>([
     ["trim", job("trim", "apply", "trim")],
     ["alias", job("alias", "apply", "trim")],
     ["preview", job("preview", "preview", "preview")],
     ["mismatch", job("mismatch", "apply", "mismatch")],
+    ["failed", { ...job("failed", "apply", "failed"), status: "failed" }],
+    ["other", { ...job("other", "apply", "other"), job: TRIM_CHECK_JOB }],
   ]);
   get.mockImplementation(async (id) => Promise.resolve(runs.get(id)));
   const builds = new Map<string, { id: string; status: "failed" }>([

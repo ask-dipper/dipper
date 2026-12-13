@@ -8,7 +8,8 @@ import { CommandError } from "../errors.ts";
 import { Day, HistoryCanceled, HistoryStarted, LoadHistory } from "../loads/history.ts";
 import { historiesOf } from "../loads/guard.ts";
 import { historySetting } from "../loads/history-extend.ts";
-import { trimActivity, trimSupport } from "../loads/history-trim-configuration.ts";
+import { trimSupport } from "../loads/history-trim-configuration.ts";
+import { trimActivity } from "../loads/history-trim-report.ts";
 
 const LoadName = Type.String({ description: "The load's name, as load.list gives it." });
 

@@ -1,6 +1,5 @@
 // The destructive cutoff is confirmed in Dipper and applied only by the named Pipelines job.
 import Type from "typebox";
-import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
 import type { OneRun } from "../loads/run-reader.ts";
 import { CommandError } from "../errors.ts";
@@ -8,9 +7,7 @@ import {
   TRIM_APPLY,
   TRIM_WARNINGS,
   TRIM_CHECK_JOB,
-  TRIM_CHECK_REPORT_STEP,
   TRIM_JOB,
-  TRIM_REPORT_STEP,
   trimApplyKey,
 } from "../loads/drop-runner.ts";
 import { historiesOf } from "../loads/guard.ts";
@@ -22,15 +19,12 @@ import {
   ready,
   reviewedRevisions,
   warningsDigest,
-  TrimReady,
+  trimStatus,
+  readTrimRun,
+  readProjectCheck,
 } from "../loads/history-trim-report.ts";
 import { TrimPreview, TrimStatus } from "../loads/history-trim.ts";
-import {
-  checkedRun,
-  configureTrim,
-  report,
-  trimSupport,
-} from "../loads/history-trim-configuration.ts";
+import { configureTrim, trimSupport } from "../loads/history-trim-configuration.ts";
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
 import type { Placement } from "../sources/placement.ts";
@@ -145,14 +139,13 @@ function checkPreview(context: Context, confirm: Confirm, preview: OneRun) {
 }
 
 async function verified(context: Context, confirm: Confirm) {
-  const preview = await checkedRun(context, confirm.preview, TRIM_JOB);
-  const check = await checkedRun(context, confirm.projectCheck, TRIM_CHECK_JOB);
+  const preview = await readTrimRun(context, confirm.preview);
+  const { run: check, source } = await readProjectCheck(context, confirm.projectCheck);
   const fields = checkPreview(context, confirm, preview);
-  const checkDetails = report(check, TRIM_CHECK_REPORT_STEP);
   if (
     check.startedBy !== context.person.email ||
     check.status !== "succeeded" ||
-    checkDetails["source"] !== fields.source
+    source !== fields.source
   ) {
     throw new CommandError(
       "conflict",
@@ -221,31 +214,6 @@ export const loadHistoryTrimApply = defineCommand({
   },
 });
 
-function rowCounts(fields: Readonly<Record<string, string>>) {
-  const result: Record<string, number> = {};
-  for (const [key, count] of Object.entries(fields)) {
-    if (key.startsWith("removed:") && /^\d+$/u.test(count) && Number.isSafeInteger(Number(count))) {
-      result[key.slice("removed:".length)] = Number(count);
-    }
-  }
-  return result;
-}
-
-async function trimAudit(context: Context, run: OneRun, receipt: string | undefined) {
-  if (receipt === undefined) {
-    return {};
-  }
-  const original = receipt === run.id ? run : await context.runs?.get(receipt, context.signal);
-  const { startedBy, endedAt } = original ?? {};
-  const build = await jobs(context).trimBuild(receipt, context.signal);
-  return {
-    receipt,
-    ...(startedBy === undefined ? {} : { appliedBy: startedBy }),
-    ...(endedAt === undefined ? {} : { appliedAt: endedAt }),
-    ...(build === undefined ? {} : { build }),
-  };
-}
-
 export const loadHistoryTrimStatus = defineCommand({
   name: "load.history.trim.status",
   description: "Reads a trim preview or deletion, its row counts and its linked reporting build.",
@@ -256,21 +224,7 @@ export const loadHistoryTrimStatus = defineCommand({
   effects: "read",
   role: "developer",
   mcp: "developer",
-  run: async ({ run: id }, context) => {
-    const run = await checkedRun(context, id, TRIM_JOB);
-    const fields = report(run, TRIM_REPORT_STEP);
-    const audit = await trimAudit(context, run, fields["receipt_run"]);
-    return {
-      result: {
-        run,
-        rows: rowCounts(fields),
-        ...(!Value.Check(TrimReady, fields)
-          ? {}
-          : { cutoff: fields.cutoff, timeZone: fields.reporting_time_zone }),
-        ...audit,
-      },
-    };
-  },
+  run: async ({ run: id }, context) => ({ result: await trimStatus(context, id) }),
 });
 
 export const loadHistoryTrimRebuild = defineCommand({
