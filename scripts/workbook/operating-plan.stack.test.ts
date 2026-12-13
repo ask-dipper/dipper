@@ -218,6 +218,37 @@ async function actuals(page: Page) {
   await choose(page, "Actuals");
   await page.getByText("Read-only", { exact: true }).waitFor();
 }
+async function snapshotTabs(page: Page) {
+  await button(page, "Make editable copy").click();
+  await execute(page, "app.workbook.edit", async () => button(page, "Create copy").click());
+  await grid(page, "Actuals copy");
+  const copyTab = page.getByRole("tab", { name: "Actuals copy", exact: true });
+  const sourceTab = page.getByRole("tab", { name: "Actuals", exact: true });
+  await sourceTab.click({ button: "right" });
+  await execute(page, "app.workbook.edit", async () =>
+    page.getByRole("menuitem", { name: "Move left" }).click(),
+  );
+  await button(page, "Undo sheet change").waitFor();
+  expect(await page.getByRole("tab").allTextContents()).toEqual([
+    "Actuals",
+    "Sheet1",
+    "Actuals copy",
+  ]);
+  await grid(page, "Actuals copy");
+  await execute(page, "app.workbook.edit", async () => button(page, "Undo sheet change").click());
+  await page.locator('main[aria-busy="false"]').waitFor();
+  expect(await page.getByRole("tab").allTextContents()).toEqual([
+    "Sheet1",
+    "Actuals",
+    "Actuals copy",
+  ]);
+  await copyTab.click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Delete sheet/ }).click();
+  await execute(page, "app.workbook.edit", async () => button(page, "Delete sheet").click());
+  await copyTab.waitFor({ state: "detached" });
+  await grid(page, "Actuals");
+}
+
 async function assumptions(page: Page) {
   await add(page, "Upload CSV");
   await page.getByLabel("CSV file").setInputFiles({
@@ -439,6 +470,7 @@ async function verifyDraft(page: Page, viewer: Page) {
   await execute(page, "app.workbook.edit", async () => button(page, "Currency").click());
   await page.reload();
   await grid(page);
+  const restored = await page.getByRole("tabpanel").locator("canvas").last().elementHandle();
   await expectCell(page, revised);
   await viewer.reload();
   await grid(viewer);
@@ -453,6 +485,7 @@ async function verifyDraft(page: Page, viewer: Page) {
   }
   await resolveDraft(page, "Discard draft");
   await expectCell(page, original);
+  expect(await restored.evaluate((node) => node.isConnected)).toBe(true);
 }
 
 /** Only the sort on the disposable test source changes. Keep every saved position intact. */
@@ -490,6 +523,7 @@ async function refresh(page: Page, viewer: Page) {
   await page.reload();
   await grid(page);
   await choose(page, "Actuals");
+  const canvas = await page.getByRole("tabpanel").locator("canvas").last().elementHandle();
   const answer = await execute(page, "app.workbook.refresh", async () =>
     button(page, "Refresh warehouse data").click(),
   );
@@ -497,6 +531,7 @@ async function refresh(page: Page, viewer: Page) {
   expect(answer).toMatchObject({ status: "refreshed", affected: [] });
   await page.locator('main[aria-busy="false"]').waitFor();
   await grid(page, "Actuals");
+  expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
   await choose(page, "Sheet1");
   await expectCell(page, revised);
   await viewer.reload();
@@ -522,21 +557,34 @@ test("Acme operating plan from Ask Dipper through publication, a reordered refre
   const { settings, open } = await acme(plan);
   const editor = await open(owner, "");
   plan.app = await create(editor);
+  const canvas = await editor.getByRole("tabpanel").locator("canvas").last().elementHandle();
+  const expectSameGrid = async () => {
+    expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
+  };
   await actuals(editor);
+  await expectSameGrid();
+  await snapshotTabs(editor);
+  await expectSameGrid();
   await assumptions(editor);
+  await expectSameGrid();
   await share(editor);
   await forecast(editor);
+  await expectSameGrid();
   await lockSheet(editor);
+  await expectSameGrid();
   await moveSizedColumn(editor);
   await moveForecast(editor, settings, plan.app);
   const viewer = await open(reader, `/${plan.app}`);
   await grid(viewer);
   await expectCell(viewer, "59745.09", true);
   await draft(editor, settings, plan);
+  await expectSameGrid();
   await verifyDraft(editor, viewer);
+  const restored = await editor.getByRole("tabpanel").locator("canvas").last().elementHandle();
   await draft(editor, settings, plan);
   await review(editor);
   await resolveDraft(editor, "Publish");
+  expect(await restored.evaluate((node) => node.isConnected)).toBe(true);
   await viewer.reload();
   await grid(viewer);
   await expectCell(viewer, revised, true);

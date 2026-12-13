@@ -1,8 +1,7 @@
 import { MAX_SHEETS, type Workbook, type WorkbookOp, type WorkbookSheet } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
-import { rewriteReferences } from "./references.ts";
 
-type TabOp = Extract<
+export type TabOp = Extract<
   WorkbookOp,
   {
     op:
@@ -134,6 +133,7 @@ export async function editTab(
   book: Workbook,
   sheet: WorkbookSheet,
   op: TabOp,
+  rewriteReferences: (book: Workbook, op: Extract<TabOp, { op: "renameSheet" }>) => Promise<void>,
 ): Promise<WorkbookOp | WorkbookOp[]> {
   switch (op.op) {
     case "moveSheet":

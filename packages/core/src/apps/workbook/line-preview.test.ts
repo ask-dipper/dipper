@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Workbook } from "@dipper/contracts";
 import { editWorkbook } from "../workbook.ts";
-import { previewLines } from "./line-preview.ts";
+import { previewStructure } from "./line-preview.ts";
 import type { LineOp } from "./lines.ts";
 
 const original: Workbook = {
@@ -46,7 +46,7 @@ test("a local preview matches the server's cell, range, size and formula changes
     { op: "deleteLines", sheetId: "forecast", axis: "row", start: 1, count: 1 },
   ];
   for (const op of ops) {
-    const preview = await previewLines(original, op);
+    const preview = await previewStructure(original, op);
     const { workbook } = await editWorkbook(original, original.revision, [op]);
     expect(preview).toEqual({ ...workbook, revision: original.revision });
     expect(original).toEqual(before);
@@ -61,7 +61,22 @@ test("a preview refuses to lose a dependency or change a read-only tab", async (
     start: 2,
     count: 1,
   };
-  expect(await previewLines(original, remove)).toContain("income");
-  expect(await previewLines(original, { ...move, sheetId: "totals" })).toContain("unlock");
-  expect(await previewLines(original, { ...move, sheetId: "gone" })).toContain("sheet");
+  expect(await previewStructure(original, remove)).toContain("income");
+  expect(await previewStructure(original, { ...move, sheetId: "totals" })).toContain("unlock");
+  expect(await previewStructure(original, { ...move, sheetId: "gone" })).toContain("sheet");
+});
+
+test("live tab edits match saved order, lock, duplicate and cross-sheet references", async () => {
+  const ops: Parameters<typeof previewStructure>[1][] = [
+    { op: "moveSheet", sheetId: "forecast", position: 2 },
+    { op: "lockSheet", sheetId: "forecast", locked: true },
+    { op: "lockSheet", sheetId: "totals", locked: false },
+    { op: "duplicateSheet", sheetId: "forecast", id: "copy", name: "Copy" },
+    { op: "renameSheet", sheetId: "forecast", name: "Sam's plan" },
+  ];
+  for (const op of ops) {
+    const preview = await previewStructure(original, op);
+    const { workbook } = await editWorkbook(original, original.revision, [op]);
+    expect(preview).toEqual({ ...workbook, revision: original.revision });
+  }
 });

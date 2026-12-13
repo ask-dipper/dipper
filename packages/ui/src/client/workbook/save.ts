@@ -15,7 +15,8 @@ export type SaveState =
   | { readonly status: "failed"; readonly retry: boolean; readonly message: string };
 interface Writer {
   readonly change: (sheets: WorkbookSheet[]) => void;
-  readonly lines: (next: Workbook, edit: LineEdit) => void;
+  readonly structure: (next: Workbook, edit: StructureEdit) => void;
+  readonly accept: (book: Workbook) => void;
   readonly snapshot: () => Workbook;
   readonly pending: () => boolean;
   readonly flush: () => Promise<void>;
@@ -135,35 +136,39 @@ function failureOf(error: unknown): SaveState {
   };
 }
 
-interface LineEdit {
+interface StructureEdit {
   readonly ops: WorkbookOp[];
   readonly saved: (response: WorkbookSaved) => void;
   readonly restore: (error: unknown) => boolean;
 }
 interface Gesture {
   readonly target: Workbook;
-  readonly lines?: LineEdit;
+  readonly structure?: StructureEdit;
 }
 
-// Keep explicit line commands in the same queue as cell and size edits.
+// Keep structural commands in the same queue as cell and size edits.
 // Once a move succeeds the next delta must start at the moved addresses.
-async function persist(send: Send, stored: Workbook, { target, lines }: Gesture) {
+async function persist(send: Send, stored: Workbook, { target, structure }: Gesture) {
   checkSize(target.sheets);
-  const ops = lines?.ops ?? changes(stored.sheets, target.sheets);
+  const ops = structure?.ops ?? changes(stored.sheets, target.sheets);
   if (ops.length === 0) {
     return stored;
   }
   const saved = await send(stored.revision, ops);
-  lines?.saved(saved);
+  structure?.saved(saved);
   return { ...target, revision: saved.revision };
 }
 
 // A rejected paste can be undone before a retry. A structural command
 // always keeps its own place in the queue and can never become a cell diff.
-function prepareRetry(waiting: Gesture[], wanted: Workbook) {
-  if (!waiting.some((gesture) => gesture.lines)) {
+function retrySave(state: SaveState, waiting: Gesture[], wanted: Workbook, start: () => void) {
+  if (state.status !== "failed" || !state.retry) {
+    return;
+  }
+  if (!waiting.some((gesture) => gesture.structure)) {
     waiting.splice(0, waiting.length, { target: wanted });
   }
+  start();
 }
 
 /** Only one save at a time. Keep each gesture intact so a paste cannot absorb a later scratch edit.
@@ -194,7 +199,7 @@ export function workbookWriter(
     running = write().catch((error: unknown) => {
       // Only roll back an untouched preview. Keep later user input visible on
       // failure and stop before sending anything against the wrong addresses.
-      if (waiting.length === 1 && waiting[0]?.lines?.restore(error) === true) {
+      if (waiting.length === 1 && waiting[0]?.structure?.restore(error) === true) {
         waiting.shift();
         wanted = stored;
         show({ status: "saved" });
@@ -203,15 +208,19 @@ export function workbookWriter(
       }
     });
   }
-  function enqueue(target: Workbook, lines?: LineEdit) {
+  function enqueue(target: Workbook, structure?: StructureEdit) {
     wanted = target;
-    waiting.push(lines ? { target, lines } : { target });
+    waiting.push(structure ? { target, structure } : { target });
     if (state.status === "saved") {
       start();
     }
   }
   return {
-    lines: enqueue,
+    structure: enqueue,
+    accept(next) {
+      stored = next;
+      wanted = next;
+    },
     change(grids) {
       const sheets = retainSources(wanted, grids);
       if (!Value.Equal(sheets, wanted.sheets)) {
@@ -221,11 +230,8 @@ export function workbookWriter(
     pending: () => state.status !== "saved",
     snapshot: () => ({ ...wanted, revision: stored.revision }),
     flush: async () => running,
-    retry() {
-      if (state.status === "failed" && state.retry) {
-        prepareRetry(waiting, wanted);
-        start();
-      }
+    retry: () => {
+      retrySave(state, waiting, wanted, start);
     },
   };
 }

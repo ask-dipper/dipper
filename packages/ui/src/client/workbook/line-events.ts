@@ -6,19 +6,17 @@ import {
   limit,
   lineRange,
   lineSelection,
-  readOnly,
   selectedLines,
   type Axis,
   type Focus,
   type LineTarget,
 } from "./structure.ts";
-import type { Workbook } from "@dipper/core/browser";
 
 interface Options {
   readonly api: ReturnType<typeof createUniver>["univerAPI"];
   readonly container: HTMLElement;
   readonly book: FWorkbook;
-  readonly workbook: Workbook;
+  readonly locked: ReadonlySet<string>;
   readonly focus: () => Focus | undefined;
   readonly open: (target: LineTarget) => void;
 }
@@ -33,8 +31,7 @@ function pointAt(focus: Focus | undefined, header: { axis: Axis; index: number }
   return { sheetId: focus.sheetId, name: focus.name, axis, ...lineSelection(focus, axis, index) };
 }
 
-export function headerMenus({ api, container, book, workbook, focus, open }: Options): () => void {
-  const sources = new Set(workbook.sheets.filter(readOnly).map((sheet) => sheet.id));
+export function headerMenus({ api, container, book, locked, focus, open }: Options): () => void {
   let header: { axis: Axis; index: number } | undefined;
   let prior: Focus | undefined;
   function down() {
@@ -52,7 +49,7 @@ export function headerMenus({ api, container, book, workbook, focus, open }: Opt
     if (
       !lines ||
       lines.sheetId !== sheet.getSheetId() ||
-      sources.has(lines.sheetId) ||
+      locked.has(lines.sheetId) ||
       book.isCellEditing()
     ) {
       return;

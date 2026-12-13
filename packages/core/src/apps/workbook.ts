@@ -189,7 +189,7 @@ async function changeSheet(
 ): Promise<WorkbookOp | WorkbookOp[]> {
   if (!("axis" in op) && op.op !== "setCells" && op.op !== "setSizes") {
     checkTabIdentity(book, op);
-    return editTab(book, sheet, op);
+    return editTab(book, sheet, op, rewriteReferences);
   }
   requireEditable(sheet);
   if ("axis" in op) {

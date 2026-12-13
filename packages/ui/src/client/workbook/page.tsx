@@ -1,4 +1,4 @@
-import { previewLines } from "@dipper/core/browser";
+import { previewStructure } from "@dipper/core/browser";
 import type {
   DraftView,
   Workbook,
@@ -104,13 +104,11 @@ interface Display {
   readonly focus: Focus | undefined;
 }
 
-type GridProps = PageProps &
-  Display & {
-    readonly show: (next: Display) => void;
-    readonly unavailable: (problem: Pick<WarehouseRefresh, "message" | "affected">) => void;
-    readonly refreshing: boolean;
-    readonly setRefreshing: (active: boolean) => void;
-  };
+type GridProps = PageProps & {
+  readonly unavailable: (problem: Pick<WarehouseRefresh, "message" | "affected">) => void;
+  readonly refreshing: boolean;
+  readonly setRefreshing: (active: boolean) => void;
+};
 
 type Writer = ReturnType<typeof workbookWriter>;
 
@@ -165,7 +163,7 @@ function useConfirmedUndo(
       return;
     }
     let live = true;
-    void latestView(api, app, undefined).then(
+    void latestView(api, app).then(
       (next) => {
         if (
           live &&
@@ -200,8 +198,9 @@ function positionedOutputs(outputs: OutputInfo[], book: Workbook) {
 function useWorkbook(props: GridProps) {
   const { app, workbook, editable, api } = props;
   const [version, showDraft] = useState(props.version);
-  const [last, remember] = useState(props.undo);
-  const [lineToast, showLineError] = useToast();
+  const [last, remember] = useState<UndoEdit>();
+  const [outputs, setOutputs] = useState(props.outputs);
+  const [editToast, showEditError] = useToast();
   const [state, setState] = useState<SaveState>({ status: "saved" });
   const [writer] = useState(() =>
     workbookWriter(
@@ -215,15 +214,32 @@ function useWorkbook(props: GridProps) {
     ),
   );
   const grid = useGrid(props, writer);
-  useSelectedCells(props, grid, writer);
+  const { editor } = grid;
+  const show = useCallback(
+    (next: Display) => {
+      if (!editor || writer.pending() || editor.editing()) {
+        return;
+      }
+      editor.preview(writer.snapshot(), next.workbook, next.focus);
+      writer.accept(next.workbook);
+      setOutputs(next.outputs);
+      showDraft(next.version);
+      remember(next.undo);
+    },
+    [editor, writer],
+  );
+  const { refresh, unconfirmed } = useWorkbookRefresh(props, editor, writer, show);
+  useSelectedCells(props, grid, writer, refresh);
   useSaveBeforeLeaving(editable, grid.editor, writer, setState);
   return {
     ...grid,
-    lineToast,
-    showLineError,
+    editToast,
+    showEditError,
     remember,
+    refresh,
+    unconfirmed,
     undo: useConfirmedUndo(props, last, writer),
-    outputs: positionedOutputs(props.outputs, writer.snapshot()),
+    outputs: positionedOutputs(outputs, writer.snapshot()),
     version,
     state,
     retry: writer.retry,
@@ -243,30 +259,101 @@ export function workbookDisplay(
     outputs: draft?.outputs ?? outputs ?? [],
   };
 }
-async function latestView(
-  api: PageProps["api"],
-  appId: string,
-  focus: Focus | undefined,
-): Promise<Display | undefined> {
+async function latestView(api: PageProps["api"], appId: string): Promise<Display | undefined> {
   const { app, draft } = await openWithDraft(api, appId);
   if (!app || !("layout" in app) || !app.workbook) {
     return undefined;
   }
-  return { ...workbookDisplay(app.workbook, app.outputs, draft), focus };
+  return { ...workbookDisplay(app.workbook, app.outputs, draft), focus: undefined };
+}
+
+interface RefreshOptions {
+  focus: Focus | undefined;
+  undo?: UndoEdit;
+}
+
+function canApplyRead(writer: Writer, editor: Editor | undefined, base: Workbook) {
+  return (
+    !writer.pending() && editor?.editing() !== true && writer.snapshot().revision === base.revision
+  );
+}
+
+function refreshedDisplay(
+  base: Workbook,
+  next: Display,
+  editor: Editor | undefined,
+  options: RefreshOptions | undefined,
+) {
+  if (!options && !hasWorkbookUpdate(base, next.workbook)) {
+    return undefined;
+  }
+  const undo = options?.undo;
+  return {
+    ...next,
+    focus: options?.focus ?? editor?.focus(),
+    undo: undo?.revision === next.workbook.revision ? undo : undefined,
+  };
+}
+
+// A late read must not take over a newer selection, a pending save or an open
+// editor. Background chat updates use the selection at the time they arrive.
+function useWorkbookRefresh(
+  { app, api, unavailable }: GridProps,
+  editor: Editor | undefined,
+  writer: Writer,
+  show: (next: Display) => void,
+) {
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const request = useRef(0);
+  useEffect(
+    () => () => {
+      request.current += 1;
+    },
+    [editor],
+  );
+  const refresh = useCallback(
+    async (options?: RefreshOptions) => {
+      const ticket = ++request.current;
+      const base = writer.snapshot();
+      try {
+        const next = await latestView(api, app);
+        if (ticket !== request.current || !canApplyRead(writer, editor, base)) {
+          return;
+        }
+        if (!next) {
+          unavailable({ message: "This spreadsheet is no longer available.", affected: [] });
+          return;
+        }
+        const display = refreshedDisplay(base, next, editor, options);
+        if (display) {
+          show(display);
+        }
+        setUnconfirmed(false);
+      } catch (error) {
+        if (ticket !== request.current) {
+          return;
+        }
+        if (hasCode(error, "restricted") || hasCode(error, "not_found")) {
+          unavailable({
+            message: "You no longer have access to this spreadsheet or its source data.",
+            affected: [],
+          });
+        } else {
+          setUnconfirmed(true);
+        }
+      }
+    },
+    [api, app, editor, writer, show, unavailable],
+  );
+  return { refresh, unconfirmed };
 }
 
 function useSelectedCells(
-  { app, title, api, show, reopen, refreshing }: GridProps,
+  { app, title, refreshing }: GridProps,
   { highlighted, editor }: ReturnType<typeof useGrid>,
-  writer: ReturnType<typeof workbookWriter>,
+  writer: Writer,
+  refresh: () => Promise<void>,
 ) {
-  const live = useRef(false);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, [editor]);
   const revision = writer.snapshot().revision;
   const pending = refreshing || writer.pending();
   const open = useMemo<OpenApp>(
@@ -288,29 +375,11 @@ function useSelectedCells(
           if (pending || !editor || writer.pending() || editor.editing()) {
             return;
           }
-          void latestView(api, app, editor.focus()).then(
-            (next) => {
-              if (!live.current || writer.pending() || editor.editing()) {
-                return;
-              }
-              if (!next) {
-                reopen();
-                return;
-              }
-              if (hasWorkbookUpdate(writer.snapshot(), next.workbook)) {
-                show({ ...next, focus: editor.focus() });
-              }
-            },
-            () => {
-              if (live.current && !writer.pending()) {
-                reopen();
-              }
-            },
-          );
+          void refresh();
         },
       },
     }),
-    [app, title, api, show, reopen, editor, writer, highlighted, pending, revision],
+    [app, title, refresh, editor, writer, highlighted, pending, revision],
   );
   useReportOpenApp(open);
 }
@@ -327,9 +396,9 @@ function initialTab({ sheets }: Workbook): { tabs: SheetTab[]; active: string } 
 }
 
 function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
-  const { app, editable, focus } = props;
-  const recheck = useSourceAccess(props);
-  const [highlighted, highlight] = useState<Focus | undefined>(focus);
+  const { app, editable } = props;
+  const recheck = useSourceAccess(props, writer.snapshot);
+  const [highlighted, highlight] = useState<Focus>();
   const host = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor>();
   const [failed, setFailed] = useState(false);
@@ -357,7 +426,6 @@ function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
               editable,
               workbook: writer.snapshot(),
               recheck,
-              focus,
               highlight,
               changed: writer.change,
               move: (op) => moveRef.current?.(op),
@@ -381,7 +449,7 @@ function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
       observed.disconnect();
       current?.dispose();
     };
-  }, [app, editable, writer, focus, recheck]);
+  }, [app, editable, writer, recheck]);
   return { host, editor, failed, tabs, active, highlighted, target, menu, moveRef };
 }
 
@@ -451,16 +519,6 @@ function OpeningGrid({
 export function WorkbookPage(props: PageProps): ReactNode {
   const [problem, unavailable] = useState<Pick<WarehouseRefresh, "message" | "affected">>();
   const [refreshing, setRefreshing] = useState(false);
-  const [display, setDisplay] = useState<Display & { generation: number }>({
-    generation: 0,
-    workbook: props.workbook,
-    focus: undefined,
-    version: props.version,
-    outputs: props.outputs,
-  });
-  const show = useCallback((next: Display) => {
-    setDisplay((current) => ({ ...next, generation: current.generation + 1 }));
-  }, []);
   if (problem) {
     return (
       <main className="mx-auto grid max-w-lg gap-4 p-8">
@@ -477,10 +535,7 @@ export function WorkbookPage(props: PageProps): ReactNode {
   }
   return (
     <SheetSurface
-      key={display.generation}
       {...props}
-      {...display}
-      show={show}
       unavailable={unavailable}
       refreshing={refreshing}
       setRefreshing={setRefreshing}
@@ -501,30 +556,21 @@ async function ready(grid: Grid) {
   return { revision: writer.snapshot().revision, focus: editor.focus() };
 }
 
-async function reload(
-  { api, app, show, reopen }: GridProps,
-  focus: Focus | undefined,
-  undo?: UndoEdit,
-) {
-  // The change already succeeded. Reopen on a failed read instead of submitting it twice.
-  const next = await latestView(api, app, focus).catch(() => undefined);
-  if (next) {
-    show({ ...next, undo: undo?.revision === next.workbook.revision ? undo : undefined });
-  } else {
-    reopen();
+async function commit(page: GridProps, grid: Grid, ops: WorkbookOp[], focus?: Focus) {
+  page.setRefreshing(true);
+  try {
+    const selection = await ready(grid);
+    await page.api.editWorkbook(page.app, selection.revision, ops);
+    await grid.refresh({ focus: focus ?? selection.focus });
+  } finally {
+    page.setRefreshing(false);
   }
 }
 
-async function commit(page: GridProps, grid: Grid, ops: WorkbookOp[], focus?: Focus) {
-  const selection = await ready(grid);
-  await page.api.editWorkbook(page.app, selection.revision, ops);
-  await reload(page, focus ?? selection.focus);
-}
+type StructureChange = Parameters<typeof previewStructure>[1];
+type StructureUndo = UndoEdit & { before: Workbook };
 
-type LineChange = Extract<WorkbookOp, { axis: string }>;
-type LineUndo = UndoEdit & { before: Workbook };
-
-async function lineOrigin(grid: Grid, change: LineChange | LineUndo) {
+async function editOrigin(grid: Grid, change: StructureChange | StructureUndo) {
   const { editor, writer } = grid;
   if (!editor || !(await editor.finish())) {
     throw new ApiError("Finish editing the current cell first.");
@@ -540,10 +586,10 @@ async function lineOrigin(grid: Grid, change: LineChange | LineUndo) {
   return { before, editor, focus };
 }
 
-async function editLines(grid: Grid, change: LineChange | LineUndo) {
+async function previewEdit(grid: Grid, change: StructureChange | StructureUndo) {
   const { writer } = grid;
-  const { before, editor, focus } = await lineOrigin(grid, change);
-  const next = "ops" in change ? change.before : await previewLines(before, change);
+  const { before, editor, focus } = await editOrigin(grid, change);
+  const next = "ops" in change ? change.before : await previewStructure(before, change);
   if (typeof next === "string") {
     throw new ApiError(next);
   }
@@ -552,7 +598,7 @@ async function editLines(grid: Grid, change: LineChange | LineUndo) {
   }
   const target = "ops" in change ? change.focus : nextFocus(grid.tabs, change, focus);
   const restore = editor.preview(before, next, target);
-  writer.lines(next, {
+  writer.structure(next, {
     ops: "ops" in change ? change.ops : [change],
     saved: ({ revision, undo }) => {
       grid.remember("ops" in change ? undefined : { revision, ops: undo, focus, before });
@@ -562,18 +608,39 @@ async function editLines(grid: Grid, change: LineChange | LineUndo) {
         return false;
       }
       restore();
-      grid.showLineError(errorMessage(error));
+      grid.showEditError(errorMessage(error));
       return true;
     },
   });
 }
 
+function updateFromServer(page: GridProps, grid: Grid) {
+  if (grid.writer.pending() || grid.editor?.editing() === true) {
+    return;
+  }
+  page.setRefreshing(true);
+  void grid.refresh({ focus: grid.editor?.focus() }).finally(() => {
+    page.setRefreshing(false);
+  });
+}
+
+function previewable(change: WorkbookOp | UndoEdit): change is StructureChange {
+  return (
+    "axis" in change ||
+    ("op" in change &&
+      (change.op === "moveSheet" ||
+        change.op === "lockSheet" ||
+        change.op === "renameSheet" ||
+        change.op === "duplicateSheet"))
+  );
+}
+
 async function structureEdit(page: GridProps, grid: Grid, change: WorkbookOp | UndoEdit) {
-  if ("axis" in change) {
-    return editLines(grid, change);
+  if (previewable(change)) {
+    return previewEdit(grid, change);
   }
   if ("ops" in change && change.before) {
-    return editLines(grid, { ...change, before: change.before });
+    return previewEdit(grid, { ...change, before: change.before });
   }
   page.setRefreshing(true);
   try {
@@ -584,12 +651,15 @@ async function structureEdit(page: GridProps, grid: Grid, change: WorkbookOp | U
         throw new ApiError("The sheet has changed since this edit.");
       }
       await page.api.editWorkbook(page.app, revision, change.ops);
-      await reload(page, change.focus);
+      await grid.refresh({ focus: change.focus });
       return;
     }
     const saved = await page.api.editWorkbook(page.app, revision, [change]);
     const target = nextFocus(grid.tabs, change, focus);
-    await reload(page, target, { revision: saved.revision, ops: saved.undo, focus });
+    await grid.refresh({
+      focus: target,
+      undo: { revision: saved.revision, ops: saved.undo, focus },
+    });
   } finally {
     page.setRefreshing(false);
   }
@@ -603,7 +673,7 @@ async function refreshTab(page: GridProps, grid: Grid, sheetId: string, confirm?
     if (result.status === "blocked") {
       page.unavailable(result);
     } else if (result.status !== "review") {
-      await reload(page, focus);
+      await grid.refresh({ focus });
     }
     return result;
   } catch (error) {
@@ -739,7 +809,7 @@ function StructureButtons({ page, grid }: { readonly page: GridProps; readonly g
   );
 }
 function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Grid }) {
-  const { api, app, editable, reopen } = page;
+  const { api, app, editable } = page;
   const { editor, tabs, highlighted, state, version, outputs } = grid;
   const change = async (op: WorkbookOp) => commit(page, grid, [op]);
   return (
@@ -764,7 +834,9 @@ function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Gri
           api={api}
           disabled={state.status !== "saved"}
           version={version}
-          reopen={reopen}
+          reopen={() => {
+            updateFromServer(page, grid);
+          }}
         />
       ) : null}
     </div>
@@ -916,18 +988,22 @@ function SheetSurface(props: GridProps): ReactNode {
         <Controls page={props} grid={grid} />
       </div>
       <Source page={props} grid={grid} />
-      <StaleSources sheets={props.workbook.sheets} active={active} />
+      <StaleSources sheets={grid.writer.snapshot().sheets} active={active} />
       {state.status === "failed" ? (
         <SaveProblem state={state} retry={retry} reopen={reopen} />
       ) : null}
-      {state.status === "saved" && props.latest > revision ? (
+      {state.status === "saved" && (grid.unconfirmed || props.latest > revision) ? (
         <div role="status" className="flex items-center gap-3 border-b px-4 py-2 text-sm">
-          <span>A newer version of this spreadsheet is available.</span>
+          <span>
+            {grid.unconfirmed
+              ? "Couldn’t load the latest changes."
+              : "A newer version of this spreadsheet is available."}
+          </span>
           <Button
             variant="outline"
             size="sm"
             onClick={() => {
-              reopen();
+              updateFromServer(props, grid);
             }}
           >
             Reload
@@ -943,7 +1019,7 @@ function SheetSurface(props: GridProps): ReactNode {
         <div ref={host} className="absolute inset-0 overflow-hidden" />
         {!editor ? <OpeningGrid failed={failed} reopen={reopen} /> : null}
       </div>
-      {grid.lineToast}
+      {grid.editToast}
       <SheetFooter props={props} grid={grid} gridId={gridId} />
     </main>
   );

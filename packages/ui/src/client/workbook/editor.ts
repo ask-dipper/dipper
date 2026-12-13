@@ -30,6 +30,7 @@ import {
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { autoRows, readSheet, sheetData } from "./cells.ts";
 import { focusLines, repaint } from "./repaint.ts";
+import { repaintTabs } from "./repaint-tabs.ts";
 import { headerMenus } from "./line-events.ts";
 import {
   dragLines,
@@ -43,13 +44,12 @@ import {
 export type { Focus } from "./structure.ts";
 
 interface EditorOptions {
-  readonly focus: Focus | undefined;
   readonly move: (op: Move) => void;
   readonly menu: (target: LineTarget) => void;
   readonly highlight: (focus: Focus | undefined) => void;
   readonly app: string;
   readonly workbook: Workbook;
-  readonly recheck: (() => Promise<boolean>) | undefined;
+  readonly recheck: () => Promise<boolean> | undefined;
   readonly editable: boolean;
   readonly changed: (sheets: WorkbookSheet[]) => void;
   readonly selected: (id: string, tabs: SheetTab[]) => void;
@@ -88,11 +88,8 @@ function permissions(
   api: ReturnType<typeof createUniver>["univerAPI"],
   book: FWorkbook,
   options: EditorOptions,
+  locked: ReadonlySet<string>,
 ) {
-  const locked = new Set(options.workbook.sheets.filter(readOnly).map((s) => s.id));
-  if (options.editable && locked.size === 0) {
-    return () => undefined;
-  }
   api.setPermissionDialogVisible(false);
   function editable() {
     return options.editable && !locked.has(book.getActiveSheet().getSheetId());
@@ -112,10 +109,13 @@ function permissions(
     api.addEvent(api.Event.BeforeSheetEditStart, cancel),
     api.addEvent(api.Event.BeforeClipboardPaste, cancel),
   ];
-  return () => {
-    for (const guard of guards) {
-      guard.dispose();
-    }
+  return {
+    sync,
+    dispose() {
+      for (const guard of guards) {
+        guard.dispose();
+      }
+    },
   };
 }
 
@@ -127,9 +127,7 @@ function guardClipboard(
   options: EditorOptions,
 ) {
   const { recheck } = options;
-  if (!recheck) {
-    return () => undefined;
-  }
+
   let live = true;
   let allowed = false;
   const before = api.addEvent(api.Event.BeforeCommandExecute, (event) => {
@@ -137,9 +135,13 @@ function guardClipboard(
     if (allowed || !(id === CopyCommand.id || id === CutCommand.id)) {
       return;
     }
+    const permission = recheck();
+    if (!permission) {
+      return;
+    }
     event.cancel = true;
     const selection = focusOf(book);
-    void recheck().then(async (ok) => {
+    void permission.then(async (ok) => {
       const current = live ? focusOf(book) : undefined;
       if (
         !ok ||
@@ -171,8 +173,8 @@ function guardMoves(
   api: ReturnType<typeof createUniver>["univerAPI"],
   book: FWorkbook,
   options: EditorOptions,
+  locked: ReadonlySet<string>,
 ) {
-  const locked = new Set(options.workbook.sheets.filter(readOnly).map((s) => s.id));
   return api.addEvent(api.Event.BeforeCommandExecute, (event) => {
     if (event.id !== MoveRowsCommand.id && event.id !== MoveColsCommand.id) {
       return;
@@ -250,8 +252,11 @@ function fitRows(
   const ready = api.addEvent(api.Event.LifeCycleChanged, schedule);
   schedule();
   return {
-    update(sheet: WorkbookSheet) {
-      remaining.set(sheet.id, sheet);
+    update(next: Workbook) {
+      remaining.clear();
+      for (const sheet of next.sheets) {
+        remaining.set(sheet.id, sheet);
+      }
       schedule();
     },
     dispose() {
@@ -297,18 +302,6 @@ function followSelection(
     options.highlight(focusOf(book));
   };
   const selection = book.onSelectionChange(highlight);
-  function restore() {
-    const { focus } = options;
-    if (focus && book.getSheetBySheetId(focus.sheetId)) {
-      book.setActiveSheet(focus.sheetId);
-      const sheet = book.getActiveSheet();
-      sheet.setActiveRange(sheet.getRange(focus.range));
-      if (focus.view) {
-        sheet.scrollToCell(focus.view.startRow, focus.view.startColumn);
-      }
-    }
-    highlight();
-  }
   // The scroll controller is registered when Univer renders the first canvas.
   // One frame from mount can be too early on a large workbook.
   let frame: number | undefined;
@@ -317,7 +310,7 @@ function followSelection(
       frame === undefined &&
       api.getCurrentLifecycleStage() >= api.Enum.LifecycleStages.Rendered
     ) {
-      frame = requestAnimationFrame(restore);
+      frame = requestAnimationFrame(highlight);
     }
   }
   const ready = api.addEvent(api.Event.LifeCycleChanged, schedule);
@@ -347,11 +340,11 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
     pending = true;
     queueMicrotask(flush);
   }
-  const original = new Map(options.workbook.sheets.map((s) => [s.id, s]));
+  let tabsById = new Map(options.workbook.sheets.map((s) => [s.id, s]));
   function selected() {
     const tabs = book.getSheets().map((sheet) => {
       const id = sheet.getSheetId();
-      const tab = original.get(id);
+      const tab = tabsById.get(id);
       return {
         id,
         name: sheet.getSheetName(),
@@ -369,7 +362,16 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
     flush();
     return true;
   }
-  return { selected, schedule, flush, finish };
+  return {
+    selected,
+    schedule,
+    flush,
+    finish,
+    update(next: Workbook) {
+      tabsById = new Map(next.sheets.map((s) => [s.id, s]));
+      selected();
+    },
+  };
 }
 
 function addNames(
@@ -467,6 +469,7 @@ function layoutChanges(
   grid: ReturnType<typeof createGrid>,
   options: EditorOptions,
   schedule: () => void,
+  syncTabs: (next: Workbook) => void,
 ) {
   const { api, book, univer } = grid;
   const names = addNames(api, book, options.workbook);
@@ -488,17 +491,15 @@ function layoutChanges(
     }
     repainting = true;
     try {
+      repaintTabs({ ...grid, fill: themeValue("--theme-workbook-source") }, before, after);
       repaint(api, book, before, after);
       focusLines(book, target);
+      syncTabs(after);
       names.update(after);
-      const active = after.sheets.find((sheet) => sheet.id === book.getActiveSheet().getSheetId());
-      if (active) {
-        fit.update(active);
-      }
+      fit.update(after);
       // Native history still points at the old coordinates. Dipper keeps
       // the inverse of the entire move, including dependent references.
       univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId());
-      options.highlight(focusOf(book));
     } finally {
       repainting = false;
     }
@@ -529,23 +530,29 @@ function layoutChanges(
 export function mount(host: HTMLElement, options: EditorOptions): Editor {
   const grid = createGrid(host, options);
   const { container, family, univer, api, book } = grid;
+  const locked = new Set(options.workbook.sheets.filter(readOnly).map((s) => s.id));
   const releaseHeaders = options.editable
     ? headerMenus({
-        api,
-        container,
-        book,
-        workbook: options.workbook,
+        ...grid,
+        locked,
         focus: () => focusOf(book),
         open: options.menu,
       })
     : undefined;
-  const release = permissions(api, book, options);
-  const moves = guardMoves(api, book, options);
+  const access = permissions(api, book, options, locked);
+  const moves = guardMoves(api, book, options, locked);
   const releaseClipboard = guardClipboard(api, book, options);
   const watch = followEdits(book, options);
   const stopSelection = followSelection(api, book, options);
   const selected = api.addEvent(api.Event.ActiveSheetChanged, watch.selected);
-  const layout = layoutChanges(grid, options, watch.schedule);
+  const layout = layoutChanges(grid, options, watch.schedule, (next) => {
+    locked.clear();
+    for (const sheet of next.sheets.filter(readOnly)) {
+      locked.add(sheet.id);
+    }
+    access.sync();
+    watch.update(next);
+  });
   return {
     focus: () => rememberFocus(book),
     preview: (before, after, target) => layout.preview(before, after, target),
@@ -569,7 +576,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
       moves.dispose();
       releaseClipboard();
       stopSelection();
-      release();
+      access.dispose();
       selected.dispose();
       watch.flush();
       container.remove();

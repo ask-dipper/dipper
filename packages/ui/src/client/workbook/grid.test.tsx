@@ -78,6 +78,7 @@ function canvas() {
     },
   };
   const book = {
+    getSheets: () => [sheet],
     getActiveSheet: () => sheet,
     getId: () => "budget",
     getSheetBySheetId: () => sheet,
@@ -88,6 +89,7 @@ function canvas() {
     onSelectionChange: (notify: () => void) => on("selected", notify),
   };
   const api = {
+    syncExecuteCommand: vi.fn(),
     Event: events,
     Enum: { LifecycleStages: { Rendered: 2 } },
     addEvent: on,
@@ -160,7 +162,7 @@ const edit = () =>
         undo: [{ op: "moveLines", axis: "row", sheetId: tab.id, start: 137, count: 2, to: 133 }],
       }),
   );
-async function open({ locked = false, editable = true, revision = 2 } = {}) {
+async function open({ locked = false, editable = true, revision = 2, latest = 1 } = {}) {
   const workbook: Workbook = {
     version: 1,
     revision: 1,
@@ -184,17 +186,25 @@ async function open({ locked = false, editable = true, revision = 2 } = {}) {
     },
     { editWorkbook },
   );
+  const read = vi.fn(api.getApp);
   const reopen = vi.fn();
   const { unmount } = render(
     <WorkbookPage
       app="budget"
       title="Budget"
-      api={api}
+      api={{
+        getApp: read,
+        editWorkbook,
+        getDraft: api.getDraft,
+        publishDraft: api.publishDraft,
+        discardDraft: api.discardDraft,
+        refreshWorkbook: api.refreshWorkbook,
+      }}
       workbook={workbook}
       timezone="America/New_York"
       outputs={[]}
       version={undefined}
-      latest={1}
+      latest={latest}
       editable={editable}
       heading="Budget"
       reopen={reopen}
@@ -204,7 +214,7 @@ async function open({ locked = false, editable = true, revision = 2 } = {}) {
   await waitFor(() => {
     expect(screen.queryByText("Opening spreadsheet…")).toBeNull();
   });
-  return { host, editWorkbook, reopen, unmount };
+  return { host, editWorkbook, reopen, unmount, read };
 }
 const undoButton = () => screen.queryByRole("button", { name: "Undo sheet change" });
 
@@ -380,4 +390,53 @@ test("while the save is in flight, show the new selection and allow typing witho
   expect(current.selection()).toBe("B8");
   expect(host.isConnected).toBe(true);
   expect(editWorkbook).toHaveBeenCalledTimes(1);
+});
+
+test("locking, unlocking and undo update the current grid and its header guards in place", async () => {
+  const { host, editWorkbook } = await open();
+  const previous = current;
+  editWorkbook.mockResolvedValueOnce({
+    revision: 2,
+    undo: [{ op: "lockSheet", sheetId: tab.id, locked: false }],
+  });
+  fireEvent.contextMenu(screen.getByRole("tab", { name: "Forecast" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Lock sheet" }));
+  await screen.findByRole("button", { name: "Undo sheet change" });
+  expect(host.isConnected).toBe(true);
+  expect(current).toBe(previous);
+  expect(current.emit("edit")).toBe(true);
+  expect(current.emit("paste")).toBe(true);
+  context(host, "row", 3);
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Undo sheet change" }));
+  await waitFor(() => {
+    expect(editWorkbook).toHaveBeenCalledTimes(2);
+  });
+  expect(current).toBe(previous);
+  expect(current.emit("edit")).toBe(false);
+  expect(current.emit("paste")).toBe(false);
+  context(host, "row", 3);
+  await screen.findByRole("menu");
+});
+
+test("retrying a failed workbook read applies the newer revision without replacing the canvas", async () => {
+  const { host, read, reopen, editWorkbook } = await open({ latest: 2 });
+  const initial = current;
+  act(() => {
+    current.select("B7");
+  });
+  read.mockRejectedValueOnce(new Error("offline"));
+  fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+  await screen.findByText("Couldn’t load the latest changes.");
+  expect(current.selection()).toBe("B7");
+  fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  });
+  expect(current).toBe(initial);
+  expect(host.isConnected).toBe(true);
+  expect(current.selection()).toBe("B7");
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(reopen).not.toHaveBeenCalled();
+  expect(editWorkbook).not.toHaveBeenCalled();
 });

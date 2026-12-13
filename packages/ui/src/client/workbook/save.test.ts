@@ -238,7 +238,7 @@ test("a line edit is visible before it saves and a keystroke waits to send only 
     .mockReturnValueOnce(pending.promise);
   const saved = vi.fn();
   const writer = workbookWriter(start, send, vi.fn());
-  writer.lines(arranged, { ops: [insert], saved, restore: vi.fn() });
+  writer.structure(arranged, { ops: [insert], saved, restore: vi.fn() });
   expect(writer.snapshot()).toEqual(arranged);
   expect(writer.pending()).toBe(true);
   writer.change([shifted]);
@@ -262,7 +262,7 @@ test("a refusal restores the previous layout and revision before the next keystr
     .mockRejectedValueOnce(problem);
   const restore = vi.fn(() => true);
   const writer = workbookWriter(start, send, vi.fn());
-  writer.lines(arranged, { ops: [insert], saved: vi.fn(), restore });
+  writer.structure(arranged, { ops: [insert], saved: vi.fn(), restore });
   await writer.flush();
   expect(restore).toHaveBeenCalledWith(problem);
   expect(writer.snapshot()).toEqual(start);
@@ -278,7 +278,7 @@ test("never drop subsequent typing or replay a failed move as raw cells", async 
     .mockRejectedValueOnce(new ApiError("Offline"));
   const restore = vi.fn(() => true);
   const writer = workbookWriter(start, send, vi.fn());
-  writer.lines(arranged, { ops: [insert], saved: vi.fn(), restore });
+  writer.structure(arranged, { ops: [insert], saved: vi.fn(), restore });
   writer.change([note]);
   await writer.flush();
   expect(writer.pending()).toBe(true);

@@ -40,25 +40,33 @@ function updateSheet(api: Api, unitId: string, before: WorkbookSheet, after: Wor
   }
 }
 
-function moveNames(book: FWorkbook, after: Workbook) {
+function moveNames(book: FWorkbook, before: Workbook, after: Workbook) {
+  const keep = new Set(after.ranges?.map((item) => item.name));
+  for (const item of before.ranges ?? []) {
+    if (!keep.has(item.name)) {
+      book.deleteDefinedName(item.name);
+    }
+  }
   for (const item of after.ranges ?? []) {
     const sheet = book.getSheetBySheetId(item.sheetId);
     const name = book.getDefinedName(item.name);
-    if (!sheet || !name) {
+    if (!sheet) {
       continue;
     }
     const reference = definedReference(sheet.getSheetName(), item.range);
-    if (name.getFormulaOrRefString() !== reference) {
+    if (!name) {
+      book.insertDefinedName(item.name, reference);
+    } else if (name.getFormulaOrRefString() !== reference) {
       name.setRef(reference);
     }
   }
 }
 
 export function repaint(api: Api, book: FWorkbook, before: Workbook, after: Workbook): void {
-  moveNames(book, after);
+  moveNames(book, before, after);
   for (const sheet of after.sheets) {
     const previous = before.sheets.find((item) => item.id === sheet.id);
-    if (previous && sheet.kind === "sheet") {
+    if (previous) {
       updateSheet(api, book.getId(), previous, sheet);
     }
   }
@@ -70,7 +78,7 @@ export function repaint(api: Api, book: FWorkbook, before: Workbook, after: Work
 }
 
 export function focusLines(book: FWorkbook, focus: Focus | undefined): void {
-  if (!focus) {
+  if (!focus || !book.getSheetBySheetId(focus.sheetId)) {
     return;
   }
   if (book.getActiveSheet().getSheetId() !== focus.sheetId) {
