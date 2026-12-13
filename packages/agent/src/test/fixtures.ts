@@ -15,6 +15,7 @@ import {
   type IssueFiler,
   type RoutineStore,
   type Sandbox,
+  type SourceSetup,
   type UsageLedger,
   type WebReader,
 } from "@dipper/core";
@@ -152,6 +153,8 @@ export interface TestAgentOptions {
   readonly onError?: (error: unknown) => void;
   /** The folder app drafts are kept in. Left out, the draft commands refuse. */
   readonly dataDir?: string;
+  /** The fixture contract and source settings for testing key forms. */
+  readonly sources?: SourceSetup;
   /** The time, as an ISO string. Left out, 9 a.m. in New York on Nov 18, 2026. */
   readonly now?: string;
   /** The time as a clock that can move, in place of `now`. */
@@ -194,8 +197,18 @@ function outsideOf({
 /** The agent on the faux AI model, which answers with `responses` in order. */
 export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
   // What is left over goes to the agent as it is.
-  const { repoDir, apiUrl, file, responses, tokensPerSecond, caps, dataDir, now, ...rest } =
-    options;
+  const {
+    repoDir,
+    apiUrl,
+    file,
+    responses,
+    tokensPerSecond,
+    caps,
+    dataDir,
+    sources,
+    now,
+    ...rest
+  } = options;
   const { web, issues, sandbox, textOnly, clock, capture, loads, ...setup } = rest;
   const outside = outsideOf({ web, issues, sandbox, capture, loads });
   const faux = fauxProvider({
@@ -209,6 +222,7 @@ export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
     repoDir,
     cube: { apiUrl, secret: "test" },
     ...(dataDir === undefined ? {} : { dataDir }),
+    ...(sources === undefined ? {} : { sources }),
   };
   const storage: Storage =
     file === undefined ? new MemoryStorage() : await openNodeSqliteStorage(file);
