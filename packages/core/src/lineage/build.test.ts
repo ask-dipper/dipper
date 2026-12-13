@@ -19,7 +19,7 @@ import type { Load, LoadRunner } from "../loads/runner.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { ACCESS, fixtureRepo } from "../commands/client-repo.ts";
 import { buildLineage } from "./build.ts";
-import { extractNeighborhood, resolveLineageNodeId } from "./graph.ts";
+import { extractNeighborhood, propagateStaleness, resolveLineageNodeId } from "./graph.ts";
 
 const fake = fakeCube();
 const tempDirs: string[] = [];
@@ -520,10 +520,12 @@ groups: { finance: Finance, marketing: Marketing }
 
     // Staleness from raw COGS propagates through fct_orders -> orders/overview -> exec app & alert.
     const neighborhood = extractNeighborhood(graph, "model:fct_orders");
-    expect(neighborhood.stalePathNodeIds.has("raw:raw/sheets/cogs")).toBe(true);
-    expect(neighborhood.stalePathNodeIds.has("model:fct_orders")).toBe(true);
-    expect(neighborhood.stalePathNodeIds.has("cube:overview")).toBe(true);
-    expect(neighborhood.stalePathNodeIds.has("consumer:app:exec")).toBe(true);
+    const stale = propagateStaleness(neighborhood);
+    expect(stale.nodeIds.has("raw:raw/sheets/cogs")).toBe(true);
+    expect(stale.nodeIds.has("model:fct_orders")).toBe(true);
+    expect(stale.nodeIds.has("cube:overview")).toBe(true);
+    expect(stale.nodeIds.has("consumer:app:exec")).toBe(true);
+    expect(stale.edgeIds.has("cube:overview->consumer:app:exec")).toBe(true);
 
     // An admin developer sees everyone's alerts (including private-alert).
     const adminGraph = await buildLineage({

@@ -1,7 +1,6 @@
 // Layered Columns lineage explorer: horizontal scrollable layer columns with clipped SVG
 // Bezier connectors, click-to-inspect trace highlighting, search, and freshness propagation.
 import {
-  extractNeighborhood,
   LINEAGE_LAYER_LABEL,
   LINEAGE_LAYER_ORDER,
   propagateStaleness,
@@ -326,30 +325,31 @@ function useVisibleGraph({
   readonly search: string;
   readonly selectedId: string | undefined;
 }) {
-  const neighborhood = useMemo(() => extractNeighborhood(graph, focusId), [graph, focusId]);
+  const focused = useMemo(() => traceConnected(graph.edges, focusId), [graph.edges, focusId]);
+  const activeTrace = useMemo(
+    () =>
+      selectedId === undefined || selectedId === focusId
+        ? focused
+        : traceConnected(graph.edges, selectedId),
+    [graph.edges, selectedId, focusId, focused],
+  );
   const staleness = useMemo(() => propagateStaleness(graph), [graph]);
   const query = search.trim().toLowerCase();
   const visibleNodes = useMemo(
     () =>
-      (scope === "connected" ? neighborhood.nodes : graph.nodes).filter((n) =>
-        matchesQuery(n, query),
+      graph.nodes.filter(
+        (node) =>
+          (scope !== "connected" || focused.nodeIds.has(node.id)) && matchesQuery(node, query),
       ),
-    [graph.nodes, neighborhood.nodes, query, scope],
+    [graph.nodes, focused.nodeIds, query, scope],
   );
-  const activeTrace = useMemo(
-    () => traceConnected(graph.edges, selectedId ?? focusId),
-    [graph.edges, selectedId, focusId],
-  );
+  const edgeIds = scope === "connected" ? focused.edgeIds : activeTrace.edgeIds;
   const drawnEdges = useMemo(() => {
-    const visibleIds = new Set(visibleNodes.map((n) => n.id));
-    const candidate = scope === "connected" ? neighborhood.edges : graph.edges;
-    return candidate.filter(
-      (edge) =>
-        visibleIds.has(edge.from) &&
-        visibleIds.has(edge.to) &&
-        (scope === "connected" || activeTrace.edgeIds.has(edge.id)),
+    const visibleIds = new Set(visibleNodes.map((node) => node.id));
+    return graph.edges.filter(
+      (edge) => edgeIds.has(edge.id) && visibleIds.has(edge.from) && visibleIds.has(edge.to),
     );
-  }, [activeTrace.edgeIds, graph.edges, neighborhood.edges, scope, visibleNodes]);
+  }, [edgeIds, graph.edges, visibleNodes]);
 
   const columns = useMemo(() => buildColumns(visibleNodes), [visibleNodes]);
   const layoutKey = useMemo(() => visibleNodes.map((n) => n.id).join("\0"), [visibleNodes]);
