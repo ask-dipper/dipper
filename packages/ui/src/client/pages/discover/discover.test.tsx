@@ -1,6 +1,7 @@
 import type { Listing } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "bun:test";
+import { TemplatePanel } from "./template.tsx";
 import { DiscoverPage } from "./discover.tsx";
 import { skillApi } from "./skill-api.ts";
 import { catalogueApi } from "./catalogue-api.ts";
@@ -97,4 +98,61 @@ test("Discover opens a readable detail and refreshes both tabs after saving", as
   expect(screen.getByText("My data")).toBeDefined();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nothing here" } });
   expect(screen.getByText(/No matches/)).toBeDefined();
+});
+
+test("previews copied charts in reading order and redraws the chosen bar orientation for the selected period", async () => {
+  vi.spyOn(catalogueApi, "template").mockResolvedValue({
+    id: "template:charts",
+    title: "Charts",
+    description: "Check layout",
+    author: "maya@acme.com",
+    shared: false,
+    requirements: [],
+    version: 1,
+    canUse: true,
+    canShare: false,
+    layout: [
+      {
+        id: "table",
+        type: "table",
+        title: "Summary",
+        at: { x: 0, y: 24, w: 4, h: 12 },
+        placeholder: {},
+      },
+      {
+        id: "last",
+        type: "scatter",
+        title: "Units",
+        at: { x: 0, y: 12, w: 12, h: 12 },
+        placeholder: {},
+      },
+      {
+        id: "right",
+        type: "line",
+        title: "Volume",
+        at: { x: 6, y: 0, w: 6, h: 12 },
+        placeholder: {},
+      },
+      {
+        id: "first",
+        type: "bar",
+        title: "Channel",
+        horizontal: true,
+        at: { x: 0, y: 0, w: 6, h: 12 },
+        placeholder: {},
+      },
+    ],
+  });
+  render(<TemplatePanel id="template:charts">Save</TemplatePanel>);
+  await screen.findByText("Volume");
+  const headings = screen.getAllByRole("heading", { level: 4 });
+  expect(headings.map((node) => node.textContent)).toEqual(["Channel", "Volume", "Units"]);
+  expect(screen.getByRole("table", { name: "Summary" }).textContent).not.toMatch(
+    /Orders|Online|In store/,
+  );
+  const bars = screen.getByRole("img", { name: /horizontal bar.*28 days/i });
+  const initial = bars.innerHTML;
+  expect(screen.getByRole("img", { name: /scatter/i })).toBeDefined();
+  fireEvent.click(screen.getByText("7 days"));
+  expect(screen.getByRole("img", { name: /horizontal bar.*7 days/i }).innerHTML).not.toBe(initial);
 });
