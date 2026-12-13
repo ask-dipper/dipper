@@ -282,6 +282,7 @@ async function submitRoutineInput(
   prepared: PreparedRun,
   routine: Routine,
   options: RoutineRunOptions,
+  beforeCost: number,
 ): Promise<boolean> {
   const { as, conversation, skill } = prepared;
   try {
@@ -301,6 +302,7 @@ async function submitRoutineInput(
             at: options.at.toISOString(),
             line: routineLine(routine, as.timezone, options.at),
             ran: true,
+            beforeCost,
             ...(routine.kind === "one_off" && routine.prompt !== null
               ? { prompt: routine.prompt }
               : {}),
@@ -371,9 +373,9 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
       const beforeCost = duplicate
         ? undefined
         : (await usageOf(store.harness, conversation.id)).costUsd;
-      if (!duplicate) {
+      if (beforeCost !== undefined) {
         await prepareConversationTurn(parts, { conversation, routine, options });
-        if (!(await submitRoutineInput(prepared, routine, options))) {
+        if (!(await submitRoutineInput(prepared, routine, options, beforeCost))) {
           return { outcome: "skipped", conversation: id, reason: "busy" };
         }
         recordUsage(conversation, routine.owner);
