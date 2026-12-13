@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { SALES } from "./client-repo.ts";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { CreatedApp } from "../apps/drafts/schema.ts";
@@ -106,4 +107,38 @@ it("makes scratch and source templates private, reviews before sharing, and neve
   );
   expect(await call("ana", "template.use", { ...target, days: 28 })).toMatchObject({ ok: false });
   expect(await call("ana", "app.draft.get", { app: draft.id })).toMatchObject({ ok: true });
+});
+
+it("excludes restricted labels, markup, links and original identifiers even after a template is shared", async () => {
+  const { call, repoDir } = await libraryFixture();
+  const layout = SALES.replace(
+    "id: orders,",
+    "id: secret_indicator, title: Sensitive label, requires: [marketing],",
+  );
+  const prose =
+    '  - {id: private_card, type: markdown, text: "Review [internal](note:private)", at: {x: 0, y: 8, w: 12, h: 5}}\n';
+  await writeFile(join(repoDir, "apps", "sales", "app.yaml"), layout + prose);
+  const created = answer(
+    Listing,
+    await call("li", "template.create", { title: "Layout only", from: "sales" }),
+  );
+  const target = { id: created.id };
+  expect(await call("li", "template.share", { ...target, shared: true, version: 1 })).toMatchObject(
+    { ok: true },
+  );
+  const view = await call("ana", "template.get", target);
+  expect(view).toMatchObject({
+    result: {
+      layout: [
+        { type: "kpi", title: "Metric 1", placeholder: {} },
+        { type: "markdown", text: "Add text here." },
+      ],
+    },
+  });
+  const draft = answer(CreatedApp, await call("ana", "template.use", { ...target, days: 7 }));
+  for (const item of [view, draft]) {
+    expect(JSON.stringify(item)).not.toMatch(
+      /secret_indicator|Sensitive label|marketing|private_card|internal|note:private|orders.count/u,
+    );
+  }
 });

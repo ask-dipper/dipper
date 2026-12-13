@@ -92,7 +92,7 @@ function shape(card: Component, index: number): Component {
   return {
     ...base,
     type,
-    title: label ?? type.replaceAll("_", " "),
+    title: label ?? (type === "kpi" ? `Metric ${String(index + 1)}` : type.replaceAll("_", " ")),
     placeholder: {},
     ...("horizontal" in card && card.horizontal ? { horizontal: true } : {}),
   };
