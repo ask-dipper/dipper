@@ -96,11 +96,11 @@ async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<strin
   const used = membersOf(app);
   const missing = used.filter((member) => !model.has(member));
   const problems = missing.map((member) => `${member} isn't in the Cube model.`);
-  const shared = await sharingProblems(app, { ...repo, model, members });
+  const shared = await sharingReview(app, { ...repo, model, members, used });
   const segments = await notSegments(app, model, async () => lookup.segments(repo.groups));
   return [
     ...problems,
-    ...shared,
+    ...shared.problems,
     ...segments,
     ...weekProblems(app, model, repo.weekStart),
     ...minuteProblems(app, model),
@@ -182,6 +182,8 @@ function sharedWith(app: App): readonly string[] {
 }
 
 interface Sharing {
+  /** Members referenced by the app's datasets, sheets and inputs. */
+  readonly used: readonly string[];
   /** The model as every group and scope together sees it. */
   readonly model: Members;
   readonly members: (groups: readonly string[]) => Promise<Members>;
@@ -200,7 +202,7 @@ interface Hidden {
 
 async function hiddenFrom(app: App, sharing: Sharing): Promise<Hidden[]> {
   const { model, members, scopes = [], carried } = sharing;
-  const used = membersOf(app).filter((member) => model.has(member));
+  const used = sharing.used.filter((member) => model.has(member));
   const hidden: Hidden[] = [];
   for (const group of sharedWith(app)) {
     const names = [...new Set(["everyone", group, ...(carried?.get(group) ?? [])])];
@@ -216,61 +218,40 @@ async function hiddenFrom(app: App, sharing: Sharing): Promise<Hidden[]> {
   return hidden;
 }
 
-/**
- * One problem for each group the app is shared with that can't see a member the app uses, even
- * with every scope. A member only a scope shows is no problem: the group opens the app, and the
- * people in it who lack the scope see "Restricted" in its place (concept/access.md).
- */
-async function sharingProblems(app: App, sharing: Sharing): Promise<string[]> {
-  const workspace = app.access?.visibility === "workspace";
-  return (await hiddenFrom(app, sharing))
-    .filter(({ closed }) => closed.length > 0)
-    .map(({ group, closed }) => sharedTooWidely(group, closed, workspace));
+interface SharingReview {
+  readonly problems: string[];
+  readonly restricted: string[];
 }
 
-async function sharingOf(
+/**
+ * A group that cannot see a member even with every scope blocks sharing. A member visible
+ * with a scope only needs a note for people without it. Both come from the same Cube views.
+ */
+async function sharingReview(app: App, sharing: Sharing): Promise<SharingReview> {
+  const workspace = app.access?.visibility === "workspace";
+  const hidden = await hiddenFrom(app, sharing);
+  return {
+    problems: hidden
+      .filter(({ closed }) => closed.length > 0)
+      .map(({ group, closed }) => sharedTooWidely(group, closed, workspace)),
+    restricted: hidden
+      .filter(({ scoped }) => scoped.length > 0)
+      .map(({ group, scoped }) => restrictedFor(group, scoped, workspace)),
+  };
+}
+
+/** Review the proposed visibility before saving. A private app needs no Cube reads. */
+export async function checkSharing(
   app: App,
   cube: CubeConnection,
   names: AccessNames,
-): Promise<Sharing | undefined> {
-  if (sharedWith(app).length === 0 || membersOf(app).length === 0) {
-    return undefined;
+): Promise<SharingReview> {
+  const used = membersOf(app);
+  if (sharedWith(app).length === 0 || used.length === 0) {
+    return { problems: [], restricted: [] };
   }
   const members = membersFor(cube);
-  return { ...names, model: await members(names.groups), members };
-}
-
-/**
- * Why the app's `access` is wider than its datasets allow, if it is, so an app can't be shared
- * with a group that would see only "Restricted" boxes whatever scopes its people hold
- * (concept/access.md). Asks Cube nothing for an app shared with no one.
- */
-export async function accessProblems(
-  app: App,
-  cube: CubeConnection,
-  names: AccessNames,
-): Promise<string[]> {
-  const sharing = await sharingOf(app, cube, names);
-  return sharing === undefined ? [] : sharingProblems(app, sharing);
-}
-
-/**
- * What the people the app is shared with see as "Restricted" unless they hold a scope: one line
- * for each group that has such members.
- */
-export async function restrictedNotes(
-  app: App,
-  cube: CubeConnection,
-  names: AccessNames,
-): Promise<string[]> {
-  const sharing = await sharingOf(app, cube, names);
-  if (sharing === undefined) {
-    return [];
-  }
-  const workspace = app.access?.visibility === "workspace";
-  return (await hiddenFrom(app, sharing))
-    .filter(({ scoped }) => scoped.length > 0)
-    .map(({ group, scoped }) => restrictedFor(group, scoped, workspace));
+  return sharingReview(app, { ...names, model: await members(names.groups), members, used });
 }
 
 function restrictedFor(group: string, scoped: readonly string[], workspace: boolean): string {

@@ -3,7 +3,9 @@
 import { chmod, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { git } from "../repo/git.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, failed, fileIn, LOCKED, logOf, SALES } from "./client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -126,6 +128,31 @@ describe("changes to apps at the same time", () => {
 });
 
 describe("who may change an app, decided on the file as it is when the change runs", () => {
+  it("refuses a sharing review if the app changed while Cube was checking it", async () => {
+    const repoDir = await clientRepo(false);
+    const changed = SALES.replace("title: Weekly sales", "title: Monthly sales");
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "orders.cogs", kind: "measure" },
+    ]);
+    const pending = await withWriteLock(repoDir, async () => {
+      const sharing = runCommand(
+        "app.set",
+        { app: "sales", visibility: "workspace" },
+        contextAs("li@acme.com", repoDir),
+      );
+      await eventually(() => {
+        expect(fake.metaReads.length).toBeGreaterThan(0);
+      });
+      await writeFile(join(repoDir, "apps", "sales", "app.yaml"), changed);
+      return { sharing };
+    });
+    expect(await pending.sharing).toEqual(
+      failed("conflict", "App sales changed while its settings were being checked. Try again."),
+    );
+    expect(await fileIn(repoDir)).toBe(changed);
+  });
+
   it("refuses an editor's rename that arrives just after the owner's lock", async () => {
     const repoDir = await clientRepo(true);
     const [locked, renamed] = await Promise.all([

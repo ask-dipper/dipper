@@ -1,6 +1,7 @@
 // A change to an app's settings, made in its file and committed like a publish
 // (concept/interface.md#app-and-hub-pages, concept/edit-lifecycle.md).
 import { parse } from "yaml";
+import type { AccessNames } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { changeRepoFile } from "../change-repo.ts";
@@ -8,6 +9,7 @@ import { repoText } from "../repo/files.ts";
 import { checkApp } from "./check.ts";
 import { editYaml, type KeyChange } from "./edit.ts";
 import { appFile } from "./files.ts";
+import { checkSharing } from "./validate.ts";
 import type { App } from "@dipper/contracts";
 
 /** A change to the settings of an app. */
@@ -22,8 +24,8 @@ export interface Change {
   readonly keys: readonly KeyChange[];
   /** The commit's one line for it as it was, such as: Rename app "Weekly sales" to "Sales by week". */
   readonly message: (app: App) => string;
-  /** Problems with the changed app that its own file can't show, such as what Cube allows. */
-  readonly check?: (app: App) => Promise<readonly string[]>;
+  /** The groups and scopes to check in Cube when visibility changes. */
+  readonly sharing?: AccessNames;
 }
 
 /** Plan the settings edit against a particular version of the file. */
@@ -43,24 +45,28 @@ function planned(context: Context, id: string, before: string | undefined, chang
  * Changes the app's file and returns the app as it now reads. Network checks run before the lock.
  * A checked edit commits only if its source text still matches and the person can still edit it.
  */
-export async function changeApp(context: Context, id: string, change: Change): Promise<App> {
+export async function changeApp(
+  context: Context,
+  id: string,
+  change: Change,
+): Promise<{ app: App; restricted?: string[] }> {
   const file = appFile(id);
-  const check = change.check;
-  if (check === undefined) {
-    return changeRepoFile(context, file, async (before) => {
+  if (change.sharing === undefined) {
+    const app = await changeRepoFile(context, file, async (before) => {
       const current = await change.open(context, id);
       return { ...planned(context, id, before, change), message: change.message(current) };
     });
+    return { app };
   }
 
   const checkedText = await repoText(context.repoDir, file);
   await change.open(context, id);
   const ready = planned(context, id, checkedText, change);
-  const problems = await check(ready.result);
+  const { problems, restricted } = await checkSharing(ready.result, context.cube, change.sharing);
   if (problems.length > 0) {
     throw new CommandError("invalid_input", problems.join(" "));
   }
-  return changeRepoFile(context, file, async (before) => {
+  const app = await changeRepoFile(context, file, async (before) => {
     const current = await change.open(context, id);
     if (before !== checkedText) {
       throw new CommandError(
@@ -70,4 +76,5 @@ export async function changeApp(context: Context, id: string, change: Change): P
     }
     return { ...ready, message: change.message(current) };
   });
+  return { app, restricted };
 }

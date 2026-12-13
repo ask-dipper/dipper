@@ -29,20 +29,16 @@ function sharingMessage(
     : `Share ${noun} "${title}" with ${groups.join(", ")}`;
 }
 
-/**
- * Every group and scope in access.yaml, once the groups to share with are checked: a workspace app or hub
- * names none, and each must be in access.yaml.
- */
-export async function checkedGroups(
+/** Only groups listed in access.yaml can be named on a restricted app. */
+async function checkedGroups(
   context: Context,
-  noun: string,
+  visibility: Visibility,
   groups: readonly string[],
-  workspace: boolean,
 ): Promise<AccessNames> {
-  if (workspace && groups.length > 0) {
+  if (visibility === "workspace" && groups.length > 0) {
     throw new CommandError(
       "invalid_input",
-      `A workspace ${noun} names no groups, since everyone who can sign in sees it.`,
+      "A workspace app names no groups, since everyone who can sign in sees it.",
     );
   }
   const access = await readAccessFile(context.repoDir);
@@ -51,7 +47,7 @@ export async function checkedGroups(
   if (scopes.length > 0) {
     throw new CommandError(
       "invalid_input",
-      `${scopes.join(", ")} ${scopes.length === 1 ? "is a scope" : "are scopes"}, not a group. A scope decides what people see inside the ${noun}, and never opens it: share the ${noun} with a group.`,
+      `${scopes.join(", ")} ${scopes.length === 1 ? "is a scope" : "are scopes"}, not a group. A scope decides what people see inside the app, and never opens it: share the app with a group.`,
     );
   }
   const unknown = groups.filter((group) => !names.groups.includes(group));
@@ -236,16 +232,22 @@ export async function settingsChange(
   if (first === undefined) {
     throw new CommandError("invalid_input", "Name a setting to change.");
   }
-  return rest.length === 0
-    ? first
-    : {
-        open: async (opening, named) => {
-          await Promise.all(rest.map(async (each) => each.open(opening, named)));
-          return first.open(opening, named);
-        },
-        keys: changes.flatMap(({ keys }) => keys),
-        message: (app) => changes.map((each) => each.message(app)).join("; "),
-      };
+  const change: Change =
+    rest.length === 0
+      ? first
+      : {
+          open: async (opening, named) => {
+            await Promise.all(rest.map(async (each) => each.open(opening, named)));
+            return first.open(opening, named);
+          },
+          keys: changes.flatMap(({ keys }) => keys),
+          message: (app) => changes.map((each) => each.message(app)).join("; "),
+        };
+  if (settings.visibility === undefined) {
+    return change;
+  }
+  const sharing = await checkedGroups(context, settings.visibility, settings.groups ?? []);
+  return { ...change, sharing };
 }
 
 /** What app.set takes beside the app: each setting, left out to keep it as it is. */
