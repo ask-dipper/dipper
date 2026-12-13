@@ -13,7 +13,7 @@ import {
   type ExampleView,
   type Condition,
 } from "./example-schema.ts";
-import { examplePresets } from "./example-presets.ts";
+import { examplesFor } from "./example-presets.ts";
 import { knownFields, type KnownFields } from "./members.ts";
 import { listing, type Listing, type LibraryFilter } from "./schema.ts";
 import { onlyMe, type Versioned, type Share } from "./share-schema.ts";
@@ -100,14 +100,14 @@ interface Entry {
   library: LibraryFilter[];
 }
 function entries(ctx: Context, fields: KnownFields): Entry[] {
-  const presets = examplePresets.map(({ id, description, requirements, draft }) => ({
+  const presets = examplesFor(fields).map(({ id, description, requirements, draft, version }) => ({
     library: [],
     view: {
       ...info(draft, fields),
       id,
       description,
       requirements,
-      version: 1,
+      version,
       author: "Dipper",
       audience: "Everyone in this workspace",
     },

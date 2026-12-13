@@ -100,6 +100,49 @@ it("counts every matching product and limits only the displayed names", async ()
   expect(result.row["matches"]).toBe(27);
   expect(String(result.row["items"]).split(", ")).toHaveLength(25);
 });
+it("uses one accessible supply measure with its own product split and rechecks it before each trial", async () => {
+  const { run } = await setup();
+  const fields = (cube: string) => [
+    { name: `${cube}.avg_days_of_supply`, kind: "measure" as const },
+    { name: `${cube}.product_title`, kind: "dimension" as const },
+  ];
+  const id = "example:low";
+  const get = async () => answer(ExampleView, await run("sam", "example.get", { id }));
+  fake.members.set("everyone", fields("warehouse"));
+  const first = await get();
+  expect(first.condition).toMatchObject({
+    measure: "warehouse.avg_days_of_supply",
+    split: "warehouse.product_title",
+  });
+  expect(first.version).not.toBe(1);
+  const key = { id, version: first.version };
+  const stock = { id: "collection:stock" };
+  expect(await run("sam", "catalogue.get", stock)).toMatchObject({
+    result: { ready: true, status: "Ready" },
+  });
+  expect(await run("sam", "collection.get", stock)).toMatchObject({
+    result: { verified: 0, total: 3 },
+  });
+  fake.members.set("everyone", fields("other"));
+  expect((await get()).version).not.toBe(first.version);
+  expect(await run("sam", "example.check", key)).toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  fake.members.set("everyone", [...fields("warehouse"), ...fields("other")]);
+  expect((await get()).ready).toBe(false);
+  fake.members.set("everyone", [
+    { name: "warehouse.avg_days_of_supply", kind: "measure" },
+    { name: "other.product_title", kind: "dimension" },
+  ]);
+  expect((await get()).ready).toBe(false);
+  expect(await run("sam", "catalogue.get", stock)).toMatchObject({
+    result: { ready: false, status: "Needs data" },
+  });
+  expect(await run("sam", "example.plan", key)).toMatchObject({ ok: false });
+  expect(fake.queries).toHaveLength(0);
+});
+
 it("shares only an example, without a live object, private context, a schedule or grants", async () => {
   const { run, as } = await setup();
   expect(await run("li", "example.create", { ...routine, grants: ["unrestricted"] })).toMatchObject(

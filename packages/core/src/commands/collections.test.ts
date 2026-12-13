@@ -5,6 +5,8 @@ import { RequestPreview, RequestView } from "../discover/request-schema.ts";
 import { checklists, templatesFor } from "../discover/collection-store.ts";
 import { changeLibrary } from "../library/db.ts";
 import { Checklist } from "../discover/collection-schema.ts";
+import { ExampleView } from "../discover/example-schema.ts";
+import { onlyMe } from "../discover/share-schema.ts";
 import { Listing } from "../discover/schema.ts";
 const template = { id: "collection:stock" };
 const owner = "sam";
@@ -168,6 +170,63 @@ it("restores accepted choices, requests and evidence in a new chat and reopens w
     JSON.stringify(await call(owner, "catalogue.list", { library: "Completed" })),
   ).not.toContain(id);
 });
+it("keeps skipped private items outside the denominator after the author revokes sharing", async () => {
+  const { call } = await libraryFixture();
+  const made = answer(
+    ExampleView,
+    await call("li", "example.create", {
+      title: "Private review",
+      category: "Routines",
+      prompt: "Explain these dates.",
+      requires: [],
+      sample: "Monday",
+      schedule: "0 9 * * 1",
+      intendedAudience: "Sam",
+    }),
+  );
+  const item = made.id;
+  const granted = answer(
+    ExampleView,
+    await call("li", "example.share", {
+      id: item,
+      version: made.version,
+      audience: { people: ["sam@acme.com"], groups: [], workspace: false },
+    }),
+  );
+  const plan = answer(
+    Listing,
+    await call(owner, "collection.create", {
+      title: "My plan",
+      description: "Decide what to check",
+      steps: [
+        { item: "template:trading", result: "Check dashboard", optional: false },
+        { item, result: "Optional reminder", optional: true },
+      ],
+    }),
+  );
+  const started = answer(Checklist, await call(owner, "collection.start", { id: plan.id }));
+  const { id, version } = started;
+  answer(
+    Checklist,
+    await call(owner, "collection.change", { id, version, step: item, action: "Skip" }),
+  );
+  answer(
+    ExampleView,
+    await call("li", "example.share", { id: item, version: granted.version, audience: onlyMe() }),
+  );
+  const view = answer(Checklist, await call(owner, "collection.get", { id }));
+  expect(view.total).toBe(1);
+  expect(view.steps[1]).toMatchObject({
+    available: false,
+    title: "Unavailable item",
+    status: "Skipped",
+  });
+  expect(view.markdown).not.toContain("Private review");
+  expect(
+    answer(Listing, await call(owner, "catalogue.get", { id: plan.id })).checklist?.steps,
+  ).toHaveLength(1);
+});
+
 it("refuses hidden apps, stale changes, empty outcomes and private-template access, including after revocation", async () => {
   const { call } = await libraryFixture();
   const step = { item: "template:cover", result: "Check the daily rate.", optional: false };
