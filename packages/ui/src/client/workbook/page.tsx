@@ -6,7 +6,15 @@ import type {
   OutputInfo,
   WorkbookSheet,
 } from "@dipper/core/browser";
-import { CheckIcon, EyeIcon, LockKeyholeIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  Columns3Icon,
+  Rows3Icon,
+  EyeIcon,
+  LockKeyholeIcon,
+  Undo2Icon,
+} from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { ApiError } from "../response.ts";
@@ -18,11 +26,22 @@ import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
 import { availableCells, workbookWriter, type SaveState } from "./save.ts";
 import { openWithDraft } from "../drafts/open.ts";
 import { hasWorkbookUpdate, useSourceAccess } from "./access.ts";
-import { hasCode } from "../data/load.ts";
+import { useToast } from "../components/toast.tsx";
+import { errorMessage, hasCode } from "../data/load.ts";
 import { AffectedReferences, WarehouseBar } from "./warehouse.tsx";
 import { ReviewDraft } from "./review.tsx";
 import { Ranges } from "./ranges.tsx";
-import { SheetTabs, type SheetTab } from "./tabs.tsx";
+import { SheetTabs } from "./tabs.tsx";
+import { LineMenu } from "./line-menu.tsx";
+import {
+  nextFocus,
+  readOnly,
+  selectedLines,
+  type LineTarget,
+  type SheetTab,
+  type Manage,
+  type Move,
+} from "./structure.ts";
 
 interface PageProps {
   readonly timezone: string;
@@ -70,7 +89,13 @@ function SaveStatus({
   );
 }
 
+interface UndoEdit {
+  readonly focus: Focus | undefined;
+  readonly ops: WorkbookOp[];
+  readonly revision: number;
+}
 interface Display {
+  readonly undo?: UndoEdit | undefined;
   readonly version: number | undefined;
   readonly outputs: OutputInfo[];
   readonly workbook: Workbook;
@@ -185,7 +210,13 @@ function useSelectedCells(
       apply: () => undefined,
       workbook: {
         selection: highlighted
-          ? { ...highlighted, revision, ...(pending ? { pending: true } : {}) }
+          ? {
+              sheetId: highlighted.sheetId,
+              name: highlighted.name,
+              range: highlighted.range,
+              revision,
+              ...(pending ? { pending: true } : {}),
+            }
           : undefined,
         refresh: () => {
           if (!editor || writer.pending() || editor.editing()) {
@@ -225,16 +256,20 @@ function useEditorTheme(editor: Editor | undefined) {
   }, [dark, editor]);
 }
 
+function initialTab({ sheets }: Workbook): { tabs: SheetTab[]; active: string } {
+  return { tabs: sheets, active: sheets[0]?.id ?? "" };
+}
+
 function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
   const { app, editable, focus } = props;
   const recheck = useSourceAccess(props);
   const [highlighted, highlight] = useState<Focus | undefined>(focus);
-  const workbook = writer.snapshot();
   const host = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor>();
   const [failed, setFailed] = useState(false);
-  const [tabs, setTabs] = useState<SheetTab[]>(workbook.sheets);
-  const [active, setActive] = useState(workbook.sheets[0]?.id ?? "");
+  const moveRef = useRef<((op: Move) => void) | undefined>(undefined);
+  const [target, menu] = useState<LineTarget>();
+  const [{ tabs, active }, setTab] = useState(() => initialTab(writer.snapshot()));
   useEditorTheme(editor);
   useEffect(() => {
     const element = host.current;
@@ -243,10 +278,6 @@ function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
     }
     let current: Editor | undefined;
     let live = true;
-    function selected(id: string, next: SheetTab[]) {
-      setActive(id);
-      setTabs(next);
-    }
     const observed = new ResizeObserver(() => {
       if (!element.clientWidth || !element.clientHeight) {
         return;
@@ -263,7 +294,11 @@ function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
               focus,
               highlight,
               changed: writer.change,
-              selected,
+              move: (op) => moveRef.current?.(op),
+              menu,
+              selected: (id, next) => {
+                setTab({ active: id, tabs: next });
+              },
             });
             setEditor(current);
           }
@@ -281,7 +316,7 @@ function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
       current?.dispose();
     };
   }, [app, editable, writer, focus, recheck]);
-  return { host, editor, failed, tabs, active, highlighted };
+  return { host, editor, failed, tabs, active, highlighted, target, menu, moveRef };
 }
 
 function SaveProblem({
@@ -400,11 +435,15 @@ async function ready(grid: Grid) {
   return { revision: writer.snapshot().revision, focus: editor.focus() };
 }
 
-async function reload({ api, app, show, reopen }: GridProps, focus: Focus | undefined) {
+async function reload(
+  { api, app, show, reopen }: GridProps,
+  focus: Focus | undefined,
+  undo?: UndoEdit,
+) {
   // The change already succeeded. Reopen on a failed read instead of submitting it twice.
   const next = await latestView(api, app, focus).catch(() => undefined);
   if (next) {
-    show(next);
+    show({ ...next, undo: undo?.revision === next.workbook.revision ? undo : undefined });
   } else {
     reopen();
   }
@@ -414,6 +453,26 @@ async function commit(page: GridProps, grid: Grid, ops: WorkbookOp[], focus?: Fo
   const selection = await ready(grid);
   await page.api.editWorkbook(page.app, selection.revision, ops);
   await reload(page, focus ?? selection.focus);
+}
+
+async function structureEdit(page: GridProps, grid: Grid, change: WorkbookOp | UndoEdit) {
+  page.setRefreshing(true);
+  try {
+    const { revision, focus } = await ready(grid);
+    if ("ops" in change) {
+      if (change.revision !== revision) {
+        throw new ApiError("The sheet has changed since this edit.");
+      }
+      await page.api.editWorkbook(page.app, revision, change.ops);
+      await reload(page, change.focus);
+      return;
+    }
+    const saved = await page.api.editWorkbook(page.app, revision, [change]);
+    const target = nextFocus(grid.tabs, change, focus);
+    await reload(page, target, { revision: saved.revision, ops: saved.undo, focus });
+  } finally {
+    page.setRefreshing(false);
+  }
 }
 
 async function refreshTab(page: GridProps, grid: Grid, sheetId: string, confirm?: string) {
@@ -462,18 +521,116 @@ function sheetActions(page: GridProps, grid: Grid) {
   };
 }
 
+function undoKey(event: KeyboardEvent) {
+  return event.key.toLowerCase() === "z" && !event.shiftKey && (event.metaKey || event.ctrlKey);
+}
+function UndoEditButton({
+  page,
+  grid,
+  edit,
+}: {
+  readonly page: GridProps;
+  readonly grid: Grid;
+  readonly edit: UndoEdit;
+}) {
+  const [toast, show] = useToast();
+  const undo = useCallback(() => {
+    void structureEdit(page, grid, edit).catch((error: unknown) => {
+      show(errorMessage(error), { success: false });
+    });
+  }, [edit, page, grid, show]);
+  useEffect(() => {
+    function keyboard(event: KeyboardEvent) {
+      if (!undoKey(event)) {
+        return;
+      }
+      if (
+        document.activeElement !== document.body &&
+        grid.host.current?.contains(document.activeElement) !== true
+      ) {
+        return;
+      }
+      if (grid.editor?.editing() === true || grid.writer.pending()) {
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      undo();
+    }
+    document.addEventListener("keydown", keyboard, true);
+    return () => {
+      document.removeEventListener("keydown", keyboard, true);
+    };
+  }, [grid, undo]);
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label="Undo sheet change"
+        title="Undo sheet change"
+        onClick={undo}
+      >
+        <Undo2Icon />
+        <span className="hidden md:inline">Undo</span>
+      </Button>
+      {toast}
+    </>
+  );
+}
+
+function LineButton({ grid }: { readonly grid: Grid }) {
+  const lines = selectedLines(grid.highlighted);
+  const sheet = grid.writer.snapshot().sheets.find((t) => t.id === grid.active);
+  if (!lines || !sheet || readOnly(sheet)) {
+    return null;
+  }
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-haspopup="menu"
+      title={lines.axis === "row" ? "Rows" : "Columns"}
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        grid.menu({ ...lines, x: rect.left, y: rect.bottom });
+      }}
+    >
+      {lines.axis === "row" ? (
+        <Rows3Icon aria-hidden="true" className="sm:hidden" />
+      ) : (
+        <Columns3Icon aria-hidden="true" className="sm:hidden" />
+      )}
+      <span className="sr-only sm:not-sr-only">{lines.axis === "row" ? "Rows" : "Columns"}</span>
+      <ChevronDownIcon className="hidden sm:inline" />
+    </Button>
+  );
+}
+
+function StructureButtons({ page, grid }: { readonly page: GridProps; readonly grid: Grid }) {
+  const edit = page.undo;
+  return (
+    <>
+      {!page.refreshing && edit?.revision === grid.revision && grid.state.status === "saved" ? (
+        <UndoEditButton page={page} grid={grid} edit={edit} />
+      ) : null}
+      <LineButton grid={grid} />
+    </>
+  );
+}
 function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Grid }) {
   const { api, app, editable, outputs, reopen } = page;
   const { editor, tabs, highlighted, state, version } = grid;
   const change = async (op: WorkbookOp) => commit(page, grid, [op]);
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex shrink-0 items-center sm:gap-1 md:gap-2">
       <span
         className="hidden shrink-0 items-center gap-1.5 text-sm text-fg-2 sm:flex"
         role="status"
       >
         <SaveStatus editable={editable} state={state} />
       </span>
+      {editable && editor ? <StructureButtons page={page} grid={grid} /> : null}
       <Ranges
         editor={editor}
         selection={highlighted}
@@ -496,8 +653,17 @@ function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Gri
 
 function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid }) {
   const sheet = grid.writer.snapshot().sheets.find((s) => s.id === grid.active);
-  if (!sheet || sheet.kind === "sheet") {
+  if (!sheet) {
     return null;
+  }
+  if (sheet.kind === "sheet") {
+    return sheet.locked === true ? (
+      <div className="flex shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs text-fg-2">
+        <LockKeyholeIcon aria-hidden="true" className="size-3.5" />
+        <span className="font-medium">Sheet locked</span>
+        {page.editable ? <span>Any editor can unlock this sheet from its tab menu.</span> : null}
+      </div>
+    ) : null;
   }
   if (sheet.kind === "warehouse") {
     const copy = async (name: string) => {
@@ -562,6 +728,52 @@ function StaleSources({
   );
 }
 
+function SheetFooter({
+  props,
+  grid,
+  gridId,
+}: {
+  readonly props: GridProps;
+  readonly grid: Grid;
+  readonly gridId: string;
+}) {
+  const { editor, tabs, active, moveRef } = grid;
+  const [toast, show] = useToast();
+  useEffect(() => {
+    moveRef.current = (op) => {
+      void structureEdit(props, grid, op).catch((error: unknown) => {
+        show(errorMessage(error), { success: false });
+      });
+    };
+    return () => {
+      moveRef.current = undefined;
+    };
+  }, [moveRef, props, grid, show]);
+  const manage: Manage | undefined =
+    props.editable && editor ? async (op) => structureEdit(props, grid, op) : undefined;
+  return (
+    <>
+      {toast}
+      {manage && grid.target ? (
+        <LineMenu
+          target={grid.target}
+          manage={manage}
+          close={() => {
+            grid.menu(undefined);
+          }}
+        />
+      ) : null}
+      <SheetTabs
+        manage={manage}
+        gridId={gridId}
+        tabs={tabs}
+        active={active}
+        select={(id) => editor?.select(id)}
+        actions={sheetActions(props, grid)}
+      />
+    </>
+  );
+}
 function SheetSurface(props: GridProps): ReactNode {
   const gridId = useId();
   const { heading, reopen } = props;
@@ -574,7 +786,7 @@ function SheetSurface(props: GridProps): ReactNode {
       aria-busy={props.refreshing}
       className="flex h-[calc(100dvh-var(--chrome,0px))] min-w-0 flex-col overflow-hidden bg-card"
     >
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3 sm:px-6">
+      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b px-3 py-3 sm:gap-3 sm:px-6">
         {heading}
         <Controls page={props} grid={grid} />
       </div>
@@ -606,13 +818,7 @@ function SheetSurface(props: GridProps): ReactNode {
         <div ref={host} className="absolute inset-0 overflow-hidden" />
         {!editor ? <OpeningGrid failed={failed} reopen={reopen} /> : null}
       </div>
-      <SheetTabs
-        gridId={gridId}
-        tabs={tabs}
-        active={active}
-        select={(id) => editor?.select(id)}
-        actions={sheetActions(props, grid)}
-      />
+      <SheetFooter props={props} grid={grid} gridId={gridId} />
     </main>
   );
 }

@@ -194,3 +194,24 @@ test("source cells are never part of an editable grid delta even after the next 
   expect(send).not.toHaveBeenCalled();
   expect(writer.snapshot().sheets[0]).toEqual(linked);
 });
+
+test("a grid snapshot cannot overwrite a locked tab or strip its lock when another tab saves", async () => {
+  const locked: WorkbookSheet = {
+    id: first.id,
+    name: first.name,
+    kind: "sheet",
+    locked: true,
+    cells: first.cells,
+  };
+  const send = vi.fn(async () => Promise.resolve({ revision: 6, undo: [] }));
+  const writer = workbookWriter({ ...start, sheets: [locked, second] }, send, vi.fn());
+  writer.change([
+    { ...first, cells: {} },
+    { ...second, cells: { A1: { value: 55 } } },
+  ]);
+  await writer.flush();
+  expect(send).toHaveBeenCalledWith(5, [
+    { op: "setCells", sheetId: "plan", cells: { A1: { value: 55 } } },
+  ]);
+  expect(writer.snapshot().sheets[0]).toEqual(locked);
+});

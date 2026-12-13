@@ -7,6 +7,7 @@ import type {
 } from "@dipper/core/browser";
 import { MAX_WORKBOOK_CELLS } from "@dipper/core/browser";
 import { Value } from "typebox/value";
+import { readOnly } from "./structure.ts";
 import { ApiError } from "../response.ts";
 
 export type SaveState =
@@ -120,9 +121,7 @@ function checkSize(sheets: WorkbookSheet[]) {
 }
 
 function retainSources(book: Workbook, grids: WorkbookSheet[]) {
-  const sources = new Map(
-    book.sheets.filter((sheet) => sheet.kind !== "sheet").map((sheet) => [sheet.id, sheet]),
-  );
+  const sources = new Map(book.sheets.filter(readOnly).map((sheet) => [sheet.id, sheet]));
   return grids.map((sheet) => sources.get(sheet.id) ?? sheet);
 }
 

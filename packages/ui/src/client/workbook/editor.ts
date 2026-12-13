@@ -3,13 +3,14 @@ import {
   addressOf,
   definedReference,
   type Workbook,
-  type WorkbookSelection,
   type WorkbookSheet,
 } from "@dipper/core/browser";
 import {
   AddWorksheetMergeCommand,
   CopyCommand,
   CutCommand,
+  MoveRowsCommand,
+  MoveColsCommand,
   SetBorderBasicCommand,
   SetRangeFontFamilyCommand,
   SetTextRotationCommand,
@@ -22,12 +23,22 @@ import enUS from "@univerjs/preset-sheets-core/locales/en-US";
 import { CommandType, LocaleType, createUniver, type IWorkbookData } from "@univerjs/presets";
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { autoRows, readSheet, sheetData } from "./cells.ts";
-import type { SheetTab } from "./tabs.tsx";
+import { headerMenus } from "./line-events.ts";
+import {
+  dragLines,
+  readOnly,
+  type Move,
+  type Focus,
+  type LineTarget,
+  type SheetTab,
+} from "./structure.ts";
 
-export type Focus = Pick<WorkbookSelection, "name" | "sheetId" | "range">;
+export type { Focus } from "./structure.ts";
 
 interface EditorOptions {
   readonly focus: Focus | undefined;
+  readonly move: (op: Move) => void;
+  readonly menu: (target: LineTarget) => void;
   readonly highlight: (focus: Focus | undefined) => void;
   readonly app: string;
   readonly workbook: Workbook;
@@ -71,9 +82,7 @@ function permissions(
   book: FWorkbook,
   options: EditorOptions,
 ) {
-  const locked = new Set(
-    options.workbook.sheets.filter((sheet) => sheet.kind !== "sheet").map((s) => s.id),
-  );
+  const locked = new Set(options.workbook.sheets.filter(readOnly).map((s) => s.id));
   if (options.editable && locked.size === 0) {
     return () => undefined;
   }
@@ -146,6 +155,32 @@ function guardClipboard(
     live = false;
     before.dispose();
   };
+}
+
+// A header drag must go through the same structural edit as the row menu.
+// Letting the grid mutate first would save the result as plain cell edits and
+// leave workbook ranges, draft coordinates and references behind.
+function guardMoves(
+  api: ReturnType<typeof createUniver>["univerAPI"],
+  book: FWorkbook,
+  options: EditorOptions,
+) {
+  const locked = new Set(options.workbook.sheets.filter(readOnly).map((s) => s.id));
+  return api.addEvent(api.Event.BeforeCommandExecute, (event) => {
+    if (event.id !== MoveRowsCommand.id && event.id !== MoveColsCommand.id) {
+      return;
+    }
+    event.cancel = true;
+    const sheet = book.getActiveSheet().getSheetId();
+    if (!options.editable || locked.has(sheet)) {
+      return;
+    }
+    const axis = event.id === MoveRowsCommand.id ? "row" : "column";
+    const op = dragLines(sheet, axis, event.params);
+    if (op) {
+      options.move(op);
+    }
+  });
 }
 
 function preset(container: HTMLElement, editable: boolean, family: string) {
@@ -230,22 +265,55 @@ function focusOf(book: FWorkbook): Focus | undefined {
   };
 }
 
-function followSelection(book: FWorkbook, options: EditorOptions) {
+function rememberFocus(book: FWorkbook): Focus | undefined {
+  const focus = focusOf(book);
+  const visible = book.getActiveSheet().getVisibleRange();
+  if (!focus || !visible) {
+    return focus;
+  }
+  const { startRow, endRow, startColumn, endColumn } = visible;
+  return { ...focus, view: { startRow, endRow, startColumn, endColumn } };
+}
+
+function followSelection(
+  api: ReturnType<typeof createUniver>["univerAPI"],
+  book: FWorkbook,
+  options: EditorOptions,
+) {
   const highlight = () => {
     options.highlight(focusOf(book));
   };
   const selection = book.onSelectionChange(highlight);
-  const frame = requestAnimationFrame(() => {
+  function restore() {
     const { focus } = options;
     if (focus && book.getSheetBySheetId(focus.sheetId)) {
       book.setActiveSheet(focus.sheetId);
       const sheet = book.getActiveSheet();
       sheet.setActiveRange(sheet.getRange(focus.range));
+      if (focus.view) {
+        sheet.scrollToCell(focus.view.startRow, focus.view.startColumn);
+      }
     }
     highlight();
-  });
+  }
+  // The scroll controller is registered when Univer renders the first canvas.
+  // One frame from mount can be too early on a large workbook.
+  let frame: number | undefined;
+  function schedule() {
+    if (
+      frame === undefined &&
+      api.getCurrentLifecycleStage() >= api.Enum.LifecycleStages.Rendered
+    ) {
+      frame = requestAnimationFrame(restore);
+    }
+  }
+  const ready = api.addEvent(api.Event.LifeCycleChanged, schedule);
+  schedule();
   return () => {
-    cancelAnimationFrame(frame);
+    if (frame !== undefined) {
+      cancelAnimationFrame(frame);
+    }
+    ready.dispose();
     selection.dispose();
   };
 }
@@ -266,13 +334,18 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
     pending = true;
     queueMicrotask(flush);
   }
-  const kinds = new Map(options.workbook.sheets.map((s) => [s.id, s.kind]));
+  const original = new Map(options.workbook.sheets.map((s) => [s.id, s]));
   function selected() {
-    const tabs = book.getSheets().map((sheet) => ({
-      id: sheet.getSheetId(),
-      name: sheet.getSheetName(),
-      kind: kinds.get(sheet.getSheetId()) ?? "sheet",
-    }));
+    const tabs = book.getSheets().map((sheet) => {
+      const id = sheet.getSheetId();
+      const tab = original.get(id);
+      return {
+        id,
+        name: sheet.getSheetName(),
+        kind: tab?.kind ?? "sheet",
+        locked: tab?.kind === "sheet" && tab.locked === true,
+      };
+    });
     options.selected(book.getActiveSheet().getSheetId(), tabs);
     options.highlight(focusOf(book));
   }
@@ -353,7 +426,7 @@ function brandFamily() {
   );
 }
 
-export function mount(host: HTMLElement, options: EditorOptions): Editor {
+function createGrid(host: HTMLElement, options: EditorOptions) {
   const container = document.createElement("div");
   container.className = "h-full w-full";
   host.append(container);
@@ -366,12 +439,28 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
     presets: [preset(container, options.editable, family)],
   });
   const book = api.createWorkbook(initial(options.app, options.workbook, family));
+  return { container, family, univer, api, book };
+}
+
+export function mount(host: HTMLElement, options: EditorOptions): Editor {
+  const { container, family, univer, api, book } = createGrid(host, options);
   const releaseNames = addNames(api, book, options.workbook);
+  const releaseHeaders = options.editable
+    ? headerMenus({
+        api,
+        container,
+        book,
+        workbook: options.workbook,
+        focus: () => focusOf(book),
+        open: options.menu,
+      })
+    : undefined;
   const stopFitting = fitRows(api, book, options.workbook);
   const release = permissions(api, book, options);
+  const moves = guardMoves(api, book, options);
   const releaseClipboard = guardClipboard(api, book, options);
   const watch = followEdits(book, options);
-  const stopSelection = followSelection(book, options);
+  const stopSelection = followSelection(api, book, options);
   const selected = api.addEvent(api.Event.ActiveSheetChanged, watch.selected);
   const mutations = api.addEvent(api.Event.CommandExecuted, (event) => {
     if (event.type === CommandType.MUTATION && event.id.startsWith("sheet.mutation.")) {
@@ -379,7 +468,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
     }
   });
   return {
-    focus: () => focusOf(book),
+    focus: () => rememberFocus(book),
     editing: () => book.isCellEditing(),
     finish: watch.finish,
     select: (id, range) => {
@@ -395,7 +484,9 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
       api.toggleDarkMode(on);
     },
     dispose: () => {
+      releaseHeaders?.();
       releaseNames();
+      moves.dispose();
       releaseClipboard();
       stopSelection();
       stopFitting();

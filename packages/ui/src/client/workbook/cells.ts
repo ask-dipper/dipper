@@ -1,5 +1,6 @@
 // Project only authored content into the client file. Never send Univer snapshots or formula
 // results to the server. A recalculation alone produces no edit.
+import { readOnly } from "./structure.ts";
 import {
   SHEET_COLUMNS,
   SHEET_ROWS,
@@ -157,9 +158,7 @@ export function sheetData(sheet: WorkbookSheet, family: string, readOnlyFill?: s
     name: sheet.name,
     defaultStyle: {
       ff: family,
-      ...(sheet.kind === "sheet" || readOnlyFill === undefined
-        ? {}
-        : { bg: { rgb: readOnlyFill } }),
+      ...(!readOnly(sheet) || readOnlyFill === undefined ? {} : { bg: { rgb: readOnlyFill } }),
     },
     rowCount: SHEET_ROWS,
     columnCount: SHEET_COLUMNS,
