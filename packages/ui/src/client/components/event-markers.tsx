@@ -14,12 +14,11 @@ import { useMemo, type ReactNode } from "react";
 import {
   useChartStable,
   MarkerTooltipContent,
-  useActiveMarkers,
   MarkerGroup,
   type ChartMarker,
 } from "@dipper/charts";
 import { useReducedMotion } from "../motion.ts";
-import { eventMarks, type EventMark } from "../data/event-marks.ts";
+import { eventMarks } from "../data/event-marks.ts";
 import { periodLabel } from "../data/periods.ts";
 import type { ChartData } from "../data/series.ts";
 
@@ -32,60 +31,70 @@ const MARKER_SIZE = 22;
  */
 export const MARKER_ROOM = MARKER_SIZE + 14;
 
-/** The events a chart over time marks, those in its own dates. None when `off`. */
+interface Mark {
+  readonly index: number;
+  readonly date: Date;
+  readonly markers: readonly ChartMarker[];
+}
+
+/** The icons and the tooltip describe the same events on the chart's own dates. */
 export function useEventMarks(
   events: readonly Event[] | undefined,
   data: ChartData,
   dates: DatasetResult["current"]["dates"],
   off = false,
-): EventMark[] {
-  return useMemo(
-    () =>
-      events === undefined || !data.time || off
-        ? []
-        : eventMarks(events, data.rows, dates, data.granularity),
-    [events, data, dates, off],
-  );
+): { readonly icons: ReactNode; readonly tooltip: ReactNode } | undefined {
+  return useMemo(() => {
+    if (events === undefined || !data.time || off) {
+      return undefined;
+    }
+    const marks = eventMarks(events, data.rows, dates, data.granularity).map(
+      ({ index, date, events: onBucket }) => ({
+        index,
+        date,
+        markers: onBucket.map((event) => chartMarker(event, date)),
+      }),
+    );
+    if (marks.length === 0) {
+      return undefined;
+    }
+    // Scrubbing any hour of the marked day shows its events.
+    const byDay = Map.groupBy(
+      marks.flatMap(({ markers }) => markers),
+      (marker) => marker.date.toDateString(),
+    );
+    return {
+      icons: <EventMarkers key="events" marks={marks} />,
+      tooltip: <MarkerTooltipContent byDay={byDay} />,
+    };
+  }, [events, data, dates, off]);
 }
 
-const ICONS: Readonly<Record<EventType, LucideIcon>> = {
-  promotion: Tag,
-  launch: Rocket,
-  price_change: BadgeDollarSign,
-  outage: TriangleAlert,
-  press: Newspaper,
-  other: CalendarDays,
+const TYPES: Readonly<Record<EventType, { readonly name: string; readonly Icon: LucideIcon }>> = {
+  promotion: { name: "Promotion", Icon: Tag },
+  launch: { name: "Launch", Icon: Rocket },
+  price_change: { name: "Price change", Icon: BadgeDollarSign },
+  outage: { name: "Outage", Icon: TriangleAlert },
+  press: { name: "Press", Icon: Newspaper },
+  other: { name: "Event", Icon: CalendarDays },
 };
 
-const TYPE_NAMES: Readonly<Record<EventType, string>> = {
-  promotion: "Promotion",
-  launch: "Launch",
-  price_change: "Price change",
-  outage: "Outage",
-  press: "Press",
-  other: "Event",
-};
-
-/** The event's kind and days, such as "Promotion · Nov 28 – Dec 1, 2025". */
-function eventDescription(event: Event): string {
+/** The marker for one event, on its bucket's own date so the tooltip finds it. */
+function chartMarker(event: Event, date: Date): ChartMarker {
+  const { name, Icon } = TYPES[event.type];
   const days = periodLabel({
     first: event.dates.start,
     last: event.dates.end ?? event.dates.start,
   });
-  return `${TYPE_NAMES[event.type]} · ${days}`;
-}
-
-/** The marker for one event, on its bucket's own date so the tooltip finds it. */
-function chartMarker(event: Event, date: Date): ChartMarker {
-  const Icon = ICONS[event.type];
   // The server checks links too. A link that isn't http or https is never followed.
   const link =
     event.link !== undefined && /^https?:\/\//i.test(event.link) ? event.link : undefined;
   return {
+    id: event.id,
     date,
     icon: <Icon aria-hidden size={12} strokeWidth={2.25} />,
     title: event.title,
-    description: eventDescription(event),
+    description: `${name} · ${days}`,
     ...(link === undefined ? {} : { href: link }),
   };
 }
@@ -94,22 +103,20 @@ function chartMarker(event: Event, date: Date): ChartMarker {
  * Draws each mark above its bucket. A line chart places buckets by date, and a bar chart by its
  * band. Hovering a marker shows its events in the chart's tooltip; several on one bucket fan out.
  */
-export function EventMarkers({ marks }: { readonly marks: readonly EventMark[] }): ReactNode {
+export function EventMarkers({ marks }: { readonly marks: readonly Mark[] }): ReactNode {
   const { x: model, data, setTooltipData } = useChartStable();
   const reducedMotion = useReducedMotion();
-  return marks.map((mark) => {
-    const { index } = mark;
+  return marks.map(({ index, date, markers }) => {
     const point = data[index];
     if (point === undefined) {
       return null;
     }
     const x = model.at(point);
-    const markers = mark.events.map((event) => chartMarker(event, mark.date));
-    const names = mark.events.map((event) => `${event.title}, ${eventDescription(event)}`);
+    const names = markers.map(({ title, description }) => `${title}, ${description}`);
     return (
       // The chart's SVG is hidden from screen readers, which read its table instead. The title
       // names the events too.
-      <g key={mark.date.toISOString()} data-events={mark.events.map((e) => e.id).join(" ")}>
+      <g key={date.toISOString()} data-events={markers.map((marker) => marker.id).join(" ")}>
         <title>{names.join("\n")}</title>
         <MarkerGroup
           x={x}
@@ -128,12 +135,3 @@ export function EventMarkers({ marks }: { readonly marks: readonly EventMark[] }
 
 // Bklit draws it after the hover layer, so the markers take the pointer.
 EventMarkers.__isPostOverlay = true;
-
-/** The hovered bucket's events, under its values in the chart's tooltip. */
-export function EventTooltip({ marks }: { readonly marks: readonly EventMark[] }): ReactNode {
-  const markers = useMemo(
-    () => marks.flatMap((mark) => mark.events.map((event) => chartMarker(event, mark.date))),
-    [marks],
-  );
-  return <MarkerTooltipContent markers={useActiveMarkers(markers)} />;
-}

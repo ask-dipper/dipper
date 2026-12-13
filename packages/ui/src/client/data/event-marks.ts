@@ -9,7 +9,7 @@ import { eventRange } from "./event-range.ts";
 type Dates = DatasetResult["current"]["dates"];
 
 /** The events on one bucket, with its date and its row in the plot. */
-export interface EventMark {
+interface EventMark {
   readonly index: number;
   readonly date: Date;
   readonly events: readonly Event[];

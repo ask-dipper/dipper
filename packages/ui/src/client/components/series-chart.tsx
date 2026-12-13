@@ -25,7 +25,7 @@ import { COMPARISON, seriesLegendId, type ChartData, type ChartSeries } from "..
 import { percentRows, stackOf, TOP } from "../data/stack.ts";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { useDrawIn } from "./draw-in.tsx";
-import { EventMarkers, EventTooltip, MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
+import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
 import { sided, stackRows, tooltipRows } from "./series-tooltip.ts";
 import { domainLinesOf, faded, SERIES_DRAWINGS, type SeriesDrawing } from "./series-types.tsx";
@@ -173,7 +173,7 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
   ];
   const plot = {
     data: plotted,
-    margin: marginOf(marked.length > 0, twoAxes !== undefined),
+    margin: marginOf(marked !== undefined, twoAxes !== undefined),
     reveal,
     xKind: xKindOf(data),
     domainLines: domainLinesOf(drawing, scales.series),
@@ -217,9 +217,9 @@ function overlays(
 ): ReactNode[] {
   return [
     <PointTooltip key="tooltip" {...tooltip}>
-      {marked.length === 0 ? undefined : <EventTooltip marks={marked} />}
+      {marked?.tooltip}
     </PointTooltip>,
-    ...(marked.length === 0 ? [] : [<EventMarkers key="events" marks={marked} />]),
+    marked?.icons,
     ...(reference.length === 0 ? [] : [<ReferenceLabels key="reference" marks={reference} />]),
   ];
 }

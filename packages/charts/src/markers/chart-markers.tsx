@@ -1,24 +1,14 @@
 "use client";
 
-import { type ReactNode, useMemo } from "react";
+import type { ReactNode } from "react";
 import { chartCssVars, useTooltipData } from "../chart-context.tsx";
 import type { ChartMarker } from "./marker-group.tsx";
 
 interface MarkerTooltipContentProps {
-  readonly markers: readonly ChartMarker[];
+  readonly byDay: ReadonlyMap<string, readonly ChartMarker[]>;
 }
 
 const MAX_TOOLTIP_MARKERS = 2;
-
-function parseMarkerDate(value: unknown): Date {
-  if (value instanceof Date) {
-    return value;
-  }
-  if (typeof value === "string" || typeof value === "number") {
-    return new Date(value);
-  }
-  return new Date(Number.NaN);
-}
 
 function MarkerTooltipRow({ marker }: { readonly marker: ChartMarker }): ReactNode {
   const isClickable = marker.href !== undefined && marker.href !== "";
@@ -50,8 +40,10 @@ function MarkerTooltipRow({ marker }: { readonly marker: ChartMarker }): ReactNo
   );
 }
 
-export function MarkerTooltipContent({ markers }: MarkerTooltipContentProps): ReactNode {
-  if (markers.length === 0) {
+export function MarkerTooltipContent({ byDay }: MarkerTooltipContentProps): ReactNode {
+  const date = useTooltipData()?.point["date"];
+  const markers = date instanceof Date ? byDay.get(date.toDateString()) : undefined;
+  if (markers === undefined) {
     return null;
   }
   const visibleMarkers = markers.slice(0, MAX_TOOLTIP_MARKERS);
@@ -60,7 +52,7 @@ export function MarkerTooltipContent({ markers }: MarkerTooltipContentProps): Re
   return (
     <div className="mt-2 space-y-2 border-chart-tooltip-border border-t pt-2">
       {visibleMarkers.map((marker) => (
-        <MarkerTooltipRow key={marker.title} marker={marker} />
+        <MarkerTooltipRow key={marker.id} marker={marker} />
       ))}
       {hiddenCount > 0 ? (
         <div className="pl-7 text-chart-tooltip-muted text-chart-caption">
@@ -69,18 +61,6 @@ export function MarkerTooltipContent({ markers }: MarkerTooltipContentProps): Re
       ) : null}
     </div>
   );
-}
-
-/** Hook to get active markers for tooltip. */
-export function useActiveMarkers(items: readonly ChartMarker[]): ChartMarker[] {
-  const tooltipData = useTooltipData();
-  return useMemo(() => {
-    if (tooltipData === null) {
-      return [];
-    }
-    const dateKey = parseMarkerDate(tooltipData.point["date"]).toDateString();
-    return items.filter((m) => m.date.toDateString() === dateKey);
-  }, [tooltipData, items]);
 }
 
 MarkerTooltipContent.displayName = "MarkerTooltipContent";

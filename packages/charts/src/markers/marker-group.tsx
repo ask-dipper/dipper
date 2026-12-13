@@ -15,6 +15,7 @@ const FAN_RADIUS = 50;
 const FAN_ANGLE = 160;
 
 export interface ChartMarker {
+  readonly id: string;
   readonly date: Date;
   readonly icon: ReactNode;
   readonly title: string;
@@ -176,7 +177,7 @@ function MarkerFanPortal({ group, open, ...hover }: MarkerFanPortalProps): React
             ? markers.map((marker, index) => (
                 <FanMarkerItem
                   index={index}
-                  key={`fan-${marker.title}`}
+                  key={marker.id}
                   marker={marker}
                   size={size}
                   still={reducedMotion}
