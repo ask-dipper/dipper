@@ -19,7 +19,7 @@ import {
   type App,
   type CubeDataset,
 } from "@dipper/contracts";
-import { sqlTurns, type RunSql } from "../derived/sql-turns.ts";
+import { sqlTurns } from "../derived/sql-turns.ts";
 import { CommandError } from "../errors.ts";
 import { fillBuckets, zeroEmptySums, type BucketCalendar } from "./buckets.ts";
 import { clockIn } from "../dates/grain.ts";
@@ -121,25 +121,70 @@ export async function runDataset(
   context: Context,
   request: DatasetRequest,
 ): Promise<DatasetResult> {
-  return (await ran(context, request, { runs: new Map(), runSql: sqlTurns() })).result;
+  return datasetRunner(context, request)(request.dataset);
 }
 
 /**
- * Runs an app's datasets for one set of input values, each at most once however many times it is
- * asked for or read by a derived dataset.
+ * Runs an app's datasets for one set of input values. Components and derived datasets share
+ * each read, keeping the current period alone separate from a read with a comparison.
  */
 export function datasetRunner(
   context: Context,
   request: Omit<DatasetRequest, "dataset">,
 ): (dataset: string) => Promise<DatasetResult> {
-  const shared: Shared = { runs: new Map(), runSql: sqlTurns() };
-  return async (dataset) => (await ran(context, { ...request, dataset }, shared)).result;
-}
+  const { app } = request;
+  const runs = new Map<string, Promise<Ran>>();
+  const runSql = sqlTurns();
 
-/** What one request shares: each dataset's run, and the turns and time limit of its SQL. */
-interface Shared {
-  readonly runs: Map<string, Promise<Ran>>;
-  readonly runSql: RunSql;
+  // Share the work even when two components ask at the same time.
+  async function once(key: string, start: () => Promise<Ran>): Promise<Ran> {
+    const running = runs.get(key) ?? start();
+    runs.set(key, running);
+    return running;
+  }
+
+  async function page(name: string, compare: boolean): Promise<Ran> {
+    return once(`${compare ? "compared" : "current"}:${name}`, async () => {
+      const dataset = findDataset(app, name);
+      if (!isDerived(dataset)) {
+        return runCube(context, { ...request, dataset: name }, dataset, "page", compare);
+      }
+      const values = inputValues(app, request.inputs, context.weekStart);
+      return runDerived({
+        app,
+        name,
+        dataset,
+        values: resolved(values, todayIn(context.timezone, context.now()), context),
+        upstream: async (upstream) => forSql(upstream, compare),
+        runSql,
+      });
+    });
+  }
+
+  // SQL needs every row. Only a truncated Cube result can give it more than a page holds.
+  async function forSql(name: string, compare: boolean): Promise<Ran> {
+    const loaded = await page(name, compare);
+    const { current, comparison } = loaded.result;
+    if (!current.truncated && comparison?.truncated !== true) {
+      return loaded;
+    }
+    const dataset = findDataset(app, name);
+    if (isDerived(dataset)) {
+      return loaded;
+    }
+    return once(`sql:${compare ? "compared" : "current"}:${name}`, async () =>
+      runCube(context, { ...request, dataset: name }, dataset, "sql", compare),
+    );
+  }
+
+  // compares walks the whole dependency graph. Its answer applies to every upstream, even
+  // when false: a single compared upstream would have made the whole calculation compare.
+  return async (name) => {
+    const loaded = await once(`requested:${name}`, async () =>
+      page(name, compares(app.datasets ?? {}, name)),
+    );
+    return loaded.result;
+  };
 }
 
 /**
@@ -161,8 +206,7 @@ export async function runSparkline(
   }
   const { current } = planDataset(context, request, dataset, false);
   const split = bucketed(dataset, sparklineBucket(datesOf(dataset, current)));
-  const run = { request, compare: dataset.compare === true, totals: false };
-  return (await runCube(context, run, split)).result;
+  return (await runCube(context, request, split, "split")).result;
 }
 
 /**
@@ -183,93 +227,23 @@ export async function runSplit(
     );
   }
   const split = splitDataset(dataset, dimension);
-  const run = { request, compare: dataset.compare === true, totals: false };
-  return (await runCube(context, run, split)).result;
+  return (await runCube(context, request, split, "split")).result;
 }
 
-/** One dataset's run: the viewer's request, and whether it fetches the comparison period. */
-interface Run {
-  readonly request: DatasetRequest;
-  readonly compare: boolean;
-  /** False to leave out the totals a table over the dataset shows. */
-  readonly totals?: boolean;
-  /** True to read every row, up to SQL_ROW_LIMIT, for a derived dataset's SQL. */
-  readonly everyRow?: boolean;
-}
-
-/**
- * Runs each dataset once for a request, however many derived datasets read it. A dataset fetches
- * the comparison when it compares by itself or the derived dataset asking for it does, so it runs
- * once more when it is read both ways.
- */
-async function ran(
-  context: Context,
-  request: DatasetRequest,
-  shared: Shared,
-  asked = false,
-): Promise<Ran> {
-  const compare = asked || compares(request.app.datasets ?? {}, request.dataset);
-  const key = `${compare ? "compared" : "current"}:${request.dataset}`;
-  const running = shared.runs.get(key) ?? runOne(context, { request, compare }, shared);
-  shared.runs.set(key, running);
-  return running;
-}
-
-/**
- * A dataset's rows for a derived dataset's SQL. The run a page shares serves when it has every
- * row. A Cube dataset with more is read again in full, since SQL over part of the data gives a
- * wrong answer; a derived dataset holds at most ROW_LIMIT rows either way.
- */
-async function ranForSql(
-  context: Context,
-  request: DatasetRequest,
-  shared: Shared,
-  asked: boolean,
-): Promise<Ran> {
-  const page = await ran(context, request, shared, asked);
-  const dataset = findDataset(request.app, request.dataset);
-  const { current, comparison } = page.result;
-  if (isDerived(dataset) || !(current.truncated || comparison?.truncated === true)) {
-    return page;
-  }
-  const compare = asked || compares(request.app.datasets ?? {}, request.dataset);
-  const key = `${compare ? "compared" : "current"}:every row:${request.dataset}`;
-  const running =
-    shared.runs.get(key) ??
-    runCube(context, { request, compare, totals: false, everyRow: true }, dataset);
-  shared.runs.set(key, running);
-  return running;
-}
-
-async function runOne(context: Context, { request, compare }: Run, shared: Shared): Promise<Ran> {
-  const { app } = request;
-  const dataset = findDataset(app, request.dataset);
-  if (!isDerived(dataset)) {
-    return runCube(context, { request, compare }, dataset);
-  }
-  const values = inputValues(app, request.inputs, context.weekStart);
-  return runDerived({
-    app,
-    name: request.dataset,
-    dataset,
-    values: resolved(values, todayIn(context.timezone, context.now()), context),
-    // A dataset declared above, so this ends.
-    upstream: async (name) => ranForSql(context, { ...request, dataset: name }, shared, compare),
-    runSql: shared.runSql,
-  });
-}
-
+/** A page may need table totals, a split never does, and SQL needs every row. */
 async function runCube(
   context: Context,
-  { request, compare, totals: withTotals = true, everyRow = false }: Run,
+  request: DatasetRequest,
   dataset: CubeDataset,
+  purpose: "page" | "split" | "sql",
+  compare?: boolean,
 ): Promise<Ran> {
   const plan = planDataset(context, request, dataset, compare);
   const { comparison } = plan;
   const extraFilters = sliceFilters(request.slice);
+  const loader = purpose === "sql" ? loadEveryRow : loadQuery;
+  const limit = purpose === "sql" ? SQL_ROW_LIMIT : ROW_LIMIT;
   const load = async (inputs: Readonly<Record<string, ResolvedValue>>): Promise<QueryResult> => {
-    const loader = everyRow ? loadEveryRow : loadQuery;
-    const limit = everyRow ? SQL_ROW_LIMIT : ROW_LIMIT;
     const result = await loader(context.cube, loadRequest(context, dataset, inputs, extraFilters));
     const read = asRead(context, { dataset, inputs }, result, true);
     return read.rows.length > limit
@@ -279,7 +253,7 @@ async function runCube(
   const [main, prior, totals] = await Promise.all([
     load(plan.current),
     comparison && load(comparison.inputs),
-    withTotals ? loadTotals(context, request, plan) : undefined,
+    purpose === "page" ? loadTotals(context, request, plan) : undefined,
   ]);
   const dates = datesOf(dataset, plan.current);
   const result: DatasetResult = {
