@@ -31,11 +31,11 @@ function ready(draft: DraftExample, fields: KnownFields) {
     ? available(draft.condition, fields)
     : draft.requires.every((n) => fields.has(n));
 }
-function readable(draft: DraftExample) {
+function readable(draft: DraftExample, fields: KnownFields) {
   if (draft.category === "Routines") {
     return { prompt: draft.prompt, requires: draft.requires };
   }
-  return { condition: draft.condition };
+  return { condition: draft.condition, conditionInWords: conditionWords(draft.condition, fields) };
 }
 function info(draft: DraftExample, fields: KnownFields) {
   const { category, sample, title, schedule } = draft;
@@ -47,7 +47,7 @@ function info(draft: DraftExample, fields: KnownFields) {
     schedule,
     scheduleInWords: scheduleInWords(schedule),
     ready: ok,
-    ...(ok ? readable(draft) : {}),
+    ...(ok ? readable(draft, fields) : {}),
   };
 }
 function conditionWords(c: Condition, fields: KnownFields) {

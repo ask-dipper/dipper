@@ -62,6 +62,7 @@ export const ExampleView = Type.Object(
     schedule: Type.String(),
     scheduleInWords: Type.String(),
     condition: Type.Optional(Condition),
+    conditionInWords: Type.Optional(Type.String()),
     prompt: Type.Optional(prompt),
     requires: Type.Optional(Type.Array(member)),
     intendedAudience: Type.Optional(Type.String()),
