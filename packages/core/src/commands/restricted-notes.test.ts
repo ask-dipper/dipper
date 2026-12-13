@@ -8,7 +8,7 @@ import { answer } from "../test/result.ts";
 import { NoteDetail } from "../notes/schema.ts";
 
 const component = "component:sales:orders";
-const id = "app:sales";
+const dashboard = "app:sales";
 const missing = { ok: false, error: { code: "not_found" } };
 const input = { app: "sales", confirm: true };
 async function restricted() {
@@ -31,8 +31,8 @@ it("honours additional component requirements on every projection even for app e
   for (const who of ["sam", "li", "maya"]) {
     for (const [command, arg] of [
       ["note.homes", {}],
-      ["note.overview", { id }],
-      ["note.references", { id }],
+      ["note.overview", { id: dashboard }],
+      ["note.references", { id: dashboard }],
       ["note.list", {}],
       ["note.health", {}],
       ["note.mentions", {}],
@@ -88,3 +88,61 @@ it("never widens old revisions when a note moved elsewhere and an app with the o
     result: { history: [{ title: note.title }] },
   });
 });
+
+async function preserved(home: "hub:briefing" | "skill:refund-check") {
+  const fixture = await libraryFixture();
+  const { call } = fixture;
+  const skill = "refund-check";
+  const hub = "briefing";
+  const hubNote = home === "hub:briefing";
+  const create = hubNote
+    ? await call("omar", "hub.save", { id: hub, title: "Briefing", apps: ["sales"] })
+    : await call("omar", "skill.publish", {
+        skill,
+        text: "---\nname: refund-check\ndescription: Review refunds.\naccess: { groups: [finance] }\n---\nCompare refund dates.",
+      });
+  expect(create).toMatchObject({ ok: true });
+  const note = answer(NoteDetail, await call("omar", "note.save", decision(home)));
+  const from = answer(NoteDetail, await call("omar", "note.save", decision("personal")));
+  expect(await call("omar", "note.link", { from: from.id, to: note.id })).toMatchObject({
+    ok: true,
+  });
+  const remove = hubNote
+    ? await call("omar", "hub.remove", { hub })
+    : await call("omar", "skill.remove", { skill });
+  expect(remove).toMatchObject({ ok: true });
+  return { ...fixture, id: note.id };
+}
+
+for (const home of ["hub:briefing", "skill:refund-check"] as const) {
+  it(`rechecks membership for a surviving decision on the removed ${home}`, async () => {
+    const { id, as, call } = await preserved(home);
+    expect(await call("sam", "note.get", { id })).toMatchObject({
+      result: { preserved: true, canEdit: false },
+    });
+    const person = { ...as("sam").person, groups: ["everyone", "marketing"] };
+    expect(await call("sam", "note.get", { id }, { person })).toMatchObject(missing);
+    expect(await call("sam", "note.resolve", { text: "refunds" }, { person })).toMatchObject({
+      result: [],
+    });
+  });
+
+  it(`rechecks editorial rights on a preserved decision from ${home}`, async () => {
+    const { id, as, call } = await preserved(home);
+    const person = { ...as("omar").person, role: "viewer" as const };
+    expect(await call("omar", "note.get", { id })).toMatchObject({
+      result: { preserved: true, canEdit: true },
+    });
+    expect(await call("omar", "note.get", { id }, { person })).toMatchObject({
+      result: { preserved: true, canEdit: false },
+    });
+    expect(
+      await call(
+        "omar",
+        "note.verify",
+        { id, version: 2, evidence: "No longer an editor." },
+        { person },
+      ),
+    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  });
+}

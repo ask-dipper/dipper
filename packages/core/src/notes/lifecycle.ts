@@ -8,6 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { canEdit, canSee } from "../apps/permissions.ts";
+import { appAccess } from "./restrictions.ts";
 import { placedComponents } from "../apps/tree.ts";
 import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
@@ -41,12 +42,7 @@ export async function appRestrictions(ctx: Context, app: App): Promise<Restricti
       readers: readers.map((p) => p.email.toLowerCase()),
       editors: readers.filter((p) => canEdit(app, p)).map((p) => p.email.toLowerCase()),
       audience: `Former readers of ${app.title}`,
-      app: {
-        workspace: app.access?.visibility === "workspace",
-        groups: app.access?.groups ?? [],
-        locked: app.locked ?? false,
-        ...(app.owner === undefined ? {} : { owner: app.owner }),
-      },
+      app: appAccess(app),
     };
   };
 }

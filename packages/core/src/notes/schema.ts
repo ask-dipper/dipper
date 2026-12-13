@@ -87,6 +87,15 @@ export const Revision = Type.Object(
   strict,
 );
 export type Revision = Static<typeof Revision>;
+const AppAccess = Type.Object(
+  {
+    workspace: Type.Boolean(),
+    groups: Type.Array(Type.String()),
+    owner: Type.Optional(Type.String()),
+    locked: Type.Boolean(),
+  },
+  strict,
+);
 // A surviving reference retains the old audience as a ceiling. Recheck group membership
 // and lock restrictions too, so leaving the old group still takes effect after removal.
 export const Retained = Type.Object(
@@ -98,13 +107,13 @@ export const Retained = Type.Object(
     requires: Type.Optional(Type.Array(Type.String())),
     sharing: Type.Optional(Type.Object({ owner: Type.String(), audience: Audience }, strict)),
     editors: Type.Array(Type.String()),
-    app: Type.Optional(
+    app: Type.Optional(AppAccess),
+    tabs: Type.Optional(Type.Array(AppAccess)),
+    skill: Type.Optional(
       Type.Object(
         {
-          workspace: Type.Boolean(),
-          groups: Type.Array(Type.String()),
-          owner: Type.Optional(Type.String()),
-          locked: Type.Boolean(),
+          groups: Type.Optional(Type.Array(Type.String())),
+          managerOnly: Type.Boolean(),
         },
         strict,
       ),

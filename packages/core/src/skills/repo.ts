@@ -153,7 +153,10 @@ export function unknownGroups(skill: Skill | undefined, groups: readonly string[
  * of its groups (concept/skills.md). A built-in skill is also limited to the people who may run the
  * commands it needs. The skill can't widen what they see: commands still check.
  */
-export function canRun(skill: Skill, person: Person): boolean {
+export function canRun(
+  skill: Pick<Skill, "disabled" | "groups" | "audience">,
+  person: Person,
+): boolean {
   const { groups } = skill;
   const allowed =
     groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
