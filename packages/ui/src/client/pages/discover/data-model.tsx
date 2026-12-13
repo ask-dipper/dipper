@@ -1,13 +1,13 @@
 import { pathOf, type ModelInput, type ModelView } from "@dipper/core/browser";
 import { ArrowUpRight, FileCode2 } from "lucide-react";
-import { useCallback, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { useCurrent } from "../context/live.ts";
+import { SetupDetail } from "./setup-detail.tsx";
 import { objectPath } from "../context/notes-api.ts";
 import { discoverPath } from "./catalogue-api.ts";
 import { modelApi } from "./model-api.ts";
@@ -270,19 +270,14 @@ function Preview({ model }: Props) {
 }
 
 export function ModelPage({ id, children }: { id: string; children: ReactNode }): ReactNode {
-  const load = useCurrent(
-    useCallback(async (signal: AbortSignal) => modelApi.get(id, signal), [id]),
-  );
-  if (load.state === "loading") {
-    return <p role="status">Checking definitions…</p>;
-  }
-  if (load.state === "failed") {
-    return <Problem text={load.message} />;
-  }
   return (
-    <>
-      <Preview model={load.value} />
-      <div className="border-t border-line-faint pt-3">{children}</div>
-    </>
+    <SetupDetail
+      id={id}
+      read={modelApi.get}
+      waiting="Checking definitions…"
+      preview={(model) => <Preview model={model} />}
+    >
+      {children}
+    </SetupDetail>
   );
 }
