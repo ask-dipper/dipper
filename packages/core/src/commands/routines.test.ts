@@ -294,6 +294,23 @@ Run finance check.`,
     );
     expect(created.skill).toBe("weekly-review");
     expect(created.skillInputs).toEqual({ channel: "web" });
+
+    const removeSkill = { id: created.id, skill: null };
+    const context = as(SAM, { repoDir });
+    const before = await routines.get(created.id);
+    expect(await runCommand("routine.update", removeSkill, context)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: "Give a prompt, a skill, or both." },
+    });
+    expect(await routines.get(created.id)).toEqual(before);
+    const prompt = "Check orders.";
+    const edited = Value.Parse(
+      RoutineView,
+      await done("routine.update", { ...removeSkill, prompt }, context),
+    );
+    expect(edited.prompt).toBe(prompt);
+    expect(edited.skill).toBeNull();
+    expect(edited.skillInputs).toEqual({});
   });
 
   it("caps active routines at 10 per person while ignoring completed one-offs", async () => {

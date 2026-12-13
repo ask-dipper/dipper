@@ -79,11 +79,14 @@ export function oneOffDelivery(delivery: RoutineDelivery): "always" {
   return delivery;
 }
 
-export interface ValidatedContent {
-  readonly prompt: string | null;
-  readonly skill: string | null;
-  readonly skillInputs: Record<string, string>;
-}
+/** A prompt can stand alone. Only a named skill can have answers or run without a prompt. */
+type ValidatedContent =
+  | { readonly prompt: string; readonly skill: null; readonly skillInputs: Record<string, never> }
+  | {
+      readonly prompt: string | null;
+      readonly skill: string;
+      readonly skillInputs: Record<string, string>;
+    };
 
 function normalizePrompt(prompt: string | null | undefined): string | null {
   if (prompt === undefined || prompt === null) {
@@ -116,17 +119,17 @@ export async function validateContent(
   const prompt = normalizePrompt(raw.prompt);
   const skill = raw.skill ?? null;
   const inputs = normalizeSkillInputs(raw.skillInputs ?? {});
-  if (prompt === null && skill === null) {
+  if (skill !== null) {
+    await checkSkillInputs(context, skill, inputs);
+    return { prompt, skill, skillInputs: inputs };
+  }
+  if (prompt === null) {
     throw new CommandError("invalid_input", "Give a prompt, a skill, or both.");
   }
-  if (skill === null) {
-    if (Object.keys(inputs).length > 0) {
-      throw new CommandError("invalid_input", "skillInputs can only be set when a skill is named.");
-    }
-    return { prompt, skill: null, skillInputs: {} };
+  if (Object.keys(inputs).length > 0) {
+    throw new CommandError("invalid_input", "skillInputs can only be set when a skill is named.");
   }
-  await checkSkillInputs(context, skill, inputs);
-  return { prompt, skill, skillInputs: inputs };
+  return { prompt, skill: null, skillInputs: {} };
 }
 
 async function checkSkillInputs(
