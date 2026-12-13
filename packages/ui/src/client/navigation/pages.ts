@@ -3,6 +3,7 @@ import type { TopPageId } from "@dipper/core/browser";
 import {
   ActivityIcon,
   BellIcon,
+  CompassIcon,
   BookOpenIcon,
   HouseIcon,
   LayoutGridIcon,
@@ -14,6 +15,7 @@ import {
 export const PAGE_ICONS: Readonly<Record<TopPageId, LucideIcon>> = {
   home: HouseIcon,
   apps: LayoutGridIcon,
+  discover: CompassIcon,
   metrics: BookOpenIcon,
   settings: SettingsIcon,
   "data-health": ActivityIcon,

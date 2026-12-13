@@ -2,6 +2,15 @@
 // Node's built-in modules. The app contracts live in @dipper/contracts, and this entry point
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { CommandEnvelope } from "./command-envelope.ts";
+export {
+  categories,
+  libraryFilters,
+  Catalogue,
+  Listing,
+  matches as matchesListing,
+  type Category,
+  type LibraryFilter,
+} from "./discover/schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export {
   AccessEdited,

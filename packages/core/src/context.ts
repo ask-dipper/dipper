@@ -292,6 +292,7 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
     return {};
   }
   return {
+    libraryDir: join(dir, "library"),
     cubeDrafts: join(dir, "cube-drafts"),
     draftStores: openDraftStores((folder, isBody) => fileStore(join(dir, folder), isBody, report)),
     drafts: fileAppDrafts(join(dir, "drafts"), report),

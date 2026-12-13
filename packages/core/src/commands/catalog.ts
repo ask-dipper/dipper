@@ -45,6 +45,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     web: "Read a web page.",
   }),
   ...cliTask("apps", {
+    catalogue: "Explore Discover and return to saved work in Library.",
     app: "Read apps and change their settings.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",

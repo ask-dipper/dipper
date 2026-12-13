@@ -280,6 +280,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "access.person.invite": NEVER,
   "pin.add": { allow: "target", derive: pinAddTarget },
   "pin.remove": NEVER,
+  "catalogue.save": NEVER,
   "alert.create": NEVER,
   "alert.update": NEVER,
   "alert.pause": singlePolicy("id", "alert:", "Pause alert"),
