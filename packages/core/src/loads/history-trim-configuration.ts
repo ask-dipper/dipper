@@ -4,7 +4,8 @@ import { CommandError } from "../errors.ts";
 import { trimRule, type TrimRule } from "../sources/library.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { TRIM_JOB } from "./drop-runner.ts";
-import { findLoad, historiesOf, loadsOf } from "./guard.ts";
+import { findLoad, loadsOf } from "./guard.ts";
+import { historyReload } from "./history-reload.ts";
 import type { LoadHistory } from "./history.ts";
 import type { TrimEdit } from "./history-settings.ts";
 
@@ -34,22 +35,14 @@ export async function trimSupport(
     : { rule: { ...rule, warnings: rule.warnings } };
 }
 
-export async function configureTrim(
-  context: Context,
-  load: string,
-  edit: TrimEdit,
-): Promise<boolean | undefined> {
+export async function configureTrim(context: Context, load: string, edit: TrimEdit): Promise<void> {
   const runner = loadsOf(context);
   const found = await findLoad(runner, load, context.signal);
   if (found === undefined) {
     throw new CommandError("not_found", `Dagster has no load named ${load}.`);
   }
-  const reload = async () =>
-    runner.reload(
-      { location: found.location, settled: (loads) => loads.some(({ name }) => name === load) },
-      context.signal,
-    );
-  return changeLoadConfiguration(
+  const { reload, verify } = historyReload(context, found);
+  await changeLoadConfiguration(
     context,
     (before) => ({
       text: edit.apply(before),
@@ -66,23 +59,8 @@ export async function configureTrim(
         restored: "Dipper restored the previous history settings.",
       },
     }),
-    async () => {
-      try {
-        const result = await reload();
-        if (!result.ok) {
-          return result;
-        }
-        const read = await historiesOf(context).read(load, context.signal);
-        return read.days?.first === edit.first
-          ? { result: true }
-          : { reason: "Dagster did not expose the reviewed first day." };
-      } catch (error) {
-        if (error instanceof CommandError) {
-          return { reason: error.message };
-        }
-        throw error;
-      }
-    },
+    async (current) =>
+      verify(current, edit.first, "Dagster did not expose the reviewed first day."),
     "Dipper could not verify the history cutoff",
   );
 }
