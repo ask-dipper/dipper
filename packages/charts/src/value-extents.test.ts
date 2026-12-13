@@ -18,4 +18,12 @@ describe("rangeOf", () => {
     expect(rangeOf(rows, ["a"])).toEqual({ min: 5, max: 9 });
     expect(rangeOf(rows, ["b"])).toEqual({ min: 0, max: 0 });
   });
+
+  it("uses the chart's empty range only when every value is missing", () => {
+    const empty = { min: 0, max: 100 };
+    expect(rangeOf([], ["a"], empty)).toEqual(empty);
+    expect(rangeOf([{ a: null }, {}], ["a"], empty)).toEqual(empty);
+    expect(rangeOf([{ a: null }, { a: 0 }], ["a"], empty)).toEqual({ min: 0, max: 0 });
+    expect(rangeOf([{ a: Number.NaN }, { a: -4 }], ["a"], empty)).toEqual({ min: -4, max: -4 });
+  });
 });

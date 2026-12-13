@@ -13,6 +13,7 @@ import { includeReferenceLines } from "./reference-line.tsx";
 import type { TimeSeriesChartInnerProps as FrameProps } from "./time-series-chart-frame.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
 import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
+import { EMPTY_PLOT, extentOf, rangeOf } from "./value-extents.ts";
 import { buildYScales } from "./y-axis-scales.ts";
 import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 import {
@@ -26,45 +27,20 @@ import {
   type XModel,
 } from "./x-model.ts";
 
-function collectNumericExtents(
-  data: readonly Record<string, unknown>[],
-  dataKeys: readonly string[],
-  includeZero: boolean,
-): { minValue: number; maxValue: number } {
-  // A fill contributes zero even if its values are missing. With no rows there is no fill.
-  const hasBaseline = includeZero && data.length > 0;
-  let minValue = hasBaseline ? 0 : Number.POSITIVE_INFINITY;
-  let maxValue = hasBaseline ? 0 : Number.NEGATIVE_INFINITY;
-  for (const d of data) {
-    for (const key of dataKeys) {
-      const value = d[key];
-      if (typeof value === "number") {
-        if (value < minValue) {
-          minValue = value;
-        }
-        if (value > maxValue) {
-          maxValue = value;
-        }
-      }
-    }
-  }
-  return minValue === Number.POSITIVE_INFINITY
-    ? { minValue: 0, maxValue: 100 }
-    : { minValue, maxValue };
-}
-
 function resolveTimeSeriesYDomain(
   data: readonly Record<string, unknown>[],
   dataKeys: readonly string[],
   includeZero: boolean,
 ): [number, number] {
-  const { minValue, maxValue } = collectNumericExtents(data, dataKeys, includeZero);
-  if (minValue >= 0) {
-    return [0, maxValue <= 0 ? 100 : maxValue * 1.1];
+  // A fill contributes zero even if its values are missing. With no rows there is no fill.
+  const { min, max } =
+    includeZero && data.length > 0 ? extentOf(data, dataKeys) : rangeOf(data, dataKeys, EMPTY_PLOT);
+  if (min >= 0) {
+    return [0, max <= 0 ? 100 : max * 1.1];
   }
-  const span = (maxValue - minValue) * 0.05;
+  const span = (max - min) * 0.05;
   const padding = span === 0 ? 1 : span;
-  return [minValue - padding, maxValue + padding];
+  return [min - padding, max + padding];
 }
 
 /** The chart's x, by its kind. A category x gives each row its own band, by its place in order. */

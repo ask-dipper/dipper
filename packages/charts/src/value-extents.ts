@@ -6,20 +6,27 @@ export interface Extent {
 
 type Rows = readonly Readonly<Record<string, unknown>>[];
 
-/** The values alone, for lines whose scale needn't start at zero. */
-export function rangeOf(rows: Rows, keys: readonly string[]): Extent {
+/** The starting range of a line or scatter plot with no values, before padding. */
+export const EMPTY_PLOT: Extent = { min: 0, max: 100 };
+
+/** The values alone, or the chart's empty range when none are present. */
+export function rangeOf(
+  rows: Rows,
+  keys: readonly string[],
+  empty: Extent = { min: 0, max: 0 },
+): Extent {
   let min = Number.POSITIVE_INFINITY;
   let max = Number.NEGATIVE_INFINITY;
   for (const row of rows) {
     for (const key of keys) {
       const value = row[key];
-      if (typeof value === "number") {
+      if (typeof value === "number" && !Number.isNaN(value)) {
         min = Math.min(min, value);
         max = Math.max(max, value);
       }
     }
   }
-  return min > max ? { min: 0, max: 0 } : { min, max };
+  return min > max ? empty : { min, max };
 }
 
 /** Bars and charts sharing a zero baseline need room for zero as well as their values. */
