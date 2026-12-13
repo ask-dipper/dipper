@@ -24,6 +24,7 @@ function retainsAccess(ctx: Context, rule: Retained, me: string) {
   const shared = rule.sharing;
   return (
     rule.readers.includes(me) &&
+    (rule.requires ?? []).every((name) => ctx.person.groups.includes(name)) &&
     (!shared || me === shared.owner || included(ctx.person, shared.audience))
   );
 }
@@ -143,8 +144,8 @@ export function noteDetail(ctx: NoteContext, note: NoteRecord | undefined): Note
   if (!shown || !note) {
     throw unavailable();
   }
-  const history = note.history.filter(
-    (revision) => noteAccess(ctx, revision.home, note.createdBy, note.retained) !== undefined,
+  const history = note.history.flatMap(({ priorAccess, ...revision }) =>
+    noteAccess(ctx, revision.home, note.createdBy, priorAccess ?? note.retained) ? [revision] : [],
   );
   return { ...shown, history };
 }
