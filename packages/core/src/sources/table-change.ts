@@ -205,10 +205,8 @@ export async function addTable(
     context,
     (before) => {
       unchanged(before, on.text);
-      const text = added;
-      checkBlock(placement, blockIn(text, placement.path));
       return {
-        text,
+        text: added,
         message: `Add the table ${table} to ${placement.label}`,
         result: {
           undo: (now) => withoutTable(now, placement, table),

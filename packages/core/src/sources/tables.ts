@@ -8,7 +8,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { Document, isMap, isNode, isScalar, parseDocument } from "yaml";
 import { CommandError } from "../errors.ts";
-import { quoted } from "./client-yaml.ts";
+import { parseClientYaml, quoted } from "./client-yaml.ts";
 import type { Placement } from "./placement.ts";
 
 /** The setting that holds a block's tables. */
@@ -39,17 +39,6 @@ export function mustListTables({ preset, label }: Placement): void {
 
 /** Where the block's tables are in client.yaml. */
 const listOf = ({ path }: Placement): string[] => [...path, TABLES];
-
-function parsed(text: string | undefined): Document.Parsed {
-  if (text === undefined) {
-    throw new CommandError("not_found", "The client repo has no client.yaml.");
-  }
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) {
-    throw new CommandError("invalid_input", "client.yaml in the client repo doesn't parse.");
-  }
-  return doc;
-}
 
 /** The tables the block lists, by name, or undefined where it lists none. */
 export function listedTables(text: string | undefined, placement: Placement): string[] | undefined {
@@ -102,7 +91,7 @@ export function withTable(
   placement: Placement,
   { table, settings }: { table: string; settings: unknown },
 ): string {
-  const doc = parsed(text);
+  const doc = parseClientYaml(text);
   const path = listOf(placement);
   if (!isMap(doc.getIn(path, true))) {
     throw new CommandError("not_found", `client.yaml has no ${path.join(".")}.`);
@@ -117,7 +106,7 @@ export function withoutTable(
   placement: Placement,
   table: string,
 ): string {
-  const doc = parsed(text);
+  const doc = parseClientYaml(text);
   doc.deleteIn([...listOf(placement), table]);
   return doc.toString();
 }

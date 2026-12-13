@@ -5,7 +5,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
-import { checkBlock, sourceBlock } from "../sources/client-yaml.ts";
+import { checkBlock, parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
 import type { Placement } from "../sources/placement.ts";
 import { Day } from "./history.ts";
 
@@ -17,10 +17,7 @@ function scalarAt(text: string | undefined, setting: string): Scalar | undefined
   if (text === undefined) {
     return undefined;
   }
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) {
-    throw new CommandError("invalid_input", "client.yaml in the client repo doesn't parse.");
-  }
+  const doc = parseClientYaml(text);
   const node: unknown = doc.getIn(setting.split("."), true);
   return isScalar(node) ? node : undefined;
 }
@@ -84,10 +81,7 @@ function withTabSchedule(
   setting: string,
   block: Readonly<Record<string, string>>,
 ): string | undefined {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) {
-    throw new CommandError("invalid_input", "client.yaml in the client repo doesn't parse.");
-  }
+  const doc = parseClientYaml(text);
   const tablePath = setting.split(".").slice(0, -2);
   const tableNode: unknown = doc.getIn(tablePath, true);
   if (!isMap(tableNode)) {
@@ -144,10 +138,7 @@ function pairAt(
   text: string,
   setting: string,
 ): { readonly map: YAMLMap; readonly pair: Pair | undefined } | undefined {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) {
-    throw new CommandError("invalid_input", "client.yaml in the client repo doesn't parse.");
-  }
+  const doc = parseClientYaml(text);
   const path = setting.split(".");
   const key = path.pop();
   const map: unknown = doc.getIn(path, true);
@@ -482,7 +473,8 @@ export function withHistoryFloor(
   first: string,
   cutoff: string,
 ): { readonly next: string; readonly text: string } {
-  const block = sourceBlock(text, source.path);
+  const doc = parseClientYaml(text);
+  const block = sourceBlock(doc, source.path);
   if (!Value.Check(HistoryBlock, block) || block["history_start"] !== first) {
     throw new CommandError(
       "conflict",
@@ -495,7 +487,6 @@ export function withHistoryFloor(
   }
   const next = first > cutoff ? first : cutoff;
   checkBlock(source, { ...block, history_start: next, retain_from: cutoff });
-  const doc = parseDocument(text ?? "");
   doc.setIn([...source.path, "retain_from"], cutoff);
   doc.setIn([...source.path, "history_start"], next);
   return { next, text: doc.toString() };
