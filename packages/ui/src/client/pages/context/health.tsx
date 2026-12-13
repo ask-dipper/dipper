@@ -20,11 +20,11 @@ import { Problem } from "../../states/problem.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { CardError } from "../../states/tile-states.tsx";
 import { OpenNote } from "./context.tsx";
-import { Freshness, NoteIcon, FilterChoice, TypeFilter } from "./controls.tsx";
+import { Freshness, NoteIcon, FilterChoice, TypeFilter } from "../../context/controls.tsx";
 import { ReviewDigest } from "./digest.tsx";
-import { useCurrent } from "./live.ts";
-import { objectPath, noteApi, contextPath } from "./notes-api.ts";
-import { ReviewSuggestion } from "./suggestions.tsx";
+import { useCurrent } from "../../data/current.ts";
+import { objectPath, noteApi, contextPath } from "../../context/notes-api.ts";
+import { ReviewSuggestion } from "../../context/suggestions.tsx";
 
 async function checkHealth(signal: AbortSignal): Promise<HealthEntry[]> {
   return run("note.health", {}, HealthEntries, signal);

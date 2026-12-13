@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "bun:test";
 import { PageChatProvider } from "../../page-chat.ts";
 import { Result } from "./result.tsx";
 import { CollectionPage } from "./collection.tsx";
-import { noteApi } from "../context/notes-api.ts";
+import { noteApi } from "../../context/notes-api.ts";
 import { collectionApi } from "./collection-api.ts";
 
 afterEach(() => {

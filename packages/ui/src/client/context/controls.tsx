@@ -1,4 +1,4 @@
-import { Choice, type ChoiceOption } from "../../inputs/fields.tsx";
+import { field, Choice, type ChoiceOption } from "../inputs/fields.tsx";
 import {
   noteTypes,
   type NoteType,
@@ -18,8 +18,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { formatDay } from "../../data/format.ts";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { formatDay } from "../data/format.ts";
 
 const icons: Record<NoteType, LucideIcon> = {
   Preference: SlidersHorizontal,
@@ -55,8 +55,6 @@ export function Freshness({ status }: { status: NoteView["status"] }): ReactNode
     </span>
   );
 }
-export const field =
-  "mt-1 block w-full rounded-control border border-input bg-background px-3 py-2 text-sm font-normal text-foreground focus-visible:outline-ring";
 export function ReviewDays({
   days,
   set,

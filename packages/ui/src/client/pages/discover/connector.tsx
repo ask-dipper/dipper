@@ -8,10 +8,10 @@ import { useAction } from "../../data/action.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
-import { objectPath } from "../context/notes-api.ts";
+import { objectPath } from "../../context/notes-api.ts";
 import { SetupDetail } from "./setup-detail.tsx";
 import { connectorApi } from "./connector-api.ts";
-import { discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 import { DependencyHelp } from "./request.tsx";
 import { AddKey } from "./source-key.tsx";
 

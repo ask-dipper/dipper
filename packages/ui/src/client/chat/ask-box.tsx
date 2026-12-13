@@ -7,7 +7,7 @@
 // the component "Ask about this" was chosen on. Typing / at the start
 // lists the skills the person can run, and picking one runs it (concept/skills.md#how-they-run).
 // Where the box can start a new chat, /new does that instead of being sent.
-import { useCurrent } from "../pages/context/live.ts";
+import { useCurrent } from "../data/current.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { phraseOf } from "@dipper/core/browser";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";

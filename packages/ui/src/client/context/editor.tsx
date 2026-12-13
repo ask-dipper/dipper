@@ -1,4 +1,4 @@
-import { Choice } from "../../inputs/fields.tsx";
+import { field, Choice } from "../inputs/fields.tsx";
 import {
   noteTypes,
   type NoteObject,
@@ -8,11 +8,11 @@ import {
 } from "@dipper/core/browser";
 import { Paperclip } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { useAction } from "../../data/action.ts";
-import { MarkdownText } from "../../components/markdown.tsx";
-import { Problem } from "../../states/problem.tsx";
-import { field, ReviewDays, homeOptions } from "./controls.tsx";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { useAction } from "../data/action.ts";
+import { MarkdownText } from "../components/markdown.tsx";
+import { Problem } from "../states/problem.tsx";
+import { ReviewDays, homeOptions } from "./controls.tsx";
 
 interface EditorProps {
   review?: boolean;
@@ -35,15 +35,7 @@ export function blankNote(): NoteInput {
     onChange: false,
   };
 }
-export function noteFields({
-  title,
-  body,
-  home,
-  type,
-  inclusion,
-  days,
-  onChange,
-}: NoteInput): NoteInput {
+function noteFields({ title, body, home, type, inclusion, days, onChange }: NoteInput): NoteInput {
   return { title, body, home, type, inclusion, days, onChange };
 }
 

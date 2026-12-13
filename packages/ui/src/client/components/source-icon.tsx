@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn } from "../../../vendor/shadcn/utils.ts";
+import { cn } from "../../vendor/shadcn/utils.ts";
 
 type Tone = "sky" | "honey" | "sage" | "lavender" | "teal" | "plum" | "slate" | "sunken";
 

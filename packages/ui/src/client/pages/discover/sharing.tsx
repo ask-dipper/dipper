@@ -1,3 +1,4 @@
+import { field } from "../../inputs/fields.tsx";
 import {
   type Audience,
   audienceText,
@@ -11,7 +12,6 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field } from "../context/controls.tsx";
 interface Props {
   target: Versioned;
   current: Audience;

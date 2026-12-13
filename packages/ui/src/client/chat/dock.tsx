@@ -2,7 +2,7 @@
 // page's right as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask dipper:" row opens it on a new conversation
 // with the question sent, and so does Home's ask box. Home's recent conversations open here too.
 // Without chat set up, there is no button and no panel.
-import { useCurrent } from "../pages/context/live.ts";
+import { useCurrent } from "../data/current.ts";
 import { useChatCatalog, ChatCatalogProvider, NO_PLACES } from "./chat-catalog.ts";
 import { pathOf, type SkillSummary } from "@dipper/core/browser";
 import {
@@ -21,7 +21,7 @@ import { useLoad } from "../data/load.ts";
 import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "../data/open-app.ts";
 import { download, fromBase64 } from "../download.ts";
 import { useDockSelection, InspectionProvider, type Inspector } from "../inspection.tsx";
-import { ContextSidebar } from "../pages/context/sidebar.tsx";
+import { ContextSidebar } from "../context/sidebar.tsx";
 import { navigate } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";

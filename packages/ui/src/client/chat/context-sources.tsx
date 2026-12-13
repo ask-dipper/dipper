@@ -5,9 +5,9 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 import { run } from "../api.ts";
 import { Link } from "../navigation/router.tsx";
 import { usePageChat } from "../page-chat.ts";
-import { contextPath, objectPath } from "../pages/context/notes-api.ts";
-import { useCurrent } from "../pages/context/live.ts";
-import { NoteIcon } from "../pages/context/controls.tsx";
+import { contextPath, objectPath } from "../context/notes-api.ts";
+import { useCurrent } from "../data/current.ts";
+import { NoteIcon } from "../context/controls.tsx";
 
 const Evidence = createContext<ReadonlyMap<string, Source>>(new Map());
 export const sourceApi = {

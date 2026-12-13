@@ -12,7 +12,7 @@ import { Clock3, Lock, MessageCircle } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api, run } from "../../api.ts";
-import { DayPopover } from "../data-health/day-picker.tsx";
+import { DayPopover } from "../../inputs/day-picker.tsx";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { useAction } from "../../data/action.ts";
 import { useClock } from "../../data/clock.ts";
@@ -20,9 +20,9 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { dateLabel } from "./controls.tsx";
-import { useCurrent } from "./live.ts";
-import { objectPath } from "./notes-api.ts";
+import { dateLabel } from "../../context/controls.tsx";
+import { useCurrent } from "../../data/current.ts";
+import { objectPath } from "../../context/notes-api.ts";
 
 export const workingApi = {
   list: async (signal: AbortSignal): Promise<WorkingNote[]> =>

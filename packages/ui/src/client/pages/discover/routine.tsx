@@ -6,7 +6,7 @@ import { useAction } from "../../data/action.ts";
 import { reportRoutinesChanged, reportWrote } from "../../data/change-signal.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { useCurrent } from "../context/live.ts";
+import { useCurrent } from "../../data/current.ts";
 import { exampleApi } from "./example-api.ts";
 
 // A future one-off can be armed without a conversation. It still uses the routine store.

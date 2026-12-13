@@ -10,15 +10,15 @@ import {
   Plus,
 } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { reportWrote } from "../../data/change-signal.ts";
-import { Link } from "../../navigation/router.tsx";
-import { CardError } from "../../states/tile-states.tsx";
-import { MarkdownText } from "../../components/markdown.tsx";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { reportWrote } from "../data/change-signal.ts";
+import { Link } from "../navigation/router.tsx";
+import { CardError } from "../states/tile-states.tsx";
+import { MarkdownText } from "../components/markdown.tsx";
 import { Freshness, NoteIcon } from "./controls.tsx";
 import { blankNote, NoteEditor } from "./editor.tsx";
 import { OptionalWording } from "./wording.tsx";
-import { useCurrent } from "./live.ts";
+import { useCurrent } from "../data/current.ts";
 import { noteApi, contextPath, objectPath } from "./notes-api.ts";
 
 interface Options {

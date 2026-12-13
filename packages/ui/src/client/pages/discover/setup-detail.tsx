@@ -1,5 +1,5 @@
 import { useCallback, type ReactNode } from "react";
-import { useCurrent } from "../context/live.ts";
+import { useCurrent } from "../../data/current.ts";
 import { Problem } from "../../states/problem.tsx";
 
 interface SetupProps<T> {

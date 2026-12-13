@@ -1,7 +1,6 @@
 import {
   Catalogue,
   Listing,
-  pathOf,
   TemplateView,
   CreatedApp,
   type TemplateDays,
@@ -25,15 +24,3 @@ export const catalogueApi = {
   save: async (id: string, saved: boolean): Promise<Listing> =>
     run("catalogue.save", { id, saved }, Listing),
 };
-
-export function discoverPath(id?: string, library = false): string {
-  const params = new URLSearchParams();
-  if (library) {
-    params.set("view", "library");
-  }
-  if (id !== undefined) {
-    params.set("item", id);
-  }
-  const base = pathOf({ page: "discover" });
-  return params.size === 0 ? base : `${base}?${params.toString()}`;
-}

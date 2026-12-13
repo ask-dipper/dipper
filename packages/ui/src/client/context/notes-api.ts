@@ -14,9 +14,9 @@ import {
   type SaveNote,
   type NoteView,
 } from "@dipper/core/browser";
-import { run } from "../../api.ts";
-import { reportWrote } from "../../data/change-signal.ts";
-import { download } from "../../download.ts";
+import { run } from "../api.ts";
+import { reportWrote } from "../data/change-signal.ts";
+import { download } from "../download.ts";
 
 export const noteApi = {
   wording: async (id: string, evidenceKey: string): Promise<ContextWording> =>

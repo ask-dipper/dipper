@@ -10,17 +10,17 @@ import {
 } from "../../../vendor/shadcn/dialog.tsx";
 import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
-import { useCurrent } from "../context/live.ts";
+import { useCurrent } from "../../data/current.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Link, navigate } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { catalogueApi } from "./catalogue-api.ts";
-import { objectPath } from "../context/notes-api.ts";
+import { objectPath } from "../../context/notes-api.ts";
 import { ModelPage } from "./data-model.tsx";
 import { ConnectorPage } from "./connector.tsx";
 import { RequestDetail } from "./request.tsx";
 import { CollectionPage } from "./collection.tsx";
-import { discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 import { ExampleDetail } from "./example.tsx";
 import { OpenRoutine } from "./routine.tsx";
 import { SkillPanel } from "./skill.tsx";
@@ -28,7 +28,7 @@ import { QuestionPanel } from "./question.tsx";
 import { TemplatePanel } from "./template.tsx";
 import { ItemIcon, ListingStatus } from "./rows.tsx";
 
-export function SaveButton({ item }: { item: Listing }): ReactNode {
+function SaveButton({ item }: { item: Listing }): ReactNode {
   const action = useAction({ again: true });
   const Mark = item.saved ? BookmarkCheck : Bookmark;
   return (

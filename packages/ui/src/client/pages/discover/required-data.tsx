@@ -1,8 +1,8 @@
+import { field } from "../../inputs/fields.tsx";
 import type { CatalogueField } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { useLoad } from "../../data/load.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field } from "../context/controls.tsx";
 import { catalogueFields } from "./question-api.ts";
 
 export function RequiredData({

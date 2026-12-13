@@ -1,9 +1,9 @@
 import { ArrowLeft, X } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { useStillPage } from "../../chat/expand.ts";
-import { useDocks } from "../../chat/width.tsx";
-import { InspectionTabs, type Inspector } from "../../inspection.tsx";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { useStillPage } from "../chat/expand.ts";
+import { useDocks } from "../chat/width.tsx";
+import { InspectionTabs, type Inspector } from "../inspection.tsx";
 import { FactualOverview } from "./overview.tsx";
 
 export function ContextSidebar({ viewer, id }: { viewer: Inspector; id: string }): ReactNode {

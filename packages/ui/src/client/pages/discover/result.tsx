@@ -1,3 +1,4 @@
+import { field } from "../../inputs/fields.tsx";
 import type { ChangeStep, Checklist, ResultStep } from "@dipper/core/browser";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -9,8 +10,7 @@ import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
-import { field } from "../context/controls.tsx";
-import { discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 import { collectionApi } from "./collection-api.ts";
 import { ItemIcon } from "./rows.tsx";
 import { RequestPlan } from "./request.tsx";

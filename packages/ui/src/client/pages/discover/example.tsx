@@ -5,7 +5,7 @@ import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { reportWrote } from "../../data/change-signal.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { useCurrent } from "../context/live.ts";
+import { useCurrent } from "../../data/current.ts";
 import { Sharing } from "./sharing.tsx";
 import { exampleApi } from "./example-api.ts";
 import { Trial } from "./example-trial.tsx";

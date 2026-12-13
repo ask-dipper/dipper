@@ -4,7 +4,7 @@ import Type from "typebox";
 import { run } from "../api.ts";
 import { Link, navigate } from "../navigation/router.tsx";
 import { reportWrote } from "../data/change-signal.ts";
-import { objectPath } from "../pages/context/notes-api.ts";
+import { objectPath } from "../context/notes-api.ts";
 import { BanIcon } from "lucide-react";
 import { RadioGroup as RadixRadioGroup } from "radix-ui";
 import { useCallback, useId, useState, type ReactNode } from "react";
