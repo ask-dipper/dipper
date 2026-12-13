@@ -7,7 +7,7 @@
 import {
   CommandError,
   followedNow,
-  notFoundNow,
+  notFoundLine,
   type Context,
   type Followed,
   type FollowedNow,
@@ -50,19 +50,22 @@ export interface Following {
 }
 
 /**
- * How a run stands, or undefined when it can't be read now, such as while Dagster is down.
+ * What to announce, if the run ended or disappeared. Keep waiting while Dagster is down.
  * A run Dagster reports as not_found ends the follow so Dipper stops polling it.
  */
-async function standing(
+async function whatToTell(
   following: Following,
   run: Followed,
   as: Context,
-): Promise<FollowedNow | undefined> {
+): Promise<Told | undefined> {
   try {
-    return await (following.read ?? followedNow)(run, as);
+    const now = await (following.read ?? followedNow)(run, as);
+    return now.ended ? { run, line: now.line, report: now.report } : undefined;
   } catch (error) {
     if (error instanceof CommandError) {
-      return error.code === "not_found" ? notFoundNow(run) : undefined;
+      return error.code === "not_found"
+        ? { run, line: notFoundLine(run), report: undefined }
+        : undefined;
     }
     throw error;
   }
@@ -146,13 +149,9 @@ async function followOne(following: Following, kept: FollowedIn): Promise<void> 
   }
   let quiet = kept.quiet;
   for (const run of kept.runs) {
-    const now = await standing(following, run, as);
-    if (now?.ended === true) {
-      const carried = await tell(
-        following,
-        { kept: { ...kept, quiet }, conversation },
-        { run, ...now },
-      );
+    const told = await whatToTell(following, run, as);
+    if (told !== undefined) {
+      const carried = await tell(following, { kept: { ...kept, quiet }, conversation }, told);
       quiet += carried ? 1 : 0;
     }
   }

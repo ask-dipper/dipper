@@ -1,7 +1,13 @@
 // --wait (concept/commands.md): after a command marked `starts: "run"`, the CLI reads the runs it
 // started until each ends, says how each ended, and fails unless every one succeeded. The command
 // itself answers at once, as without --wait; only the CLI waits.
-import { followedNow, startedRuns, type Context, type FollowedNow } from "@dipper/core";
+import {
+  followedNow,
+  startedRuns,
+  type Context,
+  type FollowedEnd,
+  type FollowedNow,
+} from "@dipper/core";
 
 /** How often the CLI reads a run it waits on, as the chat does. */
 export const WAIT_EVERY_MS = 15_000;
@@ -14,9 +20,9 @@ export interface Waiting {
 
 /** One run the command started, as it ended. */
 interface Ended {
-  readonly status: string;
+  readonly status: FollowedEnd["report"]["status"];
   readonly line: string;
-  readonly run: unknown;
+  readonly run: FollowedEnd["report"];
 }
 
 export const pauseFor = async (ms: number): Promise<void> =>
@@ -27,7 +33,7 @@ export const pauseFor = async (ms: number): Promise<void> =>
 async function untilEnded(
   read: () => Promise<FollowedNow>,
   waiting: Waiting,
-): Promise<FollowedNow> {
+): Promise<FollowedEnd> {
   for (;;) {
     const now = await read();
     if (now.ended) {
@@ -51,7 +57,7 @@ export async function waitOnRuns(
     waiting.say(`Waiting for run ${followed.id} to end.`);
     const now = await untilEnded(async () => followedNow(followed, context), waiting);
     waiting.say(now.line);
-    ended.push({ status: now.status, line: now.line, run: now.report });
+    ended.push({ status: now.report.status, line: now.line, run: now.report });
   }
   if (ended.length === 0) {
     waiting.say("The command started no run, so there is nothing to wait for.");

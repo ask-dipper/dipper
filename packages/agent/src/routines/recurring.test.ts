@@ -324,7 +324,7 @@ describe("recurring routines", () => {
 
   it("skips when a conversation has an in-flight followed run", async () => {
     const repoDir = await testRepo();
-    const ongoing: FollowedNow = { ended: false, status: "started", line: "", report: {} };
+    const ongoing: FollowedNow = { ended: false };
     const { agent, faux } = await testAgent({
       repoDir,
       apiUrl: shared.cube.apiUrl,

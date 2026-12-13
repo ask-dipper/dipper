@@ -88,12 +88,16 @@ const oneOff = (conversation: string, prompt: string): Routine => ({
   spendUsd: 0,
 });
 
-const GOING: FollowedNow = { ended: false, status: "started", line: "", report: {} };
+const GOING: FollowedNow = { ended: false };
 const LOADED: FollowedNow = {
   ended: true,
-  status: "succeeded",
   line: "Run of shop orders succeeded.",
-  report: { id: "run-1", status: "succeeded" },
+  report: {
+    id: "run-1",
+    job: "shop_orders_load",
+    queuedAt: "2026-11-18T14:00:00.000Z",
+    status: "succeeded",
+  },
 };
 
 /** Loads in place of Dagster's, whose start answers with run-1, queued. */
@@ -111,7 +115,7 @@ const startLoad = (id: string) => runs("load.start", { load: "shop_orders_load" 
 
 /** Follows run-1 as going until `end` is called. */
 function madeUpRun() {
-  const state = { now: GOING };
+  const state: { now: FollowedNow } = { now: GOING };
   const read = vi.fn(async () => Promise.resolve(state.now));
   const end = () => {
     state.now = LOADED;
