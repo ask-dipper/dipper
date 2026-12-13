@@ -4,7 +4,7 @@
 import { isMap, isScalar, isSeq, type Scalar, type YAMLMap } from "yaml";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
-import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
+import { hasNamedDraft } from "../model/open-drafts.ts";
 import { CommandError } from "../errors.ts";
 import {
   cubesIn,
@@ -37,16 +37,9 @@ import {
   type Splice,
 } from "../model/write.ts";
 import type { Named } from "./change.ts";
-import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "./stored.ts";
 
 /** Which kind of member is renamed, and what its commands call it. */
 export type Kind = Omit<Named, "short">;
-
-const DRAFTS = {
-  metric: METRIC_DRAFTS,
-  segment: SEGMENT_DRAFTS,
-  dimension: DIMENSION_DRAFTS,
-} as const;
 
 /** Every scalar a list or a single value holds, when it is the name. */
 function named(node: unknown, name: string): Scalar[] {
@@ -153,8 +146,7 @@ function titleOf({ cube }: Located, { noun, list }: Kind, short: string, to: str
 
 /** Throws while the member has a draft, which is kept by its name. */
 async function mustBeFree(context: Context, { noun }: Kind, full: string): Promise<void> {
-  const drafts = (await DRAFTS[noun].store(context)?.list()) ?? [];
-  if (drafts.some(({ name }) => name === full)) {
+  if (await hasNamedDraft(context, noun, full)) {
     throw new CommandError(
       "conflict",
       `${full} has a draft. Publish it or discard it with draft.discard first, since a draft is kept by the name.`,

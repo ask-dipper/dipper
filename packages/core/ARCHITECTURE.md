@@ -294,6 +294,8 @@ flowchart LR
   start the runner on demand and on schedule, respectively, and share the outcome recording.
 - `model/reads.ts` resolves marts and lookups for Cube, dbt, and lineage. `model/member-plan.ts`
   lays out the YAML and access policy shared by drafts of metrics, segments, and dimensions.
+  `model/open-drafts.ts` reads those drafts for lineage and the checks before renaming or
+  removing a cube or renaming a member. It only needs the shared draft stores.
 - `warehouse/tables.ts` reads table metadata and samples through temporary Cube drafts for
   sources, marts, cube joins, and dbt cleanup. `warehouse/sample-rows.ts` sets the shared
   row and text limits for raw tables and mart rows.

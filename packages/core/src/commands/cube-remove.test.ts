@@ -95,10 +95,21 @@ describe("cube.remove", () => {
   it("refuses while a draft would add to the cube or change who sees it", async () => {
     const { repoDir, who } = await omar();
     await runCommand("metric.draft", { ...BIG, cube: "visits" }, who);
+    await runCommand(
+      "segment.draft",
+      {
+        cube: "visits",
+        title: "Recent visits",
+        description: "Visits after the cutoff.",
+        sql: "{CUBE}.visited_at > '2025-01-01'",
+      },
+      who,
+    );
+    await runCommand("metric.draft", BIG, who);
     await runCommand("cube.access.draft", { cube: "visits", groups: ["finance"] }, who);
     const refused = await runCommand("cube.remove", { cube: "visits" }, who);
     expect(text(refused)).toContain(
-      "visits is used by the draft of the metric visits.big_orders, the draft of who sees it.",
+      "visits is used by the draft of the metric visits.big_orders, the draft of the segment visits.recent_visits, the draft of who sees it.",
     );
     expect(await isThere(fileOf(repoDir, "visits"))).toBe(true);
   });

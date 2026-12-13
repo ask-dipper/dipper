@@ -3,15 +3,12 @@
 // change is committed as the person.
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
-import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
-import type { Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { findCube, readModel, type Located } from "../model/model.ts";
+import { draftedOn } from "../model/open-drafts.ts";
 import { writeChecked } from "../model/publish.ts";
-import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
 import { usesOfCube } from "../model-uses.ts";
 import { dropCube } from "../model/write.ts";
-import { AUDIENCE_DRAFTS } from "./stored.ts";
 
 /** What a removal tells whoever made it. */
 export interface RemovedCube {
@@ -28,32 +25,6 @@ function builtOn(model: readonly Located[], name: string): string[] {
       : []),
     ...(cube.extends === name ? [`the cube ${cube.name}, which extends it`] : []),
   ]);
-}
-
-/** The names of the kind's drafts that would add to the cube or change one of its members. */
-async function draftsIn<D extends { readonly cube: string }>(
-  context: Context,
-  drafts: Drafts<D>,
-  cube: string,
-): Promise<string[]> {
-  const kept = (await drafts.store(context)?.list()) ?? [];
-  return kept.filter(({ definition }) => definition.cube === cube).map(({ name }) => name);
-}
-
-/** The drafts on the cube, which would have nothing to publish to. */
-export async function draftedOn(context: Context, cube: string): Promise<string[]> {
-  const [metrics, segments, dimensions, audiences] = await Promise.all([
-    draftsIn(context, METRIC_DRAFTS, cube),
-    draftsIn(context, SEGMENT_DRAFTS, cube),
-    draftsIn(context, DIMENSION_DRAFTS, cube),
-    draftsIn(context, AUDIENCE_DRAFTS, cube),
-  ]);
-  return [
-    ...metrics.map((name) => `the draft of the metric ${name}`),
-    ...segments.map((name) => `the draft of the segment ${name}`),
-    ...dimensions.map((name) => `the draft of the dimension ${name}`),
-    ...audiences.map(() => "the draft of who sees it"),
-  ];
 }
 
 /** A query of something another cube has, for Cube to run, when the model has any. */
