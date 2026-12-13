@@ -4,7 +4,7 @@ import { type ReactNode, useMemo } from "react";
 import { chartCssVars, useTooltipData } from "../chart-context.tsx";
 import type { ChartMarker } from "./marker-group.tsx";
 
-export interface MarkerTooltipContentProps {
+interface MarkerTooltipContentProps {
   readonly markers: readonly ChartMarker[];
 }
 
@@ -22,36 +22,29 @@ function parseMarkerDate(value: unknown): Date {
 
 function MarkerTooltipRow({ marker }: { readonly marker: ChartMarker }): ReactNode {
   const isClickable = marker.href !== undefined && marker.href !== "";
-  const bg =
-    marker.color !== undefined && marker.color !== ""
-      ? marker.color
-      : chartCssVars.markerBackground;
   return (
     <div className="flex items-start gap-2">
       <div
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
-        style={{ backgroundColor: bg, border: `1px solid ${chartCssVars.markerBorder}` }}
+        style={{
+          backgroundColor: chartCssVars.markerBackground,
+          border: `1px solid ${chartCssVars.markerBorder}`,
+        }}
       >
         <span className="text-xs" style={{ color: chartCssVars.markerForeground }}>
           {marker.icon}
         </span>
       </div>
       <div className="min-w-0 flex-1">
-        {marker.content ?? (
-          <>
-            <div className="flex items-center gap-1.5 truncate font-chart-strong text-chart-tooltip-foreground text-chart-body">
-              {marker.title}
-              {isClickable ? (
-                <span className="text-chart-caption text-chart-tooltip-muted">↗</span>
-              ) : null}
-            </div>
-            {marker.description !== undefined && marker.description !== "" ? (
-              <div className="truncate text-chart-tooltip-muted text-chart-caption">
-                {marker.description}
-              </div>
-            ) : null}
-          </>
-        )}
+        <div className="flex items-center gap-1.5 truncate font-chart-strong text-chart-tooltip-foreground text-chart-body">
+          {marker.title}
+          {isClickable ? (
+            <span className="text-chart-caption text-chart-tooltip-muted">↗</span>
+          ) : null}
+        </div>
+        <div className="truncate text-chart-tooltip-muted text-chart-caption">
+          {marker.description}
+        </div>
       </div>
     </div>
   );

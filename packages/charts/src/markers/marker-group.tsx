@@ -1,10 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion, type Transition } from "motion/react";
-import { type MouseEvent, type ReactNode, type RefObject, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
-import { chartCssVars, usePortalContainer } from "../chart-context.tsx";
+import { chartCssVars, useChartStable, usePortalContainer } from "../chart-context.tsx";
 
 const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
 const MOVE: Transition = { type: "tween", duration: 0.24, ease: EASE };
@@ -18,29 +18,21 @@ export interface ChartMarker {
   readonly date: Date;
   readonly icon: ReactNode;
   readonly title: string;
-  readonly description?: string | undefined;
-  readonly content?: ReactNode | undefined;
-  readonly color?: string | undefined;
+  readonly description: string;
   /** A page the marker opens in a new tab when clicked. */
   readonly href?: string | undefined;
 }
 
-export interface MarkerGroupProps {
+interface MarkerGroupProps {
   readonly x: number;
   readonly y: number;
-  readonly markers: ChartMarker[];
-  readonly size?: number | undefined;
-  readonly onHover?: ((markers: ChartMarker[] | null) => void) | undefined;
-  readonly containerRef?: RefObject<HTMLDivElement | null> | undefined;
-  readonly marginLeft?: number | undefined;
-  readonly marginTop?: number | undefined;
-  readonly animate?: boolean | undefined;
+  readonly markers: readonly ChartMarker[];
+  readonly size: number;
+  readonly onHover: (hovered: boolean) => void;
   readonly reducedMotion: boolean;
-  readonly lineHeight?: number | undefined;
 }
 
-const markerEntranceVariants = {
-  hidden: { scale: 0.85, opacity: 0, filter: "blur(2px)" },
+const markerVariants = {
   visible: { scale: 1, opacity: 1, filter: "blur(0px)" },
   fanned: { scale: 0.6, opacity: 0, filter: "blur(2px)" },
 };
@@ -93,14 +85,8 @@ function MarkerCountBadge({
 }
 
 interface MarkerFanPortalProps {
-  readonly container: HTMLDivElement;
-  readonly portalX: number;
-  readonly portalY: number;
-  readonly size: number;
-  readonly shouldFan: boolean;
-  readonly fannedMarkers: readonly ChartMarker[];
-  readonly still: boolean;
-  readonly move: Transition;
+  readonly group: MarkerGroupProps;
+  readonly open: boolean;
   readonly onMouseEnter: (e: MouseEvent) => void;
   readonly onMouseLeave: (e: MouseEvent) => void;
   readonly onMouseMove: (e: MouseEvent) => void;
@@ -158,52 +144,49 @@ function FanMarkerItem({
       style={{ width: size, height: size, left: -size / 2, top: -size / 2 }}
       transition={still ? STILL : { ...MOVE, delay: index * FAN_STAGGER }}
     >
-      <MarkerCircleHTML
-        color={marker.color}
-        href={marker.href}
-        icon={marker.icon}
-        size={size}
-        reducedMotion={still}
-      />
+      <MarkerCircleHTML href={marker.href} icon={marker.icon} size={size} reducedMotion={still} />
     </motion.div>
   );
 }
 
-function MarkerFanPortal(props: MarkerFanPortalProps): ReactNode {
-  const { container, portalX, portalY, size, shouldFan, fannedMarkers, still, move } = props;
+function MarkerFanPortal({ group, open, ...hover }: MarkerFanPortalProps): ReactNode {
+  const { containerRef, margin } = useChartStable();
+  const container = usePortalContainer(containerRef);
+  if (container === null) {
+    return null;
+  }
+  const { x, y, size, markers, reducedMotion } = group;
   const offset = FAN_RADIUS + size / 2;
   return createPortal(
     <div
       className="absolute"
-      onMouseEnter={props.onMouseEnter}
-      onMouseLeave={props.onMouseLeave}
-      onMouseMove={props.onMouseMove}
+      {...hover}
       style={{
-        left: portalX - offset,
-        top: portalY - offset,
+        left: x + margin.left - offset,
+        top: y + margin.top - offset,
         width: FAN_RADIUS * 2 + size,
         height: FAN_RADIUS * 2 + size,
         zIndex: 100,
-        pointerEvents: shouldFan ? "auto" : "none",
+        pointerEvents: open ? "auto" : "none",
       }}
     >
       <div className="absolute" style={{ left: offset, top: offset }}>
         <AnimatePresence mode="sync">
-          {shouldFan
-            ? fannedMarkers.map((marker, index) => (
+          {open
+            ? markers.map((marker, index) => (
                 <FanMarkerItem
                   index={index}
                   key={`fan-${marker.title}`}
                   marker={marker}
                   size={size}
-                  still={still}
-                  total={fannedMarkers.length}
+                  still={reducedMotion}
+                  total={markers.length}
                 />
               ))
             : null}
         </AnimatePresence>
         <AnimatePresence>
-          {shouldFan ? <FanCenterDot move={move} size={size} /> : null}
+          {open ? <FanCenterDot move={reducedMotion ? STILL : MOVE} size={size} /> : null}
         </AnimatePresence>
       </div>
     </div>,
@@ -240,116 +223,62 @@ function MarkerStemLine({
   );
 }
 
-interface MarkerSvgBodyProps {
-  readonly props: MarkerGroupProps;
-  readonly size: number;
-  readonly hasMultiple: boolean;
-  readonly shouldFan: boolean;
-  readonly isHovered: boolean;
-  readonly move: Transition;
-  readonly onMouseEnter: (e: MouseEvent) => void;
-  readonly onMouseLeave: (e: MouseEvent) => void;
-  readonly onMouseMove: (e: MouseEvent) => void;
-}
-
-function MarkerSvgBody(body: MarkerSvgBodyProps): ReactNode {
-  const { props, size, hasMultiple, shouldFan, move } = body;
-  const currentVariant = shouldFan ? "fanned" : "visible";
-  const { x, y, markers, lineHeight = 0 } = props;
-  const showStem = lineHeight > 0;
-  return (
-    <g transform={`translate(${String(x)}, ${String(y)})`}>
-      {showStem ? (
-        <MarkerStemLine
-          lineHeight={lineHeight}
-          opacity={body.isHovered ? 1 : 0.6}
-          size={size}
-          y={y}
-        />
-      ) : null}
-      <g
-        onMouseEnter={body.onMouseEnter}
-        onMouseLeave={body.onMouseLeave}
-        onMouseMove={body.onMouseMove}
-        style={{ cursor: "pointer" }}
-      >
-        <motion.g
-          animate={currentVariant}
-          initial={props.animate === false ? currentVariant : "hidden"}
-          transition={move}
-          variants={markerEntranceVariants}
-        >
-          <rect
-            fill="transparent"
-            height={size * 1.5}
-            width={size * 1.5}
-            x={-size * 0.75}
-            y={-size}
-          />
-          <MarkerCircle color={markers[0]?.color} icon={markers[0]?.icon} size={size} />
-          <AnimatePresence>
-            {hasMultiple && !shouldFan ? (
-              <MarkerCountBadge count={markers.length} size={size} transition={move} />
-            ) : null}
-          </AnimatePresence>
-        </motion.g>
-      </g>
-    </g>
-  );
-}
-
+/** A marker above a bucket. A group can fan out over the plot on hover. */
 export function MarkerGroup(props: MarkerGroupProps): ReactNode {
-  const { x, y, markers, size = 28 } = props;
-  const [isHovered, setIsHovered] = useState(false);
-  const emptyRef = useRef<HTMLDivElement | null>(null);
-  const container = usePortalContainer(props.containerRef ?? emptyRef);
-  const still = props.reducedMotion;
-  const move = still ? STILL : MOVE;
-  const hasMultiple = markers.length > 1;
-  const shouldFan = isHovered && hasMultiple;
+  const { x, y, markers, size, onHover, reducedMotion } = props;
+  const { innerHeight } = useChartStable();
+  const [hovered, setHovered] = useState(false);
+  const grouped = markers.length > 1;
+  const fanned = hovered && grouped;
+  const move = reducedMotion ? STILL : MOVE;
 
-  const handleMouseEnter = (e: MouseEvent): void => {
-    e.stopPropagation();
-    setIsHovered(true);
-    props.onHover?.(markers);
-  };
-  const handleMouseLeave = (e: MouseEvent): void => {
-    e.stopPropagation();
-    setIsHovered(false);
-    props.onHover?.(null);
-  };
-  const handleMouseMove = (e: MouseEvent): void => {
-    e.stopPropagation();
+  // The icon and its fan own the pointer until it returns to the plot.
+  const hover = {
+    onMouseEnter: (event: MouseEvent) => {
+      event.stopPropagation();
+      setHovered(true);
+      onHover(true);
+    },
+    onMouseLeave: (event: MouseEvent) => {
+      event.stopPropagation();
+      setHovered(false);
+      onHover(false);
+    },
+    onMouseMove: (event: MouseEvent) => {
+      event.stopPropagation();
+    },
   };
 
   return (
     <>
-      <MarkerSvgBody
-        hasMultiple={hasMultiple}
-        isHovered={isHovered}
-        move={move}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        onMouseMove={handleMouseMove}
-        props={props}
-        shouldFan={shouldFan}
-        size={size}
-      />
-      {container !== null ? (
-        <MarkerFanPortal
-          container={container}
-          fannedMarkers={markers}
-          move={move}
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-          onMouseMove={handleMouseMove}
-          portalX={x + (props.marginLeft ?? 0)}
-          portalY={y + (props.marginTop ?? 0)}
-          shouldFan={shouldFan}
-          size={size}
-          still={still}
-        />
-      ) : null}
+      <g transform={`translate(${String(x)}, ${String(y)})`}>
+        {innerHeight > 0 ? (
+          <MarkerStemLine lineHeight={innerHeight} opacity={hovered ? 1 : 0.6} size={size} y={y} />
+        ) : null}
+        <g {...hover} style={{ cursor: "pointer" }}>
+          <motion.g
+            animate={fanned ? "fanned" : "visible"}
+            initial="visible"
+            transition={move}
+            variants={markerVariants}
+          >
+            <rect
+              fill="transparent"
+              height={size * 1.5}
+              width={size * 1.5}
+              x={-size * 0.75}
+              y={-size}
+            />
+            <MarkerCircle icon={markers[0]?.icon} size={size} />
+            <AnimatePresence>
+              {grouped && !fanned ? (
+                <MarkerCountBadge count={markers.length} size={size} transition={move} />
+              ) : null}
+            </AnimatePresence>
+          </motion.g>
+        </g>
+      </g>
+      {grouped ? <MarkerFanPortal group={props} open={fanned} {...hover} /> : null}
     </>
   );
 }
@@ -357,22 +286,19 @@ export function MarkerGroup(props: MarkerGroupProps): ReactNode {
 interface MarkerCircleProps {
   readonly icon: ReactNode;
   readonly size: number;
-  readonly color?: string | undefined;
-  readonly href?: string | undefined;
 }
 
 const BORDER_WIDTH = 1.5;
 
-function MarkerCircle({ icon, size, color }: MarkerCircleProps): ReactNode {
+function MarkerCircle({ icon, size }: MarkerCircleProps): ReactNode {
   const inset = 4;
-  const fill = color !== undefined && color !== "" ? color : chartCssVars.markerBackground;
   return (
     <g>
       <circle cx={0} cy={2} fill={chartCssVars.foreground} opacity={0.15} r={size / 2} />
       <circle
         cx={0}
         cy={0}
-        fill={fill}
+        fill={chartCssVars.markerBackground}
         r={size / 2}
         stroke={chartCssVars.markerBorder}
         strokeWidth={BORDER_WIDTH}
@@ -403,22 +329,13 @@ function MarkerCircle({ icon, size, color }: MarkerCircleProps): ReactNode {
   );
 }
 
-function markerCircleHtmlStyle(props: MarkerCircleProps) {
-  const color = props.color;
-  return {
-    backgroundColor: color !== undefined && color !== "" ? color : chartCssVars.markerBackground,
-    border: `${String(BORDER_WIDTH)}px solid ${chartCssVars.markerBorder}`,
-    fontSize: props.size * 0.5,
-    color: chartCssVars.markerForeground,
-    padding: 4,
-    overflow: "hidden" as const,
-  };
-}
-
 function MarkerCircleHTML(
-  props: MarkerCircleProps & { readonly reducedMotion: boolean },
+  props: MarkerCircleProps & {
+    readonly reducedMotion: boolean;
+    readonly href?: string | undefined;
+  },
 ): ReactNode {
-  const { icon, href, reducedMotion } = props;
+  const { icon, size, href, reducedMotion } = props;
   const hasAction = href !== undefined && href !== "";
   const handleClick = (e: MouseEvent): void => {
     e.stopPropagation();
@@ -436,7 +353,14 @@ function MarkerCircleHTML(
         hasAction && "cursor-pointer transition-shadow hover:shadow-pop",
       )}
       onClick={hasAction ? handleClick : undefined}
-      style={markerCircleHtmlStyle(props)}
+      style={{
+        backgroundColor: chartCssVars.markerBackground,
+        border: `${String(BORDER_WIDTH)}px solid ${chartCssVars.markerBorder}`,
+        fontSize: size * 0.5,
+        color: chartCssVars.markerForeground,
+        padding: 4,
+        overflow: "hidden",
+      }}
       transition={QUICK}
       {...motionProps}
     >

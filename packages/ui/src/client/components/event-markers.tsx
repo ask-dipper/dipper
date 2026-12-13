@@ -104,7 +104,7 @@ function markX(x: XModel, mark: EventMark): number {
  * band. Hovering a marker shows its events in the chart's tooltip; several on one bucket fan out.
  */
 export function EventMarkers({ marks }: { readonly marks: readonly EventMark[] }): ReactNode {
-  const { x: model, innerHeight, margin, containerRef, data, setTooltipData } = useChartStable();
+  const { x: model, data, setTooltipData } = useChartStable();
   const reducedMotion = useReducedMotion();
   // Opens the chart's tooltip on the mark's bucket while the pointer is on its icon, as scrubbing
   // to the bucket does, and closes it when the pointer leaves.
@@ -136,14 +136,9 @@ export function EventMarkers({ marks }: { readonly marks: readonly EventMark[] }
           y={-(MARKER_SIZE / 2 + 2)}
           markers={markers}
           size={MARKER_SIZE}
-          animate={false}
           reducedMotion={reducedMotion}
-          containerRef={containerRef}
-          lineHeight={innerHeight}
-          marginLeft={margin.left}
-          marginTop={margin.top}
           onHover={(hovered) => {
-            showBucket(mark, x, hovered !== null);
+            showBucket(mark, x, hovered);
           }}
         />
       </g>
