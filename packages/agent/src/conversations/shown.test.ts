@@ -94,7 +94,7 @@ it("checks the entire query before saving its first 500 rows or reusing it for a
   const rows = Array.from({ length: 500 }, (_, index) => ({ "sales.net_revenue": index }));
   const blocks = ran({ result: { ...query, rows: [...rows, { bad: ["not a cell"] }] } });
   expect(shownOf({ tool: "query.run" }, blocks)).toEqual({});
-  expect(chartTableOf("query.run", blocks)).toBeUndefined();
+  expect(chartTableOf("query", blocks)).toBeUndefined();
 });
 
 it("skips labels when parsing JSON and accepts a result after whitespace and an invalid block", () => {

@@ -34,7 +34,7 @@ import {
 } from "../conversations/docs.ts";
 import { dipperNote } from "../content/notes.ts";
 import { resultIn, textBlocks } from "../content/blocks.ts";
-import { CODE_RUN, isCode } from "../conversations/shown.ts";
+import { isCode } from "../conversations/shown.ts";
 import {
   pendingGrantOf,
   recurringRoutineFor,
@@ -42,7 +42,7 @@ import {
 } from "../routines/routine-grants.ts";
 import type { AgentContext } from "../support/context.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
-import { inputOf, sourceOf, type Call } from "../command-runtime/command-names.ts";
+import { CODE_RUN, inputOf, sourceOf, type Call } from "../command-runtime/command-names.ts";
 import {
   ALLOW,
   ALLOW_ALWAYS_ROUTINE,

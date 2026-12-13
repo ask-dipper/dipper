@@ -11,7 +11,7 @@ import { ownerContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
 import { ranCommand } from "../command-runtime/run.ts";
-import { labeledOutput } from "./results.ts";
+import { labeledText } from "../command-runtime/result-label.ts";
 import type { Ran } from "./writes.ts";
 
 /** Runs an allowed call of a conversation once, and says how it went. It never throws. */
@@ -20,11 +20,6 @@ export type RunAllowed = (
   call: CommandCall,
   options?: { readonly testRun?: boolean | undefined },
 ) => Promise<Ran>;
-
-/** The words of a result, one block to a line, inside the label every tool result gets. */
-function labeledText(command: string, text: string): string {
-  return textBlocks(labeledOutput({ source: command }, [{ type: "text", text }])).join("\n");
-}
 
 /**
  * Runs the call as the conversation's owner, from that conversation, through the registry, so role

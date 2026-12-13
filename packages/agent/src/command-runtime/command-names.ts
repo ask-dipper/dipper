@@ -1,8 +1,17 @@
 // How a command and its input travel through a typed tool or the generic runner.
 import type { ToolHookCall } from "@earendil-works/pi-durable";
 
+/** The command whose rows a number tag can point into. */
+export const QUERY = "query.run";
+
+/** The command whose script and result the chat keeps beside its step. */
+export const CODE_RUN = "code.run";
+
+/** The `plan` tool, whose result is the plan the chat draws (concept/chat.md#plans). */
+export const PLAN = "plan";
+
 /** The commands loaded up front, each as its own typed tool. Evals decide what joins. */
-export const TYPED_COMMANDS = ["discover", "query.run"];
+export const TYPED_COMMANDS = ["discover", QUERY];
 
 /** The generic runner's name. */
 export const RUN_COMMAND = "run_command";

@@ -7,10 +7,11 @@ import type { Conversation, Cursor } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
 import { inputOf, sourceOf } from "../command-runtime/command-names.ts";
 import { textBlocks } from "../content/blocks.ts";
-import { canChartResult, chartTableOf, QUERY, resultName } from "./shown.ts";
+import { resultName, tableKindOf, type TableKind } from "../command-runtime/result-label.ts";
+import { chartTableOf } from "./shown.ts";
 
 interface Source {
-  readonly tool: string;
+  readonly kind: TableKind;
   readonly dates?: ChartResult["dates"];
   table?: ChartResult;
 }
@@ -39,11 +40,11 @@ function rememberCalls(
     if (block.type !== "toolCall" || resultName(block.id) !== ref) {
       continue;
     }
-    const tool = sourceOf(block);
-    if (canChartResult(tool)) {
+    const kind = tableKindOf(sourceOf(block));
+    if (kind !== undefined) {
       sources.set(block.id, {
-        tool,
-        dates: tool === QUERY ? queryDates(inputOf(block)) : undefined,
+        kind,
+        dates: kind === "query" ? queryDates(inputOf(block)) : undefined,
       });
     }
   }
@@ -55,7 +56,7 @@ function remember(message: Message, ref: string, sources: Map<string, Source>): 
   } else if (message.role === "toolResult" && !message.isError) {
     const source = sources.get(message.toolCallId);
     if (source !== undefined) {
-      const table = chartTableOf(source.tool, textBlocks(message.content));
+      const table = chartTableOf(source.kind, textBlocks(message.content));
       if (table !== undefined) {
         source.table = { ...table, ...(source.dates === undefined ? {} : { dates: source.dates }) };
       }
