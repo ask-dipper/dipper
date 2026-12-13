@@ -16,6 +16,7 @@ import { HomePage } from "./home.tsx";
 import { nameOf } from "../../data/person.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { greeting } from "./home-words.ts";
+import { ChatCatalogProvider, EMPTY_CATALOG } from "../../chat/chat-catalog.ts";
 import { loadAskBox } from "../../chat/ask-box-lazy.tsx";
 
 // The ask box draws at once when its editor has loaded, as it has after the first one shows.
@@ -344,6 +345,32 @@ test("Home's @ menu uses the apps and hubs already read for its cards", async ()
   expect(menu.getByRole("option", { name: /Sales.*Hub/ })).toBeDefined();
   expect(listApps).toHaveBeenCalledOnce();
   expect(listHubs).toHaveBeenCalledOnce();
+});
+
+test("Home looks up readable notes only while using @, and rechecks each time it opens", async () => {
+  const mentions = vi.fn(async () =>
+    Promise.resolve({ notes: [{ id: "first", title: "Accounting dates" }] }),
+  );
+  render(
+    <ChatCatalogProvider value={{ ...EMPTY_CATALOG, mentions }}>
+      <PageChatProvider value={pageChat([])}>
+        <HomePage api={homeApi()} now={NOW} />
+      </PageChatProvider>
+    </ChatCatalogProvider>,
+  );
+  const box = screen.getByRole("textbox", { name: /^Ask about sales/ });
+  typeIn(box, "Check ");
+  expect(mentions).not.toHaveBeenCalled();
+  typeIn(box, "Check @account");
+  expect(
+    await screen.findByRole("option", { name: /Accounting dates.*Context note/u }),
+  ).toBeDefined();
+  typeIn(box, "Check");
+  mentions.mockResolvedValueOnce({ notes: [{ id: "next", title: "Accounting rules" }] });
+  typeIn(box, "Check @account");
+  expect(screen.queryByRole("option", { name: /Accounting dates/u })).toBeNull();
+  expect(await screen.findByRole("option", { name: /Accounting rules/u })).toBeDefined();
+  expect(mentions).toHaveBeenCalledTimes(2);
 });
 
 test("lists the five conversations changed last, newest first, and opens one in the chat", async () => {

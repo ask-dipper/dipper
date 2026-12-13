@@ -164,9 +164,10 @@ function ChatLists({ api, home, opened, children }: ChatListsProps) {
     () => ({
       skills,
       places: places.state === "loaded" ? places.value : NO_PLACES,
+      mentions: box?.mentions,
       seesImages: images.state === "loaded" && images.value,
     }),
-    [skills, places, images],
+    [skills, places, images, box],
   );
   return (
     <MetricsProvider value={metrics}>
