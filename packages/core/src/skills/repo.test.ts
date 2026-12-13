@@ -57,7 +57,7 @@ describe("skills.off in dipper.config.yaml", () => {
       {
         file: "dipper.config.yaml",
         problems: [
-          "skills.off names skills Dipper doesn't build in: weekly-review. The built-in skills are build-a-cube, build-a-mart, build-a-pipeline, build-app, dipper-101, my-data, set-up-dipper, shopify-sales, why-did-this-change.",
+          "skills.off names skills Dipper doesn't build in: weekly-review. The built-in skills are build-a-cube, build-a-mart, build-a-pipeline, build-app, dipper-101, my-data, review-context, set-up-dipper, shopify-sales, why-did-this-change.",
         ],
       },
     ]);

@@ -15,7 +15,7 @@ import { GroupRow, TitleWithMark } from "./load-group-row.tsx";
 import { entriesOf, titleInGroup, type LoadGroup } from "./load-groups.ts";
 import type { Clock } from "../../data/clock.ts";
 import type { RunActions } from "./run-details.tsx";
-import { SourceIcon } from "./source-icon.tsx";
+import { SourceIcon } from "../../components/source-icon.tsx";
 import { rowKey, waysOf, WayCells, type LoadEdits } from "./way-cells.tsx";
 
 type OneLoad = LoadList["loads"][number];

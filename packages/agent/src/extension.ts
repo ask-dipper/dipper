@@ -7,12 +7,14 @@ import {
   ToolTask,
   type Extension,
 } from "@earendil-works/pi-durable";
+import { contextSummary } from "./hooks/context-history.ts";
+import { withNoteContext } from "./hooks/note-context.ts";
 import { withCubeBatch } from "./hooks/cube-batch.ts";
 import { afterRound, runAtLimit, withLimitNotice } from "./hooks/run-limits.ts";
 import { labeled } from "./command-runtime/result-label.ts";
 import { checkHost } from "./hooks/web-hosts.ts";
 import { checkSetRules, forgetSetRules, withSetRules } from "./hooks/set-rules.ts";
-import { askBatch, checkWrite } from "./hooks/writes.ts";
+import { askBatch, checkWrite, checkPreview } from "./hooks/writes.ts";
 import type { Runtime } from "./runtime.ts";
 import { sections } from "./sections/index.ts";
 import { askTool } from "./tools/ask.ts";
@@ -40,6 +42,7 @@ export function dipperExtension(runtime: Runtime): Extension {
     hooks: [
       hook(ToolTask, {
         beforeTool: async (call, api, context) =>
+          (await checkPreview(call, api, context)) ??
           (await checkHost(runtime, call, api, context)) ??
           (await checkSetRules(runtime, call, api, context)) ??
           checkWrite(runtime, call, api, context),
@@ -52,12 +55,14 @@ export function dipperExtension(runtime: Runtime): Extension {
         },
       }),
       hook(GenerationTask, {
+        beforeRequest: async ({ messages }, api, context) =>
+          withNoteContext(runtime, messages, api, context),
         afterTools: async (_assistant, _results, api, context) => afterRound(runtime, api, context),
       }),
       hook(CompactionTask, {
-        beforeCompact: async (_compaction, api, context) => {
+        beforeCompact: async ({ messages }, api, context) => {
           await forgetSetRules(runtime, api, context);
-          return undefined;
+          return contextSummary(messages);
         },
       }),
     ],

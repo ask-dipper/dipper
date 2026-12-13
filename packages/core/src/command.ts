@@ -1,5 +1,8 @@
 // One definition per action (concept/commands.md). Surfaces run commands only through here, so
 // the role check and input check apply on every surface.
+import type { Caps } from "./usage/caps.ts";
+export type { Caps } from "./usage/caps.ts";
+import type { OverviewWriter } from "./notes/writer.ts";
 import type { ChartResult } from "./apps/answer.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { Static, TSchema } from "typebox";
@@ -59,14 +62,6 @@ export type Surface =
 /** The sets of commands an MCP connection can be offered (concept/external-mcp.md#profiles). */
 export type McpProfile = "analyst" | "developer";
 
-/** A client's monthly AI model amounts in US dollars (concept/models-and-usage.md#caps). */
-export interface Caps {
-  /** Use above it keeps working and is overage. */
-  readonly fairUseUsd: number;
-  /** At it, new agent runs stop until the next month. */
-  readonly ceilingUsd: number;
-}
-
 /** Who is calling, and what the command can reach. */
 export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly person: Person;
@@ -85,6 +80,16 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly homeMetrics?: readonly string[];
   /** The client repo, which holds apps/<id>/app.yaml. */
   readonly repoDir: string;
+  /** Private Discover and Context records, outside the client repo. */
+  readonly libraryDir?: string;
+  /** Live index of this caller’s chats. No titles or transcript content crosses this boundary. */
+  readonly conversations?: () => Promise<
+    readonly { readonly id: string; readonly createdAt: string }[]
+  >;
+  /** Only on a retry that explicitly omits one Context note. */
+  readonly withoutNote?: string;
+  readonly models?: { readonly primary: string; readonly overview?: string } | undefined;
+  readonly writer?: OverviewWriter | undefined;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;
   /**

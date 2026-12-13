@@ -1,6 +1,7 @@
 // Skills as commands (concept/skills.md): the agent lists the skills the person can run, and loads
 // one's steps when it fits the question. Everyone a skill's access allows can read it. Admins and
 // developers write them with the commands in skill-writes.ts.
+import { personalMethods } from "../skills/personal.ts";
 import { NOTHING } from "../strict.ts";
 import Type from "typebox";
 import { defineCommand, mayRun, type Context } from "../command.ts";
@@ -79,6 +80,10 @@ async function findSkill(name: string, context: Context): Promise<Skill> {
   const { skills } = await readSkills(context.repoDir);
   const found = skills.find(({ folder }) => folder === name);
   if (found === undefined) {
+    const method = personalMethods(context).find((s) => s.name === name);
+    if (method) {
+      return method;
+    }
     throw new CommandError("not_found", `There is no skill named ${name}.`);
   }
   const { skill, problems } = found.checked;

@@ -14,7 +14,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 
 56 px tall, with 32 px controls.
 
-- **Left:** the bird mark, which links to Home, then Home and Apps, then on a hub the hub's name as a plain title and a "⋯" menu ([below](#app-and-hub-pages)). An app's page names the app in its own heading instead. The current page gets accent text and a 2 px underline.
+- **Left:** the bird mark, which links to Home, then Home and Apps (followed by [Discover](marketplace.md) in the proposed design), then on a hub the hub's name as a plain title and a "⋯" menu ([below](#app-and-hub-pages)). An app's page names the app in its own heading instead. The current page gets accent text and a 2 px underline.
 - **Center:** the "Ask dipper or search… ⌘K" box ([search](#search)).
 - **Right:** Ask, which opens the [chat](chat.md) and lists its conversations, and the avatar.
 - Without the chat, there is no Ask and the box only searches.
@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, Data health, Alerts, Settings, Light/Dark/System, and Sign out. The [Marketplace](marketplace.md), once built, opens from here too, after Data health. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
+Data, Metrics, Data health, Alerts, Settings, Light/Dark/System, and Sign out. The proposed [Context library](context.md#notes-and-the-library) opens here, with [Context health](context.md#context-health) beside Data health. Discover opens from the top bar instead. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
 
 ## Home
 

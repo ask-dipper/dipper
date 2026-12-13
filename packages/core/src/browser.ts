@@ -2,6 +2,100 @@
 // Node's built-in modules. The app contracts live in @dipper/contracts, and this entry point
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { CommandEnvelope } from "./command-envelope.ts";
+export {
+  ExampleView,
+  type DraftExample,
+  type Condition as ExampleCondition,
+} from "./discover/example-schema.ts";
+export {
+  SkillDetail,
+  type CreateSkill,
+  type EditSkill,
+  type ReviewSkill,
+  type CopySkill,
+  type SwitchSkill,
+} from "./skills/personal-schema.ts";
+export {
+  QuestionView,
+  type DraftQuestion,
+  type UpdateQuestion,
+} from "./discover/question-schema.ts";
+export {
+  ItemKey,
+  Launch,
+  Audience,
+  onlyMe,
+  itemCommandsByKind,
+  audienceText,
+  personal as privateAudience,
+  Versioned,
+  type Share as ShareItem,
+} from "./discover/share-schema.ts";
+export {
+  Fields as CatalogueFields,
+  type Field as CatalogueField,
+} from "./discover/member-browser.ts";
+export { Overview as ContextOverview, Wording as ContextWording } from "./notes/overview-schema.ts";
+export {
+  HealthEntry,
+  HealthEntries,
+  reviewReasons,
+  needsReview,
+  fieldClaim,
+  fieldOf,
+  FieldRefs,
+  type HealthFilter,
+  type Acknowledge,
+} from "./notes/health-schema.ts";
+export {
+  Suggestion,
+  Suggestions,
+  SuggestionKey,
+  SuggestionId,
+  type Approval as NoteApproval,
+} from "./notes/suggestion-schema.ts";
+export { Sources, Source, MentionTargets, citedAnswer } from "./notes/evidence-schema.ts";
+export {
+  NoteId,
+  noteTypes,
+  noteStates,
+  NoteDetail,
+  NoteView,
+  NoteDownload,
+  NoteList,
+  RemovedNote,
+  matchesNote,
+  type CheckNote,
+  type SaveNote,
+  type NoteInput,
+  type NoteType,
+  type NoteFilter,
+} from "./notes/schema.ts";
+export {
+  categories,
+  libraryFilters,
+  Catalogue,
+  Listing,
+  matches as matchesListing,
+  type Category,
+  type LibraryFilter,
+} from "./discover/schema.ts";
+export {
+  TemplateView,
+  type CreateTemplate,
+  type TemplateDays,
+} from "./discover/template-schema.ts";
+export { CreatedApp } from "./apps/drafts/schema.ts";
+export {
+  CollectionKey,
+  Checklist,
+  type ResultStep,
+  type CreateCollection,
+  type ChangeStep,
+  type VerifyStep,
+} from "./discover/collection-schema.ts";
+export { RequestPreview, RequestView } from "./discover/request-schema.ts";
+export { NoteObject, NoteObjects, References, type LinkNote } from "./notes/object-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export {
   AccessEdited,
@@ -291,7 +385,9 @@ export { CleanedTables } from "./sources/tables-result.ts";
 export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
-export { KeyForm, KeySet, KeyStatus, publicHostField } from "./sources/schemas.ts";
+export { ModelView, type ModelInput } from "./discover/model-schema.ts";
+export { ConnectorView, type ConnectorSource, unused } from "./discover/connector-schema.ts";
+export { KeyForm, KeySet, KeyStatus, RemovedSource, publicHostField } from "./sources/schemas.ts";
 export {
   ACCENTS,
   AccentSet,
@@ -349,3 +445,11 @@ export {
   traceConnected,
   type LineageTarget,
 } from "./lineage/graph.ts";
+export {
+  WorkingKey,
+  WorkingNotes,
+  WorkingNote,
+  nextChecks,
+  workingTitle,
+  type ChangeWorking,
+} from "./notes/working-schema.ts";

@@ -1,5 +1,10 @@
 // The dialogs the app's "⋯" menu opens, by kind (concept/interface.md#app-and-hub-pages).
 import { COLORS, type AccessResult, type Color, type GroupInfo } from "@dipper/core/browser";
+import Type from "typebox";
+import { run } from "../api.ts";
+import { Link, navigate } from "../navigation/router.tsx";
+import { reportWrote } from "../data/change-signal.ts";
+import { objectPath } from "../context/notes-api.ts";
 import { BanIcon } from "lucide-react";
 import { RadioGroup as RadixRadioGroup } from "radix-ui";
 import { useCallback, useId, useState, type ReactNode } from "react";
@@ -53,6 +58,27 @@ function UnlockDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode 
       submit={{ label: "Unlock", busy: "Unlocking…" }}
       onSubmit={async () => {
         callbacks.onChanged(await api.unlockApp(app.id));
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
+function RemoveDialog({ app, onClose }: DialogProps): ReactNode {
+  return (
+    <ActionDialog
+      title={`Delete ${app.title}?`}
+      description="This removes the app and its exclusive notes. Notes referenced elsewhere move to standalone Context with the same access and a review flag. Git keeps the app file."
+      submit={{ label: "Delete app", busy: "Deleting…" }}
+      destructive
+      onSubmit={async () => {
+        await run(
+          "app.remove",
+          { app: app.id, confirm: true },
+          Type.Object({ app: Type.String() }),
+        );
+        reportWrote();
+        navigate("/apps");
       }}
       onClose={onClose}
     />
@@ -259,9 +285,21 @@ function VisibilityDialog({ app, api, callbacks, onClose }: DialogProps): ReactN
         const sharing =
           visibility === "workspace" ? { visibility } : { visibility, groups: [...groups] };
         callbacks.onChanged(await api.setAppVisibility(app.id, sharing));
+        reportWrote();
       }}
       onClose={onClose}
     >
+      <p className="text-sm leading-6 text-fg-2">
+        Shared notes on this app, its charts and datasets follow the new audience. Personal notes
+        stay private.{" "}
+        <Link
+          href={objectPath(`app:${app.id}`)}
+          className="text-info hover:underline"
+          onClick={onClose}
+        >
+          Review shared notes
+        </Link>
+      </p>
       <RadioGroup
         value={visibility}
         onValueChange={(value) => {
@@ -370,6 +408,7 @@ const DIALOGS = {
   lock: LockDialog,
   unlock: UnlockDialog,
   archive: ArchiveDialog,
+  remove: RemoveDialog,
   history: HistoryDialog,
 } as const satisfies Readonly<Record<string, (props: DialogProps) => ReactNode>>;
 

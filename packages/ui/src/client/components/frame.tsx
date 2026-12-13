@@ -1,6 +1,7 @@
 // The box every component draws in: its title, "Ask about this", export menu, a notice when its dataset has rows
 // left out, and its own loading, error, and restricted states, so one failed dataset leaves the
 // rest of the page working (concept/interface.md#shared-states).
+import { InspectButton } from "../inspection.tsx";
 import { ROW_LIMIT } from "@dipper/core/browser";
 import { MessageCircleIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -118,6 +119,7 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
         {status}
         {editing ? null : (
           <>
+            <ComponentContext id={id} title={title} />
             <AskAbout id={id} title={title} />
             <AlertMe dataset={dataset} title={title} />
             <ExportMenu id={id} dataset={dataset} />
@@ -125,6 +127,13 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
         )}
       </div>
     </header>
+  );
+}
+
+function ComponentContext({ id, title }: { id: string; title: string | undefined }) {
+  const { app } = usePage();
+  return (
+    <InspectButton id={`component:${app.id}:${id}`} label={`Context for ${title ?? id}`} iconOnly />
   );
 }
 

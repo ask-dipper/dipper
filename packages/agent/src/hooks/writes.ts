@@ -22,6 +22,7 @@ import {
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
+import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions } from "../conversations/questions-state.ts";
 import type { CommandCall, PendingGrant } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
@@ -39,7 +40,14 @@ import {
   routineGrantOption,
 } from "../routines/routine-grants.ts";
 import { ownerContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
-import { CODE_RUN, inputOf, sourceOf } from "../command-runtime/command-names.ts";
+import {
+  ASK_TOGETHER,
+  CODE_RUN,
+  inputOf,
+  PUBLISH_CUBE_DRAFTS,
+  sourceOf,
+} from "../command-runtime/command-names.ts";
+import { PageDoc } from "../conversations/docs.ts";
 import { ALLOW_ONCE } from "../conversations/permission-choices.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
 import { runsUnasked } from "./auto-allow.ts";
@@ -102,7 +110,16 @@ function writeOpenSpec(
   input: unknown,
   shown: WritePreview,
   routine: Routine | undefined,
-): WriteOpenSpec {
+): WriteOpenSpec | { block: string } {
+  if (
+    key.command === "request.send" &&
+    (shown.summary === undefined || shown.summary.length === 0)
+  ) {
+    return {
+      block:
+        "Run request.preview again to check the current recipients. If none are listed, ask an admin to add a developer.",
+    };
+  }
   if (isRecurringRoutineCreate(key.command, input)) {
     return { question: routineCreateQuestion(key.command, input), testRun: true };
   }
@@ -115,6 +132,29 @@ function writeOpenSpec(
     question: routineWriteQuestion(base, routine, grantable),
     routineGrant: pendingGrantOf(routine, key.command, grantable),
   };
+}
+
+/** A shared prompt can never authorise a side effect, even through a batch. */
+export async function checkPreview(
+  call: ToolHookCall,
+  api: HookApi,
+  context: PiContext,
+): Promise<{ block: string } | undefined> {
+  if (
+    !chatWrite(call) &&
+    call.name !== ASK_TOGETHER &&
+    call.name !== PUBLISH_CUBE_DRAFTS &&
+    sourceOf(call) !== CODE_RUN
+  ) {
+    return undefined;
+  }
+  const page = await api.snapshot(PageDoc, api.conversationId, context);
+  return page?.preview === undefined
+    ? undefined
+    : {
+        block:
+          "This Discover run is read-only. Answer once. Changes need a new message from the person.",
+      };
 }
 
 /**
@@ -150,6 +190,9 @@ export async function checkWrite(
   const id = `write-${call.id}`;
   const shown = await write.as.preview(key.command, write.input);
   const spec = writeOpenSpec(key, write.input, shown, routine);
+  if ("block" in spec) {
+    return spec;
+  }
   const { question } = spec.question;
   const judged = { callId: call.id, command: write.command, input: write.input, question };
   if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
@@ -157,7 +200,7 @@ export async function checkWrite(
   }
   await openWrite(runtime, { id, key, spec }, api, context);
   return {
-    block: `Dipper asked the person whether to run ${key.command} with ${key.input}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
+    block: `Dipper asked the person whether to run ${whatOf(key)}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
   };
 }
 
@@ -217,6 +260,9 @@ async function askScript(
     const shown = await as.preview(command, input);
     // A script can neither use nor create a standing grant.
     const spec = writeOpenSpec(key, input, shown, undefined);
+    if ("block" in spec) {
+      return spec.block;
+    }
     await openWrite(runtime, { id: `write-${call.id}`, key, spec }, api, context);
   } else {
     const question = await runQuestion(as, asks);

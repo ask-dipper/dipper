@@ -3,6 +3,7 @@
 // The inputs wrap within their own column, so long filters never push the toolbar onto another
 // row; on a phone the toolbar sits above the inputs. "As of" opens the Data health page, which says
 // how fresh each source is.
+import { InspectButton } from "../inspection.tsx";
 import { pathOf, type App } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { AsOfTime } from "../components/as-of-time.tsx";
@@ -29,6 +30,7 @@ export function FilterBar(props: FilterBarProps): ReactNode {
   const tools =
     actions === undefined ? null : (
       <div data-export-hidden data-tools className="flex items-center gap-0.5 empty:hidden">
+        <InspectButton id={`app:${app.id}`} label="App context" />
         {actions}
       </div>
     );

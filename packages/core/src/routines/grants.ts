@@ -2,6 +2,7 @@
 // Exhaustively classifies every command that asks first (plus web.read) so destructive,
 // access-changing, external, and routine-modifying commands can never become auto-allowable. A call
 // that can change who sees something, as changesWhoSees in auto-allow.ts says, is never granted.
+import { directConfirmation } from "../library/confirmation.ts";
 import { changesWhoSees } from "../auto-allow.ts";
 import type { RoutineGrant } from "./schema.ts";
 
@@ -280,6 +281,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "access.person.invite": NEVER,
   "pin.add": { allow: "target", derive: pinAddTarget },
   "pin.remove": NEVER,
+  ...directConfirmation(NEVER),
   "alert.create": NEVER,
   "alert.update": NEVER,
   "alert.pause": singlePolicy("id", "alert:", "Pause alert"),

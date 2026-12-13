@@ -1,3 +1,5 @@
+import { changeConnectors, watched, changedSources } from "../notes/connector-change.ts";
+import type { Preset } from "../sources/library.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { LoadRunner, Reloaded } from "./runner.ts";
@@ -22,8 +24,11 @@ export async function changeLoadConfiguration<T>(
   observe: (runner: LoadRunner) => Promise<{ result: T } | { reason: string }>,
   refused: string,
 ): Promise<T | undefined> {
+  const presets = await watched(context);
+  let changed: readonly Preset[] = [];
   const recovery = await changeRepoFile(context, CLIENT_YAML, async (before) => {
     const { text, message, result: planned, also } = await edit(before);
+    changed = changedSources(presets, before, text);
     const others = also === undefined ? {} : { also };
     if (planned === undefined || text === before) {
       return { text, message, result: undefined, ...others };
@@ -42,10 +47,12 @@ export async function changeLoadConfiguration<T>(
   });
   const runner = context.loads;
   if (runner === undefined) {
+    changeConnectors(context, changed);
     return undefined;
   }
   const outcome = await observe(runner);
   if ("result" in outcome) {
+    changeConnectors(context, changed);
     return outcome.result;
   }
   const failure = `${refused}. Dagster reported ${outcome.reason}`;

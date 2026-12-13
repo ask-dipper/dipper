@@ -12,6 +12,8 @@ export interface Named {
 export interface Places {
   readonly apps: readonly Named[];
   readonly hubs: readonly Named[];
+  readonly notes?: readonly Named[];
+  readonly objects?: readonly Named[];
 }
 
 export const NO_PLACES: Places = { apps: [], hubs: [] };
@@ -28,7 +30,10 @@ export function placesOf(apps: readonly Shown[], hubs: readonly Shown[]): Places
   return { apps: apps.map(named), hubs: hubs.map(named) };
 }
 
+export type ReadMentions = (signal: AbortSignal) => Promise<Pick<Places, "notes" | "objects">>;
+
 interface ChatCatalog {
+  readonly mentions?: ReadMentions | undefined;
   readonly places: Places;
   readonly skills: readonly SkillSummary[];
   readonly seesImages: boolean;

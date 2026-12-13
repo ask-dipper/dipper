@@ -25,9 +25,10 @@ async function listed(repoDir: string, email: string): Promise<string[]> {
 describe("a client with no skills of its own", () => {
   it("lists the built-in skills, each only to people who may run it", async () => {
     const repoDir = await clientRepo(false);
-    const everyone: [string, string, string] = [
+    const everyone: [string, string, string, string] = [
       "dipper-101 (built-in)",
       "my-data (built-in)",
+      "review-context (built-in)",
       "why-did-this-change (built-in)",
     ];
     // sam is a viewer, li an editor, nia a viewer and an admin. build-app is for people who may
@@ -35,9 +36,9 @@ describe("a client with no skills of its own", () => {
     expect(await listed(repoDir, "sam@acme.com")).toEqual(everyone);
     expect(await listed(repoDir, "li@acme.com")).toEqual(["build-app (built-in)", ...everyone]);
     expect(await listed(repoDir, "nia@acme.com")).toEqual([
-      ...everyone.slice(0, 2),
+      ...everyone.slice(0, 3),
       "set-up-dipper (built-in)",
-      everyone[2],
+      everyone[3],
     ]);
   });
 
@@ -118,6 +119,7 @@ describe("dipper.config.yaml", () => {
     );
     expect(await listed(repoDir, "sam@acme.com")).toEqual([
       "my-data (built-in)",
+      "review-context (built-in)",
       "why-did-this-change (built-in)",
     ]);
     expect(

@@ -1,8 +1,15 @@
 // A client's monthly AI model amounts (concept/models-and-usage.md#caps): fair use, above which
 // use is overage, and the ceiling, at which new agent runs stop until the next month. Alerts at 80%
 // and 100% of fair use go to whoever hosts the stack, through the caller's logger.
-import type { Caps } from "../command.ts";
 import { monthSpend, type UsageLedger } from "./ledger.ts";
+
+/** A client's monthly AI model amounts in US dollars (concept/models-and-usage.md#caps). */
+export interface Caps {
+  /** Use above it keeps working and is overage. */
+  readonly fairUseUsd: number;
+  /** At it, new agent runs stop until the next month. */
+  readonly ceilingUsd: number;
+}
 
 /** A line of spend crossed: 80% or 100% of fair use, or the ceiling. */
 export type CapAlert = "fair_use_80" | "fair_use_100" | "ceiling";

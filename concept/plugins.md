@@ -4,7 +4,7 @@ A plugin is a [built-in skill](skills.md#built-in-skills) folder that holds inst
 
 A plugin is a skill folder and nothing else. It has no manifest, no install record, and no registry of its own, and no code treats it as its own kind. What makes a built-in skill a plugin is what its steps do: they set one thing up, where another skill does a job such as an analysis, or builds whatever the person describes.
 
-People read a plugin as "Instructions for Dipper to set up" and the thing it sets up, such as "Instructions for Dipper to set up Shopify sales". They will browse plugins on the [Marketplace](marketplace.md), once it is built.
+People read a plugin as "Instructions for Dipper to set up" and the thing it sets up, such as "Instructions for Dipper to set up Shopify sales". The proposed [Discover](marketplace.md#data-models) page shows what a plugin sets up, such as a data model, not a separate Plugins category.
 
 The one plugin today, `shopify-sales`, sets up a subject's models and cubes. The agent looks at the loaded data, asks where the brand differs, and drafts the standard files. A new client gets tables and metrics its team can trust in one sitting, where building them one model and one cube at a time takes days.
 
@@ -83,7 +83,7 @@ There is no version number and no update command. The comparison is between the 
 | --- | --- | --- |
 | `shopify-sales` | Orders, sales with returns and discounts, customers with new and returning, products | Shopify orders, products, and costs |
 
-Planned, in this order, and listed as coming soon on the [Marketplace](marketplace.md#plugins): web conversion, margins, marketing spend against budget, then retention, returns, email and SMS, inventory, and profit. Budget is built as a target any metric can have, with marketing spend as its first use. A plugin that can sit on several sources, such as marketing spend, keeps its models on one plain shape and adds a small model per source that turns the source into that shape.
+Planned, in this order, for [Discover](marketplace.md#data-models): web conversion, margins, marketing spend against budget, then retention, returns, email and SMS, inventory, and profit. Budget is built as a target any metric can have, with marketing spend as its first use. A plugin that can sit on several sources, such as marketing spend, keeps its models on one plain shape and adds a small model per source that turns the source into that shape.
 
 ## Acme is built from the plugins
 

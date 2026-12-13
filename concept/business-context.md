@@ -1,6 +1,6 @@
 # Business context
 
-The agent knows a brand through three kinds of written context, each a file in the client repo, so everything it relies on can be read, reviewed, and undone. Dipper has no automatic memory: the agent never stores what it learns in a conversation on its own.
+Today the agent knows a brand through three kinds of written context, each a file in the client repo, so everything it relies on can be read, reviewed, and undone. The shipped agent has no automatic memory: the agent never stores what it learns in a conversation on its own.
 
 | Kind | What it says | Where it lives |
 |---|---|---|
@@ -68,3 +68,5 @@ When a person corrects the agent ("when I say sales, I mean net revenue"), the a
 
 - **Past conversations:** nothing from them enters a new conversation unless the person brings it in.
 - **Personal preferences**, such as "I only look at the US store," aren't kept.
+
+The proposed [Context library](context.md) changes this deliberately. Dipper may suggest lasting notes but needs approval, including for explicit personal preferences. Short-lived working notes for unfinished investigations are a separate exploration. Neither replaces definitions, events or brand context.

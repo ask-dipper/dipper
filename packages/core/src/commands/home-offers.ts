@@ -7,7 +7,7 @@ import { START_LIST, type HomeMark } from "../home/offer-store.ts";
 import { HOME_THINGS, HomeThingId, HomeOffers } from "../home/offers.ts";
 import { kept } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
-import { personOf } from "./person.ts";
+import { personOf } from "../access/person.ts";
 import { SKILL_WRITERS } from "./skills.ts";
 
 type Gate = Parameters<typeof mayRun>[1];
@@ -24,6 +24,8 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   "write-skill": SKILL_WRITERS,
   repeat: EVERYONE,
   spreadsheet: { role: "editor" },
+  discover: EVERYONE,
+  context: EVERYONE,
 };
 
 /** The things Dipper itself can tell are done, from what it keeps for the person. */

@@ -6,6 +6,7 @@ import { pathOf } from "@dipper/core/browser";
 import {
   AlignLeftIcon,
   ArchiveIcon,
+  Trash2Icon,
   ArchiveRestoreIcon,
   GlobeIcon,
   HistoryIcon,
@@ -117,6 +118,9 @@ function SettingsItems(props: { app: MenuApp; show: (kind: DialogKind) => () => 
           <DropdownMenuSeparator />
           <Item icon={ArchiveIcon} onSelect={show("archive")} destructive>
             Archive…
+          </Item>
+          <Item icon={Trash2Icon} onSelect={show("remove")} destructive>
+            Delete app…
           </Item>
         </>
       ) : null}

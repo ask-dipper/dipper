@@ -30,16 +30,29 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, routineRunner }: Kept,
+  { signIn, stores, routineRunner, writer, conversations }: Kept,
 ) {
   const surface: Surface = { name: "web", via: person.via };
-  return contextFor(config, person.email, surface, {
+  const context = await contextFor(config, person.email, surface, {
     report: reportDraft,
     stores,
     tokens: signIn?.tokens,
     invites: signIn?.invites,
     routineRunner,
   });
+  if (person.via !== "session" && person.via !== "picker") {
+    return context;
+  }
+  return {
+    ...context,
+    writer,
+    ...(conversations === undefined
+      ? {}
+      : {
+          conversations: async () =>
+            (await conversations(person.email)).map(({ id, createdAt }) => ({ id, createdAt })),
+        }),
+  };
 }
 
 /** A draft file the draft list skipped. The log says only what kind of error, never the data. */
@@ -49,6 +62,9 @@ export function reportDraft(error: unknown): void {
 
 /** What the server keeps between requests and hands to commands. */
 interface Kept {
+  readonly conversations?:
+    ((email: string) => Promise<readonly { id: string; createdAt: string }[]>) | undefined;
+  readonly writer?: Context["writer"];
   readonly signIn: SignIn | undefined;
   /** Usage events, pins, alerts, and routines. */
   readonly stores: Stores;

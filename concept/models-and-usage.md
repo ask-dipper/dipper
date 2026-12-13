@@ -26,6 +26,8 @@ ChatGPT and Claude plans can't power a service for other people:
 
 Today Dipper uses my subscription only in local development, where I'm the only person asking. The [Personal AI proposal](personal-ai.md) keeps personal credentials off the workspace server. It would let each authorized person run Dipper's agent on their own computer using their own eligible ChatGPT plan, subject to provider and client approval. The usage and caps below describe today's hosted chat.
 
+The proposed [object overviews](context.md#overviews-and-cost) need no model for the factual view. If enabled, optional prose uses a lower-cost model, counts toward the same client's limits and stops at the ceiling. Opening the page must still work.
+
 ## Measuring use
 
 - Pi Durable keeps token and cost totals for each conversation in its `pi.usage` document, priced from pi-ai's catalog of AI models. Failed and retried attempts count.

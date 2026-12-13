@@ -7,7 +7,6 @@ import {
   reportEventsChanged,
   reportHubChanged,
   reportRoutinesChanged,
-  reportSkillsChanged,
   reportWrote,
   subscribeRoutinesChanged,
 } from "../data/change-signal.ts";
@@ -35,13 +34,13 @@ function placeOf(): PageContext {
 
 /** The page the person is on, with the first named component of the open app selected. */
 function pageOf(store: OpenAppStore, text: string): PageContext {
-  const place = placeOf();
+  const inspected = store.inspected.get();
+  const place = inspected === undefined ? placeOf() : { ...placeOf(), inspected };
   const open = store.get();
   if (open === undefined) {
     return place;
   }
-  const named = selectedIn(text);
-  const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
+  const selected = selectedComponent(open, text, inspected);
   return {
     ...place,
     app: open.app,
@@ -65,9 +64,6 @@ function reportChanges(tool: string): void {
   reportWrote();
   if (tool.startsWith("event.")) {
     reportEventsChanged();
-  }
-  if (tool.startsWith("skill.")) {
-    reportSkillsChanged();
   }
   if (tool.startsWith("app.")) {
     reportDraftChanged();
@@ -212,4 +208,12 @@ export function useChat(
     ],
   );
   return { chat, sendNew };
+}
+
+function selectedComponent(open: OpenApp, text: string, inspected: string | undefined) {
+  const named =
+    selectedIn(text) ??
+    open.components?.find(({ id }) => `component:${open.app.id}:${id}` === inspected)?.id;
+  const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
+  return selected;
 }
