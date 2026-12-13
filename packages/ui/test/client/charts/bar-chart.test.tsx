@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "bun:test";
 import { reduceMotion } from "../components/reduced-motion.ts";
 import { sizeCharts } from "../components/sized-observer.ts";
-import { BarActions, BarChart, Bar, BarXAxis, useChart } from "@dipper/charts";
+import { BarActions, BarChart, Bar, XAxis, useChart } from "@dipper/charts";
 
 beforeEach(reduceMotion);
 beforeEach(sizeCharts);
@@ -57,7 +57,7 @@ it("skips measuring labels when the selected bands already allow the widest slot
   render(
     <BarChart data={data} animationDuration={0}>
       <Bar dataKey="a" />
-      <BarXAxis maxLabels={3} />
+      <XAxis maxLabels={3} />
     </BarChart>,
   );
   await screen.findByText("Group 0");
@@ -77,7 +77,7 @@ it("leaves room for a long label even if it lands between the selected bands", a
   render(
     <BarChart data={data} animationDuration={0} margin={{ left: 0, right: 0, bottom: 0, top: 0 }}>
       <Bar dataKey="a" />
-      <BarXAxis maxLabels={8} labelSlot={140} />
+      <XAxis maxLabels={8} labelSlot={140} />
     </BarChart>,
   );
   await screen.findByText("Row 0");

@@ -4,7 +4,6 @@ export { BandLine } from "./band-line.tsx";
 export { BarActions } from "./bar-actions.ts";
 export type { BarAction } from "./bar-actions.ts";
 export { BarChart } from "./bar-chart.tsx";
-export { BarXAxis } from "./bar-x-axis.tsx";
 export { Bar } from "./bar.tsx";
 export { ChartProvider, chartCssVars, useChart, useChartStable } from "./chart-context.tsx";
 export type { ChartContextValue, LineConfig, TooltipData } from "./chart-context.tsx";

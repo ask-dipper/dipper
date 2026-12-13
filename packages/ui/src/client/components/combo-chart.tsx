@@ -9,7 +9,7 @@ import { useMemo, type ReactElement, type ReactNode } from "react";
 import {
   BandLine,
   BarChart,
-  BarXAxis,
+  XAxis,
   Bar,
   extentOf,
   FixedDomains,
@@ -147,7 +147,7 @@ export function ComboChart({
                 <Bar key={key} dataKey={key} yAxisId={LEFT} fill={color} animate={reveal > 0} />
               ))}
               {data.lines.filter(shown).map((line) => lineOf(line, data.time, reveal))}
-              <BarXAxis key="x" maxLabels={8} />
+              <XAxis key="x" maxLabels={8} />
               {sideAxis(data.bars[0], LEFT, axes.left)}
               {sideAxis(data.lines[0], RIGHT, axes.right)}
               <ChartTooltip

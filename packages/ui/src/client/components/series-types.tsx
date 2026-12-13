@@ -9,11 +9,9 @@ import {
   Area,
   BarChart,
   HorizontalBarChart,
-  BarXAxis,
   Bar,
   LineChart,
   Line,
-  XAxis,
   type LineConfig,
 } from "@dipper/charts";
 import type { ChartSeries } from "../data/series.ts";
@@ -72,8 +70,6 @@ export interface SeriesDrawing {
     all: readonly ChartSeries[],
     drawIn: boolean,
   ) => ReactNode[];
-  /** Its x axis. `labelSlot` is the room its labels need when that is more than a date's. */
-  readonly xAxis: (labelSlot?: number) => ReactNode;
   /** The plot's stand-in while the dataset loads. */
   readonly skeleton: ReactNode;
   /**
@@ -102,9 +98,6 @@ const motionOf = (reveal: number, staggered = false) => ({
 });
 
 type Marks = SeriesDrawing["marks"];
-
-/** The most buckets an x axis labels, the same on bars and lines so their labels line up. */
-const BAR_LABELS = 8;
 
 const bars: Marks = ({ key, color, comparisonKey, fills }, _index, _all, drawIn) => {
   const current = <Bar key={key} dataKey={key} fill={color} fills={fills} animate={drawIn} />;
@@ -203,14 +196,6 @@ const areaChart: SeriesDrawing["chart"] = ({ reveal, ...plot }, children) => (
   </AreaChart>
 );
 
-/**
- * A line's x axis labels the buckets a bar chart's would, where it would (band-slots.ts): a line
- * chart puts each point in the middle of the band a bar chart of the same buckets draws its bar in.
- */
-const lineXAxis = (labelSlot?: number): ReactNode => (
-  <XAxis key="x" maxLabels={BAR_LABELS} labelSlot={labelSlot} />
-);
-
 export const SERIES_DRAWINGS: Readonly<Record<SeriesType, SeriesDrawing>> = {
   line: {
     chart: ({ reveal, ...plot }, children) => (
@@ -219,7 +204,6 @@ export const SERIES_DRAWINGS: Readonly<Record<SeriesType, SeriesDrawing>> = {
       </LineChart>
     ),
     marks: lines,
-    xAxis: lineXAxis,
     skeleton: <LinePlot />,
   },
   bar: barDrawing(false),
@@ -227,13 +211,11 @@ export const SERIES_DRAWINGS: Readonly<Record<SeriesType, SeriesDrawing>> = {
   area: {
     chart: areaChart,
     marks: areas,
-    xAxis: lineXAxis,
     skeleton: <LinePlot />,
   },
   stacked_area: {
     chart: areaChart,
     marks: bands,
-    xAxis: lineXAxis,
     skeleton: <LinePlot />,
     stacks: true,
     unstacked: "line",
@@ -258,7 +240,6 @@ function barDrawing(stacked: boolean): SeriesDrawing {
       </BarChart>
     ),
     marks: stacked ? segments : bars,
-    xAxis: (labelSlot) => <BarXAxis key="x" maxLabels={BAR_LABELS} labelSlot={labelSlot} />,
     skeleton: <BarsPlot />,
     ...(stacked ? { stacks: true } : {}),
     horizontal: ({ reveal, data, margin, domainLines }, children) => (

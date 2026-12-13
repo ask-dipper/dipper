@@ -93,7 +93,7 @@ describe("line and bar charts of the same buckets", () => {
     },
   );
 
-  it.each(["line", "area"] as const)(
+  it.each(["line", "area", "stacked_area", "stacked_bar"] as const)(
     "label the same buckets in the same places on a %s chart's x axis",
     async (kind) => {
       const bar = await drawn("bar");
