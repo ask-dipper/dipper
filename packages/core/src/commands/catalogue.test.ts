@@ -1,9 +1,36 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import { salesCube } from "../test/drafts-repo.ts";
 import { libraryFixture } from "../test/library.ts";
 
+const fake = salesCube();
 describe("Discover", () => {
+  it("lists a workspace app a reader receives without a group, then removes it after revocation", async () => {
+    const { call } = await libraryFixture();
+    expect(await call("li", "app.workbook.create", { app: "recap", title: "Recap" })).toMatchObject(
+      { ok: true },
+    );
+    const target = { id: "app:recap" };
+    const set = async (visibility: string) =>
+      call("li", "app.set", { app: "recap", visibility, groups: [] }, { cube: fake.cube });
+    expect(await set("workspace")).toMatchObject({ ok: true });
+    expect(
+      await call("ana", "catalogue.list", { category: "Apps", library: "Workspace" }),
+    ).toMatchObject({ result: [target] });
+    expect(await call("ana", "catalogue.save", { ...target, saved: true })).toMatchObject({
+      ok: true,
+    });
+    expect(await set("restricted")).toMatchObject({ ok: true });
+    expect(await call("ana", "catalogue.list", { library: "Saved for later" })).toEqual({
+      ok: true,
+      result: [],
+    });
+    expect(await call("ana", "catalogue.get", target)).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+  });
   it("keeps saves private across new contexts, without setup, then forgets just the bookmark", async () => {
     const { call, as } = await libraryFixture();
     const id = "skill:my-data";

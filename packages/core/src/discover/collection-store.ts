@@ -51,7 +51,11 @@ const presets: CollectionTemplate[] = [
   },
 ];
 export function myCollections(ctx: Context): Started[] {
-  return checklists.list(ctx).filter((row) => row.owner === personOf(ctx));
+  // Neither the latest Explore status nor the copy picker should depend on UUID order.
+  return checklists
+    .list(ctx)
+    .filter((row) => row.owner === personOf(ctx))
+    .toSorted((a, b) => a.at.localeCompare(b.at));
 }
 export function templatesFor(ctx: Context): CollectionTemplate[] {
   return [

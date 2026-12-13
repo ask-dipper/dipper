@@ -157,8 +157,9 @@ function ResultActions({ step, actions }: { step: ResultStep; actions: Actions }
           {verify && <ConfirmResult {...actions} />}
         </>
       );
-    case "Needs data":
     case "Waiting on developer":
+      return null;
+    case "Needs data":
       return <Requirement step={step} />;
     case "Not set up":
       return <Setup step={step} actions={actions} />;
@@ -237,7 +238,7 @@ export function Result({ step, list }: ResultProps): ReactNode {
           {step.requirements.length > 0 && <>Needs {step.requirements.join(", ")} · </>}
           {step.permission}
         </p>
-        <StepStatus step={step} />{" "}
+        <StepStatus step={step} />
         {list.started && <Choices step={step} list={list} key={list.version} />}
       </div>
     </li>
@@ -247,9 +248,7 @@ export function Result({ step, list }: ResultProps): ReactNode {
 function Requirement({ step }: { step: ResultStep }) {
   return step.dependency !== undefined ? (
     <details className="basis-full">
-      <summary className="cursor-pointer text-info">
-        {step.request ? "Request details" : "Request developer help"}
-      </summary>
+      <summary className="cursor-pointer text-info">Request developer help</summary>
       <div className="mt-3 grid gap-2 rounded-control bg-page p-3">
         <p>{step.dependency}</p>
         <RequestPlan dependency={step.dependency} />
@@ -260,11 +259,12 @@ function Requirement({ step }: { step: ResultStep }) {
 function StepStatus({ step }: { step: ResultStep }) {
   return (
     <>
-      {" "}
       <div className="flex flex-wrap gap-2 text-xs font-medium">
-        <span className={step.status === "Verified" ? "text-good" : "text-fg-2"}>
-          {step.status}
-        </span>
+        {step.status !== step.request?.status && (
+          <span className={step.status === "Verified" ? "text-good" : "text-fg-2"}>
+            {step.status}
+          </span>
+        )}
         {step.reused && (
           <Link className="text-info hover:underline" href={step.reused.path}>
             Reusing {step.reused.title}

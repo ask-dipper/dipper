@@ -1,4 +1,4 @@
-import type { Checklist } from "@dipper/core/browser";
+import { mentionTag, type Checklist } from "@dipper/core/browser";
 import { ArrowRight, Download, MessageCircle } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -13,6 +13,13 @@ import { collectionApi } from "./collection-api.ts";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { objectPath, contextPath, noteApi } from "../context/notes-api.ts";
 import { Result } from "./result.tsx";
+
+function resume(list: Checklist) {
+  const target = mentionTag({ words: list.title, kind: "context", id: list.id });
+  return {
+    text: `Resume ${target}. What can we work on next given my choices and outstanding requests?`,
+  };
+}
 
 function ListLinks({ list }: { list: Checklist }) {
   const chat = usePageChat();
@@ -30,9 +37,7 @@ function ListLinks({ list }: { list: Checklist }) {
             size="sm"
             variant="ghost"
             onClick={() => {
-              chat.ask({
-                text: `Resume my collection with collection.get for ${list.id}. Read the saved choices and requests. What can we work on next?`,
-              });
+              chat.ask(resume(list));
             }}
           >
             <MessageCircle />
