@@ -1,6 +1,6 @@
 # Spreadsheet apps
 
-Planned in [#273](https://github.com/ask-dipper/dipper/issues/273). A team can use a workbook to forecast revenue from actual sales, adjust an assumption with Ask Dipper and review the effect on a shared result.
+A team can use a workbook to forecast revenue from actual sales, adjust an assumption with Ask Dipper and review the effect on a shared result.
 
 ## Start a workbook
 
