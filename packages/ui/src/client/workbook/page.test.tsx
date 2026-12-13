@@ -1,4 +1,4 @@
-import type { LiveApp, WorkbookSheet } from "@dipper/core/browser";
+import type { LiveApp, WorkbookSheet, WarehouseRefresh } from "@dipper/core/browser";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "bun:test";
 import { appPageApi } from "../../../test/client/pages/app-page-fixtures.ts";
@@ -206,19 +206,100 @@ test("the source explains restricted data and only editors can make a permitted 
     status: { loadedAt: placed.refreshedAt, truncated: true, canSnapshot: false },
   } satisfies Extract<WorkbookSheet, { kind: "warehouse" }>;
   const copy = vi.fn(async () => Promise.resolve());
-  const { rerender } = render(<WarehouseBar sheet={sheet} copy={copy} />);
+  const { rerender } = render(
+    <WarehouseBar timezone="America/Los_Angeles" sheet={sheet} copy={copy} />,
+  );
   expect(screen.getByText("Read-only")).toBeDefined();
   expect(screen.getByText(/Limited result/u)).toBeDefined();
+  expect(screen.getByText(/4:00 AM/)).toBeDefined();
   expect(screen.queryByRole("button", { name: "Make editable copy" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Warehouse source" }));
   expect(await screen.findByText("orders.count")).toBeDefined();
   expect(screen.getByText(/everyone in the workspace/u)).toBeDefined();
   fireEvent.keyDown(document, { key: "Escape" });
   const permitted = { ...sheet, status: { ...sheet.status, canSnapshot: true } };
-  rerender(<WarehouseBar sheet={permitted} copy={undefined} />);
+  rerender(<WarehouseBar timezone="America/Los_Angeles" sheet={permitted} copy={undefined} />);
   expect(screen.queryByRole("button", { name: "Make editable copy" })).toBeNull();
-  rerender(<WarehouseBar sheet={permitted} copy={copy} />);
+  rerender(<WarehouseBar timezone="America/Los_Angeles" sheet={permitted} copy={copy} />);
   fireEvent.click(screen.getByRole("button", { name: "Make editable copy" }));
   fireEvent.click(await screen.findByRole("button", { name: "Create copy" }));
   expect(copy).toHaveBeenCalledWith("Actuals copy");
+});
+
+test("a refresh shows affected references, leaves the original on cancel and confirms only the reviewed change", async () => {
+  const sheet = {
+    id: "actuals",
+    name: "Actuals",
+    kind: "warehouse",
+    cells: {},
+    placement: {
+      rows: [],
+      columns: [],
+      preview: "a".repeat(64),
+      refreshedAt: "2026-12-01T12:00:00Z",
+    },
+    source: { dataset: { measures: ["orders.count"] }, layout: "flat" },
+  } satisfies Extract<WorkbookSheet, { kind: "warehouse" }>;
+  const confirm = "b".repeat(64);
+  const refresh = vi.fn(async (token?: string): Promise<WarehouseRefresh> =>
+    Promise.resolve(
+      token === confirm
+        ? { status: "refreshed", revision: 6, affected: [], message: "Updated" }
+        : {
+            status: "review",
+            revision: 5,
+            affected: ["Sheet1!A1", "revenue_goal"],
+            message: "Missing values will return #N/A.",
+            confirm,
+          },
+    ),
+  );
+  const { rerender } = render(
+    <WarehouseBar timezone="America/Los_Angeles" sheet={sheet} copy={undefined} />,
+  );
+  expect(screen.queryByRole("button", { name: "Refresh warehouse data" })).toBeNull();
+  rerender(
+    <WarehouseBar timezone="America/Los_Angeles" sheet={sheet} copy={vi.fn()} refresh={refresh} />,
+  );
+  const open = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Refresh warehouse data" }));
+  open();
+  expect(await screen.findByText("Sheet1!A1")).toBeDefined();
+  expect(screen.getByText("revenue_goal")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(refresh).toHaveBeenCalledTimes(1);
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Apply refresh" }));
+  expect(refresh).toHaveBeenLastCalledWith(confirm);
+});
+
+test("rechecks an open linked spreadsheet when the reader returns and removes the grid on access loss", async () => {
+  const linked: LiveApp = {
+    ...app,
+    workbook: {
+      version: 1,
+      revision: 1,
+      sheets: [
+        {
+          id: "sales",
+          name: "Sales",
+          kind: "output",
+          source: { app: "plan", id: "total" },
+          label: "Plan · revenue",
+          cells: { A1: { value: 1234 } },
+        },
+      ],
+    },
+  };
+  const getApp = vi
+    .fn(async (): Promise<LiveApp> =>
+      Promise.reject(new ApiError("This data is restricted.", { code: "restricted" })),
+    )
+    .mockResolvedValueOnce(linked);
+  render(<AppPage id={app.id} api={appPageApi(linked, { getApp })} />);
+  expect(await screen.findByText(/Linked to Plan/)).toBeDefined();
+  fireEvent.focus(window);
+  expect(await screen.findByText("Spreadsheet unavailable")).toBeDefined();
+  expect(screen.queryByRole("tabpanel")).toBeNull();
+  expect(screen.queryByText(/Linked to Plan/)).toBeNull();
 });

@@ -128,3 +128,25 @@ export function editWorkbookWording(
     allowing: `${lines.join("\n")}\n\nProtected changes go to Review. Independent edits save immediately.`,
   };
 }
+
+export function refreshWorkbookWording(
+  input: unknown,
+  shown?: { readonly title: string | undefined; readonly sheets?: ReadonlyMap<string, string> },
+): Wording {
+  const fields = fieldsOf(input);
+  const sheet = String(fields.get("sheetId"));
+  const name = shown?.sheets?.get(sheet) ?? sheet;
+  const title = shown?.title ?? String(fields.get("app"));
+  if (fields.has("confirm")) {
+    return {
+      question: `Apply the reviewed refresh to ${name} in ${title}?`,
+      allowing:
+        "Apply the changed rows or periods. Missing values will return #N/A in the affected references.",
+    };
+  }
+  return {
+    question: `Refresh ${name} in ${title}?`,
+    allowing:
+      "Update warehouse data and recalculate formulas. You’ll review any change to the rows or periods used by formulas first.",
+  };
+}

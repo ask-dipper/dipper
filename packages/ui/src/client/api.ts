@@ -34,6 +34,7 @@ import {
   type WorkbookOp,
   WorkbookSaved,
   WarehousePreview,
+  WarehouseRefresh,
   type WarehouseSource,
   OptionsResult,
   PinnedApp,
@@ -449,6 +450,13 @@ export const api = {
     signal?: AbortSignal,
   ): Promise<WarehousePreview> =>
     run("app.workbook.preview", { app, revision, source }, WarehousePreview, signal),
+  refreshWorkbook: async (
+    app: string,
+    sheetId: string,
+    revision: number,
+    confirm?: string,
+  ): Promise<WarehouseRefresh> =>
+    run("app.workbook.refresh", { app, sheetId, revision, confirm }, WarehouseRefresh),
   editWorkbook: async (app: string, revision: number, ops: WorkbookOp[]): Promise<WorkbookSaved> =>
     run("app.workbook.edit", { app, revision, ops }, WorkbookSaved),
   renameApp: async (app: string, title: string): Promise<AppSummary> => setApp(app, { title }),

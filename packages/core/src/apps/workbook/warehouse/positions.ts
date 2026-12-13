@@ -7,7 +7,7 @@ import {
   type WarehousePlacement,
 } from "@dipper/contracts";
 import type { Context } from "../../../command.ts";
-import { invalidInput } from "../../../errors.ts";
+
 import type { Table } from "./layout.ts";
 
 export type WarehouseSheet = Extract<WorkbookSheet, { kind: "warehouse" }>;
@@ -32,7 +32,17 @@ export function positions(
       ? Object.fromEntries(Object.entries(entry).toSorted(([a], [b]) => a.localeCompare(b)))
       : entry,
   );
+  const firstMetric =
+    source.layout === "monthly"
+      ? (source.dataset.dimensions?.length ?? 0) + 1
+      : table.columns.length - (source.dataset.measures?.length ?? 0);
+  const gaps = table.rows.flatMap((row, r) =>
+    row.values.flatMap((v, c) =>
+      v === null && c >= firstMetric ? [r * table.columns.length + c] : [],
+    ),
+  );
   return {
+    ...(gaps.length ? { gaps } : {}),
     rows: table.rows.map((row) => sign(["row", row.key])),
     columns: table.columns.map((column) => sign(["column", column.key])),
     preview: sign(["preview", canonical, table]),
@@ -60,25 +70,39 @@ export function render(
   saved: WarehousePlacement,
 ): WorkbookSheet["cells"] {
   const cells: WorkbookSheet["cells"] = {};
-  const rows = new Map(received.rows.map((key, i) => [key, table.rows[i]]));
+  const rows = new Map(received.rows.map((key, i) => [key, i]));
+  const gaps = new Set(received.gaps);
   const columns = new Map(received.columns.map((key, i) => [key, i]));
   for (const [c, key] of saved.columns.entries()) {
     const index = columns.get(key);
     const column = index === undefined ? undefined : table.columns[index];
-    if (index === undefined || !column) {
-      throw invalidInput("A warehouse column is missing. Review the source before refreshing.");
-    }
-    cells[addressOf(0, c)] = { text: column.title, bold: true };
+    cells[addressOf(0, c)] = column
+      ? { text: column.title, bold: true }
+      : { text: "Unavailable", bold: true };
     for (const [r, id] of saved.rows.entries()) {
-      const source = rows.get(id);
-      if (!source) {
-        throw invalidInput("A warehouse row is missing. Review the source before refreshing.");
-      }
-      const cell = formatted(source.values[index] ?? null, source.formats[index]);
+      const cell = cellAt(table, rows.get(id), index, gaps);
       if (cell) {
         cells[addressOf(r + 1, c)] = cell;
       }
     }
   }
   return cells;
+}
+
+// A missing value must propagate through a direct reference or SUM as an error.
+// Blank cells would silently turn into zero.
+function cellAt(
+  table: Table,
+  row: number | undefined,
+  column: number | undefined,
+  gaps: Set<number>,
+) {
+  if (row === undefined || column === undefined || gaps.has(row * table.columns.length + column)) {
+    return { formula: "=NA()" };
+  }
+  const data = table.rows[row];
+  if (!data) {
+    return { formula: "=NA()" };
+  }
+  return formatted(data.values[column] ?? null, data.formats[column]);
 }

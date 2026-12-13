@@ -169,7 +169,7 @@ async function beforeWrite(
   if (unread !== undefined) {
     return { block: unread };
   }
-  if (write.command.name === "app.workbook.edit") {
+  if (write.command.name === "app.workbook.edit" || write.command.name === "app.workbook.refresh") {
     const page = await api.snapshot(PageDoc, api.conversationId, context);
     const selection = page?.workbook;
     const input = fieldsOf(write.input);

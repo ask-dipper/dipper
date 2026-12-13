@@ -34,6 +34,7 @@ import {
   appWorkbookEdit,
   appWorkbookRead,
   appWorkbookPreview,
+  appWorkbookRefresh,
 } from "./commands/app-workbook.ts";
 import {
   appCopy,
@@ -216,6 +217,7 @@ export const commands: readonly Command[] = [
   appWorkbookEdit,
   appWorkbookRead,
   appWorkbookPreview,
+  appWorkbookRefresh,
   appCopy,
   appCreate,
   appEdit,

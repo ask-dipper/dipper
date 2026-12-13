@@ -114,6 +114,11 @@ async function evaluate(workbook: Workbook) {
       values: Object.fromEntries(values),
       errors: book
         .getAllFormulaError()
+        // Reserved warehouse slots display #N/A deliberately. Only errors in authored
+        // formulas (including references to those slots) need to block publication.
+        .filter((e) =>
+          workbook.sheets.some((sheet) => sheet.name === e.sheetName && sheet.kind === "sheet"),
+        )
         .map((e) => `${e.sheetName}!${addressOf(e.row, e.column)} ${e.errorType}`),
       dependencies: await dependencies(api),
     };

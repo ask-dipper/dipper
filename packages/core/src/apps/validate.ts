@@ -292,6 +292,11 @@ function sharedTooWidely(group: string, hidden: readonly string[], workspace: bo
  */
 function membersOf(app: App): string[] {
   const fromDatasets = Object.values(app.datasets ?? {}).flatMap(datasetMembers);
+  for (const sheet of app.workbook?.sheets ?? []) {
+    if (sheet.kind === "warehouse") {
+      fromDatasets.push(...datasetMembers(sheet.source.dataset));
+    }
+  }
   const fromInputs = Object.values(app.inputs ?? {}).flatMap((input) =>
     input.type === "select" && !Array.isArray(input.options) ? [input.options.dimension] : [],
   );

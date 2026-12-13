@@ -123,6 +123,18 @@ async function sourceBook(context: Context, id: string): Promise<App> {
   }
 }
 
+export function warningsFor(book: Workbook): string[] {
+  return book.sheets.flatMap((sheet) => {
+    const message =
+      sheet.kind === "warehouse"
+        ? sheet.status?.stale
+        : sheet.kind === "output"
+          ? sheet.stale
+          : undefined;
+    return message === undefined ? [] : [`${sheet.name} · ${message}`];
+  });
+}
+
 async function linked(context: Context, sheet: Linked, visited: string[]): Promise<WorkbookSheet> {
   const { source } = sheet;
   if (visited.includes(source.app) || visited.length >= 10) {
@@ -140,8 +152,12 @@ async function linked(context: Context, sheet: Linked, visited: string[]): Promi
     );
   }
   const resolved = await materialize(context, source.app, workbook, visited);
+  const warnings = warningsFor(resolved);
   return {
     ...sheet,
+    ...(warnings.length
+      ? { stale: "A linked source is stale. Showing the last successful values." }
+      : {}),
     label: `${title} · ${named.name}`,
     cells: readRange(await evaluate(resolved), named),
   };

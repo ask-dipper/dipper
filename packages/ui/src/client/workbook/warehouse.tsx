@@ -1,17 +1,29 @@
-import { SheetName, type WorkbookSheet } from "@dipper/core/browser";
-import { ChevronDownIcon, CopyIcon, DatabaseIcon, LockKeyholeIcon } from "lucide-react";
+import { SheetName, type WarehouseRefresh, type WorkbookSheet } from "@dipper/core/browser";
+import {
+  ChevronDownIcon,
+  CopyIcon,
+  DatabaseIcon,
+  LockKeyholeIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Value } from "typebox/value";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
+import { formatAsOf } from "../data/as-of.ts";
+import { useAction } from "../data/action.ts";
+import { Problem } from "../states/problem.tsx";
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { ruleText } from "../inputs/date-range-text.ts";
 
 type WarehouseSheet = Extract<WorkbookSheet, { kind: "warehouse" }>;
 type Copy = (name: string) => Promise<void>;
+type Refresh = (confirm?: string) => Promise<WarehouseRefresh>;
 interface Props {
+  readonly timezone: string;
+  readonly refresh?: Refresh | undefined;
   readonly sheet: WarehouseSheet;
   readonly copy: Copy | undefined;
 }
@@ -118,24 +130,21 @@ function SourceButton({ sheet }: { readonly sheet: WarehouseSheet }) {
   );
 }
 
-function Freshness({ sheet }: { readonly sheet: WarehouseSheet }) {
+function Freshness({ sheet, timezone }: Pick<Props, "sheet" | "timezone">) {
   const { status } = sheet;
   const time = status?.loadedAt ?? sheet.placement.refreshedAt;
   return (
     <>
       {" "}
       <span className="hidden truncate sm:block">
-        Last refreshed{" "}
-        <time dateTime={time}>
-          {new Date(time).toLocaleString("en-US", {
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-          })}
-        </time>
+        Last refreshed <time dateTime={time}>{formatAsOf(time, timezone, new Date())}</time>
       </span>
       {status?.truncated === true ? <span className="font-medium">Limited result</span> : null}
+      {status?.notice !== undefined && status.stale === undefined ? (
+        <span role="status" className="font-medium">
+          {status.notice}
+        </span>
+      ) : null}
       {status?.stale !== undefined ? (
         <span role="status" className="font-medium">
           {status.stale}
@@ -145,7 +154,69 @@ function Freshness({ sheet }: { readonly sheet: WarehouseSheet }) {
   );
 }
 
-export function WarehouseBar({ sheet, copy }: Props): ReactNode {
+export function AffectedReferences({ items }: { readonly items: string[] }): ReactNode {
+  if (!items.length) {
+    return null;
+  }
+  return (
+    <div className="space-y-2 text-sm">
+      <h3 className="font-medium">Affected references</h3>
+      <ul className="max-h-52 divide-y overflow-y-auto rounded-md border px-3">
+        {items.map((name) => (
+          <li className="py-1.5 wrap-anywhere" key={name}>
+            {name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
+  const [review, setReview] = useState<Extract<WarehouseRefresh, { status: "review" }>>();
+  const { busy, problem, run } = useAction({ again: true });
+  const start = () => {
+    run(async () => {
+      const result = await refresh();
+      if (result.status === "review") {
+        setReview(result);
+      }
+    });
+  };
+  return (
+    <>
+      <Problem text={problem} className="text-xs text-destructive" />
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label="Refresh warehouse data"
+        disabled={busy}
+        className="text-xs"
+        onClick={start}
+      >
+        <RefreshCwIcon className={busy ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden="true" />
+        <span className="hidden md:inline">{busy ? "Refreshing…" : "Refresh"}</span>
+      </Button>
+      {review ? (
+        <ActionDialog
+          title="Review warehouse refresh"
+          description={review.message}
+          submit={{ label: "Apply refresh", busy: "Refreshing…" }}
+          onClose={() => {
+            setReview(undefined);
+          }}
+          onSubmit={async () => {
+            await refresh(review.confirm);
+          }}
+        >
+          <AffectedReferences items={review.affected} />
+        </ActionDialog>
+      ) : null}
+    </>
+  );
+}
+
+export function WarehouseBar({ sheet, copy, refresh, timezone }: Props): ReactNode {
   const [open, setOpen] = useState(false);
   const { status } = sheet;
   return (
@@ -153,8 +224,9 @@ export function WarehouseBar({ sheet, copy }: Props): ReactNode {
       <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="shrink-0 font-medium">Read-only</span>
       <SourceButton sheet={sheet} />
-      <Freshness sheet={sheet} />
+      <Freshness sheet={sheet} timezone={timezone} />
       <div className="ml-auto flex items-center gap-1">
+        {refresh ? <RefreshButton refresh={refresh} /> : null}
         {copy && status?.canSnapshot === true ? (
           <Button
             size="sm"

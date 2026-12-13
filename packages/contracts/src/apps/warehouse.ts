@@ -46,6 +46,10 @@ export const WarehousePlacement = Type.Object(
     columns: Keys,
     preview: PreviewId,
     refreshedAt: Type.String(),
+    absentRows: Type.Optional(Keys),
+    absentColumns: Type.Optional(Keys),
+    // Offsets of missing metric values in the row-major data rectangle (without the header).
+    gaps: Type.Optional(Type.Array(Type.Integer({ minimum: 0 }), { uniqueItems: true })),
   },
   strict,
 );
@@ -57,6 +61,18 @@ export const WarehouseStatus = Type.Object(
     truncated: Type.Boolean(),
     canSnapshot: Type.Boolean(),
     stale: Type.Optional(Type.String()),
+    notice: Type.Optional(Type.String()),
   },
   strict,
 );
+
+const Report = {
+  revision: Type.Integer({ minimum: 1 }),
+  message: Type.String(),
+  affected: Type.Array(Type.String()),
+};
+export const WarehouseRefresh = Type.Union([
+  Type.Object({ ...Report, status: Type.Enum(["stale", "blocked", "refreshed"]) }, strict),
+  Type.Object({ ...Report, status: Type.Literal("review"), confirm: PreviewId }, strict),
+]);
+export type WarehouseRefresh = Static<typeof WarehouseRefresh>;

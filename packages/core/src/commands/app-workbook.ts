@@ -7,6 +7,7 @@ import {
   WorkbookReading,
   WarehouseSource,
   WarehousePreview,
+  WarehouseRefresh,
   WorkbookRange,
   WorkbookCreated,
   WorkbookOps,
@@ -15,9 +16,10 @@ import {
 } from "@dipper/contracts";
 import { saveWorkbook } from "../apps/workbook/save.ts";
 import { appFile, openApp } from "../apps/files.ts";
+import { refresh } from "../apps/workbook/warehouse/refresh.ts";
 import { previewOf } from "../apps/workbook/warehouse/results.ts";
 import { stateOf, editState } from "../apps/workbook/state.ts";
-import { materialize } from "../apps/workbook/links.ts";
+import { materialize, warningsFor } from "../apps/workbook/links.ts";
 import { calculate, valueAt } from "../apps/workbook/calculate.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { defineCommand } from "../command.ts";
@@ -101,7 +103,17 @@ export const appWorkbookRead = defineCommand({
         ...(cell === undefined ? {} : { cell }),
       };
     });
-    return { result: { revision, sheetId, name: sheet.name, range, cells } };
+    const warnings = warningsFor(workbook);
+    return {
+      result: {
+        revision,
+        sheetId,
+        name: sheet.name,
+        range,
+        cells,
+        ...(warnings.length ? { warnings } : {}),
+      },
+    };
   },
 });
 
@@ -179,4 +191,26 @@ export const appWorkbookEdit = defineCommand({
     ],
   },
   run: async (input, context) => ({ result: await saveWorkbook(context, input) }),
+});
+
+export const appWorkbookRefresh = defineCommand({
+  name: "app.workbook.refresh",
+  description:
+    "Refresh a warehouse tab by metric, dimension values and period. Compatible changes recalculate immediately. A review response lists references that would change meaning and leaves the workbook untouched.",
+  guidance:
+    "Start without confirm. For review, show the affected cells and outputs. Use the returned confirm only after the person accepts that impact. If stale, explain the last successful values are still shown. If a field was removed, offer a new source.",
+  input: Type.Object(
+    {
+      app: AppId,
+      sheetId: SheetId,
+      revision: Type.Integer({ minimum: 1 }),
+      confirm: Type.Optional(Type.String({ pattern: "^[a-f0-9]{64}$" })),
+    },
+    strict,
+  ),
+  output: WarehouseRefresh,
+  effects: "write",
+  role: "editor",
+  example: { app: "revenue-plan", sheetId: "actuals", revision: 3 },
+  run: async (input, context) => ({ result: await refresh(context, input) }),
 });

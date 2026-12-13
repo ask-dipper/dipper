@@ -10,7 +10,14 @@ import { editYaml } from "../edit.ts";
 import { appFile } from "../files.ts";
 import { attach, snapshot } from "./warehouse/results.ts";
 import { editWorkbook, type PreparedOp } from "../workbook.ts";
-import { assess, evaluate, sameContent, type Evaluated, type Links } from "./dependencies.ts";
+import {
+  assess,
+  checkTabRemoval,
+  evaluate,
+  sameContent,
+  type Evaluated,
+  type Links,
+} from "./dependencies.ts";
 import { consumers, materialize } from "./links.ts";
 import { editState, stamp, update, type State } from "./state.ts";
 
@@ -94,7 +101,12 @@ function keepChange(
   };
 }
 
-async function independentSave(context: Context, state: State, book: Workbook, next: Workbook) {
+export async function independentSave(
+  context: Context,
+  state: State,
+  book: Workbook,
+  next: Workbook,
+): Promise<number> {
   const { draft, version, pending, app } = state;
   if (!draft?.workbook || !pending) {
     return version;
@@ -134,6 +146,8 @@ async function examine(
   report: boolean,
 ) {
   const { published, working, app } = state;
+  const removed = new Set(ops.filter((op) => op.op === "removeSheet").map((op) => op.sheetId));
+  await checkTabRemoval(working, next, removed);
   const named = [published, working, next].some(hasNames);
   const links: Links = named ? await consumers(context, app.id) : new Map();
   const calc = calculations(context, app.id);
@@ -147,6 +161,7 @@ async function examine(
   let file = outputs.length ? undefined : proposedFile(state, ops, next);
   // An edit that looks independent in the draft can still feed the published formula.
   if (state.pending && file) {
+    await checkTabRemoval(published, file, removed);
     const live = assess(await calc(published), await calc(file), links);
     if (live.outputs.length > 0) {
       outputs.push(...live.outputs);

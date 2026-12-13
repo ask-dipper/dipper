@@ -44,7 +44,9 @@ function containsResults(sheet: WorkbookSheet) {
   if (Object.keys(sheet.cells).length > 0) {
     return true;
   }
-  return sheet.kind === "output" ? sheet.label !== undefined : sheet.status !== undefined;
+  return sheet.kind === "output"
+    ? sheet.label !== undefined || sheet.stale !== undefined
+    : sheet.status !== undefined;
 }
 
 function definitionProblem(book: Workbook): string | undefined {

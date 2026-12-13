@@ -8,6 +8,8 @@ import {
 } from "@dipper/core/browser";
 import {
   AddWorksheetMergeCommand,
+  CopyCommand,
+  CutCommand,
   SetBorderBasicCommand,
   SetRangeFontFamilyCommand,
   SetTextRotationCommand,
@@ -29,6 +31,7 @@ interface EditorOptions {
   readonly highlight: (focus: Focus | undefined) => void;
   readonly app: string;
   readonly workbook: Workbook;
+  readonly recheck: (() => Promise<boolean>) | undefined;
   readonly editable: boolean;
   readonly changed: (sheets: WorkbookSheet[]) => void;
   readonly selected: (id: string, tabs: SheetTab[]) => void;
@@ -92,6 +95,51 @@ function permissions(
     for (const guard of guards) {
       guard.dispose();
     }
+  };
+}
+
+/** Pause a grid copy until this reader can still open every source. Replaying the original
+ * command preserves the spreadsheet's clipboard formats and relative formulas. */
+function guardClipboard(
+  api: ReturnType<typeof createUniver>["univerAPI"],
+  book: FWorkbook,
+  options: EditorOptions,
+) {
+  const { recheck } = options;
+  if (!recheck) {
+    return () => undefined;
+  }
+  let live = true;
+  let allowed = false;
+  const before = api.addEvent(api.Event.BeforeCommandExecute, (event) => {
+    const { id } = event;
+    if (allowed || !(id === CopyCommand.id || id === CutCommand.id)) {
+      return;
+    }
+    event.cancel = true;
+    const selection = focusOf(book);
+    void recheck().then(async (ok) => {
+      const current = live ? focusOf(book) : undefined;
+      if (
+        !ok ||
+        !live ||
+        !selection ||
+        current?.sheetId !== selection.sheetId ||
+        current.range !== selection.range
+      ) {
+        return;
+      }
+      allowed = true;
+      try {
+        await api.executeCommand(id);
+      } finally {
+        allowed = false;
+      }
+    });
+  });
+  return () => {
+    live = false;
+    before.dispose();
   };
 }
 
@@ -292,16 +340,21 @@ function select(book: FWorkbook, id: string, range?: string) {
   }
 }
 
-export function mount(host: HTMLElement, options: EditorOptions): Editor {
-  const container = document.createElement("div");
-  container.className = "h-full w-full";
-  host.append(container);
-  const family =
+function brandFamily() {
+  return (
     getComputedStyle(document.documentElement)
       .getPropertyValue("--theme-font")
       .split(",")[0]
       ?.replaceAll('"', "")
-      .trim() ?? "Plus Jakarta Sans Variable";
+      .trim() ?? "Plus Jakarta Sans Variable"
+  );
+}
+
+export function mount(host: HTMLElement, options: EditorOptions): Editor {
+  const container = document.createElement("div");
+  container.className = "h-full w-full";
+  host.append(container);
+  const family = brandFamily();
   const darkMode = document.documentElement.classList.contains("dark");
   const { univer, univerAPI: api } = createUniver({
     darkMode,
@@ -313,6 +366,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
   const releaseNames = addNames(api, book, options.workbook);
   const stopFitting = fitRows(api, book, options.workbook);
   const release = permissions(api, book, options);
+  const releaseClipboard = guardClipboard(api, book, options);
   const watch = followEdits(book, options);
   const stopSelection = followSelection(book, options);
   const selected = api.addEvent(api.Event.ActiveSheetChanged, watch.selected);
@@ -339,6 +393,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
     },
     dispose: () => {
       releaseNames();
+      releaseClipboard();
       stopSelection();
       stopFitting();
       release();

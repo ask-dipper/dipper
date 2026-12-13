@@ -116,7 +116,7 @@ function browserChatHost(store: OpenAppStore): ChatHost {
           }
           if (event.type === "tool_end" && event.ok && event.wrote === true) {
             reportChanges(event.tool);
-            if (event.tool === "app.workbook.edit") {
+            if (event.tool === "app.workbook.edit" || event.tool === "app.workbook.refresh") {
               store.get()?.workbook?.refresh();
             }
           }

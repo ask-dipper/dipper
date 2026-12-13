@@ -56,6 +56,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "app.workbook.create": ["Created a spreadsheet", "Creating a spreadsheet"],
   "app.workbook.preview": ["Previewed warehouse data", "Previewing warehouse data"],
   "app.workbook.read": ["Read spreadsheet cells", "Reading spreadsheet cells"],
+  "app.workbook.refresh": ["Checked warehouse refresh", "Refreshing warehouse data"],
   "app.workbook.edit": ["Saved spreadsheet changes", "Saving spreadsheet changes"],
   "app.edit": DRAFT,
   "app.publish": ["Published an app", "Publishing an app"],

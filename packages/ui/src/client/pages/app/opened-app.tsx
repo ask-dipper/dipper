@@ -36,7 +36,7 @@ export type PageApi = AppApi &
   MenuApi &
   PinsApi &
   DraftCalls &
-  Pick<Api, "getApp" | "listApps" | "theme" | "calendar" | "editWorkbook">;
+  Pick<Api, "getApp" | "listApps" | "theme" | "calendar" | "editWorkbook" | "refreshWorkbook">;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */
 export type Reopen = (said?: Said) => void;
@@ -192,6 +192,7 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
       <TabTitle title={settings.title} />
       {app.workbook ? (
         <WorkbookPage
+          timezone={page.timezone}
           app={app.id}
           title={settings.title}
           api={api}

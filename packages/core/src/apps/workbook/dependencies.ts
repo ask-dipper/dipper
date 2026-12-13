@@ -110,6 +110,33 @@ function formulas({ book, result }: Evaluated) {
   );
 }
 
+/** Resolve the surviving formulas with their original sheet names still available.
+ * Once a tab disappears the engine reports #REF! or resolves a replacement of the same
+ * name, and neither tells us which tab the author meant. */
+export async function checkTabRemoval(
+  before: Workbook,
+  after: Workbook,
+  removed: Set<string>,
+): Promise<void> {
+  if (!removed.size) {
+    return;
+  }
+  const sheets = before.sheets.map((tab) => {
+    const current = after.sheets.find((s) => s.id === tab.id);
+    return removed.has(tab.id) || !current ? { ...tab, cells: {} } : current;
+  });
+  const snapshot = await evaluate({ ...after, sheets });
+  const dependent = formulas(snapshot).find(
+    (cell) => cell.uncertain || cell.inputs.some((input) => removed.has(input.sheetId)),
+  );
+  if (dependent) {
+    throw new CommandError(
+      "invalid_input",
+      `Check ${dependent.name} before removing its source tab. Update or clear the reference first.`,
+    );
+  }
+}
+
 /** Follow the engine's references even if a formula rounds the change away. A dynamic
  * address cannot prove independence, so treat changes upstream of it conservatively. */
 function affected(snapshot: Evaluated, initial: Reference[], names: NamedRange[]) {
@@ -133,6 +160,47 @@ function affected(snapshot: Evaluated, initial: Reference[], names: NamedRange[]
     }
   }
   return touched;
+}
+
+/** Follow the same formula graph for a warehouse refresh even if a change currently
+ * rounds away. Report cell locations, named ranges and authorized consumer titles only. */
+export function referencesTo(
+  snapshot: Evaluated,
+  source: string,
+  locations: string[],
+  links: Links,
+): string[] {
+  const changes = locations.map((address) => point(source, address));
+  const reaches = affected(snapshot, changes, []);
+  const used = (area: Reference) => reaches.some((cell) => overlaps(cell, area));
+  const found = new Set<string>();
+  const sheet = snapshot.book.sheets.find((s) => s.id === source);
+  function report(area: Reference) {
+    for (const [index, cell] of changes.entries()) {
+      if (overlaps(area, cell)) {
+        found.add(`${sheet?.name ?? source}!${locations[index] ?? ""}`);
+      }
+    }
+  }
+  for (const { location, name, inputs } of formulas(snapshot)) {
+    if (location.sheetId !== source && used(location)) {
+      found.add(name);
+      for (const input of inputs) {
+        report(input);
+      }
+    }
+  }
+  for (const item of snapshot.book.ranges ?? []) {
+    const area = bounds(item);
+    if (used(area)) {
+      found.add(item.name);
+      report(area);
+      for (const consumer of links.get(item.id) ?? []) {
+        found.add(consumer);
+      }
+    }
+  }
+  return [...found];
 }
 
 export type Links = ReadonlyMap<string, readonly string[]>;

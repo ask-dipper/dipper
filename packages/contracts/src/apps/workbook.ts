@@ -93,6 +93,7 @@ const Sheet = Type.Union([
       kind: Type.Literal("output"),
       source: OutputSource,
       label: Type.Optional(Type.String()),
+      stale: Type.Optional(Type.String()),
     },
     strict,
   ),
@@ -235,6 +236,7 @@ export type WorkbookSelection = Static<typeof WorkbookSelection>;
 const Result = Type.Union([Type.Number(), Type.String(), Type.Boolean(), Type.Null()]);
 export const WorkbookReading = Type.Object(
   {
+    warnings: Type.Optional(Type.Array(Type.String())),
     revision: Revision,
     name: SheetName,
     range: WorkbookRange,

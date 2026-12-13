@@ -2,11 +2,12 @@ import type {
   DraftView,
   Workbook,
   WorkbookOp,
+  WarehouseRefresh,
   OutputInfo,
   WorkbookSheet,
 } from "@dipper/core/browser";
 import { CheckIcon, EyeIcon, LockKeyholeIcon } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { ApiError } from "../response.ts";
 import type { Api } from "../api.ts";
@@ -16,14 +17,20 @@ import type { Editor, Focus } from "./editor.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
 import { availableCells, workbookWriter, type SaveState } from "./save.ts";
 import { openWithDraft } from "../drafts/open.ts";
-import { WarehouseBar } from "./warehouse.tsx";
+import { useSourceAccess } from "./access.ts";
+import { hasCode } from "../data/load.ts";
+import { AffectedReferences, WarehouseBar } from "./warehouse.tsx";
 import { ReviewDraft } from "./review.tsx";
 import { Ranges } from "./ranges.tsx";
 import { SheetTabs, type SheetTab } from "./tabs.tsx";
 
 interface PageProps {
+  readonly timezone: string;
   readonly title: string;
-  readonly api: Pick<Api, "getApp" | "getDraft" | "publishDraft" | "discardDraft" | "editWorkbook">;
+  readonly api: Pick<
+    Api,
+    "getApp" | "getDraft" | "publishDraft" | "discardDraft" | "editWorkbook" | "refreshWorkbook"
+  >;
   readonly outputs: OutputInfo[];
   readonly version: number | undefined;
   readonly app: string;
@@ -70,10 +77,16 @@ interface Display {
   readonly focus: Focus | undefined;
 }
 
-type GridProps = PageProps & Display & { readonly show: (next: Display) => void };
+type GridProps = PageProps &
+  Display & {
+    readonly show: (next: Display) => void;
+    readonly unavailable: (problem: Pick<WarehouseRefresh, "message" | "affected">) => void;
+    readonly refreshing: boolean;
+    readonly setRefreshing: (active: boolean) => void;
+  };
 
 function useWorkbook(props: GridProps) {
-  const { app, workbook, editable, api, focus } = props;
+  const { app, workbook, editable, api } = props;
   const [version, showDraft] = useState(props.version);
   const [state, setState] = useState<SaveState>({ status: "saved" });
   const [writer] = useState(() =>
@@ -87,7 +100,7 @@ function useWorkbook(props: GridProps) {
       setState,
     ),
   );
-  const grid = useGrid(app, editable, writer, focus);
+  const grid = useGrid(props, writer);
   useSelectedCells(props, grid, writer);
   const { editor } = grid;
   useEffect(() => {
@@ -212,12 +225,9 @@ function useEditorTheme(editor: Editor | undefined) {
   }, [dark, editor]);
 }
 
-function useGrid(
-  app: string,
-  editable: boolean,
-  writer: ReturnType<typeof workbookWriter>,
-  focus: Focus | undefined,
-) {
+function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
+  const { app, editable, focus } = props;
+  const recheck = useSourceAccess(props);
   const [highlighted, highlight] = useState<Focus | undefined>(focus);
   const workbook = writer.snapshot();
   const host = useRef<HTMLDivElement>(null);
@@ -249,6 +259,7 @@ function useGrid(
               app,
               editable,
               workbook: writer.snapshot(),
+              recheck,
               focus,
               highlight,
               changed: writer.change,
@@ -269,7 +280,7 @@ function useGrid(
       observed.disconnect();
       current?.dispose();
     };
-  }, [app, editable, writer, focus]);
+  }, [app, editable, writer, focus, recheck]);
   return { host, editor, failed, tabs, active, highlighted };
 }
 
@@ -337,18 +348,47 @@ function OpeningGrid({
 }
 
 export function WorkbookPage(props: PageProps): ReactNode {
-  const [display, show] = useState<Display>({
+  const [problem, unavailable] = useState<Pick<WarehouseRefresh, "message" | "affected">>();
+  const [refreshing, setRefreshing] = useState(false);
+  const [display, setDisplay] = useState<Display & { generation: number }>({
+    generation: 0,
     workbook: props.workbook,
     focus: undefined,
     version: props.version,
     outputs: props.outputs,
   });
-  return <SheetSurface key={display.workbook.revision} {...props} {...display} show={show} />;
+  const show = useCallback((next: Display) => {
+    setDisplay((current) => ({ ...next, generation: current.generation + 1 }));
+  }, []);
+  if (problem) {
+    return (
+      <main className="mx-auto grid max-w-lg gap-4 p-8">
+        <h2 className="font-medium">Spreadsheet unavailable</h2>
+        <p role="alert" className="text-sm text-fg-2">
+          {problem.message}
+        </p>
+        <AffectedReferences items={problem.affected} />
+        <Button onClick={props.reopen} variant="outline">
+          Try again
+        </Button>
+      </main>
+    );
+  }
+  return (
+    <SheetSurface
+      key={display.generation}
+      {...props}
+      {...display}
+      show={show}
+      unavailable={unavailable}
+      refreshing={refreshing}
+      setRefreshing={setRefreshing}
+    />
+  );
 }
 
 type Grid = ReturnType<typeof useWorkbook>;
-async function commit(page: GridProps, grid: Grid, ops: WorkbookOp[], focus?: Focus) {
-  const { api, app, show, reopen } = page;
+async function ready(grid: Grid) {
   const { editor, writer } = grid;
   if (!editor || !(await editor.finish())) {
     throw new ApiError("Finish editing the current cell first.");
@@ -357,14 +397,46 @@ async function commit(page: GridProps, grid: Grid, ops: WorkbookOp[], focus?: Fo
   if (writer.pending()) {
     throw new ApiError("Finish saving the spreadsheet first.");
   }
-  const destination = focus ?? editor.focus();
-  await api.editWorkbook(app, writer.snapshot().revision, ops);
+  return { revision: writer.snapshot().revision, focus: editor.focus() };
+}
+
+async function reload({ api, app, show, reopen }: GridProps, focus: Focus | undefined) {
   // The change already succeeded. Reopen on a failed read instead of submitting it twice.
-  const next = await latestView(api, app, destination).catch(() => undefined);
+  const next = await latestView(api, app, focus).catch(() => undefined);
   if (next) {
     show(next);
   } else {
     reopen();
+  }
+}
+
+async function commit(page: GridProps, grid: Grid, ops: WorkbookOp[], focus?: Focus) {
+  const selection = await ready(grid);
+  await page.api.editWorkbook(page.app, selection.revision, ops);
+  await reload(page, focus ?? selection.focus);
+}
+
+async function refreshTab(page: GridProps, grid: Grid, sheetId: string, confirm?: string) {
+  page.setRefreshing(true);
+  try {
+    const { revision, focus } = await ready(grid);
+    const result = await page.api.refreshWorkbook(page.app, sheetId, revision, confirm);
+    if (result.status === "blocked") {
+      page.unavailable(result);
+    } else if (result.status !== "review") {
+      await reload(page, focus);
+    }
+    return result;
+  } catch (error) {
+    if (hasCode(error, "restricted") || hasCode(error, "not_found")) {
+      page.unavailable({
+        message: "You no longer have access to this spreadsheet or its source data.",
+        affected: [],
+      });
+    }
+    throw error;
+  } finally {
+    page.setRefreshing(false);
   }
 }
 
@@ -436,7 +508,16 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
         range: "A1",
       });
     };
-    return <WarehouseBar sheet={sheet} copy={page.editable ? copy : undefined} />;
+    const refresh = async (confirm?: string) => refreshTab(page, grid, sheet.id, confirm);
+    return (
+      <WarehouseBar
+        timezone={page.timezone}
+        key={sheet.id}
+        sheet={sheet}
+        copy={page.editable ? copy : undefined}
+        refresh={page.editable ? refresh : undefined}
+      />
+    );
   }
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs text-fg-2">
@@ -450,6 +531,37 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
   );
 }
 
+function StaleSources({
+  sheets,
+  active,
+}: {
+  readonly sheets: WorkbookSheet[];
+  readonly active: string;
+}) {
+  return (
+    <>
+      {" "}
+      {sheets.map((sheet) => {
+        const stale =
+          sheet.kind === "warehouse" && sheet.id !== active
+            ? sheet.status?.stale
+            : sheet.kind === "output"
+              ? sheet.stale
+              : undefined;
+        return stale === undefined ? null : (
+          <p
+            key={sheet.id}
+            role="status"
+            className="border-b bg-muted/40 px-4 py-2 text-xs text-fg-2"
+          >
+            {sheet.name} · {stale}
+          </p>
+        );
+      })}
+    </>
+  );
+}
+
 function SheetSurface(props: GridProps): ReactNode {
   const gridId = useId();
   const { heading, reopen } = props;
@@ -458,6 +570,8 @@ function SheetSurface(props: GridProps): ReactNode {
   return (
     <main
       data-app={props.app}
+      inert={props.refreshing}
+      aria-busy={props.refreshing}
       className="flex h-[calc(100dvh-var(--chrome,0px))] min-w-0 flex-col overflow-hidden bg-card"
     >
       <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3 sm:px-6">
@@ -465,6 +579,7 @@ function SheetSurface(props: GridProps): ReactNode {
         <Controls page={props} grid={grid} />
       </div>
       <Source page={props} grid={grid} />
+      <StaleSources sheets={props.workbook.sheets} active={active} />
       {state.status === "failed" ? (
         <SaveProblem state={state} retry={retry} reopen={reopen} />
       ) : null}

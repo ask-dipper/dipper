@@ -7,11 +7,12 @@ import type {
 import type { Context } from "../../../command.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";
 import { authorize, rowsFor, workspaceAccess } from "./query.ts";
+import { transition } from "./changes.ts";
 import { layout, type Table } from "./layout.ts";
 import { positions, render, type WarehouseSheet } from "./positions.ts";
 
 type Access = Awaited<ReturnType<typeof authorize>>;
-interface Result {
+export interface Result {
   readonly table: Table;
   readonly positions: WarehousePlacement;
   readonly stale?: string;
@@ -28,12 +29,18 @@ function cacheKey(context: Context, app: string, sheet: WarehouseSheet) {
     sheet.id,
     sheet.source,
     sheet.placement.preview,
+    sheet.placement.refreshedAt,
     person.email,
     person.groups.toSorted(),
   ]);
 }
 
-function remember(context: Context, app: string, sheet: WarehouseSheet, result: Result): void {
+export function remember(
+  context: Context,
+  app: string,
+  sheet: WarehouseSheet,
+  result: Result,
+): void {
   const key = cacheKey(context, app, sheet);
   results.delete(key);
   results.set(key, result);
@@ -45,7 +52,11 @@ function remember(context: Context, app: string, sheet: WarehouseSheet, result: 
   }
 }
 
-async function query(context: Context, source: WarehouseSource, access: Access): Promise<Result> {
+export async function query(
+  context: Context,
+  source: WarehouseSource,
+  access: Access,
+): Promise<Result> {
   const table = layout(source, await rowsFor(context, access));
   return { table, positions: positions(context, source, table) };
 }
@@ -127,13 +138,17 @@ export async function attach(
   return sheet;
 }
 
+export function previous(context: Context, app: string, sheet: WarehouseSheet): Result | undefined {
+  return results.get(cacheKey(context, app, sheet));
+}
+
 async function latest(
   context: Context,
   app: string,
   sheet: WarehouseSheet,
   access: Access,
 ): Promise<Result> {
-  const found = results.get(cacheKey(context, app, sheet));
+  const found = previous(context, app, sheet);
   if (found) {
     return found;
   }
@@ -150,6 +165,10 @@ export async function warehouse(
   const access = await authorize(context, sheet.source);
   const result = await latest(context, app, sheet, access);
   const cells = render(result.table, result.positions, sheet.placement);
+  const changes = transition(sheet.placement, result.positions);
+  const stale =
+    result.stale ??
+    (changes.changed.length ? "The rows or periods changed. Refresh to review them." : undefined);
   const everyone = await workspaceAccess(context, sheet.source, access.request);
   return {
     ...sheet,
@@ -157,8 +176,11 @@ export async function warehouse(
     status: {
       loadedAt: result.positions.refreshedAt,
       truncated: result.table.truncated,
-      canSnapshot: everyone !== undefined && result.stale === undefined,
-      ...(result.stale !== undefined ? { stale: result.stale } : {}),
+      canSnapshot: everyone !== undefined && stale === undefined && !changes.missing,
+      ...(stale === undefined ? {} : { stale }),
+      ...(changes.missing
+        ? { notice: "Unavailable positions are reserved. References return #N/A." }
+        : {}),
     },
   };
 }
@@ -180,6 +202,10 @@ export async function snapshot(
     );
   }
   const current = await latest(context, app, tab, access);
+  const changes = transition(tab.placement, current.positions);
+  if (changes.missing || changes.changed.length) {
+    throw invalidInput("Refresh this tab and resolve missing values before copying.");
+  }
   const copy = await query(context, tab.source, shared);
   if (current.stale !== undefined || current.positions.preview !== copy.positions.preview) {
     throw new CommandError(
