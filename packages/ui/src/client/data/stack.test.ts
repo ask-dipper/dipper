@@ -155,6 +155,16 @@ describe("stackedRows", () => {
     expect(row).not.toHaveProperty("s0_top");
   });
 
+  it("restacks negative bands without changing the bounds of the whole row", () => {
+    const values = { s0: -12, s1: 40, s2: -8 };
+    const [all] = stackedRows(series, [values]);
+    expect(all).toMatchObject({ s2_base: -12, s2_top: -20, __stack_low: -20, __stack_high: 40 });
+    const [last] = stackedRows(series, [values], series.slice(2));
+    expect(last).toMatchObject({ s2_base: 0, s2_top: -8, __stack_low: -20, __stack_high: 40 });
+    expect(last).not.toHaveProperty("s0_top");
+    expect(values).toEqual({ s0: -12, s1: 40, s2: -8 });
+  });
+
   it("counts a bucket a series lacks as zero, and leaves its own value empty", () => {
     const [row] = stackedRows(series, [{ label: "Feb", s0: null, s1: 50 }]);
     expect(row).toMatchObject({ s0: null, s0_base: 0, s0_top: 0, s1_base: 0, s1_top: 50 });

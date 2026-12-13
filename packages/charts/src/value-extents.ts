@@ -35,26 +35,40 @@ export function extentOf(rows: Rows, keys: readonly string[]): Extent {
   return { min: Math.min(0, min), max: Math.max(0, max) };
 }
 
-/** Each stack grows in both directions from zero, one running total per side. */
+/**
+ * Stack one row up and down from zero. Bars need each segment's base, areas need both edges,
+ * and the axis needs the two totals. A missing value adds nothing to the positive side.
+ */
+export function stackRow(
+  row: Readonly<Record<string, unknown>>,
+  keys: readonly string[],
+  place?: (key: string, base: number, top: number) => void,
+): Extent {
+  let min = 0;
+  let max = 0;
+  for (const key of keys) {
+    const value = row[key];
+    const amount = typeof value === "number" && !Number.isNaN(value) ? value : 0;
+    const base = amount < 0 ? min : max;
+    const top = base + amount;
+    if (amount < 0) {
+      min = top;
+    } else {
+      max = top;
+    }
+    place?.(key, base, top);
+  }
+  return { min, max };
+}
+
+/** The range covering all stacks. */
 export function stackExtent(rows: Rows, keys: readonly string[]): Extent {
   let min = 0;
   let max = 0;
   for (const row of rows) {
-    let up = 0;
-    let down = 0;
-    for (const key of keys) {
-      const value = row[key];
-      if (typeof value !== "number") {
-        continue;
-      }
-      if (value < 0) {
-        down += value;
-      } else if (value > 0) {
-        up += value;
-      }
-    }
-    min = Math.min(min, down);
-    max = Math.max(max, up);
+    const stack = stackRow(row, keys);
+    min = Math.min(min, stack.min);
+    max = Math.max(max, stack.max);
   }
   return { min, max };
 }
