@@ -14,7 +14,7 @@ import { findCube, type Located, type ModelCube } from "../model/model.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
 import { overlayModel, type DraftRef, type PlanOptions } from "./draft-deps.ts";
 import { retireNotes, termsReplacedBy } from "./retire.ts";
-import { wordingWarnings } from "./wording-check.ts";
+import { wordingWarnings } from "../model/wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
 import { printMeasure, type Measure, type MemberList } from "../model/write.ts";
 import { peersAround, personalMartColumns } from "../model/reads.ts";
@@ -169,7 +169,7 @@ async function place(context: Context, placing: Placing, options?: PlanOptions):
     definition: printMeasure(member),
     warnings: [
       ...changeNotes(home.cube, named, was),
-      ...(await wordingWarnings(context, { ...draft, name }, kind.definition)),
+      ...(await wordingWarnings(context, [{ ...draft, name }], kind.definition)),
       ...retireNotes(retires, draft, kind.noun),
     ],
     retires,

@@ -191,6 +191,24 @@ describe("cube.draft", () => {
     );
   });
 
+  it("checks all metric names against one reading of the model and keeps warning order", async () => {
+    const metrics = REFUNDS.metrics.map((metric, i) => ({
+      ...metric,
+      aliases: i === 0 ? ["Order counts"] : ["Cost of goods"],
+    }));
+    const drafted = await draft({ ...REFUNDS, name: "refund_wording", metrics });
+    expect(drafted).toMatchObject({
+      ok: true,
+      result: {
+        warnings: [
+          '"Order counts" also names orders.count, so the agent will ask which one a question means.',
+          '"Cost of goods" also names orders.cogs, so the agent will ask which one a question means.',
+        ],
+      },
+    });
+    expect(fake.metaReads).toHaveLength(1);
+  });
+
   it("refuses a name or a title the model already has", async () => {
     expect(await draft({ ...REFUNDS, name: "orders" })).toEqual(
       failed(

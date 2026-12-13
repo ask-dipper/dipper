@@ -18,7 +18,7 @@ import { changeNotes, type Plan } from "../metrics/plan.ts";
 import { retireNotes, termsReplacedBy } from "../metrics/retire.ts";
 import { peersFlag, personalIn, type Peer } from "../model/visibility.ts";
 import { isPersonal } from "../model/policy.ts";
-import { aliasWarnings } from "../metrics/wording-check.ts";
+import { aliasWarnings } from "../model/wording-check.ts";
 import type { Warehouse } from "../cube/client.ts";
 import { dimensionRefs } from "./refs.ts";
 import { printMeasure, type Measure } from "../model/write.ts";
