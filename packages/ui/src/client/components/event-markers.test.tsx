@@ -2,7 +2,7 @@
 import type { Event } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import { beforeEach, describe, expect, it, onTestFinished } from "bun:test";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "bun:test";
 import type { ChartData } from "../data/series.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { sizeCharts } from "../../../test/client/components/sized-observer.ts";
@@ -51,6 +51,27 @@ function markerOf(container: Element, id: string): Element {
   return marker;
 }
 
+async function saleIcon(container: Element): Promise<Element> {
+  const marker = await waitFor(() => markerOf(container, SALE.id));
+  const icon = marker.querySelector('g[style*="cursor"]');
+  if (icon === null) {
+    throw new Error("The marker has no icon to hover.");
+  }
+  return icon;
+}
+
+async function fan(events: Event[]): Promise<NodeListOf<HTMLElement>> {
+  const { container } = render(
+    <SeriesChart kind="line" data={data(true)} events={events} dates={dates} />,
+  );
+  fireEvent.mouseEnter(await saleIcon(container));
+  return waitFor(() => {
+    const circles = container.querySelectorAll<HTMLElement>("div.rounded-full.shadow-card");
+    expect(circles).toHaveLength(events.length);
+    return circles;
+  });
+}
+
 describe("event markers", () => {
   it.each(["line"] as const)(
     "mark a %s chart's events in range, naming each and its days",
@@ -72,11 +93,7 @@ describe("event markers", () => {
       const { container } = render(
         <SeriesChart kind={kind} data={data(true)} events={[SALE]} dates={dates} />,
       );
-      const marker = await waitFor(() => markerOf(container, "spring-sale"));
-      const icon = marker.querySelector('g[style*="cursor"]');
-      if (icon === null) {
-        throw new Error("The marker has no icon to hover.");
-      }
+      const icon = await saleIcon(container);
       const days = "Promotion · Mar 10 – 13, 2026";
       expect(screen.queryByText(days)).toBeNull();
       fireEvent.mouseEnter(icon);
@@ -108,22 +125,9 @@ describe("event markers", () => {
 
   it("fan a bucket's several events out below the markers, over the plot, where no tile clips them", async () => {
     const more: Event[] = ["outage", "launch"].map((id) => ({ ...SALE, id, title: id }));
-    const { container } = render(
-      <SeriesChart kind="line" data={data(true)} events={[SALE, ...more]} dates={dates} />,
-    );
-    const marker = await waitFor(() => markerOf(container, "spring-sale"));
-    const icon = marker.querySelector('g[style*="cursor"]');
-    if (icon === null) {
-      throw new Error("The marker has no icon to hover.");
-    }
-    fireEvent.mouseEnter(icon);
-    const fanned = await waitFor(() => {
-      const found = [...container.querySelectorAll<HTMLElement>("div.rounded-full.shadow-card")];
-      expect(found).toHaveLength(3);
-      return found;
-    });
+    const fanned = await fan([SALE, ...more]);
     // How far each has moved from the marker it fanned out of: across, and down.
-    const moved = fanned.map((circle) => {
+    const moved = [...fanned].map((circle) => {
       const transform = circle.parentElement?.style.transform ?? "";
       // Motion leaves out a move of nothing.
       const along = (axis: "X" | "Y"): number =>
@@ -135,6 +139,18 @@ describe("event markers", () => {
     for (const { y } of moved) {
       expect(y).toBeGreaterThan(0);
     }
+  });
+
+  it("open only web links on the individual events in a group", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const items = await fan([
+      { ...SALE, link: "https://example.com/sale" },
+      { ...SALE, id: "other", title: "Other", link: "mailto:team@example.com" },
+    ]);
+    fireEvent.click(items.item(1));
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(items.item(0));
+    expect(open).toHaveBeenCalledWith("https://example.com/sale", "_blank", "noopener,noreferrer");
   });
 
   it("sit on their bucket on a bar chart", async () => {
