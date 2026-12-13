@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.7.6
+
 - Drag the top edge of Ask Dipper in a spreadsheet to resize the panel. Your browser remembers the height. Double-click the edge to reset it. The selected cells now have more space above the message box. Upgrade step: none.
 - Keep Refresh visible on narrow spreadsheet screens when warehouse data is stale. Open the source details to see when it last refreshed. Upgrade step: none.
 - Dipper Pi uses the same Ask commands and permission cards as workspace chat. Ask can switch your theme, open a tagged app, follow a skill, show a chart and work with attachments. Upgrade step: update the workspace, reinstall Dipper Pi from the same version on your Mac, then reload the extension.
