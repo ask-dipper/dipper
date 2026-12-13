@@ -3,7 +3,7 @@
 import type { Context } from "../command.ts";
 import type { Meta } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { personalMembers } from "../cube/personal.ts";
+import { maskedMembers } from "../cube/personal.ts";
 import type { Filter } from "../cube/schema.ts";
 import { titleOf, wordingOf } from "../cube/wording.ts";
 import { shortName } from "../cube/view-reach.ts";
@@ -181,7 +181,7 @@ export async function listSplitDimensions(
     dataset,
     measureCubes,
     reach,
-    personal: personalMembers(meta, context.person.groups),
+    personal: maskedMembers(meta, context.person.scopes),
     pinned: pinnedDimensions(dataset),
   };
   const collected = meta.cubes.flatMap((cube) => cubeSplitDimensions(cube, ctx));
