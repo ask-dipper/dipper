@@ -218,9 +218,10 @@ function Row(props: Listing) {
             {demo.saved?.includes(item.id) === true && <span className="text-info"> · Saved</span>}
           </span>
         </span>
-        {item.kind !== "Questions" && demo.files.some((file) => file.item === item.id) && (
-          <Paperclip className="size-4 text-fg-3" aria-label="Has files" />
-        )}
+        {item.kind !== "Questions" &&
+          demo.notebook.notes.some((note) => note.home === item.id && note.suggested !== true) && (
+            <Paperclip className="size-4 text-fg-3" aria-label="Has context" />
+          )}
         <span className="hidden w-28 text-fg-2 @5xl:block">{item.kind}</span>
         <span className="hidden w-20 text-fg-2 @2xl:block">{item.by}</span>
         {item.kind !== "Skills" && !draft && (
@@ -239,14 +240,14 @@ function Row(props: Listing) {
       {item.kind === "Questions" && (
         <button
           type="button"
-          title="Question details and files"
-          aria-label={`Details and files for ${item.title}`}
+          title="Question details and context"
+          aria-label={`Details and context for ${item.title}`}
           className="rounded-control p-2 hover:bg-selected"
           onClick={() => {
             open(item);
           }}
         >
-          {demo.files.some((file) => file.item === item.id) ? (
+          {demo.notebook.notes.some((note) => note.home === item.id && note.suggested !== true) ? (
             <Paperclip className="size-4 text-info" />
           ) : (
             <Info className="size-4 text-fg-2" />

@@ -1,13 +1,5 @@
 // Storybook only. All answers, sharing and changes here are simulated.
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  ChevronRight,
-  Download,
-  Paperclip,
-  Trash2,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Download } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {
@@ -17,6 +9,7 @@ import {
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
+import { ContextLinks, openContext } from "./context-library.tsx";
 import { SkillManager } from "./marketplace-skill.tsx";
 import { TemplatePreview } from "./marketplace-template.tsx";
 import { useDemoChat } from "./marketplace-chat.ts";
@@ -35,106 +28,65 @@ import { catalog, collections, loading, missing, type Entry } from "./marketplac
 import { Checklist, CollectionAction, checklistText } from "./marketplace-collection.tsx";
 import { progress, type Demo } from "./marketplace-ownership.ts";
 function Files(props: Listing & { children?: ReactNode }) {
-  const { item, demo, update, children } = props;
-  const [selected, select] = useState("");
-  const [error, fail] = useState("");
-  const files = demo.files.filter((file) => file.item === item.id);
-  const checklist = {
-    item: item.id,
-    name: "definition-of-done.md",
-    text: checklistText(item, demo),
-  };
-  if (item.steps) {
-    files.unshift(checklist);
-  }
-  const current = files.find((file) => file.name === selected);
-  async function attach(file: File) {
-    if (!/\.md$/i.test(file.name) || file.size > 100_000) {
-      fail("Choose a Markdown file (.md) under 100 KB.");
-      return;
-    }
-    if (files.some((f) => f.name === file.name)) {
-      fail("That name is already attached. Rename the new file first.");
-      return;
-    }
-    try {
-      const text = await file.text();
-      update({ files: [...demo.files, { item: item.id, name: file.name, text }] });
-      select(file.name);
-      fail("");
-    } catch {
-      fail("Couldn’t read the file. Choose another Markdown file.");
-    }
-  }
+  const { item, demo, children } = props;
+  const [expanded, show] = useState(false);
+  const checklist = item.steps ? checklistText(item, demo) : "";
+  const notes = demo.notebook.notes.filter(
+    (note) => note.home === item.id && note.suggested !== true,
+  );
   return (
     <section className="border-t border-border pt-4">
       <div className="-mx-2 flex flex-wrap items-center gap-2">
         {children}
         <BookmarkButton {...props} />
-        <label className="flex cursor-pointer items-center gap-1.5 rounded-lg p-2 text-xs font-medium text-fg-2 hover:bg-hover focus-within:ring-2">
-          <Paperclip className="size-4" />
-          Attach Markdown
-          <input
-            className="sr-only"
-            type="file"
-            accept=".md"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) {
-                void attach(file);
-              }
-              event.target.value = "";
-            }}
-          />
-        </label>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            openContext(item.id, "new");
+          }}
+        >
+          Add note or Markdown
+        </Button>
       </div>
-      <p className="mt-1 text-xs leading-5 text-fg-3">
-        Use sample files only. They stay in this browser.
-      </p>
-      {error && (
-        <p role="alert" className="text-bad">
-          {error}
-        </p>
-      )}
-      {files.map((file) => (
-        <div key={file.name} className="flex items-center gap-2 py-1">
-          <button
-            type="button"
-            className="min-w-0 flex-1 truncate text-left text-info hover:underline"
-            aria-expanded={selected === file.name}
-            onClick={() => {
-              select(selected === file.name ? "" : file.name);
-            }}
-          >
-            {file.name}
-          </button>
-          <a
-            className="rounded-chip p-2 hover:bg-hover"
-            aria-label={`Download ${file.name}`}
-            download={file.name}
-            href={`data:text/markdown;charset=utf-8,${encodeURIComponent(file.text)}`}
-          >
-            <Download className="size-4" />
-          </a>
-          {file !== checklist && (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={`Remove ${file.name}`}
+      {item.steps && (
+        <>
+          <div className="flex items-center justify-between gap-2 py-1">
+            <button
+              type="button"
+              className="text-info hover:underline"
+              aria-expanded={expanded}
               onClick={() => {
-                update({ files: demo.files.filter((f) => f !== file) });
+                show(!expanded);
               }}
             >
-              <Trash2 />
-            </Button>
-          )}
-        </div>
-      ))}
-      {current && (
-        <div className="max-h-56 overflow-auto rounded-control bg-background p-4 wrap-anywhere">
-          <MarkdownText text={current.text} />
-        </div>
+              definition-of-done.md
+            </button>
+            <a
+              className="rounded-chip p-2 hover:bg-hover"
+              aria-label="Download definition-of-done.md"
+              download="definition-of-done.md"
+              href={`data:text/markdown;charset=utf-8,${encodeURIComponent(checklist)}`}
+            >
+              <Download className="size-4" />
+            </a>
+          </div>
+          {expanded && <MarkdownText text={checklist} />}
+        </>
       )}
+      {notes.map((note) => (
+        <button
+          key={note.id}
+          type="button"
+          className="flex w-full items-center justify-between gap-2 py-2 text-left text-info hover:underline"
+          onClick={() => {
+            openContext(item.id, note.id);
+          }}
+        >
+          {note.title}
+          <ChevronRight className="size-4" />
+        </button>
+      ))}
     </section>
   );
 }
@@ -482,6 +434,9 @@ export function Detail(props: DetailProps): ReactNode {
         )}
         <Icon kind={item.kind} />
         {page ? `${item.kind} · ${item.by} · ${status(item, demo)}` : item.kind.slice(0, -1)}
+        <div className="ml-auto">
+          <ContextLinks item={item} demo={demo} />
+        </div>
       </div>
       {item.kind !== "Skills" && (
         <div className="flex flex-wrap items-center justify-between gap-3">

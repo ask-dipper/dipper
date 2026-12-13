@@ -1,6 +1,6 @@
 // PROTOTYPE: Explore and Library are two views of Discover, next to Home and Apps.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { RotateCcw } from "lucide-react";
+import { BookOpen, RotateCcw } from "lucide-react";
 import { Component } from "@dipper/core/browser";
 import { useRef, useState } from "react";
 import { navigate, useSearch } from "../navigation/router.tsx";
@@ -21,6 +21,10 @@ import { roles, type Entry, type Role } from "./marketplace-catalog.ts";
 import { Detail, inPanel } from "./marketplace-detail.tsx";
 import { NewListing } from "./marketplace-new.tsx";
 
+import { ContextLibrary, openContext } from "./context-library.tsx";
+import { TradingPreview } from "./context-workbench.tsx";
+import { blank, exampleBook, Notebook, refundDecision } from "./context-sample.ts";
+
 const initialDemo: Demo = {
   done: ["cover"],
   off: ["promo"],
@@ -28,17 +32,12 @@ const initialDemo: Demo = {
   skills: {},
   saved: ["basket", "repeat"],
   choices: { cover: "Last 28 days", dip: "More than 20%", brief: "Monday at 9 am" },
-  files: [
-    {
-      item: "stock",
-      name: "buying-notes.md",
-      text: "# Buying notes\n\nUse **28 days** of sales. Exclude archived products.\n\n- Stock cover checked against the warehouse count.\n- Next: agree on the warning threshold with Priya.",
-    },
-  ],
+  notebook: exampleBook,
 };
-const key = "dipper.storybook.marketplace.v1";
+const key = "dipper.storybook.marketplace.v2";
 const strings = Type.Array(Type.String());
 const DemoSchema = Type.Object({
+  notebook: Type.Optional(Notebook),
   done: strings,
   plans: Type.Optional(Type.Record(Type.String(), PlanRecord)),
   models: Type.Optional(strings),
@@ -54,18 +53,36 @@ const DemoSchema = Type.Object({
     ),
   ),
   choices: Type.Record(Type.String(), Type.String()),
-  files: Type.Array(Type.Object({ item: Type.String(), name: Type.String(), text: Type.String() })),
+  files: Type.Optional(
+    Type.Array(Type.Object({ item: Type.String(), name: Type.String(), text: Type.String() })),
+  ),
 });
 function restore(): Demo {
   try {
-    const raw: unknown = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    const stored = window.localStorage.getItem(key);
+    const raw: unknown = JSON.parse(
+      stored ?? window.localStorage.getItem("dipper.storybook.marketplace.v1") ?? "null",
+    );
     if (!Value.Check(DemoSchema, raw)) {
       return initialDemo;
     }
-    if (raw.skills !== undefined) {
-      return raw;
-    }
-    return { ...initialDemo, ...raw, choices: { ...initialDemo.choices, ...raw.choices } };
+    // Older Discover demos stored Markdown attachments separately.
+    const { files, notebook, ...rest } = raw;
+    const imported = (files ?? []).map((file) => ({
+      ...blank(file.item, 0),
+      id: crypto.randomUUID(),
+      title: file.name.replace(/\.md$/i, ""),
+      body: file.text,
+    }));
+    return {
+      ...initialDemo,
+      ...rest,
+      notebook:
+        notebook && stored === null
+          ? { ...notebook, notes: [...notebook.notes, refundDecision] }
+          : (notebook ?? { ...exampleBook, notes: [...exampleBook.notes, ...imported] }),
+      choices: { ...initialDemo.choices, ...rest.choices },
+    };
   } catch {
     return initialDemo;
   }
@@ -84,13 +101,26 @@ function Discover({ initial }: { initial: ViewName }) {
   const [generation, restart] = useState(0);
   const [story] = useState(() => {
     const url = new URL(location.href);
-    for (const param of ["listing", "detail", "demoPage", "filter", "q", "sort", "show", "hub"]) {
+    for (const param of [
+      "context",
+      "section",
+      "listing",
+      "detail",
+      "demoPage",
+      "filter",
+      "q",
+      "sort",
+      "show",
+      "hub",
+    ]) {
       url.searchParams.delete(param);
     }
     return url;
   });
   const catalog = entries(demo);
   const params = new URLSearchParams(useSearch());
+  const context = params.get("context");
+  const section = params.get("section") ?? "notes";
   const stack = (params.get("listing") ?? "")
     .split(",")
     .flatMap((id) => catalog.filter((record) => record.id === id));
@@ -159,7 +189,8 @@ function Discover({ initial }: { initial: ViewName }) {
   const View = views[variant];
   return (
     <DiscoverShell
-      key={generation}
+      key={`${String(generation)}-${context === "trading" ? "trading" : "shell"}`}
+      trading={context === "trading"}
       story={story}
       role={role}
       drafts={demo.drafts}
@@ -186,158 +217,196 @@ function Discover({ initial }: { initial: ViewName }) {
       ]}
     >
       <div className="@container text-sm text-foreground tabular-nums [&_button]:cursor-pointer [&_button:disabled]:cursor-default [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-ring">
-        <main hidden={page !== undefined} className="mx-auto max-w-6xl px-5 pt-8 pb-28 sm:px-8">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-5">
-              <h1 className="text-[28px] font-bold tracking-tight">Discover</h1>
-              <Segmented<ViewName>
-                label="Discover view"
-                look="view"
-                choices={[
-                  { value: "Explore", label: "Explore" },
-                  { value: "Library", label: "Library" },
-                ]}
-                value={variant}
-                onChange={show}
-              />
-            </div>
-            <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-              <SearchBox
-                className="min-w-40 flex-1 sm:w-72 sm:flex-none"
-                label="Search skills, templates and more"
-                size="medium"
-                words={words}
-                onWords={(value) => {
-                  search(value);
-                  choose("All");
-                }}
-              />
-              <NewListing
-                category={category}
-                createSkill={(title, method) => {
-                  const id = crypto.randomUUID();
-                  update({
-                    skills: { ...current.current.skills, [id]: { title, method, access: [] } },
-                  });
-                  show("Library");
-                  setFilter("Mine");
-                  setReady(false);
-                  choose("Skills");
-                  search("");
-                  display([]);
-                }}
-              />
-            </div>
-          </div>
-          {!saved && (
-            <p role="alert" className="mb-3 text-bad">
-              Browser storage is unavailable or full. Changes will be lost on reload.
-            </p>
-          )}
-          <View
-            {...browse}
-            filter={filter}
-            setFilter={setFilter}
-            ready={ready}
-            setReady={setReady}
-            results={results}
-            category={category}
-            choose={(value) => {
-              choose(value);
-              window.scrollTo(0, 0);
+        {!saved && (
+          <p role="alert" className="mb-3 text-bad">
+            Browser storage is unavailable or full. Changes will be lost on reload.
+          </p>
+        )}
+        {context === "trading" ? (
+          <TradingPreview
+            section={section}
+            role={role}
+            book={demo.notebook}
+            save={(notebook) => {
+              update({ notebook });
             }}
-            searching={query.length > 0}
           />
-        </main>
-        {(!active || active.steps) && (
-          <aside
-            aria-label="Prototype controls"
-            className="fixed inset-x-0 bottom-4 mx-auto flex w-fit max-w-[96%] flex-wrap items-center justify-center gap-1 rounded-control bg-primary px-2 py-1.5 text-xs text-primary-foreground shadow-pop"
-          >
-            {resetting ? (
-              <>
-                <span className="px-2">Reset all demo changes and files?</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    update({ ...initialDemo, drafts: {} });
-                    choose("All");
-                    setFilter("All in library");
-                    setReady(false);
-                    search("");
-                    restart(generation + 1);
-                    reset(false);
-                  }}
-                >
-                  Reset demo
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    reset(false);
-                  }}
-                >
-                  Cancel
-                </Button>
-              </>
-            ) : (
-              <>
-                <span className="px-2">Preview as</span>
-                <div className="text-foreground">
-                  <Segmented
+        ) : context !== null ? (
+          <ContextLibrary
+            key={`${context}:${section}`}
+            home={context}
+            latest={() => current.current.notebook}
+            section={section}
+            role={role}
+            demo={demo}
+            update={update}
+            close={() => {
+              display(stack);
+            }}
+            open={(record) => {
+              display([record]);
+            }}
+          />
+        ) : (
+          <>
+            <main hidden={page !== undefined} className="mx-auto max-w-6xl px-5 pt-8 pb-28 sm:px-8">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-5">
+                  <h1 className="text-[28px] font-bold tracking-tight">Discover</h1>
+                  <Segmented<ViewName>
+                    label="Discover view"
                     look="view"
-                    label="Role"
-                    choices={roles.map((value) => ({ value, label: value }))}
-                    value={role}
-                    onChange={setRole}
+                    choices={[
+                      { value: "Explore", label: "Explore" },
+                      { value: "Library", label: "Library" },
+                    ]}
+                    value={variant}
+                    onChange={show}
                   />
                 </div>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Reset demo"
-                  title="Reset demo"
-                  onClick={() => {
-                    reset(true);
-                  }}
-                >
-                  <RotateCcw />
-                </Button>
-              </>
+                <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+                  <SearchBox
+                    className="min-w-40 flex-1 sm:w-72 sm:flex-none"
+                    label="Search skills, templates and more"
+                    size="medium"
+                    words={words}
+                    onWords={(value) => {
+                      search(value);
+                      choose("All");
+                    }}
+                  />
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      openContext();
+                    }}
+                  >
+                    <BookOpen />
+                    Context
+                  </Button>
+                  <NewListing
+                    category={category}
+                    createSkill={(title, method) => {
+                      const id = crypto.randomUUID();
+                      update({
+                        skills: { ...current.current.skills, [id]: { title, method, access: [] } },
+                      });
+                      show("Library");
+                      setFilter("Mine");
+                      setReady(false);
+                      choose("Skills");
+                      search("");
+                      display([]);
+                    }}
+                  />
+                </div>
+              </div>
+              <View
+                {...browse}
+                filter={filter}
+                setFilter={setFilter}
+                ready={ready}
+                setReady={setReady}
+                results={results}
+                category={category}
+                choose={(value) => {
+                  choose(value);
+                  window.scrollTo(0, 0);
+                }}
+                searching={query.length > 0}
+              />
+            </main>
+            {(!active || active.steps) && (
+              <aside
+                aria-label="Prototype controls"
+                className="fixed inset-x-0 bottom-4 mx-auto flex w-fit max-w-[96%] flex-wrap items-center justify-center gap-1 rounded-control bg-primary px-2 py-1.5 text-xs text-primary-foreground shadow-pop"
+              >
+                {resetting ? (
+                  <>
+                    <span className="px-2">Reset all demo changes and notes?</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        update({ ...initialDemo, drafts: {} });
+                        choose("All");
+                        setFilter("All in library");
+                        setReady(false);
+                        search("");
+                        restart(generation + 1);
+                        reset(false);
+                      }}
+                    >
+                      Reset demo
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        reset(false);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <span className="px-2">Preview as</span>
+                    <div className="text-foreground">
+                      <Segmented
+                        look="view"
+                        label="Role"
+                        choices={roles.map((value) => ({ value, label: value }))}
+                        value={role}
+                        onChange={setRole}
+                      />
+                    </div>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label="Reset demo"
+                      title="Reset demo"
+                      onClick={() => {
+                        reset(true);
+                      }}
+                    >
+                      <RotateCcw />
+                    </Button>
+                  </>
+                )}
+              </aside>
             )}
-          </aside>
-        )}
-        {stack
-          .filter((record) => record === active || record === page)
-          .map((item) => (
-            <Detail
-              key={item.id}
-              {...browse}
-              item={item}
-              parent={stack[stack.indexOf(item) - 1]}
-              close={() => {
-                display([]);
-              }}
-              back={
-                stack.length > 1
-                  ? () => {
-                      display(stack.slice(0, -1));
+            {stack
+              .filter((record) => record === active || record === page)
+              .map((item) => (
+                <Detail
+                  key={item.id}
+                  {...browse}
+                  item={item}
+                  parent={stack[stack.indexOf(item) - 1]}
+                  close={() => {
+                    display([]);
+                  }}
+                  back={
+                    stack.length > 1
+                      ? () => {
+                          display(stack.slice(0, -1));
+                        }
+                      : undefined
+                  }
+                  createDraft={(value) => {
+                    if (!current.current.drafts?.[item.id]) {
+                      saveDraft(item, makeDraft(item, value));
                     }
-                  : undefined
-              }
-              createDraft={(value) => {
-                if (!current.current.drafts?.[item.id]) {
-                  saveDraft(item, makeDraft(item, value));
-                }
-                navigate(draftPath(item));
-              }}
-              recordChoice={(value) => {
-                update({ choices: { ...current.current.choices, [item.id]: value } });
-              }}
-            />
-          ))}
+                    navigate(draftPath(item));
+                  }}
+                  recordChoice={(value) => {
+                    update({ choices: { ...current.current.choices, [item.id]: value } });
+                  }}
+                />
+              ))}
+          </>
+        )}
       </div>
     </DiscoverShell>
   );
@@ -357,4 +426,25 @@ export const Library: Story = { args: { initial: "Library" } };
 export const Collection: Story = {
   name: "Collection · Bring customers back",
   beforeEach: atAddress("?listing=loyal"),
+};
+export const Context: Story = { name: "Context · Library", beforeEach: atAddress("?context=all") };
+export const ObjectContext: Story = {
+  name: "Context · Shopify",
+  beforeEach: atAddress("?context=shopify&listing=shopify"),
+};
+export const Personal: Story = {
+  name: "Context · Personal",
+  beforeEach: atAddress("?context=all&section=personal"),
+};
+export const ContextInChat: Story = {
+  name: "Context · In chat",
+  beforeEach: atAddress("?context=trading&section=chat"),
+};
+export const ContextInApp: Story = {
+  name: "Context · In an app",
+  beforeEach: atAddress("?context=trading&section=chart"),
+};
+export const ContextHealth: Story = {
+  name: "Context · Health",
+  beforeEach: atAddress("?context=health"),
 };

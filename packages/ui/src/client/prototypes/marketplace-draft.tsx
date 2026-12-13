@@ -89,7 +89,10 @@ export function customizeDraft(item: Entry, draft: DemoDraft, setting: string): 
   };
 }
 
-function dataFor(item: Entry, setting: string) {
+export function dataFor(
+  item: Entry,
+  setting: string,
+): { datasets: NonNullable<App["datasets"]>; api: ReturnType<typeof sampleApi> } {
   const alternate = setting === item.ask?.[2];
   const sample = dashboard(item.id, alternate);
   const metrics: Column[] = sample.metrics.map(([title, value], i) => ({

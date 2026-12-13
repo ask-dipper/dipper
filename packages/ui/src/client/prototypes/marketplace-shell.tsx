@@ -39,7 +39,9 @@ export function DiscoverShell({
   saveDraft,
   customize,
   pagesFor,
+  trading,
 }: {
+  trading: boolean;
   story: URL;
   pagesFor: (api: Api) => Route[];
   role: Role;
@@ -108,10 +110,11 @@ export function DiscoverShell({
   ];
   const demoPage = new URLSearchParams(search).get("demoPage");
   const shown = routes.find((route) => route.path === demoPage);
-  const current = path === story.pathname && !shown;
+  const viewingApp = trading && !shown;
+  const current = path === story.pathname && !shown && !viewingApp;
   routes.unshift({
     path: story.pathname,
-    current: shown?.current,
+    current: viewingApp ? "apps" : shown?.current,
     page:
       shown?.page ??
       ((): ReactNode => <StartProvider value={chat.start}>{children}</StartProvider>),
@@ -126,7 +129,9 @@ export function DiscoverShell({
         }}
         routes={routes}
         api={storyApi}
-        chat={chat.api}
+        chat={
+          viewingApp ? { ...chat.api, available: async () => Promise.resolve(false) } : chat.api
+        }
       />
       {pages &&
         createPortal(
