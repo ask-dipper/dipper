@@ -17,7 +17,7 @@ import {
 import { changeRepoFile } from "../change-repo.ts";
 import { connectionOfLoad, unchanged } from "../sources/load-owner.ts";
 import { presetOfLoad, readLibrary, readStaging } from "../sources/library.ts";
-import { readRawTables } from "../sources/raw-read.ts";
+import { readRawTables } from "../warehouse/tables.ts";
 import { placementOf } from "../sources/placement.ts";
 import { listingOf, listedTables } from "../sources/tables.ts";
 import { readClientYaml } from "../loads/current.ts";

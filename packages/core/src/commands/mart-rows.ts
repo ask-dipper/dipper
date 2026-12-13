@@ -1,5 +1,5 @@
 // mart.rows: the first rows of a dbt model, as the warehouse has them now. Dipper reads them
-// through Cube with Cube's own read-only login (sources/raw-read.ts), so it still holds no
+// through Cube with Cube's own read-only login (warehouse/tables.ts), so it still holds no
 // warehouse login. For developers only: the values come unmasked, whoever the developer is.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
@@ -15,16 +15,8 @@ import {
   runMartRowsQuery,
   type MartRowsQuery,
 } from "../marts/rows-query.ts";
-import {
-  charactersAsked,
-  MOST_ROWS,
-  MOST_TEXT,
-  readTablesNamed,
-  type FoundTable,
-} from "../sources/raw-read.ts";
-
-/** How many rows come back when nobody says. */
-const FEW_ROWS = 5;
+import { charactersAsked, FEW_ROWS, MOST_ROWS, MOST_TEXT } from "../warehouse/sample-rows.ts";
+import { readTablesNamed, type FoundTable } from "../warehouse/tables.ts";
 
 /** A dataset a dbt check built a draft in, which holds models by the same names as the real ones. */
 const SCRATCH = /_check_/iu;

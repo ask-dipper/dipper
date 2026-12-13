@@ -22,7 +22,7 @@ import { checkBlock, hasSource } from "./client-yaml.ts";
 import { presetNamed, readLibrary } from "./library.ts";
 import { hasPerTableLoads, loadNameForTable, placementOf, type Placement } from "./placement.ts";
 import { ownsLoad, unchanged } from "./load-owner.ts";
-import { readRawTables } from "./raw-read.ts";
+import { readRawTables } from "../warehouse/tables.ts";
 import { sourcesOf } from "./setup.ts";
 import { mustBeAnOption } from "./look-up.ts";
 import { LOOKUPS } from "./table-lookup.ts";

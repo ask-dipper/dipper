@@ -126,6 +126,7 @@ describe("source.raw.look", () => {
     );
     const input = { load: ORDERS.name, table: "orders__tags", characters: 4000 };
     const answer = await runCommand("source.raw.look", input, context);
+    expect(cube.queries.at(-1)).toMatchObject({ limit: 5 });
     expect(answer).toMatchObject({
       ok: true,
       result: {

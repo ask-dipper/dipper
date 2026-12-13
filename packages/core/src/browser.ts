@@ -284,7 +284,8 @@ export {
   type ModelColumn,
 } from "./marts/results.ts";
 export { CleanedTables } from "./sources/tables-result.ts";
-export { LONGEST_TEXT, RawTables, type RawTable } from "./sources/raw-result.ts";
+export { RawTables, type RawTable } from "./sources/raw-result.ts";
+export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export { KeyForm, KeySet, KeyStatus, publicHostField } from "./sources/schemas.ts";
 export {

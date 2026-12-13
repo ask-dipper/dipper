@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "bun:test";
-import * as sources from "../sources/raw-read.ts";
+import * as warehouse from "../warehouse/tables.ts";
 import type { Context } from "../command.ts";
 import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";
@@ -546,7 +546,9 @@ describe("dbt.remove", () => {
       expect((await runCommand("dbt.remove", { model }, as(OMAR))).ok).toBe(true);
     }
     await writeFile(join(repoDir, "transform/models/fct_restored.sql"), "select 1 as event_id\n");
-    const existing = vi.spyOn(sources, "existingDbtModels").mockResolvedValueOnce(["fct_leftover"]);
+    const existing = vi
+      .spyOn(warehouse, "existingDbtModels")
+      .mockResolvedValueOnce(["fct_leftover"]);
     expect(await runCommand("dbt.cleanup.list", {}, as(OMAR))).toEqual({
       ok: true,
       result: ["fct_leftover"],
@@ -603,7 +605,7 @@ describe("dbt.remove", () => {
           "fct_refunds is read by the snapshots refund_history, so its table stays. Change those first.",
       },
     });
-    vi.spyOn(sources, "existingDbtModels").mockResolvedValueOnce(["fct_refunds"]);
+    vi.spyOn(warehouse, "existingDbtModels").mockResolvedValueOnce(["fct_refunds"]);
     expect(await runCommand("dbt.cleanup.list", {}, as(OMAR))).toEqual({
       ok: true,
       result: [],
