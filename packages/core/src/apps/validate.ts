@@ -3,49 +3,27 @@
 // buckets need the client's custom week, as buckets of minutes need theirs (concept/access.md,
 // concept/datasets.md#dates).
 import type { AccessNames } from "../access/access.ts";
-import { loadMembers, loadMeta, type CubeConnection, type Members } from "../cube/client.ts";
+import { loadMeta, type CubeConnection, type Members } from "../cube/client.ts";
 import {
   incompatibleSplitProblems,
   type QueryParts,
   type VisibleSets,
 } from "../cube/join-error.ts";
+import { membersFor } from "../cube/request.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { customMinutes, missingGranularity } from "../dates/grain.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import type { FileReport } from "../repo/files.ts";
+import { reportEach, type Repo } from "../repo/validation.ts";
 import { appFile, listAppIds, readApp } from "./files.ts";
 import { datasetMembers, isDerived, type App, type CubeDataset } from "@dipper/contracts";
 import { customWeek, customWeekHint } from "./weeks.ts";
 
-export interface Repo {
-  readonly repoDir: string;
-  readonly cube: CubeConnection;
-  readonly weekStart: Weekday;
-  /** Every group in access.yaml. Together they see every member in the model. */
-  readonly groups: readonly string[];
-  /** The scopes among them. A member that only a scope shows never stops an app being shared. */
-  readonly scopes?: readonly string[];
-  /** The scopes each group carries, which everyone in the group holds. */
-  readonly carried?: ReadonlyMap<string, readonly string[]>;
-}
-
 /** Checks every app in the repo. Apps with their own problems skip the Cube checks. */
 export async function validateApps(repo: Repo): Promise<FileReport[]> {
   const lookup = lookupFor(repo.cube);
-  return reportEach(await listAppIds(repo.repoDir), appFile, async (id) => {
-    const checked = await readApp(repo.repoDir, id, repo.weekStart);
-    return checked?.ok === true ? cubeProblems(checked.app, repo, lookup) : checked?.problems;
-  });
-}
-
-/** Each file's report, from its problems: none when `problemsOf` finds the file missing. */
-export async function reportEach(
-  ids: readonly string[],
-  file: (id: string) => string,
-  problemsOf: (id: string) => Promise<readonly string[] | undefined>,
-): Promise<FileReport[]> {
-  return Promise.all(
-    ids.map(async (id) => ({ file: file(id), problems: (await problemsOf(id)) ?? [] })),
+  return reportEach(repo, { listIds: listAppIds, file: appFile, read: readApp }, async ({ app }) =>
+    cubeProblems(app, repo, lookup),
   );
 }
 
@@ -77,17 +55,6 @@ function lookupFor(cube: CubeConnection): Lookup {
 async function segmentsIn(cube: CubeConnection, groups: readonly string[]): Promise<Set<string>> {
   const meta = await loadMeta(cube, groups);
   return new Set(meta.cubes.flatMap((c) => (c.segments ?? []).map(({ name }) => name)));
-}
-
-/** Loads each set of groups' members once. */
-export function membersFor(cube: CubeConnection): (groups: readonly string[]) => Promise<Members> {
-  const loaded = new Map<string, Promise<Members>>();
-  return async (groups) => {
-    const key = groups.join(",");
-    const members = loaded.get(key) ?? loadMembers(cube, groups);
-    loaded.set(key, members);
-    return members;
-  };
 }
 
 async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<string[]> {

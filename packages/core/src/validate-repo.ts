@@ -3,7 +3,7 @@
 // events.yaml, context.md, skills, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
-import { validateApps, type Repo } from "./apps/validate.ts";
+import { validateApps } from "./apps/validate.ts";
 import { validateHubs } from "./hubs/validate.ts";
 import { dateWarnings } from "./cubes/date-check.ts";
 import { viewReports } from "./model/view-check.ts";
@@ -14,6 +14,7 @@ import { readClientConfig } from "./context.ts";
 import { loadMeta } from "./cube/client.ts";
 import { cubeForRequest } from "./cube/request.ts";
 import type { FileReport } from "./repo/files.ts";
+import type { Repo } from "./repo/validation.ts";
 import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "./repo/brand-context.ts";
 import { scopeProblems } from "./events/scope.ts";
 import { checkEventsFile, EVENTS_FILE, unknownGroups } from "./events/file.ts";
