@@ -63,6 +63,7 @@ import {
   openDatasetDownload,
   type DatasetDownload,
 } from "./commands/datasets.ts";
+import { catalogueCommands } from "./commands/catalogue.ts";
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
 import { exportApp } from "./commands/export.ts";
@@ -156,6 +157,7 @@ import { recorded } from "./usage/record.ts";
 /** Every command, in the order surfaces list them. */
 export const commands: readonly Command[] = [
   discover,
+  ...catalogueCommands,
   queryRun,
   answerShow,
   answerChart,

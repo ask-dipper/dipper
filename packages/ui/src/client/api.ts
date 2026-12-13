@@ -193,7 +193,7 @@ function successful(body: unknown): Extract<Static<typeof Envelope>, { ok: true 
 }
 
 /** Runs a command and checks its result against the command's schema. */
-async function run<T extends TSchema>(
+export async function run<T extends TSchema>(
   name: string,
   input: object,
   schema: T,

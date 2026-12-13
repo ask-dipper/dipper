@@ -15,6 +15,7 @@ import {
 import {
   BellIcon,
   CheckIcon,
+  CompassIcon,
   LayoutGridIcon,
   MessageCircleIcon,
   PenLineIcon,
@@ -64,6 +65,14 @@ type Named = "skill" | "repeat";
 
 /** The words that never change. */
 const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
+  discover: {
+    title: "Explore Discover",
+    about: "Find reusable work and save it privately in Library.",
+    icon: CompassIcon,
+    action: "Open Discover",
+    press: { goes: "/discover" },
+    doneOnPress: true,
+  },
   ask: {
     title: "Ask a question about your data",
     about: "Plain words in, a number or a chart out.",

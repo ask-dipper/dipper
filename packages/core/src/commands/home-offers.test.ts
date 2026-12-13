@@ -54,7 +54,7 @@ const ids = (offers: HomeOffers): string[] => offers.things.map(({ id }) => id);
 describe("home.offer.list", () => {
   it("gives a viewer the things anyone can do", async () => {
     const offers = await run("home.offer.list", {}, context({ role: "viewer" }));
-    expect(ids(offers)).toEqual(["ask", "pin", "skill", "alert", "repeat"]);
+    expect(ids(offers)).toEqual(["ask", "pin", "skill", "alert", "repeat", "discover"]);
     expect(offers).toMatchObject({ startHidden: false, canMark: true });
   });
 

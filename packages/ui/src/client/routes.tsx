@@ -17,6 +17,9 @@ import { ConsentPage, ResumeConnectPage } from "./pages/auth/consent.tsx";
 import { SignInPage } from "./pages/auth/sign-in.tsx";
 import { navigate, type Route } from "./navigation/router.tsx";
 
+const { View: DiscoverPage } = onDemand(
+  async () => (await import("./pages/discover/discover.tsx")).DiscoverPage,
+);
 const { View: AnswerPage } = onDemand(
   async () => (await import("./chat/answer-page.tsx")).AnswerPage,
 );
@@ -117,6 +120,7 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
 export function appRoutes(session: Session, chat?: Pick<ChatApi, "getAnswer" | "look">): Route[] {
   return [
     page("/", () => <HomePage name={nameOf(session.name, session.current)} />, "home"),
+    page("/discover", () => <DiscoverPage />, "discover"),
     page("/apps", () => <AppsWithMenus />, "apps"),
     page("/apps/:id", ({ id = "" }) => <AppPage id={id} />),
     page("/hubs/:hub", ({ hub = "" }) => <HubPage hub={hub} />),

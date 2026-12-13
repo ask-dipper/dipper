@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Open Discover from the top bar to explore reusable work. Save an item privately and return to it from Library. Upgrade step: none.
+
 ## 0.7.8
 
 - Ask Dipper keeps web reads outside scripts so each new site still needs your permission. Scripted changes now follow the same approval rules as other requests, including separate questions for access changes and warehouse tabs, and keep the exact email address you approve. Upgrade step: for Dipper Pi, update the workspace and Pi together.

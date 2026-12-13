@@ -85,6 +85,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly homeMetrics?: readonly string[];
   /** The client repo, which holds apps/<id>/app.yaml. */
   readonly repoDir: string;
+  /** Private Discover and Context records, outside the client repo. */
+  readonly libraryDir?: string;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;
   /**

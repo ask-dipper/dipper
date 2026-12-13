@@ -1,7 +1,5 @@
-// Storybook only. Put Discover in the real shell without changing Dipper’s routes or top bar.
-import { Compass } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+// Storybook only. Put Discover in the real shell with its normal top bar.
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import {
   APPS_NOW,
   MAYA,
@@ -14,9 +12,7 @@ import {
 import { appSummary } from "../../../test/client/fake-api.ts";
 import { demoChat, StartProvider } from "./marketplace-chat.ts";
 import { DraftEditor, draftId, draftPath, type DemoDraft } from "./marketplace-draft.tsx";
-import { cn } from "../../vendor/shadcn/utils.ts";
-import { Selection } from "../components/selection.tsx";
-import { Link, navigate, usePathname, useSearch, type Route } from "../navigation/router.tsx";
+import { navigate, usePathname, useSearch, type Route } from "../navigation/router.tsx";
 import type { Api } from "../api.ts";
 import { Shell } from "../shell/shell.tsx";
 import { catalog, type Entry, type Role } from "./marketplace-catalog.ts";
@@ -70,6 +66,7 @@ export function DiscoverShell({
   const path = usePathname();
   const search = useSearch();
   useLayoutEffect(() => {
+    if (path === "/discover") { navigate(story.href,{replace:true});return; }
     if (path === story.pathname) {
       return;
     }
@@ -80,11 +77,6 @@ export function DiscoverShell({
     }
     navigate(url.href, { replace: true });
   }, [path, search, story]);
-  const frame = useRef<HTMLDivElement>(null);
-  const [pages, mount] = useState<Element | null>(null);
-  useLayoutEffect(() => {
-    mount(frame.current?.querySelector('nav[aria-label="Pages"]') ?? null);
-  }, []);
   const routes: Route[] = [
     ...draftApps.map(({ item, draft }): Route => ({
       path: draftPath(item),
@@ -111,16 +103,15 @@ export function DiscoverShell({
   const demoPage = new URLSearchParams(search).get("demoPage");
   const shown = routes.find((route) => route.path === demoPage);
   const viewingApp = trading && !shown;
-  const current = path === story.pathname && !shown && !viewingApp;
   routes.unshift({
     path: story.pathname,
-    current: viewingApp ? "apps" : shown?.current,
+    current: viewingApp ? "apps" : (shown?.current ?? "discover"),
     page:
       shown?.page ??
       ((): ReactNode => <StartProvider value={chat.start}>{children}</StartProvider>),
   });
   return (
-    <div ref={frame} className="bg-background text-foreground">
+    <div className="bg-background text-foreground">
       <Shell
         session={{
           ...MAYA,
@@ -133,28 +124,6 @@ export function DiscoverShell({
           viewingApp ? { ...chat.api, available: async () => Promise.resolve(false) } : chat.api
         }
       />
-      {pages &&
-        createPortal(
-          <Link
-            href={story.href}
-            title="Discover"
-            aria-current={current ? "page" : undefined}
-            className={cn(
-              "relative flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring",
-              current && "text-brand-strong hover:text-brand-strong",
-            )}
-          >
-            <Compass className="size-4" />
-            <span className="max-sm:sr-only">Discover</span>
-            {current && (
-              <Selection
-                group="top-bar-current"
-                className="inset-x-2.5 -bottom-3 h-0.5 rounded-full bg-brand"
-              />
-            )}
-          </Link>,
-          pages,
-        )}
     </div>
   );
 }

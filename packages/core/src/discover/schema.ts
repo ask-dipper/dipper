@@ -1,0 +1,78 @@
+import Type, { type Static } from "typebox";
+import { strict } from "../strict.ts";
+
+export const categories = [
+  "Collections",
+  "App templates",
+  "Questions",
+  "Routines",
+  "Alerts",
+  "Skills",
+  "Connectors",
+  "Data models",
+  "Context templates",
+] as const;
+export const libraryFilters = [
+  "All in library",
+  "Mine",
+  "Shared with me",
+  "Workspace",
+  "In progress",
+  "Completed",
+  "Saved for later",
+  "For review",
+] as const;
+export const Category = Type.Enum([...categories, "Apps"] as const);
+export type Category = Static<typeof Category>;
+export const LibraryFilter = Type.Enum([...libraryFilters]);
+export type LibraryFilter = Static<typeof LibraryFilter>;
+export const ListingId = Type.String({ minLength: 1, maxLength: 240 });
+export const Listing = Type.Object(
+  {
+    id: ListingId,
+    category: Category,
+    title: Type.String(),
+    description: Type.String(),
+    author: Type.String(),
+    audience: Type.String(),
+    requirements: Type.Array(Type.String()),
+    ready: Type.Boolean(),
+    status: Type.String(),
+    action: Type.String(),
+    saved: Type.Boolean(),
+    library: Type.Array(LibraryFilter),
+    path: Type.Optional(Type.String()),
+    method: Type.Optional(Type.String()),
+    prompt: Type.Optional(Type.String()),
+  },
+  strict,
+);
+export type Listing = Static<typeof Listing>;
+export const Catalogue = Type.Array(Listing);
+
+export const Browse = Type.Object(
+  {
+    text: Type.Optional(Type.String()),
+    category: Type.Optional(Category),
+    library: Type.Optional(LibraryFilter),
+    ready: Type.Optional(Type.Boolean()),
+  },
+  strict,
+);
+export type Browse = Static<typeof Browse>;
+
+export function matches(item: Listing, { text = "", category, library, ready }: Browse): boolean {
+  const words = [item.title, item.description, item.category, item.author, ...item.requirements]
+    .join(" ")
+    .toLowerCase();
+  return (
+    (category === undefined || category === item.category) &&
+    (library === undefined || item.library.includes(library)) &&
+    (ready === undefined || item.ready === ready) &&
+    text
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .every((word) => words.includes(word))
+  );
+}
