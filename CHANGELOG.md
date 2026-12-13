@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: a bucket reader needs a private settings file outside the client repo. Upgrade step: [check the bucket key file and Docker access](docs/new-client.md#bucket-backed-ducklake) before a restart or lake move.
+
 ## 0.4.0
 
 - Breaking: a client's web log, listener and server lock are private to the hosting account. Upgrade step: [check the data directory and existing web files](docs/new-client.md#keep-settings-files-private) before restarting.
