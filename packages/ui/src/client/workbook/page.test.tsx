@@ -5,6 +5,7 @@ import { appPageApi } from "../../../test/client/pages/app-page-fixtures.ts";
 import { appSummary, draftView } from "../../../test/client/fake-api.ts";
 import { reportWrote } from "../data/change-signal.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
+import { ApiError } from "../response.ts";
 import { SheetTabs } from "./tabs.tsx";
 
 const tab = { id: "sheet-1", name: "Sheet1" };
@@ -47,7 +48,7 @@ test("an agent edit offers to reload the newer workbook without replacing the op
   expect(getApp).toHaveBeenCalledTimes(2);
 });
 
-test("an editor can name and add a blank sheet, reserving existing names regardless of case", () => {
+test("an editor can name and add a blank sheet, reserving existing names regardless of case", async () => {
   const add = vi.fn();
   const select = vi.fn();
   render(
@@ -56,12 +57,12 @@ test("an editor can name and add a blank sheet, reserving existing names regardl
       gridId="grid"
       active={tab.id}
       select={select}
-      add={add}
+      actions={{ blank: add, upload: vi.fn(), available: 5000 }}
     />,
   );
   fireEvent.click(screen.getByRole("tab", { name: "Plan" }));
   expect(select).toHaveBeenCalledWith("plan");
-  fireEvent.click(screen.getByRole("button", { name: "Add sheet" }));
+  await chooseSheet("Blank sheet");
   const name = screen.getByRole("textbox", { name: "Sheet name" });
   fireEvent.change(name, { target: { value: "plan" } });
   const submit = screen.getByRole("button", { name: "Add blank sheet" });
@@ -69,6 +70,49 @@ test("an editor can name and add a blank sheet, reserving existing names regardl
   fireEvent.change(name, { target: { value: "Forecast" } });
   fireEvent.click(submit);
   expect(add).toHaveBeenCalledWith("Forecast");
+});
+
+async function chooseSheet(name: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Add sheet" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
+test("CSV preview is local, cancellation sends nothing, and a failed import leaves the preview open", async () => {
+  const upload = vi.fn(async () =>
+    Promise.reject(
+      new ApiError("The spreadsheet has changed. Reload it.", { code: "invalid_input" }),
+    ),
+  );
+  const actions = { blank: vi.fn(), upload, available: 100 };
+  render(
+    <SheetTabs tabs={[tab]} gridId="grid" active={tab.id} select={vi.fn()} actions={actions} />,
+  );
+  const start = async () => {
+    await chooseSheet("Upload CSV");
+    const file = new File(["SKU,Growth\n002,5%"], "Assumptions.csv");
+    fireEvent.change(screen.getByLabelText("CSV file"), { target: { files: [file] } });
+    expect(await screen.findByText("002")).toBeDefined();
+    expect(screen.getByText("Percent")).toBeDefined();
+    expect(screen.getByDisplayValue("Assumptions")).toBeDefined();
+  };
+  await start();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(upload).not.toHaveBeenCalled();
+  await start();
+  const submit = screen.getByRole("button", { name: "Import sheet" });
+  const name = screen.getByRole("textbox", { name: "Sheet name" });
+  fireEvent.change(name, { target: { value: "SHEET1" } });
+  expect(submit.hasAttribute("disabled")).toBe(true);
+  fireEvent.change(name, { target: { value: "Rates" } });
+  fireEvent.click(submit);
+  expect(await screen.findByText(/spreadsheet has changed/u)).toBeDefined();
+  expect(screen.getByText("002")).toBeDefined();
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(upload).toHaveBeenCalledWith(
+    "Rates",
+    expect.objectContaining({ A2: { text: "002" }, B2: { value: 0.05, format: "0%" } }),
+  );
+  expect(actions.blank).not.toHaveBeenCalled();
 });
 
 test("reviews the exact workbook draft and names its consumers before publishing", async () => {

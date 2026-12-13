@@ -5,6 +5,7 @@ import {
   type WorkbookOp,
   type WorkbookSheet,
   MAX_WORKBOOK_CELLS,
+  MAX_WORKBOOK_BYTES,
   MAX_SHEETS,
 } from "@dipper/contracts";
 import { applyName, rangesProblem } from "./workbook/names.ts";
@@ -57,7 +58,7 @@ function definitionProblem(book: Workbook): string | undefined {
   if (count > MAX_WORKBOOK_CELLS) {
     return "A spreadsheet can have up to 5,000 cells with content or formatting.";
   }
-  if (Buffer.byteLength(JSON.stringify(book)) > 500_000) {
+  if (Buffer.byteLength(JSON.stringify(book)) > MAX_WORKBOOK_BYTES) {
     return "This spreadsheet is too large to save. Use less text or fewer cells.";
   }
   return rangesProblem(book);

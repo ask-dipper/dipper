@@ -8,6 +8,7 @@ export const SHEET_ROWS = 1000;
 export const SHEET_COLUMNS = 52;
 export const MAX_SHEETS = 20;
 export const MAX_WORKBOOK_CELLS = 5000;
+export const MAX_WORKBOOK_BYTES = 500_000;
 export const SheetName = Type.String({
   minLength: 1,
   maxLength: 31,

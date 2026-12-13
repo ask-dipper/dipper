@@ -103,11 +103,15 @@ export function changes(before: WorkbookSheet[], after: WorkbookSheet[]): Workbo
   return ops;
 }
 
-function checkSize(sheets: WorkbookSheet[]) {
+export function availableCells(sheets: WorkbookSheet[]): number {
   const count = sheets
     .filter((s) => s.kind === "sheet")
     .reduce((sum, sheet) => sum + Object.keys(sheet.cells).length, 0);
-  if (count > MAX_WORKBOOK_CELLS) {
+  return MAX_WORKBOOK_CELLS - count;
+}
+
+function checkSize(sheets: WorkbookSheet[]) {
+  if (availableCells(sheets) < 0) {
     throw new ApiError(
       "Up to 5,000 cells can have content or formatting. Undo the change or clear some cells, then retry.",
       { code: "invalid_input" },

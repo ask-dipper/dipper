@@ -1,13 +1,20 @@
-import type { DraftView, Workbook, WorkbookOp, OutputInfo } from "@dipper/core/browser";
+import type {
+  DraftView,
+  Workbook,
+  WorkbookOp,
+  OutputInfo,
+  WorkbookSheet,
+} from "@dipper/core/browser";
 import { CheckIcon, EyeIcon, LockKeyholeIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
+import { ApiError } from "../response.ts";
 import type { Api } from "../api.ts";
 import { beforePageChange } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import type { Editor, Focus } from "./editor.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
-import { workbookWriter, type SaveState } from "./save.ts";
+import { availableCells, workbookWriter, type SaveState } from "./save.ts";
 import { openWithDraft } from "../drafts/open.ts";
 import { ReviewDraft } from "./review.tsx";
 import { Ranges } from "./ranges.tsx";
@@ -339,26 +346,53 @@ export function WorkbookPage(props: PageProps): ReactNode {
 }
 
 type Grid = ReturnType<typeof useWorkbook>;
-function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Grid }) {
-  const { api, app, show, editable, outputs, reopen } = page;
-  const { writer, editor, tabs, highlighted, state, version } = grid;
-  async function change(op: WorkbookOp) {
-    if (!editor || !(await editor.finish())) {
-      return;
-    }
-    await writer.flush();
-    if (writer.pending()) {
-      throw new Error("Finish saving the spreadsheet first.");
-    }
-    const focus = editor.focus();
-    await api.editWorkbook(app, writer.snapshot().revision, [op]);
-    const next = await latestView(api, app, focus);
-    if (next) {
-      show(next);
-    } else {
-      reopen();
-    }
+async function commit(page: GridProps, grid: Grid, ops: WorkbookOp[], focus?: Focus) {
+  const { api, app, show, reopen } = page;
+  const { editor, writer } = grid;
+  if (!editor || !(await editor.finish())) {
+    throw new ApiError("Finish editing the current cell first.");
   }
+  await writer.flush();
+  if (writer.pending()) {
+    throw new ApiError("Finish saving the spreadsheet first.");
+  }
+  const destination = focus ?? editor.focus();
+  await api.editWorkbook(app, writer.snapshot().revision, ops);
+  // The change already succeeded. Reopen on a failed read instead of submitting it twice.
+  const next = await latestView(api, app, destination).catch(() => undefined);
+  if (next) {
+    show(next);
+  } else {
+    reopen();
+  }
+}
+
+function sheetActions(page: GridProps, grid: Grid) {
+  if (!page.editable || !grid.editor) {
+    return undefined;
+  }
+  return {
+    blank: grid.editor.add,
+    available: availableCells(grid.writer.snapshot().sheets),
+    upload: async (name: string, cells: WorkbookSheet["cells"]) => {
+      const sheetId = `sheet-${crypto.randomUUID()}`;
+      await commit(
+        page,
+        grid,
+        [
+          { op: "addSheet", sheetId, name },
+          { op: "setCells", sheetId, cells },
+        ],
+        { name, sheetId, range: "A1" },
+      );
+    },
+  };
+}
+
+function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Grid }) {
+  const { api, app, editable, outputs, reopen } = page;
+  const { editor, tabs, highlighted, state, version } = grid;
+  const change = async (op: WorkbookOp) => commit(page, grid, [op]);
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span
@@ -406,7 +440,7 @@ function Source({ grid }: { readonly grid: Grid }) {
 
 function SheetSurface(props: GridProps): ReactNode {
   const gridId = useId();
-  const { heading, editable, reopen } = props;
+  const { heading, reopen } = props;
   const grid = useWorkbook(props);
   const { host, editor, failed, tabs, active, state, retry, revision } = grid;
   return (
@@ -450,7 +484,7 @@ function SheetSurface(props: GridProps): ReactNode {
         tabs={tabs}
         active={active}
         select={(id) => editor?.select(id)}
-        add={editable ? editor?.add : undefined}
+        actions={sheetActions(props, grid)}
       />
     </main>
   );

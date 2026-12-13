@@ -41,6 +41,7 @@ export {
   SHEET_ROWS,
   MAX_SHEETS,
   MAX_WORKBOOK_CELLS,
+  MAX_WORKBOOK_BYTES,
   type WorkbookSheet,
 } from "@dipper/contracts";
 export { kpi } from "@dipper/contracts";
@@ -333,7 +334,7 @@ export {
 } from "@dipper/contracts";
 export { says, saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./chat/thinking.ts";
-export { SEED_FILE_CAP } from "./dbt/seed-csv.ts";
+export { parseCsv, SEED_FILE_CAP } from "./dbt/seed-csv.ts";
 export {
   LineageConsumerKind,
   LineageEdge,

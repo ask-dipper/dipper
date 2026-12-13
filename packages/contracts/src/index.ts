@@ -203,6 +203,7 @@ export {
   SHEET_ROWS,
   MAX_SHEETS,
   MAX_WORKBOOK_CELLS,
+  MAX_WORKBOOK_BYTES,
   type WorkbookSheet,
 } from "./apps/workbook.ts";
 export { position, addressOf, rectangle, addresses, definedReference } from "./apps/coordinates.ts";
