@@ -88,6 +88,7 @@ describe("mart.rows", () => {
     expect(await read()).toMatchObject({
       result: { rows: [{ sales_channel: `${"w".repeat(200)}…` }] },
     });
+    expect(cube.queries.at(-1)).toMatchObject({ limit: 5 });
     cube.replies.push(reply(IN_MARTS), long("w".repeat(4000)));
     expect(await read(4000)).toMatchObject({
       result: { rows: [{ sales_channel: "w".repeat(4000) }] },

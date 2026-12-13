@@ -1,8 +1,6 @@
-// How Dipper reads a load's raw tables itself (concept/connectors.md#looking-at-raw-tables): through
-// Cube, with Cube's own read-only login, from a draft the live model never holds. Dipper still
-// holds no warehouse login. The draft is one cube that only the request signed with its id can
-// query: over the warehouse's own list of columns, or over a few rows of one table.
-import Type, { type TInteger, type TOptional } from "typebox";
+// Warehouse table discovery and samples for sources, marts, cube joins and dbt cleanup.
+// Cube reads through a temporary draft with its own read-only login. Only a request signed
+// with the draft's id can query it.
 import { Document } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -10,8 +8,8 @@ import type { CubeConnection } from "../cube/client.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
-import { quotedName as quoted, textLiteral } from "../warehouse/sql-text.ts";
-import { LONGEST_TEXT } from "./raw-result.ts";
+import { quotedName as quoted, textLiteral } from "./sql-text.ts";
+import { MOST_TEXT } from "./sample-rows.ts";
 
 /** The draft cube's name, which no client's model uses. */
 export const RAW_LOOK_CUBE = "dipper_raw_look";
@@ -21,26 +19,7 @@ const FILE = `model/cubes/${CUBE}.yml`;
 /** A dataset's name as SQL takes it with no quotes, so it is safe inside the cube's SQL. */
 const DATASET = /^[A-Za-z_][A-Za-z0-9_$]*$/u;
 
-/** The most rows of one table a look reads. */
-export const MOST_ROWS = 50;
-
-/**
- * The most of one value a look gives when nobody says: longer text is cut, and says so with an
- * ellipsis. A look can ask for up to LONGEST_TEXT instead.
- */
-export const MOST_TEXT = 200;
-
-/** A command's `characters`: the most of each value it gives, up to LONGEST_TEXT. */
-export const charactersAsked = (more = ""): TOptional<TInteger> =>
-  Type.Optional(
-    Type.Integer({
-      minimum: 1,
-      maximum: LONGEST_TEXT,
-      description: `The most characters of each value, 1 to ${LONGEST_TEXT.toLocaleString("en-US")}. Longer text is cut, with an ellipsis. Left out, ${String(MOST_TEXT)}.${more}`,
-    }),
-  );
-
-/** One raw table as the warehouse lists it. */
+/** One table as the warehouse lists it. */
 export interface FoundTable {
   /** The database or lake the table is in, as the warehouse names it. */
   readonly catalog: string;

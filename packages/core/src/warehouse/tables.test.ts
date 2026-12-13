@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { columnsCube, rowsCube } from "./raw-read.ts";
+import { columnsCube, rowsCube } from "./tables.ts";
 
 describe("the draft cube a look reads", () => {
   it("lists a dataset's columns whatever case the warehouse keeps names in", () => {

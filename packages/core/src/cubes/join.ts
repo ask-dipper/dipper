@@ -18,7 +18,7 @@ import {
 import { runInCube, writeChecked } from "../model/publish.ts";
 import { refuseUsedJoin } from "../model-uses.ts";
 import { addJoin, addMember, dropJoin } from "../model/write.ts";
-import { readTablesNamed } from "../sources/raw-read.ts";
+import { readTablesNamed } from "../warehouse/tables.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
 import { countKey } from "./key-count.ts";
 import { keySql, testsKey } from "./key-sql.ts";

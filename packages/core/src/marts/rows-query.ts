@@ -3,14 +3,8 @@
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import {
-  cut,
-  MOST_TEXT,
-  RAW_LOOK_CUBE,
-  runRawLook,
-  textUpTo,
-  type FoundTable,
-} from "../sources/raw-read.ts";
+import { MOST_TEXT } from "../warehouse/sample-rows.ts";
+import { cut, RAW_LOOK_CUBE, runRawLook, textUpTo, type FoundTable } from "../warehouse/tables.ts";
 import { quotedName as quoted, textLiteral } from "../warehouse/sql-text.ts";
 
 const MartFilterOperator = Type.Enum([
