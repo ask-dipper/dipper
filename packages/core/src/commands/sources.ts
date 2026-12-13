@@ -8,8 +8,6 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import {
-  blockOf,
-  checkBlock,
   clientBlocks,
   type ClientBlocks,
   neededSettings,
@@ -20,7 +18,7 @@ import { readLibrary, unknownSource, type Preset } from "../sources/library.ts";
 import { findPresetOrPipe } from "../pipes/keys.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 import { AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
-import { addSource, requiredKey } from "../sources/turn-on.ts";
+import { addSource } from "../sources/turn-on.ts";
 import { sourcesOf } from "../sources/setup.ts";
 
 const SourceName = Type.Object(
@@ -191,41 +189,6 @@ export const sourceAdd = defineCommand({
   role: "developer",
   run: async (input, context) => {
     const { placement } = await placementFor(context, input.source, input.connection);
-    const { preset } = placement;
-    const key = await requiredKey(context, placement);
-    const cadence = cadenceFor(preset, input.cadence);
-    const start =
-      input.start ??
-      context
-        .now()
-        .toISOString()
-        .replace(/\.\d{3}Z$/u, "Z");
-    const block = blockOf(preset, {
-      ...(cadence === undefined ? {} : { cadence }),
-      start,
-      ...(input.historyStart === undefined ? {} : { historyStart: input.historyStart }),
-      ...(input.settings === undefined ? {} : { settings: input.settings }),
-    });
-    checkBlock(placement, block);
-    return { result: await addSource(context, placement, block, key) };
+    return { result: await addSource(context, placement, input) };
   },
 });
-
-/** The cadence to write: the one asked for if the preset allows it, daily or its slowest if not. */
-function cadenceFor(preset: Preset, asked: string | undefined): string | undefined {
-  const { cadences } = preset;
-  if (cadences.length === 0) {
-    if (asked !== undefined) {
-      throw new CommandError("invalid_input", `${preset.source} runs by hand, with no schedule.`);
-    }
-    return undefined;
-  }
-  const chosen = asked ?? (cadences.includes("daily") ? "daily" : cadences.at(-1));
-  if (chosen === undefined || !cadences.includes(chosen)) {
-    throw new CommandError(
-      "invalid_input",
-      `${preset.source}'s schedule takes ${cadences.join(", ")}.`,
-    );
-  }
-  return chosen;
-}

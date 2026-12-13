@@ -389,6 +389,21 @@ describe("source.key.remove", () => {
 });
 
 describe("source.add", () => {
+  it("defaults to a daily schedule starting at the current whole second", async () => {
+    const { context, clientYaml } = await setUp();
+    await runCommand("source.key.set", KEY, context);
+    const result = await runCommand(
+      "source.add",
+      { source: "klaviyo" },
+      {
+        ...context,
+        now: () => new Date("2026-11-01T07:15:23.987Z"),
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(await clientYaml()).toContain('start: "2026-11-01T07:15:23Z"\n      refresh: daily');
+  });
+
   it("adds the block to client.yaml as the person, and Dagster lists the load", async () => {
     const { context, clientYaml, repoDir } = await setUp();
     await runCommand("source.key.set", KEY, context);
