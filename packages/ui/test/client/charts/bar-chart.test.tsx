@@ -38,6 +38,31 @@ it("keeps the existing rounded bounds for bars whose values are all zero", async
   expect(screen.getByText("0, 120")).toBeDefined();
 });
 
+it.each(["vertical", "horizontal"] as const)(
+  "caps the gap toward zero at the segment's size in a %s negative stack",
+  async (orientation) => {
+    const data = [{ name: "Refunds", a: -10, b: -5, c: -0.001 }];
+    const { container } = render(
+      <BarChart data={data} orientation={orientation} stacked animationDuration={0}>
+        <Bar dataKey="a" stackGap={1} />
+        <Bar dataKey="b" stackGap={1} />
+        <Bar dataKey="c" stackGap={1} />
+      </BarChart>,
+    );
+    const bars = await waitFor(() => {
+      const found = container.querySelectorAll("rect[data-bar-index]");
+      expect(found).toHaveLength(3);
+      return found;
+    });
+    const vertical = orientation === "vertical";
+    const start = (i: number) => Number(bars.item(i).getAttribute(vertical ? "y" : "x"));
+    const size = (i: number) => Number(bars.item(i).getAttribute(vertical ? "height" : "width"));
+    const gap = vertical ? start(1) - start(0) - size(0) : start(0) - start(1) - size(1);
+    expect(gap).toBeCloseTo(1);
+    expect(size(2)).toBe(0);
+  },
+);
+
 function HoverPoint() {
   const { tooltipData } = useChart();
   return (
