@@ -1,30 +1,7 @@
 import { scaleLinear } from "@visx/scale";
-import type { ReferenceAreaConfig } from "./reference-area-config.ts";
 import { groupLinesByYAxisId, type LineConfig, normalizeYAxisId } from "./y-axis-scales.ts";
 
 export type YDomain = [number, number];
-
-/** Keep horizontal reference bands (including single-bound reference lines) on scale. */
-export function includeReferenceAreas(
-  domains: Record<string, YDomain>,
-  areas: readonly ReferenceAreaConfig[],
-): Record<string, YDomain> {
-  const result = { ...domains };
-  for (const { yAxisId, y1, y2 } of areas) {
-    const bounds = [y1, y2].filter(
-      (value): value is number => typeof value === "number" && Number.isFinite(value),
-    );
-    if (bounds.length === 0) {
-      continue;
-    }
-    const current = result[yAxisId] ?? [0, 100];
-    result[yAxisId] = niceYDomain([
-      Math.min(current[0], ...bounds),
-      Math.max(current[1], ...bounds),
-    ]);
-  }
-  return result;
-}
 
 /** Apply visx `nice()` to raw domain endpoints for stable grid ticks. */
 export function niceYDomain(domain: YDomain): YDomain {

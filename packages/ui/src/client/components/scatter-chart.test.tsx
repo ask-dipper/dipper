@@ -168,7 +168,7 @@ describe("ScatterChart", () => {
     );
     expect(new Set(rows).size).toBe(2);
     // The y line is a series chart's: one line across the plot.
-    const across = container.querySelector(".chart-reference-area line");
+    const across = container.querySelector(".chart-reference-line");
     expect(across?.getAttribute("y1")).toBe(across?.getAttribute("y2"));
     expect(screen.getByText("Busy day 40")).toBeTruthy();
     expect(screen.getByText("Median 20")).toBeTruthy();

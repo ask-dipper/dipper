@@ -1,7 +1,7 @@
 // A chart's reference lines (concept/apps.md#reference-lines): a dashed line across the plot at
 // each level, over the series, and what each is at its right end.
 import type { ReactNode } from "react";
-import { useChartStable, ReferenceArea } from "@dipper/charts";
+import { useChartStable, ReferenceLine } from "@dipper/charts";
 import type { ReferenceMark } from "../data/reference-lines.ts";
 
 /** The height a line's text needs, in pixels, so two texts never overlap. */
@@ -9,13 +9,10 @@ const TEXT_HEIGHT = 14;
 /** The gap between a line and its text, and between the text and the plot's right edge. */
 const GAP = 4;
 
-/**
- * The lines themselves. Bklit reads each one's level from the element to keep it on the y scale,
- * so they are the chart's own children, not a component around them.
- */
+/** The chart reads each line's level from its children to fit the y axis. */
 export function referenceLines(marks: readonly ReferenceMark[]): ReactNode[] {
   return marks.map((mark) => (
-    <ReferenceArea key={`reference-${mark.key}`} y1={mark.value} stroke={mark.color} />
+    <ReferenceLine key={`reference-${mark.key}`} value={mark.value} stroke={mark.color} />
   ));
 }
 

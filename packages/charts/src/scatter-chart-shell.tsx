@@ -14,11 +14,11 @@ import {
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase.ts";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains, LogAxes, type LogAxesValue } from "./fixed-domains.tsx";
-import { extractReferenceAreaConfigs } from "./reference-area-config.ts";
+import { includeReferenceLines } from "./reference-line.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
 import { useChartPhaseOrchestrator } from "./use-chart-phase-orchestrator.ts";
 import { buildYScalesForLines, getPrimaryYScale } from "./y-axis-scales.ts";
-import { includeReferenceAreas, type YDomain } from "./y-domain-utils.ts";
+import type { YDomain } from "./y-domain-utils.ts";
 import { numberOf, numberX, type NumberX } from "./x-model.ts";
 
 export interface ScatterChartInnerProps {
@@ -102,7 +102,6 @@ function useScatterScales(
   const { fixed, log } = axes;
   const x = useScatterX(props, innerWidth, axes);
 
-  const referenceAreas = useMemo(() => extractReferenceAreaConfigs(children), [children]);
   const yScales = useMemo(() => {
     const scales = buildYScalesForLines({
       lines,
@@ -110,11 +109,11 @@ function useScatterScales(
       innerHeight,
       resolveDomain: (dataKeys) => numericYDomain(data, dataKeys),
     });
-    const domains = includeReferenceAreas(
+    const domains = includeReferenceLines(
       Object.fromEntries(
         Object.entries(scales).map(([axis, scale]) => [axis, domainPair(scale.domain())]),
       ),
-      referenceAreas,
+      children,
     );
     const fixedY = fixed["y"];
     if (log.y && fixedY !== undefined) {
@@ -136,7 +135,7 @@ function useScatterScales(
               .nice(),
       ]),
     );
-  }, [data, fixed, innerHeight, lines, log.y, referenceAreas]);
+  }, [children, data, fixed, innerHeight, lines, log.y]);
 
   const yScale = getPrimaryYScale(
     yScales,
