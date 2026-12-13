@@ -259,10 +259,9 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ],
   [
     "request.send",
-    (input) => ({
+    (input, shown) => ({
       question: `Request developer help with ${String(fieldsOf(input).get("dependency"))}?`,
-      allowing:
-        "The workspace developers in the preview will see your identity and this dependency in Library. No email is sent.",
+      allowing: shown?.summary ?? "Review who receives this request again.",
     }),
   ],
   [

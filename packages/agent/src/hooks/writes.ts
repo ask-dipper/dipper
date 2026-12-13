@@ -110,7 +110,16 @@ function writeOpenSpec(
   input: unknown,
   shown: WritePreview,
   routine: Routine | undefined,
-): WriteOpenSpec {
+): WriteOpenSpec | { block: string } {
+  if (
+    key.command === "request.send" &&
+    (shown.summary === undefined || shown.summary.length === 0)
+  ) {
+    return {
+      block:
+        "Run request.preview again to check the current recipients. If none are listed, ask an admin to add a developer.",
+    };
+  }
   if (isRecurringRoutineCreate(key.command, input)) {
     return { question: routineCreateQuestion(key.command, input), testRun: true };
   }
@@ -181,6 +190,9 @@ export async function checkWrite(
   const id = `write-${call.id}`;
   const shown = await write.as.preview(key.command, write.input);
   const spec = writeOpenSpec(key, write.input, shown, routine);
+  if ("block" in spec) {
+    return spec;
+  }
   const { question } = spec.question;
   const judged = { callId: call.id, command: write.command, input: write.input, question };
   if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
@@ -248,6 +260,9 @@ async function askScript(
     const shown = await as.preview(command, input);
     // A script can neither use nor create a standing grant.
     const spec = writeOpenSpec(key, input, shown, undefined);
+    if ("block" in spec) {
+      return spec.block;
+    }
     await openWrite(runtime, { id: `write-${call.id}`, key, spec }, api, context);
   } else {
     const question = await runQuestion(as, asks);

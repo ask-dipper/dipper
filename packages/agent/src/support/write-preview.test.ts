@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contextFor, fixtureRepo, runCommand } from "@dipper/core";
 import { expect, it, onTestFinished } from "bun:test";
+import { RequestPreview } from "@dipper/core/browser";
+import { Value } from "typebox/value";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { writePreview } from "./write-preview.ts";
 import type { Workspace } from "./commands.ts";
@@ -54,6 +56,24 @@ it("includes only the changes from the named draft version and omits them for ba
     const batch = await writePreview(as, "app.publish", input, "names");
     expect(batch.title).toBe(preview.title);
     expect(batch.summary).toBeUndefined();
+  }
+});
+
+it("only names recipients for the current audience in hosted and Mac request approvals", async () => {
+  const { hosted, remote } = await agents();
+  const dependency = "Inventory";
+  const response = await runCommand("request.preview", { dependency }, hosted);
+  if (!response.ok || !Value.Check(RequestPreview, response.result)) {
+    throw new Error("No request preview");
+  }
+  const input = { dependency, audience: response.result.audience };
+  for (const as of [hosted, remote]) {
+    const preview = await writePreview(as, "request.send", input);
+    expect(preview.summary).toContain("dev@acme.com");
+    expect(preview.summary).not.toContain("support@dipper.dev");
+    const stale = await writePreview(as, "request.send", { dependency, audience: "0".repeat(64) });
+    expect(stale.summary).toBeUndefined();
+    expect((await writePreview(as, "request.send", input, "names")).summary).toBeUndefined();
   }
 });
 

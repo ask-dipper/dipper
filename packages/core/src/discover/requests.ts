@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { Value } from "typebox/value";
+import { listed } from "../listed.ts";
 import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
@@ -10,7 +12,7 @@ import {
   DependencyRequest,
   type RequestView,
   type RequestPreview,
-  type SendRequest,
+  SendRequest,
 } from "./request-schema.ts";
 
 const stored = records("requests", DependencyRequest);
@@ -82,6 +84,22 @@ function plan(acl: Access, dependency: string, rows: DependencyRequest[]): Reque
 export async function previewRequest(ctx: Context, dependency: string): Promise<RequestPreview> {
   return plan(await access(ctx), dependency, stored.list(ctx));
 }
+
+/** Only the human approval card sees these addresses. Recheck the audience again at send time. */
+export async function requestSummary(ctx: Context, input: unknown): Promise<string | undefined> {
+  if (!Value.Check(SendRequest, input)) {
+    return undefined;
+  }
+  const { developers, audience, request } = await previewRequest(ctx, input.dependency);
+  if (audience !== input.audience || developers.length === 0) {
+    return undefined;
+  }
+  if (request && request.status !== "Cancelled" && !request.reroute) {
+    return "This request is already in Library. No new request will be sent.";
+  }
+  return `${listed(developers)} will see your name and the missing dependency in Library. No email is sent.`;
+}
+
 function shown(acl: Access, row: DependencyRequest | undefined): RequestView {
   const value = row === undefined ? undefined : present(acl, row);
   if (!value) {

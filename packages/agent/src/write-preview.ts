@@ -4,6 +4,7 @@ import {
   draftsIn,
   findApp,
   removeSummary,
+  requestSummary,
   type Context,
 } from "@dipper/core";
 import { fieldsOf, writeTarget } from "./conversations/write-input.ts";
@@ -32,7 +33,7 @@ async function appNames(
 }
 
 /**
- * What the draft changes, when the call publishes one at the version it names, or what a remove
+ * Who receives a request, what a draft changes at the named version, or what a remove
  * deletes, when its question says so, such as a dbt snapshot's history. A draft that moved past
  * that version has no summary: the publish is refused, so nothing of it goes live.
  */
@@ -41,6 +42,9 @@ async function publishSummary(
   name: string,
   input: unknown,
 ): Promise<string | undefined> {
+  if (name === "request.send") {
+    return requestSummary(as, input);
+  }
   const together = draftsIn(name, input);
   if (together !== undefined) {
     const lines = await Promise.all(together.map(async (one) => publishSummary(as, name, one)));

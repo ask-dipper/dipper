@@ -36,7 +36,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Keep notes on apps, components, datasets and other items. Review shared context and follow references. Deleting an app keeps linked notes as references with their original access. Upgrade step: none.
 
-- Ask workspace developers for missing data in Discover. See who receives the request and track it through Library. Upgrade step: none.
+- Ask workspace developers for missing data in Discover. Review the recipients in chat or the app and track the request in Library. Upgrade step: for Dipper Pi, update the workspace and Pi together.
 
 - Preview app templates with sample data. Save a layout privately, review before sharing, or turn one into an editable draft in Apps. Upgrade step: none.
 

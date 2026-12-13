@@ -73,6 +73,15 @@ const lastAnswer = (seen: Message[][]) =>
   JSON.stringify((seen.at(-1) ?? []).findLast((message) => message.role === "user"));
 
 describe("a code run's changes that would ask", () => {
+  it("refuses a scripted request when the recipient preview is out of date", async () => {
+    const seen: Message[][] = [];
+    const input = { dependency: "Inventory", audience: "0".repeat(64) };
+    const t = await started([["request.send", input]], seen);
+    expect(questionsIn(t.events)).toHaveLength(0);
+    expect(JSON.stringify(seen)).toContain("Run request.preview again");
+    await t.close();
+  });
+
   it("refuses a combined access change and app publish", async () => {
     const seen: Message[][] = [];
     const t = await started([access, ["app.publish", { app: "weekly-sales", version: 1 }]], seen);
