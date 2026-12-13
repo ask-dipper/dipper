@@ -1,0 +1,35 @@
+name: Developer task
+description: Scope one piece of work for a roadmap feature.
+projects: ["ask-dipper/1"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use made-up examples. Keep client details, data and secrets private.
+        After filing, link this task as a sub-issue of the feature.
+  - type: input
+    id: feature
+    attributes:
+      label: Parent feature
+      placeholder: "#123"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Describe one change or check. Link the relevant design and note what belongs in other tasks.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Give observable results and the tests or steps that verify them.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and open questions
+      description: Link any blocking issues and explain what needs to happen before work can start.
