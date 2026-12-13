@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Try a routine or alert on your own data before scheduling it. Save a private example, share it independently, and open active controls from Library. Upgrade step: none.
+
 - Create a personal skill in Discover, share a live version, or keep an independent copy. Submit a method for workspace approval and manage who can run it. Upgrade step: none.
 
 - Ask a question from Discover or draft your own in chat. Share its wording and required data without sharing answers or granting access. Upgrade step: none.

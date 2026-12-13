@@ -74,6 +74,7 @@ import { healthCommands } from "./commands/context-health.ts";
 import { overviewsCommands } from "./commands/overviews.ts";
 import { questionsCommands } from "./commands/questions.ts";
 import { personalSkillCommands } from "./commands/personal-skills.ts";
+import { examplesCommands } from "./commands/examples.ts";
 import { catalogueCommands } from "./commands/catalogue.ts";
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
@@ -169,6 +170,7 @@ import { recorded } from "./usage/record.ts";
 export const commands: readonly Command[] = [
   discover,
   ...catalogueCommands,
+  ...examplesCommands,
   ...personalSkillCommands,
   ...questionsCommands,
   ...overviewsCommands,

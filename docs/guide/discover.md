@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove, skill.inspect, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.request, skill.withdraw, skill.review, skill.delete]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove, skill.inspect, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.request, skill.withdraw, skill.review, skill.delete, example.get, example.plan, example.try, example.check, example.create, example.share, example.remove, routine.create, alert.create]
 ---
 
 # Find and save work in Discover
@@ -85,6 +85,24 @@ method in Library → For review. Withdraw it while waiting, or edit and submit
 again. Approval moves it from Mine into the workspace’s skill files. Everyone can
 run it and see its shared notes. Admins and developers manage the workspace
 method and switches. A Dipper preset can be switched off or copied privately.
+
+### Try a routine or alert
+
+Open an example under Routines or Alerts. The example message uses invented data.
+**Try once** shows what will run. Cancel here to leave it alone. **Check once** tests
+the alert on data you can read without sending email. **Run once in chat** asks for
+one read-only answer. Neither option creates a schedule.
+
+Choose **Customise in chat**, **New routine** or **New alert** to save a private
+example. Check the wording, suggested schedule and intended audience. Share an
+example to give someone a starting point. They get no active schedule, past
+results, permissions or personal context.
+
+Choose **Set up in chat** to start a separate approval. Review the prompt or alert
+condition and workspace time. Approving an alert starts its schedule. When
+creating a routine, choose whether to test it now. Open the live item under
+Library → Mine to go to its conversation controls or Alerts page. Removing
+the example leaves any live schedules alone.
 
 ## What changes and where
 

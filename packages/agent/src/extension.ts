@@ -41,9 +41,9 @@ export function dipperExtension(runtime: Runtime): Extension {
     hooks: [
       hook(ToolTask, {
         beforeTool: async (call, api, context) =>
+          (await checkPreview(call, api, context)) ??
           (await checkHost(runtime, call, api, context)) ??
           (await checkSetRules(runtime, call, api, context)) ??
-          (await checkPreview(call, api, context)) ??
           checkWrite(runtime, call, api, context),
         afterTool: async (call, result, api, context) => {
           const limited = await runAtLimit(runtime, api.conversationId, context);

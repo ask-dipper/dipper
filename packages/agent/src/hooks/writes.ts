@@ -124,7 +124,12 @@ export async function checkPreview(
   api: HookApi,
   context: PiContext,
 ): Promise<{ block: string } | undefined> {
-  if (!chatWrite(call) && call.name !== ASK_TOGETHER && call.name !== PUBLISH_CUBE_DRAFTS) {
+  if (
+    !chatWrite(call) &&
+    call.name !== ASK_TOGETHER &&
+    call.name !== PUBLISH_CUBE_DRAFTS &&
+    sourceOf(call) !== CODE_RUN
+  ) {
     return undefined;
   }
   const page = await api.snapshot(PageDoc, api.conversationId, context);

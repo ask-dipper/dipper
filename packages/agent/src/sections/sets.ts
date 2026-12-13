@@ -49,7 +49,7 @@ export const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "skills",
-    groups: ["question", "collection", "request", "skill", "catalogue"],
+    groups: ["example", "question", "collection", "request", "skill", "catalogue"],
   },
   {
     name: "loads",
