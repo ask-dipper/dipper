@@ -10,7 +10,7 @@ import { readRelations, readSchemas, type Mart } from "../marts/dbt.ts";
 import { nameOf } from "../metrics/draft.ts";
 import { cubesIn, readModel, type Located, type ModelCube } from "../model/model.ts";
 import { peersFlag } from "../model/visibility.ts";
-import { wordingWarnings } from "../metrics/wording-check.ts";
+import { wordingWarnings } from "../model/wording-check.ts";
 import { accessOf, type Readable } from "./access.ts";
 import type { CubeDraft } from "./draft.ts";
 import { findMart, membersOf, type Key } from "./members.ts";
@@ -96,12 +96,8 @@ async function mustBeGroups(context: Context, groups: readonly string[]): Promis
 
 /** Warnings about each metric's names. Throws when another metric has a title. */
 async function wordingOf(context: Context, name: string, draft: CubeDraft): Promise<string[]> {
-  const warned = await Promise.all(
-    draft.metrics.map(async (metric) =>
-      wordingWarnings(context, { ...metric, name: `${name}.${nameOf(metric)}` }),
-    ),
-  );
-  return warned.flat();
+  const metrics = draft.metrics.map((metric) => ({ ...metric, name: `${name}.${nameOf(metric)}` }));
+  return wordingWarnings(context, metrics);
 }
 
 /** The draft's table, its lookups as planned, and the columns it reads: its mart's and theirs. */

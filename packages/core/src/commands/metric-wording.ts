@@ -8,7 +8,7 @@ import { titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { readModel } from "../model/model.ts";
 import { MetricWording } from "../metrics/result.ts";
-import { rewordingWarnings } from "../metrics/wording-check.ts";
+import { rewordingWarnings } from "../model/wording-check.ts";
 import { setWording, type MeasureRef, type Wording } from "../model/wording-edit.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { ICON_NAME } from "@dipper/contracts";
