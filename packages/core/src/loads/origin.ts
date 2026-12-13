@@ -3,8 +3,9 @@
 // page groups a connector's loads and marks the library's.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { connectionOfLoad } from "../sources/load-owner.ts";
-import { presetOfLoad, readLibrary, TABLE, type Preset } from "../sources/library.ts";
+import { connectionsIn, type ConnectionOfLoad } from "../sources/load-owner.ts";
+import { presetOfLoad, readLibrary, type Preset } from "../sources/library.ts";
+import { hasPerTableLoads } from "../sources/placement.ts";
 import { readClientYaml } from "./current.ts";
 import type { Load } from "./runner.ts";
 import { connectorTitle } from "./titles.ts";
@@ -24,7 +25,7 @@ async function libraryOf(context: Pick<Context, "sources">): Promise<readonly Pr
   }
 }
 
-function withPreset(load: Load, presets: readonly Preset[], clientYaml: string | undefined): Load {
+function withPreset(load: Load, presets: readonly Preset[], connectionOf: ConnectionOfLoad): Load {
   if (load.name.startsWith("pipe_")) {
     return { ...load, origin: "pipe" };
   }
@@ -33,8 +34,7 @@ function withPreset(load: Load, presets: readonly Preset[], clientYaml: string |
     return load;
   }
   const { connector } = preset;
-  const perTable = preset.loads.some((job) => job.includes(TABLE));
-  const conn = perTable ? connectionOfLoad(preset, load.name, clientYaml) : undefined;
+  const conn = hasPerTableLoads(preset) ? connectionOf(preset, load.name) : undefined;
   return {
     ...load,
     origin: "library",
@@ -51,11 +51,10 @@ export async function withOrigins(
   loads: readonly Load[],
 ): Promise<Load[]> {
   const presets = await libraryOf(context);
-  const needsYaml =
-    context.repoDir !== undefined &&
-    presets.some((preset) => preset.loads.some((job) => job.includes(TABLE)));
+  const needsYaml = context.repoDir !== undefined && presets.some(hasPerTableLoads);
   const clientYaml = needsYaml ? await readClientYaml({ repoDir: context.repoDir }) : undefined;
-  return loads.map((load) => withPreset(load, presets, clientYaml));
+  const connectionOf = connectionsIn(clientYaml);
+  return loads.map((load) => withPreset(load, presets, connectionOf));
 }
 
 /** One load, as withOrigins gives it. */

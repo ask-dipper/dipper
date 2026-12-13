@@ -51,6 +51,43 @@ describe("overlapping per-tab job names", () => {
       result: { loads: [{ connection: { name: "catalog" } }] },
     });
   });
+  it("resolves every tab from this listing's configuration and sees a changed owner next time", async () => {
+    const { context, loads, path } = await setup("eu_prices", "other");
+    loads.list.mockResolvedValue([
+      load(JOB, "catalog_eu"),
+      load("google_sheets_catalog_targets_load", "catalog"),
+      load("google_sheets_catalog_eu_other_load", "catalog_eu"),
+    ]);
+    expect(await runCommand("load.list", {}, context)).toMatchObject({
+      ok: true,
+      result: {
+        loads: [
+          { connection: { name: "catalog" } },
+          { connection: { name: "catalog" } },
+          { connection: { name: "catalog_eu" } },
+        ],
+      },
+    });
+    await writeFile(
+      path,
+      JSON.stringify({ sources: { google_sheets: { catalog_eu: { tables: { prices: TAB } } } } }),
+    );
+    loads.list.mockResolvedValue([load(JOB, "catalog_eu")]);
+    expect(await runCommand("load.list", {}, context)).toMatchObject({
+      ok: true,
+      result: { loads: [{ connection: { name: "catalog_eu" } }] },
+    });
+  });
+  it("reports a conflict only when a listed job has more than one configured owner", async () => {
+    const { context, loads } = await setup("eu_prices", "prices");
+    loads.list.mockResolvedValue([load("google_sheets_catalog_targets_load", "catalog")]);
+    expect(await runCommand("load.list", {}, context)).toMatchObject({ ok: true });
+    loads.list.mockResolvedValue([load(JOB, "catalog_eu")]);
+    expect(await runCommand("load.list", {}, context)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+  });
   it("leaves a first schedule installed between validation and the write untouched", async () => {
     const { context, path, repoDir, loads } = await setup("other", "prices");
     loads.list.mockResolvedValue([load("google_sheets_catalog_other_load", "catalog")]);
