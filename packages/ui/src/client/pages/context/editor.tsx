@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import {
   noteTypes,
   type NoteObject,
@@ -11,7 +12,7 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
 import { MarkdownText } from "../../components/markdown.tsx";
 import { Problem } from "../../states/problem.tsx";
-import { field, select, ReviewDays } from "./controls.tsx";
+import { field, ReviewDays, homeOptions } from "./controls.tsx";
 
 interface EditorProps {
   review?: boolean;
@@ -119,36 +120,30 @@ function HomePicker({ draft, patch, canShare, homes, note }: SettingsProps) {
   const preserved = note?.preserved === true;
   const global = canShare && draft.type !== "Preference";
   const items = homes.filter((h) => h.canEdit && draft.type !== "Preference");
-  const names = new Map(homes.map((h) => [h.id, h.title]));
+  const standalone =
+    preserved || global
+      ? [{ value: "standalone", label: `Standalone · ${preserved ? note.audience : "Workspace"}` }]
+      : [];
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <TypePicker draft={draft} patch={patch} />
         <label className="flex min-w-0 items-center gap-2">
           Home
-          <select
-            aria-label="Home"
+          <Choice
+            label="Home"
             disabled={preserved}
-            className={`${select} min-w-0 max-w-80`}
+            className="max-w-80"
             value={draft.home}
-            onChange={(e) => {
-              patch({ home: e.target.value, onChange: false });
+            options={[
+              { value: "personal", label: "Personal · Only you" },
+              ...standalone,
+              ...homeOptions(items, homes),
+            ]}
+            onChange={(home) => {
+              patch({ home, onChange: false });
             }}
-          >
-            <option value="personal">Personal · Only you</option>
-            {preserved ? (
-              <option value="standalone">Standalone · {note.audience}</option>
-            ) : (
-              global && <option value="standalone">Standalone · Workspace</option>
-            )}
-            {items.map((home) => (
-              <option key={home.id} value={home.id}>
-                {home.kind} ·{" "}
-                {home.parent === undefined ? "" : `${names.get(home.parent) ?? ""} / `}
-                {home.title}
-              </option>
-            ))}
-          </select>
+          />
         </label>
       </div>
       {chosen && (
@@ -195,16 +190,14 @@ function Settings(props: SettingsProps) {
       )}
       <label className="flex flex-wrap items-center justify-between gap-2">
         When Dipper reads it
-        <select
-          className={select}
+        <Choice
+          label="When Dipper reads it"
           value={draft.inclusion}
-          onChange={(e) => {
-            patch({ inclusion: e.target.value === "Reference" ? "Reference" : "Always include" });
+          options={["Reference", "Always include"].map((value) => ({ label: value, value }))}
+          onChange={(next) => {
+            patch({ inclusion: next === "Reference" ? "Reference" : "Always include" });
           }}
-        >
-          <option>Reference</option>
-          <option>Always include</option>
-        </select>
+        />
       </label>
       <ReviewDays
         days={draft.days}
@@ -289,12 +282,12 @@ function TypePicker({ draft, patch }: { draft: NoteInput; patch: Patch }) {
   return (
     <label>
       Note type{" "}
-      <select
-        aria-label="Note type"
-        className={select}
+      <Choice
+        label="Note type"
         value={draft.type}
-        onChange={(e) => {
-          const type = noteTypes.find((t) => t === e.target.value);
+        options={noteTypes.map((value) => ({ label: value, value }))}
+        onChange={(value) => {
+          const type = noteTypes.find((t) => t === value);
           if (type !== undefined) {
             patch({
               type,
@@ -302,11 +295,7 @@ function TypePicker({ draft, patch }: { draft: NoteInput; patch: Patch }) {
             });
           }
         }}
-      >
-        {noteTypes.map((type) => (
-          <option key={type}>{type}</option>
-        ))}
-      </select>
+      />
     </label>
   );
 }

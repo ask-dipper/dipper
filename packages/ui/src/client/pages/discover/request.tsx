@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import { RequestPreview, RequestView } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -8,7 +9,7 @@ import { useLoad } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field, select } from "../context/controls.tsx";
+import { field } from "../context/controls.tsx";
 import { discoverPath } from "./catalogue-api.ts";
 
 function Send({ plan }: { plan: RequestPreview }) {
@@ -93,17 +94,12 @@ export function DependencyHelp({ requirements }: { requirements: string[] }): Re
     <div className="grid min-w-0 gap-3 rounded-card bg-card p-3 text-sm shadow-card">
       <label className="grid gap-2">
         Missing dependency
-        <select
-          className={`${select} min-w-0`}
+        <Choice
+          label="Missing dependency"
           value={choice}
-          onChange={(e) => {
-            set(e.target.value);
-          }}
-        >
-          {requirements.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
+          onChange={set}
+          options={requirements.map((value) => ({ value, label: value }))}
+        />
       </label>
       <RequestPlan key={choice} dependency={choice} />
       <Button

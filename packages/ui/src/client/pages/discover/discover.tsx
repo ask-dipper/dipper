@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import {
   categories,
   matchesListing,
@@ -160,6 +161,8 @@ export function DiscoverPage(): ReactNode {
   );
 }
 
+const libraryKinds: readonly (Category | "All")[] = [...kinds, "Apps", "Requests"];
+
 function LibraryControls({
   category,
   choose,
@@ -168,24 +171,17 @@ function LibraryControls({
 }: Omit<ExploreProps, "items"> & { ready: boolean; setReady: (ready: boolean) => void }) {
   return (
     <div className="flex items-center gap-3 text-xs">
-      <select
-        aria-label="Filter by type"
+      <Choice
+        label="Filter by type"
         value={category}
-        className="rounded-control bg-sunken p-2"
-        onChange={(event) => {
-          choose(
-            [...kinds, "Apps" as const, "Requests" as const].find(
-              (value) => value === event.target.value,
-            ) ?? "All",
-          );
+        options={libraryKinds.map((value) => ({
+          value,
+          label: value === "All" ? "All types" : value,
+        }))}
+        onChange={(next) => {
+          choose(libraryKinds.find((value) => value === next) ?? "All");
         }}
-      >
-        {[...kinds, "Apps", "Requests"].map((value) => (
-          <option key={value} value={value}>
-            {value === "All" ? "All types" : value}
-          </option>
-        ))}
-      </select>
+      />
       <label className="flex items-center gap-2">
         <input
           type="checkbox"

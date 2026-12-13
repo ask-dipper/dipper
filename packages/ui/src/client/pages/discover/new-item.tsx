@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import type { Category, Listing, CreateTemplate } from "@dipper/core/browser";
 import {
   DropdownMenu,
@@ -26,7 +27,7 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field, select } from "../context/controls.tsx";
+import { field } from "../context/controls.tsx";
 import { catalogueApi, discoverPath } from "./catalogue-api.ts";
 
 export function ChooseApp({
@@ -46,23 +47,15 @@ export function ChooseApp({
   return (
     <label className="grid gap-2">
       Published app
-      <select
-        className={select}
-        required
+      <Choice
+        label="Published app"
         value={from}
-        onChange={(e) => {
-          set(e.target.value);
-        }}
-      >
-        <option value="">Choose an app</option>
-        {load.value
+        placeholder="Choose an app"
+        options={load.value
           .filter((a) => a.workbookRevision === undefined && a.draft?.published !== false)
-          .map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.title}
-            </option>
-          ))}
-      </select>
+          .map((a) => ({ value: a.id, label: a.title }))}
+        onChange={set}
+      />
     </label>
   );
 }
@@ -141,16 +134,12 @@ function TemplateFields({
       </label>
       <label className="grid gap-1">
         Intended audience
-        <select
-          className={select}
+        <Choice
+          label="Intended audience"
           value={audience}
-          onChange={(e) => {
-            change(e.target.value);
-          }}
-        >
-          <option>Only me</option>
-          <option>Workspace</option>
-        </select>
+          options={["Only me", "Workspace"].map((value) => ({ value, label: value }))}
+          onChange={change}
+        />
       </label>
       <p className="text-fg-2">
         {audience === "Only me"
@@ -199,40 +188,37 @@ function DraftForm({ close }: { close: () => void }) {
   );
 }
 
+function creation<C extends Category>(category: C, noun: string, description: string) {
+  return { category, title: `New ${noun}`, description };
+}
+
 const creationOptions = [
-  {
-    category: "Routines",
-    title: "New routine",
-    description: "Draft a reusable example. Saving it won’t schedule a run.",
-  },
-  {
-    category: "Alerts",
-    title: "New alert",
-    description: "Draft an example with a sample message. No alert will be activated.",
-  },
-  {
-    category: "Skills",
-    title: "New skill",
-    description: "Start privately in chat or write the method here. Review it before sharing.",
-  },
-  {
-    category: "Questions",
-    title: "New question",
-    description:
-      "Start privately with Dipper or draft the wording here. Save a question to use again with current data.",
-  },
-  {
-    category: "App templates",
-    title: "New app template",
-    description:
-      "Start privately. Reusing an app keeps its layout and leaves the original unchanged.",
-  },
-  {
-    category: "Collections",
-    title: "New collection",
-    description:
-      "Create a private template with at least one required result. Only you can see your checklists.",
-  },
+  creation("Routines", "routine", "Draft a reusable example. Saving it won’t schedule a run."),
+  creation(
+    "Alerts",
+    "alert",
+    "Draft an example with a sample message. No alert will be activated.",
+  ),
+  creation(
+    "Skills",
+    "skill",
+    "Start privately in chat or write the method here. Review it before sharing.",
+  ),
+  creation(
+    "Questions",
+    "question",
+    "Start privately with Dipper or draft the wording here. Save a question to use again with current data.",
+  ),
+  creation(
+    "App templates",
+    "app template",
+    "Start privately. Reusing an app keeps its layout and leaves the original unchanged.",
+  ),
+  creation(
+    "Collections",
+    "collection",
+    "Create a private template with at least one required result. Only you can see your checklists.",
+  ),
 ] as const;
 type Option = (typeof creationOptions)[number];
 

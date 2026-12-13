@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "bun:test";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { WorkingNote } from "@dipper/core/browser";
+import { pickChoice } from "../../../../test/client/pick-choice.ts";
 import { ApiError } from "../../api.ts";
 import { PageChatProvider } from "../../page-chat.ts";
 import { WorkingReader, workingApi, matchesLead } from "./working.tsx";
@@ -66,7 +67,7 @@ it("edits only the check, blocks an unavailable resume and asks before deletion"
   expect(await screen.findByText("Check access again")).toBeDefined();
   expect(chat.ask).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-  fireEvent.change(screen.getByLabelText("Next check"), { target: { value: "Reconcile totals" } });
+  pickChoice(screen.getByRole("combobox", { name: "Next check" }), "Reconcile totals");
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => {
     expect(edit).toHaveBeenCalledWith({ ...key, next: "Reconcile totals", date: note.date });

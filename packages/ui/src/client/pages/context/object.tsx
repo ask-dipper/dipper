@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import type { NoteObject, References } from "@dipper/core/browser";
 import { ArrowUpRight } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
@@ -5,31 +6,24 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Segmented } from "../../components/segmented.tsx";
 import { Link, navigate, useSearch } from "../../navigation/router.tsx";
 import { CardError } from "../../states/tile-states.tsx";
-import { select } from "./controls.tsx";
+
 import { useCurrent } from "./live.ts";
 import { noteApi, objectPath, contextPath } from "./notes-api.ts";
 import { FactualOverview } from "./overview.tsx";
-import { Relations, homeName } from "./references.tsx";
+import { homeOptions } from "./controls.tsx";
+import { Relations } from "./references.tsx";
 
 export function PickObject({ homes }: { homes: NoteObject[] }): ReactNode {
   return (
-    <select
-      className={`${select} min-w-0 max-w-full sm:max-w-60`}
+    <Choice
+      className="sm:max-w-60"
+      label="Open object context"
       value=""
-      aria-label="Open object context"
-      onChange={(e) => {
-        if (e.target.value !== "") {
-          navigate(objectPath(e.target.value));
-        }
+      options={homeOptions(homes)}
+      onChange={(id) => {
+        navigate(objectPath(id));
       }}
-    >
-      <option value="">Open object context</option>
-      {homes.map((home) => (
-        <option key={home.id} value={home.id}>
-          {homeName(home, homes)}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 const tabs = ["Overview", "Context", "References"].map((value) => ({ label: value, value }));

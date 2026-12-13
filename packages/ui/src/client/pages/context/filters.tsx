@@ -1,10 +1,11 @@
+import { Choice } from "../../inputs/fields.tsx";
 import { noteStates, type NoteFilter, type NoteView } from "@dipper/core/browser";
 import { WorkingRow, type useWorking } from "./working.tsx";
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { SearchBox } from "../../components/search-box.tsx";
 import { Segmented } from "../../components/segmented.tsx";
-import { Freshness, NoteIcon, FilterChoice, TypeFilter, select } from "./controls.tsx";
+import { Freshness, NoteIcon, FilterChoice, TypeFilter } from "./controls.tsx";
 
 interface FilterProps {
   filter: NoteFilter;
@@ -29,22 +30,18 @@ export function Filters({ filter, change, notes }: FilterProps): ReactNode {
         }}
       />
       <TypeAndStatus filter={filter} change={change} />
-      <select
-        aria-label="Filter by home"
-        className={select}
+      <Choice
+        label="Filter by home"
         value={filter.home ?? ""}
-        onChange={(e) => {
+        options={[
+          { value: "", label: "All homes" },
+          ...[...homes].map(([value, label]) => ({ value, label })),
+        ]}
+        onChange={(next) => {
           const { home, ...rest } = filter;
-          change(e.target.value === "" ? rest : { ...rest, home: e.target.value });
+          change(next === "" ? rest : { ...rest, home: next });
         }}
-      >
-        <option value="">All homes</option>
-        {[...homes].map(([id, title]) => (
-          <option value={id} key={id}>
-            {title}
-          </option>
-        ))}
-      </select>
+      />
       <SearchBox
         words={filter.text ?? ""}
         onWords={(text) => {

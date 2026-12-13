@@ -14,7 +14,7 @@ export function PillName({ children }: { children: string }): ReactNode {
   return <span className="shrink-0 font-normal text-fg-3">{children}: </span>;
 }
 
-interface ChoiceOption {
+export interface ChoiceOption {
   readonly value: string;
   readonly label: string;
   readonly disabled?: boolean;

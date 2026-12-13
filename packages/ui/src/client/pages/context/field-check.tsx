@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import {
   fieldClaim,
   fieldOf,
@@ -14,7 +15,6 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { Problem } from "../../states/problem.tsx";
 import { noteApi } from "./notes-api.ts";
 import { useCurrent } from "./live.ts";
-import { select } from "./controls.tsx";
 
 function FieldPreview({ claim }: { claim: NoteInput }) {
   return (
@@ -56,21 +56,14 @@ export function AddField({ home, done }: { home: string; done: (id: string) => v
           Check the field declaration against the installed connector. This cannot tell you whether
           any rows arrived.
         </p>
-        <select
-          className={`${select} w-full max-w-full`}
-          aria-label="Source field"
+        <Choice
+          className="w-full"
+          label="Source field"
           value={choice}
-          onChange={(e) => {
-            set(e.target.value);
-          }}
-        >
-          <option value="">Choose a field</option>
-          {options.map((n) => (
-            <option key={n.body} value={n.body}>
-              {n.body}
-            </option>
-          ))}
-        </select>
+          onChange={set}
+          placeholder="Choose a field"
+          options={options.map(({ body }) => ({ value: body, label: body }))}
+        />
         {claim && (
           <>
             <FieldPreview claim={claim} />
