@@ -144,6 +144,36 @@ describe("a draft.* call for a pipe's draft", () => {
 });
 
 describe("a write before its set's rules came", () => {
+  it("delivers just the missing sets once, in the order a batch first uses them", async () => {
+    const discard = (kind: string, name: string) => ({
+      command: "draft.discard",
+      input: { kind, name, version: 1 },
+    });
+    const { results } = await send(DEV, (seen) => [
+      describing("draft.discard"),
+      calls("ask_together", {
+        calls: [
+          discard("source.pipe", "helpdesk"),
+          discard("metric", "orders.big_orders"),
+          { command: "app.discard", input: { app: "weekly-sales", version: 0 } },
+          discard("source.pipe", "billing"),
+        ],
+      }),
+      describing("app.set"),
+      describing("load.history.start"),
+      answerAfter(seen),
+    ]);
+    const [first = "", refused = "", ...after] = results;
+    expect(first).toContain('<set-rules set="model">');
+    expect(refused.match(/<set-rules set="[^"]+">/g)).toEqual([
+      '<set-rules set="loads">',
+      '<set-rules set="apps">',
+    ]);
+    expect(refused).not.toContain("<tool-result");
+    expect(after).toHaveLength(2);
+    expect(after.join("")).not.toContain("<set-rules");
+  });
+
   it("is refused with the rules, and runs once they came", async () => {
     const input = {
       cube: "orders",
