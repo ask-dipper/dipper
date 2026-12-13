@@ -1,11 +1,15 @@
 // Only the fields a tool or prompt uses on this computer. The browser carries
 // calls to the server, which constructs the actual Context for each one.
-import { runCommand, type Context, type Envelope } from "@dipper/core";
+import type { Context, Envelope } from "@dipper/core";
 import type { CsvFile } from "../browser.ts";
 import { FileRefused } from "../errors.ts";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { supportCommand, type Workspace } from "./commands.ts";
+import { supportCommand, workspaceRefusal, type Workspace } from "./commands.ts";
+import type { CallContext, ChatBackend, WritePreview } from "../runtime.ts";
+import { workspacePrompt } from "./prompt.ts";
+import { WORKSPACE } from "../sections/rules.ts";
+import { writePreview as hostedPreview } from "../write-preview.ts";
 
 interface Remote extends Pick<
   Context,
@@ -13,10 +17,7 @@ interface Remote extends Pick<
 > {
   readonly workspace: Workspace;
   readonly web?: true;
-  readonly hosts?: readonly string[];
 }
-
-export type AgentContext = Context | Remote;
 
 const Profile = Type.Object({
   email: Type.String(),
@@ -55,36 +56,35 @@ export async function remoteContext(workspace: Workspace, email: string): Promis
 const ChartRef = Type.Object({ source: Type.Object({ ref: Type.String() }) });
 const WebRead = Type.Object({ url: Type.String() });
 
-function allowedHost(as: Remote, input: unknown): boolean {
+function allowedHost(hosts: readonly string[], input: unknown): boolean {
   const host = Value.Check(WebRead, input) ? URL.parse(input.url)?.host.toLowerCase() : undefined;
-  return host !== undefined && as.hosts?.includes(host) === true;
+  return host !== undefined && hosts.includes(host);
 }
 
 /** Only a saved answer from Ask or an already approved host can authorize a call. */
-export async function runAs(
+async function runRemote(
+  workspace: Workspace,
   name: string,
   input: unknown,
-  as: AgentContext,
-  answered = false,
+  as: CallContext,
+  hosts: readonly string[],
+  answered: boolean,
 ): Promise<Envelope> {
-  if (!("workspace" in as)) {
-    return runCommand(name, input, as);
-  }
   as.signal?.throwIfAborted();
   const chart =
     name === "answer.chart" && Value.Check(ChartRef, input)
       ? await as.chartResult?.(input.source.ref)
       : undefined;
-  return supportCommand(as.workspace, name, input, {
+  return supportCommand(workspace, name, input, {
     conversation: as.origin?.conversation,
-    confirmed: name === "web.read" ? allowedHost(as, input) : answered,
+    confirmed: name === "web.read" ? allowedHost(hosts, input) : answered,
     chart,
   });
 }
 
 const FileNotes = Type.Array(Type.Object({ type: Type.Literal("text"), text: Type.String() }));
 
-export async function remoteFiles(
+async function remoteFiles(
   workspace: Workspace,
   conversation: string,
   files: readonly CsvFile[],
@@ -95,4 +95,68 @@ export async function remoteFiles(
     throw new FileRefused("The workspace couldn't save the attached files.");
   }
   return result;
+}
+
+export function workspaceBackend(workspace: Workspace): ChatBackend {
+  return {
+    rules: { name: "workspace", text: WORKSPACE },
+    offerGapTool: true,
+    contextOf: async (email, hosts) => {
+      const owner = await remoteContext(workspace, email);
+      const approved = (await hosts?.()) ?? [];
+      return {
+        ...owner,
+        writeRefusal: workspaceRefusal,
+        run: async (name, input, call, answered) =>
+          runRemote(workspace, name, input, call, approved, answered),
+        prompt: () => workspacePrompt(workspace),
+        preview: async (name, input, detail) => writePreview(owner, name, input, detail),
+      };
+    },
+    keepFiles: async (_email, conversation, _checked, originals) =>
+      remoteFiles(workspace, conversation, originals),
+    skill: async (_email, name, hasText) => {
+      const block = await workspace.post("__skill", { name, hasText });
+      return typeof block === "string" ? block : undefined;
+    },
+  };
+}
+
+export const PreviewReply = Type.Object(
+  {
+    title: Type.Optional(Type.String()),
+    summary: Type.Optional(Type.String()),
+    sheets: Type.Optional(Type.Array(Type.Tuple([Type.String(), Type.String()]))),
+  },
+  { additionalProperties: false },
+);
+
+async function remotePreview(
+  workspace: Workspace,
+  name: string,
+  input: unknown,
+): Promise<WritePreview> {
+  const value = await workspace.post("__shown", { name, input });
+  if (!Value.Check(PreviewReply, value)) {
+    throw new Error("Could not review this change.");
+  }
+  return {
+    title: value.title,
+    summary: value.summary,
+    ...(value.sheets === undefined ? {} : { sheets: new Map(value.sheets) }),
+  };
+}
+
+/** A code run with several changes shows only their names. The other questions include details. */
+export async function writePreview(
+  as: Context | Remote,
+  name: string,
+  input: unknown,
+  detail: "full" | "names" = "full",
+): Promise<WritePreview> {
+  if ("workspace" in as) {
+    const preview = await remotePreview(as.workspace, name, input);
+    return detail === "names" ? { ...preview, summary: undefined } : preview;
+  }
+  return hostedPreview(as, name, input, detail);
 }

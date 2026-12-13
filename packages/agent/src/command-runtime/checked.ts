@@ -2,7 +2,8 @@
 // draft returns the draft, which says whether the file is valid but not whether its components
 // still draw. So Dipper runs app.check on the draft and adds what it found to the result: the AI
 // model sees a component it broke, and how its numbers are written, without having to ask.
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "./run-as.ts";
+import type { AgentContext } from "../runtime.ts";
 import { commandDefinition, type Envelope } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";

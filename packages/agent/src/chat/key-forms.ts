@@ -1,6 +1,7 @@
 // Saved tool results describe the day a question was asked. A key form is
 // still actionable, so never offer it using an old destination or key status.
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "../command-runtime/run-as.ts";
+import type { AgentContext } from "../runtime.ts";
 import { isDeepStrictEqual } from "node:util";
 import { KeyForm } from "@dipper/core";
 import { Value } from "typebox/value";

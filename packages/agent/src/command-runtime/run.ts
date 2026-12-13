@@ -1,9 +1,9 @@
 // Executes Dipper commands for both tool calls and approved calls.
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "./run-as.ts";
 import { failure, type Envelope } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { keepStarted } from "../follow/follow.ts";
-import type { Runtime } from "../runtime.ts";
+import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
 import { NO_IMAGES, SCREENSHOT, screenshotOutput } from "./screenshot.ts";
 
@@ -45,8 +45,8 @@ export async function ranCommand(
     return { envelope, result: toolResult(envelope) };
   }
   const envelope = await runAs(name, input, as, answered);
-  // Only hosted chat has a worker that resumes conversations when runs finish.
-  if (runtime.workspace === undefined) {
+  // Before the AI model reads the result, so a run it started is followed from the start.
+  if (runtime.backend.follow !== undefined) {
     await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
   }
   runtime.onCommand?.({ command: name, input, envelope });

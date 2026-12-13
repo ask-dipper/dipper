@@ -43,7 +43,7 @@ const bgContext = BACKGROUND_CONTEXT;
 export interface RoutineRunnerParts {
   readonly store: Store;
   readonly runtime: Runtime;
-  readonly spending: Spending;
+  readonly spending: Spending | undefined;
   readonly beforeRun: (id: string) => Promise<void>;
   readonly recordUsage: (conversation: Conversation, owner: string) => void;
   readonly onError: (error: unknown) => void;
@@ -52,7 +52,7 @@ export interface RoutineRunnerParts {
 
 async function resolveOwnerContext(runtime: Runtime, owner: string): Promise<Context | undefined> {
   try {
-    return await runtime.contextOf(owner);
+    return await runtime.backend.routineContext?.(owner);
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {
       return undefined;
@@ -202,7 +202,10 @@ async function prepareRun(
     return {
       outcome: "failed",
       conversation: routine.conversation,
-      error: "Its owner is no longer listed in access.yaml.",
+      error:
+        parts.runtime.backend.routineContext === undefined
+          ? "This chat cannot run routines."
+          : "Its owner is no longer listed in access.yaml.",
       fatal: true,
     };
   }

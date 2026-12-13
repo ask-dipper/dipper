@@ -4,6 +4,7 @@ import { lazyStream, type AssistantMessageEvent, type Models } from "@earendil-w
 import { createModels } from "@earendil-works/pi-ai/models";
 import { MemoryStorage } from "@earendil-works/pi-durable";
 import { startAgent, type Agent } from "../agent.ts";
+import { workspaceBackend } from "./context.ts";
 import type { Workspace } from "./commands.ts";
 
 // A provider failure or browser diagnostic can contain request headers and account info.
@@ -59,17 +60,12 @@ export async function startSupportAgent(options: {
   readonly models: Pick<Models, "getModel" | "streamSimple">;
   readonly workspace: Workspace;
 }): Promise<Agent> {
-  const unavailable = (): never => {
-    throw new Error("Developer chat has no local client repo.");
-  };
   return startAgent({
     storage: new MemoryStorage(),
     model: options.model,
     models: checkedModels(options.models, options.workspace.check),
     localCodex: true,
-    workspace: options.workspace,
+    backend: workspaceBackend(options.workspace),
     discovery: options.workspace.discovery,
-    contextOf: unavailable,
-    clientOf: unavailable,
   });
 }

@@ -1,9 +1,10 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import type { Context, Decider, FeedbackStore } from "@dipper/core";
+import type { Context, Envelope, Decider, FeedbackStore } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
-import { remoteContext, type AgentContext } from "./support/context.ts";
-import type { Workspace } from "./support/commands.ts";
+import type { TextContent } from "@earendil-works/pi-ai";
+import type { CheckedFile } from "./attachments/csv-files.ts";
+import type { CsvFile } from "./browser.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
 import { InfoDoc } from "./conversations/docs.ts";
 import type { Judge } from "./hooks/judge.ts";
@@ -15,13 +16,64 @@ export interface GapReports {
   readonly now: () => Date;
 }
 
+/** What the person sees of the thing a write is about: its title, and what it changes or deletes. */
+export interface WritePreview {
+  readonly title: string | undefined;
+  readonly summary: string | undefined;
+  readonly sheets?: ReadonlyMap<string, string>;
+}
+
+export interface PromptContent {
+  readonly brand: () => Promise<string | undefined>;
+  readonly skills: () => Promise<string | undefined>;
+}
+
+/** Only these fields can change between looking up the owner and running a command. */
+export type CallContext = Pick<Context, "origin" | "signal" | "chartResult">;
+
+/** The fields shared by both chats. Command and prompt readers are bound to this person. */
+export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "routines"> &
+  CallContext & {
+    readonly web?: Context["web"] | true;
+    readonly writeRefusal?: (name: string, input: unknown) => string | undefined;
+    readonly run: (
+      name: string,
+      input: unknown,
+      call: CallContext,
+      answered: boolean,
+    ) => Promise<Envelope>;
+    readonly prompt: () => PromptContent;
+    readonly preview: (
+      name: string,
+      input: unknown,
+      detail?: "full" | "names",
+    ) => Promise<WritePreview>;
+  };
+
+/** One chat backend per harness. Only a hosted chat can run background work in a client repo. */
+export interface ChatBackend {
+  readonly rules: { readonly name: string; readonly text: string };
+  readonly contextOf: (
+    email: string,
+    hosts?: () => Promise<readonly string[]>,
+  ) => Promise<AgentContext>;
+  readonly keepFiles: (
+    email: string,
+    conversation: string,
+    checked: readonly CheckedFile[],
+    originals: readonly CsvFile[],
+  ) => Promise<TextContent[]>;
+  readonly skill: (email: string, name: string, hasText: boolean) => Promise<string | undefined>;
+  readonly follow?: (email: string) => Promise<Context>;
+  readonly routineContext?: (email: string) => Promise<Context>;
+  readonly offerGapTool: boolean;
+}
+
 export interface Runtime {
-  readonly workspace?: Workspace | undefined;
+  readonly backend: ChatBackend;
   readonly experimentInstructions?: string | undefined;
   /** Optional ranking for a person's first request, separate from the write judge. */
   readonly discovery?: Decider | undefined;
-  /** The context a command runs in for this person, from the in-app agent's surface. */
-  readonly contextOf: (email: string) => Promise<Context>;
   /** The open Harness. Throws before it opens. */
   readonly harness: () => Harness;
   /** Whether the AI model reads images, which view.screenshot sends it. */
@@ -78,16 +130,11 @@ export async function callContext(
   api: DocumentReader & { readonly conversationId: ConversationId },
   context: PiContext,
 ): Promise<AgentContext> {
-  const owner = await ownerContext(runtime, api, api.conversationId, context);
-  const as = { ...owner, origin: { conversation: String(api.conversationId) } };
-  if ("workspace" in as) {
+  const owner = await ownerContext(runtime, api, api.conversationId, context, async () => {
     const questions = await questionSnapshot(api, api.conversationId, context);
-    return {
-      ...as,
-      hosts: questions?.hosts ?? [],
-      ...(context.abortSignal === undefined ? {} : { signal: context.abortSignal }),
-    };
-  }
+    return questions?.hosts ?? [];
+  });
+  const as = { ...owner, origin: { conversation: String(api.conversationId) } };
   const signal = context.abortSignal;
   return signal === undefined ? as : { ...as, signal };
 }
@@ -98,16 +145,11 @@ export async function ownerContext(
   read: DocumentReader,
   conversationId: ConversationId,
   context: PiContext,
+  hosts?: () => Promise<readonly string[]>,
 ): Promise<AgentContext> {
   const info = await read.snapshot(InfoDoc, conversationId, context);
   if (info === undefined || info.owner === "") {
     throw new Error("This conversation has no owner.");
   }
-  return chatContext(runtime, info.owner);
-}
-
-export async function chatContext(runtime: Runtime, email: string): Promise<AgentContext> {
-  return runtime.workspace === undefined
-    ? runtime.contextOf(email)
-    : remoteContext(runtime.workspace, email);
+  return runtime.backend.contextOf(info.owner, hosts);
 }

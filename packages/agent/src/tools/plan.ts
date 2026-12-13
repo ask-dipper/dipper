@@ -1,14 +1,14 @@
 // The `plan` tool (concept/chat.md#plans): the agent writes the steps of a longer job, and the chat
 // shows them as a checklist that each later call replaces. Like `ask`, it belongs to the in-app
 // agent and isn't a command: it changes nothing but what the conversation shows.
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "../command-runtime/run-as.ts";
 import { LoadRun } from "@dipper/core/browser";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { PlanStatus } from "../browser.ts";
 import { checkedPlan, type RunLook } from "../plans/plan.ts";
-import { callContext, type Runtime } from "../runtime.ts";
+import { callContext, type AgentContext, type Runtime } from "../runtime.ts";
 import { PLAN } from "../command-runtime/command-names.ts";
 
 /** The fewest steps a plan has. Shorter work needs no plan. */

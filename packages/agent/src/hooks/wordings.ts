@@ -11,8 +11,7 @@ import {
   listed,
   type RunAsk,
 } from "@dipper/core";
-import type { AgentContext } from "../support/context.ts";
-import { writePreview, type WritePreview } from "../support/write-preview.ts";
+import type { AgentContext, WritePreview } from "../runtime.ts";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
@@ -363,7 +362,7 @@ export async function togetherQuestion(
 ): Promise<Question> {
   const own = await Promise.all(
     asks.map(async ({ command, input }) =>
-      writeQuestion(command, input, await writePreview(as, command, input)),
+      writeQuestion(command, input, await as.preview(command, input)),
     ),
   );
   const said = own.map(sentencesOf);
@@ -384,12 +383,12 @@ export async function togetherQuestion(
 export async function runQuestion(as: AgentContext, asks: readonly RunAsk[]): Promise<Question> {
   const [only] = asks;
   if (only !== undefined && asks.length === 1) {
-    const shown = await writePreview(as, only.command, only.input);
+    const shown = await as.preview(only.command, only.input);
     return writeQuestion(only.command, only.input, shown);
   }
   const named = await Promise.all(
     asks.map(async ({ command, input }) => {
-      const names = await writePreview(as, command, input, "names");
+      const names = await as.preview(command, input, "names");
       return writeQuestion(command, input, names).question;
     }),
   );
