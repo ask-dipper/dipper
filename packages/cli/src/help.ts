@@ -91,23 +91,30 @@ const EXPORT_OUT =
 const EXPORT_OUT_EXAMPLE =
   'dipper --as <email> export.app \'{"app":"weekly-sales","format":"png"}\' --out weekly-sales.png';
 
-const waits = ({ starts }: Command): string => (starts === "run" ? " [--wait]" : "");
-const outFlag = ({ name }: Command): string => (name === "export.app" ? " [--out <path>]" : "");
-
-function detailsHeader(command: Command): string {
-  const { name, description } = describeCommand(command);
+function usageLines({ name, starts, example }: Command): string[] {
   const invocation = `dipper --as <email> ${name}`;
-  const json =
-    command.example === undefined
-      ? undefined
-      : JSON.stringify(command.example).replaceAll("'", "'\\''");
-  const exampleLine =
-    name === "export.app"
-      ? `Example: ${EXPORT_OUT_EXAMPLE}`
-      : json === undefined
-        ? undefined
-        : `Example: ${invocation} '${json}'`;
-  return [
+  const usage = [invocation, "[<JSON> | --input-file <path|->]", "[--json]"];
+  const notes: string[] = [];
+  if (starts === "run") {
+    usage.push("[--wait]");
+    notes.push(WAIT);
+  }
+  if (name === "export.app") {
+    usage.push("[--out <path>]");
+    notes.push(EXPORT_OUT, `Example: ${EXPORT_OUT_EXAMPLE}`);
+  } else if (example !== undefined) {
+    const json = JSON.stringify(example).replaceAll("'", "'\\''");
+    notes.push(`Example: ${invocation} '${json}'`);
+  }
+  return [`Usage: ${usage.join(" ")}`, ...notes];
+}
+
+function commandHelp(
+  command: Command,
+  editHelp?: AppEditHelpQuery,
+): { text: string } | { error: string } {
+  const { name, description, input } = describeCommand(command);
+  const header = [
     heading(command),
     ...(command.summary === undefined ? [] : [command.summary, ""]),
     description,
@@ -115,16 +122,12 @@ function detailsHeader(command: Command): string {
     `Effect: ${effect(command)}`,
     `Access: ${permissions(command)}`,
     "",
-    `Usage: ${invocation} [<JSON> | --input-file <path|->] [--json]${waits(command)}${outFlag(command)}`,
-    ...(command.starts === "run" ? [WAIT] : []),
-    ...(name === "export.app" ? [EXPORT_OUT] : []),
-    ...(exampleLine === undefined ? [] : [exampleLine]),
+    ...usageLines(command),
   ].join("\n");
-}
-
-function details(command: Command): string {
-  const { input } = describeCommand(command);
-  return [detailsHeader(command), "", "Input schema:", JSON.stringify(input, null, 2)].join("\n");
+  if (name === "app.edit") {
+    return appEditHelp(header, input, editHelp);
+  }
+  return { text: [header, "", "Input schema:", JSON.stringify(input, null, 2)].join("\n") };
 }
 
 /** A prefix, one missing/extra/wrong character, or an adjacent swap. */
@@ -211,10 +214,7 @@ function workspaceHelp(
 ): { text: string } | { error: string } {
   const command = catalog.find(({ name }) => name === target);
   if (command !== undefined) {
-    if (command.name === "app.edit") {
-      return appEditHelp(detailsHeader(command), describeCommand(command).input, editHelp);
-    }
-    return { text: details(command) };
+    return commandHelp(command, editHelp);
   }
   const matching = catalog.filter(({ name }) => all || commandGroup(name) === target);
   if (matching.length > 0) {
