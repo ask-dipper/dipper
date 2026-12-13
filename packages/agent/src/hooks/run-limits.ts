@@ -7,7 +7,7 @@
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import type { ConversationId, HookApi, ToolExecutionResult } from "@earendil-works/pi-durable";
-import { QuestionsDoc } from "../conversations/docs.ts";
+import { askedInRun } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
 
 /** A run stops after this many turns, so one looping conversation can't use up the month. */
@@ -57,8 +57,7 @@ export function withLimitNotice(
 
 /** Whether the run has to stop after this round. */
 async function mustStop(runtime: Runtime, api: HookApi, context: PiContext): Promise<boolean> {
-  const questions = await api.snapshot(QuestionsDoc, api.conversationId, context);
-  if ((questions?.open.length ?? 0) > 0) {
+  if (await askedInRun(api, context)) {
     return true;
   }
   return runAtLimit(runtime, api.conversationId, context);

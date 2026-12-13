@@ -1,10 +1,11 @@
 // What Dipper keeps beside a person's message, in its transcript entry's data rather than in what
 // the AI model reads (concept/chat.md#conversations): the words they typed, the files and bar they
-// sent, and, for a message of answers, which answered set it is. The history is read back from
+// sent, and, for a message of answers, the questions and choices. The history is read back from
 // here, so changing what the AI model is told never changes what the chat shows.
 import type { EntryRecord, InputEntry, JsonObject } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { Answered } from "./docs.ts";
 import { BarSelection, DriverNodeSelection, FileRef } from "../browser.ts";
 import type { BarSelection as SentBar } from "../attachments/bar-selection.ts";
 import type { DriverNodeSelection as SentNode } from "../attachments/node-selection.ts";
@@ -21,7 +22,8 @@ const MessageData = Type.Object({
   files: Type.Optional(Type.Array(FileRef)),
   bar: Type.Optional(BarSelection),
   node: Type.Optional(DriverNodeSelection),
-  /** For a message of answers: its place among the conversation's answered sets. */
+  sets: Type.Optional(Type.Array(Answered)),
+  /** Older entries refer to sets by index. */
   answered: Type.Optional(Type.Integer({ minimum: 0 })),
 });
 export type MessageData = Static<typeof MessageData>;
@@ -34,7 +36,7 @@ export interface SentMessage {
   readonly files?: readonly Static<typeof FileRef>[];
   readonly bar?: SentBar;
   readonly node?: SentNode;
-  readonly answered?: number;
+  readonly sets?: readonly Static<typeof Answered>[];
 }
 
 type Json = JsonObject[string];

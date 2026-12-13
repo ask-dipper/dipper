@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Retrying a chat message keeps new questions open and avoids saving attachments twice. You can retry a failed answer without repeating a completed change. Dipper can keep checking a finished job while an earlier question waits for you. Upgrade step: none.
 - Routines that wait for approval or a load to finish now save the final summary and the full AI cost in one run. Upgrade step: none.
 
 ## 0.7.7

@@ -16,7 +16,8 @@ import { phraseShown, shownOf, type Called } from "../conversations/shown.ts";
 import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
 import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
-import type { QuestionsState } from "../conversations/docs.ts";
+import { Value } from "typebox/value";
+import { Unasked, type QuestionsState } from "../conversations/docs.ts";
 
 /** A tool call's result, with what the chat shows of it, and the screenshot it took if any. */
 function resultItem(
@@ -89,10 +90,17 @@ function keptItem(
   images: readonly ImageRef[],
   answered: Answered,
 ): HistoryItem | undefined {
+  if (data.sets !== undefined) {
+    return { type: "answers", sets: data.sets };
+  }
   if (data.answered !== undefined) {
     const set = answered[data.answered];
     return set === undefined ? undefined : { type: "answers", sets: set.sets };
   }
+  return typedItem(data, images);
+}
+
+function typedItem(data: MessageData, images: readonly ImageRef[]): HistoryItem {
   const { requestId, text = "", files = [], bar, node } = data;
   return {
     type: "person",
@@ -139,9 +147,16 @@ export async function historyFor(
     placed: 0,
   };
   await readTranscript(conversation, (entry) => {
+    if (entry.kind === "dipper.unasked") {
+      const data = entry.data;
+      if (Value.Check(Unasked, data)) {
+        reading.unasked.set(data.callId, data.line);
+      }
+      return;
+    }
     readEntry(entry, reading);
   });
-  return reading.items;
+  return reading.items.map((item) => marked(item, reading));
 }
 
 /** The history read so far, and how many messages of answers found by their text it placed. */
@@ -151,7 +166,7 @@ interface Reading {
   readonly routineIndex: Map<string, number>;
   readonly answered: Answered;
   /** By call ID: what the chat says of a write Dipper let run without asking. */
-  readonly unasked: ReadonlyMap<string, string>;
+  readonly unasked: Map<string, string>;
   placed: number;
 }
 
@@ -245,5 +260,5 @@ function readLegacy(
           requestId: requestIdOf(entry),
         })
       : [answers];
-  reading.items.push(...items.map((item) => marked(item, reading)));
+  reading.items.push(...items);
 }

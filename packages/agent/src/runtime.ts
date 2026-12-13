@@ -5,7 +5,8 @@ import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { CheckedFile } from "./attachments/csv-files.ts";
 import type { CsvFile } from "./browser.ts";
-import { InfoDoc, QuestionsDoc } from "./conversations/docs.ts";
+import { questionSnapshot } from "./conversations/questions-state.ts";
+import { InfoDoc } from "./conversations/docs.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
 
@@ -130,7 +131,7 @@ export async function callContext(
   context: PiContext,
 ): Promise<AgentContext> {
   const owner = await ownerContext(runtime, api, api.conversationId, context, async () => {
-    const questions = await api.snapshot(QuestionsDoc, api.conversationId, context);
+    const questions = await questionSnapshot(api, api.conversationId, context);
     return questions?.hosts ?? [];
   });
   const as = { ...owner, origin: { conversation: String(api.conversationId) } };

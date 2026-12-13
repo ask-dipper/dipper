@@ -29,7 +29,8 @@ import {
   touch,
   type Store,
 } from "../conversations/conversations.ts";
-import { QuestionsDoc, SetRulesDoc } from "../conversations/docs.ts";
+import { resetQuestions } from "../conversations/questions-state.ts";
+import { SetRulesDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
 import type { Runtime } from "../runtime.ts";
 import { overCeiling, type Spending } from "../usage/spending.ts";
@@ -267,7 +268,7 @@ async function prepareConversationTurn(
   await conversation.commit(async (tx) => {
     if (routine.kind === "recurring") {
       (await tx.doc(SetRulesDoc, conversation.id)).delivered = {};
-      (await tx.doc(QuestionsDoc, conversation.id)).hosts = [];
+      await resetQuestions(tx, conversation.id);
     }
     await touch(tx, {
       id: conversation.id,

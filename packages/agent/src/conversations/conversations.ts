@@ -12,14 +12,8 @@ import {
   type ModelRef,
   type Tx,
 } from "@earendil-works/pi-durable";
-import {
-  type ConversationInfo,
-  ClockDoc,
-  InfoDoc,
-  OwnerIndexDoc,
-  PageDoc,
-  QuestionsDoc,
-} from "./docs.ts";
+import { type ConversationInfo, ClockDoc, InfoDoc, OwnerIndexDoc, PageDoc } from "./docs.ts";
+import { initializeQuestions, retireQuestions } from "./questions-state.ts";
 import type { ConversationDetail, ConversationSummary } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
@@ -121,7 +115,7 @@ export async function createConversation(
         }
         await indexConversation(tx, id, info);
         // Made now, so a watch of the questions has a document to attach to.
-        await tx.doc(QuestionsDoc, id);
+        await initializeQuestions(tx, id);
       },
     },
     context,
@@ -296,7 +290,7 @@ export async function deleteConversation(
     await tx.retireDoc(InfoDoc, conversation.id);
     await tx.retireDoc(PageDoc, conversation.id);
     await tx.retireDoc(ClockDoc, conversation.id);
-    await tx.retireDoc(QuestionsDoc, conversation.id);
+    await retireQuestions(tx, conversation.id);
   }, context);
   store.ids.delete(id);
   return true;

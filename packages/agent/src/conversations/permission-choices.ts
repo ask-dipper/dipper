@@ -1,5 +1,7 @@
 // A saved question and its answer use the exact option labels the person saw.
 // Only selections checked against the open question count, never text typed under Other.
+import { isGrantable } from "@dipper/core";
+import type { PendingGrant } from "./docs.ts";
 import type { Answer } from "../browser.ts";
 
 /** The choice that lets a change run. */
@@ -37,4 +39,16 @@ export function permissionAnswer(answers: readonly Answer[]): PermissionAnswer {
     alwaysForRoutine: picked.includes(ALLOW_ALWAYS_ROUTINE),
     wantsTestRun: picked.includes(CREATE_AND_TEST),
   };
+}
+
+/**
+ * The grant an answer on a card saves: the card's, on "Allow always for this routine", while its
+ * command may still hold one. A card opened before its command became never granted, such as
+ * event.publish, allows only that one call.
+ */
+export function grantChosen(
+  pending: PendingGrant | undefined,
+  allowsAlways: boolean,
+): PendingGrant | undefined {
+  return allowsAlways && pending !== undefined && isGrantable(pending) ? { ...pending } : undefined;
 }

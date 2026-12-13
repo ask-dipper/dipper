@@ -12,8 +12,10 @@ import * as CsvFiles from "../attachments/csv-files.ts";
 
 // Read back out of the AI model's words, no file would be found: the note's wording is the AI
 // model's alone.
+const keepFiles = vi.fn(CsvFiles.keepFiles);
 await vi.mock("../attachments/csv-files.ts", () => ({
   ...CsvFiles,
+  keepFiles,
   fileFrom: () => undefined,
 }));
 
@@ -47,6 +49,31 @@ async function started(responses: Parameters<typeof testAgent>[0]["responses"]) 
 }
 
 describe("a person's message in the history", () => {
+  it("leaves the agent's question and file alone on a retried send", async () => {
+    const { agent, id } = await started([calls("ask", QUESTIONS, "call-1")]);
+    try {
+      const base64 = Buffer.from("store,region\ns1,north\n").toString("base64");
+      const message = {
+        requestId: "r1",
+        text: "Compare revenue",
+        files: [{ name: "stores.csv", base64 }],
+      };
+      keepFiles.mockClear();
+      await agent.send(SAM, id, message);
+      await agent.idle(SAM, id);
+      const before = await agent.get(SAM, id);
+      expect(before?.questions).toHaveLength(1);
+      const usage = await agent.usage(SAM, id);
+      await agent.send(SAM, id, message);
+      await agent.idle(SAM, id);
+      expect((await agent.get(SAM, id))?.questions).toEqual(before?.questions);
+      expect(CsvFiles.keepFiles).toHaveBeenCalledTimes(1);
+      expect(await agent.usage(SAM, id)).toEqual(usage);
+    } finally {
+      await agent.close();
+    }
+  });
+
   it("names the files they sent, whatever the AI model's note for them says", async () => {
     const { agent, id } = await started([fauxAssistantMessage("Kept.")]);
     const base64 = Buffer.from("store,region\ns1,north\n").toString("base64");

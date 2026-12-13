@@ -11,7 +11,8 @@ import {
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { LiveDoc, type Conversation, type Tx } from "@earendil-works/pi-durable";
 import { markUnread, type Store } from "../conversations/conversations.ts";
-import { FOLLOWED, FollowedDoc, QuestionsDoc } from "../conversations/docs.ts";
+import { waitingForAnswers } from "../conversations/questions-state.ts";
+import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
 import { messageText } from "../content/blocks.ts";
 import { quietRoutineLine, ROUTINE_OUTCOME_ENTRY } from "./routine-entry.ts";
@@ -27,8 +28,7 @@ export async function waitingOn(
   if ((await tx.doc(LiveDoc, conversationId)).run !== undefined) {
     return "busy";
   }
-  const questions = await tx.doc(QuestionsDoc, conversationId);
-  if (questions.open.length > 0 || (questions.running?.length ?? 0) > 0) {
+  if (await waitingForAnswers(tx, conversationId)) {
     return "question";
   }
   const followed = await tx.doc(FollowedDoc, FOLLOWED, null);

@@ -14,6 +14,13 @@ const UI_SUPPORT = "^packages/ui/(test|stories|[.]storybook)/";
 export default {
   forbidden: [
     {
+      name: "question-state-owns-document",
+      comment: "All question changes go through the conversation's question state.",
+      severity: "error",
+      from: { pathNot: "^packages/agent/src/conversations/questions-state[.]ts$" },
+      to: { path: "^packages/agent/src/conversations/questions-doc[.]ts$" },
+    },
+    {
       name: "surfaces-use-core-only",
       comment:
         "Surfaces are thin adapters over commands (concept/commands.md), so the CLI reaches " +

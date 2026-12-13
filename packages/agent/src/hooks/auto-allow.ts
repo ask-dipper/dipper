@@ -5,7 +5,7 @@
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { mayAutoAllow, type Command } from "@dipper/core";
 import type { HookApi } from "@earendil-works/pi-durable";
-import { QuestionsDoc } from "../conversations/docs.ts";
+import { recordUnasked } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
 import { saidIn } from "./judged-context.ts";
 
@@ -47,11 +47,11 @@ export async function runsUnasked(
     return false;
   }
   await runtime.harness().commit(async (tx) => {
-    const doc = await tx.doc(QuestionsDoc, api.conversationId);
-    doc.unasked = [
-      ...(doc.unasked ?? []),
-      { callId, line: unaskedLine(question), probabilities: { ...probabilities } },
-    ];
+    await recordUnasked(tx, api.conversationId, {
+      callId,
+      line: unaskedLine(question),
+      probabilities: { ...probabilities },
+    });
   }, context);
   return true;
 }

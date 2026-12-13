@@ -133,6 +133,8 @@ const PendingGrant = Type.Object(
 export type PendingGrant = Static<typeof PendingGrant>;
 
 const Open = Type.Object({
+  /** The run that should stop for this question. */
+  taskId: Type.Optional(Type.Integer()),
   id: Type.String(),
   /**
    * A question from `ask`, or Dipper's own question before reading from a new web host or running
@@ -154,16 +156,26 @@ const Open = Type.Object({
 /** One set of questions waiting for the person. */
 export type OpenSet = Static<typeof Open>;
 
-const Answered = Type.Object({
+export const Answered = Type.Object({
   kind: Open.properties.kind,
   questions: Open.properties.questions,
   answers: Type.Array(AnswerSchema),
 });
 
-const Questions = Type.Object({
+export const Unasked = Type.Object({
+  callId: Type.String(),
+  line: Type.String(),
+  probabilities: Type.Record(Type.String(), Type.Number()),
+});
+
+export const Questions = Type.Object({
+  /** Completed answers awaiting admission by Pi, keyed by the set that completed the batch. */
+  deliveries: Type.Optional(
+    Type.Array(Type.Object({ id: Type.String(), text: Type.String(), sets: Type.Array(Answered) })),
+  ),
   /** Opening command discovery, kept with the other activity the chat watches. */
   discovery: Type.Optional(DiscoveryActivity),
-  /** Every set asked in the last run, in the order asked. One run may ask several. */
+  /** Unanswered sets in the order asked, including ones from earlier runs. */
   open: Type.Array(Open),
   /** Who settled each set, by its ID, so a later answer is refused by name. */
   closed: Type.Record(Type.String(), Type.String()),
@@ -197,8 +209,7 @@ const Questions = Type.Object({
   /** The sets behind `pending`, with their answers. Optional, as `running` is. */
   settled: Type.Optional(Type.Array(Answered)),
   /**
-   * Every message of answers sent to the agent, oldest first, with the sets it answered, so the
-   * chat shows the questions and choices in place of the message's words.
+   * Legacy messages refer to these sets by index. New messages carry their own sets.
    */
   answered: Type.Optional(
     Type.Array(Type.Object({ text: Type.String(), sets: Type.Array(Answered) })),
@@ -208,29 +219,13 @@ const Questions = Type.Object({
    * asked for them (hooks/auto-allow.ts): the call's ID, the line the chat shows, and the
    * probability of yes for each question the model answered. Optional, as `running` is.
    */
-  unasked: Type.Optional(
-    Type.Array(
-      Type.Object({
-        callId: Type.String(),
-        line: Type.String(),
-        probabilities: Type.Record(Type.String(), Type.Number()),
-      }),
-    ),
-  ),
+  unasked: Type.Optional(Type.Array(Unasked)),
+  /** Recent notifications. The older unasked field is read only for pre-upgrade history. */
+  recentUnasked: Type.Optional(Type.Array(Unasked)),
 });
 
 /** Questions the agent asked, waiting for the person, and who settled each. */
 export type QuestionsState = Static<typeof Questions>;
-
-export const QuestionsDoc = defineDoc<QuestionsState>({
-  kind: "dipper.questions",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => Value.Create(Questions),
-  checkpointWhen: () => true,
-});
 
 const SetRules = Type.Object({
   /** By command set: the call whose result carried the set's rules (concept/agent-runtime.md#command-sets). */

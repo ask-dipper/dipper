@@ -5,7 +5,7 @@
 import { grantMatches, grantTargetOf, type Routine, type RoutineGrantTarget } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolHookCall } from "@earendil-works/pi-durable";
-import { QuestionsDoc } from "../conversations/docs.ts";
+import { openQuestions, questionSnapshot } from "../conversations/questions-state.ts";
 import type { Question } from "../browser.ts";
 import {
   pendingGrantOf,
@@ -62,7 +62,7 @@ export async function checkHost(
   if (as.web === undefined) {
     return undefined;
   }
-  const doc = await api.snapshot(QuestionsDoc, api.conversationId, context);
+  const doc = await questionSnapshot(api, api.conversationId, context);
   if (doc?.hosts.includes(host) === true) {
     return undefined;
   }
@@ -73,26 +73,19 @@ export async function checkHost(
   const grantable = routine === undefined ? undefined : grantTargetOf("web.read", { url });
   const id = `host-${call.id}`;
   await runtime.harness().commit(async (tx) => {
-    const questions = await tx.doc(QuestionsDoc, api.conversationId);
-    const asked = questions.open.some(
-      (open) =>
-        open.id === id || (open.host === host && open.routineGrant?.target === grantable?.target),
-    );
-    if (!asked) {
-      const question =
-        routine !== undefined && grantable !== undefined
-          ? routineHostQuestion(host, routine, grantable)
-          : hostQuestion(host);
-      questions.open.push({
-        id,
-        kind: "host",
-        host,
-        questions: [question],
-        ...(routine !== undefined && grantable !== undefined
-          ? { routineGrant: pendingGrantOf(routine, "web.read", grantable) }
-          : {}),
-      });
-    }
+    const question =
+      routine !== undefined && grantable !== undefined
+        ? routineHostQuestion(host, routine, grantable)
+        : hostQuestion(host);
+    await openQuestions(tx, api.conversationId, {
+      id,
+      kind: "host",
+      host,
+      questions: [question],
+      ...(routine !== undefined && grantable !== undefined
+        ? { routineGrant: pendingGrantOf(routine, "web.read", grantable) }
+        : {}),
+    });
   }, context);
   return {
     block: `Dipper asked the person whether you may read pages from ${host}. End your turn now; their answer arrives as their next message.`,

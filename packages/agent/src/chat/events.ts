@@ -8,7 +8,8 @@ import {
   type EntryRecord,
 } from "@earendil-works/pi-durable";
 import { commandsOn, pathOf, ViewOpened, ViewSet } from "@dipper/core";
-import { QuestionsDoc, type QuestionsState } from "../conversations/docs.ts";
+import { closedForChat, watchQuestions } from "../conversations/questions-state.ts";
+import type { QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineOf } from "../routines/routine-entry.ts";
@@ -233,8 +234,9 @@ async function runEnd(runtime: Runtime, conversation: Conversation): Promise<Age
 
 /** The questions events a change of the questions document makes. */
 function questionEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
-  const closed = Object.entries(after.closed)
-    .filter(([id]) => before?.closed[id] === undefined)
+  const previous = before === null ? {} : closedForChat(before);
+  const closed = Object.entries(closedForChat(after))
+    .filter(([id]) => previous[id] === undefined)
     .map(([id, by]): AgentEvent => ({ type: "questions_closed", id, by }));
   const shown = new Set(before?.open.map(({ id }) => id));
   const opened = after.open
@@ -254,8 +256,8 @@ function questionEvents(before: QuestionsState | null, after: QuestionsState): A
 
 /** Each write Dipper let run without asking since `before`, for its step (hooks/auto-allow.ts). */
 function unaskedEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
-  const shown = new Set(before?.unasked?.map(({ callId }) => callId));
-  return (after.unasked ?? [])
+  const shown = new Set(before?.recentUnasked?.map(({ callId }) => callId));
+  return (after.recentUnasked ?? [])
     .filter(({ callId }) => !shown.has(callId))
     .map(({ callId, line }): AgentEvent => ({ type: "unasked", callId, text: line }));
 }
@@ -291,7 +293,7 @@ export async function watchConversation(
 ): Promise<() => Promise<void>> {
   const harness = runtime.harness();
   const stream = await watchEvents(harness, conversation.id, context);
-  const questions = await harness.watchDoc(QuestionsDoc, conversation.id, context);
+  const questions = await watchQuestions(harness, conversation.id, context);
   const initial = questions?.value ?? null;
   // Questions settled before the watch began aren't news; open ones are.
   let seen: QuestionsState | null = initial === null ? null : { ...initial, open: [] };

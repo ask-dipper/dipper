@@ -9,7 +9,7 @@ import { InboxDoc, LiveDoc, type Conversation } from "@earendil-works/pi-durable
 import { escapeClosingTag } from "@dipper/core";
 import { ownConversation, type Store } from "../conversations/conversations.ts";
 import { labeled } from "../command-runtime/result-label.ts";
-import { commitMessage, type Message } from "../conversations/messages.ts";
+import { alreadySent, commitMessage, type Message } from "../conversations/messages.ts";
 import { dipperNote } from "../content/notes.ts";
 import { matchPhrase, PHRASE_ENTRY, type Phrase, type SettledPhrase } from "./phrases.ts";
 import type { Runtime } from "../runtime.ts";
@@ -77,6 +77,9 @@ export async function settlePhrase(
     return false;
   }
   const conversation = await ownConversation(store, email, id);
+  if (await alreadySent(conversation, message.requestId)) {
+    return true;
+  }
   if (await busy(store, conversation)) {
     return false;
   }

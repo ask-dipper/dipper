@@ -5,7 +5,7 @@ import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { escapeClosingTag } from "@dipper/core";
 import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
-import { PageDoc, QuestionsDoc, type PageState } from "./docs.ts";
+import { PageDoc, type PageState } from "./docs.ts";
 import type { Attachment, CsvFile, FileRef, PageContext } from "../browser.ts";
 import { BAR_IMAGE_NOTE, barBlock } from "../attachments/bar-message.ts";
 import type { BarSelection } from "../attachments/bar-selection.ts";
@@ -13,11 +13,24 @@ import { nodeBlock } from "../attachments/node-message.ts";
 import type { DriverNodeSelection } from "../attachments/node-selection.ts";
 import { FILE_NOTE } from "../attachments/csv-files.ts";
 import { contentOf } from "../attachments/images.ts";
-import { settleCutOff } from "./running.ts";
+import { declineQuestions } from "./questions-state.ts";
 import type { WithdrawOutcome } from "../types.ts";
 import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;
+
+export async function alreadySent(
+  conversation: Conversation,
+  requestId: string | undefined,
+): Promise<boolean> {
+  if (requestId === undefined) {
+    return false;
+  }
+  return conversation.commit(
+    async (tx) => (await tx.submissionByRequest(conversation.id, requestId)) !== undefined,
+    context,
+  );
+}
 
 /** The page context as the AI model reads it. */
 function pageState(page: PageContext): PageState {
@@ -142,18 +155,7 @@ export async function commitMessage(
       delete current.workbook;
       Object.assign(current, pageState(message.page));
     }
-    const questions = await tx.doc(QuestionsDoc, conversation.id);
-    for (const open of questions.open) {
-      questions.closed[open.id] = personKey(email);
-    }
-    questions.open = [];
-    questions.pending = [];
-    questions.settled = [];
-    // A write a stopped process left running is settled here, and the AI model told of it.
-    const note = settleCutOff(questions, at) ?? "";
-    // The result of an allowed write still running reaches the agent on its own, after this.
-    questions.running = [];
-    return note;
+    return declineQuestions(tx, at, personKey(email));
   }, context);
 }
 

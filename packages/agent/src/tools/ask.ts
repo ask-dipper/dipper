@@ -2,7 +2,7 @@
 // and ends the run, so nothing waits in memory: the person's answers, or a new message instead,
 // arrive later as their next message, even after a restart.
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
-import { QuestionsDoc } from "../conversations/docs.ts";
+import { openQuestions } from "../conversations/questions-state.ts";
 import { AskInput, checkQuestions } from "../conversations/questions.ts";
 
 const ASK = "ask";
@@ -23,10 +23,11 @@ export function askTool(): ToolRegistration {
         return { output: [{ type: "text", text: problem }], isError: true };
       }
       await api.commit(async (tx) => {
-        const doc = await tx.doc(QuestionsDoc, api.conversationId);
-        if (!doc.open.some(({ id }) => id === api.callId)) {
-          doc.open.push({ id: api.callId, kind: "ask", questions: args.questions });
-        }
+        await openQuestions(tx, api.conversationId, {
+          id: api.callId,
+          kind: "ask",
+          questions: args.questions,
+        });
       }, context);
       return {
         output: [
