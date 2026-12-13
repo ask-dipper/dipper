@@ -2,15 +2,13 @@
 // anything is stored, sent to the AI model after the text, and read back by a reference that names
 // the transcript entry, so the history never carries their bytes. Screenshots the agent takes are
 // read back the same way.
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ImageContent, Message, TextContent } from "@earendil-works/pi-ai";
-import type { Conversation, EntryId, EntryRecord } from "@earendil-works/pi-durable";
+import type { EntryRecord } from "@earendil-works/pi-durable";
+import { entryById, type Transcript } from "../content/transcript.ts";
 import { MAX_IMAGE_BYTES, MAX_IMAGES, type Attachment, type ImageRef } from "../browser.ts";
 import { ImagesNotSupported, ImageRefused } from "../errors.ts";
 
 export { ImagesNotSupported, ImageRefused };
-
-const context = BACKGROUND_CONTEXT;
 
 /** A stored image, as its owner's browser is sent it. */
 export interface StoredImage {
@@ -124,29 +122,19 @@ export function imageRefs(entryId: string, message: Message, before: number): Im
   }));
 }
 
-/** An entry ID read back from a reference: Pi Durable's IDs are positive whole numbers. */
-const isEntryId = (value: number): value is EntryId => Number.isSafeInteger(value) && value > 0;
-
 /**
  * The image a reference from the conversation's history names, or undefined when none does. It
  * reads that one entry, however long the conversation is.
  */
 export async function imageOf(
-  conversation: Pick<Conversation, "entries">,
+  conversation: Transcript,
   ref: string,
 ): Promise<StoredImage | undefined> {
   const parts = /^(\d+)\.(\d+)$/.exec(ref);
-  const id = Number(parts?.[1]);
-  if (parts === null || !isEntryId(id)) {
+  if (parts === null) {
     return undefined;
   }
-  const page = await conversation.entries(
-    { minEntryId: id, maxEntryId: id },
-    1,
-    undefined,
-    context,
-  );
-  const entry = page.items.find((each) => each.id === id);
+  const entry = await entryById(conversation, Number(parts[1]));
   const image = entry === undefined ? undefined : entryImages(entry)[Number(parts[2])];
   return image === undefined
     ? undefined

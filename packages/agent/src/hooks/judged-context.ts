@@ -6,8 +6,8 @@
 // so the AI model can't write its own permission, and neither do tool results. When the person's
 // last word was something other than typed text, such as "Don't allow" on a card, or the turn has
 // no instruction of theirs, nothing is read and the write asks.
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { Conversation, Cursor, EntryId, EntryRecord } from "@earendil-works/pi-durable";
+import type { EntryId, EntryRecord } from "@earendil-works/pi-durable";
+import { entryById, newestFirst, type Transcript } from "../content/transcript.ts";
 import { followedSaidOf } from "../follow/followed-entry-data.ts";
 import { routineTurnOf } from "../routines/routine-entry-data.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
@@ -35,26 +35,6 @@ function shownIn(entry: EntryRecord): string | undefined {
   return text === "" ? undefined : text;
 }
 
-/** What is read of a conversation: its entries. */
-type Entries = Pick<Conversation, "entries">;
-
-const isEntryId = (value: number): value is EntryId => Number.isSafeInteger(value) && value > 0;
-
-/** The conversation's entries, newest first, from `newest` back when it is given. */
-async function* newestFirst(conversation: Entries, newest?: EntryId): AsyncGenerator<EntryRecord> {
-  let cursor: Cursor | undefined;
-  do {
-    const page = await conversation.entries(
-      { order: "descending", ...(newest === undefined ? {} : { maxEntryId: newest }) },
-      100,
-      cursor,
-      BACKGROUND_CONTEXT,
-    );
-    yield* page.items;
-    cursor = page.next;
-  } while (cursor !== undefined);
-}
-
 /**
  * What an entry says of the turn it starts: "skip" when it starts none, the entry itself when it
  * holds the person's instruction, a message they typed or a one-off routine's run, and "none" when
@@ -74,23 +54,14 @@ function ownInstruction(entry: EntryRecord): EntryRecord | "none" | "skip" {
 
 /** As ownInstruction, but a followed run's note stands for the instruction it names, if any. */
 async function instructionOf(
-  conversation: Entries,
+  conversation: Transcript,
   entry: EntryRecord,
 ): Promise<EntryRecord | "none" | "skip"> {
   const said = followedSaidOf(entry);
   if (said === undefined) {
     return ownInstruction(entry);
   }
-  if (said === null || !isEntryId(said)) {
-    return "none";
-  }
-  const page = await conversation.entries(
-    { minEntryId: said, maxEntryId: said },
-    1,
-    undefined,
-    BACKGROUND_CONTEXT,
-  );
-  const named = page.items[0];
+  const named = said === null ? undefined : await entryById(conversation, said);
   const found = named === undefined ? "none" : ownInstruction(named);
   return found === "skip" ? "none" : found;
 }
@@ -101,7 +72,7 @@ async function instructionOf(
  * has none: an older message never stands in for it, so a write the person just refused, or one a
  * routine or a run's end leads to, can't run on what they said before.
  */
-export async function instructionIn(conversation: Entries): Promise<EntryRecord | undefined> {
+export async function instructionIn(conversation: Transcript): Promise<EntryRecord | undefined> {
   for await (const entry of newestFirst(conversation)) {
     const found = await instructionOf(conversation, entry);
     if (found !== "skip") {
@@ -112,7 +83,7 @@ export async function instructionIn(conversation: Entries): Promise<EntryRecord 
 }
 
 /** The agent's last words before the entry, "" when it had none. */
-async function agentBefore(conversation: Entries, id: EntryId): Promise<string> {
+async function agentBefore(conversation: Transcript, id: EntryId): Promise<string> {
   for await (const entry of newestFirst(conversation, id)) {
     const shown = entry.id === id ? undefined : shownIn(entry);
     if (shown !== undefined) {
@@ -126,7 +97,7 @@ async function agentBefore(conversation: Entries, id: EntryId): Promise<string> 
  * The person's instruction for the conversation's newest turn, and the agent's words before it.
  * A one-off routine's prompt was written on its own, so no agent words go with it.
  */
-export async function saidIn(conversation: Entries): Promise<Said | undefined> {
+export async function saidIn(conversation: Transcript): Promise<Said | undefined> {
   const entry = await instructionIn(conversation);
   if (entry === undefined) {
     return undefined;

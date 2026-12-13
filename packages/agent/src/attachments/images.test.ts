@@ -159,6 +159,8 @@ describe("reading an image back", () => {
       expect.anything(),
     );
     expect(await imageOf({ entries }, "entry.0")).toBeUndefined();
+    expect(await imageOf({ entries }, "0.0")).toBeUndefined();
+    expect(await imageOf({ entries }, "9007199254740992.0")).toBeUndefined();
     expect(entries).toHaveBeenCalledOnce();
   });
 });
