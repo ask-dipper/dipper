@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.5.2
+
 - Reopening a chat updates its source key status and removes forms that no longer match the destination or your access. Upgrade step: none.
 
 ## 0.5.1
