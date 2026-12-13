@@ -56,7 +56,7 @@ export function ChooseApp({
       >
         <option value="">Choose an app</option>
         {load.value
-          .filter((a) => a.draft?.published !== false)
+          .filter((a) => a.workbookRevision === undefined && a.draft?.published !== false)
           .map((a) => (
             <option key={a.id} value={a.id}>
               {a.title}

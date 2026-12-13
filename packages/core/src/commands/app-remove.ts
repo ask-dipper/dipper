@@ -1,6 +1,7 @@
 import { AppId } from "@dipper/contracts";
 import Type from "typebox";
 import { appFile, findApp } from "../apps/files.ts";
+import { consumers } from "../apps/workbook/links.ts";
 import { mustEdit } from "../apps/permissions.ts";
 import { withRepoChange } from "../change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
@@ -17,6 +18,12 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
       "Publish or discard this app’s draft before deleting the app.",
     );
   }
+  if ((await consumers(ctx, id)).size > 0) {
+    throw new CommandError(
+      "conflict",
+      "A spreadsheet still uses a named range from this app. Remove its link first.",
+    );
+  }
   for (const hub of await listHubIds(ctx.repoDir)) {
     const text = await repoText(ctx.repoDir, hubFile(hub));
     if (text !== undefined && appsNamedIn(text)?.includes(id) !== false) {
@@ -30,7 +37,7 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
 export const appRemove = defineCommand({
   name: "app.remove",
   description:
-    "Deletes an editable app from Apps and commits the removal. Review once before confirming. Removes exclusive notes and keeps referenced notes with their original restrictions. A draft or a dependent hub blocks deletion. Use app.set to archive instead for a temporary change.",
+    "Deletes an editable app from Apps and commits the removal. Review once before confirming. Removes exclusive notes and keeps referenced notes with their original restrictions. A draft, a dependent hub or a linked spreadsheet blocks deletion. Use app.set to archive instead for a temporary change.",
   input: Type.Object({ app: AppId, confirm: Type.Literal(true) }, strict),
   output: Type.Object({ app: AppId }, strict),
   effects: "write",

@@ -4,6 +4,7 @@ import {
   type WarehouseRefresh,
   type Workbook,
 } from "@dipper/contracts";
+import { changeHomes } from "../../../notes/lifecycle.ts";
 import { changeRepoFile } from "../../../change-repo.ts";
 import type { Context } from "../../../command.ts";
 import { cubeCouldNotRun } from "../../../cube/client.ts";
@@ -195,7 +196,7 @@ function checkProposal(
 
 export async function refresh(context: Context, input: Request): Promise<WarehouseRefresh> {
   const { app } = input;
-  let loaded: { tab: WarehouseSheet; result: Result } | undefined;
+  let loaded: { tab: WarehouseSheet; result: Result; published: boolean } | undefined;
   return changeRepoFile<WarehouseRefresh>(
     context,
     appFile(app),
@@ -218,7 +219,7 @@ export async function refresh(context: Context, input: Request): Promise<Warehou
       }
       const tab = { ...sheet, placement };
       const saved = await save(context, state, text, sheet, tab);
-      loaded = { tab, result };
+      loaded = { tab, result, published: saved.text !== text };
       return {
         text: saved.text,
         message,
@@ -233,6 +234,9 @@ export async function refresh(context: Context, input: Request): Promise<Warehou
     async () => {
       if (loaded) {
         remember(context, app, loaded.tab, loaded.result);
+        if (loaded.published) {
+          changeHomes(context, [`app:${app}`]);
+        }
       }
       return Promise.resolve();
     },
