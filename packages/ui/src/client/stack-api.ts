@@ -100,7 +100,7 @@ export interface PublishedDraft extends SeenDraft {
 }
 
 /** The days a history load asks for, as YYYY-MM-DD, and whether to load loaded days again. */
-export interface HistoryAsk {
+interface HistoryAsk {
   readonly load: string;
   readonly from: string;
   readonly to: string;
@@ -465,15 +465,10 @@ export type AlertStartCommands = Pick<
   "alertFromDataset" | "previewAlert" | "createAlert"
 >;
 export type TrimHistoryCommands = ReturnType<typeof trimHistoryCommands>;
-export type HealthCommands = Omit<ReturnType<typeof healthCommands>, "trimHistory"> & {
-  readonly trimHistory?: TrimHistoryCommands;
-};
+export type HealthCommands = ReturnType<typeof healthCommands>;
 export type PeopleCommands = ReturnType<typeof peopleCommands>;
-type StackCommands = Omit<ReturnType<typeof buildStackCommands>, "trimHistory"> & {
-  readonly trimHistory?: TrimHistoryCommands;
-};
 
 /** Builds every workspace command outside apps, hubs, and app drafts over api.ts's `run`. */
-export function stackCommands(run: Run): StackCommands {
+export function stackCommands(run: Run): ReturnType<typeof buildStackCommands> {
   return buildStackCommands(run);
 }

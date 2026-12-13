@@ -12,6 +12,7 @@ import { useOpenHistory, type HistoryReads } from "./open-history.ts";
 import { startsOpen } from "./load-groups.ts";
 import { LoadsTable, type GroupToggles } from "./loads-table.tsx";
 import { rowKey, type LoadEdits } from "./way-cells.tsx";
+import type { HealthCommands } from "../../stack-api.ts";
 import type { Clock } from "../../data/clock.ts";
 import { HealthCard, Quiet, Ready } from "./parts.tsx";
 import { PipeDraftRow, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
@@ -26,14 +27,13 @@ export function loadStamp(): number {
   return ++loadOrder;
 }
 
-/**
- * What a developer changes about a load, each answering with the load as it now is, or starts:
- * a run, or a history load.
- */
+/** The commands available on the Loads card when the person can make changes. */
+export type LoadCommands = HistoryChanges["api"] &
+  Pick<HealthCommands, "switchSchedule" | "setCadence" | "startLoad"> &
+  PipeDraftApi;
+
 interface LoadChanges extends HistoryChanges {
-  readonly switchSchedule: (load: string, schedule: string, on: boolean) => Promise<OneLoad>;
-  readonly setCadence: (load: string, schedule: string, cadence: string) => Promise<OneLoad>;
-  readonly startLoad: (load: string, schedule?: string) => Promise<void>;
+  readonly api: LoadCommands;
 }
 
 /** The code load.list fails with where the stack has no Dagster. */
@@ -49,25 +49,23 @@ interface LoadsCardProps {
   readonly history: HistoryReads;
   /** Reads one run, for why a failed last run failed. */
   readonly getRun: RunActions["getRun"];
-  /** What pipes' drafts read and run, for a developer. */
-  readonly pipeDrafts?: PipeDraftApi | undefined;
 }
 
 export function LoadsCard(props: LoadsCardProps): ReactNode {
-  const { load, clock, changes, history, getRun, pipeDrafts } = props;
+  const { load, clock, changes, history, getRun } = props;
   const beganAt = load.state === "loaded" ? load.value.beganAt : 0;
   const { edits, problem, shown } = useChanged(changes, beganAt);
   const { open, setOpen, opened, reads } = useHistoryOpen(history);
-  const drafts = usePipeDrafts(pipeDrafts);
+  const drafts = usePipeDrafts(changes?.api);
   const listed = drafts.state === "loaded" ? drafts.value : [];
   const [said, say] = useState<string>();
   const groups = useGroupToggles();
   const draftsFor = (zone: Clock) =>
-    pipeDrafts === undefined
+    changes === undefined
       ? undefined
       : (span: number) => (
           <DraftRows
-            {...{ listed, span, notify: say, api: pipeDrafts, clock: zone, ticks: history.ticks }}
+            {...{ listed, span, notify: say, api: changes.api, clock: zone, ticks: history.ticks }}
           />
         );
   return (
@@ -194,14 +192,14 @@ function useChanged(changes: LoadChanges | undefined, beganAt: number) {
       : {
           changeSchedule: async (name, schedule, edit) => {
             const switchTo = async (on: boolean) =>
-              keep(name, async () => changes.switchSchedule(name, schedule.name, on));
+              keep(name, async () => changes.api.switchSchedule(name, schedule.name, on));
             setProblem(undefined);
             if ("on" in edit) {
               setProblem(await switchTo(edit.on));
               return;
             }
             const cadence = await keep(name, async () =>
-              changes.setCadence(name, schedule.name, edit.cadence),
+              changes.api.setCadence(name, schedule.name, edit.cadence),
             );
             // Where the schedule was off, still try to enable it and report either failure.
             const enabling = schedule.on ? undefined : await switchTo(true);
@@ -211,7 +209,7 @@ function useChanged(changes: LoadChanges | undefined, beganAt: number) {
             setProblem(undefined);
             setStarting(rowKey(name, schedule));
             try {
-              await changes.startLoad(name, schedule);
+              await changes.api.startLoad(name, schedule);
               changes.started();
             } catch (error) {
               setProblem(errorMessage(error));

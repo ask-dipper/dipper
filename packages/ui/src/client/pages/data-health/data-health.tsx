@@ -16,7 +16,7 @@ import { inFlight } from "../../data/run-status.ts";
 import { useRefreshes } from "../../data/refresh.ts";
 import { usePageTitle } from "../../states/title.ts";
 import { storedChoice } from "../../browser/stored.ts";
-import { loadStamp, LoadsCard } from "./loads.tsx";
+import { loadStamp, LoadsCard, type LoadCommands } from "./loads.tsx";
 import { RunsCard } from "./timeline.tsx";
 import type { RunActions } from "./run-details.tsx";
 import { RANGES, rangeOf, type Range } from "./timeline-model.ts";
@@ -25,24 +25,7 @@ import { Updated } from "./updated.tsx";
 type HealthReads = Pick<Api, "listLoads" | "calendar" | "runHistory" | "getRun" | "loadHistory">;
 
 /** The commands the page uses. Tests and stories pass their own. */
-type HealthApi = HealthReads &
-  Pick<
-    Api,
-    | "switchSchedule"
-    | "setCadence"
-    | "startLoad"
-    | "cancelRun"
-    | "extendHistory"
-    | "startHistory"
-    | "cancelHistory"
-    | "trimHistory"
-    | "listKeptDrafts"
-    | "getPipeDraft"
-    | "getPipeCheck"
-    | "keptDraftSummary"
-    | "publishKeptDraft"
-    | "discardKeptDraft"
-  >;
+type HealthApi = HealthReads & LoadCommands & Pick<Api, "cancelRun">;
 
 interface SampleHealth {
   readonly reads: HealthReads;
@@ -191,22 +174,6 @@ function retryOf(
   };
 }
 
-function changesFor(api: HealthApi | undefined, started: () => void) {
-  if (api === undefined) {
-    return undefined;
-  }
-  return {
-    switchSchedule: api.switchSchedule,
-    setCadence: api.setCadence,
-    startLoad: api.startLoad,
-    extendHistory: api.extendHistory,
-    startHistory: api.startHistory,
-    cancelHistory: api.cancelHistory,
-    ...(api.trimHistory === undefined ? {} : { trim: api.trimHistory }),
-    started,
-  };
-}
-
 export function DataHealthPage({
   api = dipperApi,
   runsLoads,
@@ -241,10 +208,9 @@ export function DataHealthPage({
       <LoadsCard
         load={loads}
         clock={clock}
-        changes={changesFor(writes, started)}
+        changes={writes === undefined ? undefined : { api: writes, started }}
         history={{ read: reads.loadHistory, ticks, loading }}
         getRun={reads.getRun}
-        pipeDrafts={writes}
       />
     </main>
   );
