@@ -1,7 +1,7 @@
 // Jev scores local candidates. Never use provider text as a command or a prompt.
 import { runAs } from "../command-runtime/run-as.ts";
 import type { AgentContext } from "../runtime.ts";
-import { listCommands, type Decider, type Envelope } from "@dipper/core";
+import { listCommands, runCommand, type Context, type Decider, type Envelope } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { MOST_CHARACTERS } from "../hooks/judge.ts";
 import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
@@ -87,7 +87,7 @@ function guidance(picks: Discovery["picks"], schemas: string[]) {
 export async function suggest(
   mode: Mode,
   ask: string,
-  context: AgentContext,
+  context: AgentContext | Context,
   decide: Decider,
 ): Promise<{ instructions: string; report: Discovery }> {
   return suggestFrom(
@@ -95,7 +95,11 @@ export async function suggest(
     ask,
     {
       lines: listCommands(context),
-      describe: async (name) => runAs("command.describe", { name }, context),
+      // Offline discovery evaluations supply a core context without a chat backend.
+      describe: async (name) =>
+        "run" in context
+          ? runAs("command.describe", { name }, context)
+          : runCommand("command.describe", { name }, context),
     },
     decide,
   );
