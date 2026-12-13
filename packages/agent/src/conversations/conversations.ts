@@ -23,7 +23,7 @@ import {
 import type { ConversationSummary } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
-import { clearMark, markUnrecorded, unrecorded } from "../usage/unrecorded.ts";
+import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
 import { ConversationNotFound } from "../errors.ts";
 
 export { ConversationNotFound };

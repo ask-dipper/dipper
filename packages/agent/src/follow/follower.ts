@@ -27,7 +27,7 @@ import {
 import { FOLLOWED_ENTRY, type FollowedData } from "./followed-entry-data.ts";
 import { followedNote, type Told } from "./followed-entry.ts";
 import type { Runtime } from "../runtime.ts";
-import { markUnrecorded } from "../usage/unrecorded.ts";
+import { markUnrecorded } from "../conversations/usage-marks.ts";
 
 const context = BACKGROUND_CONTEXT;
 
