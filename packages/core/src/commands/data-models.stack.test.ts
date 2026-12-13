@@ -8,6 +8,7 @@ import { contextFor } from "../context.ts";
 import { ModelView } from "../discover/model-schema.ts";
 import { answer } from "../test/result.ts";
 import { runCommand } from "../registry.ts";
+import { policyNamesOf } from "../access/access.ts";
 import { loadMeta } from "../cube/client.ts";
 
 it("shows Acme’s installed preset, the caller’s actual measures and a custom change for review", async () => {
@@ -24,7 +25,7 @@ it("shows Acme’s installed preset, the caller’s actual measures and a custom
     for (const ctx of people) {
       const listing = answer(ModelView, await runCommand("catalogue.model", input, ctx));
       expect(listing.status).toBe("Installed");
-      const { cubes } = await loadMeta(ctx.cube, ctx.person.groups, ctx.signal);
+      const { cubes } = await loadMeta(ctx.cube, policyNamesOf(ctx.person), ctx.signal);
       const names = new Set(listing.metrics.map((m) => m.name));
       const actual = cubes.flatMap((c) =>
         c.measures.filter((m) => names.has(m.name)).map((m) => m.name),

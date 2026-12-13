@@ -49,14 +49,40 @@ function requestFor(
     ...(row.evidence === undefined ? {} : { evidence: row.evidence }),
   };
 }
+// Presets prompt for missing data. Keep requests already sent and any
+// explicit requirements chosen by the author of a personal collection.
+function requirement(
+  target: Target,
+  preset: boolean,
+  item: Listing | undefined,
+  request: ResultStep["request"],
+): Target {
+  if (preset && item?.ready === true && !request) {
+    const { item: id, result, optional } = target;
+    return { item: id, result, optional };
+  }
+  return target;
+}
 function statusFor(
   target: Target,
   request: ResultStep["request"],
   choice: Choice | undefined,
+  item: Listing | undefined,
+  reused: ResultStep["reused"],
 ): ResultStep["status"] {
   if (choice?.action === "Skip") {
     return "Skipped";
   }
+  if (!item || (choice?.action === "Reuse" && !reused)) {
+    return "Unavailable";
+  }
+  return setupStatus(target, request, choice);
+}
+function setupStatus(
+  target: Target,
+  request: ResultStep["request"],
+  choice: Choice | undefined,
+): ResultStep["status"] {
   if (target.dependency !== undefined && request?.status !== "Fulfilled") {
     return request?.status === "Waiting on developer" ? "Waiting on developer" : "Needs data";
   }
@@ -91,15 +117,20 @@ function proof(status: ResultStep["status"], choice?: Choice) {
   }
   return { check: { ...choice.check, by: "You" } };
 }
-function displayStep(supply: Supplies, target: Target, list?: Started): ResultStep {
+function displayStep(
+  supply: Supplies,
+  target: Target,
+  preset: boolean,
+  list?: Started,
+): ResultStep {
   const item = supply.items.find((row) => row.id === target.item);
   const choice = list?.choices.find((row) => row.item === target.item);
   const reused = item ? reuse(supply, choice) : undefined;
   const request = requestFor(supply, list?.owner, target.dependency);
-  const missing = !item || (choice?.action === "Reuse" && !reused);
-  const status = missing ? "Unavailable" : statusFor(target, request, choice);
+  const result = requirement(target, preset, item, request);
+  const status = statusFor(result, request, choice, item, reused);
   return {
-    ...target,
+    ...result,
     ...details(item),
     status,
     ...(reused ? { reused } : {}),
@@ -108,7 +139,9 @@ function displayStep(supply: Supplies, target: Target, list?: Started): ResultSt
   };
 }
 export function progress(supply: Supplies, template: CollectionTemplate, list?: Started): Progress {
-  const steps = template.steps.map((step) => displayStep(supply, step, list));
+  const steps = template.steps.map((step) =>
+    displayStep(supply, step, template.author === "Dipper", list),
+  );
   const total = steps.filter((s) => s.status !== "Skipped").length;
   const verified = steps.filter((s) => s.status === "Verified").length;
   return {
