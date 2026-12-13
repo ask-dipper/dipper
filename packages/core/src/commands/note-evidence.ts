@@ -15,13 +15,7 @@ export const evidenceCommands = [
     role: "viewer",
     mcp: false,
     run: async (input, ctx) => ({
-      result: resolveNotes(
-        await noteContext(
-          ctx,
-          /(?:metric|source):/u.test(`${input.text} ${(input.scope ?? []).join(" ")}`),
-        ),
-        input,
-      ),
+      result: await resolveNotes(ctx, input),
     }),
   }),
   defineCommand({

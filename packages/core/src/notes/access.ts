@@ -142,9 +142,11 @@ export function noteDetail(ctx: NoteContext, note: NoteRecord | undefined): Note
   return { ...shown, history };
 }
 
-export function visibleNotes(ctx: NoteContext): NoteView[] {
-  return notes
-    .list(ctx)
+export function visibleNotes(
+  ctx: NoteContext,
+  records: NoteRecord[] = notes.list(ctx),
+): NoteView[] {
+  return records
     .flatMap((note) => view(ctx, note) ?? [])
     .toSorted((a, b) => b.at.localeCompare(a.at));
 }
