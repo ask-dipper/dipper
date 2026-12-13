@@ -5,7 +5,7 @@
 // client.yaml back as it was. A table's rows stay in the warehouse until source.table.data.remove
 // (commands/source-table.ts). Nothing here names a source.
 import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { isMap, isSeq, parseDocument } from "yaml";
 import type { Context } from "../command.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
@@ -14,7 +14,7 @@ import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadAll } from "../loads/reload.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
-import { projectFiles } from "../marts/dbt.ts";
+import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { ifMissing } from "../repo/files.ts";
@@ -237,18 +237,18 @@ export async function addTable(
     : { ...base, load, next };
 }
 
-/** The client's dbt models that read the raw table with source(), by name. */
-async function modelsReading(repoDir: string, read: string): Promise<string[]> {
-  const { files } = await projectFiles(repoDir);
-  const found = await Promise.all(
-    files
-      .filter((file) => file.endsWith(".sql"))
-      .map(async (file) => {
-        const { sources } = readsOf(await readFile(join(repoDir, file), "utf8"));
-        return sources.some((each) => each.toLowerCase() === read) ? [basename(file, ".sql")] : [];
-      }),
-  );
-  return found.flat();
+/** Check the table and its companion keys in one scan, counting each model once per table. */
+async function modelsReading(
+  repoDir: string,
+  source: string,
+  raw: readonly string[],
+): Promise<string[]> {
+  const tables = raw.map((table) => `${source}.${table}`.toLowerCase());
+  const readers = await mapModelSql(repoDir, (name, sql) => {
+    const sources = new Set(readsOf(sql).sources.map((each) => each.toLowerCase()));
+    return tables.filter((table) => sources.has(table)).map(() => name);
+  });
+  return readers.flat().toSorted();
 }
 
 /** What still needs the raw tables, each as a sentence, or nothing. */
@@ -257,17 +257,14 @@ async function needs(
   load: string,
   { source, raw }: { readonly source: string; readonly raw: readonly string[] },
 ): Promise<string[]> {
-  const [models, snapshots, runs] = await Promise.all([
-    Promise.all(
-      raw.map(async (each) => modelsReading(context.repoDir, `${source}.${each}`.toLowerCase())),
-    ),
+  const [reading, snapshots, runs] = await Promise.all([
+    modelsReading(context.repoDir, source, raw),
     snapshotReasons(
       context.repoDir,
       raw.map((table) => ({ source, table })),
     ),
     runsOf(context, (job) => job === load),
   ]);
-  const reading = models.flat().toSorted();
   return [
     ...(reading.length === 0
       ? []

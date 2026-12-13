@@ -166,6 +166,20 @@ describe("the marts of Acme", () => {
 });
 
 describe("the marts of other dbt projects", () => {
+  it("lists each reader once, including readers outside a mart search", async () => {
+    const repoDir = await repoWithDbt({
+      "dbt_project.yml": "name: acme\n",
+      "models/base.sql": "select * from {{ source('store', 'orders') }}",
+      "models/zebra.sql":
+        "select * from {{ ref('base') }} join {{ ref('shop', 'base') }} using (id)",
+      "models/alpha.sql": "select * from {{ ref('base') }}",
+      "models/unrelated.sql": "-- {{ ref('base') }}\nselect 1",
+    });
+    expect(await runCommand("mart.list", { search: "base" }, asOmar(repoDir))).toMatchObject({
+      result: [{ name: "base", models: [], sources: ["store.orders"], readBy: ["alpha", "zebra"] }],
+    });
+  });
+
   it("reads the older test spellings, a column's type, and the project's own model folders", async () => {
     const repoDir = await repoWithDbt({
       "dbt_project.yml": "name: acme\nmodel-paths: [marts]\n",
