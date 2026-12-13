@@ -1,6 +1,6 @@
 import * as cmdk from "cmdk";
 import { expect, test, vi } from "bun:test";
-import { matchScore } from "./score.ts";
+import { matchScore, nameScore } from "./name-score.ts";
 
 test("retries only the missing letter and skips impossible corrections", () => {
   const filter = vi.spyOn(cmdk, "defaultFilter");
@@ -40,6 +40,11 @@ test.each([
   ["two swapped letters", "revneue"],
 ])("allows one typo: %s", (_kind, typed) => {
   expect(matchScore("Net revenue", typed)).toBeGreaterThan(0);
+});
+
+test("chat ranks known names without the search box's extra typo retry", () => {
+  expect(nameScore("Net revenue", "revenux", [])).toBe(0);
+  expect(matchScore("Net revenue", "revenux")).toBeGreaterThan(0);
 });
 
 test("allows one typo in an alias", () => {

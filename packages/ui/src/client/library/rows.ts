@@ -2,7 +2,7 @@
 // together, in the order the person picked, or else A to Z, except Recently opened, which puts the
 // app the person opened last first (concept/interface.md).
 import type { AppSummary, HubSummary, RecentApp } from "@dipper/core/browser";
-import { matchScore } from "../shell/search/score.ts";
+import { matchScore } from "../data/name-score.ts";
 import { orderOf, type LibraryView, type Order, type QuickFilter, type Sort } from "./view.ts";
 
 /** One row of the list: an app, or a hub, which holds apps and opens as a page of its own. */

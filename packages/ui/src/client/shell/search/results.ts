@@ -4,7 +4,7 @@
 // also matches by its components' titles, which app.list gives with each app.
 import type { AppSummary, HubSummary, Metric, SkillSummary } from "@dipper/core/browser";
 import type { ComponentType } from "react";
-import { matchScore } from "./score.ts";
+import { matchScore } from "../../data/name-score.ts";
 
 /** Everything search looks through. data.ts loads it when the box first opens. */
 export interface SearchData {
