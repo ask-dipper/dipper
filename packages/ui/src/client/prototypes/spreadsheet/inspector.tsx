@@ -88,7 +88,13 @@ export function rangeProblem(
     return "Choose cells within A1 to P40, for example B15:D15.";
   }
   const ids = cells(draft.ref);
-  const other = ranges.find((a) => a.id !== old?.id && cells(a.ref).some((id) => ids.includes(id)));
+  const other = ranges.find(
+    (a) =>
+      a.block !== true &&
+      draft.block !== true &&
+      a.id !== old?.id &&
+      cells(a.ref).some((id) => ids.includes(id)),
+  );
   return other ? `This overlaps ${other.name}. Choose another range.` : "";
 }
 export function EditRange({ ctx, close }: { ctx: RangeContext; close: () => void }): ReactNode {

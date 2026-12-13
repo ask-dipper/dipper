@@ -20,7 +20,7 @@ import { DisplayWorkspace, displaySample, displayNames } from "./spreadsheet/dis
 import { Spreadsheet, type SheetProps } from "./spreadsheet/grid.tsx";
 import { address, model, type PlanProps } from "./spreadsheet/plan.ts";
 import { Presentation } from "./spreadsheet/presentation.tsx";
-import { start, type SheetState } from "./spreadsheet/ranges.ts";
+import { cells, start, type SheetState } from "./spreadsheet/ranges.ts";
 
 type Variant = "A" | "B" | "C";
 const names = { A: "Sheet", B: "Sheet + inspector", C: "Q1 outlook" };
@@ -126,9 +126,11 @@ function OperatingPlan({
   if (!sheet) {
     throw new Error("Missing sample sheet");
   }
-  const selection = selections[sheet.name] ?? [
-    { Forecast: "E6", Actuals: "B2", Assumptions: "B2", Scratch: "B3" }[sheet.name] ?? "A1",
-  ];
+  const selection =
+    selections[sheet.name] ??
+    (sheet.name === "Scorecard"
+      ? cells("A1:D26")
+      : [{ Forecast: "E6", Actuals: "B2", Assumptions: "B2", Scratch: "B3" }[sheet.name] ?? "A1"]);
   function activate(name: string, ids?: string[]) {
     setActive(name);
     if (ids) {

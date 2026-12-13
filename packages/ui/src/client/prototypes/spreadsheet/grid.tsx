@@ -165,7 +165,8 @@ export function Spreadsheet({
   const cell = values.get(id);
   const areas = byCell(sheet.ranges);
   const match = areas.get(id);
-  const current = selection.length === 1 || match?.ref === bounds(selection) ? match : undefined;
+  const current =
+    selection.length === 1 ? match : sheet.ranges.find((area) => area.ref === bounds(selection));
   const outline = sheet.ranges.find((r) => r.id === hovered) ?? current;
   const label = caption(plan.book, id, sheet.name);
   const formula = cell?.formula ?? label ?? sheet.notes[id] ?? "";
@@ -319,7 +320,7 @@ export function Spreadsheet({
   function tile(key: string, r: number) {
     const data = values.get(key);
     const range = areas.get(key);
-    const marker = visible && range?.ref.split(":")[0] === key;
+    const marker = visible && range?.block !== true && range?.ref.split(":")[0] === key;
     const title = caption(plan.book, key, sheet.name);
     const value = data?.text ?? title ?? scratch(key, page, pages);
     const style = sheet.formats[key];
@@ -351,8 +352,15 @@ export function Spreadsheet({
             "@min-[506px]/sheet:sticky @min-[506px]/sheet:left-9 @min-[506px]/sheet:z-3 @min-[506px]/sheet:bg-card",
           key.startsWith("A") && (special || r === 1) && "@min-[506px]/sheet:bg-sunken",
           key.startsWith("A") &&
-            selection.includes(key) &&
-            "@min-[506px]/sheet:ring-2 @min-[506px]/sheet:ring-inset @min-[506px]/sheet:ring-water-deep",
+            selection.includes(key) && [
+              "@min-[506px]/sheet:border-l-2 @min-[506px]/sheet:border-l-water-deep @min-[506px]/sheet:bg-selected",
+              !selection.includes(`A${String(r - 1)}`) &&
+                "@min-[506px]/sheet:border-t-2 @min-[506px]/sheet:border-t-water-deep",
+              !selection.includes(`A${String(r + 1)}`) &&
+                "@min-[506px]/sheet:border-b-2 @min-[506px]/sheet:border-b-water-deep",
+              !selection.some((entry) => entry.startsWith("B")) &&
+                "@min-[506px]/sheet:border-r-2 @min-[506px]/sheet:border-r-water-deep",
+            ],
           !heading && "justify-end",
           r === 1 && title !== undefined && "bg-sunken/70 font-semibold",
           special && "bg-sunken/40 font-semibold",

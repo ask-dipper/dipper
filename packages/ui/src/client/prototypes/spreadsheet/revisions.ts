@@ -25,6 +25,9 @@ function overlaps(a: Area, b: Area): boolean {
   if (a.name.toLowerCase() === b.name.toLowerCase()) {
     return true;
   }
+  if (a.block === true || b.block === true) {
+    return false;
+  }
   const ids = new Set(cells(a.ref));
   return cells(b.ref).some((id) => ids.has(id));
 }

@@ -6,6 +6,7 @@ export interface Area {
   id: string;
   name: string;
   ref: string;
+  block?: boolean;
   locked: boolean;
   published: boolean;
   users: string[];
@@ -138,7 +139,9 @@ export function byCell(ranges: Area[]): Map<string, Area> {
   const indexed = new Map<string, Area>();
   for (const range of ranges) {
     for (const id of cells(range.ref)) {
-      indexed.set(id, range);
+      if (range.block !== true || !indexed.has(id) || range.locked) {
+        indexed.set(id, range);
+      }
     }
   }
   return indexed;

@@ -12,9 +12,11 @@ import {
   type SheetState,
 } from "./ranges.ts";
 
+import { scorecard } from "./display-scorecard.ts";
+
 export const displaySample = {
   ...start,
-  sheets: start.sheets.map((sheet) => ({
+  sheets: [...start.sheets, scorecard].map((sheet) => ({
     ...sheet,
     // In this story Q1 outlook is part of this workbook, unlike the separate app in Outlook.
     ranges: sheet.ranges.map((area) => {
@@ -43,11 +45,18 @@ export interface Series {
   summary: string;
 }
 export interface Sources {
+  read: (name: string, id: string) => string;
   row: (name: string, ref: string) => Series | undefined;
   find: (id: string) => { area: Area; sheet: string; series: Series | undefined } | undefined;
 }
 export function sources(book: Book, sheets: SheetState[]): Sources {
   const pages = sheets.map((sheet) => ({ sheet, values: fixed(book, sheet.name) }));
+  function read(name: string, id: string) {
+    const page = pages.find((item) => item.sheet.name === name);
+    return page
+      ? (page.values.get(id)?.text ?? caption(book, id, name) ?? scratch(id, page, pages))
+      : "";
+  }
   function row(name: string, ref: string) {
     const page = pages.find((item) => item.sheet.name === name);
     if (!page) {
@@ -59,16 +68,10 @@ export function sources(book: Book, sheets: SheetState[]): Sources {
     if (ids.length < 2 || ids.some((id) => id.slice(1) !== line)) {
       return;
     }
-    function read(id: string) {
-      if (!page) {
-        return "";
-      }
-      return page.values.get(id)?.text ?? caption(book, id, name) ?? scratch(id, page, pages);
-    }
     const labels = ids.map((id) => `${id.charAt(0)}1`);
-    const title = read(`A${line}`) || "Selected cells";
+    const title = read(name, `A${line}`) || "Selected cells";
     const points = ids.map((id, index) => {
-      const text = read(id);
+      const text = read(name, id);
       const raw = text
         .replaceAll(/[,$%×]/gu, "")
         .replace("−", "-")
@@ -76,7 +79,7 @@ export function sources(book: Book, sheets: SheetState[]): Sources {
       return {
         id,
         text,
-        label: read(labels[index] ?? ""),
+        label: read(name, labels[index] ?? ""),
         value: page.values.get(id)?.value ?? (raw ? Number(raw) : Number.NaN),
       };
     });
@@ -112,5 +115,5 @@ export function sources(book: Book, sheets: SheetState[]): Sources {
     }
     return undefined;
   }
-  return { row, find };
+  return { read, row, find };
 }

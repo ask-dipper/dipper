@@ -13,6 +13,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { DataToggle, difference, Trend, Values } from "./display-chart.tsx";
+import { BlockPreview, DisplayCanvas } from "./display-canvas.tsx";
+import { multipleLines, type Canvas } from "./display-block.ts";
 import { FullTab, SideBySide, Stacked } from "./display-layout.tsx";
 import { VisualPreview } from "./display-preview.tsx";
 import { sources, type Sources } from "./display-series.ts";
@@ -196,6 +198,16 @@ function Outlook({
 }
 
 export function DisplayWorkspace({ grid, view, show, published }: WorkspaceProps): ReactNode {
+  const [canvases, setCanvases] = useState<Canvas[]>([]);
+  const [active, setActive] = useState("");
+  const canvas = canvases.find((item) => item.id === active);
+  function updateCanvas(next: Canvas) {
+    setCanvases((items) =>
+      items.some((item) => item.id === next.id)
+        ? items.map((item) => (item.id === next.id ? next : item))
+        : [...items, next],
+    );
+  }
   const [saved, setSaved] = useState(defaults);
   const [selected, select] = useState(defaults[0] ?? "");
   const [data, setData] = useState(false);
@@ -261,7 +273,57 @@ export function DisplayWorkspace({ grid, view, show, published }: WorkspaceProps
       />
     </div>
   );
-  const display = (
+  const controls =
+    layout === "C" ? (
+      openBeside
+    ) : (
+      <>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title={layout === "A" ? "Stack vertically" : "Show side by side"}
+          aria-label={layout === "A" ? "Stack vertically" : "Show side by side"}
+          onClick={() => {
+            show(layout === "A" ? "B" : "A");
+          }}
+        >
+          {layout === "A" ? <Rows2 /> : <Columns2 />}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="Expand display"
+          aria-label="Expand display"
+          onClick={() => {
+            full("display");
+          }}
+        >
+          <Maximize2 />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="Close split"
+          aria-label="Close split"
+          onClick={() => {
+            full("sheet");
+          }}
+        >
+          <X />
+        </Button>
+      </>
+    );
+  const display = canvas ? (
+    <DisplayCanvas
+      key={canvas.id}
+      canvas={canvas}
+      current={current}
+      baseline={baseline}
+      controls={controls}
+      jump={goToSource}
+      update={updateCanvas}
+    />
+  ) : (
     <Outlook
       saved={saved}
       selected={selected}
@@ -272,47 +334,7 @@ export function DisplayWorkspace({ grid, view, show, published }: WorkspaceProps
       data={data}
       change={setData}
       jump={goToSource}
-      controls={
-        layout === "C" ? (
-          openBeside
-        ) : (
-          <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              title={layout === "A" ? "Stack vertically" : "Show side by side"}
-              aria-label={layout === "A" ? "Stack vertically" : "Show side by side"}
-              onClick={() => {
-                show(layout === "A" ? "B" : "A");
-              }}
-            >
-              {layout === "A" ? <Rows2 /> : <Columns2 />}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              title="Expand display"
-              aria-label="Expand display"
-              onClick={() => {
-                full("display");
-              }}
-            >
-              <Maximize2 />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              title="Close split"
-              aria-label="Close split"
-              onClick={() => {
-                full("sheet");
-              }}
-            >
-              <X />
-            </Button>
-          </>
-        )
-      }
+      controls={controls}
     />
   );
   return (
@@ -320,8 +342,8 @@ export function DisplayWorkspace({ grid, view, show, published }: WorkspaceProps
       {layout === "A" && <SideBySide sheet={sheet} display={display} />}
       {layout === "B" && <Stacked sheet={sheet} display={display} />}
       {layout === "C" && <FullTab sheet={sheet} display={display} results={results} />}
-      <footer className="flex h-10 shrink-0 items-center border-t bg-card text-xs whitespace-nowrap text-fg-2">
-        <nav className="flex h-full min-w-0 overflow-auto" aria-label="Worksheets">
+      <footer className="flex h-10 shrink-0 items-center overflow-x-auto border-t bg-card text-xs whitespace-nowrap text-fg-2">
+        <nav className="flex h-full min-w-0 shrink-0" aria-label="Worksheets">
           {grid.sheets.map((item) => (
             <button
               key={item.name}
@@ -343,25 +365,61 @@ export function DisplayWorkspace({ grid, view, show, published }: WorkspaceProps
         <button
           type="button"
           className="flex h-full shrink-0 items-center gap-1.5 border-b-2 border-l border-b-transparent px-3 max-sm:px-1.5 font-semibold hover:bg-hover aria-pressed:border-b-water-deep aria-pressed:bg-selected aria-pressed:text-info"
-          aria-pressed={layout !== "C" || results}
+          aria-pressed={!canvas && (layout !== "C" || results)}
           onClick={() => {
+            setActive("");
             full("display");
           }}
         >
           <ChartNoAxesCombined size={15} />
           Q1 outlook
         </button>
-        <div className="ml-auto flex items-center pr-3 max-md:hidden">
+        {canvases.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className="flex h-full shrink-0 items-center gap-1.5 border-b-2 border-l border-b-transparent px-3 font-semibold hover:bg-hover aria-pressed:border-b-water-deep aria-pressed:bg-selected aria-pressed:text-info"
+            aria-pressed={canvas?.id === item.id && (layout !== "C" || results)}
+            onClick={() => {
+              setActive(item.id);
+              if (layout === "C") {
+                setSingle("display");
+              }
+            }}
+          >
+            <ChartNoAxesCombined size={15} />
+            {item.title}
+          </button>
+        ))}
+        <div className="ml-auto flex items-center pr-3 pl-4 max-md:hidden">
           {layout === "C" && !results ? (
             openBeside
           ) : (
             <span className="text-fg-3">
-              {layout === "C" ? "Display tab" : `Editing ${grid.sheet.name} · Viewing Q1 outlook`}
+              {layout === "C"
+                ? "Display tab"
+                : `Editing ${grid.sheet.name} · Viewing ${canvas?.title ?? "Q1 outlook"}`}
             </span>
           )}
         </div>
       </footer>
-      {preview && (
+      {preview && multipleLines(grid.selection) && (
+        <BlockPreview
+          grid={grid}
+          current={current}
+          canvases={canvases}
+          close={() => {
+            open(false);
+          }}
+          add={(next) => {
+            updateCanvas(next);
+            setActive(next.id);
+            open(false);
+            setSingle("display");
+          }}
+        />
+      )}
+      {preview && !multipleLines(grid.selection) && (
         <VisualPreview
           grid={grid}
           current={current}
@@ -372,6 +430,7 @@ export function DisplayWorkspace({ grid, view, show, published }: WorkspaceProps
           add={(id) => {
             setSaved((list) => (list.includes(id) ? list : [...list, id]));
             select(id);
+            setActive("");
             setData(false);
             open(false);
             if (layout === "C") {
