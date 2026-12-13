@@ -61,6 +61,22 @@ test("the signed-in browser can describe and run view actions without changing e
   expect(changes).toEqual([]);
 });
 
+test("even an approved routine can only start in a new workspace chat", async () => {
+  const { workspace, sent } = fixture();
+  const input = { name: "Follow up", prompt: "Compare orders.", runAt: "2030-01-01T14:00:00Z" };
+  const options = { confirmed: true, conversation: "local" };
+  const here = await supportCommand(
+    workspace,
+    "routine.create",
+    { ...input, conversation: "current" },
+    options,
+  );
+  expect(here).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  expect(sent).toEqual([]);
+  expect((await supportCommand(workspace, "routine.create", input, options)).ok).toBe(true);
+  expect(sent).toEqual([`routine.create ${JSON.stringify(input)}`]);
+});
+
 test("refuses credentials, non-chat surfaces and unconfirmed changes locally", async () => {
   const { workspace, changes, sent } = fixture();
   for (const name of [

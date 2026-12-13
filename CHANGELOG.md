@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Developer chat on the Mac no longer shows a wait for runs it cannot follow. Ask for an update to check a run. Reminders need a new workspace chat. Upgrade step: reinstall Dipper Pi on your Mac and reload the extension.
+
 ## 0.7.6
 
 - Drag the top edge of Ask Dipper in a spreadsheet to resize the panel. Your browser remembers the height. Double-click the edge to reset it. The selected cells now have more space above the message box. Upgrade step: none.

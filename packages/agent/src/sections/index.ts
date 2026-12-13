@@ -10,6 +10,7 @@ import { openingCommands } from "./opening-activity.ts";
 import { clockText } from "../conversations/clock.ts";
 import { ClockDoc, PageDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
+import { HOSTED, WORKSPACE } from "./rules.ts";
 import { personSection } from "./person.ts";
 import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
 import { toolGuidance } from "../tools/commands.ts";
@@ -66,6 +67,9 @@ export function sections(runtime: Runtime): PromptSection[] {
   };
   return [
     section("rules", sharedRules, { tag: false }),
+    runtime.workspace === undefined
+      ? section("hosted", () => HOSTED)
+      : section("workspace", () => WORKSPACE),
     // The same for everyone, so it comes before what follows the person.
     section("tool-guidance", toolGuidance),
     // The commands, then each command set's rules and commands, while the conversation lists it.

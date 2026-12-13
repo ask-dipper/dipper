@@ -8,6 +8,7 @@ import {
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import { TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
+import { rulesFirst } from "../test/rules-first.ts";
 import { startSupportAgent } from "./agent.ts";
 import type { Workspace } from "./commands.ts";
 
@@ -65,6 +66,9 @@ async function open() {
   const post = vi.fn(
     fixtureSite(async (name, input) => {
       calls.push(`${name} ${JSON.stringify(input)}`);
+      if (name === "draft.check") {
+        return Promise.resolve({ ok: true, result: { run: { id: "build-42" } } });
+      }
       return Promise.resolve({ ok: true, result: { value: 41200, buyer: "guest@example.org" } });
     }),
   );
@@ -78,7 +82,7 @@ async function open() {
         }
         return Promise.resolve();
       },
-      approveDraft: async () => Promise.resolve(false),
+      approveDraft: async (name) => Promise.resolve(name === "draft.check"),
       post,
     },
   });
@@ -100,6 +104,14 @@ test("Pi Durable uses the remote query tool, native history and page context wit
   // Brand context and skills share a reply for each render, never across renders.
   expect(post.mock.calls.filter(([name]) => name === "__prompt")).toHaveLength(control.requests);
   const sections = control.prompt?.sections ?? {};
+  const keys = Object.keys(sections);
+  expect(sections["workspace"]).toContain("won't report back");
+  expect(sections["workspace"]).toContain("run.get");
+  expect(sections["workspace"]).toContain("draft.check.get");
+  expect(keys.indexOf("workspace")).toBeLessThan(keys.indexOf("page"));
+  expect(keys.indexOf("workspace")).toBeLessThan(keys.indexOf("now"));
+  expect(sections["rules"]).not.toContain("Dipper says when a run you start ends");
+  expect(sections["commands-routines"]).not.toContain('conversation "current" for this chat');
   expect(sections["brand-context"]).toContain("Acme context");
   expect(sections["skills"]).toContain("Approved skills");
   const allowed = commandsFor({
@@ -131,6 +143,49 @@ test("Pi Durable uses the remote query tool, native history and page context wit
   expect(JSON.stringify(detail)).not.toContain("guest@example.org");
   expect(await agent.get("someone@acme.com", id)).toBeUndefined();
   expect(agent.seesImages()).toBe(true);
+});
+
+async function runInWorkspace(command: string, input: Record<string, string | number>) {
+  const { agent, id, faux, calls } = await open();
+  let received = "";
+  faux.setResponses(
+    rulesFirst([
+      fauxAssistantMessage(fauxToolCall("run_command", { command, input }), {
+        stopReason: "toolUse",
+      }),
+      (context) => {
+        received = JSON.stringify(context.messages);
+        return fauxAssistantMessage("Done.");
+      },
+    ]),
+  );
+  await agent.send(email, id, { text: "Please do this." });
+  await agent.idle(email, id);
+  return { calls, received, detail: await agent.get(email, id) };
+}
+
+test("developer chat starts a draft check without waiting for it or promising to resume", async () => {
+  const { received, detail } = await runInWorkspace("draft.check", {
+    kind: "dbt",
+    name: "fct_orders",
+    version: 2,
+  });
+  expect(received).toContain("build-42");
+  expect(detail).toBeDefined();
+  expect(detail?.waiting).toBeUndefined();
+  expect(detail?.following).toBeUndefined();
+  expect(received).not.toContain("Dipper follows that run");
+});
+
+test("developer chat refuses a reminder in this chat before asking for approval", async () => {
+  const { calls, received } = await runInWorkspace("routine.create", {
+    name: "Follow up",
+    prompt: "Compare orders.",
+    runAt: "2030-01-01T14:00:00Z",
+    conversation: "current",
+  });
+  expect(calls).toEqual(['command.describe {"name":"routine.create"}']);
+  expect(received).toContain("Routines can't run in this developer chat");
 });
 
 test("Pi also offers the deferred publish tool once the chat reads a model draft", async () => {

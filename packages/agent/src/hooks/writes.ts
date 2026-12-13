@@ -24,6 +24,7 @@ import {
   type Surface,
 } from "@dipper/core";
 import { Value } from "typebox/value";
+import { workspaceRefusal } from "../support/commands.ts";
 import type { Question } from "../browser.ts";
 import {
   PageDoc,
@@ -139,14 +140,19 @@ function writeOpenSpec(
   };
 }
 
+function writeRefusal(as: AgentContext, name: string, input: unknown): string | undefined {
+  const refusal = "workspace" in as ? workspaceRefusal(name, input) : undefined;
+  return refusal ?? unreadVersion(name, input);
+}
+
 async function beforeWrite(
-  write: { command: Command; input: unknown },
+  write: { command: Command; input: unknown; as: AgentContext },
   api: HookApi,
   context: PiContext,
 ) {
-  const unread = unreadVersion(write.command.name, write.input);
-  if (unread !== undefined) {
-    return { block: unread };
+  const reason = writeRefusal(write.as, write.command.name, write.input);
+  if (reason !== undefined) {
+    return { block: reason };
   }
   if (write.command.name === "app.workbook.edit" || write.command.name === "app.workbook.refresh") {
     const page = await api.snapshot(PageDoc, api.conversationId, context);
