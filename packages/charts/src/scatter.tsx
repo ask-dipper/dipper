@@ -5,7 +5,7 @@ import { clipRevealTransition } from "./animation.ts";
 import { useSeriesFade } from "./series-fade.tsx";
 import {
   defaultScatterColors,
-  useChartHover,
+  useTooltipData,
   useChartStable,
   useYScale,
 } from "./chart-context.tsx";
@@ -76,7 +76,7 @@ function DimLayer({
   readonly inactiveBlur: number;
   readonly children: ReactNode;
 }): ReactNode {
-  const { tooltipData } = useChartHover();
+  const tooltipData = useTooltipData();
   const dim = tooltipData !== null;
   return (
     <g
@@ -98,7 +98,7 @@ function ActiveHighlight({
   readonly points: readonly PointAt[];
   readonly style: DotStyle;
 }): ReactNode {
-  const { tooltipData } = useChartHover();
+  const tooltipData = useTooltipData();
   if (tooltipData === null) {
     return null;
   }

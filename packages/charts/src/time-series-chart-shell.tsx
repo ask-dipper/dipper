@@ -4,7 +4,12 @@ import { scaleLinear } from "@visx/scale";
 import type { Transition } from "motion/react";
 import { memo, type ReactNode, useContext, useEffect, useId, useMemo } from "react";
 import { DEFAULT_ANIMATION_EASING, DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
-import { ChartProvider, type LineConfig, type Margin } from "./chart-context.tsx";
+import {
+  ChartProvider,
+  type LineConfig,
+  type Margin,
+  type TooltipState,
+} from "./chart-context.tsx";
 import { dateBucketFormatter, shortDateFmt } from "./chart-formatters.ts";
 import { type ChartPhase, isChartInteractionPhase } from "./chart-phase.ts";
 import { ChartRevealClip } from "./chart-reveal-clip.tsx";
@@ -180,7 +185,7 @@ function computeColumnWidth(length: number, kind: XKind, innerWidth: number): nu
 function buildTimeSeriesContext(
   props: TimeSeriesChartInnerProps,
   scales: ReturnType<typeof useTimeSeriesScales>,
-  interaction: Pick<ReturnType<typeof useChartInteraction>, "tooltipData" | "setTooltipData">,
+  interaction: TooltipState,
   lifecycle: {
     readonly chartPhase: ChartPhase;
     readonly isLoaded: boolean;

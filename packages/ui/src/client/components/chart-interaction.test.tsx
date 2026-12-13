@@ -79,6 +79,25 @@ it("picks the nearest scatter point in two dimensions and clears on leave", asyn
   expect(plot.getAttribute("data-hovered")).toBeNull();
 });
 
+it("shows only the last move in a frame and cancels a pending move on leave", async () => {
+  render(<Plot mode="time-series" />);
+  const plot = screen.getByTestId("plot");
+  const move = (clientX: number) => fireEvent.mouseMove(plot, { clientX, clientY: 20 });
+  move(110);
+  move(30);
+  await nextFrame();
+  expect(plot.getAttribute("data-hovered")).toBe("0");
+
+  move(110);
+  fireEvent.mouseLeave(plot);
+  await nextFrame();
+  expect(plot.getAttribute("data-hovered")).toBeNull();
+
+  move(30);
+  await nextFrame();
+  expect(plot.getAttribute("data-hovered")).toBe("0");
+});
+
 it("resolves touch position relative to the SVG for hover", async () => {
   render(<Plot mode="time-series" />);
   const plot = screen.getByTestId("plot");

@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 import { memo, type ReactNode, useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
 import { type BarAction, BarActions, barActionProps } from "./bar-actions.ts";
-import { chartCssVars, useChartHover, useChartStable, useYScale } from "./chart-context.tsx";
+import { chartCssVars, useTooltipData, useChartStable, useYScale } from "./chart-context.tsx";
 import { useSeriesFade } from "./series-fade.tsx";
 import { distinctKeys, type CategoryX } from "./x-model.ts";
 
@@ -354,8 +354,8 @@ function BarSeries({
   const uniqueId = useId();
   const group = useRef<SVGGElement>(null);
   const fade = useSeriesFade(dataKey);
-  const { hoveredBarIndex: index } = useChartHover();
-  const hovering = index !== null && index !== undefined;
+  const index = useTooltipData()?.index;
+  const hovering = index !== undefined;
   useLayoutEffect(() => {
     if (!hovering) {
       return undefined;

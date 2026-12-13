@@ -27,6 +27,7 @@ import {
   type LineConfig,
   type Margin,
   type TooltipData,
+  type TooltipState,
   useMargin,
 } from "./chart-context.tsx";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase.ts";
@@ -312,22 +313,12 @@ function buildBarContextValue(options: {
   readonly innerWidth: number;
   readonly innerHeight: number;
   readonly columnWidth: number;
-  readonly tooltipData: TooltipData | null;
-  readonly setTooltipData: ReturnType<typeof useScheduledTooltip<TooltipData>>["setTooltipData"];
+  readonly tooltip: TooltipState;
   readonly isLoaded: boolean;
   readonly revealEpoch: number;
 }) {
-  const {
-    core,
-    scales,
-    innerWidth,
-    innerHeight,
-    columnWidth,
-    tooltipData,
-    setTooltipData,
-    isLoaded,
-    revealEpoch,
-  } = options;
+  const { core, scales, innerWidth, innerHeight, columnWidth, tooltip, isLoaded, revealEpoch } =
+    options;
   const { props, width, height, margin, containerRef } = core;
   return {
     ...DEFAULT_CHART_LIFECYCLE,
@@ -342,8 +333,7 @@ function buildBarContextValue(options: {
     innerHeight,
     margin,
     columnWidth,
-    tooltipData,
-    setTooltipData,
+    ...tooltip,
     containerRef,
     lines: scales.lines,
     isLoaded,
@@ -352,7 +342,6 @@ function buildBarContextValue(options: {
     enterTransition: props.enterTransition,
     revealEpoch,
     xLabels: scales.xLabels,
-    hoveredBarIndex: tooltipData?.index ?? null,
     orientation: props.orientation ?? "vertical",
     stacked: props.stacked === true,
     stackOffsets: scales.stackOffsets,
@@ -376,8 +365,7 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
   const { data, animationDuration = 1100, children } = props;
   const fixed = useContext(FixedDomains);
   const actions = useContext(BarActions);
-  const { tooltipData, setTooltipData, scheduleTooltip, clearTooltip } =
-    useScheduledTooltip<TooltipData>();
+  const { scheduleTooltip, clearTooltip, ...tooltip } = useScheduledTooltip();
   const innerWidth = Math.max(0, width - margin.left - margin.right);
   const innerHeight = Math.max(0, height - margin.top - margin.bottom);
   const scales = useBarScales(props, innerWidth, innerHeight, fixed);
@@ -405,8 +393,7 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
     innerWidth,
     innerHeight,
     columnWidth,
-    tooltipData,
-    setTooltipData,
+    tooltip,
     isLoaded,
     revealEpoch,
   });

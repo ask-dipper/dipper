@@ -1,74 +1,59 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { TooltipData, TooltipState } from "./chart-context.tsx";
 
-export interface ScheduledTooltipControls<T> {
-  readonly tooltipData: T | null;
-  readonly setTooltipData: React.Dispatch<React.SetStateAction<T | null>>;
-  readonly scheduleTooltip: (tooltip: T, dedupeKey?: string) => void;
+interface ScheduledTooltip extends TooltipState {
+  readonly scheduleTooltip: (data: TooltipData) => void;
   readonly clearTooltip: () => void;
-  readonly resetTooltipDedupe: () => void;
 }
 
-function defaultDedupeKey(tooltip: unknown): string {
-  if (typeof tooltip === "object" && tooltip !== null) {
-    const record: Record<string, unknown> = Object.fromEntries(Object.entries(tooltip));
-    const index = record["index"];
-    const x = record["x"];
-    if (typeof index === "number") {
-      return typeof x === "number" ? `${String(index)}:${String(Math.round(x))}` : String(index);
-    }
-  }
-  return JSON.stringify(tooltip);
+interface PendingTooltip {
+  readonly frame: number;
+  readonly key: string;
+  readonly data: TooltipData;
 }
 
-export function useScheduledTooltip<T>(): ScheduledTooltipControls<T> {
-  const [tooltipData, setTooltipData] = useState<T | null>(null);
-  const lastKeyRef = useRef<string | null>(null);
-  const pendingRef = useRef<T | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const pendingKeyRef = useRef<string | null>(null);
+/** Keep the last pointer position in each frame, skipping moves within the same plotted point. */
+export function useScheduledTooltip(): ScheduledTooltip {
+  const [tooltipData, setTooltipData] = useState<TooltipData | null>(null);
+  const lastKey = useRef<string | null>(null);
+  const pending = useRef<PendingTooltip | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-      }
-    };
-  }, []);
-
-  const scheduleTooltip = useCallback((tooltip: T, dedupeKey?: string) => {
-    const key = dedupeKey ?? defaultDedupeKey(tooltip);
-    pendingRef.current = tooltip;
-    pendingKeyRef.current = key;
-    if (key === lastKeyRef.current || rafRef.current !== null) {
-      return;
+  const cancelPending = useCallback(() => {
+    if (pending.current !== null) {
+      cancelAnimationFrame(pending.current.frame);
+      pending.current = null;
     }
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null;
-      const next = pendingRef.current;
-      const nextKey = pendingKeyRef.current;
-      if (next !== null && nextKey !== null && nextKey !== lastKeyRef.current) {
-        lastKeyRef.current = nextKey;
-        setTooltipData(next);
-      }
-    });
   }, []);
+  useEffect(() => cancelPending, [cancelPending]);
+
+  const showPending = useCallback(() => {
+    const next = pending.current;
+    pending.current = null;
+    if (next !== null && next.key !== lastKey.current) {
+      lastKey.current = next.key;
+      setTooltipData(next.data);
+    }
+  }, []);
+
+  const scheduleTooltip = useCallback(
+    (data: TooltipData) => {
+      const key = `${String(data.index)}:${String(Math.round(data.x))}`;
+      if (pending.current === null && key === lastKey.current) {
+        return;
+      }
+      const frame = pending.current?.frame ?? requestAnimationFrame(showPending);
+      pending.current = { frame, key, data };
+    },
+    [showPending],
+  );
 
   const clearTooltip = useCallback(() => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    pendingRef.current = null;
-    pendingKeyRef.current = null;
-    lastKeyRef.current = null;
+    cancelPending();
+    lastKey.current = null;
     setTooltipData(null);
-  }, []);
+  }, [cancelPending]);
 
-  const resetTooltipDedupe = useCallback(() => {
-    lastKeyRef.current = null;
-  }, []);
-
-  return { tooltipData, setTooltipData, scheduleTooltip, clearTooltip, resetTooltipDedupe };
+  return { tooltipData, setTooltipData, scheduleTooltip, clearTooltip };
 }
