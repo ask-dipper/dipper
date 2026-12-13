@@ -27,16 +27,15 @@ import { sourcesOf } from "./setup.ts";
 import { mustBeAnOption } from "./look-up.ts";
 import { LOOKUPS } from "./table-lookup.ts";
 import {
-  listedTables,
   mustListTables,
   rawTablesOf,
-  tableSettings,
+  tableListing,
+  type TableListing,
   tableText,
   withoutTable,
   withTable,
 } from "./tables.ts";
 import { activeRunReasons } from "./active-runs.ts";
-import { blockIn } from "./turn-off.ts";
 
 /** Which table: the source, its connection where it has them, and the table's name. */
 export interface TablePlace {
@@ -59,6 +58,7 @@ export async function tablesPlacement(
 /** A source that is on: where it is in client.yaml, and its load's name. */
 export interface OnSource {
   readonly placement: Placement;
+  readonly tables: TableListing;
   /** Its load, such as google_sheets_catalog_load. */
   readonly load: string;
   /** client.yaml as it stands. */
@@ -72,7 +72,8 @@ export async function onSource(
 ): Promise<OnSource> {
   const placement = await tablesPlacement(context, place);
   const text = await readClientYaml(context);
-  if (text === undefined || !clientBlocks(text).has(placement.path)) {
+  const blocks = clientBlocks(text);
+  if (text === undefined || !blocks.has(placement.path)) {
     throw new CommandError(
       "not_found",
       `${placement.label} isn't on: client.yaml has no ${placement.path.join(".")}. source.add turns it on with its first tables, once its key is set.`,
@@ -82,7 +83,7 @@ export async function onSource(
   if (load === undefined) {
     throw new CommandError("upstream", `Pipelines' contract names no load for ${placement.label}.`);
   }
-  return { placement, load, text };
+  return { placement, load, text, tables: tableListing(blocks, placement) };
 }
 
 const find = (loads: readonly Load[], load: string): Load | undefined =>
@@ -141,7 +142,7 @@ async function datasetOf(
 /** Refuses a table the block lists, or whose rows its dataset holds from an earlier listing. */
 async function mustBeNewTable(context: Context, on: OnSource, table: string): Promise<void> {
   const { placement, text } = on;
-  if (listedTables(text, placement)?.includes(table) === true) {
+  if (on.tables.names.includes(table)) {
     throw new CommandError(
       "conflict",
       `client.yaml lists ${table} under ${placement.label} already.`,
@@ -201,7 +202,7 @@ export async function addTable(
   // Refuse a job name collision before checking the warehouse or starting a lookup.
   sourceLoads(placement, added);
   await mustBeNewTable(context, on, table);
-  checkBlock(placement, blockIn(added, placement.path));
+  checkBlock(placement, clientBlocks(added).value(placement.path));
   await mustBeAnOption(context, LOOKUPS[placement.preset.source], {
     connection: placement.connection ?? "",
     settings: settings ?? {},
@@ -321,16 +322,15 @@ export interface RemovedTable extends Changed {
 }
 
 /** The table's settings, refused when the block doesn't list it or it is the only one. */
-function leaving({ text, placement }: OnSource, table: string): { settings: unknown } {
-  const tables = listedTables(text, placement) ?? [];
-  const entry = tableSettings(text, placement, table);
-  if (entry === undefined) {
+function leaving({ tables, placement }: OnSource, table: string): { settings: unknown } {
+  const settings = tables.settings(table);
+  if (settings === undefined) {
     throw new CommandError(
       "not_found",
-      `client.yaml lists no table ${table} under ${placement.label}. It lists ${tables.join(", ")}.`,
+      `client.yaml lists no table ${table} under ${placement.label}. It lists ${tables.names.join(", ")}.`,
     );
   }
-  if (tables.length === 1) {
+  if (tables.names.length === 1) {
     const which =
       placement.connection === undefined ? "" : ` with the connection ${placement.connection}`;
     throw new CommandError(
@@ -338,7 +338,7 @@ function leaving({ text, placement }: OnSource, table: string): { settings: unkn
       `${table} is the only table ${placement.label} loads, and it needs one. source.remove${which} turns it off instead.`,
     );
   }
-  return entry;
+  return { settings };
 }
 
 /** Takes the table out of the block's tables and out of the declared dbt source. */
@@ -351,7 +351,7 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
   const loads = sourceLoads(placement, on.text);
   const { settings } = leaving(on, table);
   const source = declaredNameOf(await datasetOf(context, on, loads.owns));
-  const raw = rawTablesOf(table, listedTables(on.text, placement) ?? []);
+  const raw = rawTablesOf(table, on.tables.names);
   const reasons = await needs(context, targetLoad, { source, raw });
   if (reasons.length > 0) {
     throw new CommandError("conflict", `The table ${table} stays. ${reasons.join(" ")}`);

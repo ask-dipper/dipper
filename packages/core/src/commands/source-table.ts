@@ -17,7 +17,7 @@ import { addTable, onSource, removeTable, tablesPlacement } from "../sources/tab
 import { lookUp } from "../sources/look-up.ts";
 import { LOOKUPS } from "../sources/table-lookup.ts";
 import { TableOption } from "../sources/table-option.ts";
-import { listedTables, listingOf } from "../sources/tables.ts";
+import { listingOf } from "../sources/tables.ts";
 
 const FOR_DEVELOPERS = { role: "developer", mcp: "developer" } as const;
 
@@ -196,7 +196,7 @@ export const sourceTableDataRemove = defineCommand({
       throw error;
     });
     const { placement } = on;
-    const listed = listingOf(listedTables(on.text, placement) ?? [], table);
+    const listed = listingOf(on.tables.names, table);
     if (listed !== undefined) {
       throw new CommandError(
         "conflict",
