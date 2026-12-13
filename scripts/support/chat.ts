@@ -53,45 +53,69 @@ function opening(jev?: boolean, typed?: string) {
     : undefined;
 }
 
-function sender({ agent, email, check, approve, jev }: Chat) {
-  const accepted = new Map<string, string>();
+// The first successful send grants this conversation only, in this native host.
+// Requests from a different page cannot grant themselves the next turn.
+type Approvals = Map<string, Map<string, string>>;
+
+interface Submission {
+  readonly text: string;
+  readonly page: PageContext;
+  readonly requestId: string;
+  readonly original: string | undefined;
+}
+
+async function submit(
+  { agent, email, check, approve }: Chat,
+  approvals: Approvals,
+  id: string,
+  { text, page, requestId, original }: Submission,
+  fingerprint: string,
+): Promise<Envelope> {
+  const accepted = approvals.get(id);
+  let typed: string | undefined;
+  if (!accepted) {
+    const detail = await agent.get(email, id);
+    if (!detail) {
+      return failure("not_found", "Start a new conversation on this Mac.");
+    }
+    typed = detail.history.length === 0 ? original : undefined;
+    const preview = JSON.stringify({ typeSafeOpeningText: typed, text, page }, null, 2);
+    if (!(await approve(preview, typed !== undefined))) {
+      return failure("forbidden", "You cancelled this chat on your Mac.");
+    }
+  }
+  await check();
+  await agent.send(email, id, { text, requestId, page, ...(typed === undefined ? {} : { typed }) });
+  const receipts = accepted ?? new Map<string, string>();
+  receipts.set(requestId, fingerprint);
+  approvals.set(id, receipts);
+  return done();
+}
+
+function sender(chat: Chat, approvals: Approvals) {
   let pending = false;
-  return async (id: string, body: unknown): Promise<Envelope> => {
+  return async (id: string, body: unknown, fromComposer: boolean): Promise<Envelope> => {
     if (!Value.Check(Ask, body) || !body.text.trim()) {
       return failure("invalid_input", "Send text only in developer chat, without attachments.");
     }
     const { requestId, text } = body;
     const page = pageOf(body.page);
-    const original = opening(jev, body.typed);
-    const key = JSON.stringify([id, requestId]);
+    const original = opening(chat.jev, body.typed);
+    const accepted = approvals.get(id);
     const fingerprint = JSON.stringify([text, page, original]);
-    const previous = accepted.get(key);
+    const previous = accepted?.get(requestId);
     if (previous !== undefined) {
       return previous === fingerprint ? done() : unsupported;
+    }
+    if (accepted && !fromComposer) {
+      return failure("forbidden", "Use Enter or Send in the Ask box to continue this Pi chat.");
     }
     if (pending) {
       return failure("conflict", "Finish the open Mac confirmation first.");
     }
     pending = true;
     try {
-      const detail = await agent.get(email, id);
-      if (!detail) {
-        return failure("not_found", "Start a new conversation on this Mac.");
-      }
-      const typed = detail.history.length === 0 ? original : undefined;
-      const preview = JSON.stringify({ typeSafeOpeningText: typed, text, page }, null, 2);
-      if (!(await approve(preview, typed !== undefined))) {
-        return failure("forbidden", "You cancelled this message on your Mac.");
-      }
-      await check();
-      await agent.send(email, id, {
-        text,
-        requestId,
-        page,
-        ...(typed !== undefined ? { typed } : {}),
-      });
-      accepted.set(key, fingerprint);
-      return done();
+      return await submit(chat, approvals, id, { text, requestId, page, original }, fingerprint);
     } finally {
       pending = false;
     }
@@ -100,6 +124,7 @@ function sender({ agent, email, check, approve, jev }: Chat) {
 
 async function conversation(
   { agent, email }: Chat,
+  approvals: Approvals,
   id: string,
   method: string,
   body: unknown,
@@ -111,7 +136,11 @@ async function conversation(
       : done(detail);
   }
   if (method === "DELETE") {
-    return (await agent.remove(email, id)) ? done() : unsupported;
+    if (!(await agent.remove(email, id))) {
+      return unsupported;
+    }
+    approvals.delete(id);
+    return done();
   }
   if (method === "PATCH" && Value.Check(Update, body)) {
     await agent.setThinking(email, id, body.thinking);
@@ -136,10 +165,17 @@ async function withdraw(
 
 function actions(chat: Chat) {
   const { agent, email } = chat;
-  const send = sender(chat);
-  return async (id: string, action: string, method: string, body: unknown): Promise<Envelope> => {
+  const approvals: Approvals = new Map();
+  const send = sender(chat, approvals);
+  return async (
+    id: string,
+    action: string,
+    method: string,
+    body: unknown,
+    fromComposer: boolean,
+  ): Promise<Envelope> => {
     if (action === "") {
-      return conversation(chat, id, method, body);
+      return conversation(chat, approvals, id, method, body);
     }
     if (method === "GET" && action === "feedback") {
       return done([]);
@@ -148,7 +184,7 @@ function actions(chat: Chat) {
       return unsupported;
     }
     if (action === "messages") {
-      return send(id, body);
+      return send(id, body, fromComposer);
     }
     if (action === "read") {
       await agent.read(email, id);
@@ -178,7 +214,12 @@ async function conversations(
 export function localChat(chat: Chat) {
   const { check, agent } = chat;
   const act = actions(chat);
-  return async (method: string, path: string, body: unknown = {}): Promise<Envelope> => {
+  return async (
+    method: string,
+    path: string,
+    body: unknown = {},
+    fromComposer = false,
+  ): Promise<Envelope> => {
     try {
       await check();
       if (method === "GET" && path === "/api/chat") {
@@ -191,7 +232,7 @@ export function localChat(chat: Chat) {
       if (match?.[1] === undefined) {
         return unsupported;
       }
-      return await act(decodeURIComponent(match[1]), match[2] ?? "", method, body);
+      return await act(decodeURIComponent(match[1]), match[2] ?? "", method, body, fromComposer);
     } catch {
       return failure(
         "forbidden",

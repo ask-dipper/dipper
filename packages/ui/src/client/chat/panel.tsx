@@ -239,7 +239,7 @@ function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewPr
         <AgentAnswer text={row.text} streaming={row.streaming} newest={newest} place={place} />
       );
     case "steps":
-      return <ActivityLine steps={row.steps} analyses={row.analyses} scripts={row.scripts} />;
+      return <ActivityLine {...row} />;
     case "answers":
       return <AnsweredQuestions sets={row.sets} />;
     case "divider":
@@ -651,6 +651,7 @@ export function ChatPanel({
     <aside
       ref={panel}
       aria-label="Ask Dipper"
+      data-dipper-chat={chat.current}
       style={expanded ? undefined : { width }}
       // Takes the keyboard out of the ask box, so letters are G keys again.
       tabIndex={-1}

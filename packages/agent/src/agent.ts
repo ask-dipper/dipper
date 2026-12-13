@@ -563,15 +563,16 @@ async function detailOf(
     return undefined;
   }
   const questions = await store.harness.snapshot(QuestionsDoc, conversation.id, context);
-  const open = questions?.open ?? [];
+  const { open = [], discovery } = questions ?? {};
   const speed = await setting(email, conversation);
   const thinking = await conversationThinking(conversation, models);
   const following = await followedFor(store.harness, summary.id);
   const history = await historyFor(conversation, questions ?? {});
   return {
     ...summary,
-    ...(speed ?? {}),
-    ...(thinking ?? {}),
+    ...(discovery === undefined ? {} : { discovery }),
+    ...speed,
+    ...thinking,
     ...(following.length === 0 ? {} : { following: [...following] }),
     history: await refreshKeyForms(history, async () => contextOf(email)),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({

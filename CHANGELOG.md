@@ -14,6 +14,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Name a spreadsheet range, link its published values from another workbook and protect the inputs that feed it. Review shared drafts before publishing while formatting and independent edits save immediately. Upgrade step: none.
 - Select cells in a spreadsheet and ask Dipper to explain or change them. Review the exact edits before approving and ask which formulas changed. Upgrade step: none.
 
+## 0.7.4
+
+- Expand View activity on the first reply to see which commands Dipper preloaded or why it continued without them. Upgrade step: none.
+- Dipper Pi on macOS asks once per chat. Send follow-ups in the Ask box with Enter or Send. Each draft still needs approval. Upgrade step: update the workspace, then [reinstall and reload Dipper Pi](README.md#developer-chat-on-a-mac).
+
 ## 0.7.3
 
 - Developers on macOS can use `pnpm support` to set up a [Chrome tab for Ask](README.md#developer-chat-on-a-mac) with their existing Pi Codex login. The hosted workspace still runs its commands. Add `--jev` to opt into command suggestions with a separate Mac TypeSafe setting. Upgrade step: none.

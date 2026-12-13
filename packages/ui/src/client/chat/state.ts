@@ -48,6 +48,8 @@ export interface ChatView {
   readonly thinking?: ThinkingLevel | undefined;
   readonly thinkingLevels?: readonly ThinkingLevel[] | undefined;
   readonly history: readonly HistoryItem[];
+  /** Opening command discovery is shared by the first reply's live and saved activity. */
+  readonly discovery?: ConversationDetail["discovery"];
   /** The runs Dipper waits on for this conversation (concept/chat.md#a-followed-run). */
   readonly following?: readonly FollowedRun[] | undefined;
   readonly questions: readonly OpenQuestions[];
@@ -81,7 +83,14 @@ export interface ChatView {
 /** What the view keeps of a conversation the server sent. */
 type Detail = Pick<
   ConversationDetail,
-  "history" | "questions" | "speed" | "speeds" | "thinking" | "thinkingLevels" | "following"
+  | "history"
+  | "questions"
+  | "speed"
+  | "speeds"
+  | "thinking"
+  | "thinkingLevels"
+  | "following"
+  | "discovery"
 >;
 
 export type ChatAction =
@@ -255,6 +264,9 @@ function runAfter(event: StreamEvent): Partial<ChatView> {
 }
 
 function withEvent(view: ChatView, event: StreamEvent): ChatView {
+  if (event.type === "discovery") {
+    return { ...view, discovery: event.activity };
+  }
   return {
     ...view,
     ...runAfter(event),
@@ -306,6 +318,7 @@ function withDetail(view: ChatView, detail: Detail) {
   return {
     ...view,
     history,
+    discovery: detail.discovery ?? view.discovery,
     questions,
     speed,
     speeds,

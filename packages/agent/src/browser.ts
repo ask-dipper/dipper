@@ -325,9 +325,20 @@ export const HistoryItem = Type.Union([
 ]);
 export type HistoryItem = Static<typeof HistoryItem>;
 
+/** The opening request's discovery result, with only the commands actually preloaded. */
+export const DiscoveryActivity = Type.Union([
+  Type.Object({
+    status: Type.Literal("preloaded"),
+    commands: Type.Array(Type.String(), { minItems: 1, maxItems: 3 }),
+  }),
+  Type.Object({ status: Type.Enum(["empty", "ranked", "timeout", "unavailable"]) }),
+]);
+export type DiscoveryActivity = Static<typeof DiscoveryActivity>;
+
 /** A conversation with its history and the sets of questions waiting for an answer. */
 export const ConversationDetail = Type.Object({
   ...ConversationSummary.properties,
+  discovery: Type.Optional(DiscoveryActivity),
   /** Omitted when the person or the conversation's model has no speed choice. */
   speed: Type.Optional(Speed),
   /** The speeds the conversation's model offers, slowest first. Omitted when there is no choice. */
@@ -350,6 +361,7 @@ export type ConversationDetail = Static<typeof ConversationDetail>;
  */
 export const AgentEvent = Type.Union([
   Type.Object({ type: Type.Literal("run_start") }),
+  Type.Object({ type: Type.Literal("discovery"), activity: DiscoveryActivity }),
   Type.Object({ type: Type.Literal("text"), delta: Type.String() }),
   /** The current answer's whole text so far, replacing what the client shows of it. */
   Type.Object({ type: Type.Literal("text_replace"), text: Type.String() }),

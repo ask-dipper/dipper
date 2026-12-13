@@ -146,9 +146,16 @@ Use `--model` for another model available through the same Pi subscription.
    **Load unpacked**. Select the **Dipper Pi** folder printed by the command. Pin Dipper Pi.
 2. Sign in normally in the tab it opens. The email must match a developer with admin or support
    access. The Mac checks the session against the email and never supplies a user to the server.
-3. Check for **PI** on the extension, then use Ask. Review the native Mac prompt for each
-   message. If the badge is missing or says **OFF**, close that tab and click the extension to
-   open a new one. Other tabs still use the workspace's usual AI connection.
+3. Check for **PI** on the extension, then use Ask. Review the native Mac prompt once per
+   chat. In that chat, press Enter or click Send in the Ask box to send follow-ups without
+   another prompt. Each draft still needs your approval. If the badge is missing or says
+   **OFF**, close that tab and click the extension to open a new one. Other tabs still use
+   the workspace's usual AI connection.
+
+To upgrade, finish your chat and close the **PI** tab. Run the install command again from
+the updated checkout with the same options, reload **Dipper Pi** at `chrome://extensions`,
+then open a new tab from the extension. Update the hosted workspace too so it identifies
+the active chat for the extension.
 
 Only the extension's tab can reach the local agent. While the extension is active, Chrome
 blocks hosted chat requests in that tab, even when Pi stops. The host runs Pi from this
