@@ -32,3 +32,4 @@ export { BandTooltip } from "./band-tooltip.tsx";
 export { SankeyChart, SankeyPlot } from "./sankey-chart.tsx";
 export { YAxis } from "./y-axis.tsx";
 export { niceYDomain } from "./y-domain-utils.ts";
+export { extentOf, rangeOf, stackExtent, type Extent } from "./value-extents.ts";

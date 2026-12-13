@@ -2,13 +2,7 @@
 // the right, each in round steps, with the same number of steps above and below zero. So one grid
 // serves both, and every label on the right sits level with one on the left.
 import type { AxisEnds } from "@dipper/core/browser";
-
-export interface Extent {
-  /** The smallest value, or zero when none is below it. */
-  readonly min: number;
-  /** The largest value, or zero when none is above it. */
-  readonly max: number;
-}
+import type { Extent } from "@dipper/charts";
 
 export interface Axis {
   readonly domain: [number, number];
@@ -34,39 +28,6 @@ const clean = (value: number): number => (value === 0 ? 0 : Number(value.toPreci
 /** Whether an axis pins either end. */
 const hasBounds = (ends: AxisEnds | undefined): boolean =>
   ends?.min !== undefined || ends?.max !== undefined;
-
-/** Every number the rows hold under these keys. */
-function numbersOf(
-  rows: readonly Readonly<Record<string, unknown>>[],
-  keys: readonly string[],
-): number[] {
-  return rows.flatMap((row) =>
-    keys.flatMap((key) => {
-      const value = row[key];
-      return typeof value === "number" ? [value] : [];
-    }),
-  );
-}
-
-/** The numbers under these keys span this, and zero, which bars and the lines' scale start from. */
-export function extentOf(
-  rows: readonly Readonly<Record<string, unknown>>[],
-  keys: readonly string[],
-): Extent {
-  const values = numbersOf(rows, keys);
-  return { min: Math.min(0, ...values), max: Math.max(0, ...values) };
-}
-
-/** The numbers under these keys span this alone, as lines do, which needn't start from zero. */
-export function rangeOf(
-  rows: readonly Readonly<Record<string, unknown>>[],
-  keys: readonly string[],
-): Extent {
-  const values = numbersOf(rows, keys);
-  return values.length === 0
-    ? { min: 0, max: 0 }
-    : { min: Math.min(...values), max: Math.max(...values) };
-}
 
 /**
  * The smallest of 1, 2, 2.5, or 5 times a power of ten that is at least this size. Excludes 2.5

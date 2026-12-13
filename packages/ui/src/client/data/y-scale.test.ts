@@ -40,6 +40,22 @@ describe("drawnExtent", () => {
       max: 50,
     });
   });
+
+  it("compares reference lines with the two sides of each stack, skipping missing values", () => {
+    const points = [
+      { a: -15, b: 6, c: -5 },
+      { a: null, b: 4, c: 7 },
+    ];
+    const bars = [series("a"), series("b"), series("c")];
+    expect(drawnExtent(points, bars, { stacked: true, levels: [-10, 9] })).toEqual({
+      min: -20,
+      max: 11,
+    });
+    expect(drawnExtent(points, bars, { stacked: true, levels: [-30, 12] })).toEqual({
+      min: -30,
+      max: 12,
+    });
+  });
 });
 
 describe("fixedDomain", () => {
