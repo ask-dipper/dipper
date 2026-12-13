@@ -4,7 +4,6 @@ import type { AgentContext } from "../runtime.ts";
 import { randomUUID } from "node:crypto";
 import {
   addRoutineGrant,
-  isGrantable,
   personKey,
   type Routine,
   type RoutineGrant,
@@ -62,18 +61,6 @@ export function pendingGrantOf(
     target: target.target,
     label: target.label,
   };
-}
-
-/**
- * The grant an answer on a card saves: the card's, on "Allow always for this routine", while its
- * command may still hold one. A card opened before its command became never granted, such as
- * event.publish, allows only that one call.
- */
-export function grantChosen(
-  pending: PendingGrant | undefined,
-  allowsAlways: boolean,
-): PendingGrant | undefined {
-  return allowsAlways && pending !== undefined && isGrantable(pending) ? { ...pending } : undefined;
 }
 
 /** Persists a target-scoped grant onto the owner's recurring routine, deduplicating repeats. */
