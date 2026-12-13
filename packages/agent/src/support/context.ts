@@ -98,35 +98,6 @@ export async function remotePrompt(workspace: Workspace): Promise<Static<typeof 
   return reply;
 }
 
-const Shown = Type.Object(
-  {
-    title: Type.Optional(Type.String()),
-    summary: Type.Optional(Type.String()),
-    sheets: Type.Optional(Type.Array(Type.Tuple([Type.String(), Type.String()]))),
-  },
-  { additionalProperties: false },
-);
-
-export async function remoteShown(
-  workspace: Workspace,
-  name: string,
-  input: unknown,
-): Promise<{
-  title: string | undefined;
-  summary: string | undefined;
-  sheets?: ReadonlyMap<string, string>;
-}> {
-  const value = await workspace.post("__shown", { name, input });
-  if (!Value.Check(Shown, value)) {
-    throw new Error("Could not review this change.");
-  }
-  return {
-    title: value.title,
-    summary: value.summary,
-    ...(value.sheets === undefined ? {} : { sheets: new Map(value.sheets) }),
-  };
-}
-
 const FileNotes = Type.Array(Type.Object({ type: Type.Literal("text"), text: Type.String() }));
 
 export async function remoteFiles(

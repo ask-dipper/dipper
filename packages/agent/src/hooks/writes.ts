@@ -39,18 +39,13 @@ import {
   routineGrantOption,
 } from "../routines/routine-grants.ts";
 import type { AgentContext } from "../support/context.ts";
+import { writePreview, type WritePreview } from "../support/write-preview.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf, type Call } from "../command-runtime/command-names.ts";
 import { ALLOW_ONCE } from "../conversations/permission-choices.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
 import { runsUnasked } from "./auto-allow.ts";
-import {
-  routineCreateQuestion,
-  runQuestion,
-  shownOf,
-  writeQuestion,
-  type Shown,
-} from "./wordings.ts";
+import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
 
 const CHAT: Surface = { name: "chat" };
 
@@ -127,7 +122,7 @@ interface WriteOpenSpec {
 function writeOpenSpec(
   key: CommandCall,
   input: unknown,
-  shown: Shown,
+  shown: WritePreview,
   routine: Routine | undefined,
 ): WriteOpenSpec {
   if (isRecurringRoutineCreate(key.command, input)) {
@@ -200,7 +195,7 @@ export async function checkWrite(
     return undefined;
   }
   const id = `write-${call.id}`;
-  const shown = await shownOf(write.as, key.command, write.input);
+  const shown = await writePreview(write.as, key.command, write.input);
   const { question, warehouse } = writeQuestion(key.command, write.input, shown);
   const judged = { callId: call.id, command: write.command, input: write.input, question };
   if (routine === undefined && !warehouse && (await runsUnasked(runtime, judged, api, context))) {

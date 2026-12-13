@@ -1,31 +1,17 @@
 // Server half of the local agent. Only the server touches client files or
 // constructs command contexts. Nothing here can start a run or choose a model.
-import { failure, maskContacts, mayRun, skillsFor, type Context } from "@dipper/core";
+import { failure, maskContacts, skillsFor, type Context } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { checkFiles, keepFiles } from "../attachments/csv-files.ts";
 import { CsvFile, MAX_FILES } from "../browser.ts";
 import { skillBlock, skillsSection } from "../conversations/skill-run.ts";
-import { shownOf } from "../hooks/wordings.ts";
 import { brandContext } from "../sections/brand.ts";
 import { FileRefused } from "../errors.ts";
-import { offered } from "./commands.ts";
+import { previewForWorkspace } from "./write-preview.ts";
 
 const Skill = Type.Object({ name: Type.String(), hasText: Type.Boolean() });
-const Change = Type.Object({ name: Type.String(), input: Type.Object({}) });
 const Files = Type.Object({ files: Type.Array(CsvFile, { maxItems: MAX_FILES }) });
-
-async function preview(as: Context, input: unknown) {
-  if (!Value.Check(Change, input)) {
-    return null;
-  }
-  const command = offered(input.name, input.input);
-  if (!command || !mayRun(as.person, command) || !Value.Check(command.input, input.input)) {
-    return null;
-  }
-  const { title, sheets, summary } = await shownOf(as, input.name, input.input);
-  return { title, summary, sheets: sheets === undefined ? undefined : [...sheets] };
-}
 
 async function saveFiles(as: Context, input: unknown) {
   if (!as.origin || !Value.Check(Files, input)) {
@@ -75,7 +61,7 @@ export async function supportOperation(
       return skill === undefined ? null : skillBlock(skill, input.hasText);
     }
     case "__shown":
-      return preview(as, input);
+      return previewForWorkspace(as, input);
     case "__files":
       return saveFiles(as, input);
     default:

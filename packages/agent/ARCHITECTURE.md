@@ -182,6 +182,9 @@ What this says:
 - **Hooks ask and conversations settle answers.** `conversations/permission-choices.ts` keeps the
   labels with the choices they represent. `conversations/write-answer.ts` defines the call runner
   the conversation needs and formats the result. `hooks/allowed.ts` provides that runner.
+- **Preview data comes from the workspace.** `support/write-preview.ts` reads the visible app
+  and sheet names and the changes in a specific draft version. Hosted and local agents use
+  the same preview. `hooks/wordings.ts` turns it into the question the person sees.
 - **Hooks and tools share a command runtime.** `command-runtime/` owns tool names and executes
   registry calls for both. The batch tools use the write hook's approval logic.
 - **The top files are clean.** `extension.ts` imports only hooks, sections, and tools, and
