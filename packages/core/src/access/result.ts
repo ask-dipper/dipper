@@ -88,7 +88,7 @@ export type AccessList = Static<typeof AccessList>;
 /**
  * Who is viewing, whether they signed in, were picked, and are an admin, the people the picker offers, and the
  * ways to sign in. For Settings: the name and picture of whoever signed in (never a picked person),
- * the viewing person's role and groups, and the admins who can change them.
+ * the viewing person's role, groups and scopes, and the admins who can change them.
  */
 export const Session = Type.Object({
   current: Type.Union([Type.String(), Type.Null()]),
@@ -101,6 +101,7 @@ export const Session = Type.Object({
   name: Type.Optional(Type.String()),
   image: Type.Optional(Type.String()),
   role: Type.Union([Role, Type.Null()]),
+  /** The session carries groups and scopes together, as Cube receives them. */
   groups: Type.Array(Type.String()),
   admins: Type.Array(Type.String()),
   people: Type.Array(

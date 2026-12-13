@@ -2,6 +2,7 @@
 // (concept/agent-runtime.md#checking-an-edit): whether it drew, came back empty, or failed and
 // why, and its first rows as the page writes them. A change to an app is checked against this, so
 // a component that stopped drawing is seen by whoever made the change.
+import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers, type Members } from "../cube/client.ts";
 import type { Column } from "../cube/schema.ts";
@@ -266,7 +267,7 @@ function gapsFor(context: Context): (wants: readonly string[]) => Promise<string
     if (wants.length === 0) {
       return [];
     }
-    members ??= loadMembers(context.cube, context.person.groups);
+    members ??= loadMembers(context.cube, policyNamesOf(context.person));
     const visible = await members;
     return wants.filter((member) => !visible.has(member));
   };

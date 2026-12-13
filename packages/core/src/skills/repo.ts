@@ -4,7 +4,7 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Person } from "../access/access.ts";
+import { policyNamesOf, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { ifMissing, type FileReport } from "../repo/files.ts";
 import { builtInSkills, inAudience, skillHandoff } from "./built-in.ts";
@@ -153,9 +153,10 @@ export function unknownGroups(skill: Skill | undefined, groups: readonly string[
  * commands it needs. The skill can't widen what they see: commands still check.
  */
 export function canRun(skill: Skill, person: Person): boolean {
-  const inGroup =
-    skill.groups === undefined || skill.groups.some((group) => person.groups.includes(group));
-  return inGroup && (skill.audience === undefined || inAudience(skill.audience, person));
+  const { groups } = skill;
+  const allowed =
+    groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
+  return allowed && (skill.audience === undefined || inAudience(skill.audience, person));
 }
 
 /** The skills the person may run here, sorted by name. A skill with problems is left out. */

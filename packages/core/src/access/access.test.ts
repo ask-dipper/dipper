@@ -6,7 +6,9 @@ import {
   hasRole,
   listGroups,
   listPeople,
+  modelAccess,
   parseAccess,
+  policyNamesOf,
   teamsOf,
 } from "./access.ts";
 import { CommandError } from "../errors.ts";
@@ -162,6 +164,18 @@ scopes:
 `;
 
 describe("scopes", () => {
+  it("keeps Dipper's full model access separate from any person's memberships", () => {
+    const model = modelAccess(SCOPED);
+    expect(model.groups).toEqual(["everyone", "finance", "growth", "dipper"]);
+    expect(model.scopes).toEqual(["pii", "lake", "profitability"]);
+    expect(policyNamesOf(model).toSorted()).toEqual([...listGroups(SCOPED), "dipper"].toSorted());
+    expect(policyNamesOf(findPerson(SCOPED, "fin@acme.com"))).toEqual([
+      "everyone",
+      "finance",
+      "profitability",
+    ]);
+  });
+
   it("keeps the scopes a group carries private across lookups of the same file", () => {
     const finance = accessNames(SCOPED).carried.get("finance");
     if (finance === undefined) {

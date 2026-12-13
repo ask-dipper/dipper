@@ -4,6 +4,7 @@ import type {
   WarehousePreview,
   WorkbookSheet,
 } from "@dipper/contracts";
+import { policyNamesOf } from "../../../access/access.ts";
 import type { Context } from "../../../command.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";
 import { authorize, rowsFor, workspaceAccess } from "./query.ts";
@@ -31,7 +32,7 @@ function cacheKey(context: Context, app: string, sheet: WarehouseSheet) {
     sheet.placement.preview,
     sheet.placement.refreshedAt,
     person.email,
-    person.groups.toSorted(),
+    policyNamesOf(person).toSorted(),
   ]);
 }
 

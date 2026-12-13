@@ -8,6 +8,7 @@ import {
   listPeople,
   parseAccess,
   pickerIsOn,
+  policyNamesOf,
   readAccessFile,
   RENDER_COOKIE,
   verifyRenderToken,
@@ -202,7 +203,7 @@ function accessOf(
         admin: person.admin,
         ...(person.support ? { support: true } : {}),
         role: person.role,
-        groups: [...person.groups],
+        groups: policyNamesOf(person),
         admins: access.people.filter((listed) => listed.admin).map((listed) => listed.email),
       };
 }

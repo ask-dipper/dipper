@@ -2,6 +2,7 @@
 // file, who would see each member, and its metrics' numbers. Cube runs it from a draft the live
 // model never holds, with the person's own groups, so a preview shows nobody data their groups
 // wouldn't query once the cube is there.
+import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { hiddenFrom, previewNumbers } from "../metrics/preview.ts";
@@ -57,7 +58,7 @@ export async function previewCube(context: Context, draft: CubeDraft): Promise<C
   if (hidden !== undefined) {
     return { ...shown, hidden, total: null, byMonth: null };
   }
-  const mine = context.person.groups;
+  const mine = policyNamesOf(context.person);
   const metrics = plan.members
     .filter(({ kind, visibleTo }) => kind === "metric" && visibleTo.some((g) => mine.includes(g)))
     .map(({ name }) => name);

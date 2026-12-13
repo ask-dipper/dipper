@@ -73,6 +73,20 @@ const LAUNCH = {
 };
 
 describe("event.list", () => {
+  it("still checks a scope named in an older event's access", async () => {
+    const repoDir = await repoWithEvents(false, EVENTS.replace("[marketing]", "[pii]"));
+    const sam = as("sam@acme.com", repoDir);
+    expect(await runCommand("event.list", {}, sam)).toMatchObject({
+      ok: true,
+      result: [{ id: "bfcm-2025" }],
+    });
+    const scoped = { ...sam, person: { ...sam.person, scopes: ["pii"] } };
+    expect(await runCommand("event.list", {}, scoped)).toMatchObject({
+      ok: true,
+      result: [{ id: "bfcm-2025" }, { id: "secret-launch" }],
+    });
+  });
+
   it("lists the events a person's groups allow, by start day", async () => {
     const repoDir = await repoWithEvents(false);
     const sam = await runCommand("event.list", {}, as("sam@acme.com", repoDir));
