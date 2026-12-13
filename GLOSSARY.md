@@ -160,6 +160,12 @@ A Dipper page connected to the warehouse, such as a dashboard. Bare "app" always
 means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
 _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 
+**Workbook**:
+The sheets in one spreadsheet app. Each sheet has a tab. A warehouse tab shows the read-only result of a saved dataset.
+
+**Named range**:
+A name that formulas can use to refer to a block of cells in a workbook.
+
 **Hub**:
 A window over apps, shown as tabs with shared filters. It has no visibility, draft, or owner of its own.
 _Avoid_: folder, collection, workspace
