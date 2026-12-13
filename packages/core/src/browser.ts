@@ -25,6 +25,7 @@ export {
   Launch,
   Audience,
   onlyMe,
+  itemCommandsByKind,
   audienceText,
   personal as privateAudience,
   Versioned,

@@ -34,3 +34,26 @@ export type Share = Static<typeof Share>;
 export const ItemKey = Type.Object({ id: ListingId }, strict);
 export const Launch = Type.Object({ ...Versioned.properties, text: Type.String() }, strict);
 export type Launch = Static<typeof Launch>;
+
+// Both the registry and the Library controls use these routes. Skills have their
+// own names to distinguish running a method and removing a workspace file.
+export const itemCommandsByKind = {
+  example: {
+    inspect: "example.get",
+    create: "example.create",
+    share: "example.share",
+    remove: "example.remove",
+  },
+  skill: {
+    inspect: "skill.inspect",
+    create: "skill.create",
+    share: "skill.share",
+    remove: "skill.delete",
+  },
+  question: {
+    inspect: "question.get",
+    create: "question.create",
+    share: "question.share",
+    remove: "question.remove",
+  },
+} as const;
