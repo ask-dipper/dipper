@@ -26,15 +26,8 @@ import {
   editWorkbookWording,
   warehouseRequests,
 } from "./workbook-wording.ts";
-import {
-  ALLOW,
-  batchQuestion,
-  CREATE_AND_TEST,
-  CREATE_ONLY,
-  fieldsOf,
-  type Worded,
-  type Wording,
-} from "./approval.ts";
+import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission-choices.ts";
+import { batchQuestion, fieldsOf, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 
 /** What the person sees of the thing a write is about: its title, and what it changes or deletes. */

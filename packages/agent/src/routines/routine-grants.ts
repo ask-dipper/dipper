@@ -15,7 +15,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import type { PendingGrant } from "../conversations/docs.ts";
-import { ALLOW_ALWAYS_ROUTINE } from "../hooks/approval.ts";
+import { ALLOW_ALWAYS_ROUTINE } from "../conversations/permission-choices.ts";
 
 const CreatedRecurring = Type.Object({
   id: Type.String(),

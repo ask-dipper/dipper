@@ -43,14 +43,8 @@ import {
 import type { AgentContext } from "../support/context.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf, type Call } from "../command-runtime/command-names.ts";
-import {
-  ALLOW,
-  ALLOW_ALWAYS_ROUTINE,
-  ALLOW_ONCE,
-  CREATE_AND_TEST,
-  CREATE_ONLY,
-  fieldsOf,
-} from "./approval.ts";
+import { ALLOW_ONCE } from "../conversations/permission-choices.ts";
+import { fieldsOf } from "./approval.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import {
   routineCreateQuestion,
@@ -104,14 +98,6 @@ async function writeOf(
 }
 
 const same = (a: CommandCall) => (b: CommandCall) => a.command === b.command && a.input === b.input;
-
-const ALLOWING_CHOICES: ReadonlySet<string> = new Set([
-  ALLOW,
-  ALLOW_ONCE,
-  ALLOW_ALWAYS_ROUTINE,
-  CREATE_AND_TEST,
-  CREATE_ONLY,
-]);
 
 function isRecurringRoutineCreate(command: string, input: unknown): boolean {
   return command === "routine.create" && typeof fieldsOf(input).get("schedule") === "string";
@@ -294,21 +280,6 @@ export async function askBatch(
   );
   const note = `Dipper asked the person once whether to run the ${String(asks.length)} changes the script listed under asks. End your turn now. If they allow it, Dipper runs them itself, one by one, and their answer arrives as their next message with each result. Don't run them yourself.`;
   return { ...result, output: [...(result.output ?? []), { type: "text", text: note }] };
-}
-
-/** Whether the person picked Allow (or a routine permission/creation allowing option). */
-export function allows(answers: readonly Answer[]): boolean {
-  return answers.some(({ picked = [] }) => picked.some((choice) => ALLOWING_CHOICES.has(choice)));
-}
-
-/** Whether the person chose "Allow always for this routine". */
-export function allowsAlwaysForRoutine(answers: readonly Answer[]): boolean {
-  return answers.some(({ picked = [] }) => picked.includes(ALLOW_ALWAYS_ROUTINE));
-}
-
-/** Whether the person chose "Create & test now" for a new recurring routine. */
-export function wantsTestRun(answers: readonly Answer[]): boolean {
-  return answers.some(({ picked = [] }) => picked.includes(CREATE_AND_TEST));
 }
 
 /**

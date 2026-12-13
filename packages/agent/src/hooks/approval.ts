@@ -2,6 +2,7 @@
 // in-app agent asks before a write"): the Allow choice, the wording a write's question is built
 // from, and the one question that covers several changes at once.
 import type { Question } from "../browser.ts";
+import { ALLOW } from "../conversations/permission-choices.ts";
 
 /** The fields of a call's input, which the AI model wrote. None when it isn't an object. */
 export const fieldsOf = (input: unknown): ReadonlyMap<string, unknown> =>
@@ -13,17 +14,6 @@ export const fieldsOf = (input: unknown): ReadonlyMap<string, unknown> =>
  */
 export const isPipeDraft = (command: string, input: unknown): boolean =>
   command.startsWith("draft.") && fieldsOf(input).get("kind") === "source.pipe";
-
-/** The choice that lets a change run. */
-export const ALLOW = "Allow";
-/** Allows a call once in a routine conversation without saving a standing grant. */
-export const ALLOW_ONCE = "Allow once";
-/** Saves a target-scoped permission grant for future runs of the same routine. */
-export const ALLOW_ALWAYS_ROUTINE = "Allow always for this routine";
-/** Creates a recurring routine, opens its conversation, and runs it now to teach grants. */
-export const CREATE_AND_TEST = "Create & test now";
-/** Creates a recurring routine on its schedule without running it immediately. */
-export const CREATE_ONLY = "Create without running now";
 
 /** What Dipper asks before a call, and what Allow lets through. */
 export interface Wording {
