@@ -13,10 +13,9 @@ import {
   useMemo,
   useState,
 } from "react";
-import type { ChartPhase } from "./chart-phase.ts";
+import type { ChartReveal } from "./use-chart-reveal.ts";
 import type { XModel } from "./x-model.ts";
 import { DEFAULT_Y_AXIS_ID, type LineConfig } from "./y-axis-scales.ts";
-import type { YDomain } from "./y-domain-utils.ts";
 
 export type { LineConfig } from "./y-axis-scales.ts";
 
@@ -87,9 +86,8 @@ export interface TooltipState {
   readonly setTooltipData: Dispatch<SetStateAction<TooltipData | null>>;
 }
 
-export interface ChartContextValue extends TooltipState {
+export interface ChartContextValue extends TooltipState, ChartReveal {
   data: Record<string, unknown>[];
-  renderData: Record<string, unknown>[];
   /** Where each row sits across the plot (x-model.ts). */
   x: XModel;
   /** Primary (left) y-scale — alias for `yScales[DEFAULT_Y_AXIS_ID]`. */
@@ -104,13 +102,8 @@ export interface ChartContextValue extends TooltipState {
   columnWidth: number;
   containerRef: RefObject<HTMLDivElement | null>;
   lines: LineConfig[];
-  chartPhase: ChartPhase;
-  yDomainTargetByAxis: Record<string, YDomain>;
-  isLoaded: boolean;
   animationDuration: number;
-  animationEasing?: string | undefined;
   enterTransition?: Transition | undefined;
-  revealEpoch?: number | undefined;
   /** Each row's name on the x axis and in the tooltip, in row order. */
   xLabels: string[];
   orientation?: "vertical" | "horizontal" | undefined;
@@ -131,7 +124,6 @@ function useScaleSlice(v: ChartContextValue) {
   return useMemo(
     () => ({
       data: v.data,
-      renderData: v.renderData,
       x: v.x,
       yScale: v.yScale,
       yScales: v.yScales,
@@ -146,7 +138,6 @@ function useScaleSlice(v: ChartContextValue) {
     }),
     [
       v.data,
-      v.renderData,
       v.x,
       v.yScale,
       v.yScales,
@@ -165,11 +156,8 @@ function useScaleSlice(v: ChartContextValue) {
 function useMetaSlice(v: ChartContextValue) {
   return useMemo(
     () => ({
-      chartPhase: v.chartPhase,
-      yDomainTargetByAxis: v.yDomainTargetByAxis,
       isLoaded: v.isLoaded,
       animationDuration: v.animationDuration,
-      animationEasing: v.animationEasing,
       enterTransition: v.enterTransition,
       revealEpoch: v.revealEpoch,
       xLabels: v.xLabels,
@@ -179,11 +167,8 @@ function useMetaSlice(v: ChartContextValue) {
       setTooltipData: v.setTooltipData,
     }),
     [
-      v.chartPhase,
-      v.yDomainTargetByAxis,
       v.isLoaded,
       v.animationDuration,
-      v.animationEasing,
       v.enterTransition,
       v.revealEpoch,
       v.xLabels,

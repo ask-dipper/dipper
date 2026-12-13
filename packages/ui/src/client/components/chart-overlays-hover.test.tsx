@@ -8,7 +8,6 @@ import {
   ChartProvider,
   type ChartContextValue,
   type TooltipData,
-  DEFAULT_CHART_LIFECYCLE,
   BarCategoryAxis,
   categoryX,
   numberX,
@@ -29,13 +28,11 @@ type Still = Omit<ChartContextValue, "tooltipData" | "setTooltipData">;
 function stillContext(x: XModel): Still {
   const yScale = scaleLinear({ domain: [0, 10], range: [160, 0] });
   return {
-    ...DEFAULT_CHART_LIFECYCLE,
     containerRef: { current: document.createElement("div") },
     x,
     yScale,
     yScales: { left: yScale },
     data: rows,
-    renderData: rows,
     width: 400,
     height: 200,
     innerWidth: 360,
@@ -44,6 +41,7 @@ function stillContext(x: XModel): Still {
     columnWidth: 360,
     lines: [],
     isLoaded: true,
+    revealEpoch: 0,
     animationDuration: 0,
     xLabels: ["Mar 2"],
   };

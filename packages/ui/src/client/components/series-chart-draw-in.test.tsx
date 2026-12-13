@@ -1,8 +1,9 @@
 // A series chart's draw-in (DESIGN.md, "Motion"): a line is uncovered from the left and bars grow
 // from the axis, once on a page, and not at all with reduced motion on.
-import { render, waitFor } from "@testing-library/react";
+import { Line, LineChart } from "@dipper/charts";
+import { act, render, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "bun:test";
 import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
 import type { ChartData } from "../data/series.ts";
 import { DrawnProvider, DrawnScope, REVEAL_MS } from "./draw-in.tsx";
@@ -58,6 +59,38 @@ describe("a series chart's draw-in", () => {
     const { container } = render(<SeriesChart kind="line" data={data} />);
     await line(container);
     expect(covers(container)).toContain(0);
+  });
+
+  it("lets the pointer in only after the current draw-in finishes", async () => {
+    const chart = (ms: number) => (
+      <LineChart data={data.rows} animationDuration={ms}>
+        <Line dataKey="s0" stroke="var(--chart-1)" />
+      </LineChart>
+    );
+    const { container, rerender } = render(chart(0));
+    await line(container);
+    const cursor = () => container.querySelector<SVGGElement>("svg > g")?.style.cursor;
+    expect(cursor()).toBe("crosshair");
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    rerender(chart(100));
+    expect(cursor()).toBe("default");
+    rerender(chart(200));
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(cursor()).toBe("default");
+    rerender(chart(200));
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(cursor()).toBe("crosshair");
+    rerender(chart(100));
+    expect(cursor()).toBe("default");
+    rerender(chart(0));
+    expect(cursor()).toBe("crosshair");
   });
 
   it("lets the browser grow the bars in order, within one draw-in", async () => {

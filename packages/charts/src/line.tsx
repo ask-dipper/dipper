@@ -31,7 +31,7 @@ export function Line({
   curve = curveNatural,
   dashArray,
 }: LineProps): ReactNode {
-  const { renderData, x } = useChartStable();
+  const { data, x } = useChartStable();
   const yScale = useYScale(yAxisId);
   const fade = useSeriesFade(dataKey);
 
@@ -47,7 +47,7 @@ export function Line({
     <g {...fade}>
       <LinePath
         curve={curve}
-        data={renderData}
+        data={data}
         defined={(d) => Number.isFinite(getY(d))}
         stroke={stroke}
         strokeDasharray={dashArray}
