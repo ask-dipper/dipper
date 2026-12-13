@@ -50,7 +50,7 @@ async function cubeSettings(lines: readonly string[]) {
       ].join("\n"),
       { mode: 0o700 },
     );
-    const result = execFileSync("stack/client.sh", ["stack/up.sh"], {
+    const result = execFileSync(join(root, "stack/client.sh"), [join(root, "stack/up.sh")], {
       cwd: root,
       env: {
         PATH: [home, "/usr/bin", "/bin", resolve(NODE, "..")].join(":"),
