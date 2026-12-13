@@ -1,4 +1,4 @@
-import { type NoteType, type NoteView, todayIn } from "@dipper/core/browser";
+import { noteTypes, type NoteType, type NoteView, todayIn } from "@dipper/core/browser";
 import {
   Bookmark,
   BookOpen,
@@ -88,4 +88,64 @@ export function ReviewDays({
 }
 export function dateLabel(instant: string, timezone: string): string {
   return formatDay(todayIn(timezone, new Date(instant)));
+}
+
+interface FilterChoiceProps<T extends string> {
+  label: string;
+  placeholder: string;
+  value: T | undefined;
+  choices: readonly T[];
+  choose: (value: T | undefined) => void;
+}
+
+export function FilterChoice<T extends string>({
+  label,
+  placeholder,
+  value,
+  choices,
+  choose,
+}: FilterChoiceProps<T>): ReactNode {
+  return (
+    <select
+      aria-label={label}
+      className={select}
+      value={value ?? ""}
+      onChange={(event) => {
+        choose(choices.find((option) => option === event.target.value));
+      }}
+    >
+      <option value="">{placeholder}</option>
+      {choices.map((option) => (
+        <option key={option}>{option}</option>
+      ))}
+    </select>
+  );
+}
+
+export function TypeFilter<T extends { type?: NoteType }>({
+  filter,
+  change,
+  label,
+}: {
+  filter: T;
+  change: (next: T) => void;
+  label: string;
+}): ReactNode {
+  return (
+    <FilterChoice
+      label={label}
+      placeholder="All types"
+      value={filter.type}
+      choices={noteTypes}
+      choose={(type) => {
+        const next = { ...filter };
+        if (type === undefined) {
+          delete next.type;
+        } else {
+          next.type = type;
+        }
+        change(next);
+      }}
+    />
+  );
 }

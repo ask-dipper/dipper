@@ -1,7 +1,6 @@
 import {
   HealthEntries,
   reviewReasons,
-  noteTypes,
   needsReview,
   pathOf,
   type Acknowledge,
@@ -21,7 +20,7 @@ import { Problem } from "../../states/problem.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { CardError } from "../../states/tile-states.tsx";
 import { OpenNote } from "./context.tsx";
-import { Freshness, NoteIcon, select } from "./controls.tsx";
+import { Freshness, NoteIcon, FilterChoice, TypeFilter } from "./controls.tsx";
 import { ReviewDigest } from "./digest.tsx";
 import { useCurrent } from "./live.ts";
 import { objectPath, noteApi, contextPath } from "./notes-api.ts";
@@ -109,36 +108,17 @@ function ReviewFilters({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <select
-        value={filter.issue ?? ""}
-        className={select}
-        aria-label="Review reason"
-        onChange={(e) => {
+      <FilterChoice
+        label="Review reason"
+        placeholder="Needs review"
+        value={filter.issue}
+        choices={reviewReasons}
+        choose={(value) => {
           const { issue, ...rest } = filter;
-          const value = reviewReasons.find((x) => x === e.target.value);
           change(value === undefined ? rest : { ...rest, issue: value });
         }}
-      >
-        <option value="">Needs review</option>
-        {reviewReasons.map((why) => (
-          <option key={why}>{why}</option>
-        ))}
-      </select>
-      <select
-        value={filter.type ?? ""}
-        className={select}
-        aria-label="Note type"
-        onChange={(e) => {
-          const { type, ...rest } = filter;
-          const value = noteTypes.find((x) => x === e.target.value);
-          change(value === undefined ? rest : { ...rest, type: value });
-        }}
-      >
-        <option value="">All types</option>
-        {noteTypes.map((type) => (
-          <option key={type}>{type}</option>
-        ))}
-      </select>
+      />
+      <TypeFilter filter={filter} change={change} label="Note type" />
       <SearchBox
         words={filter.text ?? ""}
         onWords={(text) => {

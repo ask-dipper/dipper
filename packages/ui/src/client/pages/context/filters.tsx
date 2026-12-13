@@ -1,10 +1,10 @@
-import { noteStates, noteTypes, type NoteFilter, type NoteView } from "@dipper/core/browser";
+import { noteStates, type NoteFilter, type NoteView } from "@dipper/core/browser";
 import { WorkingRow, type useWorking } from "./working.tsx";
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { SearchBox } from "../../components/search-box.tsx";
 import { Segmented } from "../../components/segmented.tsx";
-import { Freshness, NoteIcon, select } from "./controls.tsx";
+import { Freshness, NoteIcon, FilterChoice, TypeFilter, select } from "./controls.tsx";
 
 interface FilterProps {
   filter: NoteFilter;
@@ -118,37 +118,17 @@ export function NoteRows({
 function TypeAndStatus({ filter, change }: Pick<FilterProps, "filter" | "change">) {
   return (
     <>
-      {" "}
-      <select
-        aria-label="Verification"
-        className={select}
-        value={filter.status ?? ""}
-        onChange={(e) => {
+      <FilterChoice
+        label="Verification"
+        placeholder="Any status"
+        value={filter.status}
+        choices={noteStates}
+        choose={(value) => {
           const { status, ...rest } = filter;
-          const next = noteStates.find((s) => s === e.target.value);
-          change(next === undefined ? rest : { ...rest, status: next });
+          change(value === undefined ? rest : { ...rest, status: value });
         }}
-      >
-        <option value="">Any status</option>
-        {noteStates.map((value) => (
-          <option key={value}>{value}</option>
-        ))}
-      </select>
-      <select
-        aria-label="Filter by type"
-        className={select}
-        value={filter.type ?? ""}
-        onChange={(e) => {
-          const { type, ...rest } = filter;
-          const next = noteTypes.find((s) => s === e.target.value);
-          change(next === undefined ? rest : { ...rest, type: next });
-        }}
-      >
-        <option value="">All types</option>
-        {noteTypes.map((value) => (
-          <option key={value}>{value}</option>
-        ))}
-      </select>
+      />
+      <TypeFilter filter={filter} change={change} label="Filter by type" />
     </>
   );
 }

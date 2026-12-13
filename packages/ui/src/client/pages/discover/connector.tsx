@@ -1,6 +1,6 @@
 import { unused, type ConnectorSource, type ConnectorView } from "@dipper/core/browser";
 import { KeyRound, ArrowUpRight } from "lucide-react";
-import { useCallback, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { reportWrote } from "../../data/change-signal.ts";
@@ -9,7 +9,7 @@ import { usePageChat } from "../../page-chat.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { objectPath } from "../context/notes-api.ts";
-import { useCurrent } from "../context/live.ts";
+import { SetupDetail } from "./setup-detail.tsx";
 import { connectorApi } from "./connector-api.ts";
 import { discoverPath } from "./catalogue-api.ts";
 import { DependencyHelp } from "./request.tsx";
@@ -225,19 +225,16 @@ function Build({ view }: { view: ConnectorView }) {
   );
 }
 export function ConnectorPage({ id, children }: { id: string; children: ReactNode }): ReactNode {
-  const load = useCurrent(
-    useCallback(async (signal: AbortSignal) => connectorApi.get(id, signal), [id]),
-  );
-  if (load.state === "loading") {
-    return <p role="status">Checking sources…</p>;
-  }
-  if (load.state === "failed") {
-    return <Problem text={load.message} />;
-  }
   return (
-    <>
-      {id === "builder:pipe" ? <Build view={load.value} /> : <SourceList view={load.value} />}
-      <div className="border-t border-line-faint pt-3">{children}</div>
-    </>
+    <SetupDetail
+      id={id}
+      read={connectorApi.get}
+      waiting="Checking sources…"
+      preview={(view) =>
+        id === "builder:pipe" ? <Build view={view} /> : <SourceList view={view} />
+      }
+    >
+      {children}
+    </SetupDetail>
   );
 }
