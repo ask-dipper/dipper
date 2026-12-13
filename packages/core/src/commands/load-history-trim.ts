@@ -27,7 +27,7 @@ import { configureTrim, trimSupport } from "../loads/history-trim-configuration.
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
 import type { Placement } from "../sources/placement.ts";
-import { historySetting } from "../loads/history-extend.ts";
+import { historySetting } from "../loads/history-settings.ts";
 
 const Inputs = { load: Type.String(), cutoff: Day };
 const RunInput = { run: Type.String({ description: "The history trim run's ID." }) };
