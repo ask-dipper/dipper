@@ -10,10 +10,9 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   useChartStable,
-  type XModel,
   MarkerTooltipContent,
   useActiveMarkers,
   MarkerGroup,
@@ -91,14 +90,6 @@ function chartMarker(event: Event, date: Date): ChartMarker {
   };
 }
 
-/** Where a mark sits across the plot: in its bucket's band, or at its date. Only those x have events. */
-function markX(x: XModel, mark: EventMark): number {
-  if (x.kind === "category") {
-    return (x.scale(mark.label) ?? 0) + x.scale.bandwidth() / 2;
-  }
-  return x.kind === "time" ? x.scale(mark.date) : 0;
-}
-
 /**
  * Draws each mark above its bucket. A line chart places buckets by date, and a bar chart by its
  * band. Hovering a marker shows its events in the chart's tooltip; several on one bucket fan out.
@@ -106,24 +97,13 @@ function markX(x: XModel, mark: EventMark): number {
 export function EventMarkers({ marks }: { readonly marks: readonly EventMark[] }): ReactNode {
   const { x: model, data, setTooltipData } = useChartStable();
   const reducedMotion = useReducedMotion();
-  // Opens the chart's tooltip on the mark's bucket while the pointer is on its icon, as scrubbing
-  // to the bucket does, and closes it when the pointer leaves.
-  const showBucket = useCallback(
-    (mark: EventMark, x: number, hovered: boolean) => {
-      const index = data.findIndex(
-        (row) => row["date"] instanceof Date && row["date"].getTime() === mark.date.getTime(),
-      );
-      const point = data[index];
-      if (!hovered) {
-        setTooltipData(null);
-      } else if (point !== undefined) {
-        setTooltipData({ point, index, x, yPositions: {} });
-      }
-    },
-    [data, setTooltipData],
-  );
   return marks.map((mark) => {
-    const x = markX(model, mark);
+    const { index } = mark;
+    const point = data[index];
+    if (point === undefined) {
+      return null;
+    }
+    const x = model.at(point);
     const markers = mark.events.map((event) => chartMarker(event, mark.date));
     const names = mark.events.map((event) => `${event.title}, ${eventDescription(event)}`);
     return (
@@ -138,7 +118,7 @@ export function EventMarkers({ marks }: { readonly marks: readonly EventMark[] }
           size={MARKER_SIZE}
           reducedMotion={reducedMotion}
           onHover={(hovered) => {
-            showBucket(mark, x, hovered);
+            setTooltipData(hovered ? { point, index, x, yPositions: {} } : null);
           }}
         />
       </g>
