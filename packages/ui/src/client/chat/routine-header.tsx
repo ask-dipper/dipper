@@ -9,33 +9,22 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { dayOf } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import { formatNextRun } from "./routine-time.ts";
-import type { RoutineBusy, RoutineController } from "./chat-controller.ts";
+import type { RoutineController } from "./chat-controller.ts";
 
-interface RoutineHeaderProps {
+interface RoutineProps {
   readonly routine: RoutineView;
-  readonly busy: RoutineBusy | undefined;
-  readonly error: string | undefined;
-  readonly running: boolean;
-  readonly now?: Date | undefined;
-  readonly defaultPermissionsOpen?: boolean | undefined;
-  readonly onRunNow: () => void;
-  readonly onTogglePause: () => void;
-  readonly onRevokeGrant: (grantId: string) => void;
+  readonly controller: RoutineController;
 }
 
-function GrantsList({
-  grants,
-  revokingId,
-  now,
-  timezone,
-  onRevoke,
-}: {
+interface GrantsProps {
   readonly grants: readonly RoutineGrant[];
   readonly revokingId: string | undefined;
   readonly now: Date;
   readonly timezone: string;
   readonly onRevoke: (grantId: string) => void;
-}): ReactNode {
+}
+
+function GrantsList({ grants, revokingId, now, timezone, onRevoke }: GrantsProps): ReactNode {
   if (grants.length === 0) {
     return (
       <p className="px-3.5 py-4 text-[12.5px] leading-snug text-fg-3">
@@ -94,25 +83,12 @@ function PermissionsHeader({ count }: { readonly count: number }): ReactNode {
   );
 }
 
-function PermissionsPopover({
-  grants,
-  revokingId,
-  now,
-  timezone,
-  defaultOpen,
-  onRevoke,
-}: {
-  readonly grants: readonly RoutineGrant[];
-  readonly revokingId: string | undefined;
-  readonly now: Date;
-  readonly timezone: string;
-  readonly defaultOpen?: boolean | undefined;
-  readonly onRevoke: (grantId: string) => void;
-}): ReactNode {
+function PermissionsPopover(props: GrantsProps): ReactNode {
+  const count = props.grants.length;
   const triggerLabel =
-    grants.length === 0 ? "Routine permissions" : `Routine permissions (${String(grants.length)})`;
+    count === 0 ? "Routine permissions" : `Routine permissions (${String(count)})`;
   return (
-    <Popover defaultOpen={defaultOpen}>
+    <Popover>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -123,7 +99,7 @@ function PermissionsPopover({
           className="text-fg-2 tabular-nums"
         >
           <ShieldCheckIcon />
-          {grants.length > 0 ? <span>{grants.length}</span> : null}
+          {count > 0 ? <span>{count}</span> : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -131,74 +107,51 @@ function PermissionsPopover({
         sideOffset={6}
         className="w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden p-0"
       >
-        <PermissionsHeader count={grants.length} />
-        <GrantsList
-          grants={grants}
-          revokingId={revokingId}
-          now={now}
-          timezone={timezone}
-          onRevoke={onRevoke}
-        />
+        <PermissionsHeader count={count} />
+        <GrantsList {...props} />
       </PopoverContent>
     </Popover>
   );
 }
 
-function PauseResumeButton({
-  paused,
-  disabled,
-  onToggle,
-}: {
-  readonly paused: boolean;
-  readonly disabled: boolean;
-  readonly onToggle: () => void;
-}): ReactNode {
-  return paused ? (
+function PauseResumeButton({ routine, controller }: RoutineProps): ReactNode {
+  const paused = routine.state === "paused";
+  const label = paused ? "Resume routine" : "Pause routine";
+  return (
     <Button
       type="button"
       variant="ghost"
-      size="xs"
-      aria-label="Resume routine"
-      title="Resume routine"
-      disabled={disabled}
-      onClick={onToggle}
+      size={paused ? "xs" : "icon-xs"}
+      aria-label={label}
+      title={label}
+      disabled={controller.busy !== undefined}
+      onClick={() => {
+        if (paused) {
+          controller.resume(routine.id);
+        } else {
+          controller.pause(routine.id);
+        }
+      }}
       className="text-fg-2"
     >
-      Resume
-    </Button>
-  ) : (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      aria-label="Pause routine"
-      title="Pause routine"
-      disabled={disabled}
-      onClick={onToggle}
-      className="text-fg-2"
-    >
-      <PauseIcon />
+      {paused ? "Resume" : <PauseIcon />}
     </Button>
   );
 }
 
 function RoutineControls({
   routine,
-  busy,
+  controller,
   running,
   now,
   timezone,
-  defaultPermissionsOpen,
-  onRunNow,
-  onTogglePause,
-  onRevokeGrant,
-}: Omit<RoutineHeaderProps, "error"> & {
+}: RoutineProps & {
+  readonly running: boolean;
   readonly now: Date;
   readonly timezone: string;
 }): ReactNode {
-  const isBusy = busy !== undefined;
-  const startingRun = busy?.id === routine.id && busy.action === "run";
-  const revokingId = busy?.id === routine.id && busy.action === "revoke" ? busy.grantId : undefined;
+  const { busy } = controller;
+  const pending = busy?.id === routine.id ? busy : undefined;
   return (
     <div className="flex shrink-0 items-center gap-0.5">
       <Button
@@ -206,26 +159,25 @@ function RoutineControls({
         variant="ghost"
         size="icon-xs"
         aria-label="Run routine now"
-        title={startingRun ? "Starting run…" : "Run now"}
-        disabled={isBusy || running}
-        onClick={onRunNow}
+        title={pending?.action === "run" ? "Starting run…" : "Run now"}
+        disabled={busy !== undefined || running}
+        onClick={() => {
+          controller.runNow(routine.id);
+        }}
         className="text-fg-2"
       >
         <PlayIcon />
       </Button>
       <PermissionsPopover
         grants={routine.grants ?? []}
-        revokingId={revokingId}
+        revokingId={pending?.action === "revoke" ? pending.grantId : undefined}
         now={now}
         timezone={timezone}
-        defaultOpen={defaultPermissionsOpen}
-        onRevoke={onRevokeGrant}
+        onRevoke={(grantId) => {
+          controller.revokeGrant(routine.id, grantId);
+        }}
       />
-      <PauseResumeButton
-        paused={routine.state === "paused"}
-        disabled={isBusy}
-        onToggle={onTogglePause}
-      />
+      <PauseResumeButton routine={routine} controller={controller} />
     </div>
   );
 }
@@ -285,15 +237,13 @@ function RoutineNotices({
 /** Slim two-row header strip anchored beneath ChatHeader when viewing a recurring routine. */
 function RoutineHeader({
   routine,
-  busy,
-  error,
+  controller,
   running,
   now,
-  defaultPermissionsOpen,
-  onRunNow,
-  onTogglePause,
-  onRevokeGrant,
-}: RoutineHeaderProps): ReactNode {
+}: RoutineProps & {
+  readonly running: boolean;
+  readonly now?: Date | undefined;
+}): ReactNode {
   const [opened] = useState(() => new Date());
   const clockNow = now ?? opened;
   const { look } = useAnswerTools();
@@ -321,22 +271,18 @@ function RoutineHeader({
         <RoutineSubtitle routine={routine} now={clockNow} timezone={timezone} />
         <RoutineControls
           routine={routine}
-          busy={busy}
+          controller={controller}
           running={running}
           now={clockNow}
           timezone={timezone}
-          defaultPermissionsOpen={defaultPermissionsOpen}
-          onRunNow={onRunNow}
-          onTogglePause={onTogglePause}
-          onRevokeGrant={onRevokeGrant}
         />
       </div>
-      <RoutineNotices pausedReason={pausedReason} error={error} />
+      <RoutineNotices pausedReason={pausedReason} error={controller.error} />
     </section>
   );
 }
 
-/** Renders RoutineHeader when the open conversation belongs to a recurring routine. */
+/** Mount the header and its clock only for a recurring routine's conversation. */
 export function ActiveRoutineHeader({
   routines,
   running,
@@ -346,30 +292,10 @@ export function ActiveRoutineHeader({
   readonly running: boolean;
   readonly now?: Date | undefined;
 }): ReactNode {
-  const routine = routines?.current;
-  if (routines === undefined || routine === undefined) {
+  if (routines?.current === undefined) {
     return null;
   }
   return (
-    <RoutineHeader
-      routine={routine}
-      busy={routines.busy}
-      error={routines.error}
-      running={running}
-      now={now}
-      onRunNow={() => {
-        routines.runNow(routine.id);
-      }}
-      onTogglePause={() => {
-        if (routine.state === "paused") {
-          routines.resume(routine.id);
-        } else {
-          routines.pause(routine.id);
-        }
-      }}
-      onRevokeGrant={(grantId) => {
-        routines.revokeGrant(routine.id, grantId);
-      }}
-    />
+    <RoutineHeader routine={routines.current} controller={routines} running={running} now={now} />
   );
 }
