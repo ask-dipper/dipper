@@ -43,6 +43,7 @@ it("extends the date through Dagster without starting a backfill or touching the
   expect(await clientYaml()).toContain("refresh: daily");
   expect(await clientYaml()).toContain("# Keep the daily load as it is.");
   expect((await logOf(repoDir))[0]).toContain(`Extend shopify_orders history to ${ASK.from}`);
+  expect(loads.list).toHaveBeenCalledWith(context.signal, LOAD);
   expect(loads.reload).toHaveBeenCalledOnce();
   expect(start).not.toHaveBeenCalled();
   expect(loads.switchSchedule).not.toHaveBeenCalled();

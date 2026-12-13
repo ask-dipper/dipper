@@ -8,7 +8,7 @@ import { Day, historyGoing, type LoadHistory } from "./history.ts";
 import type { LoadRunner } from "./runner.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { readClientYaml } from "./current.ts";
-import { historiesOf, loadsOf } from "./guard.ts";
+import { findLoad, historiesOf, loadsOf } from "./guard.ts";
 import { checkBlock, clientBlocks, parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
 import { readLibrary } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
@@ -170,7 +170,7 @@ export async function extendHistory(
       "Wait for this load’s backfill to finish before extending history.",
     );
   }
-  const found = (await runner.list(context.signal)).find(({ name }) => name === load);
+  const found = await findLoad(runner, load, context.signal);
   if (found === undefined) {
     throw new CommandError("not_found", `Dagster lists no load named ${load}.`);
   }

@@ -473,6 +473,7 @@ it("shows an unconfirmed saved cutoff after launch failure and retries without s
     ok: true,
     result: { run: { id: "retry" } },
   });
+  expect(loads.list).toHaveBeenCalledWith(ctx.signal, LOAD);
   expect(loads.reload).toHaveBeenCalledTimes(1);
   expect(await headCommit(ctx.repoDir)).toBe(revision);
   latestTrim.mockResolvedValue({ id: "retry", status: "succeeded" });

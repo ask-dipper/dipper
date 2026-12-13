@@ -6,7 +6,7 @@ import type { Placement } from "../sources/placement.ts";
 import { withHistoryFloor } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { TRIM_JOB, TRIM_REPORT_STEP } from "./drop-runner.ts";
-import { historiesOf, loadsOf } from "./guard.ts";
+import { findLoad, historiesOf, loadsOf } from "./guard.ts";
 import type { LoadHistory } from "./history.ts";
 import type { OneRun } from "./run-reader.ts";
 
@@ -77,7 +77,7 @@ export async function configureTrim(
   first: string,
 ): Promise<boolean | undefined> {
   const runner = loadsOf(context);
-  const found = (await runner.list(context.signal)).find(({ name }) => name === load);
+  const found = await findLoad(runner, load, context.signal);
   if (found === undefined) {
     throw new CommandError("not_found", `Dagster has no load named ${load}.`);
   }
