@@ -131,9 +131,9 @@ describe("source.remove", () => {
     const removed = await runCommand("source.remove", ORDERS, { ...context, runs });
     expect(removed).toMatchObject({ ok: false, error: { code: "conflict" } });
     const message = messageOf(removed);
-    expect(message).toContain("r-history (shopify_orders_history, running)");
-    expect(message).toContain("r-load (shopify_orders_dlt_load, queued)");
-    expect(message).toContain("run.cancel");
+    expect(message).toContain(
+      "Runs of its jobs are queued or running: r-history (shopify_orders_history, running), r-load (shopify_orders_dlt_load, queued). run.cancel stops them, or they end by themselves.",
+    );
     expect(message).not.toContain("r-other");
     expect(await clientYaml()).toBe(before);
     expect(loads.reload).not.toHaveBeenCalled();
