@@ -2,7 +2,7 @@
 // either name. Only a configured pair identifies a per-table job; a prefix is not an owner.
 import type { FindLoad } from "../loads/reload.ts";
 import { CommandError } from "../errors.ts";
-import { clientBlocks, type ClientBlocks } from "./client-yaml.ts";
+import type { ClientBlocks } from "./client-yaml.ts";
 import { CONNECTION, isJob, TABLE, type Preset } from "./library.ts";
 import { hasPerTableLoads, type Placement } from "./placement.ts";
 
@@ -72,8 +72,7 @@ interface SourceLoads {
 }
 
 /** Capture one set of configured loads for the change, its reload and any rollback. */
-export function sourceLoads(placement: Placement, text: string | undefined): SourceLoads {
-  const blocks = clientBlocks(text);
+export function sourceLoads(placement: Placement, blocks: ClientBlocks): SourceLoads {
   const perTab = hasPerTableLoads(placement);
   const names = perTab ? tabNames(placement, blocks) : new Set(placement.loads);
   const owns = (job: string) => names.has(job);

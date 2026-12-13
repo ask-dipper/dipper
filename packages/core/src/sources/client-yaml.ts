@@ -170,10 +170,13 @@ function mapNames(node: unknown): string[] | undefined {
     : undefined;
 }
 
-/** Parse on first use. A load named directly by the contract may need no lookups at all. */
-export function clientBlocks(text: string | undefined): ClientBlocks {
+/**
+ * Read an already checked document, or parse the text on first use. A load named directly by
+ * the contract may need no lookups at all.
+ */
+export function clientBlocks(source: string | Document | undefined): ClientBlocks {
   let parsed: Document | undefined;
-  const document = () => (text === undefined ? undefined : (parsed ??= parseDocument(text)));
+  const document = () => (typeof source === "string" ? (parsed ??= parseDocument(source)) : source);
   const namesIfMap = (path: readonly string[]) => mapNames(document()?.getIn(path, true));
   return {
     has: (path) => hasBlock(document(), path),
