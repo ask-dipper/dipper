@@ -141,3 +141,43 @@ it("does not replay a direct note read in a retry or after the note is removed",
     await agent.close();
   }
 });
+
+it("shares the request excerpt budget with long evidence while keeping all sources and the full originals", async () => {
+  const { agent, seen, faux, ctx } = await setup();
+  const saved = [];
+  try {
+    for (let i = 1; i <= 10; i++) {
+      const title = `Refund batch ${String(i)}`;
+      const body = `${title} ${"z".repeat(3100)}`;
+      const evidence = `Report ${String(i)} ${"x".repeat(3800)}`;
+      const result = await runCommand("note.save", { ...fields, title, body }, ctx);
+      if (!result.ok || !Value.Check(NoteDetail, result.result)) {
+        throw new Error("Note missing");
+      }
+      const { id, version } = result.result;
+      expect((await runCommand("note.verify", { id, version, evidence }, ctx)).ok).toBe(true);
+      saved.push({ id, title, body, evidence });
+    }
+    const chat = await agent.create(email);
+    faux.setResponses([answerAfter(seen)]);
+    await agent.send(email, chat.id, { text: "What about the refunds?" });
+    await agent.idle(email, chat.id);
+    const supplied = JSON.stringify(seen[0]?.filter((m) => m.role === "user"));
+    for (const { id, title, evidence } of saved) {
+      expect(supplied).toContain(id);
+      expect(supplied).toContain(title);
+      expect(supplied).toContain(evidence.slice(0, 24));
+    }
+    const excerpts = (supplied.match(/[zx]{10,}/gu) ?? []).join("");
+    expect(excerpts.length).toBeLessThanOrEqual(24000);
+    const original = saved.at(-1);
+    if (!original) {
+      throw new Error("Expected saved notes");
+    }
+    expect(await runCommand("note.get", { id: original.id }, ctx)).toMatchObject({
+      result: { body: original.body, checks: [{ evidence: original.evidence }] },
+    });
+  } finally {
+    await agent.close();
+  }
+});
