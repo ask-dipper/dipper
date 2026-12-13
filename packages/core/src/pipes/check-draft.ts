@@ -6,6 +6,7 @@ import { mustBeVersion, readDraft, type Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
+import { seesContacts } from "../privacy/mask.ts";
 import { readLibrary } from "../sources/library.ts";
 import { maskSamples } from "../warehouse/sample-rows.ts";
 import {
@@ -56,8 +57,9 @@ export async function readyDraft(
 
 /** Sample values reach a person without the pii scope masked, until staging decides each column. */
 export function checkForPerson(check: Checked, context: Context): Checked {
-  const all = context.person.groups.includes("pii");
-  return all ? check : { ...check, tables: maskSamples(check.tables) };
+  return seesContacts(context.person.scopes)
+    ? check
+    : { ...check, tables: maskSamples(check.tables) };
 }
 
 /**

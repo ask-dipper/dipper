@@ -10,7 +10,7 @@ const BRAND_WORDS = 1000;
  * inside the file can't end its section early.
  */
 export async function brandContext({ repoDir, person }: Context): Promise<string | undefined> {
-  const file = await readBrandContextForModel(repoDir, person.groups);
+  const file = await readBrandContextForModel(repoDir, person);
   if (file === undefined) {
     return undefined;
   }
