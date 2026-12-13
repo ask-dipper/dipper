@@ -57,6 +57,43 @@ describe("--wait", () => {
     expect(allSucceeded(ended)).toBe(false);
   });
 
+  test("waits while a history load is canceling and reports the canceled load", async () => {
+    const load = "shopify_orders";
+    const historyLoad = {
+      id: "h-1",
+      from: "2026-01-01",
+      to: "2026-01-03",
+      startedAt: "2026-11-22T02:10:00.000Z",
+      days: 3,
+      loaded: 1,
+      failed: 0,
+      canceled: 0,
+    };
+    const canceled = { ...historyLoad, status: "canceled", canceled: 2 } as const;
+    const get = vi
+      .fn<NonNullable<Context["histories"]>["get"]>()
+      .mockResolvedValueOnce({ ...historyLoad, status: "canceling" })
+      .mockResolvedValue(canceled);
+    const histories = { get, read: vi.fn(), start: vi.fn(), cancel: vi.fn() };
+    const context = await contextFor(readConfig(env), "dev@acme.com", { name: "cli" });
+    const pause = vi.fn<() => Promise<void>>().mockResolvedValue();
+    const ended = await waitOnRuns(
+      { input: { load }, result: { historyLoad: { id: historyLoad.id } } },
+      { ...context, histories },
+      { pause, say: vi.fn() },
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(ended).toEqual([
+      {
+        status: "canceled",
+        line: "History load of Shopify Orders was canceled.",
+        run: canceled,
+      },
+    ]);
+    expect(allSucceeded(ended)).toBe(false);
+  });
+
   test("says so when the command started nothing", async () => {
     const { ended, said, get } = await waitThrough([], {
       input: { load: "shopify_orders" },
