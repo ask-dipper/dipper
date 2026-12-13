@@ -12,7 +12,7 @@ import { readRelations, type Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
 import { readModel, type Located } from "../model/model.ts";
 import { EMPTY_REACH, readModelReach, type ModelReach } from "../model/view-reach.ts";
-import { hasSource } from "../sources/client-yaml.ts";
+import { clientBlocks } from "../sources/client-yaml.ts";
 import { readStaging, type Staging } from "../sources/library.ts";
 import { buildConsumers } from "./consumers.ts";
 import {
@@ -215,8 +215,9 @@ function addStagingNodes(
   if (staging === undefined) {
     return;
   }
+  const blocks = clientBlocks(clientYaml);
   for (const [source, tables] of Object.entries(staging.by_source)) {
-    const added = hasSource(clientYaml, ["sources", source]);
+    const added = blocks.has(["sources", source]);
     const names = Object.keys(tables);
     if (!added && !names.some((name) => referenced.has(name))) {
       continue;

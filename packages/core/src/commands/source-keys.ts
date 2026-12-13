@@ -12,7 +12,7 @@ import { withWriteLock } from "../repo/lock.ts";
 import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadEach } from "../loads/reload.ts";
-import { hasSource } from "../sources/client-yaml.ts";
+import { clientBlocks } from "../sources/client-yaml.ts";
 import { removeKey, writeKey, type Writer } from "../sources/keys.ts";
 import { Connection, KeySet, KeyStatus } from "../sources/schemas.ts";
 import { findPresetOrPipe, leftPipeKey, pipeReading, protectPublishedKey } from "../pipes/keys.ts";
@@ -64,15 +64,15 @@ async function mustBeUnread(
   placement: Placement,
   sharing: readonly Placement[],
 ): Promise<void> {
-  const clientYaml = await readClientYaml(context);
+  const blocks = clientBlocks(await readClientYaml(context));
   const pipe = pipeReading(placement.file);
-  if (hasSource(clientYaml, ["pipes", pipe])) {
+  if (blocks.has(["pipes", pipe])) {
     throw new CommandError(
       "conflict",
       `${placement.file} stays: client.yaml lists the pipe ${pipe}, which reads it. source.pipe.remove unpublishes it first.`,
     );
   }
-  const on = sharing.filter((each) => hasSource(clientYaml, each.path)).map((each) => each.label);
+  const on = sharing.filter((each) => blocks.has(each.path)).map((each) => each.label);
   if (on.length > 0) {
     const [reads, them] = on.length === 1 ? ["reads", "it"] : ["read", "them"];
     throw new CommandError(
@@ -93,7 +93,7 @@ async function checkPublishedPipe(context: Context, { placement, library }: Keye
     return;
   }
   const pipe = pipeReading(placement.file);
-  if (hasSource(await readClientYaml(context), ["pipes", pipe])) {
+  if (clientBlocks(await readClientYaml(context)).has(["pipes", pipe])) {
     throw new CommandError(
       "conflict",
       `${placement.file} is the key of the pipe ${pipe}, which client.yaml lists. source.pipe.remove unpublishes it first.`,
@@ -107,10 +107,8 @@ async function checkPublishedPipe(context: Context, { placement, library }: Keye
  */
 async function reloadFor(context: Context, placements: readonly Placement[]): Promise<boolean> {
   const runner = context.loads;
-  const clientYaml = await readClientYaml(context);
-  const jobs = placements
-    .filter((each) => hasSource(clientYaml, each.path))
-    .flatMap((each) => each.loads);
+  const blocks = clientBlocks(await readClientYaml(context));
+  const jobs = placements.filter((each) => blocks.has(each.path)).flatMap((each) => each.loads);
   if (runner === undefined || jobs.length === 0) {
     return false;
   }

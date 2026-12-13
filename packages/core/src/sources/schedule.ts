@@ -7,9 +7,8 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { scheduleObservation } from "./schedule-observation.ts";
-import { namesUnder, parseClientYaml } from "./client-yaml.ts";
 import { ownsLoad, unchanged } from "./load-owner.ts";
-import { blockText, quoted } from "./client-yaml.ts";
+import { blockText, clientBlocks, parseClientYaml, quoted } from "./client-yaml.ts";
 import { hasPerTableLoads, loadNameForTable, type Placement } from "./placement.ts";
 import type { AddedSchedule } from "./schemas.ts";
 
@@ -50,9 +49,11 @@ function inheriting(text: string | undefined, placement: Placement): string[] | 
   if (!hasPerTableLoads(placement)) {
     return undefined;
   }
+  const blocks = clientBlocks(text);
   const path = [...placement.path, "tables"];
-  return namesUnder(text, path)
-    .filter((table) => !namesUnder(text, [...path, table]).includes("schedule"))
+  return blocks
+    .namesUnder(path)
+    .filter((table) => !blocks.namesUnder([...path, table]).includes("schedule"))
     .flatMap((table) => loadNameForTable(placement, table) ?? []);
 }
 

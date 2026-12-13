@@ -18,7 +18,7 @@ import { projectFiles } from "../marts/dbt.ts";
 import { readsOf } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { ifMissing } from "../repo/files.ts";
-import { checkBlock, hasSource } from "./client-yaml.ts";
+import { checkBlock, clientBlocks } from "./client-yaml.ts";
 import { presetNamed, readLibrary } from "./library.ts";
 import { hasPerTableLoads, loadNameForTable, placementOf, type Placement } from "./placement.ts";
 import { ownsLoad, unchanged } from "./load-owner.ts";
@@ -71,7 +71,7 @@ export async function onSource(
 ): Promise<OnSource> {
   const placement = await tablesPlacement(context, place);
   const text = await readClientYaml(context);
-  if (text === undefined || !hasSource(text, placement.path)) {
+  if (text === undefined || !clientBlocks(text).has(placement.path)) {
     throw new CommandError(
       "not_found",
       `${placement.label} isn't on: client.yaml has no ${placement.path.join(".")}. source.add turns it on with its first tables, once its key is set.`,

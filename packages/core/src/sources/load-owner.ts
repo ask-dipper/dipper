@@ -2,16 +2,17 @@
 // either name. Only a configured pair identifies a per-table job; a prefix is not an owner.
 import type { Load } from "../loads/runner.ts";
 import { CommandError } from "../errors.ts";
-import { namesUnder } from "./client-yaml.ts";
+import { clientBlocks } from "./client-yaml.ts";
 import { CONNECTION, isJob, TABLE, type Preset } from "./library.ts";
 import { hasPerTableLoads, type Placement } from "./placement.ts";
 
 function configuredJobs(preset: Preset, text: string | undefined) {
+  const blocks = clientBlocks(text);
   const path = ["sources", preset.source];
   const jobs = new Map<string, string[]>();
   const templates = preset.loads.filter((job) => job.includes(TABLE));
-  for (const connection of namesUnder(text, path)) {
-    const tables = namesUnder(text, [...path, connection, "tables"]);
+  for (const connection of blocks.namesUnder(path)) {
+    const tables = blocks.namesUnder([...path, connection, "tables"]);
     for (const table of tables) {
       for (const template of templates) {
         const job = template.replaceAll(CONNECTION, connection).replaceAll(TABLE, table);
