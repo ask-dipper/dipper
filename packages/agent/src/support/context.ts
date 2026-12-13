@@ -1,13 +1,6 @@
 // Only the fields a tool or prompt uses on this computer. The browser carries
 // calls to the server, which constructs the actual Context for each one.
-import {
-  commandSummary,
-  commandsFor,
-  listCommands,
-  runCommand,
-  type Context,
-  type Envelope,
-} from "@dipper/core";
+import { runCommand, type Context, type Envelope } from "@dipper/core";
 import type { CsvFile } from "../browser.ts";
 import { FileRefused } from "../errors.ts";
 import Type, { type Static } from "typebox";
@@ -57,12 +50,6 @@ export async function remoteContext(workspace: Workspace, email: string): Promis
     timezone,
     ...(web ? { web: true } : {}),
   };
-}
-
-export function catalog(as: AgentContext): ReturnType<typeof listCommands> {
-  return "workspace" in as
-    ? commandsFor(as).map((command) => ({ name: command.name, about: commandSummary(command) }))
-    : listCommands(as);
 }
 
 const ChartRef = Type.Object({ source: Type.Object({ ref: Type.String() }) });

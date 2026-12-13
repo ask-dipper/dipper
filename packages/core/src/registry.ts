@@ -341,7 +341,9 @@ export function listGroups(context: Context): { group: string; about: string }[]
 }
 
 /** Every command the person can run from the context's surface, with one line about it. */
-export function listCommands(context: Context): { name: string; about: string }[] {
+export function listCommands(
+  context: Pick<Context, "person" | "surface">,
+): { name: string; about: string }[] {
   return commandLines(commands, context);
 }
 

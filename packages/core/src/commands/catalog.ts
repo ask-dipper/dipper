@@ -200,7 +200,7 @@ export function commandGroups(
 /** Every command the person may run from this surface, each with the first sentence about it. */
 export function commandLines(
   all: readonly Command[],
-  context: Context,
+  context: Pick<Context, "person" | "surface">,
 ): { name: string; about: string }[] {
   return availableCommands(all, context).map((command) => ({
     name: command.name,
