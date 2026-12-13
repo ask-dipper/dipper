@@ -1,10 +1,15 @@
-import { hasRole, type Person } from "../access/access.ts";
+import { hasRole, policyNamesOf, type Person } from "../access/access.ts";
 import { canEdit, canSee, type Shared } from "../apps/permissions.ts";
 import { managesSkills } from "../skills/inspect.ts";
 import { canRun } from "../skills/repo.ts";
 import type { Retained } from "./schema.ts";
 
 type AppAccess = NonNullable<Retained["app"]>;
+
+export function meetsRequirements(person: Person, requires: readonly string[] = []): boolean {
+  const policies = policyNamesOf(person);
+  return requires.every((name) => policies.includes(name));
+}
 
 export function appAccess(app: Shared): AppAccess {
   return {

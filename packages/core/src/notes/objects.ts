@@ -4,6 +4,7 @@ import { subjects, usesInput } from "../skills/delivered.ts";
 import { renderDbt, renderCubes } from "../skills/reference.ts";
 import { repoText } from "../repo/files.ts";
 import { builds } from "../guide/pages.ts";
+import { meetsRequirements } from "./restrictions.ts";
 import { memberHomes } from "./model.ts";
 import {
   datasetMembers,
@@ -385,9 +386,7 @@ function components(
   common: Pick<NoteObject, "parent" | "canEdit" | "path" | "audience">,
 ) {
   const items = placedComponents(app)
-    .filter(({ component }) =>
-      (component.requires ?? []).every((name) => ctx.person.groups.includes(name)),
-    )
+    .filter(({ component }) => meetsRequirements(ctx.person, component.requires))
     .map(({ component }) => {
       const { title, definition: caption } = cardText(app, component, metrics);
       return objectEntry(

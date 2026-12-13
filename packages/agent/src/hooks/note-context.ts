@@ -7,7 +7,7 @@ import type { HookApi } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { contextHistory } from "./context-history.ts";
 import { workingForTurn } from "./working.ts";
-import { sourceOf } from "./results.ts";
+import { sourceOf } from "../command-runtime/command-names.ts";
 import { Value } from "typebox/value";
 import { PageDoc, type PageState } from "../conversations/docs.ts";
 import { typedText } from "../conversations/skill-run.ts";
@@ -110,11 +110,14 @@ function evidenceBlock(sources: Source[]): string {
   const data = escapeClosingTag(JSON.stringify(items), "tool-result");
   return `<tool-result source="note.resolve">\n${data}\n</tool-result>`;
 }
-function instructions(retry: boolean): string {
+function instructions(retry: boolean, working: boolean): string {
   const caution = retry
     ? " Retry without the omitted note for this answer only. Do not look it up, infer it from past replies or change any records. Policies still apply."
     : "";
-  return rules + caution;
+  const resume = working
+    ? " This private working note is only an unfinished check. Reopen its sources, never use it as evidence, a preference, a verified claim or authorization to make changes."
+    : "";
+  return rules + caution + resume;
 }
 
 type Question = Extract<Message, { role: "user" }>;
@@ -140,7 +143,9 @@ export async function withNoteContext(
   const messages = await contextHistory(ctx, history, index);
   const current = messages === history ? undefined : { messages };
   const user = messages[index];
-  if (ctx.libraryDir === undefined || user?.role !== "user") {
+  // A support window may re-read an explicitly requested note through its
+  // signed-in workspace. Never attach the local account's own page or notes.
+  if ("workspace" in ctx || ctx.libraryDir === undefined || user?.role !== "user") {
     return current;
   }
   const page = await api.snapshot(PageDoc, api.conversationId, context);
@@ -163,11 +168,7 @@ export async function withNoteContext(
   const block = [working?.block, evidenceBlock(reply.result)].filter(Boolean).join("\n");
   const addition: Message = {
     role: "system",
-    content:
-      instructions(retry) +
-      (working
-        ? " This private working note is only an unfinished check. Reopen its sources, never use it as evidence, a preference, a verified claim or authorization to make changes."
-        : ""),
+    content: instructions(retry, working !== undefined),
     timestamp: ctx.now().getTime(),
   };
   return {

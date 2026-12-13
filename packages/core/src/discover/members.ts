@@ -1,3 +1,4 @@
+import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";
 import { titleOf } from "../cube/wording.ts";
@@ -8,7 +9,7 @@ export type KnownFields = ReadonlyMap<string, Field>;
 export async function knownFields(ctx: Context): Promise<KnownFields> {
   const fields = new Map<string, Field>();
   try {
-    const { cubes } = await loadMeta(ctx.cube, ctx.person.groups, ctx.signal);
+    const { cubes } = await loadMeta(ctx.cube, policyNamesOf(ctx.person), ctx.signal);
     for (const cube of cubes) {
       for (const [kind, items] of [
         ["Metric", cube.measures],

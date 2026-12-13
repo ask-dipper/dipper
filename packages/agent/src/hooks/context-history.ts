@@ -1,12 +1,14 @@
 // Access to an earlier result doesn't authorize it in a later turn. Leave the
 // person’s words and answers intact. Retain tool call IDs for the provider.
-import { escapeClosingTag, runCommand, type Context } from "@dipper/core";
+import { escapeClosingTag } from "@dipper/core";
+import { runAs, type AgentContext } from "../support/context.ts";
 import type { Message, ToolCall } from "@earendil-works/pi-ai";
 import { contextCommand, contextRead } from "../command-runtime/context.ts";
 import { toolResult } from "../command-runtime/run.ts";
 import { messageText } from "../content/blocks.ts";
 import { withoutNotes } from "../content/notes.ts";
-import { labeled, sourceOf } from "./results.ts";
+import { inputOf, sourceOf } from "../command-runtime/command-names.ts";
+import { labeled } from "../command-runtime/result-label.ts";
 
 const approval =
   /<dipper-note>\nThe person (?:allowed|didn't allow) (?:working|note|suggestion)\./u;
@@ -69,12 +71,12 @@ function past(message: Message, hidden: Set<string>): Message {
 }
 
 type Outcome = Extract<Message, { role: "toolResult" }>;
-async function checked(ctx: Context, message: Outcome, call: ToolCall): Promise<Message> {
+async function checked(ctx: AgentContext, message: Outcome, call: ToolCall): Promise<Message> {
   const name = sourceOf(call);
   if (message.isError || !contextRead(name)) {
     return message;
   }
-  const envelope = await runCommand(name, call.arguments["input"] ?? {}, ctx);
+  const envelope = await runAs(name, inputOf(call) ?? {}, ctx);
   const { output } = labeled(call, toolResult(envelope));
   // After the label, Pi may have attached command-set rules or a turn limit.
   const end = message.content.findIndex((c) => c.type === "text" && c.text === "</tool-result>");
@@ -93,7 +95,7 @@ function rememberReads(message: Message, calls: Map<string, ToolCall>) {
 }
 
 export async function contextHistory(
-  ctx: Context,
+  ctx: AgentContext,
   messages: readonly Message[],
   index: number,
 ): Promise<readonly Message[]> {

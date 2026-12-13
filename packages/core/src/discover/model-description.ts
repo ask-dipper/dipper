@@ -1,6 +1,7 @@
 import { linkedQuestions } from "./question-gallery.ts";
 import { examplePresets } from "./example-presets.ts";
 import { basename } from "node:path";
+import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";
 import { titleOf } from "../cube/wording.ts";
@@ -44,7 +45,7 @@ async function accessible(ctx: Context, model: Subject, standard: Members): Prom
   }
   const names = new Set(standard.map((x) => x.name));
   try {
-    const { cubes } = await loadMeta(ctx.cube, ctx.person.groups, ctx.signal);
+    const { cubes } = await loadMeta(ctx.cube, policyNamesOf(ctx.person), ctx.signal);
     return cubes.flatMap((c) =>
       c.measures
         .filter((m) => names.has(m.name))
