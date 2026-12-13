@@ -22,7 +22,7 @@ import {
   markUnread,
   ownConversation,
   personKey,
-  summaryOf,
+  summaryWithRuns,
   type Store,
 } from "./conversations/conversations.ts";
 import { QuestionsDoc } from "./conversations/docs.ts";
@@ -38,7 +38,6 @@ import {
   setConversationThinking,
   thinkingOptionsOf,
 } from "./conversations/thinking.ts";
-import { followedFor } from "./follow/follow.ts";
 import { startFollowing, type Following } from "./follow/follower.ts";
 import { dipperExtension } from "./extension.ts";
 import { historyFor } from "./chat/history.ts";
@@ -563,7 +562,8 @@ async function detailOf(
   },
 ): Promise<ConversationDetail | undefined> {
   const conversation = await findConversation(store, email, id);
-  const summary = conversation === undefined ? undefined : await summaryOf(store, conversation);
+  const summary =
+    conversation === undefined ? undefined : await summaryWithRuns(store, conversation);
   if (conversation === undefined || summary === undefined) {
     return undefined;
   }
@@ -571,14 +571,12 @@ async function detailOf(
   const { open = [], discovery } = questions ?? {};
   const speed = await setting(email, conversation);
   const thinking = await conversationThinking(conversation, models);
-  const following = await followedFor(store.harness, summary.id);
   const history = await historyFor(conversation, questions ?? {});
   return {
     ...summary,
     ...(discovery === undefined ? {} : { discovery }),
     ...speed,
     ...thinking,
-    ...(following.length === 0 ? {} : { following: [...following] }),
     history: await refreshKeyForms(history, async () => chatContext(runtime, email)),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({
       id: setId,

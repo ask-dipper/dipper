@@ -134,8 +134,7 @@ const sameRun = (a: Followed, b: Followed): boolean => a.kind === b.kind && a.id
 
 /** Whether Dipper still follows the run for the conversation, which it doesn't once it's deleted. */
 export async function stillFollowed(harness: Harness, id: string, run: Followed): Promise<boolean> {
-  const doc = await harness.snapshot(FollowedDoc, FOLLOWED, context);
-  return doc?.conversations[id]?.runs.some((each) => sameRun(each, run)) === true;
+  return (await followedFor(harness, id)).some((each) => sameRun(each, run));
 }
 
 /**

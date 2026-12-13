@@ -12,7 +12,7 @@ import {
   listConversations,
   markUnread,
   ownConversation,
-  summaryOf,
+  summaryWithRuns,
   touch,
   unrecordedConversations,
   type Store,
@@ -56,11 +56,14 @@ it("only a person's reply names the conversation, clears unread and resets quiet
     at: string,
     { title, unread, quiet }: { title: string; unread: boolean; quiet: number },
   ): Promise<void> {
-    const summary = await summaryOf(store, conversation);
+    const detail = await summaryWithRuns(store, conversation);
+    if (detail === undefined) {
+      throw new Error("Expected the conversation to exist.");
+    }
+    const { following, ...summary } = detail;
     expect(summary).toMatchObject({ id, title, unread, updatedAt: at, waiting: true });
-    const listed = await listConversations(store, owner);
-    expect(listed).toHaveLength(1);
-    expect(summary).toEqual(listed[0]);
+    expect(following).toEqual([{ kind: "run", id: "run-1" }]);
+    expect(await listConversations(store, owner)).toEqual([summary]);
     expect((await harness.snapshot(ClockDoc, conversation.id, context))?.at).toBe(at);
     const marks = await unrecordedConversations(store);
     expect(marks.map((mark) => [String(mark.conversation.id), mark.owner, mark.updatedAt])).toEqual(
