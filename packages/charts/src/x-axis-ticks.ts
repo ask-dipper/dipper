@@ -1,5 +1,5 @@
 import { logTickChoices } from "./log-ticks.ts";
-import type { NumberX } from "./x-model.ts";
+import type { CategoryX, NumberX, TimeX } from "./x-model.ts";
 import { BAND_LABEL_GAP, bandLabelStep, bandStep } from "./band-slots.ts";
 import { labelWidth, widestLabel } from "./label-measure.ts";
 
@@ -21,8 +21,7 @@ export function buildBandTicks({
   maxLabels,
   labelSlot,
   container,
-  at,
-  band = bandStep(data.length, innerWidth),
+  x,
 }: {
   readonly data: readonly Record<string, unknown>[];
   readonly labels: readonly string[];
@@ -31,9 +30,9 @@ export function buildBandTicks({
   readonly maxLabels: number;
   readonly labelSlot: number | undefined;
   readonly container: HTMLDivElement;
-  readonly at: (row: Record<string, unknown>) => number;
-  readonly band?: number;
+  readonly x: CategoryX | TimeX;
 }): BandTick[] {
+  const band = x.kind === "category" ? x.scale.step() : bandStep(data.length, innerWidth);
   const step = bandLabelStep({
     count: data.length,
     maxLabels,
@@ -50,9 +49,9 @@ export function buildBandTicks({
       continue;
     }
     const label = labels[index] ?? "";
-    const x = at(point) + margin.left;
-    const maxWidth = Math.max(0, Math.min(slot, 2 * Math.min(x, chartWidth - x)));
-    ticks.push({ label, x, maxWidth });
+    const center = x.at(point) + margin.left;
+    const maxWidth = Math.max(0, Math.min(slot, 2 * Math.min(center, chartWidth - center)));
+    ticks.push({ label, x: center, maxWidth });
   }
   return ticks;
 }
@@ -83,13 +82,13 @@ interface Labelled {
 export function buildNumberTicks({
   x,
   format,
-  marginLeft,
+  margin,
   innerWidth,
   container,
 }: {
   readonly x: Pick<NumberX, "scale" | "log">;
   readonly format: (value: number) => string;
-  readonly marginLeft: number;
+  readonly margin: { readonly left: number; readonly right: number };
   readonly innerWidth: number;
   readonly container: HTMLDivElement;
 }): AxisTick[] {
@@ -111,20 +110,17 @@ export function buildNumberTicks({
     });
   const fits = (ticks: readonly Labelled[]): boolean => room(ticks) && (!x.log || apart(ticks));
   const ticks = candidates.find(fits) ?? candidates.at(-1) ?? [];
-  return ticks.map(({ value, label }) => ({ label, x: scale(value) + marginLeft }));
+  const placed = ticks.map(({ value, label }) => ({ label, x: scale(value) + margin.left }));
+  return filterOverlappingTicks(placed, container, innerWidth + margin.left + margin.right);
 }
 
-export function filterOverlappingTicks(
+function filterOverlappingTicks(
   candidateLabels: readonly AxisTick[],
   container: HTMLDivElement,
   chartWidth: number,
-): (AxisTick & { readonly width: number })[] {
+): AxisTick[] {
   const kept: (AxisTick & { readonly width: number })[] = [];
   for (const tick of candidateLabels) {
-    if (tick.maxWidth !== undefined) {
-      kept.push({ ...tick, width: tick.maxWidth });
-      continue;
-    }
     const width = labelWidth(tick.label, container);
     const x = Math.max(width / 2, Math.min(tick.x, chartWidth - width / 2));
     const previous = kept.at(-1);

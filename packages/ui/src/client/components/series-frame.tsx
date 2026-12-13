@@ -2,7 +2,7 @@
 // up the left side, or along the bottom when a bar chart is horizontal (concept/apps.md#components):
 // its categories then read down the left side, in the dataset's row order.
 import type { ReactNode } from "react";
-import { Grid, BarCategoryAxis, BarValueAxis, YAxis } from "@dipper/charts";
+import { Grid, BarCategoryAxis, BarValueAxis, XAxis, YAxis } from "@dipper/charts";
 import type { SeriesDrawing } from "./series-types.tsx";
 
 export interface SeriesFrame {
@@ -32,7 +32,7 @@ export function frameOf(
   if (sideways === undefined) {
     return {
       grid: <Grid key="grid" horizontal numTicksRows={4} />,
-      xAxis: drawing.xAxis(labelSlot),
+      xAxis: <XAxis key="x" maxLabels={8} labelSlot={labelSlot} />,
       ValueAxis: YAxis,
       chart: drawing.chart,
       crosshair: true,

@@ -1,20 +1,20 @@
 "use client";
 
+import { motion } from "motion/react";
 import { memo, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
 import { AXIS_TWEEN_MS, CHART_TWEEN_EASE } from "./animation.ts";
 import { useChart, useChartStable, usePortalContainer } from "./chart-context.tsx";
 import { useFontRevision } from "./label-measure.ts";
-import { buildBandTicks, buildNumberTicks, filterOverlappingTicks } from "./x-axis-ticks.ts";
+import { buildBandTicks, buildNumberTicks, type AxisTick } from "./x-axis-ticks.ts";
+import { distinctKeys } from "./x-model.ts";
 
 /**
  * Labels under the plot. A time or category x labels its buckets where a bar chart of them would
  * (band-slots.ts); a number x labels round numbers.
  */
-export interface XAxisProps {
-  /** Width of the date ticker box for fade calculation. Default: 50 */
-  readonly tickerHalfWidth?: number | undefined;
+interface XAxisProps {
   /** On a time or category x, the most labels to show. Default: 12. */
   readonly maxLabels?: number | undefined;
   /** On a time or category x, the room labels get before they are cut. */
@@ -25,37 +25,39 @@ export interface XAxisProps {
   readonly yieldToHover?: boolean | undefined;
 }
 
-interface XAxisLabelProps {
-  readonly label: string;
-  readonly x: number;
-  readonly crosshairX: number | null;
-  readonly hoveredLabel: string | null;
-  readonly isHovering: boolean;
-  readonly tickerHalfWidth: number;
-  readonly maxWidth?: number | undefined;
+/** Leave 50px on each side of the date pill's center and fade back in over the next 20px. */
+function labelOpacity(
+  tick: AxisTick,
+  crosshair: number | undefined,
+  hoveredLabel: string | undefined,
+): number {
+  if (crosshair === undefined) {
+    return 1;
+  }
+  const outside = Math.abs(tick.x - crosshair) - 50;
+  if (outside <= 0 || tick.label === hoveredLabel) {
+    return 0;
+  }
+  return Math.min(1, outside / 20);
 }
 
 function XAxisLabel({
-  label,
-  x,
-  crosshairX,
-  hoveredLabel,
-  isHovering,
-  tickerHalfWidth,
-  maxWidth,
-}: XAxisLabelProps): ReactNode {
-  const fadeBuffer = 20;
-  const fadeRadius = tickerHalfWidth + fadeBuffer;
-  let opacity = 1;
-  if (isHovering && crosshairX !== null) {
-    const distance = Math.abs(x - crosshairX);
-    if (distance < tickerHalfWidth || (hoveredLabel !== null && label === hoveredLabel)) {
-      opacity = 0;
-    } else if (distance < fadeRadius) {
-      opacity = (distance - tickerHalfWidth) / fadeBuffer;
-    }
-  }
-  const transition = `left ${String(AXIS_TWEEN_MS)}ms cubic-bezier(${CHART_TWEEN_EASE.join(", ")})`;
+  tick,
+  opacity,
+  bars,
+}: {
+  readonly tick: AxisTick;
+  readonly opacity: number;
+  readonly bars: boolean;
+}): ReactNode {
+  const { x, label, maxWidth } = tick;
+  const transition = bars
+    ? undefined
+    : `left ${String(AXIS_TWEEN_MS)}ms cubic-bezier(${CHART_TWEEN_EASE.join(", ")})`;
+  const className = twMerge(
+    "whitespace-nowrap text-chart-label text-xs",
+    maxWidth !== undefined && "shrink-0 overflow-hidden text-ellipsis",
+  );
 
   return (
     <div
@@ -69,15 +71,24 @@ function XAxisLabel({
         transition,
       }}
     >
-      <span
-        className={twMerge(
-          "whitespace-nowrap text-chart-label text-xs",
-          maxWidth !== undefined && "shrink-0 overflow-hidden text-ellipsis",
-        )}
-        style={{ opacity, maxWidth, transition: "opacity 0.4s ease-in-out" }}
-      >
-        {label}
-      </span>
+      {bars ? (
+        <motion.span
+          animate={{ opacity }}
+          className={className}
+          style={{ maxWidth }}
+          initial={{ opacity: 1 }}
+          transition={{ duration: 0.4, ease: "easeInOut" }}
+        >
+          {label}
+        </motion.span>
+      ) : (
+        <span
+          className={className}
+          style={{ opacity, maxWidth, transition: "opacity 0.4s ease-in-out" }}
+        >
+          {label}
+        </span>
+      )}
     </div>
   );
 }
@@ -99,54 +110,48 @@ function useXAxisLabels(
   const fontRevision = useFontRevision();
   const { maxLabels = 12, labelSlot, format = String } = props;
   return useMemo(() => {
-    if (fontRevision < 0) {
+    if (fontRevision < 0 || (x.kind === "category" && x.scale.bandwidth() <= 0)) {
       return [];
     }
-    const candidates =
-      x.kind === "number"
-        ? buildNumberTicks({
-            x,
-            format,
-            marginLeft: margin.left,
-            innerWidth,
-            container,
-          })
-        : buildBandTicks({
-            data,
-            labels: xLabels,
-            margin,
-            innerWidth,
-            maxLabels,
-            labelSlot,
-            container,
-            at: x.at,
-          });
-    return filterOverlappingTicks(candidates, container, innerWidth + margin.left + margin.right);
+    if (x.kind !== "number") {
+      return buildBandTicks({
+        x,
+        data,
+        labels: xLabels,
+        margin,
+        innerWidth,
+        maxLabels,
+        labelSlot,
+        container,
+      });
+    }
+    return buildNumberTicks({ x, format, margin, innerWidth, container });
   }, [container, data, fontRevision, format, innerWidth, labelSlot, margin, maxLabels, x, xLabels]);
 }
 
 const XAxisInner = memo(function XAxisInnerImpl(
   props: XAxisProps & { readonly container: HTMLDivElement },
 ) {
-  const { tickerHalfWidth = 50, container, yieldToHover = true } = props;
-  const { margin, tooltipData, xLabels } = useChart();
-  const labelsToShow = useXAxisLabels(props, container);
-  const isHovering = yieldToHover && tooltipData !== null;
-  const crosshairX = tooltipData !== null ? tooltipData.x + margin.left : null;
-  const hoveredLabel = tooltipData !== null ? (xLabels[tooltipData.index] ?? null) : null;
+  const { container, yieldToHover = true } = props;
+  const { margin, tooltipData, xLabels, orientation } = useChart();
+  const ticks = useXAxisLabels(props, container);
+  const bars = orientation !== undefined;
+  const hover = yieldToHover ? tooltipData : null;
+  const crosshair = hover === null ? undefined : hover.x + margin.left;
+  const hoveredLabel = hover === null || bars ? undefined : xLabels[hover.index];
+  const keys = useMemo(
+    () => distinctKeys(ticks.map((tick) => `${tick.label}-${String(tick.x)}`)),
+    [ticks],
+  );
 
   return createPortal(
     <div className="pointer-events-none absolute inset-0">
-      {labelsToShow.map((item) => (
+      {ticks.map((tick, index) => (
         <XAxisLabel
-          crosshairX={crosshairX}
-          hoveredLabel={hoveredLabel}
-          isHovering={isHovering}
-          key={`${item.label}-${String(item.x)}`}
-          label={item.label}
-          maxWidth={item.maxWidth}
-          tickerHalfWidth={tickerHalfWidth}
-          x={item.x}
+          key={keys[index]}
+          tick={tick}
+          bars={bars}
+          opacity={labelOpacity(tick, crosshair, hoveredLabel)}
         />
       ))}
     </div>,

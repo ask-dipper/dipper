@@ -1,7 +1,6 @@
 "use client";
 
 import { cloneElement, type ReactElement, type ReactNode, type SVGAttributes, useId } from "react";
-import { BarXAxis } from "./bar-x-axis.tsx";
 import { forEachChartChild } from "./chart-children.ts";
 import type { Margin } from "./chart-context.tsx";
 import { Grid } from "./grid.tsx";
@@ -17,7 +16,7 @@ function chartLayers(children: ReactNode) {
     const { type } = child;
     const keyed =
       child.key !== null ? child : cloneElement(child, { key: `chart-child-${String(index)}` });
-    if (type === Grid || type === XAxis || type === YAxis || type === BarXAxis) {
+    if (type === Grid || type === XAxis || type === YAxis) {
       axes.push(keyed);
     } else if (
       typeof type === "function" &&
