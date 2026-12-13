@@ -10,8 +10,8 @@ import type { CadenceChange, CadenceSet } from "./cadence.ts";
 import { withOrigin } from "./origin.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
-  cadenceIn,
-  timeIn,
+  scheduleSettings,
+  type ScheduleSettings,
   withCadence,
   withoutAuditSlot,
   withoutTime,
@@ -65,21 +65,21 @@ type Dropped =
 
 /** The time of day or daily audit override to remove when changing to ``to``. */
 function droppedTime(
-  text: string | undefined,
+  current: ScheduleSettings,
   { setting, timeSetting }: NonNullable<LoadSchedule["cadence"]>,
   to: string,
 ): Dropped | undefined {
   if (!TIMED_CADENCES.includes(to)) {
-    const at = timeSetting === undefined ? undefined : timeIn(text, timeSetting);
+    const at = current.time(timeSetting);
     return timeSetting === undefined || at === undefined
       ? undefined
       : { kind: "time", settings: { cadence: setting, time: timeSetting }, at };
   }
   const schedulePath = setting.replace(/\.refresh$/u, "");
   const auditAt = `${schedulePath}.audits.daily.at`;
-  const at = timeIn(text, auditAt);
-  const removed = withoutAuditSlot(text, schedulePath, "daily");
-  if (removed === text) {
+  const at = current.time(auditAt);
+  const removed = withoutAuditSlot(current.text, schedulePath, "daily");
+  if (removed === current.text) {
     return undefined;
   }
   return {
@@ -108,8 +108,8 @@ async function planned(
       `${input.load} can run ${cadenceInWords(allowed[0] ?? "").toLowerCase()} at the fastest. Its schedule takes ${allowed.join(", ")}.`,
     );
   }
-  const text = await readClientYaml(context);
-  const from = cadenceIn(text, setting);
+  const current = scheduleSettings(await readClientYaml(context));
+  const from = current.cadence(setting);
   if (from === undefined) {
     throw new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
   }
@@ -129,7 +129,7 @@ async function planned(
         }
       : {}),
   };
-  return { found, named, change, dropped: droppedTime(text, cadence, input.cadence) };
+  return { found, named, change, dropped: droppedTime(current, cadence, input.cadence) };
 }
 
 async function enableNewAudits(context: Context, load: Load): Promise<Load> {
