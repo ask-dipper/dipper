@@ -3,7 +3,7 @@
 // loads that load the rest. Whoever builds a command's context hands one to commands, as with
 // loads. A history load is a backfill of the load's job in Dagster (docs/dagster-conventions.md#history).
 import Type, { type Static } from "typebox";
-import { LoadRun } from "./run.ts";
+import { EndStatus, LoadRun } from "./run.ts";
 
 /** A day of a load, as Dagster names it. */
 export const Day = Type.String({
@@ -16,7 +16,7 @@ export const HistoryLoad = Type.Object({
   id: Type.String({
     description: "The history load's id in Dagster, which load.history.cancel takes.",
   }),
-  status: Type.Enum(["running", "canceling", "succeeded", "failed", "canceled"], {
+  status: Type.Enum(["running", "canceling", ...EndStatus.enum], {
     description: "How it stands: running, canceling, succeeded, failed, or canceled.",
   }),
   from: Type.String({ description: "Its first day, as YYYY-MM-DD." }),
