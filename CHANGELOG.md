@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Warehouse tab approvals no longer report changed data when tied rows come back in a different order. Upgrade step: none.
+
 - Spreadsheet approvals summarize the purpose and affected tabs. They flag existing cells that will be replaced or cleared. The optional `purpose` field on `app.workbook.edit` supplies the action in the question. Upgrade step: none.
 
 - Home no longer shows a sun or moon beside the greeting. Upgrade step: none.

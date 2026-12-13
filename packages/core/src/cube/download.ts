@@ -11,8 +11,9 @@ import {
   type Facts,
 } from "./client.ts";
 import type { DirectPage, FirstPageReader, HeaderReader, PageReader } from "./native-reader.ts";
+import { withFixedOrder } from "./fixed-order.ts";
 import { memberOf } from "./personal.ts";
-import { DOWNLOAD_TIME_LIMIT_MS, type Column, type CubeQuery } from "./schema.ts";
+import { DOWNLOAD_TIME_LIMIT_MS, type Column } from "./schema.ts";
 
 /** A download fetches this many rows a request, Cube's highest limit. */
 export const PAGE_SIZE = 50_000;
@@ -163,23 +164,6 @@ async function* pagesAfter<T extends Counted>(
 /** Such as 5 minutes, or 0.1 seconds for a test's short limit. */
 function duration(ms: number): string {
   return ms % 60_000 === 0 ? `${String(ms / 60_000)} minutes` : `${String(ms / 1000)} seconds`;
-}
-
-/**
- * The query's own order, then every dimension and time bucket ascending, so each row has one
- * place and no row repeats or goes missing between pages.
- */
-function withFixedOrder(query: CubeQuery): CubeQuery {
-  const order = query.order ?? [];
-  const named = new Set(order.map(([member]) => member));
-  const grouped = [
-    ...(query.dimensions ?? []),
-    ...(query.timeDimensions ?? []).flatMap((time) =>
-      time.granularity === undefined ? [] : [time.dimension],
-    ),
-  ].filter((member) => !named.has(member));
-  const fixed = [...order, ...grouped.map((member): [string, "asc"] => [member, "asc"])];
-  return fixed.length === 0 ? query : { ...query, order: fixed };
 }
 
 /** Checks the caller's query before adding the internal ordering that paging needs. */

@@ -121,6 +121,11 @@ it("previews complete months, the filters and all metric rows before saving only
   expect(proposed.summary).toContain("2026-10-31");
   expect(proposed.summary).toContain("US");
   expect(fake.queries[0]).toMatchObject({
+    order: [
+      ["orders.channel", "asc"],
+      ["orders.country", "asc"],
+      ["orders.sold_at", "asc"],
+    ],
     timeDimensions: [
       {
         dimension: "orders.sold_at",
@@ -179,6 +184,28 @@ it("uses an undated flat result, preserves formula-like labels and copies only u
     }),
   ).toMatchObject({ ok: true });
   expect(await read(sheetId, "B2", 4)).toEqual([31]);
+});
+
+it("breaks metric ties consistently before limiting, reviewing and adding a warehouse tab", async () => {
+  const ranked: WarehouseSource = {
+    ...flat,
+    dataset: { ...flat.dataset, order: [["orders.count", "desc"]], limit: 1 },
+  };
+  const tied = channels(["Email", 7], ["Store", 7]);
+  fake.replies.push(tied, tied, tied);
+  const proposed = await previewOf(ranked);
+  expect((await previewOf(ranked)).preview).toBe(proposed.preview);
+  expect(await attach(ranked, proposed.preview)).toMatchObject({ ok: true });
+  expect(fake.queries).toHaveLength(3);
+  for (const query of fake.queries) {
+    expect(query).toMatchObject({
+      order: [
+        ["orders.count", "desc"],
+        ["orders.channel", "asc"],
+      ],
+      limit: 2,
+    });
+  }
 });
 
 it("limits rows before import and refuses stale previews or spoofed results atomically", async () => {
