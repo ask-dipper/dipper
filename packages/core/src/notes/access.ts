@@ -7,7 +7,7 @@ import type { NoteRecord, NoteView, NoteDetail, Revision } from "./schema.ts";
 import { notes } from "./records.ts";
 import type { NoteContext } from "./objects.ts";
 import type { Retained } from "./schema.ts";
-import { canEdit, canSee, type Shared } from "../apps/permissions.ts";
+import { originalRights } from "./restrictions.ts";
 
 export interface NoteAccess {
   homeTitle: string;
@@ -33,23 +33,15 @@ function formerAccess(ctx: Context, rule: Retained): NoteAccess | undefined {
   if (!retainsAccess(ctx, rule, me)) {
     return undefined;
   }
-  const app = rule.app;
-  const shared: Shared | undefined =
-    app === undefined
-      ? undefined
-      : {
-          ...(app.owner === undefined ? {} : { owner: app.owner }),
-          locked: app.locked,
-          access: { visibility: app.workspace ? "workspace" : "restricted", groups: app.groups },
-        };
-  if (shared && !canSee(shared, ctx.person)) {
+  const rights = originalRights(ctx.person, rule);
+  if (!rights.read) {
     return undefined;
   }
   return {
     homeTitle: "Standalone",
     audience: rule.audience,
     ...(rule.private === true ? { private: true } : {}),
-    canEdit: rule.editors.includes(me) && (!shared || canEdit(shared, ctx.person)),
+    canEdit: rule.editors.includes(me) && rights.edit,
   };
 }
 

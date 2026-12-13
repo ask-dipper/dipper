@@ -11,7 +11,7 @@ import type { PersonalSkill, SkillDetail } from "./personal-schema.ts";
 import type { Versioned } from "../discover/share-schema.ts";
 import { canRun } from "./repo.ts";
 
-export const managesSkills = (ctx: Context): boolean =>
+export const managesSkills = (ctx: Pick<Context, "person">): boolean =>
   mayRun(ctx.person, { role: "developer", orAdmin: true }) && !ctx.person.support;
 
 function fromRecord(ctx: Context, row: PersonalSkill): SkillDetail[] {
