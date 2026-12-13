@@ -1,8 +1,8 @@
 # How Dipper fits together
 
-A picture of the codebase: what the parts are, how they connect, and how the main flows run
-through them. It is conceptual, not a file list. [README.md](README.md) says where each folder is,
-and the spec, [CONCEPT.md](CONCEPT.md), says why each part works as it does.
+Use the diagrams below to see how the parts connect, or [trace a command from its entry point](#trace-a-command-from-its-entry-point)
+to follow a call through the source. [README.md](README.md) maps the folders and
+[CONCEPT.md](CONCEPT.md) explains the design.
 
 The one idea to hold on to: **every action is a command, and every way in runs the same commands.**
 Almost everything below is either a way to reach a command or something a command reads or writes.
@@ -32,7 +32,7 @@ flowchart TB
   end
 
   subgraph core["packages/core: every command"]
-    door{{"runCommand<br/><i>registry.ts</i><br/>the one door"}}
+    door{{"registry.ts<br/><i>runCommand or downloadDataset</i>"}}
     gate["What the surface allows, role and account flags,<br/>input schema, personal data masked, usage recorded"]
     subgraph work["The work: one folder per thing"]
       direction LR
@@ -70,6 +70,7 @@ flowchart TB
   agent --> door
   mcp --> door
   cli --> door
+  cli -- dipper mcp --> mcp
   agent <-.-> ai
 
   door --> gate --> work
@@ -101,8 +102,8 @@ flowchart TB
 
 What to notice:
 
-- **The web server hosts three ways in.** The browser's command calls, the chat agent, and the
-  `/mcp` endpoint all live in one Node process. The CLI is the only way in that runs on its own.
+- The **web server** handles browser commands, chat and `/mcp` in one Node process.
+  The **CLI** can run a command directly or serve the same MCP tools over stdio with `dipper mcp`.
 - **The web client composes `@dipper/charts` with application data.** The renderer has no
   Dipper package dependencies. The agent, MCP server, and CLI each reach commands through
   `@dipper/core`.
@@ -111,15 +112,16 @@ What to notice:
 
 ## One command call
 
-Whichever way in a call comes from, it takes the same steps. This is why a rule added to a command
-holds on the web, in the CLI, in chat, and over MCP at once.
+Follow a call to `runCommand` through the checks shared by the web app, CLI, chat and MCP.
+The registry rejects unknown names before [usage recording](packages/core/src/usage/record.ts)
+so the log never stores arbitrary text as a command name.
 
 ```mermaid
 flowchart LR
   req(["A call<br/>name, input, person, surface"]) --> known{"A command<br/>by that name?"}
-  known -- no --> fail(["Failure envelope"])
+  known -- no --> missing(["Unknown command"])
   known -- yes --> surface{"Does this surface<br/>offer it?<br/><i>surface.ts</i>"}
-  surface -- no --> fail
+  surface -- no --> fail(["Failure envelope"])
   surface -- yes --> role{"Role and<br/>account flags?"}
   role -- no --> fail
   role -- yes --> input{"Input matches<br/>the schema?"}
@@ -135,7 +137,7 @@ flowchart LR
   classDef bad fill:#fdecec,stroke:#c0392b,color:#5c1a13
   class known,surface,role,input door
   class run,mask,ok good
-  class fail bad
+  class missing,fail bad
 ```
 
 Each command also carries an `effects` flag: `read`, `write`, or `external`. Reads are safe to run
@@ -339,7 +341,7 @@ Observations from drawing these pages on 2026-12-05. Each package page has the m
 flowchart TB
   subgraph holds["What holds"]
     direction LR
-    h1["One door<br/>every surface runs runCommand"]
+    h1["Shared command registry<br/>every surface calls into registry.ts"]
     h2["Acyclic package imports<br/>charts and contracts have no Dipper dependencies"]
     h3["A real seam<br/>loads/ ports, dagster/ adapters, a fake"]
   end
@@ -356,7 +358,7 @@ flowchart TB
   agent --> storage["conversations/ stores entries"]
 ```
 
-- Every surface reaches commands through `runCommand`. Core reads reusable app definitions
+- Every surface reaches commands through the registry. Core reads reusable app definitions
   from `@dipper/contracts`, and the browser uses chart primitives from `@dipper/charts`.
 - The original audit found folder cycles in 31 of 42 core folders and 9 of 10 agent folders.
   The paths in the diagram show where cross-feature coordination now lives. Dependency-cruiser
@@ -376,21 +378,42 @@ flowchart TB
 
 ### Trace a command from its entry point
 
-Start with the surface that makes the call, then follow it into core:
+Choose the surface that made the call.
 
-1. For the CLI, start at `packages/cli/src/cli.ts`. For the browser, start at
-   `packages/server/src/commands.ts`. For external MCP, start at
-   `packages/mcp-server/src/handler.ts`. [packages/ui/ARCHITECTURE.md](packages/ui/ARCHITECTURE.md)
-   and [packages/server/ARCHITECTURE.md](packages/server/ARCHITECTURE.md) also map the web app.
-2. For chat, start at `packages/server/src/chat.ts` and follow it into the agent's
-   `extension.ts`, `tools/commands.ts`, and `hooks/writes.ts`. [packages/agent/ARCHITECTURE.md](packages/agent/ARCHITECTURE.md)
-   shows how chat chooses a command and asks before a write.
-3. The surfaces converge at `packages/core/src/registry.ts`. Read it with `command.ts` for
-   the shared dispatch and authorization rules. [packages/core/ARCHITECTURE.md](packages/core/ARCHITECTURE.md)
-   maps the rest of core.
-4. Follow one command into a group such as `packages/core/src/commands/loads.ts` and its test.
-   For the draft and publish path, follow `packages/core/src/commands/draft.ts` into `drafts/`.
-   The `fixtures/client` directory holds a complete example of the client repo those commands use.
+- **CLI** — `pnpm dipper` starts in [launch.ts](packages/cli/src/launch.ts), which loads stack
+  settings only when needed. [main.ts](packages/cli/src/main.ts) connects the terminal to
+  [cli.ts](packages/cli/src/cli.ts). Follow `main` → `dispatch` → `runWorkspace` → `run`.
+- **Browser** — `post` in [api.ts](packages/ui/src/client/api.ts) sends a command to
+  `POST /api/commands/:name`. [commandRoutes](packages/server/src/commands.ts) identifies the
+  caller and builds the command context. See the [client](packages/ui/ARCHITECTURE.md) and
+  [server](packages/server/ARCHITECTURE.md) maps for the surrounding routes.
+- **Chat** — [chat.ts](packages/server/src/chat.ts) handles the request. The
+  [agent extension](packages/agent/src/extension.ts) registers [tools](packages/agent/src/tools/commands.ts)
+  and [write approvals](packages/agent/src/hooks/writes.ts). Both tool calls and
+  [approved changes](packages/agent/src/hooks/allowed.ts) reach
+  [ranCommand](packages/agent/src/command-runtime/run.ts). See the [agent map](packages/agent/ARCHITECTURE.md).
+- **MCP** — Start in [handler.ts](packages/mcp-server/src/handler.ts) for HTTP or
+  [stdio.ts](packages/mcp-server/src/stdio.ts) for `dipper mcp`. Both register the
+  [same tools](packages/mcp-server/src/tools.ts). Follow `runAs` to the registry.
+- **Sandbox** — Follow [dipper.call](packages/data-core/src/dipper_data_core/sandbox/client.py)
+  to `caller` in [code.ts](packages/core/src/commands/code.ts). It holds changes that need
+  confirmation until the script finishes and sends other calls to the registry.
+
+In [registry.ts](packages/core/src/registry.ts), `runCommand` looks up the command through
+`call`, which applies the [surface rules](packages/core/src/surface.ts). Then `checkedCall` in
+[command.ts](packages/core/src/command.ts) checks the person's role, account flags and input.
+The [core map](packages/core/ARCHITECTURE.md) shows how the command groups fit together.
+
+**Browser CSV downloads** use `POST /api/downloads/dataset` because a whole CSV can exceed
+Node's string limit. Follow `sendDataset` in [commands.ts](packages/server/src/commands.ts)
+to `downloadDataset` in the registry. It shares `call` and `checkedCall` with ordinary commands
+and streams the [export.dataset](packages/core/src/commands/datasets.ts) result in pieces.
+
+For a complete example, follow `load.start` into [loads.ts](packages/core/src/commands/loads.ts)
+and [its tests](packages/core/src/commands/loads.test.ts). To trace a versioned draft through
+publication, start with the kinds in [draft.ts](packages/core/src/commands/draft.ts) and their
+[shared steps](packages/core/src/drafts/kind.ts). [Acme](fixtures/client/context.md) is the
+example client in `fixtures/client`.
 
 ### Start from a shared boundary
 
@@ -406,6 +429,7 @@ flowchart TB
   server --> mcp["@dipper/mcp-server"]
   server --> core
   cli["@dipper/cli"] --> core
+  cli --> mcp
   mcp --> core
   agent --> core
   core --> contracts["@dipper/contracts"]
