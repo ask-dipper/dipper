@@ -3,12 +3,35 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
+import type { Located } from "../model/model.ts";
 import { runInCube } from "../model/publish.ts";
+import { addMember, type Measure, type Place } from "../model/write.ts";
+
+const ROWS = "dipper_rows";
+const KEYS = "dipper_keys";
 
 /** A cube draft file with two count measures for checking key uniqueness. */
 export interface KeyCheck extends DraftFile {
-  readonly rows: string;
-  readonly keys: string;
+  readonly cube: string;
+}
+
+/** Count every row for a primary key or a join. A lookup counts only rows with a full key. */
+export function keyMeasures(sql: string, rowsWhere?: string): [Measure, Measure] {
+  return [
+    {
+      name: ROWS,
+      type: "count",
+      ...(rowsWhere === undefined ? {} : { filters: [{ sql: rowsWhere }] }),
+    },
+    { name: KEYS, sql, type: "count_distinct" },
+  ];
+}
+
+/** Add the two private measures to a copy of an existing cube's file. */
+export function withKeyCounts({ file, text, cube }: Located, sql: string): KeyCheck {
+  const [rows, keys] = keyMeasures(sql);
+  const place: Place = { cube: cube.name, list: "measures" };
+  return { file, cube: cube.name, text: addMember(addMember(text, place, rows), place, keys) };
 }
 
 /** The mart's rows and the key's distinct values, as Cube counts them from the draft. */
@@ -16,15 +39,17 @@ export async function countKey(
   context: Context,
   check: KeyCheck,
 ): Promise<{ rows: number; keys: number }> {
+  const rowCount = `${check.cube}.${ROWS}`;
+  const keyCount = `${check.cube}.${KEYS}`;
   const { rows: found } = await withCubeDraft(context, check, async (cube) =>
     runInCube(context, cube, {
       what: "the cube's key",
       done: "published",
-      query: { measures: [check.rows, check.keys], limit: 1 },
+      query: { measures: [rowCount, keyCount], limit: 1 },
     }),
   );
-  const rows = found[0]?.[check.rows];
-  const keys = found[0]?.[check.keys];
+  const rows = found[0]?.[rowCount];
+  const keys = found[0]?.[keyCount];
   if (typeof rows !== "number" || typeof keys !== "number") {
     throw new CommandError("upstream", "Cube didn't count the cube's key.");
   }

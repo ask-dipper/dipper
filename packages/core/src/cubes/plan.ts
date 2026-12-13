@@ -15,7 +15,8 @@ import { accessOf, type Readable } from "./access.ts";
 import type { CubeDraft } from "./draft.ts";
 import { findMart, membersOf, type Key } from "./members.ts";
 import { planLookups, type LookupCount } from "./lookup-plan.ts";
-import { printCube } from "./print.ts";
+import { keyMeasures, type KeyCheck } from "./key-count.ts";
+import { printCube, type Printed } from "./print.ts";
 import { tableOf, type KnownTables } from "../marts/table.ts";
 import { peersOf, tablesOf, withLookups } from "../model/reads.ts";
 import { isModelName } from "../model/names.ts";
@@ -33,16 +34,6 @@ interface PlannedMember {
   readonly kind: "metric" | "dimension" | "segment";
   /** The groups that will see it. `everyone` alone when everyone will. */
   readonly visibleTo: string[];
-}
-
-/** The draft Cube counts an untested key from: the cube with two counts and no policy. */
-interface KeyCheck {
-  readonly file: string;
-  readonly text: string;
-  /** The measure that counts the mart's rows. */
-  readonly rows: string;
-  /** The measure that counts the key's distinct values. */
-  readonly keys: string;
 }
 
 export interface CubePlan {
@@ -222,7 +213,7 @@ export async function planCube(context: Context, draft: CubeDraft): Promise<Cube
     lookupCounts: looked.counts,
     joins,
     ...(date === undefined ? {} : { date: `${name}.${date}` }),
-    ...(key.tested ? {} : { keyCheck: keyCheckOf(file, name, key, cube) }),
+    ...(key.tested ? {} : { keyCheck: keyCheckOf(file, cube, key) }),
   };
 }
 
@@ -272,23 +263,10 @@ function plannedMembers(
   });
 }
 
-/** The draft Cube counts the key from. */
-function keyCheckOf(
-  file: string,
-  name: string,
-  key: Key,
-  cube: Omit<Parameters<typeof printCube>[0], "policy">,
-): NonNullable<CubePlan["keyCheck"]> {
-  const counts = [
-    { name: "dipper_rows", type: "count" },
-    { name: "dipper_keys", sql: key.count, type: "count_distinct" },
-  ];
-  return {
-    file,
-    text: printCube({ ...cube, measures: [...cube.measures, ...counts] }),
-    rows: `${name}.dipper_rows`,
-    keys: `${name}.dipper_keys`,
-  };
+/** Count the new cube's key from a draft with the two private measures and no policy. */
+function keyCheckOf(file: string, cube: Omit<Printed, "policy">, key: Key): KeyCheck {
+  const measures = [...cube.measures, ...keyMeasures(key.count)];
+  return { file, cube: cube.name, text: printCube({ ...cube, measures }) };
 }
 
 /** Throws unless the text reads as the one cube. */
