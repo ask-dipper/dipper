@@ -29,12 +29,17 @@ export interface PromptContent {
 }
 
 /** Only these fields can change between looking up the owner and running a command. */
-export type CallContext = Pick<Context, "origin" | "signal" | "chartResult" | "onCodeAsks" | "withoutNote">;
+export type CallContext = Pick<
+  Context,
+  "origin" | "signal" | "chartResult" | "onCodeAsks" | "withoutNote"
+>;
 
 /** The fields shared by both chats. Command and prompt readers are bound to this person. */
 export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "routines"> &
   CallContext & {
     readonly web?: Context["web"] | true;
+    /** A signed-in workspace only returns notes the person asks for explicitly. */
+    readonly notes?: "automatic" | "explicit";
     readonly writeRefusal?: (name: string, input: unknown) => string | undefined;
     readonly run: (
       name: string,
@@ -67,6 +72,9 @@ export interface ChatBackend {
   readonly follow?: (email: string) => Promise<Context>;
   readonly routineContext?: (email: string) => Promise<Context>;
   readonly offerGapTool: boolean;
+  readonly conversationRemoved?: (email: string, id: string) => Promise<void>;
+  /** The approved wording must match the workspace copy after contact masking. */
+  readonly matchesPreview?: (shown: string, current: string) => boolean;
 }
 
 export interface Runtime {

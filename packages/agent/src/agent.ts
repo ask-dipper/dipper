@@ -2,7 +2,6 @@
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
   DEFAULT_THINKING_LEVEL,
-  clearConversation,
   CommandError,
   type Context,
   type FeedbackStore,
@@ -236,11 +235,14 @@ function runtimeOf(
     backend:
       "backend" in setup
         ? setup.backend
-        : hostedBackend(async (email) => ({
-            ...(await setup.contextOf(email)),
-            writer: deps.writer,
-            conversations: async () => conversationHomes(harnessOf(), email),
-          }), deps.late),
+        : hostedBackend(
+            async (email) => ({
+              ...(await setup.contextOf(email)),
+              writer: deps.writer,
+              conversations: async () => conversationHomes(harnessOf(), email),
+            }),
+            deps.late,
+          ),
     harness: harnessOf,
     maxTurns: setup.maxTurns ?? MAX_TURNS,
     stopRun: runStopper(harnessOf, setup.onError),
@@ -666,9 +668,7 @@ function removeFor(store: Store, runtime: Runtime, accounts: Accounts) {
   return async (email: string, id: string) => {
     const removed = await deleteConversation(store, email, id);
     if (removed) {
-      if (runtime.workspace === undefined) {
-        clearConversation(await runtime.contextOf(email), id);
-      }
+      await runtime.backend.conversationRemoved?.(email, id);
       await pauseConversationRoutines(accounts.routines, email, id, store.now());
     }
     return removed;

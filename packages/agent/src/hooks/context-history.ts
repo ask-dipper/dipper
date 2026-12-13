@@ -1,7 +1,8 @@
 // Access to an earlier result doesn't authorize it in a later turn. Leave the
 // person’s words and answers intact. Retain tool call IDs for the provider.
 import { escapeClosingTag } from "@dipper/core";
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "../command-runtime/run-as.ts";
+import type { AgentContext } from "../runtime.ts";
 import type { Message, ToolCall } from "@earendil-works/pi-ai";
 import { contextCommand, contextRead } from "../command-runtime/context.ts";
 import { toolResult } from "../command-runtime/run.ts";

@@ -1,7 +1,7 @@
 // Add approved evidence only to this provider request. Pi never writes this extra
 // block to the transcript, so a later turn must pass today's access and expiry checks.
-import { escapeClosingTag, runCommand, Sources, type Source } from "@dipper/core";
-import type { AgentContext } from "../support/context.ts";
+import { escapeClosingTag, Sources, type Source } from "@dipper/core";
+import { runAs } from "../command-runtime/run-as.ts";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import type { HookApi } from "@earendil-works/pi-durable";
@@ -12,7 +12,7 @@ import { sourceOf } from "../command-runtime/command-names.ts";
 import { Value } from "typebox/value";
 import { PageDoc, type PageState } from "../conversations/docs.ts";
 import { typedText } from "../conversations/skill-run.ts";
-import { callContext, type Runtime } from "../runtime.ts";
+import { callContext, type AgentContext, type Runtime } from "../runtime.ts";
 
 function question(messages: readonly Message[]): string {
   const last = messages.findLast((message) => message.role === "user");
@@ -146,7 +146,7 @@ export async function withNoteContext(
   const user = messages[index];
   // A support window may re-read an explicitly requested note through its
   // signed-in workspace. Never attach the local account's own page or notes.
-  if (user?.role !== "user" || (!("workspace" in ctx) && ctx.libraryDir === undefined)) {
+  if (user?.role !== "user" || ctx.notes === undefined) {
     return current;
   }
   const page = await api.snapshot(PageDoc, api.conversationId, context);
@@ -186,7 +186,7 @@ async function lookups(
   conversation: string,
 ) {
   const working = await workingForTurn(ctx, page?.working, steps);
-  if ("workspace" in ctx) {
+  if (ctx.notes !== "automatic") {
     return { working, sources: [] };
   }
   const scope = scopeOf(
@@ -194,7 +194,7 @@ async function lookups(
     text,
     conversation,
   );
-  const reply = await runCommand("note.resolve", { text, scope }, ctx);
+  const reply = await runAs("note.resolve", { text, scope }, ctx);
   const sources = reply.ok && Value.Check(Sources, reply.result) ? reply.result : [];
   return { working, sources };
 }

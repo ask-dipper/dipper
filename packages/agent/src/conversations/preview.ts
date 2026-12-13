@@ -1,13 +1,7 @@
-import {
-  CommandError,
-  escapeClosingTag,
-  Launch,
-  maskContacts,
-  type DiscoverSelection,
-} from "@dipper/core";
+import { CommandError, escapeClosingTag, Launch, type DiscoverSelection } from "@dipper/core";
 import { Value } from "typebox/value";
-import { chatContext, type Runtime } from "../runtime.ts";
-import { runAs } from "../support/context.ts";
+import type { Runtime } from "../runtime.ts";
+import { runAs } from "../command-runtime/run-as.ts";
 import type { Outgoing } from "./messages.ts";
 
 /** Resolve again at send time, independent of the text the browser displayed.
@@ -18,7 +12,7 @@ export async function previewMessage(
   preview: DiscoverSelection,
   message: Outgoing,
 ): Promise<Outgoing> {
-  const ctx = await chatContext(runtime, email);
+  const ctx = await runtime.backend.contextOf(email);
   const command = preview.id.startsWith("example:") ? "example.try" : "question.ask";
   const checked = await runAs(command, preview, ctx);
   if (!checked.ok) {
@@ -28,7 +22,7 @@ export async function previewMessage(
     !Value.Check(Launch, checked.result) ||
     checked.result.id !== preview.id ||
     checked.result.version !== preview.version ||
-    ("workspace" in ctx && checked.result.text !== maskContacts(message.text))
+    runtime.backend.matchesPreview?.(message.text, checked.result.text) === false
   ) {
     throw new CommandError("invalid_input", "Reopen this Discover item.");
   }
