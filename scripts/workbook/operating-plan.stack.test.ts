@@ -330,6 +330,7 @@ async function lockSheet(page: Page) {
 // A resized C ends past x=432. After moving it right, the same point must
 // select D. A stale canvas can show the right cells with the old hit targets.
 async function moveSizedColumn(page: Page) {
+  await selectB2(page);
   const panel = page.getByRole("tabpanel");
   const canvas = panel.locator("canvas").last();
   const originalCanvas = await canvas.elementHandle();
@@ -350,8 +351,17 @@ async function moveSizedColumn(page: Page) {
     );
     expect(await originalCanvas.evaluate((node) => node.isConnected)).toBe(true);
   }
+  // Moving from the header onto its edge gives Univer a chance to
+  // display the resize handle before the drag starts.
+  await eventually(
+    async () => {
+      await page.mouse.move(x + 380, y);
+      await page.mouse.move(x + 406, y, { steps: 5 });
+      expect(await canvas.evaluate((element) => element.style.cursor)).toBe("col-resize");
+    },
+    { timeout: 5000 },
+  );
   await execute(page, "app.workbook.edit", async () => {
-    await page.mouse.move(x + 406, y);
     await page.mouse.down();
     await page.mouse.move(x + 468, y, { steps: 18 });
     await page.mouse.up();
