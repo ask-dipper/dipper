@@ -38,6 +38,7 @@ const SEARCH_PAGES: readonly (readonly [TopPageId, string, readonly string[]])[]
   ["home", "Go home", ["start"]],
   ["apps", "Browse apps", ["all apps"]],
   ["discover", "Explore Discover", ["library", "templates", "saved"]],
+  ["context-health", "Review Context health", ["checks", "verification", "disputes"]],
   ["context", "Open Context", ["notes", "preferences"]],
   ["metrics", "Browse metrics", ["definitions"]],
   ["settings", "Open settings", ["preferences", "account"]],

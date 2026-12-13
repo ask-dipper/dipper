@@ -11,6 +11,7 @@ export const TOP_PAGES = [
   { id: "metrics", title: "Metrics", path: "/metrics" },
   { id: "settings", title: "Settings", path: "/settings" },
   { id: "data-health", title: "Data health", path: "/data-health" },
+  { id: "context-health", title: "Context health", path: "/context-health" },
   { id: "alerts", title: "Alerts", path: "/alerts" },
 ] as const;
 

@@ -1,4 +1,5 @@
 import {
+  pathOf,
   matchesNote,
   noteTypes,
   type NoteFilter,
@@ -12,6 +13,7 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api } from "../../api.ts";
 import { useClock } from "../../data/clock.ts";
 import { reportWrote } from "../../data/change-signal.ts";
+import { AddField } from "./field-check.tsx";
 import { useCurrent } from "./live.ts";
 import { ObjectPage, PickObject } from "./object.tsx";
 import { usePageTitle } from "../../states/title.ts";
@@ -100,6 +102,20 @@ interface LibraryProps {
   homes: NoteObject[];
   object?: NoteObject;
 }
+function HomeReviews({
+  object,
+  done,
+}: {
+  object: NoteObject | undefined;
+  done: (id: string) => void;
+}) {
+  return (
+    <>
+      {object?.kind === "Connector" && object.canEdit && <AddField home={object.id} done={done} />}
+      <PendingReviews home={object?.id} />
+    </>
+  );
+}
 function Library({ notes, canShare, homes, object }: LibraryProps) {
   const [filter, change] = useState<NoteFilter>({});
   const query = new URLSearchParams(useSearch());
@@ -118,7 +134,7 @@ function Library({ notes, canShare, homes, object }: LibraryProps) {
   return (
     <>
       <LibraryHeader {...{ object, homes, notes, open }} />
-      <PendingReviews home={object?.id} />
+      <HomeReviews object={object} done={done} />
       <Filters
         filter={filter}
         notes={notes}
@@ -172,6 +188,9 @@ export function ContextPage(): ReactNode {
           <Link href={discoverPath()}>
             <ArrowLeft /> Back to Discover
           </Link>
+        </Button>
+        <Button variant="ghost" asChild>
+          <Link href={pathOf({ page: "context-health" })}>Context health</Link>
         </Button>
       </div>
       {load.state === "loading" && <p role="status">Opening Context…</p>}

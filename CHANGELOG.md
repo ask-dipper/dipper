@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Review Context health beside Data health, check connector field declarations and optionally schedule private chat digests. Upgrade step: none.
+
 - Review suggested notes and preferences inline in chat or later in Context. Edit, approve or dismiss them before Dipper remembers anything. Upgrade step: none.
 
 - See what a chat answer relied on. Mention a note with @, inspect its evidence or retry the question without that note for one answer. Upgrade step: none.
