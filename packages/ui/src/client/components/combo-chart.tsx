@@ -23,7 +23,7 @@ import { seriesLegendId, type ChartSeries } from "../data/series.ts";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { revealMotion, uncover, useDrawIn } from "./draw-in.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
-import { EventMarkers, EventTooltip, MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
+import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
 import { dashArray } from "./series-types.tsx";
 import { NO_DATA } from "./series-chart.tsx";
 import { valueRow } from "./series-tooltip.ts";
@@ -135,7 +135,7 @@ export function ComboChart({
           <FadedSeries value={fadedKeys(legend, items)}>
             <BarChart
               data={data.rows}
-              margin={marked.length === 0 ? MARGIN : MARKED_MARGIN}
+              margin={marked === undefined ? MARGIN : MARKED_MARGIN}
               domainLines={scales}
               aspectRatio=""
               {...revealMotion(reveal, true)}
@@ -157,9 +157,9 @@ export function ComboChart({
                   data.series.filter(shown).map((s) => valueRow(s.label, s.color, point[s.key], s))
                 }
               >
-                {marked.length === 0 ? undefined : <EventTooltip marks={marked} />}
+                {marked?.tooltip}
               </ChartTooltip>
-              {marked.length === 0 ? null : <EventMarkers key="events" marks={marked} />}
+              {marked?.icons}
             </BarChart>
           </FadedSeries>
         </FixedDomains>

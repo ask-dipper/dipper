@@ -5,6 +5,7 @@ import { MotionGlobalConfig } from "motion/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "bun:test";
 import type { ChartData } from "../data/series.ts";
 import { SeriesChart } from "./series-chart.tsx";
+import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { sizeCharts } from "../../../test/client/components/sized-observer.ts";
 
 beforeEach(sizeCharts);
@@ -105,6 +106,34 @@ describe("event markers", () => {
       });
     },
   );
+
+  it("shows the day's events at a later hour, then clears them at midnight", async () => {
+    reduceMotion();
+    const hourly = {
+      ...data(true),
+      granularity: "hour",
+      rows: [22, 23, 24].map((hour) => ({
+        date: new Date(2026, 2, 10, hour),
+        label: String(hour),
+        s0: 900 + hour,
+      })),
+    };
+    const sale = { ...SALE, dates: { start: "2026-03-10" } };
+    const { container } = render(<SeriesChart kind="line" data={hourly} events={[sale]} />);
+    await saleIcon(container);
+    const plot = container.querySelector("svg > g[transform] > rect[fill='transparent']");
+    const svg = plot?.closest("svg");
+    if (!plot || !svg) {
+      throw new Error("No plot to scrub.");
+    }
+    Object.defineProperties(svg, { clientLeft: { value: 0 }, clientTop: { value: 0 } });
+    fireEvent.touchStart(plot, { touches: [{ clientX: 215, clientY: 80 }] });
+    expect(await screen.findByText("Spring sale")).toBeTruthy();
+    expect(screen.getByText("923")).toBeTruthy();
+    fireEvent.touchMove(plot, { touches: [{ clientX: 360, clientY: 80 }] });
+    expect(await screen.findByText("924")).toBeTruthy();
+    expect(screen.queryByText("Spring sale")).toBeNull();
+  });
 
   it("leave room above the plot for the count on a bucket with several events", async () => {
     const also: Event = { ...SALE, id: "outage", type: "outage", title: "Checkout outage" };

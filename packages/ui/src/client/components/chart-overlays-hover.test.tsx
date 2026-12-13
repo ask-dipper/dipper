@@ -83,7 +83,7 @@ const numbers = numberX(scaleLinear({ domain: [0, 10], range: [0, 360] }), (row)
 const OVERLAYS: Record<string, ReactNode> = {
   "event markers": (
     <svg>
-      <EventMarkers marks={[{ date: day, index: 0, events: [] }]} />
+      <EventMarkers marks={[{ date: day, index: 0, markers: [] }]} />
     </svg>
   ),
   "reference line labels": (

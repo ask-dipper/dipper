@@ -13,7 +13,7 @@ export { BarCategoryAxis, BarValueAxis, HorizontalBarChart } from "./horizontal-
 export { AreaChart, LineChart } from "./line-chart.tsx";
 export { Line } from "./line.tsx";
 export { fewLogTicks, logDomain } from "./log-ticks.ts";
-export { MarkerTooltipContent, useActiveMarkers } from "./markers/chart-markers.tsx";
+export { MarkerTooltipContent } from "./markers/chart-markers.tsx";
 export { MarkerGroup } from "./markers/marker-group.tsx";
 export type { ChartMarker } from "./markers/marker-group.tsx";
 export { ReferenceLine } from "./reference-line.tsx";
