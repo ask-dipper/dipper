@@ -4,13 +4,12 @@
 import { commandsFor } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
-import { promptContent } from "../support/prompt.ts";
+
 import { suggest } from "./discovery.ts";
 import { openingCommands } from "./opening-activity.ts";
 import { clockText } from "../conversations/clock.ts";
 import { ClockDoc, PageDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
-import { HOSTED, WORKSPACE } from "./rules.ts";
 import { personSection } from "./person.ts";
 import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
 import { toolGuidance } from "../tools/commands.ts";
@@ -25,7 +24,7 @@ function promptFor(runtime: Runtime) {
     const names = commandsFor(owner)
       .map(({ name }) => name)
       .filter((name) => !TYPED_COMMANDS.includes(name));
-    return { owner, commands: Map.groupBy(names, setOf), content: promptContent(owner) };
+    return { owner, commands: Map.groupBy(names, setOf), content: owner.prompt() };
   };
   const inputs = new WeakMap<PromptInput, ReturnType<typeof read>>();
   return async (input: PromptInput, context: PiContext) => {
@@ -67,9 +66,7 @@ export function sections(runtime: Runtime): PromptSection[] {
   };
   return [
     section("rules", sharedRules, { tag: false }),
-    runtime.workspace === undefined
-      ? section("hosted", () => HOSTED)
-      : section("workspace", () => WORKSPACE),
+    section(runtime.backend.rules.name, () => runtime.backend.rules.text),
     // The same for everyone, so it comes before what follows the person.
     section("tool-guidance", toolGuidance),
     // The commands, then each command set's rules and commands, while the conversation lists it.

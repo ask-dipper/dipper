@@ -24,7 +24,6 @@ import {
   type Surface,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import { workspaceRefusal } from "../support/commands.ts";
 import type { Question } from "../browser.ts";
 import {
   PageDoc,
@@ -39,9 +38,7 @@ import {
   recurringRoutineFor,
   routineGrantOption,
 } from "../routines/routine-grants.ts";
-import type { AgentContext } from "../support/context.ts";
-import { writePreview, type WritePreview } from "../support/write-preview.ts";
-import { ownerContext, type Runtime } from "../runtime.ts";
+import { ownerContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf, type Call } from "../command-runtime/command-names.ts";
 import { ALLOW_ONCE } from "../conversations/permission-choices.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
@@ -141,8 +138,7 @@ function writeOpenSpec(
 }
 
 function writeRefusal(as: AgentContext, name: string, input: unknown): string | undefined {
-  const refusal = "workspace" in as ? workspaceRefusal(name, input) : undefined;
-  return refusal ?? unreadVersion(name, input);
+  return as.writeRefusal?.(name, input) ?? unreadVersion(name, input);
 }
 
 async function beforeWrite(
@@ -201,7 +197,7 @@ export async function checkWrite(
     return undefined;
   }
   const id = `write-${call.id}`;
-  const shown = await writePreview(write.as, key.command, write.input);
+  const shown = await write.as.preview(key.command, write.input);
   const { question, warehouse } = writeQuestion(key.command, write.input, shown);
   const judged = { callId: call.id, command: write.command, input: write.input, question };
   if (routine === undefined && !warehouse && (await runsUnasked(runtime, judged, api, context))) {

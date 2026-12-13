@@ -1,13 +1,7 @@
 // Skills in a conversation (concept/skills.md#how-they-run). The prompt section lists the skills
 // the person can run; a message that starts with /name runs one, its steps sent after the message
 // in a labeled block that the chat's history leaves out.
-import {
-  escapeAttribute,
-  escapeClosingTag,
-  firstSentence,
-  skillsFor,
-  type Skill,
-} from "@dipper/core";
+import { escapeAttribute, escapeClosingTag, firstSentence, type Skill } from "@dipper/core";
 import { dipperNote } from "../content/notes.ts";
 import type { Runtime } from "../runtime.ts";
 
@@ -75,13 +69,8 @@ export async function withSkill(runtime: Runtime, email: string, text: string): 
     return text;
   }
   const hasText = text.slice(name.length + 1).trim() !== "";
-  if (runtime.workspace !== undefined) {
-    const block = await runtime.workspace.post("__skill", { name, hasText });
-    return typeof block === "string" ? `${text}\n\n${block}` : text + UNAVAILABLE;
-  }
-  const context = await runtime.contextOf(email);
-  const skill = (await skillsFor(context)).find((each) => each.name === name);
-  return skill === undefined ? text + UNAVAILABLE : `${text}\n\n${skillBlock(skill, hasText)}`;
+  const block = await runtime.backend.skill(email, name, hasText);
+  return block === undefined ? text + UNAVAILABLE : `${text}\n\n${block}`;
 }
 
 /** The person's message as they typed it, without a skill block the AI model was sent. */

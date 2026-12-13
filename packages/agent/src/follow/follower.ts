@@ -26,7 +26,7 @@ import {
 } from "./follow.ts";
 import { FOLLOWED_ENTRY, type FollowedData } from "./followed-entry-data.ts";
 import { followedNote, type Told } from "./followed-entry.ts";
-import type { Runtime } from "../runtime.ts";
+
 import { markUnrecorded } from "../conversations/usage-marks.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -37,7 +37,7 @@ const FOLLOW_EVERY_MS = 15_000;
 /** What the follower needs from the open agent. */
 export interface Following {
   readonly store: Store;
-  readonly runtime: Pick<Runtime, "contextOf">;
+  readonly contextOf: (email: string) => Promise<Context>;
   /** Whether the owner's month is over the client's ceiling, so the AI model isn't called. */
   readonly capped: (owner: string) => Promise<boolean>;
   /** Called before Dipper's note starts a run, and once it is sent, as for a person's message. */
@@ -74,7 +74,7 @@ async function whatToTell(
 /** The owner's context, or undefined when access.yaml doesn't list them, which pauses following. */
 async function ownerContext(following: Following, owner: string): Promise<Context | undefined> {
   try {
-    return await following.runtime.contextOf(owner);
+    return await following.contextOf(owner);
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {
       return undefined;

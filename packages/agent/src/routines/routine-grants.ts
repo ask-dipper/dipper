@@ -1,5 +1,6 @@
 // Helpers for routine-scoped grants and test-run-to-teach creation (concept/routines.md).
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "../command-runtime/run-as.ts";
+import type { AgentContext } from "../runtime.ts";
 import { randomUUID } from "node:crypto";
 import {
   addRoutineGrant,
@@ -28,7 +29,7 @@ export async function recurringRoutineFor(
   as: AgentContext,
   conversationId: ConversationId,
 ): Promise<Routine | undefined> {
-  if ("workspace" in as || as.routines === undefined) {
+  if (as.routines === undefined) {
     return undefined;
   }
   const matches = await as.routines.list({
