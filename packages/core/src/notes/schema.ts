@@ -95,6 +95,7 @@ export const Retained = Type.Object(
     audience: Type.String(),
     private: Type.Optional(Type.Boolean()),
     readers: Type.Array(Type.String()),
+    requires: Type.Optional(Type.Array(Type.String())),
     sharing: Type.Optional(Type.Object({ owner: Type.String(), audience: Audience }, strict)),
     editors: Type.Array(Type.String()),
     app: Type.Optional(
@@ -112,13 +113,19 @@ export const Retained = Type.Object(
   strict,
 );
 export type Retained = Static<typeof Retained>;
+// A past home can be deleted and its ID reused after a move. Only the
+// storage schema carries that revision's original access restrictions.
+const StoredRevision = Type.Object(
+  { ...Revision.properties, priorAccess: Type.Optional(Retained) },
+  strict,
+);
 export const NoteRecord = Type.Object(
   {
     ...NoteTarget,
     createdBy: Type.String(),
     createdAt: Type.String(),
     current: Revision,
-    history: Type.Array(Revision),
+    history: Type.Array(StoredRevision),
     retained: Type.Optional(Retained),
     reviewReason: Type.Optional(Type.String()),
   },

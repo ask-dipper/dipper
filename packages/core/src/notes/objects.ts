@@ -112,15 +112,7 @@ function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>)
     return [spreadsheet(object, definition, definition.workbook)];
   }
   const common = { parent, ...access };
-  const items = placedComponents(app).map(({ component }) => {
-    const { title, definition: caption } = cardText(app, component, metrics);
-    return objectEntry(
-      { id: `component:${app.id}:${component.id}`, kind: "Component", title, ...common },
-      [component, app.title],
-      uses(component, app.id),
-      caption,
-    );
-  });
+  const items = components(ctx, app, metrics, common);
   const datasets = Object.entries(app.datasets ?? {}).map(([name, data]) =>
     objectEntry(
       {
@@ -367,4 +359,35 @@ export async function noteContext(ctx: Context, withModel = false): Promise<Note
     ...members.map((m) => objectEntry(m.object, m.version, m.dependencies, m.definition)),
   );
   return { ...ctx, objects: new Map(entries.map((entry) => [entry.object.id, entry])) };
+}
+
+function components(
+  ctx: Context,
+  app: App,
+  metrics: ReadonlyMap<string, string>,
+  common: Pick<NoteObject, "parent" | "canEdit" | "path" | "audience">,
+) {
+  const items = placedComponents(app)
+    .filter(({ component }) =>
+      (component.requires ?? []).every((name) => ctx.person.groups.includes(name)),
+    )
+    .map(({ component }) => {
+      const { title, definition: caption } = cardText(app, component, metrics);
+      return objectEntry(
+        {
+          id: `component:${app.id}:${component.id}`,
+          kind: "Component",
+          title,
+          ...common,
+          audience:
+            component.requires !== undefined && component.requires.length > 0
+              ? `${common.audience} · Requires ${component.requires.join(", ")}`
+              : common.audience,
+        },
+        [component, app.title],
+        uses(component, app.id),
+        caption,
+      );
+    });
+  return items;
 }

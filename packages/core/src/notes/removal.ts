@@ -17,7 +17,9 @@ interface Scope {
 export type AfterRemoval = () => void;
 async function prepare(ctx: Context, scope: Scope): Promise<AfterRemoval> {
   const { home } = scope;
-  const people = notes.list(ctx).some((n) => n.current.home === home)
+  const people = notes
+    .list(ctx)
+    .some((n) => n.current.home === home || n.history.some((r) => r.home === home))
     ? parseAccess(await readAccessFile(ctx.repoDir)).people
     : [];
   const audience = await Promise.all(

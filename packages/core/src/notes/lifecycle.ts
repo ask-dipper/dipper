@@ -15,22 +15,39 @@ import { changeLibrary } from "../library/db.ts";
 import { notes, edges, edgeKey, pending, broken, wordings, latestChanges } from "./records.ts";
 import type { Retained, NoteRecord } from "./schema.ts";
 
-type Restrictions = Omit<Retained, "home">;
+type Rights = Omit<Retained, "home">;
+type Restrictions = Rights | ((home: string) => Rights);
+function retained(home: string, rights: Restrictions): Retained {
+  return { home, ...(typeof rights === "function" ? rights(home) : rights) };
+}
 export function ownedBy(owner: string): Restrictions {
   return { private: true, readers: [owner], editors: [owner], audience: "Original owner only" };
 }
 export async function appRestrictions(ctx: Context, app: App): Promise<Restrictions> {
   const { people } = parseAccess(await readAccessFile(ctx.repoDir));
-  return {
-    readers: people.filter((p) => canSee(app, p)).map((p) => p.email.toLowerCase()),
-    editors: people.filter((p) => canEdit(app, p)).map((p) => p.email.toLowerCase()),
-    audience: `Former readers of ${app.title}`,
-    app: {
-      workspace: app.access?.visibility === "workspace",
-      groups: app.access?.groups ?? [],
-      locked: app.locked ?? false,
-      ...(app.owner === undefined ? {} : { owner: app.owner }),
-    },
+  const components = new Map(
+    placedComponents(app).map(({ component }) => [
+      `component:${app.id}:${component.id}`,
+      component.requires ?? [],
+    ]),
+  );
+  return (home) => {
+    const requires = components.get(home) ?? [];
+    const readers = people.filter(
+      (p) => canSee(app, p) && requires.every((name) => p.groups.includes(name)),
+    );
+    return {
+      ...(requires.length > 0 ? { requires } : {}),
+      readers: readers.map((p) => p.email.toLowerCase()),
+      editors: readers.filter((p) => canEdit(app, p)).map((p) => p.email.toLowerCase()),
+      audience: `Former readers of ${app.title}`,
+      app: {
+        workspace: app.access?.visibility === "workspace",
+        groups: app.access?.groups ?? [],
+        locked: app.locked ?? false,
+        ...(app.owner === undefined ? {} : { owner: app.owner }),
+      },
+    };
   };
 }
 export function appHomes(app: App): string[] {
@@ -79,7 +96,7 @@ function keep(note: NoteRecord, rights: Restrictions): NoteRecord {
   return {
     ...note,
     version: note.version + 1,
-    retained: { home: note.current.home, ...rights },
+    retained: retained(note.current.home, rights),
     current: { ...note.current, home: "standalone", onChange: false },
     reviewReason: "The original item was deleted. Check this surviving reference and its audience.",
   };
@@ -125,17 +142,37 @@ export function removeOwned(db: DatabaseSync, ids: string[], rights: Restriction
     db,
     working.all(db).filter((row) => row.evidence.some((id) => removed.has(id))),
   );
-  const owned = notes.all(db).filter((note) => removed.has(note.current.home));
+  const all = notes.all(db);
+  const owned = all.filter((note) => removed.has(note.current.home));
   const preserved = retainedIds(db, removed, owned);
-  for (const note of owned) {
-    if (preserved.has(note.id)) {
-      notes.put(db, note.id, keep(note, rights));
-    } else {
+  for (const note of all) {
+    if (removed.has(note.current.home) && !preserved.has(note.id)) {
       notes.remove(db, note.id);
       removed.add(note.id);
+      continue;
+    }
+    const restricted = protectHistory(note, removed, rights);
+    if (preserved.has(note.id)) {
+      notes.put(db, note.id, keep(restricted, rights));
+    } else if (restricted !== note) {
+      notes.put(db, note.id, restricted);
     }
   }
   unlinkTargets(db, removed);
+}
+
+function protectHistory(
+  note: NoteRecord,
+  removed: ReadonlySet<string>,
+  rights: Restrictions,
+): NoteRecord {
+  const history = note.history.map((revision) => {
+    if (revision.priorAccess || !removed.has(revision.home)) {
+      return revision;
+    }
+    return { ...revision, priorAccess: retained(revision.home, rights) };
+  });
+  return history.some((row, i) => row !== note.history[i]) ? { ...note, history } : note;
 }
 
 function invalidate(note: NoteRecord, at: string): NoteRecord | undefined {
