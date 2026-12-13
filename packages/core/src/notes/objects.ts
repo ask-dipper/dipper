@@ -68,6 +68,31 @@ function uses(card: Component, id: string): string[] {
     ...new Set(walkDriverNodes(card.root).map(({ node }) => `dataset:${id}:${node.dataset}`)),
   ];
 }
+function spreadsheet(
+  object: NoteObject,
+  app: App,
+  workbook: NonNullable<App["workbook"]>,
+): ObjectEntry {
+  const dependencies = new Set<string>();
+  for (const tab of workbook.sheets) {
+    if (tab.kind === "output") {
+      dependencies.add(`app:${tab.source.app}`);
+    }
+    if (tab.kind === "warehouse") {
+      for (const name of datasetMembers(tab.source.dataset)) {
+        dependencies.add(`metric:${name}`);
+      }
+    }
+  }
+  const tabs = workbook.sheets.length === 1 ? "one tab" : `${String(workbook.sheets.length)} tabs`;
+  return objectEntry(
+    object,
+    app,
+    [...dependencies],
+    app.description ?? `${object.title} is a spreadsheet with ${tabs}.`,
+  );
+}
+
 function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>): ObjectEntry[] {
   const parent = `app:${app.id}`;
   const { archived, ...definition } = app;
@@ -82,6 +107,10 @@ function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>)
         ? "Workspace"
         : ["Owner and admins", ...(app.access?.groups ?? [])].join(" · "),
   };
+  const object = { id: parent, kind: "App", title: app.title, ...access };
+  if (definition.workbook) {
+    return [spreadsheet(object, definition, definition.workbook)];
+  }
   const common = { parent, ...access };
   const items = placedComponents(app).map(({ component }) => {
     const { title, definition: caption } = cardText(app, component, metrics);
@@ -111,7 +140,7 @@ function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>)
   );
   return [
     objectEntry(
-      { id: parent, kind: "App", title: app.title, ...access },
+      object,
       definition,
       items.map((item) => item.object.id),
       app.description ??

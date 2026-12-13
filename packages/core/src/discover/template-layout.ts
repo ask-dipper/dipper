@@ -1,4 +1,5 @@
 import type { App, Component } from "@dipper/contracts";
+import { invalidInput } from "../errors.ts";
 import type { Template } from "./template-schema.ts";
 
 export function dashboard(metrics: string[]): Component[] {
@@ -97,5 +98,10 @@ function shape(card: Component, index: number): Component {
   };
 }
 export function skeleton(app: App): App["layout"] {
+  if (app.workbook) {
+    throw invalidInput(
+      "Choose a dashboard for a layout template. A spreadsheet has no dashboard layout.",
+    );
+  }
   return Array.isArray(app.layout) ? app.layout.map(shape) : { fill: shape(app.layout.fill, 0) };
 }
