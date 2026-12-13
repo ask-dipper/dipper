@@ -11,13 +11,8 @@ import { stripRoutineSummary } from "../routines/routine-summary.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf } from "./called.ts";
-import {
-  messageText,
-  phraseShown,
-  shownOf,
-  textBlocks,
-  type Called,
-} from "../conversations/shown.ts";
+import { messageText, textBlocks } from "../content/blocks.ts";
+import { phraseShown, shownOf, type Called } from "../conversations/shown.ts";
 import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
 import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";

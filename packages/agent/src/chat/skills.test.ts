@@ -7,7 +7,7 @@ import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { describe, expect, it } from "bun:test";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, calls, testAgent } from "../test/fixtures.ts";
-import { messageText } from "../conversations/shown.ts";
+import { messageText } from "../content/blocks.ts";
 import { skillBlock } from "../conversations/skill-run.ts";
 
 const shared = sharedRepoAndCube(async (repoDir) => {

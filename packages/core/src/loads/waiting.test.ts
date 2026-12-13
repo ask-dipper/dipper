@@ -1,6 +1,17 @@
 import { getEventListeners } from "node:events";
 import { expect, it } from "bun:test";
-import { pause } from "./waiting.ts";
+import { pause, runEnded } from "./waiting.ts";
+
+it.each([
+  ["queued", false],
+  ["running", false],
+  ["canceling", false],
+  ["succeeded", true],
+  ["failed", true],
+  ["canceled", true],
+] as const)("classifies %s for a run or history load", (status, ended) => {
+  expect(runEnded({ status })).toBe(ended);
+});
 
 it("releases the abort listener after every polling delay", async () => {
   const { signal } = new AbortController();

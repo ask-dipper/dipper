@@ -31,7 +31,7 @@ import {
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { startAgent, type Agent, type AgentSetup } from "../agent.ts";
-import { messageText } from "../conversations/shown.ts";
+import { messageText } from "../content/blocks.ts";
 import type { Judge } from "../hooks/judge.ts";
 import { rulesFirst } from "./rules-first.ts";
 import type { AgentEvent, CommandRun, StepTracer, UsageAlert } from "../types.ts";

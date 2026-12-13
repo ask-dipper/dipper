@@ -112,9 +112,10 @@ export {
 } from "./registry.ts";
 export {
   followedNow,
-  notFoundNow,
+  notFoundLine,
   startedRuns,
   type Followed,
+  type FollowedEnd,
   type FollowedNow,
 } from "./loads/followed.ts";
 export type { Invite, Invites } from "./access/invites.ts";

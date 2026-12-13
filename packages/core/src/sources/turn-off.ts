@@ -22,7 +22,7 @@ import { projectFiles } from "../marts/dbt.ts";
 import { readsOf, withoutComments } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { blockText, hasSource, namesUnder, withoutSource, withSource } from "./client-yaml.ts";
-import { connectionOfLoad, fullyLoaded, ownsLoad, unchanged } from "./load-owner.ts";
+import { connectionsIn, fullyLoaded, ownsLoad, unchanged } from "./load-owner.ts";
 import { isJob, readStaging, type Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
 import type { RemovedSource } from "./schemas.ts";
@@ -168,9 +168,10 @@ export function jobOf(
   );
   const owns = ownsLoad(placement, clientYaml);
   const on = hasSource(clientYaml, placement.path);
+  const connectionOf = connectionsIn(clientYaml);
   const attributed = (job: string) =>
     preset.loads.some((template) => isJob(template, job)) &&
-    (on || connectionOfLoad(preset, job, clientYaml) !== undefined);
+    (on || connectionOf(preset, job) !== undefined);
   return (job: string) =>
     owns(job) ||
     (!attributed(job) &&

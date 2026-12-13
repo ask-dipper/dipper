@@ -10,10 +10,10 @@ import { escapeClosingTag } from "@dipper/core";
 import { ownConversation, type Store } from "../conversations/conversations.ts";
 import { labeled } from "../hooks/results.ts";
 import { commitMessage, type Message } from "../conversations/messages.ts";
-import { dipperNote } from "../conversations/notes.ts";
+import { dipperNote } from "../content/notes.ts";
 import { matchPhrase, PHRASE_ENTRY, type Phrase, type SettledPhrase } from "./phrases.ts";
 import { chatContext, type Runtime } from "../runtime.ts";
-import { textBlocks } from "../conversations/shown.ts";
+import { textBlocks } from "../content/blocks.ts";
 import { RUN_COMMAND } from "../command-runtime/command-names.ts";
 import { ranCommand } from "../command-runtime/run.ts";
 

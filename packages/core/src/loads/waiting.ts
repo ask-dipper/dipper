@@ -1,8 +1,10 @@
 // Says why a queued run waits (concept/data-stack.md#runs), for every command that answers with a
 // run: starting a load or a check, and reading a check or a run.
+import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import type { LoadRun } from "./run.ts";
+import type { HistoryLoad } from "./history.ts";
+import { EndStatus, type LoadRun } from "./run.ts";
 import type { OneRun, Runs } from "./run-reader.ts";
 
 /** Dagster's runs, or not_set_up where there is no Dagster. */
@@ -24,10 +26,12 @@ export async function readRun(context: Context, id: string): Promise<OneRun> {
   return withWaiting(context, found(await runsOf(context).get(id, context.signal), id));
 }
 
-const ENDED = new Set<LoadRun["status"]>(["succeeded", "failed", "canceled"]);
-
-/** Whether Dagster has finished the run, including an unsuccessful end. */
-export const runEnded = (run: LoadRun): boolean => ENDED.has(run.status);
+/** A history load is still in flight while its runs are canceling. */
+export function runEnded(
+  run: Pick<LoadRun | HistoryLoad, "status">,
+): run is { readonly status: EndStatus } {
+  return Value.Check(EndStatus, run.status);
+}
 
 const POLL_MS = 2_000;
 

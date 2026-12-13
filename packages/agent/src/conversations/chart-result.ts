@@ -7,7 +7,8 @@ import type { Conversation, Cursor } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
 import { sourceOf } from "../hooks/results.ts";
 import { RUN_COMMAND } from "../command-runtime/command-names.ts";
-import { canChartResult, chartTableOf, QUERY, resultName, textBlocks } from "./shown.ts";
+import { textBlocks } from "../content/blocks.ts";
+import { canChartResult, chartTableOf, QUERY, resultName } from "./shown.ts";
 
 interface Source {
   readonly tool: string;

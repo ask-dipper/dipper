@@ -17,7 +17,7 @@ import {
   type DeclaredTable,
 } from "../sources/dbt-source.ts";
 import { changeRepoFile } from "../change-repo.ts";
-import { connectionOfLoad, unchanged } from "../sources/load-owner.ts";
+import { connectionsIn, unchanged } from "../sources/load-owner.ts";
 import { presetOfLoad, readLibrary, readStaging } from "../sources/library.ts";
 import { readRawTables } from "../warehouse/tables.ts";
 import { placementOf } from "../sources/placement.ts";
@@ -78,7 +78,8 @@ async function stillWritten(
   if (preset === undefined) {
     return () => true;
   }
-  const placement = placementOf(preset, connectionOfLoad(preset, load, clientYaml));
+  const connectionOf = connectionsIn(clientYaml);
+  const placement = placementOf(preset, connectionOf(preset, load));
   const listed = listedTables(clientYaml, placement);
   return (table) => listed === undefined || listingOf(listed, table) !== undefined;
 }

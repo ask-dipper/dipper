@@ -8,7 +8,7 @@ import {
   skillsFor,
   type Skill,
 } from "@dipper/core";
-import { dipperNote } from "./notes.ts";
+import { dipperNote } from "../content/notes.ts";
 import type { Runtime } from "../runtime.ts";
 
 /** Where the skill block starts in a message the AI model is sent. */
