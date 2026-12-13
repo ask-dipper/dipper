@@ -12,6 +12,7 @@ import {
   type RunAsk,
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
+import { Audience, audienceText } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
@@ -25,6 +26,28 @@ import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission
 import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
+
+function questionWording(input: unknown): Wording {
+  const data = fieldsOf(input);
+  const edit = data.has("id");
+  return {
+    question: edit
+      ? "Update this question for its current readers?"
+      : "Save this question privately?",
+    allowing: `${String(data.get("text"))}\n\nIntended audience · ${String(data.get("intendedAudience"))}\nRequired data · ${String(data.get("requires"))}\nSaves the wording only.`,
+  };
+}
+function shareWording(input: unknown): Wording | undefined {
+  const data = fieldsOf(input);
+  const sharing = data.get("audience");
+  if (!Value.Check(Audience, sharing)) {
+    return undefined;
+  }
+  return {
+    question: "Change who can use this item?",
+    allowing: `${String(data.get("id"))}\n${audienceText(sharing)} · Includes shared notes. No data access is granted.`,
+  };
+}
 
 /** What the metrics become, or nothing when the input leaves them as they are. */
 function metricsWords(metrics: unknown): string | undefined {
@@ -109,6 +132,9 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
       };
     },
   ],
+  ["question.create", questionWording],
+  ["question.update", questionWording],
+  ["question.share", shareWording],
   [
     "note.wording",
     (input) => ({

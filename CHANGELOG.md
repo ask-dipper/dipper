@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Ask a question from Discover or draft your own in chat. Share its wording and required data without sharing answers or granting access. Upgrade step: none.
+
 - Request optional lower-cost wording for an overview. Dipper checks the same monthly AI limit as chat and reuses wording while the facts and permissions match. Upgrade step: none.
 
 - Open Context beside an app to follow a chart to its metric and source. See decisions and stale assumptions without spending AI credits, or ask Dipper about the same selection. Upgrade step: none.

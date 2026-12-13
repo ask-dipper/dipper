@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag } from "@dipper/core";
+import { escapeClosingTag, type DiscoverSelection } from "@dipper/core";
 import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type { Attachment, CsvFile, FileRef, PageContext } from "../browser.ts";
@@ -132,6 +132,7 @@ export interface Message {
   readonly requestId?: string;
   /** Exclude this note only until the next person message. */
   readonly withoutNote?: string;
+  readonly preview?: DiscoverSelection;
 }
 
 /**
@@ -182,6 +183,11 @@ export async function commitMessage(
     if (message.page !== undefined) {
       delete page.workbook;
       Object.assign(page, pageState(message.page));
+    }
+    if (message.preview === undefined) {
+      delete page.preview;
+    } else {
+      page.preview = message.preview.id;
     }
     if (message.withoutNote === undefined) {
       delete page.withoutNote;

@@ -10,7 +10,7 @@ import {
 } from "../../../vendor/shadcn/dialog.tsx";
 import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
-import { useLoad } from "../../data/load.ts";
+import { useCurrent } from "../context/live.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Link, navigate } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
@@ -19,6 +19,7 @@ import { objectPath } from "../context/notes-api.ts";
 import { RequestDetail } from "./request.tsx";
 import { CollectionPage } from "./collection.tsx";
 import { discoverPath } from "./catalogue-api.ts";
+import { QuestionPanel } from "./question.tsx";
 import { TemplatePanel } from "./template.tsx";
 import { ItemIcon, ListingStatus } from "./rows.tsx";
 
@@ -94,6 +95,13 @@ function Details({ item, close }: DetailProps) {
       <CollectionPage id={item.id}>
         <SaveButton item={item} />
       </CollectionPage>
+    );
+  }
+  if (item.category === "Questions") {
+    return (
+      <QuestionPanel id={item.id} title={item.title} close={close}>
+        <SaveButton item={item} />
+      </QuestionPanel>
     );
   }
   if (item.category === "Requests") {
@@ -186,7 +194,7 @@ export function ItemDetail({
   back: string;
   children: ReactNode;
 }): ReactNode {
-  const load = useLoad(
+  const load = useCurrent(
     useCallback(async (signal: AbortSignal) => catalogueApi.get(id, signal), [id]),
   );
   const close = () => {

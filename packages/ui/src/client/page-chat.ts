@@ -3,6 +3,7 @@
 // there is none, and a page shows no chat parts.
 import { createContext, useContext } from "react";
 import { useEdit } from "./data/app-edit.ts";
+import type { Versioned } from "@dipper/core/browser";
 import type {
   Attachment,
   BarSelection,
@@ -17,6 +18,7 @@ export interface Message {
   /** Words from the ask box before tagging, absent for app-generated requests. */
   readonly typed?: string;
   readonly withoutNote?: string;
+  readonly preview?: Versioned;
   /** The images sent with the text. Left out when there are none. */
   readonly images?: readonly Attachment[];
   /** The CSV files sent with the text. Left out when there are none. */

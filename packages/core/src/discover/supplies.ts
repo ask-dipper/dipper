@@ -1,3 +1,5 @@
+import { gallery } from "./question-gallery.ts";
+import { knownFields } from "./members.ts";
 import { myCollections } from "./collection-store.ts";
 import { templateListings } from "./templates.ts";
 import type { AppSummary } from "@dipper/contracts";
@@ -110,13 +112,15 @@ export interface Supplies {
   readonly requests: RequestView[];
 }
 export async function supplies(ctx: Context): Promise<Supplies> {
-  const [skills, live, requests] = await Promise.all([
+  const [skills, live, requests, fields] = await Promise.all([
     skillsFor(ctx),
     liveWork(ctx),
     myRequests(ctx),
+    knownFields(ctx),
   ]);
   const items = [
     ...templateListings(ctx),
+    ...gallery(ctx, fields),
     ...exampleListings(),
     ...skills.filter((skill) => skill.name !== "shopify-sales").map(skillListing),
     ...live.items,

@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove]
 ---
 
 # Find and save work in Discover
@@ -51,6 +51,19 @@ template, the apps you used and notes referenced by surviving items.
 
 Choose a Context template in Discover to open a blank note of that type. Select a home
 and check the audience before saving. Preferences stay in Personal.
+
+### Ask and reuse questions
+
+Open Questions and choose a question. **Ask in chat** checks the data again before
+asking once as you. The example answer uses made-up numbers. No installation is
+needed. If the data is missing or restricted, check with a developer first.
+
+Choose **New question** and **Draft with Dipper** to work in a private conversation,
+or enter your wording and choose the required data here. Check the wording and
+intended audience before saving. Find your question under Library → Mine. **Share**
+opens a separate review for the people, groups or workspace who will get the
+question and its shared notes. Each person runs it with their own data access.
+Answers stay in their conversations. Use **Manage sharing** to change the audience.
 
 ## What changes and where
 

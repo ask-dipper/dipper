@@ -8,7 +8,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { SearchBox } from "../../components/search-box.tsx";
 import { Segmented } from "../../components/segmented.tsx";
-import { useLoad } from "../../data/load.ts";
+import { useCurrent } from "../context/live.ts";
 import { BookOpen } from "lucide-react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { contextPath } from "../context/notes-api.ts";
@@ -125,7 +125,7 @@ function Browse({ items, library }: ViewProps) {
 }
 
 function PageContent({ library }: { library: boolean }): ReactNode {
-  const load = useLoad(catalogueApi.list);
+  const load = useCurrent(catalogueApi.list);
   if (load.state === "loading") {
     return <p role="status">Opening Discover…</p>;
   }
