@@ -13,7 +13,7 @@ import Type from "typebox";
 import { api, run, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
-import { placesOf, type Places } from "./chat-catalog.ts";
+import { placesOf, type Places, type ReadMentions } from "./chat-catalog.ts";
 import {
   ChatStatus,
   ConversationDetail,
@@ -103,6 +103,8 @@ export interface ChatApi extends Pick<
   readonly metrics: () => Promise<readonly Metric[]>;
   /** The apps and hubs the person can open, for the ask box's @ menu. */
   readonly places: () => Promise<Places>;
+  /** Accessible note and object titles, requested only when naming one. */
+  readonly mentions?: ReadMentions;
   /** The skills the person can run, for the ask box's / menu. */
   readonly skills: () => Promise<readonly SkillSummary[]>;
   /** A PNG of the answer a call made. */
@@ -224,16 +226,16 @@ export const chatApi: ChatApi = {
   },
   metrics: async () => (await api.listMetrics()).metrics,
   places: async () => {
-    const [apps, hubs, targets] = await Promise.all([
-      api.listApps(),
-      api.listHubs(),
-      run("note.mentions", {}, MentionTargets),
-    ]);
+    const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
+    return placesOf(apps, hubs);
+  },
+  mentions: async (signal) => {
+    const targets = await run("note.mentions", {}, MentionTargets, signal);
     const notes = targets
       .filter((t) => t.kind === "Note")
       .map((t) => ({ id: t.id.slice(5), title: t.title }));
     const objects = targets.filter((t) => !["Note", "App", "Hub", "Metric"].includes(t.kind));
-    return { ...placesOf(apps, hubs), notes, objects };
+    return { notes, objects };
   },
   skills: api.listSkills,
   answerPng: async (id, callId) =>

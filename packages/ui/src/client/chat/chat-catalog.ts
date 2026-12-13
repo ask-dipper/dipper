@@ -30,7 +30,10 @@ export function placesOf(apps: readonly Shown[], hubs: readonly Shown[]): Places
   return { apps: apps.map(named), hubs: hubs.map(named) };
 }
 
+export type ReadMentions = (signal: AbortSignal) => Promise<Pick<Places, "notes" | "objects">>;
+
 interface ChatCatalog {
+  readonly mentions?: ReadMentions | undefined;
   readonly places: Places;
   readonly skills: readonly SkillSummary[];
   readonly seesImages: boolean;

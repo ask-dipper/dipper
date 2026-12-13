@@ -53,7 +53,10 @@ describe("the @ menu", () => {
       expect(box.querySelector('[data-mention="note:example"]')?.textContent).toBe("@Refund dates");
     });
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "Explain [Refund dates](note:example)" });
+    expect(onSend).toHaveBeenCalledWith({
+      text: "Explain [Refund dates](note:example)",
+      typed: "Explain",
+    });
   });
   it("lists components first, then apps, hubs, metrics, and pages, each with its kind", () => {
     const { box, rows } = show();
