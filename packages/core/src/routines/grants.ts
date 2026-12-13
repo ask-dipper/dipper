@@ -266,6 +266,8 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "skill.publish": NEVER,
   "skill.remove": NEVER,
   "app.set": { allow: "target", derive: appSetTarget },
+  "app.workbook.create": NEVER,
+  "app.workbook.edit": NEVER,
   "theme.series.set": NEVER,
   "app.discard": NEVER,
   "app.publish": singlePolicy("app", "app:", "Publish app"),

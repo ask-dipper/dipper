@@ -86,6 +86,12 @@ export function appCaptureTarget(
   context: Context,
   missing: string,
 ): { readonly url: string; readonly renderToken?: string } {
+  if (app.workbook !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      "Spreadsheet screenshots and exports aren’t available. Use app.get to read the workbook.",
+    );
+  }
   if (context.webUrl === undefined) {
     throw new CommandError("upstream", missing);
   }

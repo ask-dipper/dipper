@@ -1,7 +1,9 @@
 // Runs a write or external command once the person allowed it (concept/commands.md). Dipper runs
 // the call it kept with its question, as the conversation's owner, so what runs is exactly what
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
-import { unreadVersion } from "@dipper/core";
+import { unreadVersion, type Envelope } from "@dipper/core";
+import { WorkbookCreated } from "@dipper/core/browser";
+import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import type { CommandCall } from "../conversations/docs.ts";
@@ -50,12 +52,26 @@ async function ran(
       ? await startCreatedTestRun(as, envelope.result)
       : undefined;
   return {
+    ...openedPage(call.command, envelope),
     ok: envelope.ok,
     result: labeledText(call.command, text),
     ...(testRun === undefined
       ? {}
       : { openedConversation: testRun.conversation, testRunNote: testRun.note }),
   };
+}
+
+/** An approved write finishes outside the model's tool event stream. Keep only the page to open. */
+function openedPage(command: string, envelope: Envelope): Pick<Ran, "openedApp"> {
+  if (
+    command !== "app.workbook.create" ||
+    !envelope.ok ||
+    !Value.Check(WorkbookCreated, envelope.result)
+  ) {
+    return {};
+  }
+  const { app, title, path } = envelope.result;
+  return { openedApp: { app, title, path } };
 }
 
 const INTERRUPTED =

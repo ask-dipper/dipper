@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Create a spreadsheet in Apps, add sheets, and use formulas across tabs. Values and formatting save as you work. Share and lock it from the app menu. Upgrade step: none.
+
 ## 0.7.1
 
 - The Python sandbox now uses Python 3.14.10 and builds from pinned images with only its runtime and dependency files. Upgrade step: none.

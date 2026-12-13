@@ -320,6 +320,7 @@ export interface Ran {
   readonly ok: boolean;
   /** The command's result or error, labeled as a tool result is. */
   readonly result: string;
+  readonly openedApp?: { readonly app: string; readonly path: string; readonly title: string };
   readonly openedConversation?: string | undefined;
   readonly testRunNote?: string | undefined;
 }

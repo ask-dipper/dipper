@@ -74,6 +74,22 @@ afterEach(() => {
 });
 
 describe("a hub's page", () => {
+  it("links to a full-page spreadsheet instead of drawing an empty dashboard", async () => {
+    const app = liveApp({
+      id: "sales",
+      title: "Sales plan",
+      layout: [],
+      workbook: {
+        version: 1,
+        revision: 4,
+        sheets: [{ id: "forecast", name: "Forecast", kind: "sheet", cells: {} }],
+      },
+    });
+    show(pageApi(HUB, { getApp: async () => Promise.resolve(app) }));
+    const open = await screen.findByRole("link", { name: "Open Sales plan" });
+    expect(open.getAttribute("href")).toBe("/apps/sales");
+  });
+
   it("names the hub and links its tabs with only the shared filters", async () => {
     const { slot } = show(pageApi(HUB));
     expect(await within(slot).findByText("Growth")).toBeDefined();

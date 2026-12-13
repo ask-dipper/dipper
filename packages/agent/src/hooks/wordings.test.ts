@@ -6,6 +6,45 @@ import { WORDED, wordingOf, writeQuestion } from "./wordings.ts";
 const NONE = { title: undefined, summary: undefined };
 
 describe("a write's own words", () => {
+  it("counts the remaining changes and calls out clears after the preview", () => {
+    const cells = {
+      A1: { value: 1 },
+      A2: { value: 2 },
+      A3: { value: 3 },
+      A4: { value: 4 },
+      A5: { value: 5 },
+      B1: null,
+      B2: { value: 7 },
+      B3: { value: 8 },
+    };
+    const input = { app: "plan", revision: 1, ops: [{ op: "setCells", sheetId: "costs", cells }] };
+    const shown = { title: "Plan", summary: undefined, sheets: new Map([["costs", "Costs"]]) };
+    const description = writeQuestion("app.workbook.edit", input, shown).options[0]?.description;
+    expect(description).toContain("On Costs, also set 2 cells and clear 1 cell.");
+  });
+
+  it("states when a workbook edit clears cells and resets manual sizes", () => {
+    const input = {
+      app: "plan",
+      revision: 3,
+      ops: [
+        {
+          op: "setCells",
+          sheetId: "s",
+          cells: { A1: null, B1: { value: false }, C2: { text: "=A1" }, D4: { bold: true } },
+        },
+        { op: "setSizes", sheetId: "s", sizes: null },
+      ],
+    };
+    const shown = { title: "Plan", summary: undefined, sheets: new Map([["s", "Costs"]]) };
+    const allowing = writeQuestion("app.workbook.edit", input, shown).options[0]?.description;
+    expect(allowing).toContain("Clear Costs!A1.");
+    expect(allowing).toContain("Set Costs!B1 to false.");
+    expect(allowing).toContain('Set Costs!C2 to "=A1".');
+    expect(allowing).toContain("Set Costs!D4 to a blank cell (bold).");
+    expect(allowing).toContain("Reset row heights and column widths on Costs.");
+  });
+
   it("are kept only for commands that exist", () => {
     const names = new Set(commands.map(({ name }) => name));
     expect(WORDED.filter((name) => !names.has(name))).toEqual([]);

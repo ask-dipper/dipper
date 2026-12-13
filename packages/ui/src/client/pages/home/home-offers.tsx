@@ -20,6 +20,7 @@ import {
   PenLineIcon,
   PinIcon,
   RepeatIcon,
+  SheetIcon,
   SparklesIcon,
   XIcon,
   type LucideIcon,
@@ -91,6 +92,14 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
     icon: LayoutGridIcon,
     action: "Build an app",
     press: { sends: NEW_APP },
+    doneOnPress: true,
+  },
+  spreadsheet: {
+    title: "Create a spreadsheet",
+    about: "Build a plan with formulas across sheets and share it with your team.",
+    icon: SheetIcon,
+    action: "Open Apps",
+    press: { goes: "/apps" },
     doneOnPress: true,
   },
   "write-skill": {

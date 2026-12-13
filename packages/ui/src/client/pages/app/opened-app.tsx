@@ -20,6 +20,7 @@ import {
 } from "../../drafts/use-draft.ts";
 import { drawKey } from "../../layout/edit/draw-key.ts";
 import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
+import { WorkbookPage } from "../../workbook/page.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
 import { usePageTitle } from "../../states/title.ts";
@@ -35,7 +36,7 @@ export type PageApi = AppApi &
   MenuApi &
   PinsApi &
   DraftCalls &
-  Pick<Api, "getApp" | "listApps" | "theme" | "calendar">;
+  Pick<Api, "getApp" | "listApps" | "theme" | "calendar" | "editWorkbook">;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */
 export type Reopen = (said?: Said) => void;
@@ -142,6 +143,14 @@ function useSettingsFollowWrites(
   }, [api, id, set, writes]);
 }
 
+function useDefinition(app: LiveApp) {
+  // The app's definition alone, as a draft holds it, so the page draws both as the same app.
+  return useMemo(() => {
+    const { can: _can, draft: _draft, ...definition } = app;
+    return definition;
+  }, [app]);
+}
+
 /**
  * The app, with its icon, name, and menu in its heading. A change from the menu shows at once, and a pin
  * goes to the store search and Home read (data/pins.ts), so they show it too.
@@ -151,14 +160,10 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
   useSettingsFollowWrites(api, app.id, setSettings);
   const pins = usePins(api);
   const onEnd = useDraftEnd(reopen, true);
-  const draft = useDraft({ api, app: app.id, start, editor: app.can.edit, onEnd });
+  const draft = useDraft({ api, app: app.id, start, editor: app.can.edit && !app.workbook, onEnd });
   // Without pins, such as a Dipper with no database, the app shows as not pinned.
   const pinned = pinIds(pins).pinned.includes(app.id);
-  // The app's definition alone, as a draft holds it, so the page draws both as the same app.
-  const published = useMemo(() => {
-    const { can: _can, draft: _draft, ...definition } = app;
-    return definition;
-  }, [app]);
+  const published = useDefinition(app);
   if (settings.archived !== undefined) {
     const archived = { ...settings, archived: settings.archived };
     return (
@@ -181,19 +186,32 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
       onDraft={draft.show}
     />
   );
+  const heading = <AppHeading title={settings.title} look={settings} menu={menu} />;
   return (
     <AppMenuProvider api={api}>
       <TabTitle title={settings.title} />
-      <Drafted
-        app={published}
-        heading={<AppHeading title={settings.title} look={settings} menu={menu} />}
-        headingDescription={settings.description ?? null}
-        draft={draft}
-        editor={app.can.edit}
-        title={settings.title}
-        api={api}
-        {...page}
-      />
+      {app.workbook ? (
+        <WorkbookPage
+          app={app.id}
+          workbook={app.workbook}
+          latest={settings.workbookRevision ?? app.workbook.revision}
+          editable={settings.can.edit}
+          heading={heading}
+          save={api.editWorkbook}
+          reopen={reopen}
+        />
+      ) : (
+        <Drafted
+          app={published}
+          heading={heading}
+          headingDescription={settings.description ?? null}
+          draft={draft}
+          editor={app.can.edit}
+          title={settings.title}
+          api={api}
+          {...page}
+        />
+      )}
     </AppMenuProvider>
   );
 }
