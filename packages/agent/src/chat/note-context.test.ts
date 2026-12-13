@@ -112,3 +112,32 @@ it("makes a live app read part of the scope of this turn only", async () => {
     await agent.close();
   }
 });
+it("does not replay a direct note read in a retry or after the note is removed", async () => {
+  const { agent, ctx, seen, faux, note } = await setup();
+  try {
+    const { id } = await agent.create(email);
+    faux.setResponses(
+      rulesFirst([
+        runs("note.get", { id: note.id }, "read"),
+        answerAfter(seen, "Original answer."),
+        answerAfter(seen, "Other answer."),
+        answerAfter(seen, "Last answer."),
+      ]),
+    );
+    await agent.send(email, id, { text: "Check the note." });
+    await agent.idle(email, id);
+    expect(toolTexts(seen[0] ?? []).join(" ")).toContain("A synthetic refund lead.");
+    await agent.send(email, id, { text: "Try again.", withoutNote: note.id });
+    await agent.idle(email, id);
+    expect(JSON.stringify(seen[1])).toContain("Original answer.");
+    expect(JSON.stringify(seen[1])).not.toContain("A synthetic refund lead.");
+    expect(await runCommand("note.remove", { id: note.id, version: 1 }, ctx)).toMatchObject({
+      ok: true,
+    });
+    await agent.send(email, id, { text: "Please continue." });
+    await agent.idle(email, id);
+    expect(JSON.stringify(seen[2])).not.toContain("A synthetic refund lead.");
+  } finally {
+    await agent.close();
+  }
+});

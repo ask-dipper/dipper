@@ -106,3 +106,33 @@ it("waits for human approval and checks a shared note on every new chat after ap
     await agent.close();
   }
 });
+it("keeps the inline review but does not send a dismissed proposal back through the same chat", async () => {
+  const { agent, faux, ctx } = await setup();
+  try {
+    const seen: Message[][] = [];
+    const { id } = await agent.create(owner);
+    faux.setResponses(
+      rulesFirst([
+        runs(
+          "suggestion.propose",
+          { proposed, source: "Ledger", reason: "Explain the daily change." },
+          "propose",
+        ),
+        answerAfter(seen, "Please review it."),
+        answerAfter(seen, "Continuing."),
+      ]),
+    );
+    await agent.send(owner, id, { text: "Suggest an observation for review." });
+    await agent.idle(owner, id);
+    const transcript = JSON.stringify(await agent.get(owner, id));
+    const key = /suggestion:[\da-f-]{36}/u.exec(transcript)?.[0];
+    expect(key).toBeDefined();
+    expect(await runCommand("suggestion.dismiss", { id: key }, ctx)).toMatchObject({ ok: true });
+    await agent.send(owner, id, { text: "What next?" });
+    await agent.idle(owner, id);
+    expect(JSON.stringify(seen.at(-1))).toContain("Please review it.");
+    expect(JSON.stringify(seen.at(-1))).not.toContain(proposed.body);
+  } finally {
+    await agent.close();
+  }
+});

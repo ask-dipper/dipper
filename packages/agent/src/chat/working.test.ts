@@ -54,7 +54,7 @@ async function open() {
   return { agent, faux, clock, ctx, id, list, save };
 }
 it("asks to leave a seven-day lead, resumes it in a different chat, and never appends it to that transcript", async () => {
-  const { agent, faux, id, list } = await open();
+  const { agent, faux, id, list, ctx, save } = await open();
   try {
     const seen: Message[][] = [];
     faux.setResponses(rulesFirst([runs("working.save", lead, "save"), answerAfter(seen)]));
@@ -69,7 +69,14 @@ it("asks to leave a seven-day lead, resumes it in a different chat, and never ap
       throw new Error("The allowed lead is missing.");
     }
     expect(item.conversation).toBe(id);
-    const working = { id: item.id, version: item.version };
+    expect(
+      await runCommand("working.remove", { id: item.id, version: item.version }, ctx),
+    ).toMatchObject({ ok: true });
+    faux.setResponses([answerAfter(seen)]);
+    await agent.send(me, id, { text: "Please continue." });
+    await agent.idle(me, id);
+    expect(JSON.stringify(seen.at(-1))).not.toContain(lead.date);
+    const working = await save();
     const fresh = await agent.create(me);
     faux.setResponses([answerAfter(seen), answerAfter(seen)]);
     await agent.send(me, fresh.id, { text: "Resume this investigation.", working });

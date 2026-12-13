@@ -22,6 +22,7 @@ import {
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
+import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions } from "../conversations/questions-state.ts";
 import type { CommandCall, PendingGrant } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
@@ -181,7 +182,7 @@ export async function checkWrite(
   }
   await openWrite(runtime, { id, key, spec }, api, context);
   return {
-    block: `Dipper asked the person whether to run ${key.command} with ${key.input}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
+    block: `Dipper asked the person whether to run ${whatOf(key)}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
   };
 }
 

@@ -7,6 +7,7 @@ import {
   ToolTask,
   type Extension,
 } from "@earendil-works/pi-durable";
+import { contextSummary } from "./hooks/context-history.ts";
 import { withNoteContext } from "./hooks/note-context.ts";
 import { withCubeBatch } from "./hooks/cube-batch.ts";
 import { afterRound, runAtLimit, withLimitNotice } from "./hooks/run-limits.ts";
@@ -59,9 +60,9 @@ export function dipperExtension(runtime: Runtime): Extension {
         afterTools: async (_assistant, _results, api, context) => afterRound(runtime, api, context),
       }),
       hook(CompactionTask, {
-        beforeCompact: async (_compaction, api, context) => {
+        beforeCompact: async ({ messages }, api, context) => {
           await forgetSetRules(runtime, api, context);
-          return undefined;
+          return contextSummary(messages);
         },
       }),
     ],
