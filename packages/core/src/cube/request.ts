@@ -1,8 +1,19 @@
-// The Cube access groups required to see the full model.
+// Cube reads as the person making the request, or across the whole model when checking definitions.
 import { DIPPER_GROUP, listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
+import type { Context } from "../command.ts";
+import { loadMeta, type Meta } from "./client.ts";
 
-/** Every group in access.yaml, and Dipper's own. Together they see the whole model. */
+/** Only the definitions this person's groups and scopes let them query, on this request. */
+export async function visibleMeta({
+  cube,
+  person,
+  signal,
+}: Pick<Context, "cube" | "person" | "signal">): Promise<Meta> {
+  return loadMeta(cube, person.groups, signal);
+}
+
+/** Every group and scope in access.yaml, and Dipper's own group. Together they see the whole model. */
 export async function modelGroups(repoDir: string): Promise<string[]> {
   return [...listGroups(await readAccessFile(repoDir)), DIPPER_GROUP];
 }

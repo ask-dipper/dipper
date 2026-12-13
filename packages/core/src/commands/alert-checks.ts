@@ -7,7 +7,7 @@ import { AlertQuery, AlertRun, AlertSettings, AlertStart, CheckResult } from "..
 import { InputValues } from "../apps/inputs.ts";
 import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
-import { loadMeta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { titleOf } from "../cube/wording.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";
@@ -76,7 +76,7 @@ export const alertFromDataset = defineCommand({
   run: async ({ app: id, dataset, inputs = {} }, context) => {
     const app = await appToRead(context, id, undefined);
     const query = alertQueryOf(app, dataset, inputs, context.weekStart);
-    const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+    const meta = await visibleMeta(context);
     const known = new Map(
       meta.cubes.flatMap((cube) => cube.measures).map((measure) => [measure.name, measure]),
     );

@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { loadMeta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing, itemsToChange } from "../repo/files.ts";
 import { changeRepoFile, removeById, type Removal } from "../change-repo.ts";
@@ -124,6 +124,6 @@ const TERM_REMOVAL: Removal<Term> = {
 
 /** Warnings for each of the term's names that a metric or dimension the person sees has. */
 async function clashes(context: Context, term: Term): Promise<string[]> {
-  const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+  const meta = await visibleMeta(context);
   return clashesWithCubeModel([term], definitionsOf(meta));
 }

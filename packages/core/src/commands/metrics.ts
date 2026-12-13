@@ -2,7 +2,7 @@ import Type from "typebox";
 import { hasRole, type Person } from "../access/access.ts";
 import { visibleApps } from "../apps/files.ts";
 import { defineCommand } from "../command.ts";
-import { loadMeta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { metricsOf, withSharedTitles } from "../metrics/list.ts";
 import { MetricList } from "../metrics/result.ts";
 import { readModelReach } from "../model/view-reach.ts";
@@ -29,7 +29,7 @@ export const metricList = defineCommand({
   role: "viewer",
   run: async ({ include_unlisted }, context) => {
     const [meta, apps, reach] = await Promise.all([
-      loadMeta(context.cube, context.person.groups, context.signal),
+      visibleMeta(context),
       visibleApps(context),
       readModelReach(context.repoDir),
     ]);

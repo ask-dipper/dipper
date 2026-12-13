@@ -4,7 +4,8 @@
 // is down, run once afterwards. Each check runs as the alert's owner.
 import type { Context } from "../command.ts";
 import { coverageOf } from "../query/coverage.ts";
-import { loadMeta, membersOf } from "../cube/client.ts";
+import { membersOf } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { personalMembers } from "../cube/personal.ts";
 import { CommandError } from "../errors.ts";
 import { runCheck, type Covered } from "./check.ts";
@@ -92,7 +93,7 @@ async function send(parts: Parts, message: AlertMessage): Promise<boolean> {
 /** Whether the query reads a member flagged as personal data. True when Cube can't say. */
 async function readsPersonal(alert: Alert, context: Context): Promise<boolean> {
   try {
-    const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+    const meta = await visibleMeta(context);
     const flagged = personalMembers(meta, []);
     return membersOf(alert.query).some((member) => flagged.has(member));
   } catch (error) {

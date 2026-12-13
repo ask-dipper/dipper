@@ -1,8 +1,10 @@
 // A connection made for one request keeps the member lists it reads (CubeConnection.metas).
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { findPerson } from "../access/access.ts";
 import { checkMembers, loadMembers, loadMeta, loadQuery, type CubeConnection } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
+import { visibleMeta } from "./request.ts";
 import type { CubeQuery } from "./schema.ts";
 
 let fake: FakeCube;
@@ -25,6 +27,31 @@ const request = {
 const counted = { annotation: { measures: {}, dimensions: {}, timeDimensions: {} }, data: [] };
 
 describe("a connection that keeps its member lists", () => {
+  it("keeps a person's visible metadata separate by group, direct scope and carried scope", async () => {
+    const access = `
+people:
+  - { email: maya@acme.com, role: editor, groups: [finance], scopes: [pii] }
+  - { email: sam@acme.com, role: viewer, groups: [finance] }
+groups:
+  finance: { scopes: [profitability] }
+scopes:
+  profitability: Margins
+`;
+    const cube: CubeConnection = { ...fake.cube, metas: new Map() };
+    const maya = { cube, person: findPerson(access, "maya@acme.com") };
+    const sam = { cube, person: findPerson(access, "sam@acme.com") };
+    expect(await rejectionOf(visibleMeta({ ...maya, signal: AbortSignal.abort() }))).toBeInstanceOf(
+      Error,
+    );
+    await visibleMeta(maya);
+    await visibleMeta(sam);
+    await visibleMeta(maya);
+    expect(fake.metaReads).toEqual([
+      ["everyone", "finance", "pii", "profitability"],
+      ["everyone", "finance", "profitability"],
+    ]);
+  });
+
   it("shares lookups only for the same request, groups and draft, and checks every query", async () => {
     const email = "orders.email";
     fake.members.get("everyone")?.push({ name: email, kind: "dimension", meta: { pii: true } });

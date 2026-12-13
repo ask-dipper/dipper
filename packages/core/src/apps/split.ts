@@ -1,7 +1,8 @@
 // Ad-hoc splitting for scalar Cube datasets: lists eligible split dimensions across reachable
 // cubes/views and converts browser slice filters safely without ref expansion.
 import type { Context } from "../command.ts";
-import { loadMeta, type Meta } from "../cube/client.ts";
+import type { Meta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { personalMembers } from "../cube/personal.ts";
 import type { Filter } from "../cube/schema.ts";
 import { titleOf, wordingOf } from "../cube/wording.ts";
@@ -172,7 +173,7 @@ export async function listSplitDimensions(
     return { dimensions: [] };
   }
   const [meta, reach] = await Promise.all([
-    loadMeta(context.cube, context.person.groups, context.signal),
+    visibleMeta(context),
     readModelReach(context.repoDir).catch((): ModelReach => EMPTY_REACH),
   ]);
   const measureCubes = new Set((dataset.measures ?? []).map(cubeOf));

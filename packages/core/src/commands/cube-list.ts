@@ -6,6 +6,7 @@ import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { defineCommand } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { personalMembers } from "../cube/personal.ts";
 import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { calculationsOf } from "../cubes/calculation.ts";
@@ -39,7 +40,7 @@ export const cubeList = defineCommand({
     // Every group access.yaml names sees the whole model but the tables only Dipper reads.
     const everyGroup = listGroups(await readAccessFile(repoDir));
     const [own, whole, model, reach] = await Promise.all([
-      loadMeta(cube, person.groups, signal),
+      visibleMeta(context),
       loadMeta(cube, everyGroup, signal),
       // A model file Dipper can't read leaves the page without joins, not without its cubes.
       readModel(repoDir).catch((): Located[] => []),

@@ -1,7 +1,8 @@
 // Builds Dipper's end-to-end lineage graph by combining Dagster assets/loads (when connected),
 // Pipelines staging tables, client dbt models, Cube models/views/coverage, drafts, and consumers.
 import type { Context } from "../command.ts";
-import { loadMeta, type Meta } from "../cube/client.ts";
+import type { Meta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
 import { cubesOn } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
@@ -516,7 +517,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
       safeFeeds(context.repoDir),
       safeStaging(context),
       readClientYaml(context),
-      loadMeta(context.cube, context.person.groups, context.signal),
+      visibleMeta(context),
       safeModel(context.repoDir),
       safeReach(context.repoDir),
       freshnessOf(context).catch(() => []),

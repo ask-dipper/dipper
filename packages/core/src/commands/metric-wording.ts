@@ -3,7 +3,7 @@
 // about how it is calculated changes, so no number moves and Cube isn't asked to run it.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { loadMeta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { readModel } from "../model/model.ts";
@@ -112,7 +112,7 @@ function tidy({ title, description, aliases, icon, unlisted }: Wording): Wording
 
 /** The metric's title. Throws not_found when the person's groups can't query the metric. */
 async function titleFor(context: Context, name: string): Promise<string> {
-  const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+  const meta = await visibleMeta(context);
   const measure = meta.cubes.flatMap((cube) => cube.measures).find((one) => one.name === name);
   if (measure === undefined) {
     throw missing(name);
