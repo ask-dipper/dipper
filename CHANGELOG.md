@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.5.3
+
 - Saving or removing a source key now waits for other workspace changes. Turning on a source checks its key again before committing. Upgrade step: none.
 
 ## 0.5.2
