@@ -1,9 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { cadenceInWords } from "./cadence.ts";
 import {
-  cadenceIn,
-  hasSetting,
-  timeIn,
+  scheduleSettings,
   withCadence,
   withoutAuditSlot,
   withoutScheduleBlock,
@@ -25,14 +23,14 @@ sources:
     schedule: {start: "2025-01-01T00:00:00-05:00", refresh: "daily"}
 `;
 
-describe("cadenceIn", () => {
+describe("scheduleSettings", () => {
   it("reads nothing where the file doesn't set it, or there is no file", () => {
-    expect(cadenceIn(FILE, "sources.klaviyo.schedule.refresh")).toBeUndefined();
-    expect(cadenceIn(undefined, SETTING)).toBeUndefined();
+    expect(scheduleSettings(FILE).cadence("sources.klaviyo.schedule.refresh")).toBeUndefined();
+    expect(scheduleSettings(undefined).cadence(SETTING)).toBeUndefined();
   });
 
   it("refuses a file that doesn't parse", () => {
-    expect(() => cadenceIn("sources: [", SETTING)).toThrow(
+    expect(() => scheduleSettings("sources: [")).toThrow(
       "client.yaml in the client repo doesn't parse.",
     );
   });
@@ -74,7 +72,7 @@ describe("withTime and withoutTime", () => {
 
   it("adds the time on the line after the cadence, quoted, in a block mapping", () => {
     expect(withTime(FILE, settings, "00:00")).toBe(timed);
-    expect(timeIn(timed, settings.time)).toBe("00:00");
+    expect(scheduleSettings(timed).time(settings.time)).toBe("00:00");
   });
 
   it("replaces a time the file sets, and adds one to a flow mapping", () => {
@@ -129,29 +127,31 @@ sources:
   const BUDGETS_AT = "sources.google_sheets.company_inputs.tables.budgets.schedule.at";
 
   it("inherits the connection cadence and time when a tab omits its own schedule", () => {
-    expect(hasSetting(SHEETS, TARGETS_REFRESH)).toBe(false);
-    expect(cadenceIn(SHEETS, TARGETS_REFRESH)).toBe("daily");
-    expect(timeIn(SHEETS, TARGETS_AT)).toBe("06:00");
-    expect(cadenceIn(SHEETS, BUDGETS_REFRESH)).toBe("hourly");
-    expect(timeIn(SHEETS, BUDGETS_AT)).toBeUndefined();
+    const settings = scheduleSettings(SHEETS);
+    expect(settings.scalar(TARGETS_REFRESH)).toBeUndefined();
+    expect(settings.cadence(TARGETS_REFRESH)).toBe("daily");
+    expect(settings.time(TARGETS_AT)).toBe("06:00");
+    expect(settings.cadence(BUDGETS_REFRESH)).toBe("hourly");
+    expect(settings.time(BUDGETS_AT)).toBeUndefined();
   });
 
   it("writes a tab's own schedule block on override and can remove it on rollback", () => {
     const updated = withCadence(SHEETS, TARGETS_REFRESH, "hourly");
-    expect(hasSetting(updated, TARGETS_REFRESH)).toBe(true);
-    expect(cadenceIn(updated, TARGETS_REFRESH)).toBe("hourly");
-    expect(cadenceIn(updated, "sources.google_sheets.company_inputs.schedule.refresh")).toBe(
-      "daily",
-    );
+    const changed = scheduleSettings(updated);
+    expect(changed.scalar(TARGETS_REFRESH)).toBeDefined();
+    expect(changed.cadence(TARGETS_REFRESH)).toBe("hourly");
+    expect(changed.cadence("sources.google_sheets.company_inputs.schedule.refresh")).toBe("daily");
     const rolledBack = withoutScheduleBlock(updated, TARGETS_REFRESH);
-    expect(hasSetting(rolledBack, TARGETS_REFRESH)).toBe(false);
-    expect(cadenceIn(rolledBack, TARGETS_REFRESH)).toBe("daily");
+    const restored = scheduleSettings(rolledBack);
+    expect(restored.scalar(TARGETS_REFRESH)).toBeUndefined();
+    expect(restored.cadence(TARGETS_REFRESH)).toBe("daily");
   });
 
   it("writes a tab's schedule with inherited cadence when setting a time on an inherited tab", () => {
     const updated = withTime(SHEETS, { cadence: TARGETS_REFRESH, time: TARGETS_AT }, "08:30");
-    expect(cadenceIn(updated, TARGETS_REFRESH)).toBe("daily");
-    expect(timeIn(updated, TARGETS_AT)).toBe("08:30");
+    const changed = scheduleSettings(updated);
+    expect(changed.cadence(TARGETS_REFRESH)).toBe("daily");
+    expect(changed.time(TARGETS_AT)).toBe("08:30");
   });
 });
 
@@ -177,12 +177,12 @@ describe("audit time overrides and withoutAuditSlot", () => {
         '      refresh: hourly # orders move all day\n      audits:\n        daily:\n          at: "04:00"\n',
       ),
     );
-    expect(timeIn(added, dailyAudit.time)).toBe("04:00");
+    expect(scheduleSettings(added).time(dailyAudit.time)).toBe("04:00");
     const updated = withTime(added, dailyAudit, "05:30");
-    expect(timeIn(updated, dailyAudit.time)).toBe("05:30");
+    expect(scheduleSettings(updated).time(dailyAudit.time)).toBe("05:30");
 
     const withBoth = withTime(added, weeklyAudit, "02:15");
-    expect(timeIn(withBoth, weeklyAudit.time)).toBe("02:15");
+    expect(scheduleSettings(withBoth).time(weeklyAudit.time)).toBe("02:15");
     expect(withoutTime(withBoth, dailyAudit.time)).toBe(
       FILE.replace(
         "      refresh: hourly # orders move all day\n",
@@ -215,6 +215,8 @@ sources:
       },
       "02:00",
     );
-    expect(timeIn(filled, "sources.klaviyo.schedule.audits.weekly.at")).toBe("02:00");
+    expect(scheduleSettings(filled).time("sources.klaviyo.schedule.audits.weekly.at")).toBe(
+      "02:00",
+    );
   });
 });

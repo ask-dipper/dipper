@@ -12,16 +12,6 @@ import { Day } from "./history.ts";
 /** The file's path in the client repo. */
 export const CLIENT_YAML = "client.yaml";
 
-/** The scalar at a dotted setting, such as sources.shopify_orders.schedule.refresh. */
-function scalarAt(text: string | undefined, setting: string): Scalar | undefined {
-  if (text === undefined) {
-    return undefined;
-  }
-  const doc = parseClientYaml(text);
-  const node: unknown = doc.getIn(setting.split("."), true);
-  return isScalar(node) ? node : undefined;
-}
-
 /** A per-tab schedule setting that inherits from its connection's schedule when unset. */
 const TAB_SCHEDULE = /^(sources\.[^.]+\.[^.]+)\.tables\.([^.]+)\.(schedule\.(?:refresh|at))$/u;
 
@@ -33,38 +23,49 @@ function fallbackSetting(setting: string): string | undefined {
   return conn !== undefined && field !== undefined ? `${conn}.${field}` : undefined;
 }
 
-/** Whether client.yaml sets the exact scalar at setting (without falling back). */
-export const hasSetting = (text: string | undefined, setting: string): boolean =>
-  scalarAt(text, setting) !== undefined;
-
-/** The cadence the setting gives now, or undefined when client.yaml doesn't set it. */
-export function cadenceIn(text: string | undefined, setting: string): string | undefined {
-  const own = scalarAt(text, setting)?.value;
-  if (typeof own === "string") {
-    return own;
-  }
-  const fallback = fallbackSetting(setting);
-  const inherited = fallback === undefined ? undefined : scalarAt(text, fallback)?.value;
-  return typeof inherited === "string" ? inherited : undefined;
+export interface ScheduleSettings {
+  readonly text: string | undefined;
+  readonly scalar: (setting: string) => Scalar | undefined;
+  readonly cadence: (setting: string) => string | undefined;
+  readonly time: (setting: string | undefined) => string | undefined;
 }
 
-/** The time of day the setting gives now, such as 00:00, or undefined when the file gives none. */
-export function timeIn(text: string | undefined, setting: string): string | undefined {
-  const own = scalarAt(text, setting)?.value;
-  if (typeof own === "string" && /^\d{2}:\d{2}$/u.test(own)) {
-    return own;
+/** Each lookup, including per-tab fallbacks, reads the same copy of client.yaml. */
+export function scheduleSettings(text: string | undefined): ScheduleSettings {
+  const doc = text === undefined ? undefined : parseClientYaml(text);
+
+  function scalar(setting: string) {
+    const node: unknown = doc?.getIn(setting.split("."), true);
+    return isScalar(node) ? node : undefined;
   }
-  const fallback = fallbackSetting(setting);
-  if (fallback === undefined) {
-    return undefined;
+
+  function stringAt(setting: string | undefined) {
+    const value = setting === undefined ? undefined : scalar(setting)?.value;
+    return typeof value === "string" ? value : undefined;
   }
-  // Only inherit the connection's time of day when the tab has no schedule block of its own.
-  const ownRefresh = setting.replace(/\.at$/u, ".refresh");
-  if (scalarAt(text, ownRefresh) !== undefined) {
-    return undefined;
+
+  function cadence(setting: string) {
+    return stringAt(setting) ?? stringAt(fallbackSetting(setting));
   }
-  const inherited = scalarAt(text, fallback)?.value;
-  return typeof inherited === "string" && /^\d{2}:\d{2}$/u.test(inherited) ? inherited : undefined;
+
+  function timeAt(setting: string | undefined) {
+    const at = stringAt(setting);
+    return at !== undefined && /^\d{2}:\d{2}$/u.test(at) ? at : undefined;
+  }
+
+  function time(setting: string | undefined) {
+    const own = timeAt(setting);
+    if (setting === undefined || own !== undefined) {
+      return own;
+    }
+    // A tab with its own cadence never inherits the connection's time of day.
+    const fallback = fallbackSetting(setting);
+    return fallback === undefined || scalar(setting.replace(/\.at$/u, ".refresh")) !== undefined
+      ? undefined
+      : timeAt(fallback);
+  }
+
+  return { text, scalar, cadence, time };
 }
 
 /** The value as written in the file, in the quotes the old one had. */
@@ -118,7 +119,7 @@ export function withoutScheduleBlock(
  * schedule block. Throws not_found when client.yaml doesn't set it.
  */
 export function withCadence(text: string | undefined, setting: string, cadence: string): string {
-  const node = scalarAt(text, setting);
+  const node = scheduleSettings(text).scalar(setting);
   const range = node?.range;
   if (text !== undefined && node !== undefined && range !== undefined && range !== null) {
     const [start, end] = range;
@@ -206,7 +207,9 @@ function addedAfter(text: string, after: Placed, entry: string): string {
 /** Writes a tab's schedule with its inherited cadence and a new time of day, when applicable. */
 function withInheritedTime(text: string, cadenceSetting: string, time: string): string | undefined {
   const inherited =
-    fallbackSetting(cadenceSetting) === undefined ? undefined : cadenceIn(text, cadenceSetting);
+    fallbackSetting(cadenceSetting) === undefined
+      ? undefined
+      : scheduleSettings(text).cadence(cadenceSetting);
   return inherited === undefined
     ? undefined
     : withTabSchedule(text, cadenceSetting, { refresh: inherited, at: time });
@@ -368,7 +371,7 @@ export function withTime(
   settings: { readonly cadence: string; readonly time: string },
   time: string,
 ): string {
-  if (scalarAt(text, settings.time) !== undefined) {
+  if (scheduleSettings(text).scalar(settings.time) !== undefined) {
     return withCadence(text, settings.time, time);
   }
   if (text !== undefined && AUDIT_TIME.test(settings.time)) {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Context } from "../command.ts";
 import { ifMissing } from "../repo/files.ts";
 import type { Load } from "./runner.ts";
-import { CLIENT_YAML, cadenceIn, timeIn } from "./client-yaml.ts";
+import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
 
 /** client.yaml as it is in the client repo, or undefined when it has none. */
 export async function readClientYaml(
@@ -14,22 +14,19 @@ export async function readClientYaml(
   return readFile(join(context.repoDir, CLIENT_YAML), "utf8").catch(ifMissing(undefined));
 }
 
-function withCurrent(load: Load, text: string | undefined): Load {
+function withCurrent(load: Load, settings: ScheduleSettings): Load {
   const schedules = load.schedules.map((schedule) => {
-    const { cadence, timeSetting } = schedule;
-    if (cadence !== undefined) {
-      const current = cadenceIn(text, cadence.setting);
-      if (current === undefined) {
-        return schedule;
-      }
-      const at = cadence.timeSetting === undefined ? undefined : timeIn(text, cadence.timeSetting);
-      return { ...schedule, cadence: { ...cadence, current, ...(at === undefined ? {} : { at }) } };
-    }
-    if (timeSetting !== undefined) {
-      const at = timeIn(text, timeSetting);
+    const { cadence } = schedule;
+    if (cadence === undefined) {
+      const at = settings.time(schedule.timeSetting);
       return at === undefined ? schedule : { ...schedule, at };
     }
-    return schedule;
+    const current = settings.cadence(cadence.setting);
+    if (current === undefined) {
+      return schedule;
+    }
+    const at = settings.time(cadence.timeSetting);
+    return { ...schedule, cadence: { ...cadence, current, ...(at === undefined ? {} : { at }) } };
   });
   return { ...load, schedules };
 }
@@ -44,14 +41,6 @@ export async function withCurrentCadences(
       ({ cadence, timeSetting }) => cadence !== undefined || timeSetting !== undefined,
     ),
   );
-  const text = timed ? await readClientYaml(context) : undefined;
-  return loads.map((load) => withCurrent(load, text));
-}
-
-/** One load, as withCurrentCadences gives it. */
-export async function withCurrentCadence(
-  context: Pick<Context, "repoDir">,
-  load: Load,
-): Promise<Load> {
-  return withCurrent(load, await readClientYaml(context));
+  const settings = scheduleSettings(timed ? await readClientYaml(context) : undefined);
+  return loads.map((load) => withCurrent(load, settings));
 }

@@ -6,7 +6,7 @@ import type { Static } from "typebox";
 import { scheduleInWords } from "../schedule/words.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { cadenceIn, timeIn, withoutTime, withTime } from "./client-yaml.ts";
+import { scheduleSettings, withoutTime, withTime } from "./client-yaml.ts";
 import { changeSchedule } from "./change-schedule.ts";
 import { readClientYaml } from "./current.ts";
 import { namedSchedule } from "./guard.ts";
@@ -61,8 +61,8 @@ async function timedSchedule(context: Context, input: TimeInput) {
 /** What the change would be, refused before anything is written when it can't be made. */
 async function planned(context: Context, input: TimeInput) {
   const { found, named, audit, settings } = await timedSchedule(context, input);
-  const text = await readClientYaml(context);
-  const cadence = cadenceIn(text, settings.cadence);
+  const current = scheduleSettings(await readClientYaml(context));
+  const cadence = current.cadence(settings.cadence);
   if (cadence === undefined) {
     throw new CommandError(
       "not_found",
@@ -75,7 +75,7 @@ async function planned(context: Context, input: TimeInput) {
       `${input.load} runs ${cadence.replaceAll("_", " ")}, which has no time of day. Only a daily or weekly schedule takes one: load.cadence.set changes how often it runs.`,
     );
   }
-  const from = timeIn(text, settings.time);
+  const from = current.time(settings.time);
   const cron = cronAt(named.cron, input.at);
   const change: TimeChange = {
     setting: settings.time,

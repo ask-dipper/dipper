@@ -2,8 +2,8 @@
 // client.yaml gives each schedule now, and where its source comes from.
 import type { Context } from "../command.ts";
 import type { Load } from "./runner.ts";
-import { withCurrentCadence, withCurrentCadences } from "./current.ts";
-import { withOrigin, withOrigins } from "./origin.ts";
+import { withCurrentCadences } from "./current.ts";
+import { withOrigins } from "./origin.ts";
 
 type Reads = Pick<Context, "repoDir" | "sources">;
 
@@ -14,5 +14,6 @@ export async function loadsShown(context: Reads, loads: readonly Load[]): Promis
 
 /** One load as Dipper shows it. */
 export async function loadShown(context: Reads, load: Load): Promise<Load> {
-  return withOrigin(context, await withCurrentCadence(context, load));
+  const [shown] = await loadsShown(context, [load]);
+  return shown ?? load;
 }

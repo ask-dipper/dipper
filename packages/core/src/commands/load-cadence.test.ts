@@ -71,14 +71,19 @@ const input = (cadence: string, schedule = "shopify_orders_refresh_schedule") =>
 });
 
 describe("load.list", () => {
-  it("gives a schedule client.yaml times the cadence the file gives it now", async () => {
-    const { context } = await setUp("sam@acme.com");
+  it("reads the current cadence from client.yaml on each listing", async () => {
+    const { context, repoDir } = await setUp("sam@acme.com");
     const listed = await runCommand("load.list", {}, context);
     expect(listed).toMatchObject({
       ok: true,
       result: {
         loads: [{ schedules: [{ cadence: { setting: SETTING, current: "hourly" } }, {}] }],
       },
+    });
+    await writeFile(join(repoDir, "client.yaml"), CLIENT_YAML.replace("hourly", "daily"));
+    expect(await runCommand("load.list", {}, context)).toMatchObject({
+      ok: true,
+      result: { loads: [{ schedules: [{ cadence: { current: "daily" } }, {}] }] },
     });
   });
 });
