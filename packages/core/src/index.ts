@@ -11,7 +11,14 @@ export {
   type McpProfile,
   type Surface,
 } from "./command.ts";
-export { listPeople, parseAccess, type Access, type Person, type Role } from "./access/access.ts";
+export {
+  listPeople,
+  parseAccess,
+  policyNamesOf,
+  type Access,
+  type Person,
+  type Role,
+} from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { builds } from "./guide/pages.ts";
 export { readAccessFile } from "./access/file.ts";

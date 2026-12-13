@@ -9,6 +9,7 @@ import {
   type WarehouseSource,
 } from "@dipper/contracts";
 import { startFakeCube } from "../cube/fake.ts";
+import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
@@ -445,6 +446,20 @@ it("never treats a refused query token as a temporary load failure", async () =>
     fake.replies.push(channels(["Web", 10], ["Email", 20]));
     expect(await read(sheetId, "B3", 2)).toEqual([20]);
   }
+});
+
+it("reads fresh values when the same reader loses a scope but stays in the same groups", async () => {
+  await fromChannels();
+  const sam = repo.as(viewer);
+  const scoped = { ...sam, person: { ...sam.person, scopes: ["pii"] } };
+  const input = { app, sheetId, revision: 2, range: "B3" };
+  fake.replies.push(channels(["Web", 10], ["Email", 42]));
+  expect(await runCommand("app.workbook.read", input, scoped)).toMatchObject({
+    ok: true,
+    result: { cells: [{ result: 42 }] },
+  });
+  fake.replies.push(channels(["Web", 10], ["Email", 20]));
+  expect(await read(sheetId, "B3", 2, viewer)).toEqual([20]);
 });
 
 it("doesn't trust cached values after a model removal, a scope loss, or a change in app sharing", async () => {

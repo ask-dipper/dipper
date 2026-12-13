@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { findPerson } from "../access/access.ts";
 import { CubeQuery } from "../cube/schema.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
@@ -101,6 +102,22 @@ async function runTogether(
 }
 
 describe("query.run", () => {
+  it("sends Cube each group and scope once, including direct and carried scopes", async () => {
+    const access = `
+people:
+  - { email: li@acme.com, role: viewer, groups: [finance], scopes: [pii] }
+groups:
+  finance: { scopes: [pii, profitability] }
+scopes:
+  profitability: Margins
+`;
+    const person = findPerson(access, "li@acme.com");
+    cube.replies.push(reply([]));
+    const result = await runCommand("query.run", byChannel, { ...context, person });
+    expect(result.ok).toBe(true);
+    expect(cube.metaReads).toContainEqual(["everyone", "finance", "pii", "profitability"]);
+  });
+
   it("sends segments, nested filters, ungrouped, and a sort by granularity to Cube", async () => {
     cube.replies.push(reply([]));
     const query = {

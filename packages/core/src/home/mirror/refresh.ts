@@ -2,10 +2,11 @@
 // person's Home shows today, which is the client's metrics and each person's own, over the days
 // each person chose. It reads as every group together, so the mirror holds each tile whoever may
 // see it, and home.metric.run checks the reader.
+import { modelAccess } from "../../access/access.ts";
+import { readAccessFile } from "../../access/file.ts";
 import { parseCron, lastDue } from "../../schedule/cron.ts";
 import type { Context } from "../../command.ts";
-import { loadMeta } from "../../cube/client.ts";
-import { modelGroups } from "../../cube/request.ts";
+import { visibleMeta } from "../../cube/request.ts";
 import { CommandError } from "../../errors.ts";
 import { datedMetrics, dayOf, readTile } from "../tile.ts";
 import type { HomeRange } from "../../metrics/result.ts";
@@ -51,16 +52,16 @@ async function tilesInUse(parts: MirrorParts, dated: ReadonlySet<string>): Promi
  * Cube can't answer is counted and left as it was, and the rest are still read.
  */
 export async function refreshHomeMirror(parts: MirrorParts): Promise<Refreshed> {
-  const groups = await modelGroups(parts.repoDir);
-  // No person reads here: Dipper does, as every group, from no surface. It carries the CLI's.
+  const access = modelAccess(await readAccessFile(parts.repoDir));
+  // Dipper reads for the whole model. No person or client surface is making the request.
   const context: Context = {
     ...parts,
-    person: { email: "dipper", role: "viewer", admin: false, support: false, groups },
+    person: { email: "dipper", role: "viewer", admin: false, support: false, ...access },
     surface: { name: "cli" },
   };
   const started = parts.now().toISOString();
   const { today } = dayOf(context);
-  const meta = await loadMeta(parts.cube, groups, parts.signal);
+  const meta = await visibleMeta(context);
   const dated = new Set(datedMetrics(meta).map(({ name }) => name));
   let tiles = 0;
   let failed = 0;

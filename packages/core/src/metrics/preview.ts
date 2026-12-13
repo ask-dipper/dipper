@@ -4,6 +4,7 @@
 // own groups, so a preview shows nobody data their groups can't query.
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers, loadQuery, type CubeConnection } from "../cube/client.ts";
 import { requestFor } from "../query/request.ts";
@@ -74,7 +75,7 @@ export function hiddenFrom(
   visibleTo: readonly string[],
   noun: Noun,
 ): string | undefined {
-  if (visibleTo.some((group) => context.person.groups.includes(group))) {
+  if (policyNamesOf(context.person).some((name) => visibleTo.includes(name))) {
     return undefined;
   }
   const those = visibleTo.length === 1 ? "that group" : "one of those groups";
@@ -123,7 +124,7 @@ export async function previewMetric(
  * when the person's groups can't query it now: a preview shows nobody data they can't query.
  */
 async function numbersNow(context: Context, plan: Plan): Promise<MetricPreview["before"]> {
-  const visible = await loadMembers(context.cube, context.person.groups);
+  const visible = await loadMembers(context.cube, policyNamesOf(context.person));
   if (!visible.has(plan.name)) {
     return undefined;
   }
@@ -144,7 +145,7 @@ async function beside(
   if (asked !== undefined) {
     return [...new Set(asked)].slice(0, MOST_COMPARED);
   }
-  const visible = await loadMembers(cube, context.person.groups);
+  const visible = await loadMembers(cube, policyNamesOf(context.person));
   return names.filter((name) => visible.has(name)).slice(0, MOST_COMPARED);
 }
 

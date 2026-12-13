@@ -1,15 +1,16 @@
 // Assembles the Cube adapter request from the command context.
+import { policyNamesOf } from "../access/access.ts";
 import { modelGroups } from "../cube/request.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import type { Context } from "../command.ts";
 import type { LoadRequest } from "../cube/client.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 
-/** A query in the person's groups and the client's time zone, stopped when the caller stops. */
+/** A query with the person's groups and scopes, in the client's time zone, stopped with the caller. */
 export function requestFor(context: Context, query: CubeQuery): LoadRequest {
   return {
     query,
-    groups: context.person.groups,
+    groups: policyNamesOf(context.person),
     timezone: context.timezone,
     signal: context.signal,
     readJoinReach: async () => readModelReach(context.repoDir),

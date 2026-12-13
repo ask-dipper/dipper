@@ -1,7 +1,7 @@
 // Events from the client repo's events.yaml (concept/business-context.md#events): what happened,
 // or will happen, on which days. A person reads only the events their groups allow.
 import Type from "typebox";
-import type { Person } from "../access/access.ts";
+import { policyNamesOf, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { Event, lastDay, type EventType } from "./event.ts";
 import { checkRepoFile, itemsOf } from "../repo/files.ts";
@@ -75,10 +75,10 @@ function repeatedIds(events: readonly Event[]): string[] {
     .map(([id]) => `More than one event has the id ${id}. Give each its own.`);
 }
 
-/** Whether the person's groups allow the event. One without `access` is for everyone. */
+/** Older events may name scopes as well as groups. One without `access` is for everyone. */
 export function canSeeEvent(person: Person, event: Pick<Event, "access">): boolean {
   const groups = event.access?.groups;
-  return groups === undefined || groups.some((group) => person.groups.includes(group));
+  return groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
 }
 
 /** Whether the event has a day in the range. */

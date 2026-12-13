@@ -2,7 +2,7 @@
 // Editors change events with no approval, like terms, since an event changes no number. Each
 // change commits like a publish.
 import Type from "typebox";
-import { listGroups } from "../access/access.ts";
+import { listGroups, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { modelGroups } from "../cube/request.ts";
@@ -161,7 +161,7 @@ async function groupsIn(repoDir: string): Promise<string[]> {
 
 function viewerOf(context: Context) {
   return {
-    groups: context.person.groups,
+    groups: policyNamesOf(context.person),
     timezone: context.timezone,
     signal: context.signal,
     modelGroups: async () => modelGroups(context.repoDir),

@@ -1,5 +1,5 @@
 // Cube reads as the person making the request, or across the whole model when checking definitions.
-import { DIPPER_GROUP, listGroups } from "../access/access.ts";
+import { modelAccess, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "./client.ts";
@@ -10,10 +10,10 @@ export async function visibleMeta({
   person,
   signal,
 }: Pick<Context, "cube" | "person" | "signal">): Promise<Meta> {
-  return loadMeta(cube, person.groups, signal);
+  return loadMeta(cube, policyNamesOf(person), signal);
 }
 
 /** Every group and scope in access.yaml, and Dipper's own group. Together they see the whole model. */
 export async function modelGroups(repoDir: string): Promise<string[]> {
-  return [...listGroups(await readAccessFile(repoDir)), DIPPER_GROUP];
+  return policyNamesOf(modelAccess(await readAccessFile(repoDir)));
 }

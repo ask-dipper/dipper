@@ -1,6 +1,7 @@
 // The numbers a cube's draft moves (concept/metrics.md#changing-the-model): each metric the draft
 // changes, as the live model has it and as the draft makes it, over the same periods. Cube runs
 // both with the person's own groups, so a preview shows nobody data their groups can't query.
+import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers, type CubeConnection } from "../cube/client.ts";
 import { CommandError } from "../errors.ts";
@@ -42,7 +43,7 @@ export async function editNumbers(context: Context, plan: CubeEditPlan): Promise
   if (plan.changed.length === 0) {
     return [];
   }
-  const { groups } = context.person;
+  const groups = policyNamesOf(context.person);
   const now = await loadMembers(context.cube, groups);
   return withCubeDraft(context, plan, async (cube) => {
     const drafted = await loadMembers(cube, groups);

@@ -94,6 +94,11 @@ export function teamsOf(person: Person): string[] {
   return person.groups.filter((group) => !scopes.includes(group));
 }
 
+/** Cube policies, events and skills can name either a group or a scope. */
+export function policyNamesOf({ groups, scopes }: Pick<Person, "groups" | "scopes">): string[] {
+  return [...new Set([...groups, ...(scopes ?? [])])];
+}
+
 /** True when the person's role is the needed role or a higher one. */
 export function hasRole(person: Person, needed: Role): boolean {
   return ROLE_RANK[person.role] >= ROLE_RANK[needed];
@@ -259,6 +264,15 @@ export function parseAccess(accessYaml: string): Access {
 // Only lookups reuse the parsed file. Edits call parseAccess directly. The permission checks
 // run for the person and the exact text read for this request.
 const currentAccess = latestParsed(parseAccess);
+
+/** For whole-model reads only. Dipper sees every group and scope, including its own group. */
+export function modelAccess(accessYaml: string): Required<Pick<Person, "groups" | "scopes">> {
+  const { groups, scopes } = currentAccess(accessYaml);
+  return {
+    groups: [...groups.map(({ name }) => name), DIPPER_GROUP],
+    scopes: scopes.map(({ name }) => name),
+  };
+}
 
 /**
  * Every name Cube can get for a person: `everyone`, the scopes, then the groups. A cube's access

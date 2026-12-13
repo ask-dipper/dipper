@@ -2,6 +2,7 @@
 // its cube's metrics over the rows it matches, beside the same metrics over every row, for the
 // last 30 completed days. Cube runs it from a draft the live model never holds, with the
 // person's own groups.
+import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers, loadQuery, type CubeConnection } from "../cube/client.ts";
 import { requestFor } from "../query/request.ts";
@@ -56,7 +57,7 @@ export async function previewSegment(
     return { ...shown, hidden, metrics: [], matched: null, all: null, share: null };
   }
   return withCubeDraft(context, plan, async (cube) => {
-    const metrics = shownBy(home, await loadMembers(cube, context.person.groups));
+    const metrics = shownBy(home, await loadMembers(cube, policyNamesOf(context.person)));
     if (metrics.length === 0) {
       throw new CommandError(
         "invalid_input",

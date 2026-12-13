@@ -38,6 +38,17 @@ async function repoWithSkills(
 }
 
 describe("skill.list", () => {
+  it("still checks a scope named in an older skill's access", async () => {
+    const repoDir = await repoWithSkills({ "margin-check": MARGINS.replace("[finance]", "[pii]") });
+    const li = contextIn(repoDir, "li@acme.com", cube);
+    expect(await runCommand("skill.list", {}, li)).toMatchObject({ ok: true, result: [] });
+    const scoped = { ...li, person: { ...li.person, scopes: ["pii"] } };
+    expect(await runCommand("skill.list", {}, scoped)).toMatchObject({
+      ok: true,
+      result: [{ name: "margin-check" }],
+    });
+  });
+
   it("lists each skill the person can run, by name, with its description", async () => {
     const repoDir = await repoWithSkills({ "weekly-review": REVIEW, "margin-check": MARGINS });
     const listed = await runCommand("skill.list", {}, contextIn(repoDir, "li@acme.com", cube));
