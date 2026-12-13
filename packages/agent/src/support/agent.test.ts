@@ -175,6 +175,10 @@ test("local discovery sees only the opening words and preloads only allowed remo
     /Expanded text|Private page|Follow up|source\.add:|query\.run:|Preloaded sample/,
   );
   expect(calls).toEqual(["command.describe", "command.describe"]);
+  expect((await agent.get(email, id))?.discovery).toEqual({
+    status: "preloaded",
+    commands: ["app.list"],
+  });
   expect(prompts[0]).toContain("Preloaded sample");
   expect(prompts[0]).not.toMatch(/guest@example.org|Private restriction|hub\.list: 95%/);
 });

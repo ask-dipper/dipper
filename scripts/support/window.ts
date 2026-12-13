@@ -19,6 +19,8 @@ const Connected = Type.Object({ type: Type.Literal("connect") });
 const Request = Type.Object({
   type: Type.Literal("page"),
   id: Type.String({ maxLength: 64 }),
+  // Set only by the isolated content script, outside the page-supplied data.
+  fromComposer: Type.Optional(Type.Boolean()),
   data: Type.Union([
     Type.Object({
       method: Type.String(),
@@ -146,7 +148,9 @@ function respond(
     const { id, data } = message;
     const page = connection.page();
     const value = await (
-      "watch" in data ? events.read(data.watch) : chat(data.method, data.path, data.body)
+      "watch" in data
+        ? events.read(data.watch)
+        : chat(data.method, data.path, data.body, message.fromComposer)
     ).catch(() => unavailable);
     if (!connection.closed() && page === connection.page()) {
       send({ type: "result", id, value });

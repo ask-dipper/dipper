@@ -3,7 +3,7 @@
 // for what went wrong.
 import { counted } from "../data/format.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
-import { MENTION_TAGS, type AnalysisResult } from "@dipper/core/browser";
+import { MENTION_TAGS, listed, type AnalysisResult } from "@dipper/core/browser";
 import {
   ChevronRightIcon,
   CircleAlertIcon,
@@ -28,7 +28,13 @@ import { skillRun, skillTitle } from "./skills.ts";
 import { activityLines } from "./steps.ts";
 import { BarChip, NodeChip } from "./selection-chip.tsx";
 import { FileChip } from "./attachments.tsx";
-import type { BarSelection, DriverNodeSelection, FileRef, Script } from "@dipper/agent/browser";
+import type {
+  BarSelection,
+  DiscoveryActivity,
+  DriverNodeSelection,
+  FileRef,
+  Script,
+} from "@dipper/agent/browser";
 
 // The Markdown renderer is a large part of the app's code and only an answer draws with it, so it
 // loads with the first answer and not with the page. Once loaded, an answer draws with it at once.
@@ -327,6 +333,7 @@ export function DipperLine({ text }: { readonly text: string }): ReactNode {
 /** The commands a finished answer ran, folded into one line that opens to list them. */
 interface ActivityProps {
   readonly steps: readonly Step[];
+  readonly discovery?: DiscoveryActivity;
   /** What the statistics commands among the steps found. */
   readonly analyses?: readonly AnalysisResult[] | undefined;
   /** The code runs among the steps, with their scripts. */
@@ -373,10 +380,30 @@ function Unasked(): ReactNode {
   );
 }
 
-export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
+function DiscoveryLine({ activity }: { readonly activity: DiscoveryActivity }): ReactNode {
+  switch (activity.status) {
+    case "preloaded":
+      return (
+        <li>
+          Preloaded {counted(activity.commands.length, "command")}
+          <div className="font-mono text-[11.5px] text-fg-3">{listed(activity.commands)}</div>
+        </li>
+      );
+    case "ranked":
+      return <li>Ranked commands without preloading them</li>;
+    case "empty":
+      return <li>Found no matching commands to preload</li>;
+    case "timeout":
+      return <li>Command preloading timed out</li>;
+    case "unavailable":
+      return <li>Command preloading was unavailable</li>;
+  }
+}
+
+export function ActivityLine({ steps, discovery, ...props }: ActivityProps): ReactNode {
   const [open, setOpen] = useState(false);
   const found = foundIn(props);
-  const count = steps.length;
+  const count = steps.length + (discovery ? 1 : 0);
   const unasked = steps.flatMap((step) => (step.unasked === undefined ? [] : [step.unasked]));
   return (
     <div
@@ -401,6 +428,7 @@ export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
       </button>
       {open ? (
         <ul className="ml-5 flex min-w-0 flex-col gap-0.5 text-[12.5px] wrap-anywhere text-fg-2">
+          {discovery ? <DiscoveryLine activity={discovery} /> : null}
           {activityLines(steps).map((text) => (
             <li key={text}>{text}</li>
           ))}

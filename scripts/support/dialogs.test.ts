@@ -19,11 +19,14 @@ test("sends only reviewed text as data and identifies the account, workspace and
   }
   expect(prompts[0]).toContain("OpenAI");
   expect(prompts[0]).toContain("gpt-6.2-sol");
+  expect(prompts[0]).toContain("this chat");
+  expect(prompts[0]).toContain("follow-ups");
   expect(prompts[1]).toContain("app.create");
   expect(prompts[0]).not.toContain("TypeSafe");
   expect(await dialogs.approve("Selected text", true)).toBe(true);
   expect(prompts[2]).toContain("TypeSafe");
-  expect(prompts[2]).toContain("Jev");
+  expect(prompts[2]).toContain("opening text");
+  expect(prompts[2]).not.toContain("Jev");
 });
 
 test("overlapping prompts and system dialog failures never grant permission", async () => {

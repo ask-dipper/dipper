@@ -116,6 +116,57 @@ async function ask(page: Page) {
   await page.getByText("From this Mac.", { exact: false }).first().waitFor();
 }
 
+test("the same chat accepts Enter and Send, but a web page cannot initiate follow-ups", async () => {
+  const { page, origin, paths } = await acme();
+  const approved: string[] = [];
+  const close = await attachChat(
+    page,
+    { email, origin },
+    scriptedSupport(["From this Mac.", "Keyboard follow-up.", "Button follow-up."]),
+    {
+      approve: async (preview) => {
+        approved.push(preview);
+        return Promise.resolve(true);
+      },
+      approveDraft: async () => Promise.resolve(false),
+    },
+  );
+  onTestFinished(close);
+  await page.goto(`${origin}/#dipper-pi`);
+  await ask(page);
+  const panel = page.getByRole("complementary", { name: "Ask Dipper" });
+  const editor = panel.locator('[contenteditable="true"]').first();
+  await editor.click();
+  await page.keyboard.insertText("What about orders?");
+  await page.keyboard.press("Enter");
+  await page.getByText("Keyboard follow-up.", { exact: false }).first().waitFor({ timeout: 5000 });
+  await page.reload();
+  await page.getByText("What commands can I use?", { exact: false }).first().click();
+  await page.getByText("Keyboard follow-up.", { exact: false }).first().waitFor({ timeout: 5000 });
+  expect(
+    await page.evaluate(async () => {
+      const id = document.querySelector("[data-dipper-chat]")?.getAttribute("data-dipper-chat");
+      if (id === undefined || id === null) {
+        throw new Error("No active chat");
+      }
+      const response = await window.fetch(`/api/chat/conversations/${id}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ text: "Unattended", typed: "Unattended", requestId: "forged" }),
+      });
+      const value: unknown = await response.json();
+      return value;
+    }),
+  ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  await editor.click();
+  await page.keyboard.insertText("And which");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.insertText("worked?");
+  await panel.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText("Button follow-up.", { exact: false }).first().waitFor({ timeout: 5000 });
+  expect(approved).toHaveLength(1);
+  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+}, 60_000);
+
 test("Ask stays in the original tab, uses a workspace command with the session, and ends on sign-out", async () => {
   const { page, origin, paths, context } = await acme();
   const approved: string[] = [];
@@ -154,10 +205,19 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
   expect(approved).toHaveLength(1);
   expect(approved[0]).toContain("What commands can I use?");
   expect(ranked).toEqual(["What commands can I use?"]);
+  const activity = page.getByRole("button", { name: /View activity/ });
+  expect(await activity.innerText()).not.toMatch(/preload|Jev|TypeSafe/i);
+  await activity.click();
+  const discovery = page.getByRole("listitem").filter({ hasText: "Preloaded 1 command" });
+  await discovery.waitFor({ timeout: 5000 });
+  expect(await discovery.innerText()).toContain("app.list");
   expect(paths.filter((path) => path === "/api/commands/command.describe")).toHaveLength(2);
   expect(paths).not.toContain("/api/commands/token.create");
   await page.reload();
-  await page.getByText("What commands can I use?", { exact: false }).first().waitFor();
+  await page.getByText("What commands can I use?", { exact: false }).first().click();
+  await activity.click();
+  await discovery.waitFor({ timeout: 5000 });
+  expect(await discovery.count()).toBe(1);
   expect(
     await page.evaluate(async () => {
       const response = await window.fetch("/api/chat/unsupported");

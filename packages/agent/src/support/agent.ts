@@ -20,7 +20,7 @@ import { labeled } from "../hooks/results.ts";
 import { afterRound } from "../hooks/run-limits.ts";
 import type { Runtime } from "../runtime.ts";
 import { suggestFrom } from "../sections/discovery.ts";
-import { openingText } from "../sections/index.ts";
+import { openingCommands } from "../sections/opening-activity.ts";
 import { sharedRules } from "../sections/sets.ts";
 import { RunInput, toolGuidance } from "../tools/commands.ts";
 import { supportCommand, supportCommands, type Workspace } from "./commands.ts";
@@ -71,17 +71,9 @@ function discoverySections(runtime: Runtime, workspace: Workspace) {
     describe: async (name: string) => supportCommand(workspace, "command.describe", { name }),
   };
   return [
-    section("opening-commands", async (input, context) => {
-      if (input.shown["rules"] !== undefined) {
-        return undefined;
-      }
-      const typed = await openingText(runtime, input, context);
-      if (typed === "") {
-        return undefined;
-      }
+    openingCommands(runtime, async (typed) => {
       await workspace.check();
-      const { instructions: hints } = await suggestFrom("preload-three", typed, catalog, discovery);
-      return hints || undefined;
+      return suggestFrom("preload-three", typed, catalog, discovery);
     }),
   ];
 }

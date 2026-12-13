@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import type { composerSends, composerText } from "./composer.ts";
 // This script runs in Chrome's isolated world. Never let the page choose an
 // endpoint, supply command responses, or see requests for session verification.
 export interface Port {
@@ -46,7 +47,13 @@ export async function workspaceRead(
   }
 }
 
-export function relay(origin: string, valid: typeof record, read: typeof workspaceRead): void {
+export function relay(
+  origin: string,
+  valid: typeof record,
+  read: typeof workspaceRead,
+  capture: typeof composerSends,
+  textOf: typeof composerText,
+): void {
   if (location.origin !== origin || window !== window.top) {
     return;
   }
@@ -54,13 +61,14 @@ export function relay(origin: string, valid: typeof record, read: typeof workspa
     return;
   }
   const port = chrome.runtime.connect({ name: "developer" });
+  const composer = capture(valid, textOf);
   const forward = (event: MessageEvent<unknown>): void => {
     if (event.source !== window || event.origin !== origin || !valid(event.data)) {
       return;
     }
     const { type, id, data } = event.data;
     if (type === "dipper-request" && typeof id === "string") {
-      port.postMessage({ type: "page", id, data });
+      port.postMessage({ type: "page", id, data, fromComposer: composer.take(data) });
     } else if (type === "dipper-end") {
       port.postMessage({ type: "end" });
     }
@@ -69,6 +77,7 @@ export function relay(origin: string, valid: typeof record, read: typeof workspa
   let active = true;
   port.onDisconnect.addListener(() => {
     active = false;
+    composer.close();
     window.removeEventListener("message", forward);
     window.postMessage({ type: "dipper-stop" }, origin);
   });
