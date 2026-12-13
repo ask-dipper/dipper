@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import type { NoteObject, References } from "@dipper/core/browser";
 import { ArrowUpRight, Link2, Unlink } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
@@ -5,7 +6,8 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
-import { select } from "./controls.tsx";
+
+import { homeOptions } from "./controls.tsx";
 import { useCurrent } from "./live.ts";
 import { noteApi, contextPath, objectPath } from "./notes-api.ts";
 
@@ -61,12 +63,6 @@ export function RelationList({
     </section>
   );
 }
-export function homeName(item: NoteObject, homes: NoteObject[]): string {
-  const parent =
-    item.parent === undefined ? "" : `${homes.find((h) => h.id === item.parent)?.title ?? ""} / `;
-  return `${item.kind} · ${parent}${item.title}`;
-}
-
 async function destinations(signal: AbortSignal): Promise<NoteObject[]> {
   const [homes, { notes }] = await Promise.all([noteApi.homes(signal), noteApi.list(signal)]);
   return [
@@ -96,21 +92,13 @@ function PickLink({ data, close }: { data: References; close: () => void }) {
     <div className="grid gap-3 text-sm">
       <label className="grid min-w-0 gap-2">
         Link to
-        <select
-          aria-label="Link to"
-          className={`${select} max-w-full min-w-0`}
+        <Choice
+          label="Link to"
           value={choice}
-          onChange={(e) => {
-            set(e.target.value);
-          }}
-        >
-          <option value="">Choose a note or item</option>
-          {options.map((item) => (
-            <option value={item.id} key={item.id}>
-              {homeName(item, options)}
-            </option>
-          ))}
-        </select>
+          onChange={set}
+          placeholder="Choose a note or item"
+          options={homeOptions(options)}
+        />
       </label>
       <p className="text-xs text-fg-2">
         People need access to both items to see the link. This won’t change what Dipper includes.

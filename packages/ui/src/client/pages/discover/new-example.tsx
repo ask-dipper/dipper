@@ -1,4 +1,5 @@
-import type { DraftExample, ExampleCondition, CatalogueField } from "@dipper/core/browser";
+import { Choice } from "../../inputs/fields.tsx";
+import type { DraftExample, ExampleCondition } from "@dipper/core/browser";
 import { MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -150,13 +151,6 @@ function Manual({ category, close, audience, change, intent }: ManualProps) {
   );
 }
 
-function options(fields: CatalogueField[]) {
-  return fields.map((f) => (
-    <option key={f.name} value={f.name}>
-      {f.title} · {f.name}
-    </option>
-  ));
-}
 function ConditionFields({
   value,
   update,
@@ -175,40 +169,39 @@ function ConditionFields({
     <>
       <label>
         Metric
-        <select
-          className={field}
+        <Choice
+          className="mt-1 w-full"
+          label="Metric"
           value={value.measure}
-          onChange={(e) => {
-            update({ ...value, measure: e.target.value });
+          placeholder="Choose a metric"
+          options={members.value
+            .filter((f) => f.kind === "Metric")
+            .map((f) => ({ value: f.name, label: `${f.title} · ${f.name}` }))}
+          onChange={(measure) => {
+            update({ ...value, measure });
           }}
-        >
-          <option value="">Choose a metric</option>
-          {options(members.value.filter((f) => f.kind === "Metric"))}
-        </select>
+        />
       </label>
       <Threshold value={value} update={update} />{" "}
       <label>
         Time period
-        <select
-          className={field}
+        <Choice
+          className="mt-1 w-full"
+          label="Time period"
           value={value.period?.dimension ?? ""}
-          onChange={(e) => {
+          options={[
+            { value: "", label: "All time" },
+            ...members.value
+              .filter((f) => f.time === true)
+              .map((f) => ({ value: f.name, label: `Yesterday · ${f.name}` })),
+          ]}
+          onChange={(dimension) => {
             const { period, ...rest } = value;
-            const dimension = e.target.value;
             update(
               dimension === "" ? rest : { ...rest, period: { dimension, days: period?.days ?? 1 } },
             );
           }}
-        >
-          <option value="">All time</option>
-          {members.value
-            .filter((f) => f.time === true)
-            .map((f) => (
-              <option key={f.name} value={f.name}>
-                Yesterday · {f.name}
-              </option>
-            ))}
-        </select>
+        />
       </label>
     </>
   );
@@ -226,17 +219,17 @@ function Sample({ sample, schedule, time, show }: SampleProps) {
       {" "}
       <label>
         Suggested schedule
-        <select
-          className={field}
+        <Choice
+          className="mt-1 w-full"
+          label="Suggested schedule"
           value={schedule}
-          onChange={(e) => {
-            time(e.target.value);
-          }}
-        >
-          <option value="0 9 * * 1">Mondays at 9 am</option>
-          <option value="0 9 * * *">Daily at 9 am</option>
-          <option value="0 9 * * 1-5">Weekdays at 9 am</option>
-        </select>
+          onChange={time}
+          options={[
+            { value: "0 9 * * 1", label: "Mondays at 9 am" },
+            { value: "0 9 * * *", label: "Daily at 9 am" },
+            { value: "0 9 * * 1-5", label: "Weekdays at 9 am" },
+          ]}
+        />
       </label>
       <label>
         Sample message
@@ -291,20 +284,21 @@ function Threshold({
     <div className="grid grid-cols-2 gap-3">
       <label>
         Condition
-        <select
-          className={field}
+        <Choice
+          className="mt-1 w-full"
+          label="Condition"
           value={value.comparison}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === "below" || v === "above" || v === "reaches") {
-              update({ ...value, comparison: v });
+          options={[
+            { value: "below", label: "Falls below" },
+            { value: "above", label: "Goes above" },
+            { value: "reaches", label: "Reaches" },
+          ]}
+          onChange={(comparison) => {
+            if (comparison === "below" || comparison === "above" || comparison === "reaches") {
+              update({ ...value, comparison });
             }
           }}
-        >
-          <option value="below">Falls below</option>
-          <option value="above">Goes above</option>
-          <option value="reaches">Reaches</option>
-        </select>
+        />
       </label>
       <label>
         Threshold

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "bun:test";
+import { pickChoice } from "../../../../test/client/pick-choice.ts";
 import { blankNote, NoteEditor } from "./editor.tsx";
 
 afterEach(cleanup);
@@ -19,8 +20,10 @@ test("offers editable object homes and shows the actual audience before attachin
       cancel={vi.fn()}
     />,
   );
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Home" }), { key: "ArrowDown" });
+  expect(screen.getByRole("listbox", { name: "Home" })).toBeDefined();
   expect(screen.queryByRole("option", { name: /Read only/ })).toBeNull();
-  fireEvent.change(screen.getByLabelText("Home"), { target: { value: "app:orders" } });
+  fireEvent.click(screen.getByRole("option", { name: "App · Trading" }));
   expect(screen.getByText(/Finance/)).toBeDefined();
   expect(screen.getByLabelText("Invalidate on change")).toBeDefined();
 });
@@ -66,8 +69,10 @@ test("shows the intended audience and keeps preferences private before explicit 
   render(<NoteEditor canShare onSave={save} cancel={vi.fn()} />);
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Short reports" } });
   fireEvent.change(screen.getByLabelText("Markdown"), { target: { value: "Use bullets." } });
-  fireEvent.change(screen.getByLabelText("Note type"), { target: { value: "Preference" } });
+  pickChoice(screen.getByRole("combobox", { name: "Note type" }), "Preference");
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Home" }), { key: "ArrowDown" });
   expect(screen.queryByRole("option", { name: /Workspace/ })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: "Personal · Only you" }));
   expect(save).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Save privately" }));
   expect(save).toHaveBeenCalledWith(

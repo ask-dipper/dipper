@@ -1,4 +1,11 @@
-import { noteTypes, type NoteType, type NoteView, todayIn } from "@dipper/core/browser";
+import { Choice, type ChoiceOption } from "../../inputs/fields.tsx";
+import {
+  noteTypes,
+  type NoteType,
+  type NoteView,
+  type NoteObject,
+  todayIn,
+} from "@dipper/core/browser";
 import {
   Bookmark,
   BookOpen,
@@ -28,6 +35,13 @@ export function NoteIcon({ type }: { type: NoteType }): ReactNode {
   const Icon = icons[type];
   return <Icon aria-hidden className="size-4 shrink-0" />;
 }
+export function homeOptions(items: NoteObject[], homes = items): ChoiceOption[] {
+  const names = new Map(homes.map((home) => [home.id, home.title]));
+  return items.map(({ id, kind, title, parent }) => {
+    const owner = parent === undefined ? undefined : names.get(parent);
+    return { value: id, label: `${kind} · ${owner !== undefined ? `${owner} / ` : ""}${title}` };
+  });
+}
 const tones: Record<NoteView["status"], string> = {
   Stale: "bg-warning-bg text-warning",
   Disputed: "bg-bad-bg text-bad",
@@ -43,8 +57,6 @@ export function Freshness({ status }: { status: NoteView["status"] }): ReactNode
 }
 export const field =
   "mt-1 block w-full rounded-control border border-input bg-background px-3 py-2 text-sm font-normal text-foreground focus-visible:outline-ring";
-export const select =
-  "max-w-full rounded-control bg-sunken px-3 py-2 text-[13px] font-medium text-foreground";
 export function ReviewDays({
   days,
   set,
@@ -106,19 +118,17 @@ export function FilterChoice<T extends string>({
   choose,
 }: FilterChoiceProps<T>): ReactNode {
   return (
-    <select
-      aria-label={label}
-      className={select}
+    <Choice
+      label={label}
       value={value ?? ""}
-      onChange={(event) => {
-        choose(choices.find((option) => option === event.target.value));
+      options={[
+        { value: "", label: placeholder },
+        ...choices.map((name) => ({ value: name, label: name })),
+      ]}
+      onChange={(next) => {
+        choose(choices.find((option) => option === next));
       }}
-    >
-      <option value="">{placeholder}</option>
-      {choices.map((option) => (
-        <option key={option}>{option}</option>
-      ))}
-    </select>
+    />
   );
 }
 

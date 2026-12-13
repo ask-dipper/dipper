@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import {
   WorkingNotes,
   WorkingNote,
@@ -19,7 +20,7 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field, dateLabel } from "./controls.tsx";
+import { dateLabel } from "./controls.tsx";
 import { useCurrent } from "./live.ts";
 import { objectPath } from "./notes-api.ts";
 
@@ -152,20 +153,18 @@ function EditLead({ note, close }: { note: WorkingNote; close: () => void }) {
     >
       <label>
         Next check
-        <select
-          className={field}
+        <Choice
+          label="Next check"
+          className="mt-1 w-full"
           value={next}
-          onChange={(e) => {
-            const match = nextChecks.find((value) => value === e.target.value);
+          options={nextChecks.map((value) => ({ label: value, value }))}
+          onChange={(key) => {
+            const match = nextChecks.find((value) => value === key);
             if (match !== undefined) {
               choose(match);
             }
           }}
-        >
-          {nextChecks.map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </select>
+        />
       </label>
       <CheckDay date={date} when={when} />
       <p className="text-xs text-fg-2">Editing keeps the original expiry and evidence.</p>

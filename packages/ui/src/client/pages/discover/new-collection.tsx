@@ -1,3 +1,4 @@
+import { Choice } from "../../inputs/fields.tsx";
 import type { CreateCollection, Listing } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -6,7 +7,7 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field, select } from "../context/controls.tsx";
+import { field } from "../context/controls.tsx";
 import { discoverPath } from "./catalogue-api.ts";
 import { collectionApi } from "./collection-api.ts";
 
@@ -21,21 +22,18 @@ function StepFields({ entry, update, items }: InputProps) {
     <>
       <label className="grid gap-2">
         Discover item
-        <select
-          className={select}
-          required
+        <Choice
+          label="Discover item"
           value={entry.item}
-          onChange={(e) => {
-            update({ ...entry, item: e.target.value });
+          placeholder="Choose an item"
+          options={items.map((item) => ({
+            value: item.id,
+            label: `${item.title} · ${item.category}`,
+          }))}
+          onChange={(item) => {
+            update({ ...entry, item });
           }}
-        >
-          <option value="">Choose an item</option>
-          {items.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.title} · {item.category}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <label>
         How to check the result
@@ -126,7 +124,7 @@ export function NewCollection({
             Draft with Dipper
           </Button>
         )}
-        <Button disabled={action.busy} type="submit">
+        <Button disabled={action.busy || steps.some((step) => step.item === "")} type="submit">
           Create privately
         </Button>
       </div>
