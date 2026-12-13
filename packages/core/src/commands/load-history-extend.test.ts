@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "bun:test";
+import { CommandError } from "../errors.ts";
 import type { LoadHistories, LoadHistory } from "../loads/history.ts";
 import { runCommand } from "../registry.ts";
 import { setUp } from "../test/sources.ts";
@@ -45,16 +46,39 @@ it("extends the date through Dagster without starting a backfill or touching the
   expect((await logOf(repoDir))[0]).toContain(`Extend shopify_orders history to ${ASK.from}`);
   expect(loads.list).toHaveBeenCalledWith(context.signal, LOAD);
   expect(loads.reload).toHaveBeenCalledOnce();
+  const [until] = loads.reload.mock.calls[0] ?? [];
+  expect(until).toMatchObject({ location: "ingestion", only: LOAD });
+  expect(until?.settled([])).toBe(false);
+  const listed = await loads.list();
+  expect(until?.settled(listed)).toBe(true);
+  expect(until?.settled(listed.filter(({ name }) => name !== LOAD))).toBe(false);
   expect(start).not.toHaveBeenCalled();
   expect(loads.switchSchedule).not.toHaveBeenCalled();
 });
 
 it("restores the original file when Dagster still exposes the old range", async () => {
-  const { context, clientYaml, loads } = await setup();
+  const { context, clientYaml, loads, read } = await setup();
   expect(await runCommand("load.history.extend", ASK, context)).toMatchObject({
     ok: false,
     error: { code: "upstream" },
   });
+  expect(await clientYaml()).toBe(BASE);
+  expect(loads.reload.mock.calls.map(([until]) => until.only)).toEqual([LOAD, LOAD]);
+  // Read the original day, verify the edit, then verify the rollback.
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+it("restores the original settings if the range cannot be read after reload", async () => {
+  const { context, clientYaml, loads, read } = await setup();
+  read
+    .mockResolvedValueOnce(history(OLD))
+    .mockRejectedValueOnce(new CommandError("upstream", "Range unavailable"));
+  const result = await runCommand("load.history.extend", ASK, context);
+  if (result.ok) {
+    throw new Error("Expected the extension to fail without a verified range.");
+  }
+  expect(result.error.code).toBe("upstream");
+  expect(result.error.message).toContain("Range unavailable");
   expect(await clientYaml()).toBe(BASE);
   expect(loads.reload).toHaveBeenCalledTimes(2);
 });

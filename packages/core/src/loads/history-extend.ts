@@ -11,40 +11,17 @@ import {
   withHistoryStart,
   type HistorySetting,
 } from "./history-settings.ts";
-import type { LoadRunner } from "./runner.ts";
+import { historyReload } from "./history-reload.ts";
+import type { Load } from "./runner.ts";
 
 interface Extension extends HistorySetting {
-  readonly load: string;
-  readonly location: string;
+  readonly load: Load;
   readonly from: string;
-}
-
-async function observed(context: Context, runner: LoadRunner, edit: Extension, first: string) {
-  try {
-    const reload = await runner.reload(
-      { location: edit.location, settled: (loads) => loads.some(({ name }) => name === edit.load) },
-      context.signal,
-    );
-    if (!reload.ok) {
-      return reload;
-    }
-    const history = await historiesOf(context).read(edit.load, context.signal);
-    return history.days?.first === first
-      ? ({ ok: true, history } as const)
-      : ({
-          ok: false,
-          reason: `Its first available day is still ${history.days?.first ?? "unknown"}, not ${first}.`,
-        } as const);
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return { ok: false, reason: error.message } as const;
-    }
-    throw error;
-  }
 }
 
 async function extend(context: Context, edit: Extension): Promise<LoadHistory> {
   const { source, first, from } = edit;
+  const { verify } = historyReload(context, edit.load);
   const changed = await changeLoadConfiguration(
     context,
     (text) => ({
@@ -53,14 +30,11 @@ async function extend(context: Context, edit: Extension): Promise<LoadHistory> {
       result: {
         undo: (now) => withHistoryStart(now, source, from, first),
         message: `Put back ${source.label} history start at ${first}`,
-        reload: async (runner) => observed(context, runner, edit, first),
+        reload: async (runner) => verify(runner, first),
         restored: `Dipper put back ${first} in client.yaml.`,
       },
     }),
-    async (runner) => {
-      const seen = await observed(context, runner, edit, from);
-      return seen.ok ? { result: seen.history } : seen;
-    },
+    async (runner) => verify(runner, from),
     `Dagster couldn’t verify the new history start for ${source.label}`,
   );
   if (changed === undefined) {
@@ -99,5 +73,5 @@ export async function extendHistory(
   if (found === undefined) {
     throw new CommandError("not_found", `Dagster lists no load named ${load}.`);
   }
-  return extend(context, { ...setting, load, location: found.location, from });
+  return extend(context, { ...setting, load: found, from });
 }

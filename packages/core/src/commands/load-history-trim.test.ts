@@ -451,6 +451,7 @@ it.each(CONTRACTS)(
     expect(await clientYaml()).toContain(`history_start: "${PREVIEW.cutoff}"`);
     expect(await clientYaml()).toContain(`retain_from: ${PREVIEW.cutoff}`);
     expect(await clientYaml()).toContain("refresh: hourly");
+    expect(loads.reload.mock.calls[0]?.[0]).toMatchObject({ location: "ingestion", only: LOAD });
     expect(startTrim.mock.calls[0]?.[0].settings).toMatchObject({
       mode: "apply",
       preview_run_id: preview.id,
@@ -554,7 +555,7 @@ it.each(["before review", "after review"])("will not lower a cutoff saved %s", a
 });
 
 it("restores the previous settings if Dagster still reports the old first day", async () => {
-  const { ctx, clientYaml, loads, startTrim } = await setup();
+  const { ctx, clientYaml, loads, startTrim, read } = await setup();
   const before = await clientYaml();
   const confirmed = { ...PREVIEW, preview: "preview", projectCheck: "check" };
   const result = await runCommand("load.history.trim.apply", confirmed, ctx);
@@ -564,7 +565,9 @@ it("restores the previous settings if Dagster still reports the old first day", 
   expect(result.error.code).toBe("upstream");
   expect(result.error.message).toContain("the reviewed first day");
   expect(await clientYaml()).toBe(before);
-  expect(loads.reload).toHaveBeenCalledTimes(2);
+  expect(loads.reload.mock.calls.map(([until]) => until.only)).toEqual([LOAD, LOAD]);
+  // A cutoff rollback reloads the restored file without reviewing the trim again.
+  expect(read).toHaveBeenCalledTimes(2);
   expect(startTrim).not.toHaveBeenCalled();
 });
 
