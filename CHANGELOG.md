@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Dipper's sign-in database now uses PostgreSQL 18.7. Upgrade step: [back up the database and check the PostgreSQL migration notes](docs/new-client.md#upgrade-the-sign-in-database) before restarting.
+
 ## 0.6.0
 
 - Breaking: Dipper saves the approved hosts inside each custom pipe's encrypted key and protects a published pipe when a draft changes hosts. Upgrade step: pin Pipelines and its contract with pipe host checks before saving keys. [Confirm existing custom pipes' hosts](docs/new-client.md#share-source-credentials-with-dagster) during migration.
