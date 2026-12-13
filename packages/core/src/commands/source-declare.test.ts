@@ -183,6 +183,44 @@ describe("source.declare", () => {
     );
   });
 
+  it.each([
+    { block: "{}", expected: { ok: true, result: { source: "catalog" } } },
+    {
+      block: "{ tables: {} }",
+      expected: {
+        ok: false,
+        error: {
+          code: "invalid_input",
+          message: `${CATALOG.name} has written no table yet. Start it with load.start, and declare its tables once it has run.`,
+        },
+      },
+    },
+  ])(
+    "distinguishes an absent table list from an empty one in $block",
+    async ({ block, expected }) => {
+      const context = await declaring();
+      const sources = { contract: await contractWithSheets(), settingsDir: tmpdir() };
+      await writeFile(
+        join(context.repoDir, "client.yaml"),
+        `sources:\n  google_sheets:\n    catalog: ${block}\n`,
+      );
+      cube.replies.push(
+        reply(
+          COLUMNS.map((row) => ({
+            ...row,
+            "dipper_raw_look.table_schema": "raw_catalog",
+          })),
+        ),
+      );
+      const result = await runCommand(
+        "source.declare",
+        { load: CATALOG.name, pii: INPUT.pii },
+        { ...context, sources },
+      );
+      expect(result).toMatchObject(expected);
+    },
+  );
+
   it("leaves out a table its source lists no longer, and keeps a listed table's keys", async () => {
     const context = await declaring();
     const sources = { contract: await contractWithSheets(), settingsDir: tmpdir() };

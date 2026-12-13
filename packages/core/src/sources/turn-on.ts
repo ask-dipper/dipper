@@ -12,6 +12,7 @@ import {
   blockOf,
   blockText,
   checkBlock,
+  clientBlocks,
   withoutSource,
   withSource,
   type Turning,
@@ -50,7 +51,7 @@ export async function addSource(
   checkBlock(placement, block);
   const checked = await readClientYaml(context);
   const added = withSource(checked, path, block);
-  const { find, complete } = sourceLoads(placement, added);
+  const { find, complete } = sourceLoads(placement, clientBlocks(added));
   const load = await changeLoadConfiguration(
     context,
     async (before) => {

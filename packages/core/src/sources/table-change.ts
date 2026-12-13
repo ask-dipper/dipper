@@ -18,7 +18,7 @@ import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { ifMissing } from "../repo/files.ts";
-import { checkBlock, clientBlocks } from "./client-yaml.ts";
+import { checkBlock, clientBlocks, type ClientBlocks } from "./client-yaml.ts";
 import { presetNamed, readLibrary } from "./library.ts";
 import { hasPerTableLoads, loadNameForTable, placementOf, type Placement } from "./placement.ts";
 import { sourceLoads, unchanged } from "./load-owner.ts";
@@ -59,6 +59,7 @@ export async function tablesPlacement(
 export interface OnSource {
   readonly placement: Placement;
   readonly tables: TableListing;
+  readonly blocks: ClientBlocks;
   /** Its load, such as google_sheets_catalog_load. */
   readonly load: string;
   /** client.yaml as it stands. */
@@ -83,7 +84,7 @@ export async function onSource(
   if (load === undefined) {
     throw new CommandError("upstream", `Pipelines' contract names no load for ${placement.label}.`);
   }
-  return { placement, load, text, tables: tableListing(blocks, placement) };
+  return { placement, load, text, blocks, tables: tableListing(blocks, placement) };
 }
 
 const find = (loads: readonly Load[], load: string): Load | undefined =>
@@ -141,14 +142,14 @@ async function datasetOf(
 
 /** Refuses a table the block lists, or whose rows its dataset holds from an earlier listing. */
 async function mustBeNewTable(context: Context, on: OnSource, table: string): Promise<void> {
-  const { placement, text } = on;
+  const { placement, blocks } = on;
   if (on.tables.names.includes(table)) {
     throw new CommandError(
       "conflict",
       `client.yaml lists ${table} under ${placement.label} already.`,
     );
   }
-  const dataset = await datasetOf(context, on, sourceLoads(placement, text).owns);
+  const dataset = await datasetOf(context, on, sourceLoads(placement, blocks).owns);
   if (context.cubeDrafts === undefined) {
     throw new CommandError(
       "not_set_up",
@@ -200,9 +201,10 @@ export async function addTable(
   const targetLoad = loadNameForTable(placement, table) ?? on.load;
   const added = withTable(on.text, placement, { table, settings });
   // Refuse a job name collision before checking the warehouse or starting a lookup.
-  sourceLoads(placement, added);
+  const blocks = clientBlocks(added);
+  sourceLoads(placement, blocks);
   await mustBeNewTable(context, on, table);
-  checkBlock(placement, clientBlocks(added).value(placement.path));
+  checkBlock(placement, blocks.value(placement.path));
   await mustBeAnOption(context, LOOKUPS[placement.preset.source], {
     connection: placement.connection ?? "",
     settings: settings ?? {},
@@ -348,7 +350,7 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
   const { placement } = on;
   const perTable = hasPerTableLoads(placement);
   const targetLoad = loadNameForTable(placement, table) ?? on.load;
-  const loads = sourceLoads(placement, on.text);
+  const loads = sourceLoads(placement, on.blocks);
   const { settings } = leaving(on, table);
   const source = declaredNameOf(await datasetOf(context, on, loads.owns));
   const raw = rawTablesOf(table, on.tables.names);

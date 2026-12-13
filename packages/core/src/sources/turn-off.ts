@@ -281,7 +281,7 @@ export async function removeSource(
     throw new CommandError("not_found", `${label} isn't on: client.yaml has no ${path.join(".")}.`);
   }
   const listed = context.loads === undefined ? [] : await context.loads.list(context.signal);
-  const loads = sourceLoads(placement, clientYaml);
+  const loads = sourceLoads(placement, blocks);
   const own = listed.filter((each) => loads.owns(each.name));
   const declared = await declaredFor(context.repoDir, own);
   await mustBeUnused(context, placement, { jobs: loads.jobs(presets), blocks, declared });

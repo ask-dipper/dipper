@@ -16,6 +16,7 @@ import {
   blockText,
   checkBlock,
   clientBlocks,
+  type ClientBlocks,
   parseClientYaml,
   quoted,
   scheduleBlock,
@@ -89,11 +90,10 @@ function withoutSchedule(text: string | undefined, path: readonly string[]): str
 }
 
 /** Only an inheriting tab can confirm a connection-wide change. */
-function inheriting(text: string | undefined, placement: Placement): string[] | undefined {
+function inheriting(blocks: ClientBlocks, placement: Placement): string[] | undefined {
   if (!hasPerTableLoads(placement)) {
     return undefined;
   }
-  const blocks = clientBlocks(text);
   const path = [...placement.path, "tables"];
   return blocks
     .namesUnder(path)
@@ -104,16 +104,16 @@ function inheriting(text: string | undefined, placement: Placement): string[] | 
 async function observe(
   context: Context,
   placement: Placement,
-  checked: string | undefined,
+  blocks: ClientBlocks,
   cadence: string,
 ) {
-  const loads = sourceLoads(placement, checked);
+  const loads = sourceLoads(placement, blocks);
   const listed = (await context.loads?.list(context.signal)) ?? [];
   const own = loads.find(listed);
   if (context.loads !== undefined && own === undefined) {
     throw new CommandError("not_found", `Dagster lists no load for ${placement.label}.`);
   }
-  const tabs = inheriting(checked, placement);
+  const tabs = inheriting(blocks, placement);
   const targets = tabs ?? (own === undefined ? [] : [own.name]);
   const { matches, scheduled } = scheduleObservation(listed, targets, cadence);
   return {
@@ -147,7 +147,7 @@ export async function addSchedule(
   const { reload, matches, scheduled, future } = await observe(
     context,
     placement,
-    checked,
+    clientBlocks(doc),
     schedule.refresh,
   );
   const load = await changeLoadConfiguration(

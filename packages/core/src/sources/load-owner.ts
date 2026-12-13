@@ -2,12 +2,11 @@
 // either name. Only a configured pair identifies a per-table job; a prefix is not an owner.
 import type { FindLoad } from "../loads/reload.ts";
 import { CommandError } from "../errors.ts";
-import { clientBlocks } from "./client-yaml.ts";
+import type { ClientBlocks } from "./client-yaml.ts";
 import { CONNECTION, isJob, TABLE, type Preset } from "./library.ts";
 import { hasPerTableLoads, type Placement } from "./placement.ts";
 
-function configuredJobs(preset: Preset, text: string | undefined) {
-  const blocks = clientBlocks(text);
+function configuredJobs(preset: Preset, blocks: ClientBlocks) {
   const path = ["sources", preset.source];
   const jobs = new Map<string, string[]>();
   const templates = preset.loads.filter((job) => job.includes(TABLE));
@@ -36,7 +35,7 @@ function unique(job: string, owners: readonly string[]): string | undefined {
 export type ConnectionOfLoad = (preset: Preset, job: string) => string | undefined;
 
 /** Resolve any number of jobs against one reading of client.yaml. Only a requested job can conflict. */
-export function connectionsIn(text: string | undefined): ConnectionOfLoad {
+export function connectionsIn(blocks: ClientBlocks): ConnectionOfLoad {
   const byPreset = new Map<Preset, Map<string, string[]>>();
   return (preset, job) => {
     const template = preset.loads.find((pattern) => isJob(pattern, job));
@@ -44,7 +43,7 @@ export function connectionsIn(text: string | undefined): ConnectionOfLoad {
       return undefined;
     }
     if (template.includes(TABLE)) {
-      const jobs = byPreset.get(preset) ?? configuredJobs(preset, text);
+      const jobs = byPreset.get(preset) ?? configuredJobs(preset, blocks);
       byPreset.set(preset, jobs);
       return unique(job, jobs.get(job) ?? []);
     }
@@ -53,9 +52,9 @@ export function connectionsIn(text: string | undefined): ConnectionOfLoad {
   };
 }
 
-function tabNames(placement: Placement, text: string | undefined): Set<string> {
+function tabNames(placement: Placement, blocks: ClientBlocks): Set<string> {
   const names = new Set<string>();
-  for (const [job, owners] of configuredJobs(placement.preset, text)) {
+  for (const [job, owners] of configuredJobs(placement.preset, blocks)) {
     if (placement.connection !== undefined && owners.includes(placement.connection)) {
       unique(job, owners);
       names.add(job);
@@ -73,9 +72,9 @@ interface SourceLoads {
 }
 
 /** Capture one set of configured loads for the change, its reload and any rollback. */
-export function sourceLoads(placement: Placement, text: string | undefined): SourceLoads {
+export function sourceLoads(placement: Placement, blocks: ClientBlocks): SourceLoads {
   const perTab = hasPerTableLoads(placement);
-  const names = perTab ? tabNames(placement, text) : new Set(placement.loads);
+  const names = perTab ? tabNames(placement, blocks) : new Set(placement.loads);
   const owns = (job: string) => names.has(job);
   const find: FindLoad = (listed) => listed.find((load) => owns(load.name));
   // Any matching load keeps a removal pending. Restoration needs every configured tab.
@@ -86,7 +85,7 @@ export function sourceLoads(placement: Placement, text: string | undefined): Sou
     const owned = listed.filter((load) => owns(load.name));
     return new Set(owned.map((load) => load.name)).size === names.size ? owned[0] : undefined;
   };
-  const jobs = (presets: readonly Preset[]) => jobOf(placement, presets, text, owns);
+  const jobs = (presets: readonly Preset[]) => jobOf(placement, presets, blocks, owns);
   return { owns, find, complete, jobs };
 }
 
@@ -98,10 +97,9 @@ export function sourceLoads(placement: Placement, text: string | undefined): Sou
 function jobOf(
   placement: Placement,
   presets: readonly Preset[],
-  clientYaml: string | undefined,
+  blocks: ClientBlocks,
   owns: (job: string) => boolean,
 ): (job: string) => boolean {
-  const blocks = clientBlocks(clientYaml);
   const prefix = (...parts: string[]) => `${parts.join("_")}_`;
   const { preset, connection } = placement;
   const own = connection === undefined ? prefix(preset.source) : prefix(preset.source, connection);
@@ -111,7 +109,7 @@ function jobOf(
       : [prefix(source)],
   );
   const on = blocks.has(placement.path);
-  const connectionOf = connectionsIn(clientYaml);
+  const connectionOf = connectionsIn(blocks);
   const attributed = (job: string) =>
     preset.loads.some((template) => isJob(template, job)) &&
     (on || connectionOf(preset, job) !== undefined);

@@ -6,9 +6,9 @@
 // of the file, comments included, as it was.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { Document, isMap, parseDocument } from "yaml";
+import { Document, isMap } from "yaml";
 import { CommandError } from "../errors.ts";
-import { mapNames, parseClientYaml, quoted, type ClientBlocks } from "./client-yaml.ts";
+import { parseClientYaml, quoted, type ClientBlocks } from "./client-yaml.ts";
 import type { Placement } from "./placement.ts";
 
 /** The setting that holds a block's tables. */
@@ -40,11 +40,9 @@ export function mustListTables({ preset, label }: Placement): void {
 /** Where the block's tables are in client.yaml. */
 const listOf = ({ path }: Placement): string[] => [...path, TABLES];
 
-/** The tables the block lists, by name, or undefined where it lists none. */
-export function listedTables(text: string | undefined, placement: Placement): string[] | undefined {
-  return text === undefined
-    ? undefined
-    : mapNames(parseDocument(text).getIn(listOf(placement), true));
+/** An empty map lists no tables. With no map the source has no table filter. */
+export function listedTables(blocks: ClientBlocks, placement: Placement): string[] | undefined {
+  return blocks.namesIfMap(listOf(placement));
 }
 
 /** Whether a load of the block still writes the raw table: a listed table, or one's keys. */

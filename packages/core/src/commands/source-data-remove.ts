@@ -42,7 +42,8 @@ async function droppingOf(
   const presets = await readLibrary(sourcesOf(context));
   if (presets.some((each) => each.source === source) || !Value.Check(PipeName, source)) {
     const placement = placementOf(presetNamed(presets, source), connection);
-    const owns = sourceLoads(placement, await readClientYaml(context)).jobs(presets);
+    const blocks = clientBlocks(await readClientYaml(context));
+    const owns = sourceLoads(placement, blocks).jobs(presets);
     return { name: placement.label, path: placement.path, owns, off: "source.remove" };
   }
   if (connection !== undefined) {
