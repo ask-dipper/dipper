@@ -296,14 +296,15 @@ flowchart LR
 
 ## What runs with nobody asking
 
-A stack has one web server and nothing else that wakes, so the timers live there
-(`packages/server/src/schedule.ts`, and the agent's `follow/` for followed runs). Each pass
-runs commands like any other caller.
+The [web server](packages/server/ARCHITECTURE.md#schedules-and-shutdown) starts the stack's
+schedules. The [chat agent](packages/agent/src/follow/follower.ts) checks followed runs on its
+own timer in the same process.
 
 ```mermaid
 flowchart LR
   clock(["A timer in the web server"]) --> alerts["Alerts<br/>a person's scheduled checks"]
   clock --> routines["Routines<br/>a person's scheduled prompts"]
+  clock --> trim["Reporting builds<br/>after a history trim"]
   clock --> rollup["Nightly usage rollup"]
   clock --> mirror["Home's mirror<br/>fresh tiles for the home page"]
   clock --> followed["Followed runs<br/>read every 15 seconds"]
@@ -311,7 +312,7 @@ flowchart LR
   followed --> agent
 
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
-  class alerts,routines,rollup,mirror,followed,agent way
+  class alerts,routines,trim,rollup,mirror,followed,agent way
 ```
 
 ## What keeps it honest

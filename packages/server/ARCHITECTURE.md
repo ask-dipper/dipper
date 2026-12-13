@@ -5,15 +5,14 @@ and the web server. This page opens the server, and
 [packages/ui/ARCHITECTURE.md](../ui/ARCHITECTURE.md) opens the client and shows the routes the
 browser calls. [AGENTS.md](AGENTS.md) says where things are.
 
-The server is about 2,900 lines of Node. It reaches Dipper only through `@dipper/core`,
-`@dipper/agent`, and `@dipper/mcp-server`, and it imports nothing from the client. It serves the
-client's files from `packages/ui` by their path.
+The server imports `@dipper/core`, `@dipper/agent`, and `@dipper/mcp-server`. It serves the
+client's files from `packages/ui` by path and imports no client code.
 
 ## One process
 
-`main.ts` starts one process that does everything a stack needs: it opens the stores, starts the
-agent, mounts the routes, and runs the timers. A stack has one web server and nothing else that
-wakes.
+Start in [main.ts](src/main.ts). It opens the stores and optional Home mirror, sets up sign-in when
+configured, and opens the chat agent if the stack has an AI model. After
+[startServer](src/server.ts) begins listening, `main.ts` starts the schedules.
 
 ```mermaid
 flowchart LR
@@ -22,14 +21,17 @@ flowchart LR
   main --> srv["server.ts<br/>Express, 127.0.0.1 only"]
   main --> timers["Timers<br/>schedule.ts"]
 
-  srv --> boundary["request-boundary.ts<br/>request IDs, limits"]
-  boundary --> person["person.ts<br/>who is asking:<br/>a sign-in, a token, or ?as="]
-  person --> routes["commands.ts, chat.ts,<br/>/mcp, view.ts"]
-  srv --> signin["sign-in.ts, oauth.ts<br/>Better Auth, invites, email"]
-  srv --> client["client.ts<br/>the built client"]
+  srv --> health["telemetry/routes.ts<br/>health and version"]
+  srv --> mcp["/mcp<br/>identifyMcp, mcpHandler"]
+  srv --> boundary["request-boundary.ts<br/>browser requests"]
+  boundary --> signin["sign-in.ts, oauth.ts<br/>Better Auth"]
+  boundary --> person["person.ts<br/>identify the caller"]
+  person --> routes["commands.ts, chat.ts"]
+  boundary --> client["client.ts<br/>Vite or the built client"]
 
   timers --> alerts["alerts.ts"]
   timers --> routines["routines.ts"]
+  timers --> trim["history-trim-builds.ts"]
   timers --> mirror["home-mirror.ts"]
   timers --> usage["usage.ts<br/>nightly rollup"]
 
@@ -37,9 +39,41 @@ flowchart LR
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   class main top
-  class srv,boundary,person,routes,signin,client way
-  class agent,timers,alerts,routines,mirror,usage,stores work
+  class srv,health,mcp,boundary,person,routes,signin,client way
+  class agent,timers,alerts,routines,trim,mirror,usage,stores work
 ```
+
+## Follow a request
+
+Read `webApp` and `startServer` in [server.ts](src/server.ts) in registration order.
+
+1. [Request IDs](src/telemetry/request-id.ts) come first so even [health and version
+   requests](src/telemetry/routes.ts) get one.
+2. `/mcp` uses [identifyMcp](src/person.ts) and the [MCP handler](../mcp-server/src/handler.ts).
+   MCP checks the host and origin itself. [request-boundary.ts](src/request-boundary.ts) checks
+   the browser routes that follow.
+3. [Sign-in](src/sign-in.ts) reads its own request bodies. Chat messages can hold images and CSVs,
+   so they get a larger body limit. Both body parsers precede the default JSON parser.
+4. [person.ts](src/person.ts) supplies `identify` to the [command](src/commands.ts) and
+   [chat](src/chat.ts) routes. [client.ts](src/client.ts) serves the page after the API routes.
+   [errors.ts](src/errors.ts) handles errors passed along by the routes.
+
+## Schedules and shutdown
+
+[startEvery](src/schedule.ts) runs a pass immediately and skips a tick if the previous pass
+is still running. Follow the calls near the end of [main.ts](src/main.ts) to see which timers
+start on this stack.
+
+- [Alerts](src/alerts.ts) check each minute. [Routines](src/routines.ts) do the same when
+  the chat agent is running.
+- [History trims](src/history-trim-builds.ts) check Dagster each minute when configured.
+  [Core](../core/src/schedule/history-trim-builds.ts) looks for a completed trim that still
+  needs its first reporting build. Once a build exists, a developer decides whether to retry it.
+- [Home](src/home-mirror.ts) checks the client's refresh schedule each minute if its mirror opened.
+- [Usage](src/usage.ts) checks hourly and rolls up once per UTC day.
+
+[runUntilShutdown](src/shutdown.ts) releases resources in reverse order, including on a failed
+startup. The server and schedules stop together before the agent and stores close.
 
 ## Keeping this current
 
