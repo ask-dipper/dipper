@@ -9,6 +9,7 @@ import { folderFiles } from "./chat/attached-files.ts";
 import { ThinkingLevel } from "./chat/thinking.ts";
 import type { Caps, Context, Surface } from "./command.ts";
 import { pickerIsOn, serverAddresses, type Config } from "./config.ts";
+import { cubeForRequest } from "./cube/request.ts";
 import { Weekday } from "./dates/calendar.ts";
 import { dagsterPorts, type DagsterPorts } from "./dagster/client.ts";
 import { CommandError } from "./errors.ts";
@@ -354,7 +355,7 @@ export async function contextFor(
   return {
     person,
     surface,
-    cube: { ...config.cube, metas: new Map() }, // Cache each group's members for this request.
+    cube: cubeForRequest(config.cube),
     // Code runs and statistics each start a container (concept/sandbox.md).
     ...(config.sandbox === undefined ? {} : { sandbox: dockerSandbox(config.sandbox) }),
     ...clientConfig,
