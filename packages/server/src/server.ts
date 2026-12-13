@@ -149,6 +149,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       signIn,
       stores,
       routineRunner: options.agent?.routineRunner,
+      writer: options.agent?.writer,
     }),
   );
   app.use(

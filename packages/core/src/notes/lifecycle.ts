@@ -9,7 +9,7 @@ import { placedComponents } from "../apps/tree.ts";
 import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { changeLibrary } from "../library/db.ts";
-import { notes, edges, edgeKey, pending, broken, latestChanges } from "./records.ts";
+import { notes, edges, edgeKey, pending, broken, wordings, latestChanges } from "./records.ts";
 import type { Retained, NoteRecord } from "./schema.ts";
 
 type Restrictions = Omit<Retained, "home">;
@@ -40,6 +40,11 @@ export function appHomes(app: App): string[] {
 export function unlinkTargets(db: DatabaseSync, ids: ReadonlySet<string>): void {
   for (const id of ids) {
     latestChanges.remove(db, id);
+  }
+  for (const summary of wordings.all(db)) {
+    if (summary.sources.some((id) => ids.has(id))) {
+      wordings.remove(db, summary.slot);
+    }
   }
   clearReviews(db, ids);
   unlinkRemoved(db, ids);

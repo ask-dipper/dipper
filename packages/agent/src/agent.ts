@@ -4,6 +4,7 @@ import {
   DEFAULT_THINKING_LEVEL,
   type Context,
   type FeedbackStore,
+  type OverviewWriter,
   type RoutineRunner,
   type RoutineStore,
   type ThinkingLevel,
@@ -43,6 +44,7 @@ import { dipperExtension } from "./extension.ts";
 import { historyFor } from "./chat/history.ts";
 import { refreshKeyForms } from "./chat/key-forms.ts";
 import { usageOf } from "./usage/conversation.ts";
+import { overviewWriter } from "./usage/overview-writer.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
@@ -83,6 +85,7 @@ const context = BACKGROUND_CONTEXT;
 
 /** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
 export interface Agent {
+  readonly writer?: OverviewWriter;
   create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
   /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
   speeds(email: string): Promise<readonly Speed[]>;
@@ -217,11 +220,21 @@ function runtimeOf(
   setup: Setup,
   harnessOf: () => Harness,
   seesImages: boolean,
-  deps: { readonly now: () => Date; readonly late: { runner?: RoutineRunner } },
+  deps: {
+    readonly writer: OverviewWriter;
+    readonly now: () => Date;
+    readonly late: { runner?: RoutineRunner };
+  },
 ): Runtime {
   return {
     seesImages,
-    backend: "backend" in setup ? setup.backend : hostedBackend(setup.contextOf, deps.late),
+    backend:
+      "backend" in setup
+        ? setup.backend
+        : hostedBackend(async (email) => ({
+            ...(await setup.contextOf(email)),
+            writer: deps.writer,
+          }), deps.late),
     harness: harnessOf,
     maxTurns: setup.maxTurns ?? MAX_TURNS,
     stopRun: runStopper(harnessOf, setup.onError),
@@ -251,7 +264,8 @@ export async function startAgent(setup: Setup): Promise<Agent> {
   // A phrase that could write stops Dipper here, before any message is settled.
   checkPhrases();
   const late: { runner?: RoutineRunner } = {};
-  const runtime = runtimeOf(setup, harnessOf, seesImages, { now, late });
+  const writer = overviewWriter(setup.models, setup.model, setup.onAlert);
+  const runtime = runtimeOf(setup, harnessOf, seesImages, { now, late, writer });
   const harness = await openHarness(setup, runtime);
   opened.harness = harness;
   const store: Store = {
@@ -281,7 +295,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     // In the background, so the conversations to record don't hold up the first message.
     recordMissed(store, recorder).catch(onError);
   }
-  return agentOver(store, runtime, {
+  const agent = agentOver(store, runtime, {
     spending,
     recorder,
     onError,
@@ -297,6 +311,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     routines: setup.routines,
     late,
   });
+  return { ...agent, writer };
 }
 
 /** Queues a record for each conversation whose use the last process may never have written down. */

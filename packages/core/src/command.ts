@@ -1,5 +1,6 @@
 // One definition per action (concept/commands.md). Surfaces run commands only through here, so
 // the role check and input check apply on every surface.
+import type { OverviewWriter } from "./notes/writer.ts";
 import type { ChartResult } from "./apps/answer.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { Static, TSchema } from "typebox";
@@ -89,6 +90,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly libraryDir?: string;
   /** Only on a retry that explicitly omits one Context note. */
   readonly withoutNote?: string;
+  readonly models?: { readonly primary: string; readonly overview?: string } | undefined;
+  readonly writer?: OverviewWriter | undefined;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;
   /**

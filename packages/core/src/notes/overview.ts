@@ -58,7 +58,6 @@ function keyOf(ctx: NoteContext, { root, dependencies, usedBy, notes, edits }: S
     ctx.libraryDir,
     ctx.repoDir,
     ctx.person,
-    ctx.surface,
     describe(root),
     dependencies.map(({ via, entry }) => [via, describe(entry)]),
     usedBy,

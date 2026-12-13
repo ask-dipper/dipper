@@ -6,6 +6,19 @@ import { Pending } from "./suggestion-schema.ts";
 import { Broken } from "./health-schema.ts";
 import Type from "typebox";
 import { strict } from "../strict.ts";
+export const wordings = records(
+  "overview-wording",
+  Type.Object(
+    {
+      slot: Type.String(),
+      model: Type.String(),
+      key: Type.String(),
+      sources: Type.Array(Type.String()),
+      text: Type.String(),
+    },
+    strict,
+  ),
+);
 export const latestChanges = records(
   "object-changes",
   Type.Object({ id: Type.String(), at: Type.String() }, strict),
