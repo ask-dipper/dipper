@@ -8,8 +8,8 @@ commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template
 
 ## What you get
 
-Explore helps you find reusable work. Library brings together things you made, things shared
-with you and items you saved for later.
+Explore helps you find reusable work. Library brings together what you made, started or
+saved and what others shared with you.
 
 ## Who can do it
 
@@ -17,10 +17,12 @@ Everyone can browse and save items they can see. Each item still has its own acc
 
 ## Steps
 
-1. Open Discover. Choose a category or search by a word in the title or description.
-2. Open an item to see what it does and what you can do next. Choose Save to bookmark it.
-3. Open Library and choose Saved for later to find it again. Use the save control again to remove
-   your bookmark.
+1. Open **Discover**. Choose a category to see all its items or search by a word in the
+   title or description.
+2. Open an item to see what it does and what you can do next. Choose **Save for later**
+   to bookmark it.
+3. Open **Library** and choose **Saved for later** to find it again. Choose **Saved** on
+   the item to remove your bookmark.
 
 Editors and developers can open an app template, change the period in its sample preview,
 and choose Use template to start a private sketch in Apps. Ask Dipper to connect your
@@ -39,10 +41,11 @@ or use New collection to design your own. Follow a result to its Discover item o
 an app you already have. Skip optional steps you don't want to count. While you wait for
 a developer, keep working on other results.
 
-After setup, verify each included result with what you observed. Reopen the checklist from
-Library or ask Dipper in any chat to pick up where you left off. Download the current
-checklist as Markdown or use Revise choice to clear a result and check it again. Starting
-another copy leaves the first checklist alone.
+After setup, verify each included result with what you observed. Choose **Resume setup**
+on the featured collection, reopen any copy from **Library**, or ask Dipper in a new chat
+to pick up where you left off. Download the current checklist as Markdown or use **Revise
+choice** to clear a result and check it again. Starting another copy leaves the first
+checklist alone.
 
 Choose Add decision on a started checklist for a private note. Open Context or References
 to return to it or link an existing note. Each copy starts with no notes. Editing or
@@ -92,6 +95,10 @@ Open an example under Routines or Alerts. The example message uses invented data
 **Try once** shows what will run. Cancel here to leave it alone. **Check once** tests
 the alert on data you can read without sending email. **Run once in chat** asks for
 one read-only answer. Neither option creates a schedule.
+
+For the low-stock warning, review the measure and product field first. Your model might
+report average days of supply across several locations. If the fields change, open the
+example again to check what the trial will use.
 
 Choose **Customise in chat**, **New routine** or **New alert** to save a private
 example. Check the wording, suggested schedule and intended audience. Share an
