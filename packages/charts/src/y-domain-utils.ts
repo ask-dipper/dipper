@@ -10,17 +10,22 @@ export function niceYDomain(domain: YDomain): YDomain {
 
 export function computeYDomainsByAxis({
   lines,
+  includeZero = false,
   resolveDomain,
 }: {
   readonly lines: readonly LineConfig[];
-  readonly resolveDomain: (dataKeys: string[]) => YDomain;
+  readonly includeZero?: boolean;
+  readonly resolveDomain: (dataKeys: string[], includeZero: boolean) => YDomain;
 }): YDomains {
   const groups = Map.groupBy(lines, (line) => normalizeYAxisId(line.yAxisId));
+  if (includeZero && !groups.has("left")) {
+    groups.set("left", []);
+  }
   const domains: YDomains = { left: [0, 100] };
 
   for (const [axisId, axisLines] of groups) {
     const dataKeys = axisLines.map((line) => line.dataKey);
-    domains[axisId] = niceYDomain(resolveDomain(dataKeys));
+    domains[axisId] = niceYDomain(resolveDomain(dataKeys, includeZero && axisId === "left"));
   }
 
   return domains;

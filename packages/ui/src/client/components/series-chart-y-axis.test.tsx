@@ -62,6 +62,15 @@ describe("a chart's y_axis", () => {
     expect(axes["big"]?.[0]).not.toEqual(axes["small"]?.[0]);
   });
 
+  it("includes zero for an area and fits a line to the same negative values", async () => {
+    const axes = await axesOf([
+      { id: "area", kind: "area", times: -1 },
+      { id: "line", kind: "line", times: -1 },
+    ]);
+    expect(axes["area"]).toContain("0");
+    expect(axes["line"]).not.toContain("0");
+  });
+
   it("draws charts sharing a scale on one range, the larger values's", async () => {
     const scale = { scale: "orders" };
     const axes = await axesOf([
