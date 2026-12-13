@@ -82,22 +82,6 @@ export async function runAs(
   });
 }
 
-const Prompt = Type.Object(
-  {
-    brand: Type.Optional(Type.String()),
-    skills: Type.Optional(Type.String()),
-  },
-  { additionalProperties: false },
-);
-
-export async function remotePrompt(workspace: Workspace): Promise<Static<typeof Prompt>> {
-  const reply = await workspace.post("__prompt", {});
-  if (!Value.Check(Prompt, reply)) {
-    throw new Error("Could not load the workspace context.");
-  }
-  return reply;
-}
-
 const FileNotes = Type.Array(Type.Object({ type: Type.Literal("text"), text: Type.String() }));
 
 export async function remoteFiles(

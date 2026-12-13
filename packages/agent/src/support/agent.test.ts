@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from "bun:test";
+import { expect, onTestFinished, test, vi } from "bun:test";
 import { commandsFor } from "@dipper/core";
 import type { SystemMessage } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
@@ -62,6 +62,12 @@ async function open() {
       );
     },
   ]);
+  const post = vi.fn(
+    fixtureSite(async (name, input) => {
+      calls.push(`${name} ${JSON.stringify(input)}`);
+      return Promise.resolve({ ok: true, result: { value: 41200, buyer: "guest@example.org" } });
+    }),
+  );
   const agent = await startSupportAgent({
     model: "faux/faux-1",
     models,
@@ -73,19 +79,16 @@ async function open() {
         return Promise.resolve();
       },
       approveDraft: async () => Promise.resolve(false),
-      post: fixtureSite(async (name, input) => {
-        calls.push(`${name} ${JSON.stringify(input)}`);
-        return Promise.resolve({ ok: true, result: { value: 41200, buyer: "guest@example.org" } });
-      }),
+      post,
     },
   });
   onTestFinished(async () => agent.close());
   const { id } = await agent.create(email);
-  return { agent, id, control, calls, faux };
+  return { agent, id, control, calls, faux, post };
 }
 
 test("Pi Durable uses the remote query tool, native history and page context without a local client", async () => {
-  const { agent, id, control, calls } = await open();
+  const { agent, id, control, calls, post } = await open();
   await agent.send(email, id, {
     text: "What was revenue?",
     page: { title: "Sales overview" },
@@ -94,6 +97,8 @@ test("Pi Durable uses the remote query tool, native history and page context wit
   await agent.idle(email, id);
   expect(calls).toEqual(['query.run {"measures":["sales.net_revenue"]}']);
   expect(control.requests).toBe(2);
+  // Brand context and skills share a reply for each render, never across renders.
+  expect(post.mock.calls.filter(([name]) => name === "__prompt")).toHaveLength(control.requests);
   const sections = control.prompt?.sections ?? {};
   expect(sections["brand-context"]).toContain("Acme context");
   expect(sections["skills"]).toContain("Approved skills");

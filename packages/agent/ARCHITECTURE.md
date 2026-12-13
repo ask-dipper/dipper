@@ -182,6 +182,9 @@ What this says:
 - **Hooks ask and conversations settle answers.** `conversations/permission-choices.ts` keeps the
   labels with the choices they represent. `conversations/write-answer.ts` defines the call runner
   the conversation needs and formats the result. `hooks/allowed.ts` provides that runner.
+- **Prompt sections share a reader per render.** `support/prompt.ts` reads brand context and
+  skills independently on the server. A local agent gets both in one workspace response.
+  The next render starts with a fresh reader.
 - **Preview data comes from the workspace.** `support/write-preview.ts` reads the visible app
   and sheet names and the changes in a specific draft version. Hosted and local agents use
   the same preview. `hooks/wordings.ts` turns it into the question the person sees.
