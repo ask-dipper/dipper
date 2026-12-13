@@ -25,27 +25,47 @@ const flags = {
   },
 } satisfies ParseArgsConfig;
 
-export type Arguments = ReturnType<typeof parseArgs<typeof flags>>;
+type Parsed = ReturnType<typeof parseArgs<typeof flags>>;
+
+export interface Arguments extends Parsed {
+  readonly action: "version" | "help" | "mcp" | "workspace" | "validate" | typeof REVIEW;
+  readonly unsupportedJsonFlag: boolean;
+}
+
+/** Both the stack launcher and the CLI must give version and help precedence over a command. */
+function actionOf({ values, positionals: [name] }: Parsed): Arguments["action"] {
+  if (values.version === true) {
+    return "version";
+  }
+  if (values.help === true || name === "help") {
+    return "help";
+  }
+  if (name === REVIEW || name === "validate" || name === "mcp") {
+    return name;
+  }
+  return "workspace";
+}
 
 export function parse(args: string[]): Arguments {
-  return parseArgs({ ...flags, args });
+  const parsed = parseArgs({ ...flags, args });
+  const action = args.length === 0 ? "help" : actionOf(parsed);
+  // MCP rejects --json itself on stderr. A CLI error envelope would corrupt its JSON-RPC stream.
+  const unsupportedJsonFlag =
+    parsed.values.json === true && action !== "workspace" && action !== "mcp";
+  return { ...parsed, action, unsupportedJsonFlag };
 }
 
 /** Report parse errors and anonymous help before the local stack launcher reads its settings. */
 export function needsStack(args: string[]): boolean {
   try {
-    const parsed = parse(args);
-    const {
-      values,
-      positionals: [name],
-    } = parsed;
-    if (values.version === true || (values.json === true && isSpecial(parsed))) {
+    const { action, unsupportedJsonFlag, values, positionals } = parse(args);
+    if (action === "version" || unsupportedJsonFlag) {
       return false;
     }
-    if (name === "help" || values.help === true) {
+    if (action === "help") {
       return values.as !== undefined;
     }
-    return name !== undefined;
+    return positionals.length > 0;
   } catch (error) {
     if (error instanceof TypeError) {
       return false;
@@ -58,14 +78,4 @@ export function needsStack(args: string[]): boolean {
 export function wantsJson(args: string[]): boolean {
   const end = args.indexOf("--");
   return args.slice(0, end === -1 ? args.length : end).includes("--json");
-}
-
-export function isSpecial({ values, positionals: [name = ""] }: Arguments): boolean {
-  return (
-    values.help === true ||
-    values.version === true ||
-    name === "help" ||
-    name === "validate" ||
-    name === REVIEW
-  );
 }

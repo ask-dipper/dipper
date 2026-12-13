@@ -449,6 +449,12 @@ describe("dipper mcp", () => {
     expect(stderr).toContain("dipper:");
   });
 
+  test("rejects --json on stderr to keep the MCP stream clear", async () => {
+    const reply = await mcp(["--as", "dev@acme.com", "--json"], []);
+    expect(reply).toMatchObject({ status: 1, replies: "", stdout: "" });
+    expect(reply.stderr).toContain("dipper mcp takes --as");
+  });
+
   test("refuses a profile it doesn't have, and its flags on other commands", async () => {
     const wrong = await mcp(["--as", "dev@acme.com", "--profile", "admin"], []);
     expect(wrong.status).toBe(1);

@@ -26,7 +26,7 @@ import {
   type McpProfile,
   type OpenStores,
 } from "@dipper/core";
-import { isSpecial, parse, REVIEW, wantsJson, type Arguments } from "./arguments.ts";
+import { parse, REVIEW, wantsJson, type Arguments } from "./arguments.ts";
 import { writeExportFile } from "./export-out.ts";
 import { help, USAGE } from "./help.ts";
 import { allSucceeded, pauseFor, waitOnRuns } from "./wait.ts";
@@ -356,24 +356,22 @@ function argumentError(io: Output, message: string): number {
   return reportFailure(io, "invalid_input", io.json ? message : `${message}\n\n${USAGE}`);
 }
 
-async function runReview({ values, positionals }: Arguments, io: Output): Promise<number> {
+/** The two operator commands take neither a workspace identity nor command input. */
+async function runOperator(
+  { action, values, positionals }: Arguments,
+  io: Output,
+): Promise<number> {
   if (values.as !== undefined || values["input-file"] !== undefined || positionals.length > 1) {
-    return argumentError(io, "feedback-review takes only --days.");
+    const message =
+      action === REVIEW
+        ? "feedback-review takes only --days."
+        : "validate takes neither --as nor JSON input.";
+    return argumentError(io, message);
   }
   if (values.wait === true) {
     return argumentError(io, "--wait is only for commands that start a run.");
   }
-  return review(io, values.days);
-}
-
-async function runValidation({ values, positionals }: Arguments, io: Output): Promise<number> {
-  if (values.as !== undefined || values["input-file"] !== undefined || positionals.length > 1) {
-    return argumentError(io, "validate takes neither --as nor JSON input.");
-  }
-  if (values.wait === true) {
-    return argumentError(io, "--wait is only for commands that start a run.");
-  }
-  return validate(io);
+  return action === REVIEW ? review(io, values.days) : validate(io);
 }
 
 async function runWithFile(file: string, call: Call, io: Output): Promise<number> {
@@ -410,15 +408,8 @@ function checkWorkspaceFlags(
   return undefined;
 }
 
-async function runWorkspace(args: Arguments, io: Output): Promise<number> {
-  const { values, positionals } = args;
-  if (values.days !== undefined) {
-    return argumentError(io, "--days is only for feedback-review.");
-  }
+async function runWorkspace({ values, positionals }: Arguments, io: Output): Promise<number> {
   const [name, text] = positionals;
-  if (name === "validate") {
-    return runValidation(args, io);
-  }
   if (name === undefined || positionals.length > 2 || values.as === undefined) {
     return argumentError(io, "Name a workspace command and --as <email>.");
   }
@@ -441,9 +432,6 @@ export async function main(args: string[], io: Io): Promise<number> {
       return argumentError({ ...io, json: wantsJson(args) }, error.message);
     }
     throw error;
-  }
-  if (args.length === 0) {
-    return showHelp(io, undefined, false);
   }
   return dispatch(parsed, { ...io, json: parsed.values.json === true });
 }
@@ -479,24 +467,27 @@ function showVersion({ values, positionals }: Arguments, io: Output): number {
 }
 
 async function dispatch(args: Arguments, io: Output): Promise<number> {
-  if (io.json && isSpecial(args)) {
+  const { action, values } = args;
+  if (args.unsupportedJsonFlag) {
     return argumentError(io, "--json is only for running workspace commands.");
   }
-  const {
-    values,
-    positionals: [name = ""],
-  } = args;
-  if (values.version === true) {
+  if (action === "version") {
     return showVersion(args, io);
   }
-  if (name === "help" || values.help === true) {
+  if (action === "help") {
     return helpFor(args, io);
   }
   if (values.all === true) {
     return argumentError(io, "--all is only for help.");
   }
-  if (name === REVIEW) {
-    return runReview(args, io);
+  if (action === "mcp") {
+    return runMcp(args, io);
   }
-  return name === "mcp" ? runMcp(args, io) : runWorkspace(args, io);
+  if (values.days !== undefined && action !== REVIEW) {
+    return argumentError(io, "--days is only for feedback-review.");
+  }
+  if (action === "validate" || action === REVIEW) {
+    return runOperator(args, io);
+  }
+  return runWorkspace(args, io);
 }
