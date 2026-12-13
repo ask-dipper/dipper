@@ -9,11 +9,10 @@ import { CommandError } from "../errors.ts";
 import {
   declaredNameOf,
   piiInput,
-  selectDeclaredTables,
+  planDeclaration,
   sourceFile,
   sourceRead,
   stagingFor,
-  upsertDeclaredText,
   type DeclaredSource,
   type DeclaredTable,
 } from "../sources/dbt-source.ts";
@@ -185,25 +184,25 @@ export const sourceDeclare = defineCommand({
       loads: "load writes",
       comment: ` The raw tables in ${schema}, written by Dipper's source.declare.\n A model reads one with source('${name}', '<table>').`,
     };
-    const selected = selectDeclaredTables(source.by, tables, pii);
+    const declaration = planDeclaration(source, tables, pii);
     const result = {
       source: name,
       file,
-      tables: selected.map((table) => ({
-        name: table.name,
-        read: sourceRead(name, table.name),
-        staging: stagingFor(name, table.name),
+      tables: declaration.names.map((table) => ({
+        name: table,
+        read: sourceRead(name, table),
+        staging: stagingFor(name, table),
       })),
     };
-    const [only] = selected;
+    const [only] = declaration.names;
     const message =
-      selected.length === 1 && only !== undefined
-        ? `Declare ${only.name} in ${name} for dbt`
+      declaration.names.length === 1 && only !== undefined
+        ? `Declare ${only} in ${name} for dbt`
         : `Declare ${name}'s raw tables for dbt`;
     return {
       result: await changeRepoFile(context, file, async (before) => {
         unchanged(await readClientYaml(context), checked);
-        const text = upsertDeclaredText(before, source, selected, { pii, keep, file });
+        const text = declaration.write(before, { keep, file });
         return { text, message, result };
       }),
     };

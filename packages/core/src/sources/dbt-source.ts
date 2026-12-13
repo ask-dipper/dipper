@@ -39,71 +39,15 @@ export interface DeclaredSource {
   readonly comment: string;
 }
 
-/** Refuses pii decisions that name a column a table doesn't have. */
-function mustHaveColumns(tables: readonly DeclaredTable[], pii: PiiDecisions): void {
-  for (const { name, columns } of tables) {
-    const unknown = (pii[name] ?? []).filter((column) => columns[column] === undefined);
-    if (unknown.length > 0) {
-      throw new CommandError(
-        "invalid_input",
-        `${name} has no column named ${commaJoined(unknown)}. Its columns are ${commaJoined(Object.keys(columns))}.`,
-      );
-    }
-  }
-}
-
-/** Refuses decisions that skip a table to declare, or name a table or column there isn't. */
-function mustDecideAll(
-  { subject, verb }: DeclaredSource["by"],
-  tables: readonly DeclaredTable[],
-  pii: PiiDecisions,
-): void {
-  const found = tables.map(({ name }) => name);
-  const missing = found.filter((name) => pii[name] === undefined);
-  if (missing.length > 0) {
-    throw new CommandError(
-      "invalid_input",
-      `Say which columns hold personal data in ${commaJoined(missing)} too: pii names every table the ${subject} ${verb}, with an empty list where none does.`,
-    );
-  }
-  const strangers = Object.keys(pii).filter((name) => !found.includes(name));
-  if (strangers.length > 0) {
-    throw new CommandError(
-      "invalid_input",
-      `The ${subject} ${verb} no table named ${commaJoined(strangers)}. It ${verb} ${commaJoined(found)}.`,
-    );
-  }
-  mustHaveColumns(tables, pii);
-}
-
-/** Picks only the tables named in `pii`, refusing an empty selection or unknown tables/columns. */
-export function selectDeclaredTables(
-  { subject, verb }: DeclaredSource["by"],
-  available: readonly DeclaredTable[],
-  pii: PiiDecisions,
-): DeclaredTable[] {
-  const names = Object.keys(pii);
-  const found = available.map(({ name }) => name);
-  if (names.length === 0) {
-    throw new CommandError(
-      "invalid_input",
-      `Name at least one table in pii, with an empty list where no column holds personal data. The ${subject} ${verb} ${commaJoined(found)}.`,
-    );
-  }
-  const strangers = names.filter((name) => !found.includes(name));
-  if (strangers.length > 0) {
-    throw new CommandError(
-      "invalid_input",
-      `The ${subject} ${verb} no table named ${commaJoined(strangers)}. It ${verb} ${commaJoined(found)}.`,
-    );
-  }
-  const selected = available.filter(({ name }) => pii[name] !== undefined);
-  mustHaveColumns(selected, pii);
-  return selected;
-}
-
-/** One table of the source, with each column's type and decision. */
+/** A declared table cannot be built without an explicit decision, even an empty list. */
 function tableOf({ name, columns }: DeclaredTable, loads: string, flagged: readonly string[]) {
+  const unknown = flagged.filter((column) => columns[column] === undefined);
+  if (unknown.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `${name} has no column named ${commaJoined(unknown)}. Its columns are ${commaJoined(Object.keys(columns))}.`,
+    );
+  }
   return {
     name,
     description: `The ${name} table the ${loads}.`,
@@ -115,22 +59,82 @@ function tableOf({ name, columns }: DeclaredTable, loads: string, flagged: reado
   };
 }
 
-/** A sources file for these tables. Throws invalid_input for decisions that don't fit them. */
+type WrittenTable = ReturnType<typeof tableOf>;
+
+/** A pipe declares every checked table. A load declares only the tables the person named. */
+function tablesFor(
+  source: DeclaredSource,
+  available: readonly DeclaredTable[],
+  pii: PiiDecisions,
+  which: "all" | "named",
+): WrittenTable[] {
+  const { subject, verb } = source.by;
+  const found = available.map(({ name }) => name);
+  const decisions = new Map(Object.entries(pii));
+  if (which === "named" && decisions.size === 0) {
+    throw new CommandError(
+      "invalid_input",
+      `Name at least one table in pii, with an empty list where no column holds personal data. The ${subject} ${verb} ${commaJoined(found)}.`,
+    );
+  }
+  const missing = which === "all" ? found.filter((name) => !decisions.has(name)) : [];
+  if (missing.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `Say which columns hold personal data in ${commaJoined(missing)} too: pii names every table the ${subject} ${verb}, with an empty list where none does.`,
+    );
+  }
+  const strangers = [...decisions.keys()].filter((name) => !found.includes(name));
+  if (strangers.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `The ${subject} ${verb} no table named ${commaJoined(strangers)}. It ${verb} ${commaJoined(found)}.`,
+    );
+  }
+  return available.flatMap((table) => {
+    const flagged = decisions.get(table.name);
+    return flagged === undefined ? [] : [tableOf(table, source.loads, flagged)];
+  });
+}
+
+function freshText(source: DeclaredSource, tables: readonly WrittenTable[]): string {
+  const { name, description, schema } = source;
+  const doc = new Document({ version: 2, sources: [{ name, description, schema, tables }] });
+  doc.commentBefore = source.comment;
+  return doc.toString({ lineWidth: 100 });
+}
+
+/** A new sources file declaring every table from the pipe check. */
 export function declaredText(
   source: DeclaredSource,
   tables: readonly DeclaredTable[],
   pii: PiiDecisions,
 ): string {
-  mustDecideAll(source.by, tables, pii);
-  const declared = {
-    name: source.name,
-    description: source.description,
-    schema: source.schema,
-    tables: tables.map((table) => tableOf(table, source.loads, pii[table.name] ?? [])),
+  return freshText(source, tablesFor(source, tables, pii, "all"));
+}
+
+interface UpdateOptions {
+  readonly keep: (table: string) => boolean;
+  readonly file: string;
+}
+
+/** Decide once before the write lock. Apply those same decisions to the file under the lock. */
+export function planDeclaration(
+  source: DeclaredSource,
+  available: readonly DeclaredTable[],
+  pii: PiiDecisions,
+): {
+  readonly names: readonly string[];
+  readonly write: (before: string | undefined, options: UpdateOptions) => string;
+} {
+  const tables = tablesFor(source, available, pii, "named");
+  return {
+    names: tables.map(({ name }) => name),
+    write: (before, options) =>
+      before === undefined
+        ? freshText(source, tables)
+        : updateText(before, source, tables, options),
   };
-  const doc = new Document({ version: 2, sources: [declared] });
-  doc.commentBefore = source.comment;
-  return doc.toString({ lineWidth: 100 });
 }
 
 function existingTableName(item: unknown): string | undefined {
@@ -144,7 +148,7 @@ function existingTableName(item: unknown): string | undefined {
 function mergeTableNodes(
   doc: Document.Parsed,
   existing: readonly unknown[],
-  updates: ReadonlyMap<string, ReturnType<typeof tableOf>>,
+  updates: ReadonlyMap<string, WrittenTable>,
   keep: (table: string) => boolean,
 ): unknown[] {
   const seen = new Set<string>();
@@ -179,12 +183,8 @@ function mergeTableNodes(
 function updateSourceEntry(
   doc: Document.Parsed,
   entry: YAMLMap,
-  updates: ReadonlyMap<string, ReturnType<typeof tableOf>>,
-  context: {
-    readonly file: string;
-    readonly source: DeclaredSource;
-    readonly keep: (table: string) => boolean;
-  },
+  updates: ReadonlyMap<string, WrittenTable>,
+  context: UpdateOptions & { readonly source: DeclaredSource },
 ): void {
   if (entry.get("schema") !== context.source.schema) {
     entry.set("schema", context.source.schema);
@@ -203,23 +203,13 @@ function updateSourceEntry(
   tablesNode.items = mergeTableNodes(doc, tablesNode.items, updates, context.keep);
 }
 
-/**
- * Adds or updates `selected` in `before`, or writes a fresh sources file when `before` is missing.
- * Untouched existing tables stay as they were unless `keep(tableName)` returns false.
- */
-export function upsertDeclaredText(
-  before: string | undefined,
+/** Preserve unselected tables and comments unless keep says the table has been removed. */
+function updateText(
+  before: string,
   source: DeclaredSource,
-  selected: readonly DeclaredTable[],
-  options: {
-    readonly pii: PiiDecisions;
-    readonly keep: (table: string) => boolean;
-    readonly file: string;
-  },
+  selected: readonly WrittenTable[],
+  options: UpdateOptions,
 ): string {
-  if (before === undefined) {
-    return declaredText(source, selected, options.pii);
-  }
   const doc = parseDocument(before);
   if (doc.errors.length > 0) {
     throw new CommandError(
@@ -234,21 +224,12 @@ export function upsertDeclaredText(
       `${options.file} has no sources list. Fix it before declaring tables again.`,
     );
   }
-  const updates = new Map(
-    selected.map((table) => [
-      table.name.toLowerCase(),
-      tableOf(table, source.loads, options.pii[table.name] ?? []),
-    ]),
-  );
+  const updates = new Map(selected.map((table) => [table.name.toLowerCase(), table]));
   const entry: unknown = sources.items.find(
     (each) => isMap(each) && String(each.get("name")).toLowerCase() === source.name.toLowerCase(),
   );
   if (isMap(entry)) {
-    updateSourceEntry(doc, entry, updates, {
-      file: options.file,
-      source,
-      keep: options.keep,
-    });
+    updateSourceEntry(doc, entry, updates, { ...options, source });
   } else {
     sources.items.push(
       doc.createNode({
