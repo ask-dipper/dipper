@@ -9,7 +9,7 @@ import { Value } from "typebox/value";
 import { PlanStatus } from "../browser.ts";
 import { checkedPlan, type RunLook } from "../plans/plan.ts";
 import { callContext, type Runtime } from "../runtime.ts";
-import { PLAN } from "../conversations/shown.ts";
+import { PLAN } from "../command-runtime/command-names.ts";
 
 /** The fewest steps a plan has. Shorter work needs no plan. */
 const FEWEST = 3;

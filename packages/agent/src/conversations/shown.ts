@@ -1,12 +1,11 @@
 // What the chat shows of a successful call's result, read back out of the tool result's text
-// blocks (hooks/results.ts labels them). A live run (events.ts) and a reloaded conversation
+// blocks (command-runtime/result-label.ts labels them). A live run (events.ts) and a reloaded conversation
 // (history.ts) both read it here, so they always show the same things:
 // - an Analysis table from a fixed statistics command;
 // - a chart or table the agent showed as an answer (concept/chat.md#answers);
 // - a query.run result (concept/chat.md#numbers): the rows a number tag in the agent's text points
 //   into, under the name the result's label gave it, so the chat can check each quoted number
 //   against the stored value and show where it came from.
-import { createHash } from "node:crypto";
 import {
   AnalysisResult,
   Answer,
@@ -19,6 +18,8 @@ import {
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
+import { CODE_RUN, PLAN, QUERY } from "../command-runtime/command-names.ts";
+import { resultNameIn, tableKindOf, type TableKind } from "../command-runtime/result-label.ts";
 import { resultIn } from "../content/blocks.ts";
 import {
   Plan,
@@ -28,21 +29,11 @@ import {
   type ToolDisplay,
 } from "../browser.ts";
 
-/** The command whose rows a number tag can point into. */
-export const QUERY = "query.run";
-
 /** The commands whose result the chat draws. */
 const SHOWS = new Set(["answer.show", "answer.from_app", "answer.chart"]);
 
 /** The most rows kept for the chat. A tag for a later row shows as plain text. */
 const SAVED_ROWS = 500;
-
-/** The name a call's result goes by in number tags, such as q3f9a1: short, and the same every time. */
-export function resultName(callId: string): string {
-  return `q${createHash("sha256").update(callId).digest("hex").slice(0, 5)}`;
-}
-
-const NAME = /^<tool-result [^>]*\bname="(q[0-9a-f]+)"/;
 
 const isAnalysis = (value: unknown): value is AnalysisResult => Value.Check(AnalysisResult, value);
 const isAnswer = (value: unknown): value is Answer => Value.Check(Answer, value);
@@ -83,7 +74,7 @@ function keyFormOf(tool: string, blocks: readonly string[]): { keyForm?: KeyForm
 }
 
 function analysisOf(tool: string, blocks: readonly string[]): { analysis?: AnalysisResult } {
-  const found = tool.startsWith("stats.") ? resultIn(blocks, isAnalysis) : undefined;
+  const found = tableKindOf(tool) === "analysis" ? resultIn(blocks, isAnalysis) : undefined;
   return found === undefined ? {} : { analysis: found.result };
 }
 
@@ -99,30 +90,20 @@ function priorChart(blocks: readonly string[]): ChartResult | undefined {
   return { table: { columns, rows, truncated }, dates, note, asOf: found.asOf };
 }
 
-/** The command whose script and result the chat keeps beside its step. */
-export const CODE_RUN = "code.run";
-
-/** The results with typed tables that a later turn can display as a chart. */
-export function canChartResult(tool: string): boolean {
-  return (
-    tool === QUERY || tool === CODE_RUN || tool === "answer.chart" || tool.startsWith("stats.")
-  );
-}
-
 /** Read the typed table before applying the row cap for number tags. */
-export function chartTableOf(tool: string, blocks: readonly string[]): ChartResult | undefined {
-  if (tool === QUERY) {
+export function chartTableOf(kind: TableKind, blocks: readonly string[]): ChartResult | undefined {
+  if (kind === "query") {
     const found = resultIn(blocks, isQuery);
     return found === undefined ? undefined : { table: found.result, asOf: found.asOf };
   }
-  if (tool === CODE_RUN) {
+  if (kind === "code") {
     const table = resultIn(blocks, isCode)?.result.table;
     return table === undefined ? undefined : { table: { ...table, truncated: false } };
   }
-  if (tool === "answer.chart") {
+  if (kind === "chart") {
     return priorChart(blocks);
   }
-  const found = tool.startsWith("stats.") ? resultIn(blocks, isAnalysis) : undefined;
+  const found = resultIn(blocks, isAnalysis);
   return found === undefined
     ? undefined
     : {
@@ -151,7 +132,7 @@ function answerOf(tool: string, blocks: readonly string[]): { answer?: ShownAnsw
 }
 
 function queryOf(tool: string, blocks: readonly string[]): { query?: SavedQuery } {
-  const name = NAME.exec(blocks[0] ?? "")?.[1];
+  const name = resultNameIn(blocks);
   const found = tool === QUERY && name !== undefined ? resultIn(blocks, isQuery) : undefined;
   if (found === undefined || name === undefined) {
     return {};
@@ -159,9 +140,6 @@ function queryOf(tool: string, blocks: readonly string[]): { query?: SavedQuery 
   const { columns, rows } = found.result;
   return { query: { name, columns, rows: rows.slice(0, SAVED_ROWS), asOf: found.asOf } };
 }
-
-/** The `plan` tool, whose result is the plan the chat draws (concept/chat.md#plans). */
-export const PLAN = "plan";
 
 const isPlan = (value: unknown): value is Plan => Value.Check(Plan, value);
 

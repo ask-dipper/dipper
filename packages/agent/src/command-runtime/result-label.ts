@@ -1,9 +1,38 @@
 // Label every tool result with its source before the AI model sees it
 // (concept/agent-runtime.md#untrusted-content).
+import { createHash } from "node:crypto";
 import type { ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { escapeClosingTag } from "@dipper/core";
-import { canChartResult, resultName } from "../conversations/shown.ts";
-import { sourceOf, type Call } from "../command-runtime/command-names.ts";
+import { textBlocks } from "../content/blocks.ts";
+import { CODE_RUN, QUERY, sourceOf, type Call } from "./command-names.ts";
+
+/** The name a call's result goes by in number tags, such as q3f9a1: short, and the same every time. */
+export function resultName(callId: string): string {
+  return `q${createHash("sha256").update(callId).digest("hex").slice(0, 5)}`;
+}
+
+const NAME = /^<tool-result [^>]*\bname="(q[0-9a-f]+)"/;
+
+/** Only the opening label can give the result its name. */
+export function resultNameIn(blocks: readonly string[]): string | undefined {
+  return NAME.exec(blocks[0] ?? "")?.[1];
+}
+
+export type TableKind = "query" | "code" | "chart" | "analysis";
+
+/** Which table a later turn can read from this command. Only these results get a name. */
+export function tableKindOf(command: string): TableKind | undefined {
+  if (command === QUERY) {
+    return "query";
+  }
+  if (command === CODE_RUN) {
+    return "code";
+  }
+  if (command === "answer.chart") {
+    return "chart";
+  }
+  return command.startsWith("stats.") ? "analysis" : undefined;
+}
 
 /** An attribute value with its quotes and angle brackets escaped. */
 function attribute(value: string): string {
@@ -37,7 +66,7 @@ export function labeled(
 ): ToolExecutionResult {
   const source = sourceOf(call);
   const url = webReadUrl(call);
-  const named = canChartResult(source) && result.isError !== true;
+  const named = tableKindOf(source) !== undefined && result.isError !== true;
   return {
     ...result,
     output: labeledOutput(
@@ -51,6 +80,11 @@ export function labeled(
   };
 }
 
+/** The words of a result, one block to a line, inside the label every tool result gets. */
+export function labeledText(command: string, text: string): string {
+  return textBlocks(labeledOutput({ source: command }, [{ type: "text", text }])).join("\n");
+}
+
 /** What a `<tool-result>` label says: its source, and a web.read's URL or a table's name. */
 interface Label {
   readonly source: string;
@@ -58,8 +92,8 @@ interface Label {
   readonly name?: string;
 }
 
-/** The output inside its `<tool-result>` label, for a result that came from no tool call. */
-export function labeledOutput(
+/** Wrap the output in its source label and escape closing tags in the data. */
+function labeledOutput(
   { source, url, name }: Label,
   output: NonNullable<ToolExecutionResult["output"]>,
 ): NonNullable<ToolExecutionResult["output"]> {

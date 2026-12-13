@@ -199,7 +199,8 @@ What this says:
 - `content/` reads Pi text blocks and tool results and handles Dipper’s notes. Attachments and
   conversations use it without needing to know how the chat displays a result.
 - `command-runtime/` connects the model's tool calls to the core command registry. The tools and
-  hooks use it for command names and execution.
+  hooks use it for command names and execution. `result-label.ts` writes and reads the source
+  label and identifies the kind of table a saved result can supply to a later chart.
 
 ## Keeping this current
 

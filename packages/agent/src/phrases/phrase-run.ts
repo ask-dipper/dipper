@@ -8,7 +8,7 @@ import type { UserMessage } from "@earendil-works/pi-ai";
 import { InboxDoc, LiveDoc, type Conversation } from "@earendil-works/pi-durable";
 import { escapeClosingTag } from "@dipper/core";
 import { ownConversation, type Store } from "../conversations/conversations.ts";
-import { labeled } from "../hooks/results.ts";
+import { labeled } from "../command-runtime/result-label.ts";
 import { commitMessage, type Message } from "../conversations/messages.ts";
 import { dipperNote } from "../content/notes.ts";
 import { matchPhrase, PHRASE_ENTRY, type Phrase, type SettledPhrase } from "./phrases.ts";

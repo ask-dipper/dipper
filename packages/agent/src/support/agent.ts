@@ -16,7 +16,7 @@ import { startAgent, type Agent } from "../agent.ts";
 import { RUN_COMMAND, TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
 import { toolResult } from "../command-runtime/run.ts";
 import { PageDoc } from "../conversations/docs.ts";
-import { labeled } from "../hooks/results.ts";
+import { labeled } from "../command-runtime/result-label.ts";
 import { afterRound } from "../hooks/run-limits.ts";
 import type { Runtime } from "../runtime.ts";
 import { suggestFrom } from "../sections/discovery.ts";

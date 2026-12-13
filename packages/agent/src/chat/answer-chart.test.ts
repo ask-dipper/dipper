@@ -2,7 +2,7 @@ import { callLine, doneLine, fakeSandbox } from "@dipper/core";
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { expect, it } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
-import { resultName } from "../conversations/shown.ts";
+import { resultName } from "../command-runtime/result-label.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import { rulesFirst } from "../test/rules-first.ts";

@@ -14,7 +14,7 @@ import {
 } from "../routines/routine-grants.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { ALLOW, ALLOW_ONCE } from "./approval.ts";
-import { webReadUrl } from "./results.ts";
+import { webReadUrl } from "../command-runtime/result-label.ts";
 
 /** The host a web.read call reads from, or undefined for any other call or a URL that isn't one. */
 function webHost(url: string | undefined): string | undefined {
