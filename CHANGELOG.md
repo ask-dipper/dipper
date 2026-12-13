@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Browse connectors and see which sources are loading or unused. Developers can enter a key securely, start setup and confirm before turning a source off. Upgrade step: none.
+
 - Try a routine or alert on your own data before scheduling it. Save a private example, share it independently, and open active controls from Library. Upgrade step: none.
 
 - Create a personal skill in Discover, share a live version, or keep an independent copy. Submit a method for workspace approval and manage who can run it. Upgrade step: none.

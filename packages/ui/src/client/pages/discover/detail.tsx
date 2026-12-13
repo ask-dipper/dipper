@@ -16,6 +16,7 @@ import { Link, navigate } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { catalogueApi } from "./catalogue-api.ts";
 import { objectPath } from "../context/notes-api.ts";
+import { ConnectorPage } from "./connector.tsx";
 import { RequestDetail } from "./request.tsx";
 import { CollectionPage } from "./collection.tsx";
 import { discoverPath } from "./catalogue-api.ts";
@@ -96,6 +97,13 @@ interface DetailProps {
   close: () => void;
 }
 function Details({ item, close }: DetailProps) {
+  if (item.category === "Connectors") {
+    return (
+      <ConnectorPage id={item.id}>
+        <SaveButton item={item} />
+      </ConnectorPage>
+    );
+  }
   if (item.category === "Collections") {
     return (
       <CollectionPage id={item.id}>

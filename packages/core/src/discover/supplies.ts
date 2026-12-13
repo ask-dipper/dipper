@@ -1,3 +1,5 @@
+import { subjects } from "../skills/delivered.ts";
+import { connectorViews, connectorListing } from "./connectors.ts";
 import { gallery } from "./question-gallery.ts";
 import { knownFields } from "./members.ts";
 import { myCollections } from "./collection-store.ts";
@@ -92,17 +94,19 @@ export interface Supplies {
   readonly requests: RequestView[];
 }
 export async function supplies(ctx: Context): Promise<Supplies> {
-  const [skills, live, requests, fields] = await Promise.all([
+  const [skills, live, requests, fields, connectors] = await Promise.all([
     skillListings(ctx),
     liveWork(ctx),
     myRequests(ctx),
     knownFields(ctx),
+    subjects(ctx.repoDir).then(async (models) => connectorViews(ctx, models)),
   ]);
   const items = [
     ...templateListings(ctx),
     ...gallery(ctx, fields),
     ...exampleListings(ctx, fields),
     ...skills,
+    ...connectors.map(connectorListing),
     ...live.items,
   ];
   return { items, apps: live.apps.filter((a) => a.draft?.published !== false), requests };

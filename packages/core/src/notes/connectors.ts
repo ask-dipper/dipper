@@ -36,13 +36,11 @@ async function definitions(ctx: Context): Promise<Connector[]> {
   const yaml = parseClientYaml(text ?? "{}");
   const result = new Map<string, Connector>();
   for (const preset of presets) {
-    if (preset.connector === undefined) {
-      continue;
-    }
-    const id = `connector:${preset.connector}`;
+    const tool = preset.connector ?? preset.source;
+    const id = `connector:${tool}`;
     const row: Connector = result.get(id) ?? {
       id,
-      title: connectorTitle(preset.connector),
+      title: connectorTitle(tool),
       version: [],
       sources: [],
       active: 0,

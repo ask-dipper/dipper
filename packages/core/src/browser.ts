@@ -391,7 +391,8 @@ export { CleanedTables } from "./sources/tables-result.ts";
 export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
-export { KeyForm, KeySet, KeyStatus, publicHostField } from "./sources/schemas.ts";
+export { ConnectorView, type ConnectorSource, unused } from "./discover/connector-schema.ts";
+export { KeyForm, KeySet, KeyStatus, RemovedSource, publicHostField } from "./sources/schemas.ts";
 export {
   ACCENTS,
   AccentSet,

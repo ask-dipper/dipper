@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove, skill.inspect, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.request, skill.withdraw, skill.review, skill.delete, example.get, example.plan, example.try, example.check, example.create, example.share, example.remove, routine.create, alert.create]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove, skill.inspect, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.request, skill.withdraw, skill.review, skill.delete, example.get, example.plan, example.try, example.check, example.create, example.share, example.remove, routine.create, alert.create, connector.get, source.key.form, source.key.set, source.add, source.remove, source.pipe.draft]
 ---
 
 # Find and save work in Discover
@@ -103,6 +103,23 @@ condition and workspace time. Approving an alert starts its schedule. When
 creating a routine, choose whether to test it now. Open the live item under
 Library → Mine to go to its conversation controls or Alerts page. Removing
 the example leaves any live schedules alone.
+
+### Check a connector
+
+Open **Connectors** to see the standard library for your workspace. The counts show
+what’s turned on. Check Data health for recent runs. Open a connector to see its
+sources, fastest schedules, key status and what reads each source. When history
+is available, Dipper shows who turned it on. Developers can see the individual
+workspace models that use it.
+
+As a developer, choose **Add key** to open the secure form. Never put credentials
+in chat. Choose **Turn on** and review the settings and schedule in chat. For a
+tool outside the library, choose **Build a connector** to start a custom pipe.
+
+**Nothing reads it** means Dipper found no dependent model. **Turn off** asks
+before stopping new loads. A dependent model, an installed setup that needs the
+source, or a queued or running job can block this change. The loaded data and
+key stay in place.
 
 ## What changes and where
 

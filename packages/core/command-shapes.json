@@ -51,6 +51,7 @@
   "collection.verify": "beda3a65",
   "command.describe": "b22a216d",
   "command.list": "a99c4c96",
+  "connector.get": "cc0a0261",
   "context.get": "28eaff29",
   "context.publish": "087a4800",
   "cube.access.draft": "0749c15e",
