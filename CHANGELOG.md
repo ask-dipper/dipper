@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.7.5
+
 - Refresh a warehouse tab without moving existing references. Review affected formulas before rows or periods disappear, and see when a refresh failed. Upgrade step: none.
 - Ask Dipper for a warehouse tab. Preview the metrics, filters and dates, then add a read-only table or monthly pivot. Make an editable copy when everyone in the workspace can read the data. Upgrade step: none.
 - Preview a CSV and import it as an editable spreadsheet tab. Leading zeros and formula-like text stay intact. Upgrade step: none.
