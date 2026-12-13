@@ -273,3 +273,24 @@ it("does not revive a hub or brand skill’s notes after removing and recreating
     expect(await call("maya", "note.get", { id })).toMatchObject(missing);
   }
 });
+it("rechecks a published app’s evidence when a change goes live, keeping unreleased edits out of a reader’s view", async () => {
+  const { call } = await libraryFixture(true);
+  const { id } = answer(NoteDetail, await call("li", "note.save", note));
+  expect(
+    await call("li", "note.verify", { id, version: 1, evidence: "Settlement report" }),
+  ).toMatchObject({ ok: true });
+  const read = async () => answer(NoteDetail, await call("sam", "note.get", { id }));
+  const original = await read();
+  const change = async () =>
+    call("li", "app.edit", {
+      app,
+      ops: [{ op: "component.update", id: "orders", set: { title: "Orders this week" } }],
+    });
+  expect(await change()).toMatchObject({ ok: true });
+  expect(await read()).toEqual(original);
+  expect(await call("li", "app.discard", { app, version: 1 })).toMatchObject({ ok: true });
+  expect(await read()).toEqual(original);
+  expect(await change()).toMatchObject({ ok: true });
+  expect(await call("li", "app.publish", { app }, { cube: fake.cube })).toMatchObject({ ok: true });
+  expect(await read()).toMatchObject({ status: "Stale" });
+});

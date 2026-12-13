@@ -4,7 +4,6 @@
 import {
   appHomes,
   appRestrictions,
-  changeHomes,
   removeHomes,
   updatePublishedHomes,
 } from "../../notes/lifecycle.ts";
@@ -417,11 +416,9 @@ async function draftNotes(
   before: DraftBody,
   after: DraftBody | null,
 ): Promise<void> {
-  if (ctx.libraryDir === undefined) {
-    return;
-  }
-  if (opened.text !== undefined) {
-    changeHomes(ctx, appHomes(opened.app));
+  // Only a never-published draft owns live notes. For an existing app,
+  // updatePublishedHomes applies the edit once publication succeeds.
+  if (ctx.libraryDir === undefined || opened.text !== undefined) {
     return;
   }
   const previous = stateOf(ctx, opened, before).app ?? opened.app;
