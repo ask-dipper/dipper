@@ -1,9 +1,9 @@
 // Run the generated extension service worker in its own global, with only the
 // Chrome APIs it needs. The browser stack test covers the two content scripts.
+import { execFileSync } from "node:child_process";
 import { setImmediate } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
 import { test, expect } from "bun:test";
-import { extensionFiles } from "./extension.ts";
 
 const origin = "https://acme.example.org";
 
@@ -65,9 +65,20 @@ function extension() {
         rules.splice(0, rules.length, ...addRules),
     },
   };
-  runInNewContext(extensionFiles(origin, "test.key", "dev.dipper.fixture")["worker.js"], {
-    chrome,
-  });
+  // The installer serializes functions using Node. Bun's coverage transform adds
+  // references to counters that don't exist in Chrome's service worker global.
+  const source = execFileSync(
+    "node",
+    [
+      "--input-type=module",
+      "--eval",
+      'import { extensionFiles } from "./scripts/support/extension.ts";' +
+        'process.stdout.write(extensionFiles(process.argv[1], "test.key", "dev.dipper.fixture")["worker.js"]);',
+      origin,
+    ],
+    { encoding: "utf8" },
+  );
+  runInNewContext(source, { chrome });
   return { native, opened, rules, navigation, onConnect, onRemoved, onClicked };
 }
 
