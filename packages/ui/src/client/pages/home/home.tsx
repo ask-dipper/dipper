@@ -43,7 +43,6 @@ import {
 } from "./home-parts.tsx";
 import { HomeMetricsSection, type HomeMetricsApi } from "./home-metrics.tsx";
 import { HomeOffersSection, type HomeOffersApi } from "./home-offers.tsx";
-import { moonPath, moonPhase } from "./home-moon.ts";
 import { dateLine, greeting } from "./home-words.ts";
 
 type HomeApi = Pick<Api, "listApps" | "listHubs" | "unpinHub" | "calendar"> &
@@ -76,13 +75,7 @@ function Greeting({ calendar, now, name }: GreetingProps): ReactNode {
   }
   const timeZone = calendar.state === "loaded" ? calendar.value.timezone : undefined;
   return (
-    <header className="relative flex flex-col gap-1 pr-14 min-[601px]:pr-[calc(10%+32px)]">
-      <span aria-hidden="true" className="home-orb pointer-events-none absolute">
-        <svg viewBox="-10 -10 20 20" className="home-moon">
-          <circle r="10" />
-          <path d={moonPath(moonPhase(now))} />
-        </svg>
-      </span>
+    <header className="flex flex-col gap-1">
       <h1 className="text-[40px] leading-tight font-extrabold tracking-[-0.035em] text-foreground">
         {greeting(now, timeZone, name)}
       </h1>
