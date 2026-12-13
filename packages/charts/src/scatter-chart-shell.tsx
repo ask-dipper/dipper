@@ -14,6 +14,7 @@ import { includeReferenceLines } from "./reference-line.tsx";
 import type { TimeSeriesChartInnerProps as FrameProps } from "./time-series-chart-frame.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
 import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
+import { EMPTY_PLOT, rangeOf } from "./value-extents.ts";
 import { buildYScales, type YDomain } from "./y-axis-scales.ts";
 import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 import { numberOf, numberX, type NumberX } from "./x-model.ts";
@@ -26,11 +27,7 @@ function numericYDomain(
   data: readonly Record<string, unknown>[],
   dataKeys: readonly string[],
 ): YDomain {
-  const values = data.flatMap((d) =>
-    dataKeys.map((key) => d[key]).filter((v): v is number => typeof v === "number"),
-  );
-  const low = values.length > 0 ? Math.min(...values) : 0;
-  const high = values.length > 0 ? Math.max(...values) : 100;
+  const { min: low, max: high } = rangeOf(data, dataKeys, EMPTY_PLOT);
   const spanPad = (high - low) * 0.05;
   const fallbackPad = Math.abs(high) * 0.05;
   const pad = spanPad !== 0 ? spanPad : fallbackPad !== 0 ? fallbackPad : 1;
