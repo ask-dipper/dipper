@@ -20,7 +20,7 @@ export { UsageCeilingReached };
 
 /** What spend tracking needs from the open agent. */
 export interface Spending {
-  readonly ledger: UsageLedger | undefined;
+  readonly ledger: UsageLedger;
   /** The command context of the person sending, for the ceiling check. */
   readonly contextOf: (email: string) => Promise<Pick<Context, "timezone" | "caps">>;
   /**
@@ -38,8 +38,8 @@ export interface Spending {
 }
 
 /** Throws UsageCeilingReached when the month's spend is at or over the client's ceiling. */
-export async function checkCeiling(spending: Spending, email: string): Promise<void> {
-  if (spending.ledger === undefined) {
+export async function checkCeiling(spending: Spending | undefined, email: string): Promise<void> {
+  if (spending === undefined) {
     return;
   }
   const { caps, timezone } = await spending.contextOf(email);
@@ -53,7 +53,7 @@ export async function checkCeiling(spending: Spending, email: string): Promise<v
 }
 
 /** Whether the month's spend is at or over the client's ceiling, as checkCeiling refuses it. */
-export async function overCeiling(spending: Spending, email: string): Promise<boolean> {
+export async function overCeiling(spending: Spending | undefined, email: string): Promise<boolean> {
   try {
     await checkCeiling(spending, email);
     return false;
@@ -164,11 +164,11 @@ export interface Ended {
  * books them against the month's spend just before, as no other record of the month comes in
  * between, so each crossing is seen once.
  */
-export async function recordRun(spending: Spending, ended: Ended): Promise<void> {
-  const { ledger } = spending;
-  if (ledger === undefined) {
+export async function recordRun(spending: Spending | undefined, ended: Ended): Promise<void> {
+  if (spending === undefined) {
     return;
   }
+  const { ledger } = spending;
   const { conversation, person } = ended;
   const rows = await newUse(spending, ledger, ended);
   if (rows.length === 0) {

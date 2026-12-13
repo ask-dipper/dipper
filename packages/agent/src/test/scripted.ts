@@ -1,6 +1,7 @@
 // The agent on pi-ai's faux AI model, for other packages' tests: the web server's chat routes test
 // against it without importing Pi. Its replies are plain data, so nothing here names a Pi type.
 import { createModels } from "@earendil-works/pi-ai/models";
+import { hostedBackend } from "../hosted.ts";
 import { startSupportAgent } from "../support/agent.ts";
 import type { SupportWindow } from "../support/pi.ts";
 import {
@@ -92,7 +93,7 @@ export function registeredChatSteps(): string[] {
     throw new Error("This fixture only reads the registered tool names.");
   };
   const extension = dipperExtension({
-    contextOf: unavailable,
+    backend: hostedBackend(unavailable, {}),
     harness: unavailable,
     seesImages: true,
     maxTurns: 1,

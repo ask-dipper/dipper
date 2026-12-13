@@ -45,8 +45,8 @@ import { refreshKeyForms } from "./chat/key-forms.ts";
 import { usageOf } from "./usage/conversation.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
-import { remoteFiles } from "./support/context.ts";
-import { checkFiles, keepFiles, type CheckedFile } from "./attachments/csv-files.ts";
+import { hostedBackend } from "./hosted.ts";
+import { checkFiles, type CheckedFile } from "./attachments/csv-files.ts";
 import { checkImages, imageOf, type StoredImage } from "./attachments/images.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
 import { sendMessage, withdrawMessage, type Message } from "./conversations/messages.ts";
@@ -58,7 +58,7 @@ import { finishWaiting } from "./routines/settled.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
 import { MAX_TURNS } from "./hooks/run-limits.ts";
-import { chatContext, runStopper, throwLater, type Runtime } from "./runtime.ts";
+import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtime.ts";
 import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
@@ -129,9 +129,7 @@ export interface Agent {
   close(): Promise<void>;
 }
 
-export interface AgentSetup {
-  /** Local developer chat has no client repo. Only its remote tools may run. */
-  readonly workspace?: Runtime["workspace"];
+interface CommonSetup {
   readonly storage: Storage;
   readonly models: Models;
   /** The AI model new conversations run on, as provider/model. */
@@ -145,16 +143,10 @@ export interface AgentSetup {
   readonly localCodex?: boolean;
   /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
   readonly ultrafast?: boolean;
-  /** The command context of a person in the client repo. The agent sets the surface. */
-  readonly contextOf: (email: string) => Promise<Context>;
-  /** The client's time zone and caps, which a run is recorded in even once its person is gone. */
-  readonly clientOf: () => Promise<Pick<Context, "timezone" | "caps">>;
   readonly maxTurns?: number;
   readonly now?: () => Date;
   /** Where a failure in the background goes, such as stopping a run. Left out, it is thrown. */
   readonly onError?: (error: unknown) => void;
-  /** Where each run's AI model use is written. Left out, nothing is recorded or capped. */
-  readonly ledger?: UsageLedger;
   /** Where the agent reports a question the Cube model can't answer. Left out, it can't. */
   readonly feedback?: Pick<FeedbackStore, "reportGap">;
   /** Told when the month's spend crosses 80% or 100% of fair use, or the ceiling. */
@@ -177,6 +169,18 @@ export interface AgentSetup {
   readonly judge?: Judge | undefined;
 }
 
+export interface AgentSetup extends CommonSetup {
+  /** The command context of a person in the client repo. The agent sets the surface. */
+  readonly contextOf: (email: string) => Promise<Context>;
+  /** The client's time zone and caps, which a run is recorded in even once its person is gone. */
+  readonly clientOf: () => Promise<Pick<Context, "timezone" | "caps">>;
+  /** Where each run's AI model use is written. Left out, nothing is recorded or capped. */
+  readonly ledger?: UsageLedger;
+}
+
+type Setup =
+  AgentSetup | (CommonSetup & { readonly backend: ChatBackend; readonly ledger?: never });
+
 /** A provider/model name as Pi Durable takes it. */
 function modelRef(model: string): { provider: string; modelId: string } {
   const slash = model.indexOf("/");
@@ -186,16 +190,12 @@ function modelRef(model: string): { provider: string; modelId: string } {
   return { provider: model.slice(0, slash), modelId: model.slice(slash + 1) };
 }
 
-async function openHarness(setup: AgentSetup, runtime: Runtime): Promise<Harness> {
+async function openHarness(setup: Setup, runtime: Runtime): Promise<Harness> {
   const registry = createRegistry();
   registry.install(dipperExtension(runtime));
   const priority =
     setup.localCodex === true
-      ? speedRequests(
-          setup.models,
-          async (email) => chatContext(runtime, email),
-          setup.ultrafast === true,
-        )
+      ? speedRequests(setup.models, runtime.backend.contextOf, setup.ultrafast === true)
       : undefined;
   if (priority !== undefined) {
     registry.install(priority.extension);
@@ -209,19 +209,14 @@ async function openHarness(setup: AgentSetup, runtime: Runtime): Promise<Harness
 }
 
 function runtimeOf(
-  setup: AgentSetup,
+  setup: Setup,
   harnessOf: () => Harness,
   seesImages: boolean,
   deps: { readonly now: () => Date; readonly late: { runner?: RoutineRunner } },
 ): Runtime {
   return {
     seesImages,
-    workspace: setup.workspace,
-    contextOf: async (email) => ({
-      ...(await setup.contextOf(email)),
-      surface: { name: "chat" },
-      ...(deps.late.runner === undefined ? {} : { routineRunner: deps.late.runner }),
-    }),
+    backend: "backend" in setup ? setup.backend : hostedBackend(setup.contextOf, deps.late),
     harness: harnessOf,
     maxTurns: setup.maxTurns ?? MAX_TURNS,
     stopRun: runStopper(harnessOf, setup.onError),
@@ -234,7 +229,7 @@ function runtimeOf(
 }
 
 /** Opens the Harness, installs the dipper extension, and resumes work a last process left. */
-export async function startAgent(setup: AgentSetup): Promise<Agent> {
+export async function startAgent(setup: Setup): Promise<Agent> {
   const opened: { harness?: Harness } = {};
   const harnessOf = (): Harness => {
     if (opened.harness === undefined) {
@@ -264,14 +259,17 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
   // Before the Harness resumes a run, so a resumed run's use counts as from before.
   const before = baselinesFor(setup.ledger, harness, store.ids);
   harness.resume();
-  const spending: Spending = {
-    ledger: setup.ledger,
-    contextOf: setup.contextOf,
-    clientOf: setup.clientOf,
-    now: store.now,
-    onAlert: setup.onAlert,
-    baseline: before.of,
-  };
+  const spending: Spending | undefined =
+    setup.ledger === undefined
+      ? undefined
+      : {
+          ledger: setup.ledger,
+          contextOf: setup.contextOf,
+          clientOf: setup.clientOf,
+          now: store.now,
+          onAlert: setup.onAlert,
+          baseline: before.of,
+        };
   const onError = setup.onError ?? throwLater;
   const recorder = runRecorder(spending, harness, onError);
   if (setup.ledger !== undefined) {
@@ -285,12 +283,11 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
     models: setup.models,
     seesImages,
     thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
-    speed: speedConversations(store, setup.models, async (email) => chatContext(runtime, email), {
+    speed: speedConversations(store, setup.models, runtime.backend.contextOf, {
       enabled: setup.localCodex === true,
       ultrafast: setup.ultrafast === true,
     }),
     beforeRun: before.take,
-    remote: setup.workspace !== undefined,
     follow: setup.follow,
     routines: setup.routines,
     late,
@@ -306,7 +303,7 @@ async function recordMissed(store: Store, recorder: RunRecorder): Promise<void> 
 
 /** What keeps account of AI model spend, and what the AI model can read. */
 interface Accounts {
-  readonly spending: Spending;
+  readonly spending: Spending | undefined;
   readonly recorder: RunRecorder;
   readonly onError: (error: unknown) => void;
   readonly models: Models;
@@ -317,7 +314,6 @@ interface Accounts {
   readonly speed: SpeedConversations;
   /** Called with a conversation's ID before a message starts a run in it. */
   readonly beforeRun: (id: string) => Promise<void>;
-  readonly remote: boolean;
   readonly follow: AgentSetup["follow"];
   readonly routines: RoutineStore | undefined;
   readonly late: { runner?: RoutineRunner };
@@ -326,7 +322,7 @@ interface Accounts {
 /** Starts following the runs the agent starts in chat (concept/chat.md#a-followed-run). */
 function followFor(
   store: Store,
-  runtime: Runtime,
+  contextOf: (email: string) => Promise<Context>,
   accounts: Accounts,
   open: Pick<Following, "afterRun"> & { readonly closed: () => boolean },
 ): () => void {
@@ -334,7 +330,7 @@ function followFor(
   return startFollowing({
     ...accounts.follow,
     store,
-    runtime,
+    contextOf,
     capped: async (owner) => overCeiling(spending, owner),
     beforeRun,
     afterRun: open.afterRun,
@@ -463,9 +459,10 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   const isClosed = (): boolean => closed;
   const afterRun = afterRunner(store, accounts, isClosed);
   const { setting, ...conversations } = speed;
-  const stopFollowing = accounts.remote
-    ? undefined
-    : followFor(store, runtime, accounts, { afterRun, closed: isClosed });
+  const stopFollowing =
+    runtime.backend.follow === undefined
+      ? undefined
+      : followFor(store, runtime.backend.follow, accounts, { afterRun, closed: isClosed });
   return {
     ...conversations,
     thinking: () => thinking,
@@ -538,14 +535,7 @@ async function outgoing(runtime: Runtime, store: Store, { email, id, message, fi
     return { ...message, prompt };
   }
   const conversation = String((await ownConversation(store, email, id)).id);
-  const attached =
-    runtime.workspace === undefined
-      ? await keepFiles(
-          (await runtime.contextOf(email)).attachedFiles,
-          { conversation, person: email },
-          files,
-        )
-      : await remoteFiles(runtime.workspace, conversation, message.files ?? []);
+  const attached = await runtime.backend.keepFiles(email, conversation, files, message.files ?? []);
   const shownFiles = files.map(({ name, bytes }) => ({ name, bytes }));
   return { ...message, prompt, attached, shownFiles };
 }
@@ -589,7 +579,7 @@ async function detailOf(
     ...(discovery === undefined ? {} : { discovery }),
     ...speed,
     ...thinking,
-    history: await refreshKeyForms(history, async () => chatContext(runtime, email)),
+    history: await refreshKeyForms(history, async () => runtime.backend.contextOf(email)),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({
       id: setId,
       kind,

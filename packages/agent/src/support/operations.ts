@@ -6,7 +6,7 @@ import { Value } from "typebox/value";
 import { checkFiles, keepFiles } from "../attachments/csv-files.ts";
 import { CsvFile, MAX_FILES } from "../browser.ts";
 import { skillBlock } from "../conversations/skill-run.ts";
-import { promptContent } from "./prompt.ts";
+import { promptContent } from "../prompt-content.ts";
 import { FileRefused } from "../errors.ts";
 import { previewForWorkspace } from "./write-preview.ts";
 

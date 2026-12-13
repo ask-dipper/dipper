@@ -4,16 +4,16 @@
 // version, and Cube checks, in the order given. Metric, segment, and dimension drafts listed next to
 // each other go in one draft.publish, so they are checked together and land in one commit, as
 // drafts that rely on each other must (concept/metrics.md#adding-a-metric).
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "../command-runtime/run-as.ts";
 import { CommandError, DRAFT_KINDS, JoinInput } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import type { Question } from "../browser.ts";
 import { PUBLISH_CUBE_DRAFTS } from "../command-runtime/command-names.ts";
 import { batchQuestion } from "../hooks/approval.ts";
-import { writePreview } from "../support/write-preview.ts";
+
 import { keepBatch } from "../hooks/writes.ts";
-import { callContext, type Runtime } from "../runtime.ts";
+import { callContext, type AgentContext, type Runtime } from "../runtime.ts";
 
 const PUBLISH = "draft.publish";
 const JOIN = "cube.join.add";
@@ -98,7 +98,7 @@ const stale = (name: string): CommandError =>
 /** One draft's line in the question: what publishing it changes, or what it publishes. */
 async function draftLine(as: AgentContext, draft: Draft): Promise<string> {
   const current = await versionOf(as, draft);
-  const { summary } = await writePreview(as, PUBLISH, draft);
+  const { summary } = await as.preview(PUBLISH, draft);
   if (summary !== undefined) {
     return summary;
   }

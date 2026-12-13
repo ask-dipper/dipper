@@ -1,5 +1,6 @@
 // Jev scores local candidates. Never use provider text as a command or a prompt.
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "../command-runtime/run-as.ts";
+import type { AgentContext } from "../runtime.ts";
 import { listCommands, type Decider, type Envelope } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { MOST_CHARACTERS } from "../hooks/judge.ts";

@@ -24,7 +24,7 @@ export interface RunRecorder {
 }
 
 export function runRecorder(
-  spending: Spending,
+  spending: Spending | undefined,
   harness: Harness,
   report: (error: unknown) => void,
 ): RunRecorder {
@@ -40,7 +40,7 @@ export function runRecorder(
     });
   };
   const queue = (conversation: Conversation, person: string, at?: Date): void => {
-    if (spending.ledger === undefined) {
+    if (spending === undefined) {
       return;
     }
     const key = String(conversation.id);
