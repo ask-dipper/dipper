@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Review suggested notes and preferences inline in chat or later in Context. Edit, approve or dismiss them before Dipper remembers anything. Upgrade step: none.
+
 - See what a chat answer relied on. Mention a note with @, inspect its evidence or retry the question without that note for one answer. Upgrade step: none.
 
 - Start blank notes of each type from Discover. Keep a private decision with a started collection without changing its checklist or verification. Upgrade step: none.

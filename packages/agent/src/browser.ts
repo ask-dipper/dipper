@@ -9,6 +9,7 @@ import {
   CubePreviewResult,
   DraftPreview,
   KeyForm,
+  SuggestionId,
   QueryResult,
   ModeSet,
   NoteId,
@@ -246,6 +247,7 @@ export const ToolDisplay = Type.Object({
   cubePreview: Type.Optional(CubePreviewResult),
   /** A source's key form, from source.key.form (concept/connectors.md#the-key). */
   keyForm: Type.Optional(KeyForm),
+  suggestionId: Type.Optional(SuggestionId),
   /** The plan as a `plan` call left it (concept/chat.md#plans). */
   plan: Type.Optional(Plan),
   /** A screenshot the agent took with view.screenshot, by reference. */

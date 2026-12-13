@@ -46,6 +46,7 @@ export type Row =
   /** A new cube before it is published, by the call that ran it. */
   | { readonly kind: "cube"; readonly callId: string; readonly preview: CubePreviewResult }
   /** A form for a source's key (concept/connectors.md#the-key), by the call that asked for it. */
+  | { readonly kind: "proposal"; readonly callId: string; readonly id: string }
   | { readonly kind: "keyForm"; readonly callId: string; readonly form: KeyForm }
   /** A screenshot the agent took (concept/chat.md#screenshots), by the address it is drawn from. */
   | { readonly kind: "screenshot"; readonly callId: string; readonly src: string }
@@ -165,6 +166,9 @@ function addShown(
   }
   if (cubePreview !== undefined) {
     rows.push({ kind: "cube", callId, preview: cubePreview });
+  }
+  if (result.suggestionId !== undefined) {
+    rows.push({ kind: "proposal", callId, id: result.suggestionId });
   }
   if (keyForm !== undefined) {
     rows.push({ kind: "keyForm", callId, form: keyForm });

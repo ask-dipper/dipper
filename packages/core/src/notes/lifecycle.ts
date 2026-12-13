@@ -8,7 +8,7 @@ import { placedComponents } from "../apps/tree.ts";
 import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { changeLibrary } from "../library/db.ts";
-import { notes, edges, edgeKey } from "./records.ts";
+import { notes, edges, edgeKey, pending } from "./records.ts";
 import type { Retained, NoteRecord } from "./schema.ts";
 
 type Restrictions = Omit<Retained, "home">;
@@ -37,6 +37,11 @@ export function appHomes(app: App): string[] {
   ];
 }
 export function unlinkTargets(db: DatabaseSync, ids: ReadonlySet<string>): void {
+  for (const row of pending.all(db)) {
+    if (ids.has(row.proposed.home) || (row.target && ids.has(row.target.id))) {
+      pending.remove(db, row.id);
+    }
+  }
   for (const edge of edges.all(db)) {
     if (ids.has(edge.from) || ids.has(edge.to)) {
       edges.remove(db, edgeKey(edge));

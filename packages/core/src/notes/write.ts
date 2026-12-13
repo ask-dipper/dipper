@@ -38,7 +38,7 @@ function checkBody(ctx: Context, { title, body }: SaveNote): void {
   }
 }
 
-function validate(ctx: Context, input: SaveNote, prior: NoteRecord | undefined): void {
+export function validateNote(ctx: Context, input: SaveNote, prior: NoteRecord | undefined): void {
   const { type, home, confirmMove } = input;
   if (type === "Preference" && home !== "personal") {
     throw invalidInput("Keep preferences in Personal.");
@@ -62,7 +62,7 @@ function validateHome(ctx: Context, home: string, prior: NoteRecord | undefined)
 export function writeNote(ctx: Context, db: DatabaseSync, input: SaveNote): NoteDetail {
   const { id, version, confirmMove, ...fields } = input;
   const prior = id === undefined ? undefined : editable(ctx, db, id, version);
-  validate(ctx, input, prior);
+  validateNote(ctx, input, prior);
   const by = personOf(ctx),
     at = ctx.now().toISOString();
   const current: Revision = {

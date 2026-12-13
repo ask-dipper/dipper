@@ -59,6 +59,15 @@ conversation but hasn't been checked yet. Choose Correct note to edit the source
 allowed. Retry without this note asks the question in a fresh chat with that note excluded
 for one reply. This leaves your saved note alone.
 
+## Review a suggestion
+
+Dipper can suggest a personal preference or a change to a note. Check the wording, source,
+reason and who will see it. Choose **Edit** to change the wording, **Approve** to keep it
+or **Dismiss** to discard the suggestion. Leave it open to decide later under **Suggested
+changes** in Context. Suggestions are private and won't guide a new answer. Approval
+creates an unverified note. If someone else edits the original, review it and ask for a
+fresh suggestion.
+
 ## What changes and where
 
 The server stores notes, evidence and history in `library/library.sqlite` under the client's
