@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.7.0
+
 - Breaking: Cube receives only Cube and warehouse settings from the client's file. Upgrade step: [check custom settings and recreate Cube](docs/new-client.md#check-the-settings-cube-reads).
 
 ## 0.6.1
