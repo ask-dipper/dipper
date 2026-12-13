@@ -2,7 +2,7 @@ import { expect, it } from "bun:test";
 import type { Message } from "@earendil-works/pi-ai";
 import { runs } from "../test/fixtures.ts";
 import { dipperNote } from "../content/notes.ts";
-import { remoteContext } from "../support/context.ts";
+import { workspaceBackend } from "../support/context.ts";
 import { contextHistory, contextSummary } from "./context-history.ts";
 
 it("reopens an explicit support read as the signed-in person and keeps it out of later turns", async () => {
@@ -34,7 +34,7 @@ it("reopens an explicit support read as the signed-in person and keeps it out of
       );
     },
   };
-  const ctx = await remoteContext(workspace, email);
+  const ctx = await workspaceBackend(workspace).contextOf(email);
   const question: Message = { role: "user", content: "Show this note", timestamp: 0 };
   const receipt: Message = {
     role: "toolResult",

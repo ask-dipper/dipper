@@ -65,13 +65,19 @@ async function open(replies?: Workspace["post"]) {
     },
   ]);
   const post = vi.fn(
-    fixtureSite(replies ?? (async (name, input) => {
-      calls.push(`${name} ${JSON.stringify(input)}`);
-      if (name === "draft.check") {
-        return Promise.resolve({ ok: true, result: { run: { id: "build-42" } } });
-      }
-      return Promise.resolve({ ok: true, result: { value: 41200, buyer: "guest@example.org" } });
-    })),
+    fixtureSite(
+      replies ??
+        (async (name, input) => {
+          calls.push(`${name} ${JSON.stringify(input)}`);
+          if (name === "draft.check") {
+            return Promise.resolve({ ok: true, result: { run: { id: "build-42" } } });
+          }
+          return Promise.resolve({
+            ok: true,
+            result: { value: 41200, buyer: "guest@example.org" },
+          });
+        }),
+    ),
   );
   const agent = await startSupportAgent({
     model: "faux/faux-1",

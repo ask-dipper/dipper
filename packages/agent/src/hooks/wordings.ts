@@ -28,7 +28,6 @@ import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 
-
 function dateOf(input: unknown) {
   const date = fieldsOf(input).get("date");
   return typeof date === "string" ? date : "";

@@ -1,6 +1,6 @@
 // Only the fields a tool or prompt uses on this computer. The browser carries
 // calls to the server, which constructs the actual Context for each one.
-import type { Context, Envelope } from "@dipper/core";
+import { maskContacts, type Context, type Envelope } from "@dipper/core";
 import type { CsvFile } from "../browser.ts";
 import { FileRefused } from "../errors.ts";
 import Type, { type Static } from "typebox";
@@ -108,11 +108,13 @@ export function workspaceBackend(workspace: Workspace): ChatBackend {
   return {
     rules: { name: "workspace", text: WORKSPACE },
     offerGapTool: true,
+    matchesPreview: (shown, current) => maskContacts(shown) === current,
     contextOf: async (email, hosts) => {
       const owner = await remoteContext(workspace, email);
       const approved = (await hosts?.()) ?? [];
       return {
         ...owner,
+        notes: "explicit",
         writeRefusal: workspaceRefusal,
         run: async (name, input, call, answered) =>
           runRemote(workspace, name, input, call, approved, answered),

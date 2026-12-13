@@ -21,7 +21,9 @@ export interface AskedWrite {
 
 /** A call as the note names it. A closing tag inside the input is broken up, so the note ends where Dipper ends it. */
 export const whatOf = (call: CommandCall): string =>
-  contextCommand(call.command) ? call.command : escapeClosingTag(`${call.command} with ${call.input}`, "dipper-note");
+  contextCommand(call.command)
+    ? call.command
+    : escapeClosingTag(`${call.command} with ${call.input}`, "dipper-note");
 
 /** The person's choice as the chat shows it, then what it means for the AI model, in a note. */
 function noted({ question }: AskedWrite, choice: string, note: string) {

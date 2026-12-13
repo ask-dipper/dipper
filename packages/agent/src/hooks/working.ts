@@ -1,7 +1,8 @@
 // The tool result saved by Pi contains only an opaque selection. Reopen it on every
 // provider request for this turn and never splice the lead into the chat history.
 import { escapeClosingTag, WorkingKey, WorkingNote } from "@dipper/core";
-import { runAs, type AgentContext } from "../support/context.ts";
+import { runAs } from "../command-runtime/run-as.ts";
+import type { AgentContext } from "../runtime.ts";
 import type { Message } from "@earendil-works/pi-ai";
 import { Value } from "typebox/value";
 import { textBlocks, resultIn } from "../content/blocks.ts";
