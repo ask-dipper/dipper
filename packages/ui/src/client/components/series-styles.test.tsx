@@ -1,6 +1,6 @@
 // Dashed and dotted lines as the charts draw them (concept/apps.md#series-styles).
 import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { ComboData } from "../data/combo.ts";
 import type { ChartData, ChartSeries } from "../data/series.ts";
 import { ComboChart } from "./combo-chart.tsx";
@@ -8,12 +8,8 @@ import { SeriesChart } from "./series-chart.tsx";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { sizeCharts } from "../../../test/client/components/sized-observer.ts";
 
-beforeEach(() => {
-  reduceMotion();
-  sizeCharts();
-  // happy-dom measures no path, and the chart draws no dashes along a path with no length.
-  vi.spyOn(SVGGeometryElement.prototype, "getTotalLength").mockReturnValue(100);
-});
+beforeEach(reduceMotion);
+beforeEach(sizeCharts);
 
 const column = (name: string) => ({ name, title: name, type: "number" as const, aggType: "sum" });
 const actual: ChartSeries = {
@@ -65,6 +61,8 @@ describe("a line chart's dashed and dotted lines", () => {
       expect(dashedIn(container, "7 6")).toEqual(["var(--chart-2)"]);
     });
     expect(dashedIn(container, "0.1 6")).toEqual(["var(--chart-3)"]);
+    const solid = container.querySelector('path[stroke="var(--chart-1)"]');
+    expect(solid?.getAttribute("stroke-dasharray")).toBeNull();
   });
 
   it("shows them dashed and dotted in the legend", () => {

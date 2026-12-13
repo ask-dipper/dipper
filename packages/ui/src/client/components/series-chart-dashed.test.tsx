@@ -1,6 +1,6 @@
 import type { Event } from "@dipper/core/browser";
 import { render, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import type { ChartData } from "../data/series.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
@@ -39,30 +39,27 @@ const SALE: Event = {
   added: { by: "maya@acme.com", at: "2026-03-01" },
 };
 
-/** The comparison line as laid out, and the dashes drawn along it, which are what shows. */
-function comparisonLine(container: Element): { laidOut: string | null; dashes: string | null } {
-  const dashes = container.querySelector('path[stroke-dasharray="4 4"]');
-  if (dashes === null) {
-    throw new Error("No dashed line yet.");
+/** The comparison line carries its dashes as the plot moves. */
+function comparisonLine(container: Element): string {
+  const line = container.querySelectorAll("path.visx-linepath")[1];
+  const path = line?.getAttribute("d") ?? "";
+  if (path === "") {
+    throw new Error("No comparison line yet.");
   }
-  const laidOut = container.querySelectorAll("path.visx-linepath")[1];
-  return { laidOut: laidOut?.getAttribute("d") ?? null, dashes: dashes.getAttribute("d") };
+  expect(line?.getAttribute("stroke-dasharray")).toBe("4 4");
+  expect(line?.getAttribute("stroke")).not.toBe("transparent");
+  return path;
 }
 
 describe("a line chart's dashed comparison line", () => {
   it("moves with the plot when its events arrive and take room above it", async () => {
-    // happy-dom measures no path, and the chart draws no dashes along a path with no length.
-    vi.spyOn(SVGGeometryElement.prototype, "getTotalLength").mockReturnValue(100);
     const { container, rerender } = render(<SeriesChart kind="line" data={data} dates={dates} />);
     const before = await waitFor(() => comparisonLine(container));
-    expect(before.dashes).toBe(before.laidOut);
 
     rerender(<SeriesChart kind="line" data={data} dates={dates} events={[SALE]} />);
     await waitFor(() => {
       expect(container.querySelector('[data-events~="spring-sale"]')).not.toBeNull();
+      expect(comparisonLine(container)).not.toBe(before);
     });
-    const after = comparisonLine(container);
-    expect(after.laidOut).not.toBe(before.laidOut);
-    expect(after.dashes).toBe(after.laidOut);
   });
 });

@@ -23,7 +23,7 @@ import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { revealMotion, uncover, useDrawIn } from "./draw-in.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
 import { EventMarkers, EventTooltip, MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
-import { DASHES } from "./series-types.tsx";
+import { dashArray } from "./series-types.tsx";
 import { NO_DATA } from "./series-chart.tsx";
 import { valueRow } from "./series-tooltip.ts";
 import { domainsOf, LEFT, RIGHT, RIGHT_ROOM, sideAxis } from "./two-axes.tsx";
@@ -100,7 +100,7 @@ function lineOf({ key, color, stroke }: ChartSeries, time: boolean, reveal: numb
       yAxisId={RIGHT}
       stroke={color}
       curve={time ? curveMonotoneX : undefined}
-      dashArray={stroke === undefined ? undefined : DASHES[stroke]}
+      dashArray={dashArray(stroke)}
       dots={!time}
       reveal={uncover(reveal)}
     />

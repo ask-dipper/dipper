@@ -2,10 +2,8 @@
 
 import { curveNatural } from "@visx/curve";
 import { LinePath } from "@visx/shape";
-import { type ComponentProps, type ReactNode, useCallback, useMemo, useRef } from "react";
+import { type ComponentProps, type ReactNode, useCallback } from "react";
 import { chartCssVars, useChartStable, useYScale } from "./chart-context.tsx";
-import { resolveDashTailBounds, usePathStrokeMetrics } from "./path-stroke-utils.ts";
-import { SeriesDashTailOverlay } from "./series-dash-tail-overlay.tsx";
 import { useSeriesFade } from "./series-fade.tsx";
 
 type CurveFactory = ComponentProps<typeof LinePath>["curve"];
@@ -21,12 +19,7 @@ export interface LineProps {
   readonly strokeWidth?: number | undefined;
   /** Curve function. Default: curveNatural */
   readonly curve?: CurveFactory | undefined;
-  /**
-   * Data index from which the line stroke becomes dashed (inclusive).
-   * Useful for projecting incomplete periods, e.g. dashed from yesterday through today.
-   */
-  readonly dashFromIndex?: number | undefined;
-  /** Dash pattern for the tail segment when `dashFromIndex` is set. Default: "6,4" */
+  /** SVG dash pattern for the series. Omit it for a solid line. */
   readonly dashArray?: string | undefined;
 }
 
@@ -36,19 +29,11 @@ export function Line({
   stroke = chartCssVars.linePrimary,
   strokeWidth = 2.5,
   curve = curveNatural,
-  dashFromIndex,
-  dashArray = "6,4",
+  dashArray,
 }: LineProps): ReactNode {
-  const { data, renderData, x, innerHeight, innerWidth } = useChartStable();
+  const { renderData, x } = useChartStable();
   const yScale = useYScale(yAxisId);
-  const pathRef = useRef<SVGPathElement>(null);
   const fade = useSeriesFade(dataKey);
-
-  const metricsKey = useMemo(
-    () => ({ renderData, innerWidth, yScale, dashFromIndex }),
-    [renderData, innerWidth, yScale, dashFromIndex],
-  );
-  const { pathLength, pathD } = usePathStrokeMetrics(pathRef, metricsKey);
 
   const getY = useCallback(
     (d: Record<string, unknown>) => {
@@ -58,34 +43,18 @@ export function Line({
     [dataKey, yScale],
   );
 
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
-  const visibleStroke = hasDashTail ? "transparent" : stroke;
-
   return (
     <g {...fade}>
       <LinePath
         curve={curve}
         data={renderData}
         defined={(d) => Number.isFinite(getY(d))}
-        innerRef={pathRef}
-        stroke={visibleStroke}
+        stroke={stroke}
+        strokeDasharray={dashArray}
         strokeLinecap="round"
         strokeWidth={strokeWidth}
         x={x.at}
         y={getY}
-      />
-
-      <SeriesDashTailOverlay
-        dashArray={dashArray}
-        dashFromIndex={dashFromIndex}
-        data={data}
-        innerHeight={innerHeight}
-        innerWidth={innerWidth}
-        pathD={pathD}
-        pathLength={pathLength}
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-        xAt={x.at}
       />
     </g>
   );

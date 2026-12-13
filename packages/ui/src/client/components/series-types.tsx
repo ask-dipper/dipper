@@ -129,17 +129,23 @@ const LINE = { curve: curveMonotoneX };
  * The dashes of a line the chart draws dashed or dotted (concept/apps.md#series-styles). The
  * line's ends are round, so a dot is a dash of almost no length.
  */
-export const DASHES = { dashed: "7 6", dotted: "0.1 6" } as const;
+const DASHES = { dashed: "7 6", dotted: "0.1 6" } as const;
 
-/** What Bklit's line takes to draw the whole of it in the series' dashes, or nothing when solid. */
-const dashed = ({ stroke }: ChartSeries) =>
-  stroke === undefined ? {} : { dashFromIndex: 0, dashArray: DASHES[stroke] };
+export function dashArray(stroke: ChartSeries["stroke"]): string | undefined {
+  return stroke === undefined ? undefined : DASHES[stroke];
+}
 
 /** The comparison period's line is dashed as well as faded. */
-function lines(series: ChartSeries): ReactNode[] {
-  const { key, color, comparisonKey, axis } = series;
+function lines({ key, color, comparisonKey, axis, stroke }: ChartSeries): ReactNode[] {
   const current = (
-    <Line key={key} dataKey={key} stroke={color} yAxisId={axis} {...dashed(series)} {...LINE} />
+    <Line
+      key={key}
+      dataKey={key}
+      stroke={color}
+      yAxisId={axis}
+      dashArray={dashArray(stroke)}
+      {...LINE}
+    />
   );
   if (comparisonKey === undefined) {
     return [current];
@@ -151,7 +157,6 @@ function lines(series: ChartSeries): ReactNode[] {
       dataKey={comparisonKey}
       stroke={faded(color)}
       strokeWidth={2}
-      dashFromIndex={0}
       dashArray="4 4"
       yAxisId={axis}
       {...LINE}
