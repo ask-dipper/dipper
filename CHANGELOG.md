@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Paste a JSON source key into a masked field or choose a file on your device. Dipper receives the key only when you save it. Upgrade step: none.
+
 ## 0.4.0
 
 - Breaking: a client's web log, listener and server lock are private to the hosting account. Upgrade step: [check the data directory and existing web files](docs/new-client.md#keep-settings-files-private) before restarting.

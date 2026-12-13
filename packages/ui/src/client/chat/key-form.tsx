@@ -4,13 +4,21 @@
 // never shown again: the card then says only that a key is set, by whom, and when.
 import { Problem } from "../states/problem.tsx";
 import { publicHostField, type KeyForm, type KeySet, type KeyStatus } from "@dipper/core/browser";
-import { useId, useState, type SyntheticEvent, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type SyntheticEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
 import { useAction } from "../data/action.ts";
 import { dayOf } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
+import { useKeyValues, type KeyValue } from "./key-values.ts";
 
 type Field = KeyForm["fields"][number];
 
@@ -45,33 +53,92 @@ function displayedHosts(form: KeyForm, values: Readonly<Record<string, string>>)
   });
 }
 
+function ChooseKeyFile({
+  label,
+  onChange,
+}: {
+  readonly label: string;
+  readonly onChange: (value: File) => void;
+}): ReactNode {
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        accept=".json,application/json"
+        aria-label={`Choose JSON file for ${label}`}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file !== undefined) {
+            onChange(file);
+          }
+        }}
+      />
+      <Button type="button" variant="outline" onClick={() => picker.current?.click()}>
+        Choose file
+      </Button>
+    </>
+  );
+}
+
+// A controlled password input mirrors the key into its HTML value attribute.
+// Keep it in the live input only, including when a file replaces a pasted key.
+function inputProps(field: Field, text: string, onChange: (value: string) => void) {
+  if (!field.secret) {
+    return { type: "text", value: text };
+  }
+  return {
+    type: "password",
+    ref: (input: HTMLInputElement | null) => {
+      if (input !== null && input.value !== text) {
+        input.value = text;
+      }
+    },
+    onPaste: (event: ClipboardEvent<HTMLInputElement>) => {
+      if (field.kind === "json") {
+        const pasted = event.clipboardData.getData("text/plain");
+        // A single-line password field can truncate a formatted JSON paste.
+        if (/[\r\n]/u.test(pasted)) {
+          event.preventDefault();
+          onChange(pasted);
+        }
+      }
+    },
+  };
+}
+
 function FieldInput({
   field,
-  value,
+  entry = { text: "" },
   onChange,
 }: {
   readonly field: Field;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
+  readonly entry: KeyValue | undefined;
+  readonly onChange: (value: string | File) => void;
 }): ReactNode {
   const id = useId();
   const common = {
     id,
-    name: field.name,
-    value,
+    // Leave fields unnamed so a native form submission cannot include keys.
     required: field.required,
     autoComplete: "off",
     spellCheck: false,
   } as const;
+  const isJson = field.kind === "json";
+  const secretJson = isJson && field.secret;
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Label htmlFor={id} className="wrap-anywhere">
         {field.label}
         {field.required ? null : <span className="font-normal text-fg-3"> (optional)</span>}
       </Label>
-      {field.kind === "json" ? (
+      {isJson && !field.secret ? (
         <textarea
           {...common}
+          value={entry.text}
           rows={4}
           className="w-full min-w-0 rounded border bg-background px-2 py-1.5 font-mono text-[12px]"
           onChange={(event) => {
@@ -79,15 +146,27 @@ function FieldInput({
           }}
         />
       ) : (
-        <Input
-          {...common}
-          type={field.secret ? "password" : "text"}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
-        />
+        <div className="flex min-w-0 items-center gap-2">
+          <Input
+            {...common}
+            {...inputProps(field, entry.text, onChange)}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+          />
+          {secretJson ? <ChooseKeyFile label={field.label} onChange={onChange} /> : null}
+        </div>
       )}
-      <p className="text-[12px] wrap-anywhere text-fg-3">{field.description}</p>
+      <p className="text-[12px] wrap-anywhere text-fg-3">
+        {field.description}
+        {secretJson ? " Paste the key or select a JSON file from this device." : null}
+      </p>
+      {entry.reading === true ? (
+        <p role="status" className="text-xs text-fg-2">
+          Reading file…
+        </p>
+      ) : null}
+      <Problem text={entry.problem} />
     </div>
   );
 }
@@ -105,11 +184,14 @@ function KeyEntry({
   readonly setKey: SetKey;
   readonly saved: (key: KeyStatus) => void;
 }): ReactNode {
-  const [values, setValues] = useState<Record<string, string>>({});
+  const { values, entries, change, blocked } = useKeyValues();
   const { busy, problem: error, run } = useAction({ message: keyProblem });
   const confirmed = { file: form.file, hosts: displayedHosts(form, values) };
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    if (blocked) {
+      return;
+    }
     run(async () => {
       const set =
         form.connection === undefined
@@ -120,23 +202,25 @@ function KeyEntry({
   };
   return (
     <form className="flex min-w-0 flex-col gap-3" onSubmit={submit}>
-      {form.fields.map((field) => (
-        <FieldInput
-          key={field.name}
-          field={field}
-          value={values[field.name] ?? ""}
-          onChange={(value) => {
-            setValues((before) => ({ ...before, [field.name]: value }));
-          }}
-        />
-      ))}
+      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
+        {form.fields.map((field) => (
+          <FieldInput
+            key={field.name}
+            field={field}
+            entry={entries[field.name]}
+            onChange={(value) => {
+              change(field.name, value);
+            }}
+          />
+        ))}
+      </fieldset>
       <p className="rounded bg-sunken px-3 py-2 text-[12.5px] text-pretty wrap-anywhere">
-        It goes only to {confirmed.hosts.join(", ")}. What you enter is saved to {form.file} for the
-        loads, never sent to the chat, and never shown again.
+        It goes only to {confirmed.hosts.join(", ")}. Dipper encrypts the key for Pipelines. It
+        stays out of chat.
       </p>
       <Problem text={error} className="text-[13px] text-destructive" />
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={busy}>
+        <Button type="submit" size="sm" disabled={busy || blocked}>
           {busy ? "Saving…" : "Save key"}
         </Button>
       </div>
