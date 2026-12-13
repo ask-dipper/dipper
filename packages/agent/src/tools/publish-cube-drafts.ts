@@ -11,7 +11,7 @@ import Type, { type Static } from "typebox";
 import type { Question } from "../browser.ts";
 import { PUBLISH_CUBE_DRAFTS } from "../command-runtime/command-names.ts";
 import { batchQuestion } from "../hooks/approval.ts";
-import { publishSummary } from "../hooks/wordings.ts";
+import { writePreview } from "../support/write-preview.ts";
 import { keepBatch } from "../hooks/writes.ts";
 import { callContext, type Runtime } from "../runtime.ts";
 
@@ -98,7 +98,7 @@ const stale = (name: string): CommandError =>
 /** One draft's line in the question: what publishing it changes, or what it publishes. */
 async function draftLine(as: AgentContext, draft: Draft): Promise<string> {
   const current = await versionOf(as, draft);
-  const summary = await publishSummary(as, PUBLISH, draft);
+  const { summary } = await writePreview(as, PUBLISH, draft);
   if (summary !== undefined) {
     return summary;
   }

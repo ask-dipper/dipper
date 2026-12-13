@@ -3,19 +3,16 @@
 // load-wording.ts), generic write questions, app.set setting verbs, recurring routine creation
 // questions, and batch questions for code runs and ask_together.
 import {
-  CommandError,
   commandDefinition,
   DEFAULT_HOME_DAYS,
   DRAFT_KINDS,
   draftPublishApproval,
   draftsIn,
-  findApp,
   listed,
-  removeSummary,
-  type Context,
   type RunAsk,
 } from "@dipper/core";
-import { remoteShown, type AgentContext } from "../support/context.ts";
+import type { AgentContext } from "../support/context.ts";
+import { writePreview, type WritePreview } from "../support/write-preview.ts";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
@@ -29,13 +26,6 @@ import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission
 import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
-
-/** What the person sees of the thing a write is about: its title, and what it changes or deletes. */
-export interface Shown {
-  readonly title: string | undefined;
-  readonly summary: string | undefined;
-  readonly sheets?: ReadonlyMap<string, string>;
-}
 
 /** What the metrics become, or nothing when the input leaves them as they are. */
 function metricsWords(metrics: unknown): string | undefined {
@@ -95,7 +85,7 @@ const dbtCleanupWording: Worded = (input) => ({
 });
 
 /** Every command with words of its own. Any other write gets the plain question. */
-const WORDINGS = new Map<string, (input: unknown, shown?: Shown) => Wording | undefined>([
+const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wording | undefined>([
   ...Object.entries(LOAD_WORDINGS),
   ...Object.entries(ACCESS_WORDINGS),
   ["home.set", homeWording],
@@ -108,7 +98,7 @@ const WORDINGS = new Map<string, (input: unknown, shown?: Shown) => Wording | un
 ]);
 
 /** The command's own wording for this input, or undefined for the plain write question. */
-export function wordingOf(name: string, input: unknown, shown?: Shown): Wording | undefined {
+export function wordingOf(name: string, input: unknown, shown?: WritePreview): Wording | undefined {
   const worded = WORDINGS.get(name);
   const schema = commandDefinition(name)?.input;
   return worded === undefined || schema === undefined || !Value.Check(schema, input)
@@ -265,68 +255,6 @@ function details(name: string, input: unknown): string {
   return parts.length === 0 ? "" : `With ${parts.join(", ")}. `;
 }
 
-/** Use app and sheet names only when the person can see them. */
-async function appNames(as: Context, input: unknown): Promise<Pick<Shown, "title" | "sheets">> {
-  const id = fieldsOf(input).get("app");
-  if (typeof id !== "string") {
-    return { title: undefined };
-  }
-  try {
-    const { title, workbook } = await findApp(as, id);
-    return workbook === undefined
-      ? { title }
-      : { title, sheets: new Map(workbook.sheets.map((sheet) => [sheet.id, sheet.name])) };
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return { title: undefined };
-    }
-    throw error;
-  }
-}
-
-/**
- * What the draft changes, when the call publishes one at the version it names, or what a remove
- * deletes, when its question says so, such as a dbt snapshot's history. A draft that moved past
- * that version has no summary: the publish is refused, so nothing of it goes live.
- */
-export async function publishSummary(
-  as: AgentContext,
-  name: string,
-  input: unknown,
-): Promise<string | undefined> {
-  if ("workspace" in as) {
-    return (await remoteShown(as.workspace, name, input)).summary;
-  }
-  const together = draftsIn(name, input);
-  if (together !== undefined) {
-    const lines = await Promise.all(together.map(async (one) => publishSummary(as, name, one)));
-    const read = lines.filter((line) => line !== undefined);
-    return read.length === lines.length ? read.map((line) => `- ${line}`).join("\n") : undefined;
-  }
-  const approval = draftPublishApproval(name, input);
-  if (approval === undefined) {
-    return removeSummary(as, name, input);
-  }
-  const fields = fieldsOf(input);
-  const version = fields.get("version");
-  const named = fields.get(writeTarget(name).key);
-  return typeof version === "number" && typeof named === "string"
-    ? approval.summary(as, named, version)
-    : undefined;
-}
-
-/** Resolves the app title and publish/remove summary shown in a write's permission card. */
-export async function shownOf(as: AgentContext, name: string, input: unknown): Promise<Shown> {
-  if ("workspace" in as) {
-    return remoteShown(as.workspace, name, input);
-  }
-  return {
-    ...(await appNames(as, input)),
-    summary: await publishSummary(as, name, input),
-  };
-}
-
-/** "the metric orders.paid_share", for a draft whose changes can't be read. */
 function draftNamed(draft: unknown): string {
   const fields = fieldsOf(draft);
   const kind = fields.get("kind");
@@ -348,7 +276,7 @@ function togetherWording(drafts: readonly unknown[], summary: string | undefined
 }
 
 /** A write: what it does, to what, and with what. */
-function writeWording(name: string, input: unknown, { title, summary }: Shown): Wording {
+function writeWording(name: string, input: unknown, { title, summary }: WritePreview): Wording {
   const together = draftsIn(name, input);
   if (together !== undefined) {
     return togetherWording(together, summary);
@@ -361,7 +289,7 @@ function writeWording(name: string, input: unknown, { title, summary }: Shown): 
 }
 
 /** The question Dipper asks before a write or external command. */
-export function writeQuestion(name: string, input: unknown, shown: Shown): Question {
+export function writeQuestion(name: string, input: unknown, shown: WritePreview): Question {
   const { question, allowing } = wordingOf(name, input, shown) ?? writeWording(name, input, shown);
   const warehouse = name === "app.workbook.edit" ? warehouseRequests(input) : undefined;
   return {
@@ -435,7 +363,7 @@ export async function togetherQuestion(
 ): Promise<Question> {
   const own = await Promise.all(
     asks.map(async ({ command, input }) =>
-      writeQuestion(command, input, await shownOf(as, command, input)),
+      writeQuestion(command, input, await writePreview(as, command, input)),
     ),
   );
   const said = own.map(sentencesOf);
@@ -454,22 +382,16 @@ export async function togetherQuestion(
 
 /** The one question for a code run's changes, each named as its own question would name it. */
 export async function runQuestion(as: AgentContext, asks: readonly RunAsk[]): Promise<Question> {
-  const shown = async ({ command, input }: RunAsk): Promise<Shown> => {
-    if (asks.length === 1) {
-      return shownOf(as, command, input);
-    }
-    const names =
-      "workspace" in as
-        ? await remoteShown(as.workspace, command, input)
-        : await appNames(as, input);
-    return { ...names, summary: undefined };
-  };
   const [only] = asks;
   if (only !== undefined && asks.length === 1) {
-    return writeQuestion(only.command, only.input, await shown(only));
+    const shown = await writePreview(as, only.command, only.input);
+    return writeQuestion(only.command, only.input, shown);
   }
   const named = await Promise.all(
-    asks.map(async (ask) => writeQuestion(ask.command, ask.input, await shown(ask)).question),
+    asks.map(async ({ command, input }) => {
+      const names = await writePreview(as, command, input, "names");
+      return writeQuestion(command, input, names).question;
+    }),
   );
   return batchQuestion({
     question: batchWording(asks),
