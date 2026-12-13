@@ -1,4 +1,4 @@
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { noteDetail, visibleNotes } from "./access.ts";

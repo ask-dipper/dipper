@@ -1,7 +1,7 @@
 import { parseAccess, teamsOf, type Person } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { personal, audienceText, type Audience } from "./share-schema.ts";
 import type { LibraryFilter } from "./schema.ts";

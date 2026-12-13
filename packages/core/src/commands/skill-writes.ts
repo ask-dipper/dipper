@@ -2,21 +2,18 @@
 // everyone's answers, so only admins and developers write them, from the chat or the CLI, and they
 // publish with no approval. They manage every skill, even one whose access leaves them out. Each
 // change commits like a publish.
-import { personalSkills } from "../skills/personal.ts";
+import { checkPublication } from "../skills/publication.ts";
 import { removingSkill, type AfterRemoval } from "../notes/removal.ts";
 import { changeHomes } from "../notes/lifecycle.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
-import { listGroups } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "../repo/files.ts";
 import { changeRepoFile } from "../change-repo.ts";
-import { checkSkill, skillFile } from "../skills/file.ts";
+import { skillFile } from "../skills/file.ts";
 import { BUILT_IN_NAMES, builtInSkills } from "../skills/built-in.ts";
-import { MAX_SKILLS, readSkills, unknownGroups } from "../skills/repo.ts";
 import { SKILL_WRITERS, SkillName } from "./skills.ts";
 
 /** How the agent is told to write the file skill.preview and skill.publish take. */
@@ -138,35 +135,4 @@ const withEnding = (text: string): string => (text.endsWith("\n") ? text : `${te
 /** The built-in skill's text, when the name is one. */
 async function builtInText(name: string): Promise<string | null> {
   return (await builtInSkills()).find((each) => each.name === name)?.text ?? null;
-}
-
-/**
- * The skill's warnings. Throws with every problem: the file's own, groups access.yaml doesn't
- * declare, and, for a skill the client doesn't have yet, a client that already has as many skills
- * as it can, built-in ones included. A client's version of a built-in skill replaces it.
- */
-export async function checkPublication(
-  context: Context,
-  skill: string,
-  text: string,
-  added: boolean,
-  approving = false,
-): Promise<string[]> {
-  if (added && !approving && personalSkills.find(context, `skill:${skill}`)) {
-    throw new CommandError("conflict", "Use another name for this workspace skill.");
-  }
-  const { skill: read, problems, warnings } = checkSkill(skill, text);
-  const access = await readAccessFile(context.repoDir);
-  const all = [...problems, ...unknownGroups(read, listGroups(access))];
-  const { skills } = await readSkills(context.repoDir);
-  const isNew = added && !skills.some(({ folder }) => folder === skill);
-  if (isNew && skills.length >= MAX_SKILLS) {
-    all.push(
-      `The client has ${String(MAX_SKILLS)} skills, built-in ones included, the most it can have, since every description goes into each conversation. Remove one or switch a built-in one off first.`,
-    );
-  }
-  if (all.length > 0) {
-    throw new CommandError("invalid_input", all.join(" "));
-  }
-  return [...warnings];
 }

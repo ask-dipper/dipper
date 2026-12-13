@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { COMPARISONS } from "../alerts/preset.ts";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import { parseCron } from "../schedule/cron.ts";

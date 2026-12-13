@@ -1,5 +1,5 @@
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { records } from "../library/db.ts";
 import { CollectionTemplate, Started } from "./collection-schema.ts";
 

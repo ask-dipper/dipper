@@ -1,15 +1,15 @@
 import type { DatabaseSync } from "node:sqlite";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
-import { visibleNotes } from "./access.ts";
+import { noteDetail, visibleNotes } from "./access.ts";
 import type { NoteContext } from "./objects.ts";
-import type { NoteView } from "./schema.ts";
+import type { NoteDetail, NoteView } from "./schema.ts";
 import type { Suggestion } from "./suggestion-schema.ts";
 import { suggestionsFor } from "./suggestions.ts";
 import { broken, notes } from "./records.ts";
-import type { HealthEntry, Acknowledge } from "./health-schema.ts";
-import { editable } from "./write.ts";
+import { fieldOf, type HealthEntry, type Acknowledge } from "./health-schema.ts";
+import { checkNote, editable } from "./write.ts";
 
 function noteReason(note: NoteView, now: number): string {
   switch (note.status) {
@@ -115,4 +115,25 @@ export function markReviewed(ctx: NoteContext, input: Acknowledge): void {
     // Acknowledgement affects neither deadlines nor who can read the preserved note.
     notes.put(db, row.id, { ...row, version: row.version + 1 });
   });
+}
+
+export function checkField(ctx: NoteContext, target: { id: string; version: number }): NoteDetail {
+  const note = noteDetail(ctx, notes.find(ctx, target.id));
+  const ref = fieldOf(note);
+  const fields = ctx.objects.get(note.home)?.fields;
+  if (!ref || !fields) {
+    throw invalidInput(
+      "Only an exact connector field reference can be checked automatically. Confirm other claims with a person.",
+    );
+  }
+  if (note.status === "Disputed") {
+    throw invalidInput("Only a person can resolve a dispute. Review the contrary evidence.");
+  }
+  const match = fields.some(
+    (f) => f.source === ref.source && f.table === ref.table && f.column === ref.column,
+  );
+  const evidence = match
+    ? "The installed Pipelines contract lists this column and the source is enabled. This checks the declaration only, not whether rows arrived."
+    : "The source is off or the installed Pipelines contract no longer lists this field.";
+  return checkNote(ctx, { ...target, evidence }, match ? "Verified" : "Disputed");
 }

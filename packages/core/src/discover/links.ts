@@ -1,7 +1,7 @@
 // Bookmarks and checklist choices refer to an instance of an item. Reusing
 // its file name later must never carry over a reader's verification.
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import type { DatabaseSync } from "node:sqlite";
 import Type from "typebox";
 import { changeLibrary, records } from "../library/db.ts";

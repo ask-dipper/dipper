@@ -1,7 +1,7 @@
 // Called only after the owning domain accepts the write. A note link is never a reason
 // to block removal, nor a grant to the surviving object's audience.
 import { unlinkItems } from "../discover/links.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { working, discardWorking } from "./working-store.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";

@@ -7,7 +7,7 @@ import { START_LIST, type HomeMark } from "../home/offer-store.ts";
 import { HOME_THINGS, HomeThingId, HomeOffers } from "../home/offers.ts";
 import { kept } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
-import { personOf } from "./person.ts";
+import { personOf } from "../access/person.ts";
 import { SKILL_WRITERS } from "./skills.ts";
 
 type Gate = Parameters<typeof mayRun>[1];

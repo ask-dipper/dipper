@@ -3,7 +3,7 @@ import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { changeLibrary } from "../library/db.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 import { alertsCrossed, ceilingCheck } from "../usage/caps.ts";

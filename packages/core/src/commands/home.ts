@@ -24,7 +24,7 @@ import {
 } from "../metrics/result.ts";
 import { NOTHING } from "../strict.ts";
 import { mayRefreshHome } from "./home-mirror.ts";
-import { personOf } from "./person.ts";
+import { personOf } from "../access/person.ts";
 
 export const homeMetricList = defineCommand({
   name: "home.metric.list",

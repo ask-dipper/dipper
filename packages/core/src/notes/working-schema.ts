@@ -4,7 +4,7 @@ import { NoteObject } from "./object-schema.ts";
 
 // The only free identifiers are live object keys. Never accept a transcript, an inferred
 // preference, or prose that could turn into a standing instruction or a conclusion.
-export const topics = [
+const topics = [
   "Refunds",
   "Payouts",
   "Orders",

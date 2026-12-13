@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { removeOwned } from "../notes/lifecycle.ts";
@@ -17,7 +17,7 @@ import type {
   UpdateQuestion,
 } from "./question-schema.ts";
 
-export function latest(version: number, expected: number): void {
+function latest(version: number, expected: number): void {
   if (version !== expected) {
     throw new CommandError(
       "conflict",

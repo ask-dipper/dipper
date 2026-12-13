@@ -19,7 +19,7 @@ import { canEdit } from "../apps/permissions.ts";
 import { placedComponents } from "../apps/tree.ts";
 import { appIn, replay } from "../apps/drafts/replay.ts";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { visibleHubs } from "../hubs/files.ts";
 import { readableQuestions, questionTitle } from "../discover/question-gallery.ts";
 import { audienceFor } from "../discover/audience.ts";
@@ -42,7 +42,7 @@ export interface ObjectEntry {
 export interface NoteContext extends Context {
   readonly objects: ReadonlyMap<string, ObjectEntry>;
 }
-export function objectEntry(
+function objectEntry(
   object: NoteObject,
   version: unknown,
   dependencies: string[] = [],
