@@ -5,7 +5,7 @@ import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { startFakeCube } from "./cube/fake.ts";
 import { calendarCubeText } from "./cubes/calendar-file.ts";
-import { calendarWarnings } from "./cubes/calendar-check.ts";
+import { dateWarnings } from "./cubes/date-check.ts";
 import { validateRepo } from "./validate-repo.ts";
 
 /** A repo with one viewer and the default theme. */
@@ -351,6 +351,21 @@ ${joins}    measures: [{ name: count, type: count }]
     ]);
   });
 
+  it("reports shifted days before calendar joins, even when both concern one file", async () => {
+    const repoDir = await datedRepo("");
+    await mkdir(join(repoDir, "transform/models"), { recursive: true });
+    await writeFile(
+      join(repoDir, "transform/models/marts.yml"),
+      "models:\n  - name: fct_orders\n    columns: [{ name: ordered_at, data_type: date }]\n",
+    );
+    const cube = { apiUrl: "http://localhost:1", secret: "test" };
+    const file = "model/cubes/orders.yml";
+    expect(await validateRepo({ repoDir, cube })).toEqual([
+      { file, problems: [], warnings: [expect.stringContaining("orders.ordered_at reads")] },
+      { file, problems: [], warnings: [expect.stringContaining("no join to the calendar cube")] },
+    ]);
+  });
+
   it("warns about a join to the calendar cube that isn't what Dipper writes", async () => {
     // The join as a zone change leaves it: written for the zone the client had.
     const repoDir = await datedRepo(`    joins:
@@ -380,14 +395,11 @@ ${joins}    measures: [{ name: count, type: count }]
     expect(await validateRepo({ repoDir, cube })).toEqual([]);
   });
 
-  it("gives no calendar warning for Acme's model as shipped", async () => {
-    const reports = await calendarWarnings(
-      join(import.meta.dirname, "../../../../fixtures/client"),
-      {
-        timezone: "America/New_York",
-        warehouse: "duckdb",
-      },
-    );
+  it("gives no date warnings for Acme's model as shipped", async () => {
+    const reports = await dateWarnings(join(import.meta.dirname, "../../../../fixtures/client"), {
+      timezone: "America/New_York",
+      warehouse: "duckdb",
+    });
     expect(reports).toEqual([]);
   });
 

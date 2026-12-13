@@ -5,8 +5,7 @@ import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { validateApps } from "./apps/validate.ts";
 import { validateHubs } from "./hubs/validate.ts";
-import { calendarWarnings } from "./cubes/calendar-check.ts";
-import { dayWarnings } from "./cubes/day-check.ts";
+import { dateWarnings } from "./cubes/date-check.ts";
 import { viewReports } from "./model/view-check.ts";
 import { homeMetricProblems } from "./home/tile.ts";
 import { definitionsOf } from "./cube/definitions.ts";
@@ -21,7 +20,7 @@ import { validateSkills } from "./skills/repo.ts";
 import { checkTermsFile, clashesWithCubeModel, TERMS_FILE } from "./terms/file.ts";
 import { validateTheme } from "./theme/load.ts";
 
-/** One report per file checked. A file passes when its report lists no problems. */
+/** Report each check in order. A file with warnings alone passes. */
 export async function validateRepo(config: Config): Promise<FileReport[]> {
   const [access, client] = await Promise.all([
     readAccessFile(config.repoDir),
@@ -36,33 +35,19 @@ export async function validateRepo(config: Config): Promise<FileReport[]> {
     ...names,
   };
   const zone = { timezone: client.timezone, warehouse: config.cube.warehouse };
-  const [apps, hubs, theme, terms, events, brand, skills, days, calendar, views] =
-    await Promise.all([
-      validateApps(repo),
-      validateHubs(repo),
-      validateTheme(config.repoDir, client.theme),
-      validateTerms(config, groups),
-      validateEvents(config, groups, client.timezone),
-      validateBrandContext(config.repoDir),
-      validateSkills(config.repoDir, groups),
-      dayWarnings(config.repoDir, zone),
-      calendarWarnings(config.repoDir, zone),
-      viewReports(config.repoDir),
-    ]);
+  const reports = await Promise.all([
+    validateApps(repo),
+    validateHubs(repo),
+    validateTheme(config.repoDir, client.theme),
+    validateTerms(config, groups),
+    validateEvents(config, groups, client.timezone),
+    validateBrandContext(config.repoDir),
+    validateSkills(config.repoDir, groups),
+    dateWarnings(config.repoDir, zone),
+    viewReports(config.repoDir),
+  ]);
   const home = await validateHome(config, groups, client.homeMetrics);
-  return [
-    ...apps,
-    ...hubs,
-    ...theme,
-    ...terms,
-    ...events,
-    ...brand,
-    ...skills,
-    ...days,
-    ...calendar,
-    ...views,
-    ...home,
-  ];
+  return [...reports.flat(), ...home];
 }
 
 /**
