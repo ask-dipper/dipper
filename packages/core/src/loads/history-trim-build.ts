@@ -2,10 +2,9 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withRepoOperationLock } from "../repo/lock.ts";
-import { AFTER_TRIM, TRIM_JOB } from "./drop-runner.ts";
+import { AFTER_TRIM } from "./drop-runner.ts";
 import { loadsOf } from "./guard.ts";
-import { checkedRun } from "./history-trim-configuration.ts";
-import { actor, jobs, ready, reviewedRevisions } from "./history-trim-report.ts";
+import { actor, jobs, ready, readTrimRun, reviewedRevisions } from "./history-trim-report.ts";
 import { DBT_BUILD_JOB } from "./pipelines-jobs.ts";
 import type { LoadRun } from "./run.ts";
 
@@ -15,7 +14,7 @@ export async function rebuildAfterTrim(
   id: string,
   retry: boolean,
 ): Promise<LoadRun> {
-  const fields = ready(await checkedRun(context, id, TRIM_JOB));
+  const fields = ready(await readTrimRun(context, id));
   const receipt = fields.receipt_run;
   if (receipt === undefined) {
     throw new CommandError("conflict", "This preview has no committed deletion to rebuild from.");

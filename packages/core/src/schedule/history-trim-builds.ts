@@ -1,19 +1,11 @@
 // Reconciles completed trim applies with reporting builds, even when the caller has left.
-import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import { dagsterDrops, dagsterRuns } from "../dagster/client.ts";
 import { CommandError } from "../errors.ts";
-import {
-  TRIM_JOB,
-  TRIM_REPORT_STEP,
-  trimApplyKey,
-  type Drops,
-  type FinishedTrimApply,
-} from "../loads/drop-runner.ts";
-import { report } from "../loads/history-trim-configuration.ts";
-import { TrimReady } from "../loads/history-trim-report.ts";
-import type { OneRun, Runs } from "../loads/run-reader.ts";
+import type { Drops, FinishedTrimApply } from "../loads/drop-runner.ts";
+import { reportedApply } from "../loads/history-trim-report.ts";
+import type { Runs } from "../loads/run-reader.ts";
 import { runCommand } from "../registry.ts";
 import type { CommandStores } from "../store-types.ts";
 import { ownerContext } from "./owner.ts";
@@ -27,18 +19,6 @@ interface Dependencies {
 }
 
 type Pass = (signal?: AbortSignal) => Promise<number>;
-
-function reportedApply(run: OneRun, apply: FinishedTrimApply): boolean {
-  const fields = report(run, TRIM_REPORT_STEP);
-  return (
-    run.job === TRIM_JOB &&
-    run.status === "succeeded" &&
-    Value.Check(TrimReady, fields) &&
-    fields.mode === "apply" &&
-    fields.receipt_run === apply.id &&
-    trimApplyKey(fields.source, fields.cutoff) === apply.applyKey
-  );
-}
 
 async function reconcileApply(
   deps: Dependencies,
