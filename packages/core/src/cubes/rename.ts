@@ -24,7 +24,7 @@ import {
 import { applyRename, type Renamed, type RenamePlan } from "../model-rename.ts";
 import type { Rewritten } from "../model-uses.ts";
 import { applySplices, swap, type Splice } from "../model/write.ts";
-import { draftedOn } from "./remove.ts";
+import { draftedOn, hasNamedDraft } from "../model/open-drafts.ts";
 
 /** A cube's name before and after, with the members that are named through it. */
 interface CubeRename {
@@ -87,8 +87,8 @@ async function mustBeFree(context: Context, model: readonly Located[], rename: C
   if (from === to) {
     throw new CommandError("invalid_input", `${from} already has that name.`);
   }
-  const drafts = (await context.draftStores?.cube?.list()) ?? [];
-  if (model.some(({ cube }) => cube.name === to) || drafts.some(({ name }) => name === to)) {
+  const draftedName = await hasNamedDraft(context, "cube", to);
+  if (model.some(({ cube }) => cube.name === to) || draftedName) {
     throw new CommandError(
       "conflict",
       `The model already has a cube named ${to}, or a draft of one. Pick another name.`,

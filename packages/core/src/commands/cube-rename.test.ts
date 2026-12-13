@@ -22,6 +22,7 @@ import {
   repoWithModel,
   resetCube,
 } from "../test/metric-repo.ts";
+import { repoWithMarts } from "../test/cube-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube(resetCube);
@@ -242,6 +243,18 @@ describe("model.rename of a cube", () => {
     await runCommand("metric.draft", BIG, who);
     expect(await rename(PURCHASES)).toBe(
       "orders has the draft of the metric orders.big_orders. Publish or discard it first, since a draft is kept by the cube's name.",
+    );
+    expect(await ordersIn(repoDir)).toBe(ORDERS);
+  });
+
+  it("names the dimension and metric drafts that need the cube's current name", async () => {
+    const repoDir = await repoWithMarts();
+    const who = authorIn(fake, "omar@acme.com", repoDir);
+    const dimension = { cube: "orders", title: "Ordered at", column: "ordered_at", type: "time" };
+    await runCommand("dimension.draft", dimension, who);
+    await runCommand("metric.draft", BIG, who);
+    expect(text(await runCommand("model.rename", PURCHASES, who))).toBe(
+      "orders has the draft of the metric orders.big_orders, the draft of the dimension orders.ordered_at. Publish or discard them first, since a draft is kept by the cube's name.",
     );
     expect(await ordersIn(repoDir)).toBe(ORDERS);
   });

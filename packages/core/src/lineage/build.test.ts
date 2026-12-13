@@ -12,6 +12,7 @@ import { coverageReply } from "../cube/fake.ts";
 import { dagsterReads } from "../dagster/client.ts";
 import { startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";
+import type { DimensionDraftBody } from "../dimensions/draft.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import type { DraftStores } from "../drafts/stores.ts";
 import { memoryHomeMetrics } from "../home/metrics.ts";
@@ -128,7 +129,14 @@ describe("buildLineage", () => {
       by: "omar@acme.com",
       at: "2026-11-18T13:30:00.000Z",
     });
-    const draftStores: DraftStores = { dbt: dbtDrafts };
+    const dimensions = memoryDrafts<DimensionDraftBody>();
+    await dimensions.update("orders.region", 0, {
+      name: "orders.region",
+      definition: { cube: "orders", title: "Region", column: "region", type: "string" },
+      by: "omar@acme.com",
+      at: "2026-11-18T13:30:00.000Z",
+    });
+    const draftStores: DraftStores = { dbt: dbtDrafts, dimension: dimensions };
 
     const homeChoices = memoryHomeMetrics();
     await homeChoices.set("dev@acme.com", ["orders.count"], "2026-11-18T12:00:00.000Z");
@@ -161,6 +169,7 @@ describe("buildLineage", () => {
       hasDraft: true,
     });
 
+    expect(graph.nodes.find((node) => node.id === "cube:orders")?.hasDraft).toBe(true);
     const margins = graph.nodes.find((node) => node.id === "cube:margins");
     expect(margins?.freshness).toEqual({
       status: "fresh",

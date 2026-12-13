@@ -12,6 +12,7 @@ import { readClientYaml } from "../loads/current.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
 import { readModel, type Located } from "../model/model.ts";
+import { memberDrafts } from "../model/open-drafts.ts";
 import { EMPTY_REACH, readModelReach, type ModelReach } from "../model/view-reach.ts";
 import { clientBlocks } from "../sources/client-yaml.ts";
 import { readStaging, type Staging } from "../sources/library.ts";
@@ -49,7 +50,6 @@ const CUBE_DRAFT_KINDS = [
   "cube.view",
   "cube.view.edit",
 ] as const;
-const MEMBER_DRAFT_KINDS = ["metric", "dimension", "segment"] as const;
 
 interface DraftMarks {
   readonly models: ReadonlySet<string>;
@@ -71,15 +71,14 @@ async function listKindNames(context: Context, kind: keyof DraftBodies): Promise
 }
 
 async function readDraftMarks(context: Context): Promise<DraftMarks> {
-  const [dbtLists, cubeLists, memberLists] = await Promise.all([
+  const [dbtLists, cubeLists, members] = await Promise.all([
     Promise.all(DBT_DRAFT_KINDS.map(async (kind) => listKindNames(context, kind))),
     Promise.all(CUBE_DRAFT_KINDS.map(async (kind) => listKindNames(context, kind))),
-    Promise.all(MEMBER_DRAFT_KINDS.map(async (kind) => listKindNames(context, kind))),
+    memberDrafts(context),
   ]);
-  const memberCubes = memberLists.flat().map((name) => name.split(".", 1)[0] ?? name);
   return {
     models: new Set(dbtLists.flat()),
-    cubes: new Set([...cubeLists.flat(), ...memberCubes]),
+    cubes: new Set([...cubeLists.flat(), ...members.map(({ cube }) => cube)]),
   };
 }
 
