@@ -24,7 +24,7 @@ services:
 
   postgres:
     # The newest release at least 7 days old (AGENTS.md).
-    image: postgres:18.4
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     ports: ["127.0.0.1:${DIPPER_POSTGRES_PORT:-5432}:5432"]
     restart: ${DIPPER_RESTART:-no}
     environment:
