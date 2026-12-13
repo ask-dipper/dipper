@@ -11,6 +11,7 @@ import {
   runCommand,
   type Context,
   type RoutineRunner,
+  type RunAsk,
 } from "@dipper/core";
 import { DatasetResult } from "@dipper/core/browser";
 import { Router, type Request } from "express";
@@ -137,7 +138,19 @@ async function operate(
       return next;
     }
   }
-  return runCommand(name, input, as);
+  return name === "code.run" ? runScript(as, input) : runCommand(name, input, as);
+}
+
+/** Pi builds its permission card locally. Keep approval data outside the masked result. */
+async function runScript(as: Context, input: unknown) {
+  let codeAsks: readonly RunAsk[] | undefined;
+  const envelope = await runCommand("code.run", input, {
+    ...as,
+    onCodeAsks: (asks) => {
+      codeAsks = asks;
+    },
+  });
+  return envelope.ok && codeAsks !== undefined ? { ...envelope, codeAsks } : envelope;
 }
 
 export function supportRoutes(site: Site): Router {

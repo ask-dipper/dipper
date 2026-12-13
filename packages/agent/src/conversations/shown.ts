@@ -78,7 +78,7 @@ function analysisOf(tool: string, blocks: readonly string[]): { analysis?: Analy
   return found === undefined ? {} : { analysis: found.result };
 }
 
-export const isCode = (value: unknown): value is CodeResult => Value.Check(CodeResult, value);
+const isCode = (value: unknown): value is CodeResult => Value.Check(CodeResult, value);
 
 function priorChart(blocks: readonly string[]): ChartResult | undefined {
   const found = resultIn(blocks, isAnswer);

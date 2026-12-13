@@ -5,7 +5,8 @@
 // SetRulesDoc keeps which sets the conversation has had, and a compaction clears it.
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
-import { mayRun } from "@dipper/core";
+import { Value } from "typebox/value";
+import { mayRun, type RunAsk } from "@dipper/core";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { setOf, setRules } from "../sections/sets.ts";
@@ -17,7 +18,7 @@ import {
   type Call,
 } from "../command-runtime/command-names.ts";
 import { fieldsOf, isPipeDraft } from "../conversations/write-input.ts";
-import { chatWrite } from "./writes.ts";
+import { chatWrite, TogetherInput } from "./write-checks.ts";
 
 const DESCRIBE = "command.describe";
 
@@ -138,24 +139,13 @@ async function writeSet(
   return mayRun(as.person, command) ? set : undefined;
 }
 
-/** The commands a call asks about together, with their inputs, when it is ask_together. */
-function askedTogether(call: ToolHookCall): { command: string; input: unknown }[] {
-  const listed: unknown = call.name === ASK_TOGETHER ? call.arguments["calls"] : undefined;
-  return (Array.isArray(listed) ? listed : []).flatMap((each: unknown) => {
-    const fields = fieldsOf(each);
-    const command = fields.get("command");
-    return typeof command === "string" ? [{ command, input: fields.get("input") ?? {} }] : [];
-  });
-}
-
 /** The sets the person may write to in this batch, in the order the agent asked. */
 async function setsAskedTogether(
   runtime: Runtime,
-  call: ToolHookCall,
+  asked: readonly RunAsk[],
   api: HookApi,
   context: PiContext,
 ): Promise<(string | undefined)[]> {
-  const asked = askedTogether(call);
   if (asked.length === 0) {
     return [];
   }
@@ -173,19 +163,26 @@ export async function checkSetRules(
   call: ToolHookCall,
   api: HookApi,
   context: PiContext,
+  listed?: readonly RunAsk[],
 ): Promise<{ readonly block: string } | undefined> {
-  const together = call.name === ASK_TOGETHER;
-  const sets = together
-    ? await setsAskedTogether(runtime, call, api, context)
-    : [await writeSet(runtime, call, api, context)];
+  const asked =
+    listed ??
+    (call.name === ASK_TOGETHER && Value.Check(TogetherInput, call.arguments)
+      ? call.arguments.calls.map(({ command, input = {} }) => ({ command, input }))
+      : undefined);
+  const sets =
+    asked !== undefined
+      ? await setsAskedTogether(runtime, asked, api, context)
+      : [await writeSet(runtime, call, api, context)];
   const owing = await deliverRules(runtime, { sets, callId: call.id, on: "refusal" }, api, context);
   if (owing.length === 0) {
     return undefined;
   }
   const names = owing.map(({ set }) => set).join(", ");
   const blocks = owing.map(({ set, rules }) => block(set, rules)).join("\n");
-  const message = together
-    ? `These changes are in the ${names} commands, whose rules you haven't read yet. Read them, then ask again if the changes still fit them.`
-    : `${sourceOf(call)} is in the ${names} commands, whose rules you haven't read yet. Read them, then run the call again if it still fits them.`;
+  const message =
+    asked !== undefined
+      ? `These changes are in the ${names} commands, whose rules you haven't read yet. Read them, then ask again if the changes still fit them.`
+      : `${sourceOf(call)} is in the ${names} commands, whose rules you haven't read yet. Read them, then run the call again if it still fits them.`;
   return { block: `${message}\n${blocks}` };
 }

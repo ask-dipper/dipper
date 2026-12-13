@@ -22,6 +22,7 @@ import type { Capture } from "./apps/render.ts";
 import type { RenderScope } from "./apps/render-token.ts";
 import type { CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
+import type { RunAsk } from "./sandbox/protocol.ts";
 import type { Sandbox } from "./sandbox/sandbox.ts";
 import type { WebReader } from "./web/reader.ts";
 
@@ -128,6 +129,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    * they say so.
    */
   readonly sandbox?: Sandbox | undefined;
+  /** Exact calls from a successful script, for approval before model-facing masking. */
+  readonly onCodeAsks?: (asks: readonly RunAsk[]) => void;
   /** Reads web pages for web.read. Unset where nothing reads the web, and web.read says so. */
   readonly web?: WebReader | undefined;
   /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */

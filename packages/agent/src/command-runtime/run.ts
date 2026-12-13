@@ -1,11 +1,15 @@
 // Executes Dipper commands for both tool calls and approved calls.
 import { runAs } from "./run-as.ts";
-import { failure, type Envelope } from "@dipper/core";
+import { failure, type Envelope, type RunAsk } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { keepStarted } from "../follow/follow.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
 import { NO_IMAGES, SCREENSHOT, screenshotOutput } from "./screenshot.ts";
+
+/** Private to the tool and its afterTool hook. Symbol keys never enter serialized tool results. */
+export const CODE_ASKS = Symbol("code asks");
+export type CommandResult = ToolExecutionResult & { readonly [CODE_ASKS]?: readonly RunAsk[] };
 
 /** What the AI model gets back: the result as JSON, or the error's code and message. */
 function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
@@ -39,16 +43,22 @@ export interface Call {
 export async function ranCommand(
   runtime: Runtime,
   { name, input, as, answered }: Call,
-): Promise<{ readonly envelope: Envelope; readonly result: ToolExecutionResult }> {
+): Promise<{ readonly envelope: Envelope; readonly result: CommandResult }> {
   if (name === SCREENSHOT && !runtime.seesImages) {
     const envelope = failure("not_set_up", NO_IMAGES);
     return { envelope, result: toolResult(envelope) };
   }
-  const envelope = await runAs(name, input, as, answered);
+  let asks: readonly RunAsk[] | undefined;
+  const onCodeAsks = (calls: readonly RunAsk[]) => {
+    asks = calls;
+  };
+  const caller = { ...as, onCodeAsks };
+  const envelope = await runAs(name, input, caller, answered);
   // Before the AI model reads the result, so a run it started is followed from the start.
   if (runtime.backend.follow !== undefined) {
     await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
   }
   runtime.onCommand?.({ command: name, input, envelope });
-  return { envelope, result: toolResult(envelope, await checkAfter(name, envelope, as, input)) };
+  const result = toolResult(envelope, await checkAfter(name, envelope, as, input));
+  return { envelope, result: asks === undefined ? result : { ...result, [CODE_ASKS]: asks } };
 }

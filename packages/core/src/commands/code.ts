@@ -35,7 +35,7 @@ const SANDBOX: Surface = { name: "sandbox" };
 
 /** What a script gets back for a change kept for the person's answer. */
 const ASKED =
-  "Not run yet. Dipper asks the person once for every change like this after the script ends, and runs them only if they allow it.";
+  "Not run yet. Dipper checks the list after the script ends and runs changes only if the person allows them.";
 
 /**
  * Keeps a call that would ask the person first, once its checks pass, so the agent asks about it
@@ -106,7 +106,7 @@ export function codeRun(commands: Commands): Command {
   return defineCommand({
     name: "code.run",
     description:
-      "Runs a Python script once in a sandbox with no network, and returns what it printed and its answer, labeled Analysis. `import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs a read or draft-edit command as you, and dipper.answer(text, table=rows_or_dataframe) sets the answer. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed. A change that asks the person first, such as a publish, isn't run in the script: the call returns {asked: true}, the result lists it under asks, and Dipper asks the person once for all of them after the run. Limits: 60 seconds, 100 command calls, 10 MB of results in, and 1 MB out.",
+      "Runs a Python script once in a sandbox with no network, and returns what it printed and its answer, labeled Analysis. `import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs a read or draft-edit command as you, and dipper.answer(text, table=rows_or_dataframe) sets the answer. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed. A change that asks the person first, such as a publish, isn't run in the script: the call returns {asked: true}, and the result lists it under asks. Read each set's rules first. Multiple changes must qualify for ask_together or the list is refused. Use web.read outside scripts. Limits: 60 seconds, 100 command calls, 10 MB of results in, and 1 MB out.",
     input: Type.Object(
       { code: Type.String({ minLength: 1, maxLength: 100_000, description: "Python source." }) },
       strict,
@@ -126,7 +126,11 @@ export function codeRun(commands: Commands): Command {
         signal: context.signal,
         call: caller(commands, context, asks),
       });
-      return { result: resultOf(finished, asks) };
+      const result = resultOf(finished, asks);
+      if (result.asks !== undefined) {
+        context.onCodeAsks?.(result.asks);
+      }
+      return { result };
     },
   });
 }

@@ -2,6 +2,7 @@
 // message asked for exactly that call (concept/commands.md, "It skips the question when the person
 // already asked"). Every command that asks first is classified here, and auto-allow.test.ts checks
 // the list against the registry, so a new command asks until someone decides otherwise.
+import { asksFirst } from "./asks.ts";
 import type { Command } from "./command.ts";
 
 /**
@@ -130,6 +131,20 @@ export function changesWhoSees(name: string, input: unknown): boolean {
   return name === "app.set" && fields.some(([key]) => APP_ACCESS_FIELDS.includes(key));
 }
 
+/** A warehouse tab needs its own question with a sample of the data. */
+function needsSample(name: string, input: unknown): boolean {
+  if (name !== "app.workbook.edit") {
+    return false;
+  }
+  const ops = entriesOf(input).find(([key]) => key === "ops")?.[1];
+  return (
+    Array.isArray(ops) &&
+    ops.some((op: unknown) =>
+      entriesOf(op).some(([key, value]) => key === "op" && value === "addWarehouse"),
+    )
+  );
+}
+
 /**
  * Whether the decision model may let this call run without the person's Allow. Never for an
  * external command, a command that isn't classified, or a change to who sees something.
@@ -138,6 +153,28 @@ export function mayAutoAllow(command: Pick<Command, "name" | "effects">, input: 
   return (
     command.effects !== "external" &&
     AUTO_ALLOW_POLICY[command.name] === JUDGE &&
+    !needsSample(command.name, input) &&
     !changesWhoSees(command.name, input)
   );
+}
+
+/** Why the write can't share a question, if it can't. */
+export function batchRefusal(command: Command, input: unknown): string | undefined {
+  const { name } = command;
+  if (!asksFirst(command, input)) {
+    return `${name} needs no permission, so run it yourself and leave it out.`;
+  }
+  if (name === "draft.publish" || name === "cube.join.add") {
+    return `${name} can't share this question. Ask about several model drafts or joins with publish_cube_drafts, which checks each version, and about one on its own.`;
+  }
+  if (changesWhoSees(name, input)) {
+    return `${name} can change who sees it, so the person is asked about it on its own. Run it by itself.`;
+  }
+  if (needsSample(name, input)) {
+    return "Ask about adding a warehouse tab on its own so the person can see a sample first.";
+  }
+  if (!mayAutoAllow(command, input)) {
+    return `${name} deletes data, changes who gets in, or reaches outside Dipper, so the person is asked about it on its own. Run it by itself, and ask about the rest together.`;
+  }
+  return undefined;
 }

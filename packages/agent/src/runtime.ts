@@ -29,7 +29,7 @@ export interface PromptContent {
 }
 
 /** Only these fields can change between looking up the owner and running a command. */
-export type CallContext = Pick<Context, "origin" | "signal" | "chartResult">;
+export type CallContext = Pick<Context, "origin" | "signal" | "chartResult" | "onCodeAsks">;
 
 /** The fields shared by both chats. Command and prompt readers are bound to this person. */
 export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "routines"> &

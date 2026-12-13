@@ -265,7 +265,7 @@ const CODE: Rule = {
     `- Reach for it only when no single command or statistics command does the job: a forecast, a calculation across several queries, or the same read made many times. A question one query answers needs no script, and a statistics command beats a script for what it covers.`,
     `- Read rows only with dipper.query or dipper.call, so the person's access applies.`,
     `- A script may edit drafts with dipper.call, as you may, such as the same change to many apps. Use it for many changes, not one.`,
-    `- A change that would ask the person first, such as a publish, doesn't run inside a script: the call returns asked, and after the run Dipper asks the person once about all of them. Then end your turn, and don't run them yourself.`,
+    `- Read each command set's rules before listing changes. A change that needs permission returns asked and waits. Only group changes that ask_together accepts. If Dipper opens a question, end your turn. If it refuses the list, follow its guidance without repeating draft edits.`,
     `- Return the result with dipper.answer: a sentence, and at most one table. Print only what you need to read.`,
     `- If a run fails, read its error, fix the script, and run it once more. Say so if it fails again.`,
     `- A script's numbers are Analysis, never governed metrics. Say in a few words how you worked a number out, and leave its tag off. Dipper keeps the script and what it returned under "View activity."`,

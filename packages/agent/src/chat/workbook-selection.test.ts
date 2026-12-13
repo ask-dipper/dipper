@@ -1,11 +1,11 @@
 import type { Message } from "@earendil-works/pi-ai";
-import { contextFor, runCommand } from "@dipper/core";
+import { callLine, contextFor, doneLine, fakeSandbox, runCommand } from "@dipper/core";
 import { WarehousePreview, type WarehouseSource } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { expect, it } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
-import { answerAfter, questionsIn, runs, testRepo } from "../test/fixtures.ts";
+import { answerAfter, calls, questionsIn, runs, testRepo } from "../test/fixtures.ts";
 import type { CommandRun } from "../types.ts";
 
 const cube = sharedCube();
@@ -131,6 +131,42 @@ it("never approves the model substituting a newer revision for the one selected"
   expect(await run("app.get", { app })).toMatchObject({ result: { workbook: { revision: 3 } } });
 });
 
+it("checks the selected revision for both ways of listing edits", async () => {
+  const { repoDir } = await ready();
+  const input = { ...change, revision: 3 };
+  const sandbox = fakeSandbox(async (run) => {
+    await run.read();
+    run.write(callLine(command, input));
+    await run.read();
+    run.write(doneLine({ printed: "" }));
+  });
+  const seen: Message[][] = [];
+  const t = await openChat(
+    cube,
+    owner,
+    [
+      runs("command.describe", { name: command }, "describe"),
+      calls(
+        "ask_together",
+        {
+          calls: [
+            { command, input },
+            { command, input: change },
+          ],
+        },
+        "batch",
+      ),
+      runs("code.run", { code: "..." }, "script"),
+      answerAfter(seen),
+    ],
+    { repoDir, sandbox },
+  );
+  await t.agent.send(owner, t.id, { text: question, page });
+  await t.agent.idle(owner, t.id);
+  expect(questionsIn(t.events)).toHaveLength(0);
+  expect(JSON.stringify(seen).match(/Check the selection/g)).toHaveLength(2);
+});
+
 it("denies a viewer the same edit even when they can read the selection", async () => {
   const { repoDir, run } = await ready();
   const viewer = "sam@acme.com";
@@ -152,7 +188,7 @@ it("denies a viewer the same edit even when they can read the selection", async 
   expect(await run("app.get", { app })).toMatchObject({ result: { workbook: { revision: 2 } } });
 });
 
-it("previews the requested dataset, waits for approval and adds the same read-only result", async () => {
+it("refuses a warehouse tab in ask_together, then shows its sample for separate approval", async () => {
   const { repoDir, run } = await ready();
   const source: WarehouseSource = { layout: "flat", dataset: { measures: ["sales.net_revenue"] } };
   const input = { app, revision: 2, source };
@@ -168,6 +204,16 @@ it("previews the requested dataset, waits for approval and adds the same read-on
     owner,
     [
       runs("app.workbook.preview", input, "sample"),
+      calls(
+        "ask_together",
+        {
+          calls: [
+            { command, input: { app, revision: 2, ops: [op] } },
+            { command, input: change },
+          ],
+        },
+        "batch",
+      ),
       runs(command, { app, revision: 2, ops: [op] }, "add-actuals"),
       answerAfter(seen),
     ],
@@ -189,6 +235,7 @@ it("previews the requested dataset, waits for approval and adds the same read-on
   await eventually(() => {
     expect(seen).toHaveLength(1);
   });
+  expect(JSON.stringify(seen)).toContain("see a sample first");
   expect(JSON.stringify(seen)).toContain("41200");
   expect(
     await run("app.workbook.read", { app, sheetId: "actuals", range: "A2", revision: 3 }),

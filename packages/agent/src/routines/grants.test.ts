@@ -476,7 +476,10 @@ describe("write routine grants, red lines, live role checks, and code.run", () =
         run.write(doneLine({ printed: "ok" }));
       }),
       responses: [
-        ...rulesFirst([runs("code.run", { code: "..." }, "code-1")]),
+        ...rulesFirst([
+          runs("command.describe", { name: "app.set" }, "describe-app"),
+          runs("code.run", { code: "..." }, "code-1"),
+        ]),
         fauxAssistantMessage("Code stopped."),
       ],
     });
