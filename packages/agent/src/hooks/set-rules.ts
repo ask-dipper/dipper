@@ -44,34 +44,45 @@ function aboutOf(call: Call): string {
   return typeof name === "string" ? name : command;
 }
 
-/**
- * The set whose rules are still to come for the call, with the rules, if any. A call that already
- * carried them, run again after a restart, carries them again.
- */
-async function owed(
-  { set, callId }: { readonly set: string | undefined; readonly callId?: string },
-  api: HookApi,
-  context: PiContext,
-): Promise<{ readonly set: string; readonly rules: string } | undefined> {
-  const rules = set === undefined ? undefined : setRules(set);
-  if (set === undefined || rules === undefined) {
-    return undefined;
-  }
-  const kept = await api.snapshot(SetRulesDoc, api.conversationId, context);
-  const by = kept?.delivered[set];
-  return by === undefined || by === callId ? { set, rules } : undefined;
+interface Delivery {
+  readonly sets: readonly (string | undefined)[];
+  readonly callId: string;
+  readonly on: "result" | "refusal";
 }
 
-/** Keeps that the call carried the set's rules, in its result or its refusal. */
-async function delivered(
+/**
+ * Read the conversation once for the whole call and record the rules it carries together.
+ * A result replayed after a restart carries its rules again. A retried write can proceed.
+ */
+async function deliverRules(
   runtime: Runtime,
-  { set, callId }: { readonly set: string; readonly callId: string },
+  { sets, callId, on }: Delivery,
   api: HookApi,
   context: PiContext,
-): Promise<void> {
+): Promise<{ readonly set: string; readonly rules: string }[]> {
+  const names = new Set(sets.filter((set) => set !== undefined));
+  const candidates = [...names].flatMap((set) => {
+    const rules = setRules(set);
+    return rules === undefined ? [] : [{ set, rules }];
+  });
+  if (candidates.length === 0) {
+    return [];
+  }
+  const kept = await api.snapshot(SetRulesDoc, api.conversationId, context);
+  const owing = candidates.filter(({ set }) => {
+    const by = kept?.delivered[set];
+    return by === undefined || (on === "result" && by === callId);
+  });
+  if (owing.length === 0) {
+    return [];
+  }
   await runtime.harness().commit(async (tx) => {
-    (await tx.doc(SetRulesDoc, api.conversationId)).delivered[set] = callId;
+    const doc = await tx.doc(SetRulesDoc, api.conversationId);
+    for (const { set } of owing) {
+      doc.delivered[set] = callId;
+    }
   }, context);
+  return owing;
 }
 
 /** Adds the set's rules after the result of the conversation's first call about the set. */
@@ -85,11 +96,15 @@ export async function withSetRules(
     return result;
   }
   const set = setOfCommand(aboutOf(call), inputOf(call));
-  const owing = await owed({ set, callId: call.id }, api, context);
+  const [owing] = await deliverRules(
+    runtime,
+    { sets: [set], callId: call.id, on: "result" },
+    api,
+    context,
+  );
   if (owing === undefined) {
     return result;
   }
-  await delivered(runtime, { set: owing.set, callId: call.id }, api, context);
   return {
     ...result,
     output: [...(result.output ?? []), { type: "text", text: block(owing.set, owing.rules) }],
@@ -133,64 +148,44 @@ function askedTogether(call: ToolHookCall): { command: string; input: unknown }[
   });
 }
 
-/**
- * Refuses changes asked about together while a set of theirs has rules that haven't come yet, with
- * every such set's rules.
- */
-async function checkTogether(
+/** The sets the person may write to in this batch, in the order the agent asked. */
+async function setsAskedTogether(
   runtime: Runtime,
   call: ToolHookCall,
   api: HookApi,
   context: PiContext,
-): Promise<{ readonly block: string } | undefined> {
+): Promise<(string | undefined)[]> {
   const asked = askedTogether(call);
   if (asked.length === 0) {
-    return undefined;
+    return [];
   }
   const as = await ownerContext(runtime, api, api.conversationId, context);
-  const sets = asked.flatMap(({ command, input }) => {
+  return asked.map(({ command, input }) => {
     const found = chatWrite({ name: RUN_COMMAND, arguments: { command } });
     const may = found !== undefined && mayRun(as.person, found);
-    return may ? (setOfCommand(command, input) ?? []) : [];
+    return may ? setOfCommand(command, input) : undefined;
   });
-  const found = await Promise.all(
-    [...new Set(sets)].map(async (set) => owed({ set }, api, context)),
-  );
-  const owing = found.flatMap((each) => each ?? []);
-  if (owing.length === 0) {
-    return undefined;
-  }
-  await runtime.harness().commit(async (tx) => {
-    const doc = await tx.doc(SetRulesDoc, api.conversationId);
-    for (const { set } of owing) {
-      doc.delivered[set] = call.id;
-    }
-  }, context);
-  const names = owing.map(({ set }) => set).join(", ");
-  const blocks = owing.map(({ set, rules }) => block(set, rules)).join("\n");
-  return {
-    block: `These changes are in the ${names} commands, whose rules you haven't read yet. Read them, then ask again if the changes still fit them.\n${blocks}`,
-  };
 }
 
-/** Refuses a write in a set whose rules haven't come yet, with the rules. */
+/** Refuses a write or batch with every set's rules that haven't come yet. */
 export async function checkSetRules(
   runtime: Runtime,
   call: ToolHookCall,
   api: HookApi,
   context: PiContext,
 ): Promise<{ readonly block: string } | undefined> {
-  if (call.name === ASK_TOGETHER) {
-    return checkTogether(runtime, call, api, context);
-  }
-  const set = await writeSet(runtime, call, api, context);
-  const owing = await owed({ set }, api, context);
-  if (owing === undefined) {
+  const together = call.name === ASK_TOGETHER;
+  const sets = together
+    ? await setsAskedTogether(runtime, call, api, context)
+    : [await writeSet(runtime, call, api, context)];
+  const owing = await deliverRules(runtime, { sets, callId: call.id, on: "refusal" }, api, context);
+  if (owing.length === 0) {
     return undefined;
   }
-  await delivered(runtime, { set: owing.set, callId: call.id }, api, context);
-  const { rules } = owing;
-  return {
-    block: `${sourceOf(call)} is in the ${owing.set} commands, whose rules you haven't read yet. Read them, then run the call again if it still fits them.\n${block(owing.set, rules)}`,
-  };
+  const names = owing.map(({ set }) => set).join(", ");
+  const blocks = owing.map(({ set, rules }) => block(set, rules)).join("\n");
+  const message = together
+    ? `These changes are in the ${names} commands, whose rules you haven't read yet. Read them, then ask again if the changes still fit them.`
+    : `${sourceOf(call)} is in the ${names} commands, whose rules you haven't read yet. Read them, then run the call again if it still fits them.`;
+  return { block: `${message}\n${blocks}` };
 }
