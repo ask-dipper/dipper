@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Keep Refresh visible on narrow spreadsheet screens when warehouse data is stale. Open the source details to see when it last refreshed. Upgrade step: none.
+
 ## 0.7.5
 
 - Refresh a warehouse tab without moving existing references. Review affected formulas before rows or periods disappear, and see when a refresh failed. Upgrade step: none.

@@ -69,7 +69,12 @@ function Snapshot({
   );
 }
 
-function SourceNotes({ sheet }: { readonly sheet: WarehouseSheet }) {
+interface SourceDetails {
+  readonly sheet: WarehouseSheet;
+  readonly refreshed: string;
+}
+
+function SourceNotes({ sheet, refreshed }: SourceDetails) {
   const { dataset, layout, dates } = sheet.source;
   const { measures = [], dimensions = [], filters = [], segments = [], timeDimension } = dataset;
   const notes: [string, string][] = [
@@ -78,6 +83,7 @@ function SourceNotes({ sheet }: { readonly sheet: WarehouseSheet }) {
     ["Dates", timeDimension ? `${timeDimension.dimension} · ${ruleText(dates ?? null)}` : ""],
     ["Filters", [...segments, ...filters.map((filter) => JSON.stringify(filter))].join(", ")],
     ["Layout", layout === "monthly" ? "Monthly pivot" : "Flat table"],
+    ["Last refreshed", refreshed],
   ];
   return (
     <div className="grid gap-3 text-sm">
@@ -104,7 +110,7 @@ function SourceNotes({ sheet }: { readonly sheet: WarehouseSheet }) {
   );
 }
 
-function SourceButton({ sheet }: { readonly sheet: WarehouseSheet }) {
+function SourceButton({ sheet, refreshed }: SourceDetails) {
   const metric = sheet.source.dataset.measures?.[0];
   const cube = metric?.split(".")[0] ?? "Warehouse";
   return (
@@ -114,7 +120,7 @@ function SourceButton({ sheet }: { readonly sheet: WarehouseSheet }) {
           variant="ghost"
           size="sm"
           aria-label="Warehouse source"
-          className="min-w-0 gap-1.5 text-xs"
+          className="min-w-0 shrink gap-1.5 text-xs"
         >
           <DatabaseIcon aria-hidden="true" className="size-3.5" />
           <span className="truncate">
@@ -123,34 +129,28 @@ function SourceButton({ sheet }: { readonly sheet: WarehouseSheet }) {
           <ChevronDownIcon aria-hidden="true" className="size-3.5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="max-h-[65vh] w-80 overflow-y-auto">
-        <SourceNotes sheet={sheet} />
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        className="max-h-[65vh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto"
+      >
+        <SourceNotes sheet={sheet} refreshed={refreshed} />
       </PopoverContent>
     </Popover>
   );
 }
 
-function Freshness({ sheet, timezone }: Pick<Props, "sheet" | "timezone">) {
+function SourceStatus({ sheet }: Pick<Props, "sheet">) {
   const { status } = sheet;
-  const time = status?.loadedAt ?? sheet.placement.refreshedAt;
+  const detail = status?.stale ?? status?.notice;
+  if (status?.truncated !== true && detail === undefined) {
+    return null;
+  }
   return (
-    <>
-      {" "}
-      <span className="hidden truncate sm:block">
-        Last refreshed <time dateTime={time}>{formatAsOf(time, timezone, new Date())}</time>
-      </span>
-      {status?.truncated === true ? <span className="font-medium">Limited result</span> : null}
-      {status?.notice !== undefined && status.stale === undefined ? (
-        <span role="status" className="font-medium">
-          {status.notice}
-        </span>
-      ) : null}
-      {status?.stale !== undefined ? (
-        <span role="status" className="font-medium">
-          {status.stale}
-        </span>
-      ) : null}
-    </>
+    <p role="status" className="flex basis-full flex-wrap gap-x-3 pb-1 font-medium">
+      {status?.truncated === true ? <span>Limited result</span> : null}
+      {detail === undefined ? null : <span>{detail}</span>}
+    </p>
   );
 }
 
@@ -185,7 +185,7 @@ function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
   };
   return (
     <>
-      <Problem text={problem} className="text-xs text-destructive" />
+      <Problem text={problem} className="order-last basis-full pb-1 text-xs" />
       <Button
         variant="ghost"
         size="sm"
@@ -219,29 +219,34 @@ function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
 export function WarehouseBar({ sheet, copy, refresh, timezone }: Props): ReactNode {
   const [open, setOpen] = useState(false);
   const { status } = sheet;
+  const time = status?.loadedAt ?? sheet.placement.refreshedAt;
+  const refreshed = formatAsOf(time, timezone, new Date());
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-1 text-xs text-fg-2">
-      <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="shrink-0 font-medium">Read-only</span>
-      <SourceButton sheet={sheet} />
-      <Freshness sheet={sheet} timezone={timezone} />
-      <div className="ml-auto flex items-center gap-1">
-        {refresh ? <RefreshButton refresh={refresh} /> : null}
-        {copy && status?.canSnapshot === true ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Make editable copy"
-            onClick={() => {
-              setOpen(true);
-            }}
-            className="text-xs"
-          >
-            <CopyIcon className="size-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Make editable copy</span>
-          </Button>
-        ) : null}
+    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-1 border-b bg-muted/40 px-4 py-1 text-xs text-fg-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        <span className="shrink-0 font-medium">Read-only</span>
+        <SourceButton sheet={sheet} refreshed={refreshed} />
+        <span className="hidden truncate sm:block">
+          Last refreshed <time dateTime={time}>{refreshed}</time>
+        </span>
       </div>
+      {refresh ? <RefreshButton refresh={refresh} /> : null}
+      {copy && status?.canSnapshot === true ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label="Make editable copy"
+          onClick={() => {
+            setOpen(true);
+          }}
+          className="text-xs"
+        >
+          <CopyIcon className="size-3.5" aria-hidden="true" />
+          <span className="hidden md:inline">Make editable copy</span>
+        </Button>
+      ) : null}
+      <SourceStatus sheet={sheet} />
       {copy && open ? (
         <Snapshot
           sheet={sheet}
