@@ -3,7 +3,7 @@
 import { escapeClosingTag, runCommand, WorkingKey, WorkingNote, type Context } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { Value } from "typebox/value";
-import { textBlocks, resultIn } from "../conversations/shown.ts";
+import { textBlocks, resultIn } from "../content/blocks.ts";
 import { sourceOf } from "./results.ts";
 
 function chosen(messages: readonly Message[]): WorkingKey | undefined {

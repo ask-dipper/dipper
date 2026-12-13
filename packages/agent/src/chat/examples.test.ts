@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import type { Message } from "@earendil-works/pi-ai";
 import { testAgent, answerAfter, runs } from "../test/fixtures.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";

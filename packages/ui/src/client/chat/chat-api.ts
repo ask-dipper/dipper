@@ -233,7 +233,7 @@ export const chatApi: ChatApi = {
       .filter((t) => t.kind === "Note")
       .map((t) => ({ id: t.id.slice(5), title: t.title }));
     const objects = targets.filter((t) => !["Note", "App", "Hub", "Metric"].includes(t.kind));
-    return { ...placesOf(apps,hubs), notes, objects };
+    return { ...placesOf(apps, hubs), notes, objects };
   },
   skills: api.listSkills,
   answerPng: async (id, callId) =>

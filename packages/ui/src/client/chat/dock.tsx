@@ -454,7 +454,15 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
 }
 
 /** The page, narrowed to make room for the chat docked on its right. */
-export function WithChat({ dock, home, children }: { dock: Dock; home:boolean; children: ReactNode }): ReactNode {
+export function WithChat({
+  dock,
+  home,
+  children,
+}: {
+  dock: Dock;
+  home: boolean;
+  children: ReactNode;
+}): ReactNode {
   const { setPage, inspector } = dock;
   return (
     <InspectionProvider value={inspector}>

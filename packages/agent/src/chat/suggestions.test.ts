@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import type { Message } from "@earendil-works/pi-ai";
 import { contextFor, runCommand, Suggestion } from "@dipper/core";
 import { NoteDetail } from "@dipper/core/browser";

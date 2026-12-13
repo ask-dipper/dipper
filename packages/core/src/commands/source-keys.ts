@@ -167,7 +167,10 @@ export const sourceKeySet = defineCommand({
         };
         const folder = await credentialDirectory(context);
         const saved = await writeKey(folder, target.placement, values, writer);
-        changeConnectors(context, target.sharing.map((s) => s.preset));
+        changeConnectors(
+          context,
+          target.sharing.map((s) => s.preset),
+        );
         return { key: saved, sharing: target.sharing };
       },
       { signal: context.signal },
@@ -200,7 +203,10 @@ export const sourceKeyRemove = defineCommand({
         const { placement, sharing } = await keyed(context, source, connection, "remove");
         await mustBeUnread(context, placement, sharing);
         await removeKey(await credentialDirectory(context), placement.file);
-        changeConnectors(context, sharing.map((s) => s.preset));
+        changeConnectors(
+          context,
+          sharing.map((s) => s.preset),
+        );
       },
       { signal: context.signal },
     );

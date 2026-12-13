@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { expect, it } from "bun:test";
 import type { Message } from "@earendil-works/pi-ai";
 import { runs, answerAfter, testAgent } from "../test/fixtures.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
@@ -10,9 +11,13 @@ it("refuses an unavailable gallery question before storing the message or consul
   const { agent, faux } = await testAgent({ repoDir: shared.repoDir, apiUrl: shared.cube.apiUrl });
   try {
     const { id } = await agent.create(email);
-    await expect(
-      agent.send(email, id, { text: "Test", preview: { id: "question:risk", version: 1 } }),
-    ).rejects.toThrow(/access/iu);
+    expect(
+      (
+        await rejectionOf(
+          agent.send(email, id, { text: "Test", preview: { id: "question:risk", version: 1 } }),
+        )
+      ).message,
+    ).toMatch(/access/iu);
     expect(faux.state.callCount).toBe(0);
     expect((await agent.get(email, id))?.history).toHaveLength(0);
   } finally {

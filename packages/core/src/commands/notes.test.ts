@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { libraryFixture } from "../test/library.ts";
 import { NoteDetail, type NoteInput } from "../notes/schema.ts";
 import { answer } from "../test/result.ts";
@@ -36,19 +36,23 @@ describe("Context notes", () => {
       approvedBy: "sam@acme.com",
     });
     const { id, version } = note;
-    await expect(
-      call("sam", "note.list", { text: "ExcepTions", visibility: "Personal", type: "Preference" }),
-    ).resolves.toMatchObject({ ok: true, result: { notes: [{ id }] } });
-    await expect(call("sam", "note.export", { id })).resolves.toMatchObject({
+    expect(
+      await call("sam", "note.list", {
+        text: "ExcepTions",
+        visibility: "Personal",
+        type: "Preference",
+      }),
+    ).toMatchObject({ ok: true, result: { notes: [{ id }] } });
+    expect(await call("sam", "note.export", { id })).toMatchObject({
       ok: true,
       result: { markdown: personal.body },
     });
-    await expect(call("sam", "note.export", {})).resolves.toMatchObject({
+    expect(await call("sam", "note.export", {})).toMatchObject({
       ok: true,
       result: { markdown: "" },
     });
     for (const who of ["li", "maya", "omar"]) {
-      await expect(call(who, "note.list")).resolves.toMatchObject({
+      expect(await call(who, "note.list")).toMatchObject({
         ok: true,
         result: { notes: [] },
       });
@@ -60,13 +64,13 @@ describe("Context notes", () => {
         verify: { id, version, evidence: "Reviewed" },
         dispute: { id, version, evidence: "Wrong" },
       })) {
-        await expect(call(who, `note.${name}`, input)).resolves.toMatchObject(missing);
+        expect(await call(who, `note.${name}`, input)).toMatchObject(missing);
       }
     }
   });
   it("limits workspace edits, moves only after review, and keeps formerly private revisions private", async () => {
     const { call } = await libraryFixture();
-    await expect(call("li", "note.save", brand)).resolves.toMatchObject({
+    expect(await call("li", "note.save", brand)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
@@ -75,7 +79,7 @@ describe("Context notes", () => {
       await call("omar", "note.save", { ...brand, home: "personal", body: "Personal draft" }),
     );
     const move = { ...brand, id: first.id, version: first.version };
-    await expect(call("omar", "note.save", move)).resolves.toMatchObject({
+    expect(await call("omar", "note.save", move)).toMatchObject({
       ok: false,
       error: { code: "invalid_input" },
     });
@@ -92,12 +96,12 @@ describe("Context notes", () => {
       body: brand.body,
     });
     const target = { id: shared.id, version: shared.version };
-    await expect(call("sam", "note.remove", target)).resolves.toMatchObject({
+    expect(await call("sam", "note.remove", target)).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
-    await expect(call("maya", "note.remove", target)).resolves.toMatchObject({ ok: true });
-    await expect(call("omar", "note.get", { id: first.id })).resolves.toMatchObject(missing);
+    expect(await call("maya", "note.remove", target)).toMatchObject({ ok: true });
+    expect(await call("omar", "note.get", { id: first.id })).toMatchObject(missing);
   });
   it.each([7, 30, 90, 180, 17])("expires verification exactly after %i days", async (days) => {
     const { call } = await libraryFixture();
@@ -116,17 +120,17 @@ describe("Context notes", () => {
       [-1, "Verified"],
       [0, "Stale"],
     ] as const) {
-      await expect(
-        call("sam", "note.list", { status }, { now: () => new Date(expiry + ms) }),
-      ).resolves.toMatchObject({ ok: true, result: { notes: [{ id, status }] } });
+      expect(
+        await call("sam", "note.list", { status }, { now: () => new Date(expiry + ms) }),
+      ).toMatchObject({ ok: true, result: { notes: [{ id, status }] } });
     }
   });
   it("retains the checked claim after a dispute and a correction, and rejects a lost update", async () => {
     const { call } = await libraryFixture();
     const { id, version } = answer(NoteDetail, await call("maya", "note.save", brand));
-    await expect(
-      call("maya", "note.verify", { id, version, evidence: " " }),
-    ).resolves.toMatchObject({ ok: false });
+    expect(await call("maya", "note.verify", { id, version, evidence: " " })).toMatchObject({
+      ok: false,
+    });
     const verified = answer(
       NoteDetail,
       await call("maya", "note.verify", { id, version, evidence: "January ledger" }),
@@ -155,7 +159,7 @@ describe("Context notes", () => {
         { body: brand.body, checks: [{ evidence: "January ledger" }, { kind: "Disputed" }] },
       ],
     });
-    await expect(call("omar", "note.save", revised)).resolves.toMatchObject({
+    expect(await call("omar", "note.save", revised)).toMatchObject({
       ok: false,
       error: { code: "conflict" },
     });
@@ -170,7 +174,7 @@ describe("Context notes", () => {
       { type: "Custom" },
       { type: "Preference" },
     ]) {
-      await expect(call("maya", "note.save", { ...brand, ...patch })).resolves.toMatchObject({
+      expect(await call("maya", "note.save", { ...brand, ...patch })).toMatchObject({
         ok: false,
         error: { code: "invalid_input" },
       });

@@ -52,7 +52,7 @@ export function useDockSelection(
   available: boolean,
 ): {
   open: boolean;
-  opened:boolean;
+  opened: boolean;
   setOpen: (on: boolean) => void;
   toggle: () => void;
   close: () => void;
@@ -62,7 +62,7 @@ export function useDockSelection(
   const { id, trail, setTrail, reading, read } = useTrail(store);
   const setOpen = useCallback(
     (on: boolean) => {
-      show(previous => previous===undefined && !on? undefined:on);
+      show((previous) => (previous === undefined && !on ? undefined : on));
       read(false);
       if (!on) {
         setTrail([]);
@@ -74,7 +74,7 @@ export function useDockSelection(
     setOpen(false);
   }, [setOpen]);
   const toggle = useCallback(() => {
-    setOpen(open!==true || reading);
+    setOpen(open !== true || reading);
   }, [open, reading, setOpen]);
   const inspector: Inspector = {
     id,
@@ -102,7 +102,7 @@ export function useDockSelection(
           }
         : undefined,
   };
-  return { open:open===true, opened:open!==undefined, setOpen, toggle, close, inspector };
+  return { open: open === true, opened: open !== undefined, setOpen, toggle, close, inspector };
 }
 
 export function InspectButton({

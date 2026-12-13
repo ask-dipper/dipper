@@ -93,9 +93,7 @@ describe("api", () => {
       "fetch",
       vi.fn(async () => Promise.resolve(Response.json({ ok: true, result }))),
     );
-    await expect(pageApi.setAppVisibility("trading", { visibility: "workspace" })).resolves.toEqual(
-      result,
-    );
+    expect(await pageApi.setAppVisibility("trading", { visibility: "workspace" })).toEqual(result);
   });
   it("combines the caller's cancellation with the request deadline", async () => {
     const controller = new AbortController();

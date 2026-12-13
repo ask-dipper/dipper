@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import Type from "typebox";
 import { libraryFixture } from "../test/library.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -32,7 +32,11 @@ const audience = { ...onlyMe(), groups: ["marketing"] };
 const reference = { id: "example:orders", version: 1 };
 const plan = Type.Object({
   command: Type.String(),
-  input: Type.Object({ name: Type.String(), schedule: Type.String() }),
+  input: Type.Object({
+    name: Type.String(),
+    schedule: Type.String(),
+    prompt: Type.Optional(Type.String()),
+  }),
 });
 const reply = {
   annotation: {

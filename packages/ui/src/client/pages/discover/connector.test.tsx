@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
-import { it, expect, afterEach, vi } from "vitest";
+import { it, expect, afterEach, vi } from "bun:test";
 import { ApiError } from "../../api.ts";
 import type { ConnectorView } from "@dipper/core/browser";
 import { ConnectorPage } from "./connector.tsx";

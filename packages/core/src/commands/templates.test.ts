@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { CreatedApp } from "../apps/drafts/schema.ts";
 import { libraryFixture } from "../test/library.ts";
 import { answer } from "../test/result.ts";

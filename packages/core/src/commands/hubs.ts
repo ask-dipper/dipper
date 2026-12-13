@@ -215,7 +215,7 @@ export const hubRemove = defineCommand({
       context,
       hubFile(id),
       async () => {
-        const {hub} = await findHub(context, id);
+        const { hub } = await findHub(context, id);
         cleanup = await removingHub(context, hub);
         return { text: undefined, message: `Remove hub "${hub.title}"`, result: undefined };
       },

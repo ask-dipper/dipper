@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { libraryFixture, type LibraryFixture } from "../test/library.ts";
 import { answer } from "../test/result.ts";
 import { RequestPreview, RequestView } from "../discover/request-schema.ts";

@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { reportWrote } from "../data/change-signal.ts";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { act, waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { citedAnswer, type Source } from "@dipper/core/browser";
 import { SourceProvider, AnswerSources, sourceApi } from "./context-sources.tsx";
