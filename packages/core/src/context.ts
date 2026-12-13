@@ -80,6 +80,7 @@ const ClientConfigFile = Type.Object({
       {
         primary: ModelName,
         fallback: Type.Optional(ModelName),
+        overview: Type.Optional(Type.String()),
         thinking: Type.Optional(ThinkingLevel),
       },
       {
@@ -149,6 +150,7 @@ export interface ClientConfig {
     | {
         readonly primary: string;
         readonly fallback?: string;
+        readonly overview?: string;
         readonly thinking?: ThinkingLevel;
       }
     | undefined;

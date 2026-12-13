@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Request optional lower-cost wording for an overview. Dipper checks the same monthly AI limit as chat and reuses wording while the facts and permissions match. Upgrade step: none.
+
 - Open Context beside an app to follow a chart to its metric and source. See decisions and stale assumptions without spending AI credits, or ask Dipper about the same selection. Upgrade step: none.
 
 - Review Context health beside Data health, check connector field declarations and optionally schedule private chat digests. Upgrade step: none.

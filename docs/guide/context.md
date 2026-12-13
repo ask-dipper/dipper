@@ -1,7 +1,7 @@
 ---
 title: Keep and verify notes in Context
 for: everyone
-commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.resolve, note.citations, note.mentions, note.references, note.overview, note.link, app.remove]
+commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.resolve, note.citations, note.mentions, note.references, note.overview, note.wording, note.link, app.remove]
 ---
 
 # Keep and verify notes in Context
@@ -79,6 +79,19 @@ review the evidence. Open the original note or definition to correct it.
 **Overview** assembles its definition, dependencies, assumptions and recent changes
 without using an AI model. If chat is available, switch to **Ask Dipper** to ask
 about the same selection. Switching tabs alone does not send a message.
+
+### Optional wording
+
+Choose **Use lower-cost wording** if your workspace offers it. Dipper sends an excerpt
+of the definitions and verified notes you can read to the named model. Check the source
+links. Stale and disputed claims stay labelled in the original overview. This option
+counts toward the same monthly AI limit as chat. Reusing the same wording with the
+same evidence and access costs nothing.
+
+The stack owner can set `models.overview` in `dipper.config.yaml` to a provider/model
+with lower input and output rates than the chat model. Remove that setting to turn it
+off. If the model is unavailable, too expensive or over the limit, Dipper keeps the
+original overview and does not try a different model.
 
 ### Context health
 

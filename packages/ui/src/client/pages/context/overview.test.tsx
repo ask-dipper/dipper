@@ -11,6 +11,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("keeps facts on screen and never asks for wording until requested, including after a source changes", async () => {
+  const wording = vi.spyOn(noteApi, "wording").mockResolvedValue({ state: "Capped" });
+  vi.spyOn(noteApi, "overview").mockResolvedValue({ ...view, wordingModel: "faux/small" });
+  render(<FactualOverview id={app.id} />);
+  const button = await screen.findByRole("button", { name: "Use lower-cost wording" });
+  expect(wording).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  await screen.findByText(/monthly AI limit/);
+  expect(screen.getByText(view.definition)).toBeDefined();
+  expect(screen.getByText("Stale")).toBeDefined();
+  expect(wording).toHaveBeenCalledExactlyOnceWith(app.id, view.evidenceKey);
+});
+
 const app = {
   id: "app:sales",
   kind: "App",

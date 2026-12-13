@@ -110,6 +110,13 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
     },
   ],
   [
+    "note.wording",
+    (input) => ({
+      question: "Use a lower-cost model to reword this overview?",
+      allowing: `For ${String(fieldsOf(input).get("id"))}. Sends the readable definitions and verified notes. Counts toward this month’s AI use unless already cached.`,
+    }),
+  ],
+  [
     "note.save",
     (input) => {
       const fields = fieldsOf(input);

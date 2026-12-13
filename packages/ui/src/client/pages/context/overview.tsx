@@ -17,6 +17,7 @@ import { CardError } from "../../states/tile-states.tsx";
 import { MarkdownText } from "../../components/markdown.tsx";
 import { Freshness, NoteIcon } from "./controls.tsx";
 import { blankNote, NoteEditor } from "./editor.tsx";
+import { OptionalWording } from "./wording.tsx";
 import { useCurrent } from "./live.ts";
 import { noteApi, contextPath, objectPath } from "./notes-api.ts";
 
@@ -186,6 +187,7 @@ function Facts({ view, ...options }: { view: ContextOverview } & Options) {
             <ArrowUpRight className="size-3.5" />
           </Link>
         )}
+        <OptionalWording key={`${view.evidenceKey}-${view.wordingModel ?? ""}`} view={view} />
         <Actions object={object} ask={options.ask} />
       </div>
       <Assumptions notes={notes} />

@@ -281,6 +281,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "pin.add": { allow: "target", derive: pinAddTarget },
   "pin.remove": NEVER,
   "catalogue.save": NEVER,
+  "note.wording": NEVER,
   "note.review": NEVER,
   "note.check": NEVER,
   "suggestion.approve": NEVER,
