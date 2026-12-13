@@ -12,7 +12,14 @@ import {
   type ModelRef,
   type Tx,
 } from "@earendil-works/pi-durable";
-import { ClockDoc, InfoDoc, OwnerIndexDoc, PageDoc, QuestionsDoc } from "./docs.ts";
+import {
+  type ConversationInfo,
+  ClockDoc,
+  InfoDoc,
+  OwnerIndexDoc,
+  PageDoc,
+  QuestionsDoc,
+} from "./docs.ts";
 import type { ConversationSummary } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
@@ -112,8 +119,7 @@ export async function createConversation(
           info.speed = speed;
           await openProviderSession(tx, id);
         }
-        const index = await tx.doc(OwnerIndexDoc, owner, null);
-        index.conversations[String(id)] = { title, createdAt: at, updatedAt: at };
+        await indexConversation(tx, id, info);
         // Made now, so a watch of the questions has a document to attach to.
         await tx.doc(QuestionsDoc, id);
       },
@@ -191,63 +197,48 @@ export async function summaryOf(
   return { id, title, createdAt, updatedAt, unread, ...waitingMark(waiting) };
 }
 
-/**
- * Marks the person's conversation active now, naming it after its first message. Throws
- * ConversationNotFound, which rolls the commit back, when it isn't theirs any more, such as when
- * they deleted it while a message was on its way.
- */
-export async function touch(
+/** Keep the owner's listing in the same commit as the conversation itself. */
+async function indexConversation(
   tx: Tx,
-  store: Store,
-  { id, owner }: { readonly id: ConversationId; readonly owner: string },
-  text: string,
+  id: ConversationId,
+  { owner, title, createdAt, updatedAt, unread }: ConversationInfo,
 ): Promise<void> {
-  const info = await tx.doc(InfoDoc, id);
-  if (info.owner === "" || info.owner !== owner) {
-    throw new ConversationNotFound(String(id));
-  }
-  info.updatedAt = store.now().toISOString();
-  // The time the AI model is told moves on only here, when the person writes (clock.ts).
-  (await tx.doc(ClockDoc, id)).at = info.updatedAt;
-  // Whoever writes back has read what came before.
-  info.unread = false;
-  if (info.title === "") {
-    info.title = titleFrom(text);
-  }
-  await markUnrecorded(tx, { id: String(id), owner: info.owner, at: info.updatedAt });
-  await heardFrom(tx, String(id));
-  const index = await tx.doc(OwnerIndexDoc, info.owner, null);
+  const index = await tx.doc(OwnerIndexDoc, owner, null);
   index.conversations[String(id)] = {
-    title: info.title,
-    createdAt: info.createdAt,
-    updatedAt: info.updatedAt,
-    unread: false,
+    title,
+    createdAt,
+    updatedAt,
+    ...(unread === undefined ? {} : { unread }),
   };
 }
 
+type Turn = { readonly id: ConversationId; readonly owner: string } & (
+  { readonly message: string; readonly now: Store["now"] } | { readonly scheduledAt: Date }
+);
+
 /**
- * Updates the conversation's timestamp, model clock, and unrecorded-usage mark when Dipper starts
- * a scheduled routine turn, without clearing unread state or counting as a human reply.
+ * A message or scheduled turn advances the conversation, the model clock and the usage mark
+ * together. Recheck ownership here so deletion while the turn is on its way rolls back the commit.
  */
-export async function touchScheduled(
-  tx: Tx,
-  _store: Store,
-  { id, owner, at }: { readonly id: ConversationId; readonly owner: string; readonly at: string },
-): Promise<void> {
+export async function touch(tx: Tx, turn: Turn): Promise<void> {
+  const { id, owner } = turn;
   const info = await tx.doc(InfoDoc, id);
   if (info.owner === "" || info.owner !== owner) {
     throw new ConversationNotFound(String(id));
   }
-  info.updatedAt = at;
-  (await tx.doc(ClockDoc, id)).at = at;
-  await markUnrecorded(tx, { id: String(id), owner: info.owner, at });
-  const index = await tx.doc(OwnerIndexDoc, info.owner, null);
-  index.conversations[String(id)] = {
-    title: info.title,
-    createdAt: info.createdAt,
-    updatedAt: at,
-    ...(info.unread === undefined ? {} : { unread: info.unread }),
-  };
+  const byPerson = "message" in turn;
+  info.updatedAt = (byPerson ? turn.now() : turn.scheduledAt).toISOString();
+  (await tx.doc(ClockDoc, id)).at = info.updatedAt;
+  await markUnrecorded(tx, { id: String(id), owner, at: info.updatedAt });
+  if (byPerson) {
+    // Only the person's own reply means they have read what came before.
+    info.unread = false;
+    if (info.title === "") {
+      info.title = titleFrom(turn.message);
+    }
+    await heardFrom(tx, String(id));
+  }
+  await indexConversation(tx, id, info);
 }
 
 /**
