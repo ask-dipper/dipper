@@ -1,6 +1,7 @@
 // The tool result saved by Pi contains only an opaque selection. Reopen it on every
 // provider request for this turn and never splice the lead into the chat history.
-import { escapeClosingTag, runCommand, WorkingKey, WorkingNote, type Context } from "@dipper/core";
+import { escapeClosingTag, WorkingKey, WorkingNote } from "@dipper/core";
+import { runAs, type AgentContext } from "../support/context.ts";
 import type { Message } from "@earendil-works/pi-ai";
 import { Value } from "typebox/value";
 import { textBlocks, resultIn } from "../content/blocks.ts";
@@ -26,7 +27,7 @@ function chosen(messages: readonly Message[]): WorkingKey | undefined {
   )?.result;
 }
 export async function workingForTurn(
-  ctx: Context,
+  ctx: AgentContext,
   selected: WorkingKey | undefined,
   steps: readonly Message[],
 ): Promise<{ block: string; scope: string[] } | undefined> {
@@ -34,7 +35,7 @@ export async function workingForTurn(
   if (!key) {
     return undefined;
   }
-  const response = await runCommand("working.resume", key, ctx);
+  const response = await runAs("working.resume", key, ctx);
   if (!response.ok || !Value.Check(WorkingNote, response.result)) {
     return {
       block: "The working note is unavailable. Do not reconstruct it or continue from it.",

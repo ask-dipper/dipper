@@ -10,7 +10,7 @@ import {
 } from "@dipper/agent";
 import { Answer, NewMessage, PageContext, Speed, ThinkingLevel } from "@dipper/agent/browser";
 import { failure, maskContacts, type Envelope } from "@dipper/core";
-import { CommandEnvelope, Rating } from "@dipper/core/browser";
+import { CommandEnvelope, Rating, WorkingNote } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
@@ -72,39 +72,86 @@ function requestOf(body: Ask, jev?: boolean) {
 
 type Submission = ReturnType<typeof requestOf>;
 
-function previewOf({ images, files, text, page, node, bar }: Submission, typed?: string): string {
+// Ask the signed-in workspace only for the selected version. The native prompt
+// shows the next check. The agent validates access again after approval.
+async function selectedLead(chat: Chat, id: string, selection: NonNullable<Ask["working"]>) {
+  const reply = await chat.post("working.resume", selection, { conversation: id });
+  if (
+    !Value.Check(CommandEnvelope, reply) ||
+    !reply.ok ||
+    !Value.Check(WorkingNote, reply.result)
+  ) {
+    return undefined;
+  }
+  const { result } = reply;
+  if (selection.id !== result.id || selection.version !== result.version) {
+    return undefined;
+  }
+  const { topic, next, date, expiresAt } = result;
+  return { topic, next, date, expiresAt };
+}
+
+function previewOf(
+  { images, files, text, page, node, bar, preview, withoutNote }: Submission,
+  working: Awaited<ReturnType<typeof selectedLead>>,
+  typed?: string,
+): string {
   const attachments = images?.map(({ mimeType }) => mimeType);
   const names = files?.map(({ name }) => name);
   return JSON.stringify(
-    { typeSafeOpeningText: typed, text, page, node, bar, images: attachments, files: names },
+    {
+      typeSafeOpeningText: typed,
+      text,
+      page,
+      node,
+      bar,
+      preview,
+      withoutNote,
+      working,
+      images: attachments,
+      files: names,
+    },
     null,
     2,
   );
 }
 
+async function confirmMessage(chat: Chat, id: string, submission: Submission) {
+  const detail = await chat.agent.get(chat.email, id);
+  if (!detail) {
+    return failure("not_found", "Start a new conversation on this Mac.");
+  }
+  const { working, original } = submission;
+  const typed = detail.history.length === 0 ? original : undefined;
+  const lead = working && (await selectedLead(chat, id, working));
+  if (working && !lead) {
+    return failure("not_found", "Reopen the working note in your workspace chat to check access.");
+  }
+  const preview = previewOf(submission, lead, typed);
+  return (await chat.approve(preview, typed !== undefined))
+    ? ({ ok: true, typed } as const)
+    : failure("forbidden", "You cancelled this chat on your Mac.");
+}
+
 async function submit(
-  { agent, email, check, approve }: Chat,
+  chat: Chat,
   approvals: Approvals,
   id: string,
   submission: Submission,
   fingerprint: string,
 ): Promise<Envelope> {
-  const { original, ...message } = submission;
+  const { original: _original, ...message } = submission;
   const accepted = approvals.get(id);
   let typed: string | undefined;
-  if (!accepted) {
-    const detail = await agent.get(email, id);
-    if (!detail) {
-      return failure("not_found", "Start a new conversation on this Mac.");
+  if (!accepted || message.working) {
+    const confirmation = await confirmMessage(chat, id, submission);
+    if (!confirmation.ok) {
+      return confirmation;
     }
-    typed = detail.history.length === 0 ? original : undefined;
-    const preview = previewOf(submission, typed);
-    if (!(await approve(preview, typed !== undefined))) {
-      return failure("forbidden", "You cancelled this chat on your Mac.");
-    }
+    typed = confirmation.typed;
   }
-  await check();
-  await agent.send(email, id, { ...message, ...(typed === undefined ? {} : { typed }) });
+  await chat.check();
+  await chat.agent.send(chat.email, id, { ...message, ...(typed === undefined ? {} : { typed }) });
   const receipts = accepted ?? new Map<string, string>();
   receipts.set(message.requestId, fingerprint);
   approvals.set(id, receipts);

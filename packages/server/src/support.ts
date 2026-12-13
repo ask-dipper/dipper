@@ -1,7 +1,7 @@
 // A development Pi window sends only workspace operations over the signed-in
 // browser session. This transport has no provider settings or generation route.
 import { createHash, randomUUID } from "node:crypto";
-import { supportCommandFor } from "@dipper/agent";
+import { supportCommandFor, type Agent } from "@dipper/agent";
 import {
   asksFirst,
   CommandError,
@@ -13,7 +13,7 @@ import {
   type RoutineRunner,
   type RunAsk,
 } from "@dipper/core";
-import { DatasetResult } from "@dipper/core/browser";
+import { DatasetResult, NoteId } from "@dipper/core/browser";
 import { Router, type Request } from "express";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -36,6 +36,7 @@ const Operation = Type.Object(
     input: Type.Object({}),
     conversation: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
     chart: Type.Optional(Chart),
+    withoutNote: Type.Optional(NoteId),
     ticket: Type.Optional(Type.String({ maxLength: 64 })),
   },
   { additionalProperties: false },
@@ -75,6 +76,7 @@ function reviews() {
 }
 
 interface Site extends AnswerSite {
+  readonly conversations?: Agent["list"] | undefined;
   readonly contextOf: (email: string) => Promise<Context>;
   readonly routineRunner?: RoutineRunner | undefined;
 }
@@ -89,6 +91,7 @@ function forConversation(as: Context, site: Site, body: Operation): Context | un
   return {
     ...as,
     ...(conversation === undefined ? {} : { origin: { conversation } }),
+    ...(body.withoutNote === undefined ? {} : { withoutNote: body.withoutNote }),
     ...(site.routineRunner === undefined ? {} : { routineRunner: site.routineRunner }),
     ...(body.chart === undefined ? {} : { chartResult: async () => Promise.resolve(body.chart) }),
   };
@@ -105,7 +108,18 @@ async function contextForWindow(
   }
   try {
     const as = await site.contextOf(account.email);
-    return forConversation(as, site, body);
+    const ctx = forConversation(as, site, body);
+    const { conversations } = site;
+    if (!ctx || !conversations || request.params["name"] !== "working.resume") {
+      return ctx;
+    }
+    // The workspace validates the lead's original home. No hosted messages or
+    // conversation titles are passed to the developer window.
+    return {
+      ...ctx,
+      conversations: async () =>
+        (await conversations(account.email)).map(({ id, createdAt }) => ({ id, createdAt })),
+    };
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {
       return undefined;
@@ -131,7 +145,7 @@ async function operate(
       return invalid;
     }
     const next = review(
-      digest([session, as.person.email, as.origin.conversation, name, input]),
+      digest([session, as.person.email, as.origin.conversation, as.withoutNote, name, input]),
       ticket,
     );
     if (next !== undefined) {

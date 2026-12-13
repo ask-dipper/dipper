@@ -4,7 +4,6 @@ import {
   DEFAULT_THINKING_LEVEL,
   clearConversation,
   CommandError,
-  runCommand,
   type Context,
   type FeedbackStore,
   type OverviewWriter,
@@ -53,6 +52,7 @@ import { overviewWriter } from "./usage/overview-writer.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
+import { runAs } from "./command-runtime/run-as.ts";
 import { checkFiles, type CheckedFile } from "./attachments/csv-files.ts";
 import { checkImages, imageOf, type StoredImage } from "./attachments/images.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
@@ -581,10 +581,10 @@ interface Sending {
  */
 async function outgoing(runtime: Runtime, store: Store, { email, id, message, files }: Sending) {
   if (message.working !== undefined) {
-    const checked = await runCommand(
+    const checked = await runAs(
       "working.resume",
       message.working,
-      await runtime.contextOf(email),
+      await runtime.backend.contextOf(email),
     );
     if (!checked.ok) {
       throw new CommandError(checked.error.code, checked.error.message);

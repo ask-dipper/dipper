@@ -142,6 +142,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     supportRoutes({
       ...answers,
       contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
+      conversations: options.agent?.list.bind(options.agent),
       routineRunner: options.agent?.routineRunner,
     }),
   );

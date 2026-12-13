@@ -3,7 +3,10 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commandsFor, commandsOn, contextFor } from "@dipper/core";
+import { commandsFor, commandsOn, contextFor, runCommand, WorkingKey } from "@dipper/core";
+import { NoteDetail } from "@dipper/core/browser";
+import { Value } from "typebox/value";
+import { scriptedAgent } from "@dipper/agent/testing";
 import { expect, onTestFinished, test } from "bun:test";
 import { callJson } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
@@ -11,12 +14,12 @@ import { fakeSignIn } from "../test/sign-in-harness.ts";
 
 const support = "support@dipper.dev";
 
-async function fixture(config = testConfig()) {
+async function fixture(config = testConfig(), agent?: Awaited<ReturnType<typeof scriptedAgent>>) {
   const active = { email: support };
   const signIn = fakeSignIn({
     emailOf: async () => Promise.resolve(active.email || undefined),
   });
-  const { port } = await startTestServer({ signIn }, config);
+  const { port } = await startTestServer({ signIn, agent }, config);
   onTestFinished(closeServers);
   const post = async (name: string, input: object, extra: object = {}) =>
     (
@@ -26,6 +29,77 @@ async function fixture(config = testConfig()) {
     ).body;
   return { active, post, port };
 }
+
+test("the server excludes the selected note on a developer retry without changing it", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "dipper-support-retry-"));
+  onTestFinished(async () => rm(dataDir, { force: true, recursive: true }));
+  const config = testConfig({ dataDir });
+  const { post } = await fixture(config);
+  const ctx = await contextFor(config, support, { name: "chat" });
+  const note = {
+    home: "personal",
+    title: "Report",
+    body: "Count the week from Monday.",
+    days: 30,
+    onChange: false,
+    type: "Preference",
+    inclusion: "Always include",
+  };
+  const saved = await runCommand("note.save", note, ctx);
+  if (!saved.ok || !Value.Check(NoteDetail, saved.result)) {
+    throw new Error("Missing test note.");
+  }
+  const { id } = saved.result;
+  const key = { id };
+  expect(await post("note.get", key)).toMatchObject({ result: { body: note.body } });
+  expect(await post("note.get", key, { withoutNote: id })).toMatchObject({
+    ok: false,
+    error: { code: "not_found" },
+  });
+  expect(await post("note.get", key, { withoutNote: "bad" })).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+  expect(await post("note.get", key)).toMatchObject({ result: { body: note.body, version: 1 } });
+});
+
+test("only an existing investigation can resume in a developer window and no transcript is transferred", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "dipper-support-lead-"));
+  onTestFinished(async () => rm(dataDir, { force: true, recursive: true }));
+  const config = testConfig({ dataDir });
+  const agent = await scriptedAgent({
+    repoDir: config.repoDir,
+    apiUrl: config.cube.apiUrl,
+    dataDir,
+    replies: [],
+  });
+  const { post, active } = await fixture(config, agent);
+  const { id } = await agent.create(support, { title: "Private Friday transcript" });
+  const ctx = {
+    ...(await contextFor(config, support, { name: "chat" })),
+    origin: { conversation: id },
+    conversations: async () => agent.list(support),
+  };
+  const lead = {
+    topic: "Refunds",
+    next: "Compare processing dates",
+    evidence: ["app:weekly-sales"],
+  };
+  const saved = await runCommand("working.save", lead, ctx);
+  if (!saved.ok || !Value.Check(WorkingKey, saved.result)) {
+    throw new Error("Missing working note.");
+  }
+  const selection = saved.result;
+  const resume = async () => post("working.resume", selection);
+  const result = await resume();
+  expect(result).toMatchObject({ ok: true, result: { topic: "Refunds" } });
+  expect(JSON.stringify(result)).not.toContain("Private Friday transcript");
+  active.email = "dev@acme.com";
+  expect(await resume()).toMatchObject({ ok: false });
+  active.email = support;
+  await agent.remove(support, id);
+  expect(await resume()).toMatchObject({ ok: false });
+});
 
 test("a real developer session can use Ask even without a hosted model", async () => {
   const { post } = await fixture();
