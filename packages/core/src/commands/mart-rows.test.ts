@@ -12,7 +12,7 @@ const cube = fakeCube();
 
 const MEMBERS = [
   ...["table_catalog", "table_schema", "table_name", "column_name", "data_type"],
-  ...["ordinal_position", "c0", "c1"],
+  ...["ordinal_position", "c0", "c1", "row_count"],
 ].map((name) => `dipper_raw_look.${name}`);
 
 /** Cube's answer with these rows. */
@@ -96,6 +96,55 @@ describe("mart.rows", () => {
     cube.replies.push(reply(IN_MARTS), long("w".repeat(4001)));
     expect(await read(4000)).toMatchObject({
       result: { rows: [{ sales_channel: `${"w".repeat(4000)}…` }] },
+    });
+  });
+
+  it("keeps grouped values as text and counts as numbers, even when text is cut", async () => {
+    cube.replies.push(
+      reply(IN_MARTS),
+      reply([
+        { "dipper_raw_look.c0": "retail", "dipper_raw_look.row_count": "42" },
+        { "dipper_raw_look.c0": null, "dipper_raw_look.row_count": "0" },
+      ]),
+    );
+    const answer = await runCommand(
+      "mart.rows",
+      { mart: "fct_orders", group_by: ["SALES_CHANNEL"], characters: 3 },
+      as("omar@acme.com"),
+    );
+    expect(answer).toMatchObject({
+      ok: true,
+      result: {
+        columns: { sales_channel: "VARCHAR", count: "BIGINT" },
+        rows: [
+          { sales_channel: "ret…", count: 42 },
+          { sales_channel: null, count: 0 },
+        ],
+      },
+    });
+    expect(cube.queries.at(-1)).toMatchObject({
+      dimensions: ["dipper_raw_look.c0", "dipper_raw_look.row_count"],
+    });
+  });
+
+  it("leaves the count out when only distinct values were requested", async () => {
+    cube.replies.push(reply(IN_MARTS), ROWS);
+    const answer = await runCommand(
+      "mart.rows",
+      { mart: "fct_orders", group_by: ["order_id", "sales_channel"], count: false },
+      as("omar@acme.com"),
+    );
+    expect(answer).toEqual({
+      ok: true,
+      result: {
+        mart: "fct_orders",
+        table: "marts.fct_orders",
+        columns: { order_id: "VARCHAR", sales_channel: "VARCHAR" },
+        rows: [{ order_id: "o-1", sales_channel: "web" }],
+      },
+    });
+    expect(cube.queries.at(-1)).toMatchObject({
+      dimensions: ["dipper_raw_look.c0", "dipper_raw_look.c1"],
     });
   });
 

@@ -3,8 +3,16 @@
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { MOST_TEXT } from "../warehouse/sample-rows.ts";
-import { cut, RAW_LOOK_CUBE, runRawLook, textUpTo, type FoundTable } from "../warehouse/tables.ts";
+import {
+  quotedTable,
+  readableColumn,
+  readableColumns,
+  readSample,
+  sampleQuery,
+  type FoundTable,
+  type RowsAsked,
+  type SampleQuery,
+} from "../warehouse/tables.ts";
 import { quotedName as quoted, textLiteral } from "../warehouse/sql-text.ts";
 
 const MartFilterOperator = Type.Enum([
@@ -65,9 +73,7 @@ export const MartOrder = Type.Object(
 );
 export type MartOrder = Static<typeof MartOrder>;
 
-export interface MartRowsQuery {
-  readonly rows: number;
-  readonly longest?: number | undefined;
+export interface MartRowsQuery extends RowsAsked {
   readonly columns?: readonly string[] | undefined;
   readonly where?: readonly MartFilter[] | undefined;
   readonly order?: MartOrder | undefined;
@@ -79,8 +85,6 @@ const NUMERIC_TYPE = /INT|DEC|NUM|FLOAT|DOUBLE|REAL|FIXED/iu;
 const BOOL_TYPE = /BOOL/iu;
 const COUNT_ALIAS = "__dipper_row_count";
 
-const readable = (column: string): boolean => !/[{}]/u.test(column);
-
 function resolveColumn(table: FoundTable, asked: string): { name: string; type: string } {
   const lower = asked.toLowerCase();
   const entry = Object.entries(table.columns).find(([name]) => name.toLowerCase() === lower);
@@ -88,7 +92,7 @@ function resolveColumn(table: FoundTable, asked: string): { name: string; type: 
     throw new CommandError("invalid_input", `Table ${table.name} has no column ${asked}.`);
   }
   const [name, type] = entry;
-  if (!readable(name)) {
+  if (!readableColumn(name)) {
     throw new CommandError("invalid_input", `Column ${name} can't be read by mart.rows.`);
   }
   return { name, type };
@@ -222,13 +226,6 @@ function whereSql(table: FoundTable, where: readonly MartFilter[] | undefined): 
   return ` where ${where.map((filter) => filterToSql(table, filter)).join(" and ")}`;
 }
 
-export interface BuiltMartQuery {
-  readonly sql: string;
-  readonly dimensions: readonly Readonly<Record<string, string>>[];
-  readonly columns: Record<string, string>;
-  readonly mapRow: (row: Readonly<Record<string, unknown>>) => Record<string, unknown>;
-}
-
 function groupedOrderSql(
   groupCols: readonly { name: string; type: string }[],
   includeCount: boolean,
@@ -250,11 +247,9 @@ function groupedOrderSql(
   return ` order by ${quoted(matched.name)} ${order.direction ?? "asc"}`;
 }
 
-function buildGrouped(table: FoundTable, asked: MartRowsQuery): BuiltMartQuery {
+function buildGrouped(table: FoundTable, asked: MartRowsQuery): SampleQuery {
   const groupCols = (asked.groupBy ?? []).map((col) => resolveColumn(table, col));
   const includeCount = asked.count ?? true;
-  const longest = asked.longest ?? MOST_TEXT;
-  const from = [table.catalog, table.schema, table.name].map(quoted).join(".");
   const selectParts = [
     ...groupCols.map(({ name }) => quoted(name)),
     ...(includeCount ? [`count(*) as ${quoted(COUNT_ALIAS)}`] : []),
@@ -262,49 +257,16 @@ function buildGrouped(table: FoundTable, asked: MartRowsQuery): BuiltMartQuery {
   const groupSql = groupCols.map(({ name }) => quoted(name)).join(", ");
   const orderSql = groupedOrderSql(groupCols, includeCount, asked.order);
 
-  const sql = `select ${selectParts.join(", ")} from ${from}${whereSql(table, asked.where)} group by ${groupSql}${orderSql} limit ${String(asked.rows)}`;
-  const mapped = groupCols.map(({ name }, index) => ({
-    column: name,
-    member: `c${String(index)}`,
-  }));
-  const dimensions: Record<string, string>[] = mapped.map(({ column, member }) => ({
-    name: member,
-    sql: textUpTo(column, longest),
-    type: "string",
-  }));
-  if (includeCount) {
-    dimensions.push({ name: "row_count", sql: quoted(COUNT_ALIAS), type: "number" });
-  }
-  const columns: Record<string, string> = Object.fromEntries([
-    ...groupCols.map(({ name, type }) => [name, type] as const),
-    ...(includeCount ? [["count", "BIGINT"] as const] : []),
-  ]);
-  const mapRow = (row: Readonly<Record<string, unknown>>): Record<string, unknown> => {
-    const out: Record<string, unknown> = Object.fromEntries(
-      mapped.map(({ column, member }) => [
-        column,
-        cut(row[`${RAW_LOOK_CUBE}.${member}`] ?? null, longest),
-      ]),
-    );
-    if (includeCount) {
-      const raw = row[`${RAW_LOOK_CUBE}.row_count`];
-      out["count"] = raw === undefined || raw === null ? null : Number(raw);
-    }
-    return out;
-  };
-  return { sql, dimensions, columns, mapRow };
+  const sql = `select ${selectParts.join(", ")} from ${quotedTable(table)}${whereSql(table, asked.where)} group by ${groupSql}${orderSql}`;
+  return sampleQuery(sql, groupCols, asked, includeCount ? COUNT_ALIAS : undefined);
 }
 
-function buildPlain(table: FoundTable, asked: MartRowsQuery): BuiltMartQuery {
-  const longest = asked.longest ?? MOST_TEXT;
+function buildPlain(table: FoundTable, asked: MartRowsQuery): SampleQuery {
   const selected =
     asked.columns !== undefined
       ? asked.columns.map((col) => resolveColumn(table, col))
-      : Object.entries(table.columns)
-          .filter(([name]) => readable(name))
-          .map(([name, type]) => ({ name, type }));
+      : readableColumns(table);
 
-  const from = [table.catalog, table.schema, table.name].map(quoted).join(".");
   const selectSql =
     asked.columns !== undefined ? selected.map(({ name }) => quoted(name)).join(", ") : "*";
   let orderSql = "";
@@ -312,27 +274,11 @@ function buildPlain(table: FoundTable, asked: MartRowsQuery): BuiltMartQuery {
     const orderCol = resolveColumn(table, asked.order.column);
     orderSql = ` order by ${quoted(orderCol.name)} ${asked.order.direction ?? "asc"}`;
   }
-  const sql = `select ${selectSql} from ${from}${whereSql(table, asked.where)}${orderSql} limit ${String(asked.rows)}`;
-  const mapped = selected.map(({ name }, index) => ({ column: name, member: `c${String(index)}` }));
-  const dimensions = mapped.map(({ column, member }) => ({
-    name: member,
-    sql: textUpTo(column, longest),
-    type: "string",
-  }));
-  const columns: Record<string, string> = Object.fromEntries(
-    selected.map(({ name, type }) => [name, type]),
-  );
-  const mapRow = (row: Readonly<Record<string, unknown>>): Record<string, unknown> =>
-    Object.fromEntries(
-      mapped.map(({ column, member }) => [
-        column,
-        cut(row[`${RAW_LOOK_CUBE}.${member}`] ?? null, longest),
-      ]),
-    );
-  return { sql, dimensions, columns, mapRow };
+  const sql = `select ${selectSql} from ${quotedTable(table)}${whereSql(table, asked.where)}${orderSql}`;
+  return sampleQuery(sql, selected, asked);
 }
 
-export function buildMartRowsQuery(table: FoundTable, asked: MartRowsQuery): BuiltMartQuery {
+export function buildMartRowsQuery(table: FoundTable, asked: MartRowsQuery): SampleQuery {
   if (asked.groupBy !== undefined && asked.columns !== undefined) {
     throw new CommandError("invalid_input", "Use group_by or columns, not both.");
   }
@@ -347,13 +293,5 @@ export async function runMartRowsQuery(
   table: FoundTable,
   asked: MartRowsQuery,
 ): Promise<{ columns: Record<string, string>; rows: Record<string, unknown>[] }> {
-  const built = buildMartRowsQuery(table, asked);
-  if (built.dimensions.length === 0) {
-    return { columns: built.columns, rows: [] };
-  }
-  const found = await runRawLook(context, built.sql, built.dimensions, asked.rows);
-  return {
-    columns: built.columns,
-    rows: found.rows.map(built.mapRow),
-  };
+  return readSample(context, buildMartRowsQuery(table, asked));
 }
