@@ -14,6 +14,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { describe, expect, it, vi } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
+import * as follow from "../follow/follow.ts";
 import { carriesOn, QUIET_TURNS } from "../follow/follow.ts";
 import { GO_ON } from "../follow/followed-entry.ts";
 import { answerAfter, calls, testAgent, testRepo } from "../test/fixtures.ts";
@@ -131,6 +132,32 @@ const lastUserText = (messages: readonly Message[]): string => {
 };
 
 describe("a run the agent started", () => {
+  it("shows the waiting mark and its runs from the same reading", async () => {
+    const { agent } = await testAgent({
+      repoDir: shared.repoDir,
+      apiUrl: shared.cube.apiUrl,
+      responses: [],
+    });
+    closeAfterTest(async () => agent.close());
+    const { id } = await agent.create(DEV);
+    // The run ends immediately after the first read.
+    const runs = vi
+      .spyOn(follow, "followedFor")
+      .mockResolvedValueOnce([{ kind: "run", id: "run-1" }])
+      .mockResolvedValue([]);
+    try {
+      expect(await agent.get(DEV, id)).toMatchObject({
+        waiting: true,
+        following: [{ kind: "run", id: "run-1" }],
+      });
+      const done = await agent.get(DEV, id);
+      expect(done?.waiting).toBeUndefined();
+      expect(done?.following).toBeUndefined();
+    } finally {
+      runs.mockRestore();
+    }
+  });
+
   it("is followed until it ends, then Dipper adds its line and the agent carries on", async () => {
     const seen: Message[][] = [];
     const t = await startedLoad({

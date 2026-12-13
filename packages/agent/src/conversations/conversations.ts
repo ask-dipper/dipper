@@ -20,7 +20,7 @@ import {
   PageDoc,
   QuestionsDoc,
 } from "./docs.ts";
-import type { ConversationSummary } from "../browser.ts";
+import type { ConversationDetail, ConversationSummary } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
 import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
@@ -182,19 +182,22 @@ export async function ownConversation(
   return conversation;
 }
 
-/** The conversation's summary, from its own document. */
-export async function summaryOf(
+/** Read the waiting mark and the runs it describes together, even if a run ends mid-request. */
+export async function summaryWithRuns(
   store: Store,
   conversation: Conversation,
-): Promise<ConversationSummary | undefined> {
+): Promise<(ConversationSummary & Pick<ConversationDetail, "following">) | undefined> {
   const info = await store.harness.snapshot(InfoDoc, conversation.id, context);
   if (info === undefined) {
     return undefined;
   }
   const { title, createdAt, updatedAt, unread = false } = info;
   const id = String(conversation.id);
-  const waiting = (await followedFor(store.harness, id)).length > 0;
-  return { id, title, createdAt, updatedAt, unread, ...waitingMark(waiting) };
+  const following = await followedFor(store.harness, id);
+  const summary = { id, title, createdAt, updatedAt, unread };
+  return following.length === 0
+    ? summary
+    : { ...summary, waiting: true, following: [...following] };
 }
 
 /** Keep the owner's listing in the same commit as the conversation itself. */
