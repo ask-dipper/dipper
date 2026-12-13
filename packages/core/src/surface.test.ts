@@ -9,6 +9,7 @@ import { findPerson } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import type { Context, Surface } from "./command.ts";
 import { downloadDataset, runCommand } from "./registry.ts";
+import { contactsMaskedFor } from "./surface.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import { clientRepo, contextIn, fixtureRepo, LOCKED, SALES } from "./commands/client-repo.ts";
 
@@ -215,6 +216,14 @@ describe("the streamed dataset download", () => {
       await downloadDataset({ app: "weekly-sales" }, contextAs("sam@acme.com", SESSION)),
     ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
+});
+
+it("uses the person's pii scope to decide whether the model may see contact details", () => {
+  const context = contextAs("sam@acme.com", CHAT);
+  const person = { ...context.person, scopes: ["pii"] };
+  expect(contactsMaskedFor(context)).toBe(true);
+  expect(contactsMaskedFor({ ...context, person })).toBe(false);
+  expect(contactsMaskedFor({ ...context, person, surface: MCP })).toBe(false);
 });
 
 describe("contact masking for someone who manages access", () => {

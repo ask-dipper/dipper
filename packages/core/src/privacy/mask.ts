@@ -14,8 +14,9 @@ const PHONE = /\+\d(?:[ ().-]{0,2}\d){7,14}|(?:\(\d{3}\) ?|\b\d{3}[ .-])\d{3}[ .
 const EMAIL_MASK = "[email]";
 const PHONE_MASK = "[phone]";
 
-/** Whether contacts may be shown to an AI model acting for these groups. */
-export const seesContacts = (groups: readonly string[]): boolean => groups.includes("pii");
+/** The pii scope permits contact details, whether held directly or through a group. */
+export const seesContacts = (scopes: readonly string[] | undefined): boolean =>
+  scopes?.includes("pii") === true;
 
 /** Whether the text contains a placeholder emitted by contact masking. */
 export const hasContactMask = (text: string): boolean =>

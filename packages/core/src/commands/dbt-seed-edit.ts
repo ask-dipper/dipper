@@ -8,6 +8,7 @@ import { seedBase, publishedDefinition, seedFilesOf, verifySeedBase } from "../d
 import { RowOp, editSeedRow } from "../dbt/seed-row.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf, isVersion, stale } from "../drafts/store.ts";
+import { seesContacts } from "../privacy/mask.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Cells = Type.Record(Type.String(), Type.String());
@@ -39,7 +40,7 @@ export const dbtSeedEdit = defineCommand({
     const original = stored.draft?.definition ?? publishedDefinition(base, seed);
     const rowEdit = original.rowEdit ?? { base: base.hash, keepYaml: stored.draft === undefined };
     verifySeedBase(base.hash, rowEdit.base);
-    const { csv, before, after } = editSeedRow(original, op, context.person.groups.includes("pii"));
+    const { csv, before, after } = editSeedRow(original, op, seesContacts(context.person.scopes));
     const draft = { ...original, csv, rowEdit };
     const { files } = await seedFilesOf(context.repoDir, draft);
     const guarded = {

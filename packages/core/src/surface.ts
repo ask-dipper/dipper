@@ -116,7 +116,7 @@ export function refusal(command: Command, surface: Surface, input: unknown): Fai
 
 /** Whether command results on this surface have contact details masked before reaching a model. */
 export const contactsMaskedFor = (context: Context): boolean =>
-  feedsModel(context.surface) && !seesContacts(context.person.groups);
+  feedsModel(context.surface) && !seesContacts(context.person.scopes);
 
 /**
  * The emails access.yaml lists, in lowercase, for someone who manages access: an admin or a

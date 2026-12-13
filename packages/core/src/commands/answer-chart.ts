@@ -10,7 +10,7 @@ import type { SeriesComponent } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { maskContacts } from "../privacy/mask.ts";
+import { maskContacts, seesContacts } from "../privacy/mask.ts";
 
 type Chart = ChartRequest["chart"];
 type Cohorts = NonNullable<ChartRequest["cohorts"]>;
@@ -28,7 +28,7 @@ export const answerChart = defineCommand({
     const { table, asOf, dates, note } = await getTable(input.source, context);
     const { chart, line, cohorts } = input;
     const fields = chartFields(table.columns, chart);
-    const canSeeContacts = context.person.groups.includes("pii");
+    const canSeeContacts = seesContacts(context.person.scopes);
     const layout = seriesLayout(table, fields, canSeeContacts);
     const component = chartComponent(chart, layout, fields.y, cohorts);
     return {

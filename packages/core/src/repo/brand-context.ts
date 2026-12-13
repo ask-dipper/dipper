@@ -3,6 +3,7 @@
 // conversation. It holds no numbers Dipper can calculate, and stays short.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Person } from "../access/access.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 import { ifMissing } from "./files.ts";
 
@@ -26,10 +27,10 @@ export async function readBrandContext(repoDir: string): Promise<string | undefi
 /** Reads the brand's background for an AI model using the same contact rule as commands. */
 export async function readBrandContextForModel(
   repoDir: string,
-  groups: readonly string[],
+  person: Person,
 ): Promise<string | undefined> {
   const file = await readBrandContext(repoDir);
-  return file === undefined || seesContacts(groups) ? file : maskContacts(file);
+  return file === undefined || seesContacts(person.scopes) ? file : maskContacts(file);
 }
 
 /**
