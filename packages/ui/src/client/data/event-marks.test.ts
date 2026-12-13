@@ -1,4 +1,4 @@
-import type { Event } from "@dipper/core/browser";
+import type { DatasetResult, Event } from "@dipper/core/browser";
 import { describe, expect, it } from "bun:test";
 import { eventMarks } from "./event-marks.ts";
 
@@ -24,7 +24,7 @@ const DATES = { match: "in" as const, periods: [{ first: "2026-03-02", last: "20
 const placed = (
   events: Event[],
   rows = WEEKS,
-  dates: typeof DATES | null = DATES,
+  dates: DatasetResult["current"]["dates"] = DATES,
   granularity: string | undefined = "week",
 ) =>
   eventMarks(events, rows, dates, granularity).map((mark) => [
@@ -47,6 +47,25 @@ describe("eventMarks", () => {
     expect(placed(events)).toEqual([["2026-03-16T00:00:00.000", ["last-day"]]]);
     // With no date filter, a future event is still after every bucket.
     expect(placed([event("next-year", "2027-03-01")], WEEKS, null)).toEqual([]);
+  });
+
+  it("clips to the earliest start and leaves the end open if any period does", () => {
+    const dates: DatasetResult["current"]["dates"] = {
+      match: "in",
+      periods: [
+        { first: "2026-03-17", last: "2026-03-18" },
+        { first: "2026-03-10", last: null },
+      ],
+    };
+    const events = [
+      event("before", "2026-03-06"),
+      event("overlap", "2026-03-02", "2026-03-11"),
+      event("later", "2026-03-21"),
+    ];
+    expect(placed(events, WEEKS, dates)).toEqual([
+      ["2026-03-09T00:00:00.000", ["overlap"]],
+      ["2026-03-16T00:00:00.000", ["later"]],
+    ]);
   });
 
   it("skips an event before the first bucket, and marks a range still going there", () => {
