@@ -15,7 +15,6 @@ import {
   grantMatches,
   grantTargetOf,
   mayRun,
-  unreadVersion,
   type Command,
   type Routine,
   type RoutineGrantTarget,
@@ -27,7 +26,13 @@ import { openQuestions } from "../conversations/questions-state.ts";
 import type { CommandCall, PendingGrant } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
 import { checkSetRules } from "./set-rules.ts";
-import { batchProblem, canonical, chatWrite, selectionProblem } from "./write-checks.ts";
+import {
+  batchProblem,
+  canonical,
+  chatWrite,
+  selectionProblem,
+  writeRefusal,
+} from "./write-checks.ts";
 import {
   pendingGrantOf,
   recurringRoutineFor,
@@ -130,9 +135,7 @@ export async function checkWrite(
   }
   const ask = { command: write.command.name, input: write.input };
   const problem =
-    write.as.writeRefusal?.(ask.command, ask.input) ??
-    unreadVersion(ask.command, ask.input) ??
-    (await selectionProblem([ask], api, context));
+    writeRefusal(write.as, ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
   if (problem !== undefined) {
     return { block: problem };
   }
