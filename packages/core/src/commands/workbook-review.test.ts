@@ -321,3 +321,80 @@ it("clears a committed draft on the next open if interrupted after publishing, a
   expect(opened).not.toHaveProperty("result.draft");
   expect((await memory.get(app)).draft).toBeUndefined();
 });
+
+it("keeps formatting and scratch edits on the same logical row while a protected move is in review", async () => {
+  const { repo, revision } = await protectedPlan();
+  const row = { op: "moveLines", sheetId, axis: "row", start: 1, count: 1, to: 3 };
+  const moved = await edit(repo, revision, row);
+  expect(moved.draft?.outputs).toContain("quarter_total");
+  const style = await edit(repo, moved.revision, set({ A3: { value: 10, bold: true } }));
+  const scratch = await edit(repo, style.revision, set({ G3: { text: "follows A3" } }));
+  const live = await repo.run(viewer, "app.get", { app });
+  expect(live).toMatchObject({
+    result: {
+      workbook: {
+        sheets: [{ cells: { A1: { value: 10, bold: true }, G1: { text: "follows A3" } } }, {}],
+      },
+    },
+  });
+  expect(live).not.toHaveProperty("result.workbook.sheets.0.cells.A3");
+  expect(
+    await repo.run(editor, "app.discard", { app, version: scratch.draft?.version }),
+  ).toMatchObject({ ok: true });
+  expect(await repo.run(viewer, "app.get", { app })).toEqual(live);
+}, 45000);
+
+it("keeps edits to inserted draft rows out of the published address until the move and the values publish", async () => {
+  const { repo, revision } = await protectedPlan();
+  const changed = await edit(repo, revision, {
+    op: "insertLines",
+    sheetId,
+    axis: "row",
+    start: 1,
+    count: 1,
+  });
+  // A new top row has no published address. Column widths still do.
+  const width = await edit(repo, changed.revision, {
+    op: "setSizes",
+    sheetId,
+    sizes: { rows: {}, columns: { B: 170 } },
+  });
+  expect(await repo.run(viewer, "app.get", { app })).toMatchObject({
+    result: { workbook: { sheets: [{ sizes: { columns: { B: 170 } } }, {}] } },
+  });
+  const scratch = await edit(repo, width.revision, set({ J1: { text: "new heading" } }));
+  expect(await repo.run(viewer, "app.get", { app })).not.toHaveProperty(
+    "result.workbook.sheets.0.cells.J1",
+  );
+  expect(
+    await repo.run(editor, "app.publish", { app, version: scratch.draft?.version }),
+  ).toMatchObject({ ok: true });
+  expect(await repo.run(viewer, "app.get", { app })).toMatchObject({
+    result: {
+      workbook: {
+        sheets: [
+          { cells: { A2: { value: 10 }, J1: { text: "new heading" } } },
+          { cells: { A2: { formula: "=Sheet1!A2+Sheet1!B2*0" } } },
+        ],
+      },
+    },
+  });
+}, 45000);
+
+it("keeps a formula that uses a draft sheet name out of published cells, even in an independent corner", async () => {
+  const { repo, revision } = await protectedPlan();
+  const renamed = await edit(repo, revision, { op: "renameSheet", sheetId, name: "Inputs" });
+  expect(renamed.draft?.outputs).toContain("quarter_total");
+  const next = await edit(repo, renamed.revision, set({ G7: { formula: "=Inputs!A1" } }));
+  expect(await repo.run(viewer, "app.get", { app })).not.toHaveProperty(
+    "result.workbook.sheets.0.cells.G7",
+  );
+  expect(await repo.run(editor, "app.draft.get", { app })).toMatchObject({
+    result: {
+      version: next.draft?.version,
+      app: {
+        workbook: { sheets: [{ name: "Inputs", cells: { G7: { formula: "=Inputs!A1" } } }, {}] },
+      },
+    },
+  });
+}, 45000);

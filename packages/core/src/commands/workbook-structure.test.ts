@@ -250,3 +250,50 @@ it("refuses split ranges, invalid positions, dynamic references and data pushed 
   ).toMatchObject(refused(/D1/));
   expect(await read()).not.toHaveProperty("result.workbook.sheets.0.cells.C4");
 });
+
+it("rejects an intermediate name collision and a replacement the engine cannot address", async () => {
+  await edit(1, set(costs), other, set({ A4: { formula: "=Sheet1!B2" } }, "sales"));
+  const first = { op: "renameSheet", sheetId, name: "Sales" };
+  const second = { op: "renameSheet", sheetId: "sales", name: "Revenue" };
+  expect(await run(2, [first, second])).toMatchObject(refused(/different|unique/i));
+  expect(await run(2, [{ ...first, name: "Costs!Q1" }])).toMatchObject(refused(/name|reference/i));
+  expect(await read()).toMatchObject({
+    result: {
+      workbook: {
+        revision: 2,
+        sheets: [{ name: "Sheet1" }, { name: "Sales", cells: { A4: { formula: "=Sheet1!B2" } } }],
+      },
+    },
+  });
+});
+
+it("protects the first and last reference while shifting whole-column and whole-row formulas", async () => {
+  const formulas = {
+    A1: { formula: "=SUM(Sheet1!B:B)" },
+    B1: { formula: "=SUM(Sheet1!2:2)" },
+    C1: { formula: "=Sheet1!$B$2" },
+  };
+  await edit(1, set(costs), other, set(formulas, "sales"));
+  expect(await run(2, [rows])).toMatchObject(refused(/Sales!/));
+  const saved = await edit(2, lines("insertLines", "row", 1), lines("insertLines", "column", 1));
+  expect(await read()).toMatchObject({
+    result: {
+      workbook: {
+        sheets: [
+          {},
+          {
+            cells: {
+              A1: { formula: "=SUM(Sheet1!C:C)" },
+              B1: { formula: "=SUM(Sheet1!3:3)" },
+              C1: { formula: "=Sheet1!$C$3" },
+            },
+          },
+        ],
+      },
+    },
+  });
+  await undo(saved);
+  expect(await read()).toMatchObject({
+    result: { workbook: { sheets: [{}, { cells: formulas }] } },
+  });
+}, 20000);

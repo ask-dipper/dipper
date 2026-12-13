@@ -118,6 +118,19 @@ export class LineChange {
     return [min, max];
   }
 
+  order(previous: readonly number[] | undefined): number[] {
+    const next = Array.from({ length: this.limit }, () => -1);
+    for (let index = 0; index < this.limit; index++) {
+      if (this.op.op === "insertLines" && index >= this.limit - this.op.count) {
+        break;
+      }
+      const to = this.destination(index, String(index + 1));
+      if (to !== undefined) {
+        next[to] = previous?.[index] ?? index;
+      }
+    }
+    return next;
+  }
   address(address: string): string | undefined {
     const cell = position(address);
     const index = this.destination(cell[this.axis], address);

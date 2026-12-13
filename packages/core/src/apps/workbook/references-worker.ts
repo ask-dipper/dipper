@@ -55,6 +55,12 @@ function adjust(token: string, action: Action, local: boolean, source: string) {
   }
   // Keep the address and its absolute markers exactly as entered.
   const qualified = serializeRangeWithSheet(action.target, range);
+  if (deserializeRangeWithSheet(qualified).sheetName !== action.target) {
+    throw new CommandError(
+      "invalid_input",
+      `Choose a different sheet name. The formula in ${source} cannot reference that name.`,
+    );
+  }
   const name = qualified.slice(0, qualified.lastIndexOf("!") + 1);
   const address = text.slice(text.lastIndexOf("!") + 1);
   return token.replace(text, () => name + address);

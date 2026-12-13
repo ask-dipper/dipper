@@ -236,7 +236,15 @@ it("refuses edits, snapshots and viewer writes, including one paste spanning oth
   fake.replies.push(monthly, monthly);
   expect(await attach(source, (await previewOf(source)).preview)).toMatchObject({ ok: true });
   const change = { op: "setCells", sheetId, cells: { D2: { value: 3 } } };
-  for (const op of [change, { op: "setSizes", sheetId, sizes: null }]) {
+  for (const op of [
+    change,
+    { op: "lockSheet", sheetId, locked: false },
+    { op: "duplicateSheet", sheetId, id: "copy", name: "Copy" },
+    { op: "insertLines", sheetId, axis: "column", start: 1, count: 1 },
+    { op: "deleteLines", sheetId, axis: "row", start: 1, count: 1 },
+    { op: "moveLines", sheetId, axis: "row", start: 2, count: 1, to: 3 },
+    { op: "setSizes", sheetId, sizes: null },
+  ]) {
     const result = await repo.run(owner, edit, {
       app,
       revision: 2,

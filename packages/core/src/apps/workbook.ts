@@ -167,6 +167,18 @@ async function apply(book: Workbook, op: PreparedOp): Promise<WorkbookOp | Workb
   }
   return changeSheet(book, sheet, op);
 }
+// Check names at each step, before an ambiguous intermediate name can redirect a formula.
+function checkTabIdentity(book: Workbook, op: PreparedOp) {
+  if (op.op !== "duplicateSheet" && op.op !== "renameSheet") {
+    return;
+  }
+  const others =
+    op.op === "renameSheet" ? book.sheets.filter((item) => item.id !== op.sheetId) : book.sheets;
+  const problem = sheetProblem(others, op.op === "duplicateSheet" ? op.id : op.sheetId, op.name);
+  if (problem !== undefined) {
+    throw new CommandError("invalid_input", problem);
+  }
+}
 async function changeSheet(
   book: Workbook,
   sheet: WorkbookSheet,
@@ -176,6 +188,7 @@ async function changeSheet(
   >,
 ): Promise<WorkbookOp | WorkbookOp[]> {
   if (!("axis" in op) && op.op !== "setCells" && op.op !== "setSizes") {
+    checkTabIdentity(book, op);
     return editTab(book, sheet, op);
   }
   requireEditable(sheet);
