@@ -338,6 +338,21 @@ async function foldersOf(
   };
 }
 
+/** Read each SQL model in the project's model paths, keeping only what the caller needs. */
+export async function mapModelSql<T>(
+  repoDir: string,
+  inspect: (name: string, sql: string) => T,
+): Promise<T[]> {
+  const { files } = await projectFiles(repoDir);
+  return Promise.all(
+    files
+      .filter((file) => file.endsWith(".sql"))
+      .map(async (file) =>
+        inspect(basename(file, ".sql"), await readFile(join(repoDir, file), "utf8")),
+      ),
+  );
+}
+
 /** The schema dbt builds each model in, by the model's name, where the project's files name one. */
 export async function readSchemas(repoDir: string): Promise<Map<string, string>> {
   const project = await readProject(repoDir);

@@ -7,7 +7,7 @@
 // source's jobs is queued or running, and puts the block and the file back if Dagster can't load
 // the client without them.
 import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { isNode, parseDocument } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -18,7 +18,7 @@ import { readClientYaml } from "../loads/current.ts";
 import { reloadEach, reloadUntilGone } from "../loads/reload.ts";
 import { declaredRelations } from "../dbt/watched.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
-import { projectFiles } from "../marts/dbt.ts";
+import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf, withoutComments } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { blockText, clientBlocks, withoutSource, withSource } from "./client-yaml.ts";
@@ -59,22 +59,15 @@ export async function readModels(repoDir: string, label: string): Promise<Model[
     String.raw`\benabled\s*=\s*['"]${name}['"]\s+in\s+env_var\(\s*['"]ANALYTICS_ENABLED_SOURCES['"]\s*\)`,
     "u",
   );
-  const { files } = await projectFiles(repoDir);
-  return Promise.all(
-    files
-      .filter((file) => file.endsWith(".sql"))
-      .map(async (file) => {
-        const sql = await readFile(join(repoDir, file), "utf8");
-        const { models, sources } = readsOf(sql);
-        const reads = [...models, ...sources.map((each) => each.split(".").at(-1) ?? "")];
-        return {
-          name: basename(file, ".sql"),
-          reads,
-          sources: sources.map((each) => each.split(".")[0] ?? ""),
-          guarded: guard.test(withoutComments(sql)),
-        };
-      }),
-  );
+  return mapModelSql(repoDir, (model, sql) => {
+    const { models, sources } = readsOf(sql);
+    return {
+      name: model,
+      reads: [...models, ...sources.map((each) => each.split(".").at(-1) ?? "")],
+      sources: sources.map((each) => each.split(".")[0] ?? ""),
+      guarded: guard.test(withoutComments(sql)),
+    };
+  });
 }
 
 /**

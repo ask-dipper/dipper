@@ -534,6 +534,18 @@ describe("source.table.remove", () => {
     );
   });
 
+  it("finds mixed-case keys table readers without counting another source or repeated reads", async () => {
+    const { context } = await client({
+      files: {
+        "transform/models/keys.sql":
+          "select * from {{ source('CATALOG', 'Targets_Keys') }} join {{ source('Catalog', 'TARGETS_KEYS') }} using (id)",
+        "transform/models/other.sql": "select * from {{ source('finance', 'targets_keys') }}",
+      },
+    });
+    const refused = await runCommand("source.table.remove", TARGETS_TAB, context);
+    expect(messageOf(refused)).toContain("whose source table is gone: keys. dbt.remove");
+  });
+
   it("refuses while a model reads the table, a snapshot watches it, or a run is in flight", async () => {
     const files = {
       [DECLARED]: DECLARED_TEXT,
