@@ -11,6 +11,7 @@ import type { PreviousRoutineRun, RoutineRunner, RoutineRunResult } from "./runn
 import {
   MAX_ACTIVE_ROUTINES,
   type Routine,
+  type RoutineCreateInput,
   type RoutineDelivery,
   type RoutineKind,
   type RoutineRun,
@@ -18,33 +19,45 @@ import {
 } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
-export interface ScheduleChoice {
-  readonly kind: RoutineKind;
-  readonly schedule: string | null;
-  readonly runAt: string | null;
-}
+/** A new one-off always reports. Only a recurring routine can go quiet. */
+type ScheduleChoice =
+  | {
+      readonly kind: "recurring";
+      readonly schedule: string;
+      readonly runAt: null;
+      readonly delivery: RoutineDelivery;
+    }
+  | {
+      readonly kind: "one_off";
+      readonly schedule: null;
+      readonly runAt: string;
+      readonly delivery: "always";
+    };
 
-/** Validates that a new routine specifies exactly one of `schedule` (cron) or future `runAt`. */
-export function validateScheduleOrRunAt(
-  input: { readonly schedule?: string | undefined; readonly runAt?: string | undefined },
+/** A cron schedule makes a recurring routine. A future instant makes a one-off. */
+export function validateTiming(
+  {
+    schedule,
+    runAt,
+    delivery = "always",
+  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "delivery">,
   now: Date,
 ): ScheduleChoice {
-  const hasSchedule = input.schedule !== undefined;
-  const hasRunAt = input.runAt !== undefined;
-  if (hasSchedule === hasRunAt) {
-    throw new CommandError(
-      "invalid_input",
-      "Give either schedule (a five-field cron expression) or runAt (an ISO 8601 timestamp), not both.",
-    );
+  if (schedule !== undefined && runAt === undefined) {
+    return { kind: "recurring", schedule: parseCron(schedule).source, runAt: null, delivery };
   }
-  if (input.schedule !== undefined) {
-    return { kind: "recurring", schedule: parseCron(input.schedule).source, runAt: null };
+  if (runAt !== undefined && schedule === undefined) {
+    return {
+      kind: "one_off",
+      schedule: null,
+      runAt: validateFutureInstant(runAt, now),
+      delivery: oneOffDelivery(delivery),
+    };
   }
-  return {
-    kind: "one_off",
-    schedule: null,
-    runAt: validateFutureInstant(input.runAt ?? "", now),
-  };
+  throw new CommandError(
+    "invalid_input",
+    "Give either schedule (a five-field cron expression) or runAt (an ISO 8601 timestamp), not both.",
+  );
 }
 
 /** Parses a one-off timestamp and ensures it is strictly in the future. */
@@ -56,19 +69,14 @@ export function validateFutureInstant(runAt: string, now: Date): string {
   return at.toISOString();
 }
 
-/** Validates delivery mode for the routine's kind, defaulting to `always`. */
-export function validateDelivery(
-  kind: RoutineKind,
-  delivery: RoutineDelivery | undefined,
-): RoutineDelivery {
-  const chosen = delivery ?? "always";
-  if (kind === "one_off" && chosen === "quiet_when_unchanged") {
+export function oneOffDelivery(delivery: RoutineDelivery): "always" {
+  if (delivery === "quiet_when_unchanged") {
     throw new CommandError(
       "invalid_input",
       "One-off routines always report and cannot use quiet_when_unchanged delivery.",
     );
   }
-  return chosen;
+  return delivery;
 }
 
 export interface ValidatedContent {
