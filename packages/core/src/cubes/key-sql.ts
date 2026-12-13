@@ -22,6 +22,10 @@ export function testsKey(mart: Mart, columns: readonly string[]): boolean {
   );
 }
 
+/** A composite key exists only where every column has a value. */
+export const completeKey = (columns: readonly string[]): string =>
+  columns.map((column) => `${column} IS NOT NULL`).join(" AND ");
+
 // Count native values so distinctness uses the same types as the join. Snowflake skips rows
 // with any NULL in a multi-column COUNT DISTINCT. DuckDB counts a tuple even with NULL inside.
 export function keySql(columns: readonly string[], warehouse: Warehouse | undefined): string {
@@ -29,8 +33,7 @@ export function keySql(columns: readonly string[], warehouse: Warehouse | undefi
   if (columns.length === 1 || warehouse === "snowflake") {
     return list;
   }
-  const complete = columns.map((column) => `${column} IS NOT NULL`).join(" AND ");
-  return `CASE WHEN ${complete} THEN (${list}) END`;
+  return `CASE WHEN ${completeKey(columns)} THEN (${list}) END`;
 }
 
 /**

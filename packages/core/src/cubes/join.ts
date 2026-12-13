@@ -3,7 +3,6 @@
 // untested keys and running crossing queries in a private Cube draft, and previewing, adding, or
 // removing joins (including joins declared on a drafted cube).
 import type { Context } from "../command.ts";
-import type { Warehouse } from "../cube/client.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { readRelations, type Mart, type MartColumn } from "../marts/dbt.ts";
@@ -17,10 +16,10 @@ import {
 } from "../model/model.ts";
 import { runInCube, writeChecked } from "../model/publish.ts";
 import { refuseUsedJoin } from "../model-uses.ts";
-import { addJoin, addMember, dropJoin } from "../model/write.ts";
+import { addJoin, dropJoin } from "../model/write.ts";
 import { readTablesNamed } from "../warehouse/tables.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
-import { countKey } from "./key-count.ts";
+import { countKey, withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { keySql, testsKey } from "./key-sql.ts";
 import { columnsOf, martNameOf, tablesOf, unnamedMart } from "../model/reads.ts";
 
@@ -62,7 +61,7 @@ export interface JoinPlan {
   /** A query that crosses the join, for Cube to run. */
   readonly check: CubeQuery | undefined;
   /** Set when dbt doesn't test the joined column, for Cube to count it. */
-  readonly keyCheck?: DraftFile & { readonly rows: string; readonly keys: string };
+  readonly keyCheck?: KeyCheck;
   /** Composite joins must not coerce either side's keys. */
   readonly types?: JoinTypes;
 }
@@ -304,27 +303,6 @@ function crossingQuery(home: ModelCube, other: ModelCube): CubeQuery | undefined
   return { measures: [measure, ...theirs], limit: 1 };
 }
 
-/** The joined cube's file with two counts, for Cube to say whether the key repeats or is empty. */
-function keyCheckOf(
-  { file, text, cube }: Located,
-  columns: readonly string[],
-  warehouse: Warehouse | undefined,
-): NonNullable<JoinPlan["keyCheck"]> {
-  const place = { cube: cube.name, list: "measures" as const };
-  const withRows = addMember(text, place, { name: "dipper_rows", type: "count" });
-  const withKeys = addMember(withRows, place, {
-    name: "dipper_keys",
-    sql: keySql(columns, warehouse),
-    type: "count_distinct",
-  });
-  return {
-    file,
-    text: withKeys,
-    rows: `${cube.name}.dipper_rows`,
-    keys: `${cube.name}.dipper_keys`,
-  };
-}
-
 /** What the person should know before the join is there. */
 function warningsOf(from: Mart, to: Mart, pairs: readonly Columns[], tested: boolean): string[] {
   const [first, ...rest] = pairs;
@@ -408,7 +386,9 @@ export function planJoinIn(
     tested,
     warnings: warningsOf(from, to, pairs, tested),
     check: crossingQuery(home.cube, other.cube),
-    ...(tested ? {} : { keyCheck: keyCheckOf(other, toColumns, context.cube.warehouse) }),
+    ...(tested
+      ? {}
+      : { keyCheck: withKeyCounts(other, keySql(toColumns, context.cube.warehouse)) }),
     ...(types === undefined ? {} : { types }),
   };
 }

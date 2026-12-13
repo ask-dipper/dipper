@@ -6,7 +6,7 @@ import { CommandError } from "../errors.ts";
 import { readRelations, readSchemas, type Mart } from "../marts/dbt.ts";
 import type { Located, ModelCube } from "../model/model.ts";
 import { editCube } from "../model/member-edit.ts";
-import { addMember } from "../model/write.ts";
+import { withKeyCounts } from "./key-count.ts";
 import { changeKey, type KeyCount } from "./key-change.ts";
 import { testsKey } from "./key-sql.ts";
 import { lookupsIn } from "../model/lookups.ts";
@@ -88,16 +88,8 @@ function keptKeyCount(located: Located, text: string, mart: Mart): KeyCount | un
   if (key === undefined || (PLAIN.test(key.sql ?? "") && testsKey(mart, [key.sql ?? ""]))) {
     return undefined;
   }
-  const place = { cube: located.cube.name, list: "measures" as const };
   return {
-    file: located.file,
-    text: addMember(addMember(text, place, { name: "dipper_rows", type: "count" }), place, {
-      name: "dipper_keys",
-      sql: `{CUBE}.${key.name}`,
-      type: "count_distinct",
-    }),
-    rows: `${located.cube.name}.dipper_rows`,
-    keys: `${located.cube.name}.dipper_keys`,
+    ...withKeyCounts({ ...located, text }, `{CUBE}.${key.name}`),
     columns: [key.name],
   };
 }

@@ -6,19 +6,17 @@ import { Document } from "yaml";
 import type { Warehouse } from "../cube/client.ts";
 import { invalidInput } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
-import type { DraftFile } from "../model/cube-draft.ts";
+import { keyMeasures, type KeyCheck } from "./key-count.ts";
 import { checkColumns } from "./join.ts";
-import { keySql, testsKey } from "./key-sql.ts";
+import { completeKey, keySql, testsKey } from "./key-sql.ts";
 import { aliasOf, type LookupAsk, type StoredLookup } from "../model/lookups.ts";
 import { columnOf, findMart } from "./members.ts";
 import { tableOf, type KnownTables } from "../marts/table.ts";
 
 /** A draft cube on a lookup mart that counts its rows and its key's values, for Cube to compare. */
-export interface LookupCount extends DraftFile {
+export interface LookupCount extends KeyCheck {
   readonly mart: string;
   readonly columns: readonly string[];
-  readonly rows: string;
-  readonly keys: string;
 }
 
 export interface LookupPlan {
@@ -171,19 +169,14 @@ function mustBeNew(lookup: StoredLookup, taken: Map<string, string>): void {
 function countOf(lookup: StoredLookup, warehouse: Warehouse | undefined): LookupCount {
   const name = `dipper_lookup_${aliasOf(lookup)}`;
   const columns = lookup.on.map(({ to_column: to }) => to);
-  const filled = columns.map((column) => `${column} IS NOT NULL`).join(" AND ");
-  const measures = [
-    { name: "dipper_rows", type: "count", filters: [{ sql: filled }] },
-    { name: "dipper_keys", type: "count_distinct", sql: keySql(columns, warehouse) },
-  ];
+  const measures = keyMeasures(keySql(columns, warehouse), completeKey(columns));
   const doc = new Document({ cubes: [{ name, sql_table: lookup.table, measures }] });
   return {
     file: `model/cubes/${name}.yml`,
     text: doc.toString(),
     mart: lookup.mart,
     columns,
-    rows: `${name}.dipper_rows`,
-    keys: `${name}.dipper_keys`,
+    cube: name,
   };
 }
 

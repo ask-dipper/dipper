@@ -6,16 +6,13 @@ import { CommandError, invalidInput } from "../errors.ts";
 import { setMemberKeys, editPolicy } from "../model/member-edit.ts";
 import type { ModelCube, PolicyEntry } from "../model/model.ts";
 import { addMember } from "../model/write.ts";
+import { withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { joinedKeySql, keySql, testsKey } from "./key-sql.ts";
 import { columnOf } from "./members.ts";
 import type { CubeMart } from "../model/reads.ts";
 
-/** The draft Cube counts a key from, and the counts' names. */
-export interface KeyCount {
-  readonly file: string;
-  readonly text: string;
-  readonly rows: string;
-  readonly keys: string;
+/** A key check with the column names to report if the key repeats. */
+export interface KeyCount extends KeyCheck {
   readonly columns: readonly string[];
 }
 
@@ -127,27 +124,6 @@ function mustChange(cube: ModelCube, columns: readonly string[]): void {
   }
 }
 
-/** The draft Cube counts the key's rows and distinct values from. */
-function countOf(
-  { file, text, cube }: { file: string; text: string; cube: ModelCube },
-  columns: readonly string[],
-  warehouse: Warehouse | undefined,
-): KeyCount {
-  const place = { cube: cube.name, list: "measures" as const };
-  const counted = addMember(addMember(text, place, { name: "dipper_rows", type: "count" }), place, {
-    name: "dipper_keys",
-    sql: keySql(columns, warehouse),
-    type: "count_distinct",
-  });
-  return {
-    file,
-    text: counted,
-    rows: `${cube.name}.dipper_rows`,
-    keys: `${cube.name}.dipper_keys`,
-    columns,
-  };
-}
-
 /** The cube's file with its key changed to the columns asked for. Throws when it can't be. */
 export function changeKey({ file, text, cube, mart, primaryKey, warehouse }: Asked): KeyChange {
   const columns = columnsOf(mart, primaryKey);
@@ -157,10 +133,13 @@ export function changeKey({ file, text, cube, mart, primaryKey, warehouse }: Ask
     marked.added === undefined ? undefined : withKey(cube.access_policy ?? [], marked.added);
   const changed = policy === undefined ? marked.text : editPolicy(marked.text, cube.name, policy);
   const tested = testsKey(mart, columns);
+  const check = tested
+    ? undefined
+    : withKeyCounts({ file, text: changed, cube }, keySql(columns, warehouse));
   return {
     text: changed,
     column: columns.join(", "),
     tested,
-    ...(tested ? {} : { keyCount: countOf({ file, text: changed, cube }, columns, warehouse) }),
+    ...(check === undefined ? {} : { keyCount: { ...check, columns } }),
   };
 }
