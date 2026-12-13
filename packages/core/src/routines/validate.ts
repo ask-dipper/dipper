@@ -5,7 +5,7 @@ import { isIntraday, nextRun, parseCron, parseInstant } from "../schedule/cron.t
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { skillsFor } from "../skills/repo.ts";
 import { personKey } from "../usage/ledger.ts";
-import { decideRoutinePause } from "./decide.ts";
+import { decideRoutinePause, skipMessage } from "./decide.ts";
 import { isGrantable } from "./grants.ts";
 import type { PreviousRoutineRun, RoutineRunner, RoutineRunResult } from "./runner.ts";
 import {
@@ -326,19 +326,14 @@ interface FinishedRoutineRun {
   readonly runner?: RoutineRunner | undefined;
 }
 
-async function finishOneOff(
-  store: RoutineStore,
-  routine: Routine,
-  atIso: string,
-  result: RoutineRunResult,
-): Promise<void> {
+async function finishOneOff(store: RoutineStore, routine: Routine, run: RoutineRun): Promise<void> {
   const change =
-    result.outcome === "ran"
-      ? { state: "completed" as const, pausedReason: null, updatedAt: atIso }
+    run.outcome === "ran"
+      ? { state: "completed" as const, pausedReason: null, updatedAt: run.at }
       : {
           state: "paused" as const,
-          pausedReason: result.error ?? "The routine couldn't run.",
-          updatedAt: atIso,
+          pausedReason: run.error ?? "The routine couldn't run.",
+          updatedAt: run.at,
         };
   await store.setState(routine.id, change, routine.updatedAt);
 }
@@ -383,13 +378,12 @@ export async function recordRoutineOutcome(
   routine: Routine,
   finished: FinishedRoutineRun,
 ): Promise<void> {
-  const atIso = finished.at.toISOString();
   const { result } = finished;
   const run: RoutineRun = {
-    at: atIso,
+    at: finished.at.toISOString(),
     outcome: result.outcome,
     summary: "summary" in result ? result.summary : null,
-    error: result.error,
+    error: result.outcome === "skipped" ? skipMessage(result.reason) : result.error,
     conversation: result.conversation,
     costUsd: "costUsd" in result ? result.costUsd : null,
   };
@@ -399,7 +393,7 @@ export async function recordRoutineOutcome(
       : [];
   await store.addRun(routine.id, run);
   if (routine.kind === "one_off") {
-    await finishOneOff(store, routine, atIso, result);
+    await finishOneOff(store, routine, run);
     return;
   }
   await finishRecurring(store, routine, finished, run, history);

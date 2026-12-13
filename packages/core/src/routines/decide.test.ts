@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import {
-  BUSY_SKIP_ERROR,
-  decideRoutinePause,
-  WAITING_FOLLOWED_ERROR,
-  WAITING_QUESTION_ERROR,
-} from "./decide.ts";
+import { decideRoutinePause } from "./decide.ts";
 import type { RoutineRun } from "./schema.ts";
+
+// Historical runs must still count toward a pause after the agent is upgraded.
+const BUSY_SKIP_ERROR = "Skipped while the conversation is busy.";
+const WAITING_QUESTION_ERROR = "Skipped while waiting on an open confirmation or question.";
+const WAITING_FOLLOWED_ERROR = "Skipped while waiting on a followed run.";
 
 const UPDATED = "2026-11-10T00:00:00.000Z";
 const run = (

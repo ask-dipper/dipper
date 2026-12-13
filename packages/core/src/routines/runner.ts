@@ -8,13 +8,16 @@ export interface PreviousRoutineRun {
   readonly summary: string;
 }
 
+/** Waiting can pause a recurring routine after seven days. Reaching the ceiling cannot. */
+export type RoutineWait = "busy" | "question" | "followed_run";
+export type RoutineSkipReason = RoutineWait | "ceiling";
+
 /** A skip or a failure before a turn started has no summary or AI spend. */
 export type RoutineNotStarted =
   | {
       readonly outcome: "skipped";
       readonly conversation: string;
-      readonly skipKind: "ceiling" | "busy";
-      readonly error: string;
+      readonly reason: RoutineSkipReason;
     }
   | {
       readonly outcome: "failed";

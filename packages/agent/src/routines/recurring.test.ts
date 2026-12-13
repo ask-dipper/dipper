@@ -1,12 +1,9 @@
 // Recurring routine execution tests: resets, hygiene, rolling summaries, quiet runs, skips, and failure pause notes.
 import {
-  BUSY_SKIP_ERROR,
   contextFor,
   memoryLedger,
   memoryRoutines,
   runDueRoutines,
-  WAITING_FOLLOWED_ERROR,
-  WAITING_QUESTION_ERROR,
   type Context,
   type FollowedNow,
   type Routine,
@@ -305,10 +302,10 @@ describe("recurring routines", () => {
       requestId: "skip-q",
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
-    expect(skipQ).toMatchObject({
+    expect(skipQ).toEqual({
       outcome: "skipped",
-      error: WAITING_QUESTION_ERROR,
-      skipKind: "busy",
+      conversation: qConv,
+      reason: "question",
     });
     expect(faux.state.callCount).toBe(callsBefore);
     expect((await agent.get(SAM, qConv))?.unread).toBe(false);
@@ -319,10 +316,10 @@ describe("recurring routines", () => {
       requestId: "skip-b",
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
-    expect(skipBusy).toMatchObject({
+    expect(skipBusy).toEqual({
       outcome: "skipped",
-      error: BUSY_SKIP_ERROR,
-      skipKind: "busy",
+      conversation: busyConv,
+      reason: "busy",
     });
     firstTurn.resolve("Done now.");
     await agent.idle(SAM, busyConv);
@@ -364,10 +361,10 @@ describe("recurring routines", () => {
       requestId: "skip-f",
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
-    expect(skipped).toMatchObject({
+    expect(skipped).toEqual({
       outcome: "skipped",
-      error: WAITING_FOLLOWED_ERROR,
-      skipKind: "busy",
+      conversation: id,
+      reason: "followed_run",
     });
     expect(faux.state.callCount).toBe(callsBefore);
   });

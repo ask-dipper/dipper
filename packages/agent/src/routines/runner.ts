@@ -1,16 +1,14 @@
 // Runs routine turns inside Pi Durable conversations (concept/routines.md).
 import {
-  BUSY_SKIP_ERROR,
   ceilingMessage,
   CommandError,
   skillsFor,
-  WAITING_FOLLOWED_ERROR,
-  WAITING_QUESTION_ERROR,
   type Context,
   type Routine,
   type RoutineRunner,
   type RoutineRunOptions,
   type RoutineTurnResult,
+  type RoutineWait,
   type Skill,
   type RoutineNotStarted,
 } from "@dipper/core";
@@ -131,26 +129,26 @@ async function resolveSkill(
     : { ok: true, skill };
 }
 
-async function busyReason(
+async function waitingOn(
   tx: Tx,
   conversationId: Conversation["id"],
   id: string,
-): Promise<string | undefined> {
+): Promise<RoutineWait | undefined> {
   if ((await tx.doc(LiveDoc, conversationId)).run !== undefined) {
-    return BUSY_SKIP_ERROR;
+    return "busy";
   }
   const questions = await tx.doc(QuestionsDoc, conversationId);
   if (questions.open.length > 0 || (questions.running?.length ?? 0) > 0) {
-    return WAITING_QUESTION_ERROR;
+    return "question";
   }
   const followed = await tx.doc(FollowedDoc, FOLLOWED, null);
-  return (followed.conversations[id]?.runs.length ?? 0) > 0 ? WAITING_FOLLOWED_ERROR : undefined;
+  return (followed.conversations[id]?.runs.length ?? 0) > 0 ? "followed_run" : undefined;
 }
 
 type ReadyState =
   | { readonly state: "ready" }
   | { readonly state: "duplicate" }
-  | { readonly state: "busy"; readonly error: string };
+  | { readonly state: "waiting"; readonly reason: RoutineWait };
 
 async function checkConversationReady(
   conversation: Conversation,
@@ -165,8 +163,8 @@ async function checkConversationReady(
     if (!recurring) {
       return { state: "ready" };
     }
-    const busy = await busyReason(tx, conversation.id, id);
-    return busy === undefined ? { state: "ready" } : { state: "busy", error: busy };
+    const reason = await waitingOn(tx, conversation.id, id);
+    return reason === undefined ? { state: "ready" } : { state: "waiting", reason };
   }, bgContext);
 }
 
@@ -307,13 +305,8 @@ async function checkRunAvailability(
     options.requestId,
     routine.kind === "recurring",
   );
-  if (ready.state === "busy") {
-    return {
-      outcome: "skipped",
-      conversation: id,
-      error: ready.error,
-      skipKind: "busy",
-    };
+  if (ready.state === "waiting") {
+    return { outcome: "skipped", conversation: id, reason: ready.reason };
   }
   if (ready.state === "duplicate") {
     return { as, conversation, skill, duplicate: true };
@@ -328,12 +321,7 @@ async function checkRunAvailability(
       lineSuffix: `skipped: ${error}`,
       note: `<dipper-note>\nDipper skipped the scheduled routine "${routine.name}": ${error}\n</dipper-note>`,
     });
-    return {
-      outcome: "skipped",
-      conversation: id,
-      error,
-      skipKind: "ceiling",
-    };
+    return { outcome: "skipped", conversation: id, reason: "ceiling" };
   }
   return { as, conversation, skill, duplicate: false };
 }
@@ -517,12 +505,7 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
       if (!duplicate) {
         await prepareConversationTurn(parts, { conversation, routine, options });
         if (!(await submitRoutineInput(prepared, routine, options))) {
-          return {
-            outcome: "skipped",
-            conversation: id,
-            error: BUSY_SKIP_ERROR,
-            skipKind: "busy",
-          };
+          return { outcome: "skipped", conversation: id, reason: "busy" };
         }
         recordUsage(conversation, routine.owner);
       }
