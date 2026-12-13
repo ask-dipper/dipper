@@ -320,6 +320,33 @@ Run finance check.`,
 });
 
 describe("routine.update, pause, resume, list, get, remove", () => {
+  it("only lets recurring routines go quiet and keeps their delivery when rescheduled", async () => {
+    const context = as(SAM);
+    const input = { name: "Check sales", prompt: "Check sales" };
+    const once = Value.Parse(
+      RoutineView,
+      await done("routine.create", { ...input, runAt: FUTURE }, context),
+    );
+    const delivery = "quiet_when_unchanged";
+    expect(await runCommand("routine.update", { id: once.id, delivery }, context)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(await routines.get(once.id)).toMatchObject({ delivery: "always", runAt: once.runAt });
+
+    const weekly = Value.Parse(
+      RoutineView,
+      await done("routine.create", { ...input, schedule: "0 9 * * 1", delivery }, context),
+    );
+    const schedule = "0 10 * * 1";
+    expect(await done("routine.update", { id: weekly.id, schedule }, context)).toMatchObject({
+      kind: "recurring",
+      schedule,
+      runAt: null,
+      delivery,
+    });
+  });
+
   it("refuses an edit prepared before the scheduler paused the routine", async () => {
     const created = Value.Parse(
       RoutineView,

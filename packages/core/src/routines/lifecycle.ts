@@ -14,11 +14,11 @@ import {
 } from "./store.ts";
 import {
   checkActiveLimit,
+  oneOffDelivery,
   resolveCreateConversation,
   validateContent,
-  validateDelivery,
   validateFutureInstant,
-  validateScheduleOrRunAt,
+  validateTiming,
 } from "./validate.ts";
 
 export const routinesOf = (context: Context): RoutineStore =>
@@ -67,21 +67,22 @@ function updatedTiming(
   existing: Routine,
   changes: Omit<RoutineUpdateInput, "id">,
   now: Date,
-): { readonly schedule: string | null; readonly runAt: string | null } {
+): Pick<RoutineSettings, "schedule" | "runAt" | "delivery"> {
+  const delivery = changes.delivery ?? existing.delivery;
   if (existing.kind === "recurring") {
     if (changes.runAt !== undefined) {
       throw new CommandError("invalid_input", "A recurring routine uses schedule, not runAt.");
     }
     const schedule =
       changes.schedule === undefined ? existing.schedule : parseCron(changes.schedule).source;
-    return { schedule, runAt: null };
+    return { schedule, runAt: null, delivery };
   }
   if (changes.schedule !== undefined) {
     throw new CommandError("invalid_input", "A one-off routine uses runAt, not schedule.");
   }
   const runAt =
     changes.runAt === undefined ? existing.runAt : validateFutureInstant(changes.runAt, now);
-  return { schedule: null, runAt };
+  return { schedule: null, runAt, delivery: oneOffDelivery(delivery) };
 }
 
 export async function updateRoutine(
@@ -94,7 +95,6 @@ export async function updateRoutine(
   }
   const now = context.now();
   const timing = updatedTiming(existing, changes, now);
-  const delivery = validateDelivery(existing.kind, changes.delivery ?? existing.delivery);
   const content = await validateContent(context, {
     prompt: changes.prompt === undefined ? existing.prompt : changes.prompt,
     skill: changes.skill === undefined ? existing.skill : changes.skill,
@@ -104,7 +104,6 @@ export async function updateRoutine(
     name: (changes.name ?? existing.name).trim(),
     ...timing,
     ...content,
-    delivery,
     updatedAt: nextRoutineRevision(existing.updatedAt, now),
   };
   const store = routinesOf(context);
@@ -136,8 +135,7 @@ export async function createRoutine(context: Context, input: RoutineCreateInput)
   const owner = personKey(context.person.email);
   await checkActiveLimit(store, owner);
   const now = context.now();
-  const timing = validateScheduleOrRunAt(input, now);
-  const delivery = validateDelivery(timing.kind, input.delivery);
+  const timing = validateTiming(input, now);
   const content = await validateContent(context, input);
   const name = input.name.trim();
   const conversation = await resolveCreateConversation(context, {
@@ -152,7 +150,6 @@ export async function createRoutine(context: Context, input: RoutineCreateInput)
     name,
     ...timing,
     ...content,
-    delivery,
     conversation,
     grants: [],
     state: "active",
