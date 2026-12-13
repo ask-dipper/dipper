@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { commandsOn, pathOf, ViewOpened, ViewSet } from "@dipper/core";
 import { QuestionsDoc, type QuestionsState } from "../conversations/docs.ts";
-import { turnsSince } from "../hooks/results.ts";
+import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineOf } from "../routines/routine-entry.ts";
 import { imageRefs } from "../attachments/images.ts";
@@ -226,8 +226,7 @@ function mapEvent(event: PiEvent, streamed: Streamed, sources: Map<string, Calle
 /** The run's end: the conversation's use so far, and whether the turn limit stopped it. */
 async function runEnd(runtime: Runtime, conversation: Conversation): Promise<AgentEvent> {
   const { messages } = await conversation.context(context);
-  const last = messages.at(-1);
-  const cut = turnsSince(messages) >= runtime.maxTurns && last?.role === "toolResult";
+  const cut = stoppedAtLimit(messages, runtime.maxTurns);
   return cut ? { type: "run_end", stopped: "turn_limit" } : { type: "run_end" };
 }
 

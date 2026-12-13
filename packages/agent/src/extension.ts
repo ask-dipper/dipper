@@ -8,8 +8,8 @@ import {
   type Extension,
 } from "@earendil-works/pi-durable";
 import { withCubeBatch } from "./hooks/cube-batch.ts";
-import { afterRound } from "./hooks/run-limits.ts";
-import { labeled, runTurns, stopped } from "./hooks/results.ts";
+import { afterRound, runAtLimit, withLimitNotice } from "./hooks/run-limits.ts";
+import { labeled } from "./hooks/results.ts";
 import { checkHost } from "./hooks/web-hosts.ts";
 import { checkSetRules, forgetSetRules, withSetRules } from "./hooks/set-rules.ts";
 import { askBatch, checkWrite } from "./hooks/writes.ts";
@@ -42,11 +42,11 @@ export function dipperExtension(runtime: Runtime): Extension {
           (await checkSetRules(runtime, call, api, context)) ??
           checkWrite(runtime, call, api, context),
         afterTool: async (call, result, api, context) => {
-          const turns = await runTurns(runtime, api.conversationId, context);
+          const limited = await runAtLimit(runtime, api.conversationId, context);
           const asked = await askBatch(runtime, call, labeled(call, result), { api, context });
           const offered = withCubeBatch(call, asked);
           const shown = await withSetRules(runtime, call, offered, { api, context });
-          return turns >= runtime.maxTurns ? stopped(runtime, shown) : shown;
+          return limited ? withLimitNotice(runtime, shown) : shown;
         },
       }),
       hook(GenerationTask, {

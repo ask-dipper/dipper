@@ -1,8 +1,8 @@
-// Labels on tool results, and how the runaway guard counts turns.
+// Labels on tool results.
 import type { JsonValue } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "bun:test";
 import { resultName } from "../conversations/shown.ts";
-import { labeled, sourceOf, turnsSince, webReadUrl } from "./results.ts";
+import { labeled, sourceOf, webReadUrl } from "./results.ts";
 
 const text = (value: string) => ({ type: "text" as const, text: value });
 
@@ -58,30 +58,5 @@ describe("webReadUrl", () => {
     expect(webReadUrl(read(null))).toBeUndefined();
     const other = { name: "run_command", arguments: { command: "app.get", input: { url: "x" } } };
     expect(webReadUrl(other)).toBeUndefined();
-  });
-});
-
-describe("turnsSince", () => {
-  it("counts the AI model's turns since the person last wrote", () => {
-    const user = { role: "user" as const, content: "Hi", timestamp: 0 };
-    const assistant = {
-      role: "assistant" as const,
-      content: [],
-      api: "faux",
-      provider: "faux",
-      model: "faux-1",
-      usage: {
-        input: 0,
-        output: 0,
-        cacheRead: 0,
-        cacheWrite: 0,
-        totalTokens: 0,
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-      },
-      stopReason: "toolUse" as const,
-      timestamp: 0,
-    };
-    expect(turnsSince([assistant, user, assistant, assistant])).toBe(2);
-    expect(turnsSince([user])).toBe(0);
   });
 });
