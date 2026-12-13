@@ -5,6 +5,7 @@ import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import type { HookApi } from "@earendil-works/pi-durable";
 import Type from "typebox";
+import { contextHistory } from "./context-history.ts";
 import { workingForTurn } from "./working.ts";
 import { sourceOf } from "./results.ts";
 import { Value } from "typebox/value";
@@ -119,21 +120,20 @@ function unneeded(retry: boolean, working: unknown, sources: Source[]) {
 }
 export async function withNoteContext(
   runtime: Runtime,
-  messages: readonly Message[],
+  history: readonly Message[],
   api: HookApi,
   context: PiContext,
 ): Promise<{ messages: readonly Message[] } | undefined> {
   const ctx = await callContext(runtime, api, context);
-  if (ctx.libraryDir === undefined) {
-    return undefined;
+  const index = history.findLastIndex((message) => message.role === "user");
+  const messages = await contextHistory(ctx, history, index);
+  const current = messages === history ? undefined : { messages };
+  const user = messages[index];
+  if (ctx.libraryDir === undefined || user?.role !== "user") {
+    return current;
   }
   const page = await api.snapshot(PageDoc, api.conversationId, context);
   const text = question(messages);
-  const index = messages.findLastIndex((message) => message.role === "user");
-  const user = messages[index];
-  if (user?.role !== "user") {
-    return undefined;
-  }
   const { working, scope } = await lookups(
     ctx,
     page,
@@ -143,11 +143,11 @@ export async function withNoteContext(
   );
   const reply = await runCommand("note.resolve", { text, scope }, ctx);
   if (!reply.ok || !Value.Check(Sources, reply.result)) {
-    return undefined;
+    return current;
   }
   const retry = ctx.withoutNote !== undefined;
   if (unneeded(retry, working, reply.result)) {
-    return undefined;
+    return current;
   }
   const block = [working?.block, evidenceBlock(reply.result)].filter(Boolean).join("\n");
   const addition: Message = {

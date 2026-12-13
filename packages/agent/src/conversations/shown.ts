@@ -15,6 +15,7 @@ import {
   DraftPreview,
   KeyForm,
   Suggestion,
+  SuggestionKey,
   QueryResult,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
@@ -77,7 +78,10 @@ function keyFormOf(tool: string, blocks: readonly string[]): { keyForm?: KeyForm
 function suggestionOf(tool: string, blocks: readonly string[]): { suggestionId?: string } {
   const found =
     tool === "suggestion.propose" || tool === "suggestion.get"
-      ? resultIn(blocks, (v): v is Suggestion => Value.Check(Suggestion, v))
+      ? resultIn(
+          blocks,
+          (v): v is { id: string } => Value.Check(SuggestionKey, v) || Value.Check(Suggestion, v),
+        )
       : undefined;
   return found === undefined ? {} : { suggestionId: found.result.id };
 }
