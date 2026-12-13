@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { testContext } from "../test/context.ts";
 import { openDatasetCsv } from "./export.ts";
-import { runDataset } from "./run.ts";
+import { datasetRunner, runDataset } from "./run.ts";
 import type { App } from "@dipper/contracts";
 
 /** The made-up client, whose access.yaml says which groups see what. */
@@ -229,6 +229,23 @@ describe("runDataset on a derived dataset", () => {
       });
       expect(result.comparison).toBeNull();
       expect(fake.queries).toHaveLength(1);
+    });
+
+    it("shares repeated reads on one page but keeps a derived comparison separate", async () => {
+      fake.replies.push(byPeriod, byPeriod, byPeriod, byPeriod, byPeriod);
+      const read = datasetRunner(context(), {
+        app: app(false, true),
+        inputs: { range: COMPARED },
+      });
+      const [revenue, margin, again] = await Promise.all([
+        read("revenue"),
+        read("margin"),
+        read("margin"),
+      ]);
+      expect(revenue.comparison).toBeNull();
+      expect(margin.comparison?.rows).toEqual(EARLIER);
+      expect(again).toBe(margin);
+      expect(fake.queries).toHaveLength(5);
     });
 
     it("has no comparison when the viewer picked none", async () => {

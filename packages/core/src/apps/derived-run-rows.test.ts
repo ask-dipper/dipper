@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { testContext } from "../test/context.ts";
-import { runDataset } from "./run.ts";
+import { datasetRunner, runDataset } from "./run.ts";
 import type { App } from "@dipper/contracts";
 
 const repoDir = fileURLToPath(new URL("../../../../fixtures/client", import.meta.url));
@@ -56,21 +56,20 @@ beforeEach(() => {
   fake.queries.length = 0;
 });
 
-const run = async (dataset: string) =>
-  runDataset(
-    testContext({
-      person: {
-        email: "maya@acme.com",
-        role: "editor",
-        admin: false,
-        support: false,
-        groups: ["everyone"],
-      },
-      cube: fake.cube,
-      repoDir,
-    }),
-    { app: APP, dataset, inputs: {} },
-  );
+const context = () =>
+  testContext({
+    person: {
+      email: "maya@acme.com",
+      role: "editor",
+      admin: false,
+      support: false,
+      groups: ["everyone"],
+    },
+    cube: fake.cube,
+    repoDir,
+  });
+
+const run = async (dataset: string) => runDataset(context(), { app: APP, dataset, inputs: {} });
 
 describe("runDataset on a derived dataset with long upstreams", () => {
   it("reads every row of a Cube dataset with more rows than a page shows", async () => {
@@ -87,6 +86,16 @@ describe("runDataset on a derived dataset with long upstreams", () => {
     const page = await run("costs");
     expect(page.current.rows).toHaveLength(10_000);
     expect(page.current.truncated).toBe(true);
+  });
+
+  it("shares the full read across two calculations while keeping the page capped", async () => {
+    fake.replies.push(costs(10_001), costs(10_001));
+    const read = datasetRunner(context(), { app: APP, inputs: {} });
+    const [page, counted, many] = await Promise.all([read("costs"), read("counted"), read("many")]);
+    expect(page.current.rows).toHaveLength(10_000);
+    expect(counted.current.rows).toEqual([{ n: 10_001, cost: 10_001 }]);
+    expect(many.current.truncated).toBe(true);
+    expect(fake.queries).toHaveLength(2);
   });
 
   it("refuses a derived dataset above it that is missing rows", async () => {
