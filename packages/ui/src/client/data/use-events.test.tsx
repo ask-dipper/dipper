@@ -105,6 +105,30 @@ describe("the events an app page's charts mark", () => {
     expect(page.listEvents.mock.calls).toEqual([[{ from: "2026-01-05", to: "2026-04-26" }]]);
   });
 
+  it("leaves the start open when one chart has no start date", async () => {
+    const target = app([{ dataset: "weekly" }, { dataset: "earlier" }]);
+    const earlier: DatasetResult = {
+      ...EARLIER,
+      current: {
+        ...EARLIER.current,
+        dates: { match: "in", periods: [{ first: null, last: "2026-03-01" }] },
+      },
+    };
+    const datasets = new Map<string, Load<DatasetAnswer>>([
+      ["weekly", { state: "loaded", value: WEEKLY }],
+      ["earlier", { state: "loaded", value: earlier }],
+    ]);
+    const listEvents = vi.fn<(range: EventRange) => Promise<typeof SAMPLE_EVENTS>>(async () =>
+      Promise.resolve(SAMPLE_EVENTS),
+    );
+    const api = fakeApi({ listEvents });
+    const { result } = renderHook(() => useEvents(target, datasets, api));
+    await waitFor(() => {
+      expect(result.current).toEqual(SAMPLE_EVENTS);
+    });
+    expect(listEvents.mock.calls).toEqual([[{ to: "2026-04-26" }]]);
+  });
+
   it("hold back the page's ready signal until they arrive, so exports show them", async () => {
     const answer = Promise.withResolvers<typeof SAMPLE_EVENTS>();
     const page = renderApp(app([{ dataset: "weekly" }]), answer.promise);

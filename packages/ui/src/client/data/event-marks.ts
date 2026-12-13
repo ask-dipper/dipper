@@ -3,6 +3,8 @@
 // the chart's dates. An event that no bucket holds, such as one after the last bucket, before the
 // first, or on days with no row, isn't marked.
 import { lastDay, minutesOf, type DatasetResult, type Event } from "@dipper/core/browser";
+import type { EventRange } from "../api.ts";
+import { eventRange } from "./event-range.ts";
 
 type Dates = DatasetResult["current"]["dates"];
 
@@ -32,7 +34,7 @@ export function eventMarks(
   granularity?: string,
 ): EventMark[] {
   const buckets = rows.flatMap((row) => bucketOf(row, granularity));
-  const shown = shownDays(dates);
+  const shown = eventRange([dates]) ?? {};
   const placed = new Map<number, Event[]>();
   for (const event of events) {
     const index = bucketIndex(buckets, daysOf(event, shown));
@@ -50,17 +52,12 @@ export function eventMarks(
     });
 }
 
-interface DaySpan {
-  readonly first?: string | undefined;
-  readonly last?: string | undefined;
-}
-
 /** The event's days within the chart's dates, or undefined when it has none there. */
-function daysOf(event: Event, shown: DaySpan): { first: string; last: string } | undefined {
+function daysOf(event: Event, shown: EventRange): { first: string; last: string } | undefined {
   const { start } = event.dates;
   const end = lastDay(event);
-  const first = shown.first !== undefined && shown.first > start ? shown.first : start;
-  const last = shown.last !== undefined && shown.last < end ? shown.last : end;
+  const first = shown.from !== undefined && shown.from > start ? shown.from : start;
+  const last = shown.to !== undefined && shown.to < end ? shown.to : end;
   return first <= last ? { first, last } : undefined;
 }
 
@@ -125,20 +122,4 @@ function after(date: Date, granularity = "day"): Date {
 function midnight(day: string, plusDays: number): Date {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
   return new Date(year, month - 1, date + plusDays);
-}
-
-/** The days the chart's dataset shows, when it says. A side it leaves open stays open. */
-function shownDays(dates: Dates): DaySpan {
-  const periods = dates?.match === "in" ? dates.periods : [];
-  if (periods.length === 0) {
-    return {};
-  }
-  const firsts = periods.map((period) => period.first);
-  const lasts = periods.map((period) => period.last);
-  const sorted = (days: readonly (string | null)[]) =>
-    days.flatMap((day) => day ?? []).toSorted((a, b) => a.localeCompare(b));
-  return {
-    first: firsts.includes(null) ? undefined : sorted(firsts)[0],
-    last: lasts.includes(null) ? undefined : sorted(lasts).at(-1),
-  };
 }

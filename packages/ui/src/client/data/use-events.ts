@@ -14,15 +14,12 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { AppApi, DatasetAnswer, EventRange } from "../api.ts";
 import { useEventsChanges } from "./change-signal.ts";
+import { eventRange } from "./event-range.ts";
 import { settle, type Load } from "./load.ts";
 import { seriesSpecOf } from "./combo.ts";
 import { hasTimeAxis } from "./series.ts";
 
 type Chart = SeriesComponent | ComboComponent;
-interface Period {
-  readonly first: string | null;
-  readonly last: string | null;
-}
 
 /** How many times a failed request is made again, and how long each waits. */
 const RETRIES = 2;
@@ -155,33 +152,14 @@ function rangeOf(
   if (loads.some(([, load]) => load === undefined || load.state === "loading")) {
     return undefined;
   }
-  const periods = loads.flatMap(([chart, load]) => {
+  const filters = loads.flatMap(([chart, load]) => {
     if (load?.state !== "loaded") {
       return [];
     }
     const dataset = app.datasets?.[chart.dataset];
     const grouping = dataset === undefined ? [] : datasetGrouping(dataset);
     const spec = combo.is(chart) ? seriesSpecOf(chart) : chart;
-    return hasTimeAxis(spec, load.value, grouping) ? periodsOf(load.value) : [];
+    return hasTimeAxis(spec, load.value, grouping) ? [load.value.current.dates] : [];
   });
-  return periods.length === 0 ? undefined : spanOf(periods);
-}
-
-/** The periods a dataset shows. One without a date filter shows every day. */
-function periodsOf(result: DatasetAnswer): readonly Period[] {
-  const { dates } = result.current;
-  return dates?.match === "in" ? dates.periods : [{ first: null, last: null }];
-}
-
-function spanOf(periods: readonly Period[]): EventRange {
-  const firsts = periods.map((period) => period.first);
-  const lasts = periods.map((period) => period.last);
-  const sorted = (days: readonly (string | null)[]) =>
-    days.flatMap((day) => day ?? []).toSorted((a, b) => a.localeCompare(b));
-  const from = firsts.includes(null) ? undefined : sorted(firsts)[0];
-  const to = lasts.includes(null) ? undefined : sorted(lasts).at(-1);
-  return {
-    ...(from === undefined ? {} : { from }),
-    ...(to === undefined ? {} : { to }),
-  };
+  return eventRange(filters);
 }
