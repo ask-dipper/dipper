@@ -33,6 +33,9 @@ type DuePlan =
   | { readonly kind: "run"; readonly requestId: string };
 
 function planOneOff(routine: Routine, at: Date): DuePlan {
+  if (routine.lastRun?.outcome === "waiting") {
+    return { kind: "skip" };
+  }
   const status = routine.runAt === null ? "invalid" : oneOffDue(routine.runAt, at);
   if (status === "future") {
     return { kind: "skip" };

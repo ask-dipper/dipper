@@ -153,6 +153,40 @@ async function concurrentEdits(store: RoutineStore) {
   return { configuration, permissions, latest };
 }
 
+const continuation = {
+  beforeCost: 3,
+  timezone: "UTC",
+  delivery: "always",
+  updatedAt: B_MADE,
+} as const;
+
+async function resumeRun(store: RoutineStore) {
+  const request = "test-request";
+  const run = {
+    at: DONE_AT,
+    conversation: "conv-b",
+    summary: null,
+    error: null,
+    costUsd: 1,
+    outcome: "waiting",
+  } as const;
+  await store.addRun("b", run, request, continuation);
+  const waiting = await store.waiting("conv-b");
+  const finished = await store.addRun(
+    "b",
+    { ...run, outcome: "ran", summary: "Orders", costUsd: 4 },
+    request,
+  );
+  const repeated = await store.addRun("b", { ...run, outcome: "failed" }, request);
+  return {
+    waiting,
+    finished,
+    repeated,
+    remaining: await store.waiting("conv-b"),
+    rows: await store.runs("b", { limit: 10 }),
+  };
+}
+
 /** Creates, updates, runs, searches, and removes routines, returning the observed results. */
 export async function playRoutines(store: RoutineStore): Promise<unknown> {
   await seedRoutines(store);
@@ -164,6 +198,7 @@ export async function playRoutines(store: RoutineStore): Promise<unknown> {
   await store.remove("never-made");
   return {
     ...answers,
+    resumed: await resumeRun(store),
     keptAfterForget: kept.map(({ at }) => at),
     afterRemove: (await store.list()).map(({ id }) => id),
     runsAfterRemove: await store.runs("a", { limit: 10 }),
@@ -200,6 +235,22 @@ const run2 = {
 };
 
 export const ROUTINE_ANSWERS = {
+  resumed: {
+    waiting: [{ routineId: "b", requestId: "test-request", at: DONE_AT, continuation }],
+    finished: true,
+    repeated: false,
+    remaining: [],
+    rows: [
+      {
+        at: DONE_AT,
+        conversation: "conv-b",
+        summary: "Orders",
+        error: null,
+        costUsd: 4,
+        outcome: "ran",
+      },
+    ],
+  },
   setState: [true, false, false],
   sam: [
     {

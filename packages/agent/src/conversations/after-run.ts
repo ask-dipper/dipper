@@ -1,7 +1,6 @@
 // What happens in the background once the run a message started ends: its reply waits to be read.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { SessionFailed, type Conversation } from "@earendil-works/pi-durable";
-import { markUnread, type Store } from "./conversations.ts";
 
 /** Where a background failure goes, and whether the agent is closing. */
 export interface Sink {
@@ -19,14 +18,18 @@ export function droppedOnClose(error: unknown, closed: boolean): boolean {
 }
 
 /**
- * Marks the conversation unread once its run ends. Not awaited by the caller, since a message's
+ * Handles the reply once its run ends. Not awaited by the caller, since a message's
  * send resolves once it is stored, before the agent answers. Any failure but one closing caused
  * goes to the agent's error sink.
  */
-export function markUnreadOnceIdle(store: Store, conversation: Conversation, sink: Sink): void {
+export function onceIdle(
+  conversation: Conversation,
+  sink: Sink,
+  handle: () => Promise<void>,
+): void {
   conversation
     .waitForIdle(BACKGROUND_CONTEXT)
-    .then(async () => markUnread(store, conversation.id, true))
+    .then(handle)
     .catch((error: unknown) => {
       if (!droppedOnClose(error, sink.closed())) {
         sink.onError(error);

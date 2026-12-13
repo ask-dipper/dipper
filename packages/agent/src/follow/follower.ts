@@ -14,7 +14,7 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { findConversation, markUnread, type Store } from "../conversations/conversations.ts";
+import { findConversation, type Store } from "../conversations/conversations.ts";
 import {
   carriesOn,
   ended,
@@ -42,7 +42,7 @@ export interface Following {
   readonly capped: (owner: string) => Promise<boolean>;
   /** Called before Dipper's note starts a run, and once it is sent, as for a person's message. */
   readonly beforeRun: (id: string) => Promise<void>;
-  readonly afterRun: (owner: string, id: string) => Promise<void>;
+  readonly afterRun: (owner: string, id: string, carries: boolean) => Promise<void>;
   readonly onError: (error: unknown) => void;
   /** Reads how a run stands as the person. Left out, through run.get and load.history. */
   readonly read?: (run: Followed, as: Context) => Promise<FollowedNow>;
@@ -126,11 +126,8 @@ async function tell(
       await markUnrecorded(tx, at);
     }
   }, context);
-  if (carries) {
-    await following.afterRun(kept.owner, kept.id);
-  } else {
-    await markUnread(store, conversation.id, true);
-  }
+  // Even a note without a model turn can close the last wait of a routine.
+  await following.afterRun(kept.owner, kept.id, carries);
   return carries;
 }
 

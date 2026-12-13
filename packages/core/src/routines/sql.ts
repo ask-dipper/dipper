@@ -1,7 +1,7 @@
 // Routines and their runs in the stack's Postgres (db/changes.ts).
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
 import { sqlItemStore } from "../schedule/store.ts";
-import { Routine, RoutineRun } from "./schema.ts";
+import { Routine, RoutineRun, WaitingRoutine } from "./schema.ts";
 import type { RoutineStore, StoredRoutine } from "./store.ts";
 
 const LAST_RUN = `(SELECT jsonb_build_object('at', ${instant("r.at")}, 'outcome', r.outcome)
@@ -47,8 +47,15 @@ const LIST = `SELECT ${COLUMNS} FROM routine rt
 
 const REMOVE = `DELETE FROM routine WHERE id = $1`;
 
-const ADD_RUN = `INSERT INTO routine_run (routine, at, outcome, summary, error, conversation, cost_usd)
-  SELECT $1, $2, $3, $4, $5, $6, $7 WHERE EXISTS (SELECT FROM routine WHERE id = $1)`;
+const ADD_RUN = `INSERT INTO routine_run (routine, at, outcome, summary, error, conversation, cost_usd, request_id, continuation)
+  SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb WHERE EXISTS (SELECT FROM routine WHERE id = $1)
+  ON CONFLICT (routine, request_id) DO UPDATE SET outcome = excluded.outcome,
+    summary = excluded.summary, error = excluded.error, cost_usd = excluded.cost_usd, continuation = NULL
+  WHERE routine_run.outcome = 'waiting' AND excluded.outcome <> 'waiting'
+  RETURNING id`;
+
+const WAITING = `SELECT routine AS "routineId", request_id AS "requestId", ${instant("at")} AS at, continuation
+  FROM routine_run WHERE conversation = $1 AND outcome = 'waiting' AND continuation IS NOT NULL`;
 
 const RUNS = `SELECT ${instant("at")} AS at, outcome, summary, error, conversation,
     cost_usd::float8 AS "costUsd"
@@ -136,9 +143,33 @@ export function sqlRoutines(sql: Sql): RoutineStore {
     setConversation: async (id, conversation) => {
       await sql.query(SET_CONVERSATION, [id, conversation]);
     },
-    addRun: async (id, { at, outcome, summary, error, conversation, costUsd }) => {
-      await sql.query(ADD_RUN, [id, at, outcome, summary, error, conversation, costUsd]);
+    ...sqlRoutineRuns(sql),
+  };
+}
+
+function sqlRoutineRuns(sql: Sql): Pick<RoutineStore, "addRun" | "waiting" | "runs"> {
+  return {
+    addRun: async (
+      id,
+      { at, outcome, summary, error, conversation, costUsd },
+      requestId,
+      continuation,
+    ) => {
+      const { rows } = await sql.query(ADD_RUN, [
+        id,
+        at,
+        outcome,
+        summary,
+        error,
+        conversation,
+        costUsd,
+        requestId ?? null,
+        continuation === undefined ? null : JSON.stringify(continuation),
+      ]);
+      return rows.length > 0;
     },
+    waiting: async (conversation) =>
+      rowsOf(WaitingRoutine, (await sql.query(WAITING, [conversation])).rows),
     runs: async (id, { limit, query, from, to }) => {
       const pattern = query === undefined || query === "" ? null : `%${escapeLike(query)}%`;
       return rowsOf(

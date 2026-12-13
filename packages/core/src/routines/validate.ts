@@ -391,7 +391,11 @@ export async function recordRoutineOutcome(
     routine.kind === "recurring"
       ? await store.runs(routine.id, { limit: PAUSE_HISTORY_LIMIT })
       : [];
-  await store.addRun(routine.id, run);
+  const continuation = result.outcome === "waiting" ? result.continuation : undefined;
+  const recorded = await store.addRun(routine.id, run, finished.requestId, continuation);
+  if (!recorded || result.outcome === "waiting") {
+    return;
+  }
   if (routine.kind === "one_off") {
     await finishOneOff(store, routine, run);
     return;

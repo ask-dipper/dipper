@@ -1,7 +1,13 @@
 // Where routines and their runs live (concept/routines.md): in the stack's Postgres (sql.ts),
 // or in memory where there is no database.
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
-import type { Routine, RoutineGrant, RoutineRun } from "./schema.ts";
+import type {
+  Routine,
+  RoutineGrant,
+  RoutineRun,
+  RoutineContinuation,
+  WaitingRoutine,
+} from "./schema.ts";
 
 /** A routine as stored. Its newest run and total spend come from its runs. */
 export type StoredRoutine = Omit<Routine, "lastRun" | "spendUsd">;
@@ -58,7 +64,14 @@ export interface RoutineStore {
   readonly setConversation: (id: string, conversation: string) => Promise<void>;
   /** Removes the routine and its runs, if present. */
   readonly remove: (id: string) => Promise<void>;
-  readonly addRun: (id: string, run: RoutineRun) => Promise<void>;
+  /** Inserts a request or finishes its waiting row. False if already finished or removed. */
+  readonly addRun: (
+    id: string,
+    run: RoutineRun,
+    requestId?: string,
+    continuation?: RoutineContinuation,
+  ) => Promise<boolean>;
+  readonly waiting: (conversation: string) => Promise<WaitingRoutine[]>;
   /** Runs for a routine, newest first, optionally filtered by keyword and inclusive date bounds. */
   readonly runs: (id: string, filter: RoutineRunFilter) => Promise<RoutineRun[]>;
   /** Deletes runs strictly older than the given instant. */
@@ -104,23 +117,59 @@ function sortedRuns(entries: readonly RoutineRun[]): RoutineRun[] {
     .map(({ run }) => run);
 }
 
-type RunMethods = Pick<RoutineStore, "addRun" | "runs" | "forgetRuns">;
+interface StoredRun {
+  readonly run: RoutineRun;
+  readonly requestId: string | undefined;
+  readonly continuation: RoutineContinuation | undefined;
+}
+
+type RunMethods = Pick<RoutineStore, "waiting" | "addRun" | "runs" | "forgetRuns">;
 
 function memoryRoutineRuns(
-  runLog: Map<string, RoutineRun[]>,
+  runLog: Map<string, StoredRun[]>,
   hasRoutine: (id: string) => boolean,
 ): RunMethods {
   return {
-    addRun: async (id, run) => {
-      if (hasRoutine(id)) {
-        const list = runLog.get(id) ?? [];
-        runLog.set(id, [...list, { ...run, at: isoInstant(run.at) }]);
+    addRun: async (id, run, requestId, continuation) => {
+      const list = runLog.get(id) ?? [];
+      const existing =
+        requestId === undefined ? undefined : list.find((row) => row.requestId === requestId);
+      if (
+        !hasRoutine(id) ||
+        (existing !== undefined &&
+          (existing.run.outcome !== "waiting" || run.outcome === "waiting"))
+      ) {
+        return Promise.resolve(false);
       }
-      return Promise.resolve();
+      const row = {
+        run: { ...run, at: existing?.run.at ?? isoInstant(run.at) },
+        requestId,
+        continuation,
+      };
+      runLog.set(
+        id,
+        existing === undefined
+          ? [...list, row]
+          : list.map((item) => (item === existing ? row : item)),
+      );
+      return Promise.resolve(true);
     },
+    waiting: async (conversation) =>
+      Promise.resolve(
+        [...runLog].flatMap(([routineId, list]) =>
+          list.flatMap(({ run, requestId, continuation }) =>
+            run.conversation === conversation &&
+            run.outcome === "waiting" &&
+            requestId !== undefined &&
+            continuation !== undefined
+              ? [{ routineId, requestId, at: run.at, continuation }]
+              : [],
+          ),
+        ),
+      ),
     runs: async (id, filter) =>
       Promise.resolve(
-        sortedRuns(runLog.get(id) ?? [])
+        sortedRuns((runLog.get(id) ?? []).map(({ run }) => run))
           .filter((run) => matchesRun(run, filter))
           .slice(0, filter.limit),
       ),
@@ -129,7 +178,7 @@ function memoryRoutineRuns(
       for (const [id, list] of runLog) {
         runLog.set(
           id,
-          list.filter(({ at }) => at >= cutoff),
+          list.filter(({ run }) => run.at >= cutoff),
         );
       }
       return Promise.resolve();
@@ -147,13 +196,13 @@ function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined
 /** Routines in memory. They last as long as the process. */
 export function memoryRoutines(): RoutineStore {
   const routines = new Map<string, StoredRoutine>();
-  const runLog = new Map<string, RoutineRun[]>();
+  const runLog = new Map<string, StoredRun[]>();
   const crud = memoryItemStore<StoredRoutine, Routine, RoutineStateChange | RoutineSettings>(
     routines,
     {
       normalize: copyRoutine,
       hydrate: (routine) => {
-        const entries = runLog.get(routine.id) ?? [];
+        const entries = (runLog.get(routine.id) ?? []).map(({ run }) => run);
         const newest = sortedRuns(entries)[0];
         const spendUsd = entries.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
         return {
