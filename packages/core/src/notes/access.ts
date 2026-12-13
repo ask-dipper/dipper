@@ -3,10 +3,10 @@ import type { Context } from "../command.ts";
 import { personOf } from "../commands/person.ts";
 import { CommandError } from "../errors.ts";
 import type { NoteRecord, NoteView, NoteDetail, Revision } from "./schema.ts";
-import { records } from "../library/db.ts";
-import { NoteRecord as RecordSchema } from "./schema.ts";
-
-export const notes = records("notes", RecordSchema);
+import { notes } from "./records.ts";
+import type { NoteContext } from "./objects.ts";
+import type { Retained } from "./schema.ts";
+import { canEdit, canSee, type Shared } from "../apps/permissions.ts";
 
 export interface NoteAccess {
   homeTitle: string;
@@ -18,7 +18,39 @@ export function mayShare(ctx: Context): boolean {
   return ctx.person.admin || ctx.person.role === "developer";
 }
 
-export function noteAccess(ctx: Context, home: string, creator: string): NoteAccess | undefined {
+function formerAccess(ctx: Context, rule: Retained): NoteAccess | undefined {
+  const me = personOf(ctx);
+  if (!rule.readers.includes(me)) {
+    return undefined;
+  }
+  const app = rule.app;
+  const shared: Shared | undefined =
+    app === undefined
+      ? undefined
+      : {
+          ...(app.owner === undefined ? {} : { owner: app.owner }),
+          locked: app.locked,
+          access: { visibility: app.workspace ? "workspace" : "restricted", groups: app.groups },
+        };
+  if (shared && !canSee(shared, ctx.person)) {
+    return undefined;
+  }
+  return {
+    homeTitle: "Standalone",
+    audience: rule.audience,
+    canEdit: rule.editors.includes(me) && (!shared || canEdit(shared, ctx.person)),
+  };
+}
+
+export function noteAccess(
+  ctx: NoteContext,
+  home: string,
+  creator: string,
+  retained?: Retained,
+): NoteAccess | undefined {
+  if (retained && (home === "standalone" || home === retained.home)) {
+    return formerAccess(ctx, retained);
+  }
   if (home === "personal") {
     return personOf(ctx) === creator
       ? { homeTitle: "Personal", audience: "Only you", canEdit: true }
@@ -27,7 +59,10 @@ export function noteAccess(ctx: Context, home: string, creator: string): NoteAcc
   if (home === "standalone") {
     return { homeTitle: "Standalone", audience: "Workspace", canEdit: mayShare(ctx) };
   }
-  return undefined;
+  const object = ctx.objects.get(home)?.object;
+  return object === undefined
+    ? undefined
+    : { homeTitle: object.title, canEdit: object.canEdit, audience: object.audience };
 }
 
 export function unavailable(): CommandError {
@@ -46,7 +81,7 @@ export function allowEdit(access: NoteAccess | undefined): void {
   }
 }
 
-function statusOf(revision: Revision, now: Date): NoteView["status"] {
+function statusOf(ctx: NoteContext, revision: Revision): NoteView["status"] {
   const check = revision.checks.at(-1);
   if (check === undefined) {
     return "Unverified";
@@ -54,14 +89,21 @@ function statusOf(revision: Revision, now: Date): NoteView["status"] {
   if (check.kind === "Disputed") {
     return "Disputed";
   }
-  return check.expiresAt !== undefined && Date.parse(check.expiresAt) > now.getTime()
+  const changed =
+    revision.onChange &&
+    check.fingerprint !== undefined &&
+    check.fingerprint !== ctx.objects.get(revision.home)?.fingerprint;
+  if (check.invalidatedAt !== undefined || changed) {
+    return "Stale";
+  }
+  return check.expiresAt !== undefined && Date.parse(check.expiresAt) > ctx.now().getTime()
     ? "Verified"
     : "Stale";
 }
 
-export function view(ctx: Context, note: NoteRecord): NoteView | undefined {
+export function view(ctx: NoteContext, note: NoteRecord): NoteView | undefined {
   const { id, version, current, createdBy, createdAt } = note;
-  const rights = noteAccess(ctx, current.home, createdBy);
+  const rights = noteAccess(ctx, current.home, createdBy, note.retained);
   if (!rights) {
     return undefined;
   }
@@ -72,22 +114,24 @@ export function view(ctx: Context, note: NoteRecord): NoteView | undefined {
     createdBy,
     createdAt,
     ...rights,
-    status: statusOf(current, ctx.now()),
+    status: statusOf(ctx, current),
+    ...(note.reviewReason === undefined ? {} : { reviewReason: note.reviewReason }),
+    ...(note.retained === undefined ? {} : { preserved: true }),
   };
 }
 
-export function noteDetail(ctx: Context, note: NoteRecord | undefined): NoteDetail {
+export function noteDetail(ctx: NoteContext, note: NoteRecord | undefined): NoteDetail {
   const shown = note === undefined ? undefined : view(ctx, note);
   if (!shown || !note) {
     throw unavailable();
   }
   const history = note.history.filter(
-    (revision) => noteAccess(ctx, revision.home, note.createdBy) !== undefined,
+    (revision) => noteAccess(ctx, revision.home, note.createdBy, note.retained) !== undefined,
   );
   return { ...shown, history };
 }
 
-export function visibleNotes(ctx: Context): NoteView[] {
+export function visibleNotes(ctx: NoteContext): NoteView[] {
   return notes
     .list(ctx)
     .flatMap((note) => view(ctx, note) ?? [])

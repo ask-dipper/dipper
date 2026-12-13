@@ -37,7 +37,7 @@ export async function changeRepoFile<T>(
   context: Context,
   file: string,
   edit: (before: string | undefined) => Edited<T> | Promise<Edited<T>>,
-  afterWrite?: (held: Held) => Promise<void>,
+  afterWrite?: (held: Held) => void | Promise<void>,
 ): Promise<T> {
   return withRepoChange(context, async (change, held) => {
     const result = await change(file, edit);

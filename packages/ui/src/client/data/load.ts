@@ -74,7 +74,7 @@ interface Answer<T> {
 
 /**
  * The answer to keep. A read again after a write keeps what the page shows when the new answer is
- * the same, so nothing draws again, or failed, so a passing problem doesn't blank the page.
+ * the same, so nothing draws again, or a transient failure occurs. Never keep a result access no longer allows.
  */
 function kept<T>(
   before: Answer<T> | undefined,
@@ -85,11 +85,20 @@ function kept<T>(
   if (!again || before.load.state !== "loaded") {
     return next;
   }
+  if (accessLost(next.load)) {
+    return next;
+  }
   const same =
     keepEqual && next.load.state === "loaded" && Value.Equal(before.load.value, next.load.value);
   return same || next.load.state === "failed" ? before : next;
 }
 
+function accessLost(load: Load<unknown>): boolean {
+  return (
+    load.state === "failed" &&
+    ["not_found", "forbidden", "archived", "restricted", "unauthorized"].includes(load.code ?? "")
+  );
+}
 interface Poll<T> {
   readonly ticks: number;
   /** Poll on every new tick while the last accepted response is busy. */

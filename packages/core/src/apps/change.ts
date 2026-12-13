@@ -1,5 +1,6 @@
 // A change to an app's settings, made in its file and committed like a publish
 // (concept/interface.md#app-and-hub-pages, concept/edit-lifecycle.md).
+import { changeHomes, appHomes } from "../notes/lifecycle.ts";
 import { parse } from "yaml";
 import type { AccessNames } from "../access/access.ts";
 import type { Context } from "../command.ts";
@@ -51,11 +52,26 @@ export async function changeApp(
   change: Change,
 ): Promise<{ app: App; restricted?: string[] }> {
   const file = appFile(id);
+  let affected: string[] = [];
+  const changed = () => {
+    if (affected.length > 0) {
+      changeHomes(context, affected);
+    }
+  };
   if (change.sharing === undefined) {
-    const app = await changeRepoFile(context, file, async (before) => {
-      const current = await change.open(context, id);
-      return { ...planned(context, id, before, change), message: change.message(current) };
-    });
+    const app = await changeRepoFile(
+      context,
+      file,
+      async (before) => {
+        const current = await change.open(context, id);
+        const next = planned(context, id, before, change);
+        if (next.text !== before && Boolean(current.archived) === Boolean(next.result.archived)) {
+          affected = appHomes(next.result);
+        }
+        return { ...next, message: change.message(current) };
+      },
+      changed,
+    );
     return { app };
   }
 
@@ -66,15 +82,23 @@ export async function changeApp(
   if (problems.length > 0) {
     throw new CommandError("invalid_input", problems.join(" "));
   }
-  const app = await changeRepoFile(context, file, async (before) => {
-    const current = await change.open(context, id);
-    if (before !== checkedText) {
-      throw new CommandError(
-        "conflict",
-        `App ${id} changed while its settings were being checked. Try again.`,
-      );
-    }
-    return { ...ready, message: change.message(current) };
-  });
+  const app = await changeRepoFile(
+    context,
+    file,
+    async (before) => {
+      const current = await change.open(context, id);
+      if (before !== checkedText) {
+        throw new CommandError(
+          "conflict",
+          `App ${id} changed while its settings were being checked. Try again.`,
+        );
+      }
+      if (ready.text !== before) {
+        affected = appHomes(ready.result);
+      }
+      return { ...ready, message: change.message(current) };
+    },
+    changed,
+  );
   return { app, restricted };
 }

@@ -69,6 +69,8 @@ export const NoteCheck = Type.Object(
     at: Type.String(),
     by: Type.String(),
     expiresAt: Type.Optional(Type.String()),
+    invalidatedAt: Type.Optional(Type.String()),
+    fingerprint: Type.Optional(Type.String()),
   },
   strict,
 );
@@ -84,6 +86,29 @@ export const Revision = Type.Object(
   strict,
 );
 export type Revision = Static<typeof Revision>;
+// A surviving reference retains the old audience as a ceiling. Recheck group membership
+// and lock restrictions too, so leaving the old group still takes effect after removal.
+export const Retained = Type.Object(
+  {
+    home: NoteHome,
+    audience: Type.String(),
+    readers: Type.Array(Type.String()),
+    editors: Type.Array(Type.String()),
+    app: Type.Optional(
+      Type.Object(
+        {
+          workspace: Type.Boolean(),
+          groups: Type.Array(Type.String()),
+          owner: Type.Optional(Type.String()),
+          locked: Type.Boolean(),
+        },
+        strict,
+      ),
+    ),
+  },
+  strict,
+);
+export type Retained = Static<typeof Retained>;
 export const NoteRecord = Type.Object(
   {
     ...NoteTarget,
@@ -91,6 +116,8 @@ export const NoteRecord = Type.Object(
     createdAt: Type.String(),
     current: Revision,
     history: Type.Array(Revision),
+    retained: Type.Optional(Retained),
+    reviewReason: Type.Optional(Type.String()),
   },
   strict,
 );
@@ -106,6 +133,8 @@ export const NoteView = Type.Object(
     audience: Type.String(),
     canEdit: Type.Boolean(),
     homeTitle: Type.String(),
+    reviewReason: Type.Optional(Type.String()),
+    preserved: Type.Optional(Type.Boolean()),
   },
   strict,
 );

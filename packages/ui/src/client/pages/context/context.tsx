@@ -1,28 +1,38 @@
-import { matchesNote, type NoteFilter, type NoteView, type NoteInput } from "@dipper/core/browser";
+import {
+  matchesNote,
+  type NoteFilter,
+  type NoteView,
+  type NoteInput,
+  type NoteObject,
+} from "@dipper/core/browser";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api } from "../../api.ts";
 import { useClock } from "../../data/clock.ts";
 import { reportWrote } from "../../data/change-signal.ts";
-import { useLoad } from "../../data/load.ts";
+import { useCurrent } from "./live.ts";
+import { ObjectPage, PickObject } from "./object.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { CardError } from "../../states/tile-states.tsx";
 import { Link, navigate, useSearch } from "../../navigation/router.tsx";
 import { discoverPath } from "../discover/catalogue-api.ts";
 import { noteApi, contextPath } from "./notes-api.ts";
-import { NoteEditor } from "./editor.tsx";
+import { NoteEditor, blankNote } from "./editor.tsx";
 import { Reader, DownloadNote } from "./reader.tsx";
 import { Filters, NoteRows } from "./filters.tsx";
 
 interface PaneProps {
   canShare: boolean;
+  homes: NoteObject[];
   done: (id?: string) => void;
 }
-export function OpenNote({ id, canShare, done }: PaneProps & { id: string }): ReactNode {
+export function OpenNote({ id, canShare, done, homes }: PaneProps & { id: string }): ReactNode {
   const [editing, edit] = useState(false);
   const clock = useClock(api);
-  const detail = useLoad(useCallback(async (signal: AbortSignal) => noteApi.get(id, signal), [id]));
+  const detail = useCurrent(
+    useCallback(async (signal: AbortSignal) => noteApi.get(id, signal), [id]),
+  );
   if (detail.state === "failed") {
     return <CardError heading="Can’t open note" message={detail.message} onRetry={detail.retry} />;
   }
@@ -34,6 +44,7 @@ export function OpenNote({ id, canShare, done }: PaneProps & { id: string }): Re
     return (
       <NoteEditor
         note={note}
+        homes={homes}
         canShare={canShare}
         cancel={() => {
           edit(false);
@@ -60,6 +71,7 @@ export function OpenNote({ id, canShare, done }: PaneProps & { id: string }): Re
   );
 }
 export function CreateNote({
+  homes,
   canShare,
   done,
   cancel,
@@ -68,6 +80,7 @@ export function CreateNote({
   return (
     <NoteEditor
       canShare={canShare}
+      homes={homes}
       {...(initial === undefined ? {} : { initial })}
       cancel={cancel}
       onSave={async (input) => {
@@ -78,13 +91,19 @@ export function CreateNote({
   );
 }
 
-function Library({ notes, canShare }: { notes: NoteView[]; canShare: boolean }) {
+interface LibraryProps {
+  notes: NoteView[];
+  canShare: boolean;
+  homes: NoteObject[];
+  object?: NoteObject;
+}
+function Library({ notes, canShare, homes, object }: LibraryProps) {
   const [filter, change] = useState<NoteFilter>({});
   const requested = new URLSearchParams(useSearch()).get("note");
   const matches = notes.filter((note) => matchesNote(note, filter));
   const active = requested ?? matches[0]?.id;
   const open = (id?: string) => {
-    navigate(contextPath(id));
+    navigate(contextPath(id, object?.id));
   };
   const done = (id?: string) => {
     reportWrote();
@@ -93,24 +112,14 @@ function Library({ notes, canShare }: { notes: NoteView[]; canShare: boolean }) 
   };
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-[28px] font-bold tracking-tight">Context</h1>
-        <DownloadNote />
-        <Button
-          onClick={() => {
-            open("new");
-          }}
-        >
-          <Plus /> New note
-        </Button>
-      </div>
+      <LibraryHeader {...{ object, homes, notes, open }} />
       <Filters
         filter={filter}
         notes={notes}
         change={(next) => {
           change(next);
           if (requested !== null) {
-            navigate(contextPath(), { replace: true });
+            navigate(contextPath(undefined, object?.id), { replace: true });
           }
         }}
       />
@@ -119,6 +128,8 @@ function Library({ notes, canShare }: { notes: NoteView[]; canShare: boolean }) 
         <section className="min-w-0 rounded-card bg-card p-5 shadow-card sm:p-6">
           {active === "new" ? (
             <CreateNote
+              homes={homes}
+              initial={{ ...blankNote(), home: object?.id ?? "personal" }}
               canShare={canShare}
               done={done}
               cancel={() => {
@@ -130,7 +141,7 @@ function Library({ notes, canShare }: { notes: NoteView[]; canShare: boolean }) 
               Start a new note or import Markdown to keep useful context here.
             </p>
           ) : (
-            <OpenNote key={active} id={active} canShare={canShare} done={done} />
+            <OpenNote homes={homes} key={active} id={active} canShare={canShare} done={done} />
           )}
         </section>
       </div>
@@ -140,7 +151,9 @@ function Library({ notes, canShare }: { notes: NoteView[]; canShare: boolean }) 
 
 export function ContextPage(): ReactNode {
   usePageTitle("Context");
-  const load = useLoad(noteApi.list);
+  const id = new URLSearchParams(useSearch()).get("object");
+  const load = useCurrent(noteApi.list);
+  const homes = useCurrent(noteApi.homes);
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-4 pt-6 pb-16 sm:px-8">
       <div className="flex items-center justify-between">
@@ -154,7 +167,60 @@ export function ContextPage(): ReactNode {
       {load.state === "failed" && (
         <CardError message={load.message} heading="Can’t open Context" onRetry={load.retry} />
       )}
-      {load.state === "loaded" && <Library {...load.value} />}
+      {homes.state === "failed" && (
+        <CardError heading="Can’t open items" message={homes.message} onRetry={homes.retry} />
+      )}
+      {load.state === "loaded" &&
+        homes.state === "loaded" &&
+        (id === null ? (
+          <Library {...load.value} homes={homes.value} />
+        ) : (
+          <ObjectPage id={id} key={id}>
+            {({ object, owned }) => (
+              <Library
+                notes={owned}
+                canShare={load.value.canShare}
+                homes={homes.value}
+                object={object}
+              />
+            )}
+          </ObjectPage>
+        ))}
     </main>
+  );
+}
+
+function LibraryHeader({
+  object,
+  homes,
+  notes,
+  open,
+}: {
+  object: NoteObject | undefined;
+  homes: NoteObject[];
+  notes: NoteView[];
+  open: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {object === undefined ? (
+        <>
+          <h1 className="mr-auto text-[28px] font-bold tracking-tight">Context</h1>
+          <PickObject homes={homes} />
+          <DownloadNote />
+        </>
+      ) : (
+        <h2 className="mr-auto text-lg font-semibold">Owned notes · {notes.length}</h2>
+      )}
+      {(object === undefined || object.canEdit) && (
+        <Button
+          onClick={() => {
+            open("new");
+          }}
+        >
+          <Plus /> New note
+        </Button>
+      )}
+    </div>
   );
 }

@@ -9,7 +9,9 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
 import { dateLabel, field, Freshness, NoteIcon, ReviewDays } from "./controls.tsx";
-import { noteApi } from "./notes-api.ts";
+import { Link } from "../../navigation/router.tsx";
+import { NoteLinks } from "./references.tsx";
+import { noteApi, objectPath } from "./notes-api.ts";
 
 interface Props {
   note: NoteDetail;
@@ -104,7 +106,7 @@ function Evidence({ note, timezone }: Props) {
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Freshness status={note.status} />
-        {note.status === "Stale" && <span>Verification expired. Check before relying on it.</span>}
+        <StaleReason note={note} />
         {note.canEdit && mode === undefined && (
           <div className="ml-auto flex gap-1">
             <Button
@@ -180,20 +182,10 @@ export function Reader({
   const chat = usePageChat();
   return (
     <article className="grid min-w-0 gap-5 text-sm wrap-anywhere">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="mr-auto grid min-w-0 gap-2">
-          <p className="flex flex-wrap items-center gap-1.5 text-xs text-fg-2">
-            <NoteIcon type={note.type} />
-            {note.homeTitle} · {note.audience} · {note.type} · {note.inclusion}
-          </p>
-          <h2 className="text-xl font-semibold">{note.title}</h2>
-        </div>
-        {note.canEdit && (
-          <Button size="sm" variant="secondary" onClick={edit}>
-            Edit
-          </Button>
-        )}
-      </div>
+      <Heading note={note} edit={edit} />
+      {note.reviewReason !== undefined && (
+        <p className="rounded-control bg-sunken p-3 text-fg-2">{note.reviewReason}</p>
+      )}
       <Evidence note={note} timezone={timezone} />
       <MarkdownText text={note.body} />
       <div className="flex flex-wrap items-center gap-2">
@@ -221,7 +213,48 @@ export function Reader({
           />
         )}
       </div>
+      <NoteLinks id={note.id} />
       <History note={note} timezone={timezone} />
     </article>
+  );
+}
+
+function Heading({ note, edit }: { note: NoteDetail; edit: () => void }) {
+  return (
+    <div className="flex flex-wrap items-start gap-3">
+      <div className="mr-auto grid min-w-0 gap-2">
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-fg-2">
+          <NoteIcon type={note.type} />
+          {note.home === "personal" || note.home === "standalone" ? (
+            note.homeTitle
+          ) : (
+            <Link className="text-info" href={objectPath(note.home)}>
+              {note.homeTitle}
+            </Link>
+          )}{" "}
+          · {note.audience} · {note.type} · {note.inclusion}
+        </p>
+        <h2 className="text-xl font-semibold">{note.title}</h2>
+      </div>
+      {note.canEdit && (
+        <Button size="sm" variant="secondary" onClick={edit}>
+          Edit
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function StaleReason({ note }: { note: NoteDetail }) {
+  const check = note.checks.at(-1);
+  return (
+    <>
+      {note.status === "Stale" && (
+        <span>
+          {check?.invalidatedAt === undefined ? "Verification ended." : "The item changed."} Check
+          before relying on it.
+        </span>
+      )}
+    </>
   );
 }

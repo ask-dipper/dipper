@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { Context } from "../command.ts";
+import type { NoteContext as Context } from "./objects.ts";
+import { notes } from "./records.ts";
 import { personOf } from "../commands/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { contactsMaskedFor } from "../surface.ts";
 import { hasContactMask } from "../privacy/mask.ts";
 import type { CheckNote, NoteCheck, NoteDetail, NoteRecord, SaveNote, Revision } from "./schema.ts";
-import { allowEdit, noteAccess, noteDetail, notes, unavailable } from "./access.ts";
+import { allowEdit, noteAccess, noteDetail, unavailable } from "./access.ts";
 
 export function editable(
   ctx: Context,
@@ -19,7 +20,7 @@ export function editable(
   if (!note) {
     throw unavailable();
   }
-  allowEdit(noteAccess(ctx, note.current.home, note.createdBy));
+  allowEdit(noteAccess(ctx, note.current.home, note.createdBy, note.retained));
   if (version !== note.version) {
     throw new CommandError(
       "conflict",
@@ -49,7 +50,13 @@ function validate(ctx: Context, input: SaveNote, prior: NoteRecord | undefined):
     throw invalidInput("To edit a note, give its ID and the version you read.");
   }
   checkBody(ctx, input);
-  allowEdit(noteAccess(ctx, home, prior?.createdBy ?? personOf(ctx)));
+  validateHome(ctx, home, prior);
+}
+function validateHome(ctx: Context, home: string, prior: NoteRecord | undefined): void {
+  if (prior?.retained && home !== "standalone") {
+    throw invalidInput("This note retains its former restrictions. Keep it in standalone Context.");
+  }
+  allowEdit(noteAccess(ctx, home, prior?.createdBy ?? personOf(ctx), prior?.retained));
 }
 
 export function writeNote(ctx: Context, db: DatabaseSync, input: SaveNote): NoteDetail {
@@ -91,7 +98,11 @@ export function checkNote(ctx: Context, input: CheckNote, kind: NoteCheck["kind"
     const note = editable(ctx, db, input.id, input.version);
     const now = ctx.now(),
       days = input.days ?? note.current.days;
+    const fingerprint = note.current.onChange
+      ? ctx.objects.get(note.current.home)?.fingerprint
+      : undefined;
     const check: NoteCheck = {
+      ...(fingerprint === undefined ? {} : { fingerprint }),
       kind,
       evidence: input.evidence.trim(),
       by: personOf(ctx),

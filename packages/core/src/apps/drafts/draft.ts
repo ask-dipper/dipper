@@ -1,6 +1,13 @@
 // Deep App Draft module (concept/edit-lifecycle.md#app-drafts): creating, opening, viewing,
 // editing, publishing, listing, summarizing, and rewriting shared app drafts. Repo write locking
 // and post-publish self-healing (wasSent/unlessSent) are completely internal to this module.
+import {
+  appHomes,
+  appRestrictions,
+  changeHomes,
+  removeHomes,
+  updatePublishedHomes,
+} from "../../notes/lifecycle.ts";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -391,13 +398,41 @@ export async function changeAppDraft(
       if (draft === undefined) {
         throw new CommandError("not_found", `There is no app ${id}.`);
       }
-      return written(
-        await draftsOf(context).update(id, opened.stored.version, next(draft, opened)),
+      const updated = next(draft, opened);
+      const version = written(
+        await draftsOf(context).update(id, opened.stored.version, updated),
         id,
       );
+      await draftNotes(context, opened, draft, updated);
+      return version;
     },
     { signal: context.signal },
   );
+}
+
+/** Keep unpublished homes separate from the settings on the published app. */
+async function draftNotes(
+  ctx: Context,
+  opened: OpenedAppDraft,
+  before: DraftBody,
+  after: DraftBody | null,
+): Promise<void> {
+  if (ctx.libraryDir === undefined) {
+    return;
+  }
+  if (opened.text !== undefined) {
+    changeHomes(ctx, appHomes(opened.app));
+    return;
+  }
+  const previous = stateOf(ctx, opened, before).app ?? opened.app;
+  if (after === null) {
+    removeHomes(ctx, appHomes(previous), await appRestrictions(ctx, previous));
+    return;
+  }
+  const next = stateOf(ctx, opened, after).app;
+  if (next) {
+    await updatePublishedHomes(ctx, previous, next);
+  }
 }
 
 /** The ops as changes the person made now. */
@@ -519,6 +554,9 @@ export async function publishAppDraft(
       const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
       if (text !== opened.text) {
         await writePublished(context, appFile(id), text, opened.text, message, gitRoot);
+        if (opened.text !== undefined) {
+          await updatePublishedHomes(context, opened.app, app);
+        }
       }
       const warning = await releaseDraft(store, id, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
