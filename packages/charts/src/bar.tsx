@@ -132,80 +132,35 @@ function AnimatedBar({
   );
 }
 
-interface BarLayoutContext {
+/** Geometry shared by every bar in one series. */
+interface BarLayout {
+  readonly x: CategoryX;
   readonly scale: ScaleLinear;
   readonly isHorizontal: boolean;
-  readonly stacked: boolean;
   readonly stackOffsets: Map<number, Map<string, number>> | undefined;
   readonly stackGap: number;
   readonly dataKey: string;
   readonly barWidth: number;
-  readonly seriesIndex: number;
-  readonly effectiveGroupGap: number;
-  readonly bandPos: number;
-  readonly rowIndex: number;
+  readonly groupOffset: number;
+  readonly rx: number;
+  readonly staggerDelay: number;
 }
 
-function computeHorizontalRect(value: number, ctx: BarLayoutContext): BarRect {
-  const {
-    scale,
-    stacked,
-    stackOffsets,
-    stackGap,
-    dataKey,
-    barWidth,
-    seriesIndex,
-    effectiveGroupGap,
-    bandPos,
-    rowIndex,
-  } = ctx;
-  const y = stacked ? bandPos : bandPos + seriesIndex * (barWidth + effectiveGroupGap);
-  if (stacked && stackOffsets !== undefined) {
-    const offset = stackOffsets.get(rowIndex)?.get(dataKey) ?? 0;
-    const from = scale(offset);
-    const to = scale(offset + value);
-    const gap = offset === 0 ? 0 : Math.min(stackGap, Math.abs(from - to));
-    return {
-      x: Math.min(from, to) + (value < 0 ? 0 : gap),
-      y,
-      width: Math.abs(from - to) - gap,
-      height: barWidth,
-    };
-  }
-  const valuePos = scale(value);
-  const zeroX = scale(0);
-  return { x: Math.min(zeroX, valuePos), y, width: Math.abs(valuePos - zeroX), height: barWidth };
-}
-
-function computeVerticalRect(value: number, ctx: BarLayoutContext): BarRect {
-  const {
-    scale,
-    stacked,
-    stackOffsets,
-    stackGap,
-    dataKey,
-    barWidth,
-    seriesIndex,
-    effectiveGroupGap,
-    bandPos,
-    rowIndex,
-  } = ctx;
-  const x = stacked ? bandPos : bandPos + seriesIndex * (barWidth + effectiveGroupGap);
-  if (stacked && stackOffsets !== undefined) {
-    const offset = stackOffsets.get(rowIndex)?.get(dataKey) ?? 0;
-    const from = scale(offset);
-    const to = scale(offset + value);
-    const gap = offset === 0 ? 0 : Math.min(stackGap, Math.abs(from - to));
-    return {
-      x,
-      y: Math.min(from, to) + (value < 0 ? gap : 0),
-      width: barWidth,
-      height: Math.abs(from - to) - gap,
-    };
-  }
-  const valuePos = scale(value);
-  const zeroY = scale(0);
-  return { x, y: Math.min(valuePos, zeroY), width: barWidth, height: Math.abs(zeroY - valuePos) };
+/** Measure along the value axis and across the band. Only the final coordinates depend on orientation. */
+function barRect({ row, rowIndex, layout }: BarRowItemProps, value: number): BarRect {
+  const { x, scale, stackOffsets, stackGap, dataKey, barWidth, groupOffset } = layout;
+  const across = (x.scale(x.key(row)) ?? 0) + groupOffset;
+  const offset = stackOffsets?.get(rowIndex)?.get(dataKey) ?? 0;
+  const from = scale(offset);
+  const to = scale(offset + value);
+  const span = Math.abs(to - from);
+  // Leave the gap at the start of a stacked segment, on the side nearer zero.
+  const gap = offset === 0 ? 0 : Math.min(stackGap, span);
+  const start = Math.min(from, to) + (from < to ? gap : 0);
+  const length = span - gap;
+  return layout.isHorizontal
+    ? { x: start, y: across, width: length, height: barWidth }
+    : { x: across, y: start, width: barWidth, height: length };
 }
 
 function resolveCornerRadius(lineCap: BarLineCap, barWidth: number): number {
@@ -225,49 +180,39 @@ function computeBarGeometry(options: {
   readonly stacked: boolean;
   readonly stackGap: number;
   readonly lineCap: BarLineCap;
-}): { readonly effectiveGroupGap: number; readonly barWidth: number; readonly rx: number } {
+}): { readonly groupOffset: number; readonly barWidth: number; readonly rx: number } {
   const { seriesCount, seriesIndex, bandWidth, stacked, stackGap, lineCap } = options;
   const effectiveGroupGap =
     seriesCount > 1 ? Math.min(GROUP_GAP, (bandWidth * 0.25) / (seriesCount - 1)) : 0;
   const unstackedWidth =
     seriesCount === 0 ? 0 : (bandWidth - effectiveGroupGap * (seriesCount - 1)) / seriesCount;
   const barWidth = seriesCount === 0 ? 0 : stacked ? bandWidth : unstackedWidth;
-  const cornerRadius = resolveCornerRadius(lineCap, barWidth);
+  const groupOffset = stacked ? 0 : seriesIndex * (barWidth + effectiveGroupGap);
   const applyRounding = !stacked || stackGap > 0 || seriesIndex === seriesCount - 1;
-  return { effectiveGroupGap, barWidth, rx: applyRounding ? cornerRadius : 0 };
+  return { groupOffset, barWidth, rx: applyRounding ? resolveCornerRadius(lineCap, barWidth) : 0 };
 }
 
 interface BarRowItemProps {
   readonly row: Record<string, unknown>;
   readonly rowIndex: number;
-  readonly dataKey: string;
+  readonly layout: BarLayout;
   readonly fill: string;
-  readonly rx: number;
   readonly animate: boolean;
   readonly isLoaded: boolean;
   readonly innerHeight: number;
-  readonly staggerDelay: number;
   readonly entrance: Entrance;
   readonly revealEpoch: number;
-  readonly x: CategoryX;
-  readonly layoutBase: Omit<BarLayoutContext, "bandPos" | "rowIndex">;
   readonly actionFor: ((index: number, key: string) => BarAction | undefined) | undefined;
 }
 
 function BarRowItem(props: BarRowItemProps): ReactNode {
-  const { row, rowIndex, dataKey, fill, rx, animate, isLoaded, layoutBase } = props;
+  const { row, rowIndex, fill, animate, isLoaded, layout } = props;
+  const { dataKey, rx } = layout;
   const value = row[dataKey];
   if (typeof value !== "number") {
     return null;
   }
-  const layoutCtx: BarLayoutContext = {
-    ...layoutBase,
-    bandPos: props.x.scale(props.x.key(row)) ?? 0,
-    rowIndex,
-  };
-  const rect = layoutBase.isHorizontal
-    ? computeHorizontalRect(value, layoutCtx)
-    : computeVerticalRect(value, layoutCtx);
+  const rect = barRect(props, value);
 
   if (animate && !isLoaded) {
     return (
@@ -277,11 +222,11 @@ function BarRowItem(props: BarRowItemProps): ReactNode {
         height={rect.height}
         index={rowIndex}
         innerHeight={props.innerHeight}
-        isHorizontal={layoutBase.isHorizontal}
+        isHorizontal={layout.isHorizontal}
         revealEpoch={props.revealEpoch}
         rx={rx}
         ry={rx}
-        staggerDelay={props.staggerDelay}
+        staggerDelay={layout.staggerDelay}
         width={rect.width}
         x={rect.x}
         y={rect.y}
@@ -309,7 +254,10 @@ function BarRowItem(props: BarRowItemProps): ReactNode {
   );
 }
 
-function useBarSeriesLayout(props: BarInnerProps, chart: ReturnType<typeof useChartStable>) {
+function useBarSeriesLayout(
+  props: BarInnerProps,
+  chart: ReturnType<typeof useChartStable>,
+): BarLayout {
   const { dataKey, yAxisId, lineCap = "round", stackGap = 0 } = props;
   const bandWidth = props.x.scale.bandwidth();
   const isHorizontal = chart.orientation === "horizontal";
@@ -319,7 +267,7 @@ function useBarSeriesLayout(props: BarInnerProps, chart: ReturnType<typeof useCh
     return idx >= 0 ? idx : 0;
   }, [chart.lines, dataKey]);
   const valueScale = useYScale(yAxisId ?? chart.lines[seriesIndex]?.yAxisId);
-  const { effectiveGroupGap, barWidth, rx } = computeBarGeometry({
+  const geometry = computeBarGeometry({
     seriesCount: chart.lines.length,
     seriesIndex,
     bandWidth,
@@ -329,18 +277,16 @@ function useBarSeriesLayout(props: BarInnerProps, chart: ReturnType<typeof useCh
   });
   const totalAnim = chart.animationDuration > 0 ? chart.animationDuration : 1100;
   const staggerDelay = chart.data.length > 1 ? (totalAnim * 0.4) / 1000 / chart.data.length : 0;
-  const layoutBase: Omit<BarLayoutContext, "bandPos" | "rowIndex"> = {
+  return {
+    ...geometry,
+    x: props.x,
     scale: isHorizontal ? chart.yScale : valueScale,
     isHorizontal,
-    stacked,
     stackOffsets: chart.stackOffsets,
     stackGap,
     dataKey,
-    barWidth,
-    seriesIndex,
-    effectiveGroupGap,
+    staggerDelay,
   };
-  return { layoutBase, rx, staggerDelay };
 }
 
 /** Only this group follows the pointer. Moving between bands leaves the marks and actions alone. */
@@ -380,7 +326,7 @@ const BarInner = memo(function BarInnerImpl(props: BarInnerProps) {
   const actionFor = useContext(BarActions);
   const chart = useChartStable();
   const entrance = useMemo(() => entranceFor(chart.enterTransition), [chart.enterTransition]);
-  const { layoutBase, rx, staggerDelay } = useBarSeriesLayout(props, chart);
+  const layout = useBarSeriesLayout(props, chart);
   const keys = useMemo(() => distinctKeys(chart.data.map(x.key)), [chart.data, x]);
 
   return (
@@ -389,19 +335,15 @@ const BarInner = memo(function BarInnerImpl(props: BarInnerProps) {
         <BarRowItem
           actionFor={actionFor}
           animate={animate}
-          x={x}
-          dataKey={dataKey}
           entrance={entrance}
           fill={fills?.[i] ?? fill}
           innerHeight={chart.innerHeight}
           isLoaded={chart.isLoaded}
           key={`bar-${dataKey}-${keys[i] ?? ""}`}
-          layoutBase={layoutBase}
+          layout={layout}
           revealEpoch={chart.revealEpoch}
           row={row}
           rowIndex={i}
-          rx={rx}
-          staggerDelay={staggerDelay}
         />
       ))}
     </BarSeries>
