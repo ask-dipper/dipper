@@ -9,7 +9,10 @@ import { useState, type ReactNode } from "react";
 import { SearchBox } from "../../components/search-box.tsx";
 import { Segmented } from "../../components/segmented.tsx";
 import { useLoad } from "../../data/load.ts";
-import { navigate, useSearch } from "../../navigation/router.tsx";
+import { BookOpen } from "lucide-react";
+import { Button } from "../../../vendor/shadcn/button.tsx";
+import { contextPath } from "../context/notes-api.ts";
+import { Link, navigate, useSearch } from "../../navigation/router.tsx";
 import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { catalogueApi, discoverPath } from "./catalogue-api.ts";
@@ -102,6 +105,12 @@ function Browse({ items, library }: ViewProps) {
           onWords={search}
           className="w-full sm:ml-auto sm:w-72"
         />
+        <Button variant="ghost" asChild>
+          <Link href={contextPath()}>
+            <BookOpen />
+            Context
+          </Link>
+        </Button>
       </div>
       {library ? (
         <Library items={shown} filter={filter} onFilter={onFilter} controls={controls} />

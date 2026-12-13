@@ -91,6 +91,23 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
+  [
+    "note.save",
+    (input) => {
+      const fields = fieldsOf(input);
+      const home = fields.get("home");
+      const audience =
+        home === "personal"
+          ? "Only you"
+          : home === "standalone"
+            ? "Everyone in this workspace"
+            : "Everyone with access to this object";
+      return {
+        question: `Save “${String(fields.get("title"))}” in Context?`,
+        allowing: `${String(fields.get("body"))}\n\n${String(home)} · ${audience} · ${String(fields.get("inclusion"))} · Unverified`,
+      };
+    },
+  ],
   ["feedback.file", issueWording],
   ["dbt.cleanup", dbtCleanupWording],
   ["draft.publish", publishWording],

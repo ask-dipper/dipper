@@ -45,7 +45,7 @@ export const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "brand",
-    groups: ["term", "event", "context"],
+    groups: ["term", "event", "context", "note"],
   },
   {
     name: "skills",
