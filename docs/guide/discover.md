@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove, skill.inspect, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.request, skill.withdraw, skill.review, skill.delete]
 ---
 
 # Find and save work in Discover
@@ -64,6 +64,27 @@ intended audience before saving. Find your question under Library → Mine. **Sh
 opens a separate review for the people, groups or workspace who will get the
 question and its shared notes. Each person runs it with their own data access.
 Answers stay in their conversations. Use **Manage sharing** to change the audience.
+
+### Write and share a skill
+
+Open Skills and choose **New skill**. Use **Draft with Dipper** to write it in chat.
+Describe when to use it, its steps and who it’s meant for. Check the method before
+saving. Only you can see it in Mine until you share it.
+
+Open a skill to inspect the method, inputs, audience and switch. **Run skill**
+starts a conversation with your permissions. **Copy privately** keeps the method
+and questions. It leaves behind files, access, notes, verification and later edits.
+
+Use **Share** on your skill to choose people and groups. They get your latest
+method and its shared notes. Only you can edit the method. Review the old and new
+steps before applying changes. The switch turns it on or off for everyone who has
+access. Use **Manage sharing** to make it private again.
+
+Choose **Request workspace approval** to let admins and developers review your
+method in Library → For review. Withdraw it while waiting, or edit and submit
+again. Approval moves it from Mine into the workspace’s skill files. Everyone can
+run it and see its shared notes. Admins and developers manage the workspace
+method and switches. A Dipper preset can be switched off or copied privately.
 
 ## What changes and where
 

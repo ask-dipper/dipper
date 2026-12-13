@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "../../../vendor/shadcn/dropdown-menu.tsx";
+import { SkillForm } from "./skill-form.tsx";
 import { QuestionForm } from "./question-form.tsx";
 import { NewCollection } from "./new-collection.tsx";
 import { Plus } from "lucide-react";
@@ -199,6 +200,11 @@ function DraftForm({ close }: { close: () => void }) {
 
 const creationOptions = [
   {
+    category: "Skills",
+    title: "New skill",
+    description: "Start privately in chat or write the method here. Review it before sharing.",
+  },
+  {
     category: "Questions",
     title: "New question",
     description:
@@ -219,6 +225,26 @@ const creationOptions = [
 ] as const;
 type Option = (typeof creationOptions)[number];
 
+function Creation({
+  option,
+  items,
+  close,
+}: {
+  option: Option;
+  items: Listing[];
+  close: () => void;
+}) {
+  switch (option.category) {
+    case "Skills":
+      return <SkillForm close={close} />;
+    case "Questions":
+      return <QuestionForm close={close} />;
+    case "Collections":
+      return <NewCollection items={items} close={close} />;
+    case "App templates":
+      return <DraftForm close={close} />;
+  }
+}
 export function NewItem({
   items,
   category,
@@ -245,13 +271,7 @@ export function NewItem({
           <DialogContent className="max-h-[90dvh] overflow-auto rounded-card border-0 bg-card">
             <DialogTitle>{selected.title}</DialogTitle>
             <DialogDescription>{selected.description}</DialogDescription>
-            {selected.category === "Questions" ? (
-              <QuestionForm close={close} />
-            ) : selected.category === "Collections" ? (
-              <NewCollection items={items} close={close} />
-            ) : (
-              <DraftForm close={close} />
-            )}
+            <Creation option={selected} items={items} close={close} />
           </DialogContent>
         )}
       </Dialog>

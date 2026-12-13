@@ -21,7 +21,7 @@ import { readableQuestions, questionTitle } from "../discover/question-gallery.t
 import { audienceFor } from "../discover/audience.ts";
 import { personal } from "../discover/share-schema.ts";
 import { myCollections } from "../discover/collection-store.ts";
-import { skillsFor } from "../skills/repo.ts";
+import { skillDetails } from "../skills/inspect.ts";
 import { connectors } from "./connectors.ts";
 import type { FieldRef } from "./health-schema.ts";
 import { pathOf } from "../web/view.ts";
@@ -203,7 +203,7 @@ async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
   ];
 }
 async function sharedEntries(ctx: Context): Promise<ObjectEntry[]> {
-  const [hubs, skills] = await Promise.all([visibleHubs(ctx), skillsFor(ctx)]);
+  const [hubs, skills] = await Promise.all([visibleHubs(ctx), skillDetails(ctx)]);
   return [
     ...hubs.map(({hub,apps}) =>
       objectEntry(
@@ -220,20 +220,23 @@ async function sharedEntries(ctx: Context): Promise<ObjectEntry[]> {
         `Groups ${String(apps.length)} apps with shared filters.`,
       ),
     ),
-    ...skills.map((skill) =>
-      objectEntry(
-        {
-          id: `skill:${skill.name}`,
-          kind: "Skill",
-          title: skill.name,
-          audience: skill.groups?.join(", ") ?? skill.audience ?? "Workspace",
-          canEdit: skill.kind === "client" && (ctx.person.admin || ctx.person.role === "developer"),
-        },
-        skill.text,
-        [],
-        skill.description,
+    ...skills
+      .filter((skill) => skill.hasAccess)
+      .map((skill) =>
+        objectEntry(
+          {
+            id: `skill:${skill.name}`,
+            kind: "Skill",
+            title: skill.title,
+            audience: skill.audience,
+            canEdit: skill.canEdit,
+            private: skill.sharing !== undefined && personal(skill.sharing),
+          },
+          [skill.title, skill.description, skill.instructions, skill.inputs],
+          [],
+          skill.description,
+        ),
       ),
-    ),
   ];
 }
 async function connectorEntries(ctx: Context): Promise<ObjectEntry[]> {

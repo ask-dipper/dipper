@@ -19,6 +19,7 @@ import { objectPath } from "../context/notes-api.ts";
 import { RequestDetail } from "./request.tsx";
 import { CollectionPage } from "./collection.tsx";
 import { discoverPath } from "./catalogue-api.ts";
+import { SkillPanel } from "./skill.tsx";
 import { QuestionPanel } from "./question.tsx";
 import { TemplatePanel } from "./template.tsx";
 import { ItemIcon, ListingStatus } from "./rows.tsx";
@@ -97,6 +98,13 @@ function Details({ item, close }: DetailProps) {
       </CollectionPage>
     );
   }
+  if (item.category === "Skills") {
+    return (
+      <SkillPanel id={item.id} close={close}>
+        <SaveButton item={item} />
+      </SkillPanel>
+    );
+  }
   if (item.category === "Questions") {
     return (
       <QuestionPanel id={item.id} title={item.title} close={close}>
@@ -114,41 +122,8 @@ function Details({ item, close }: DetailProps) {
       </TemplatePanel>
     );
   }
-  return (
-    <>
-      <div className="grid gap-2 text-sm">
-        <p className="font-semibold">Requirements</p>
-        {item.requirements.length === 0 ? (
-          <p className="text-fg-2">No additional setup</p>
-        ) : (
-          item.requirements.map((line) => (
-            <p className="text-fg-2" key={line}>
-              {line}
-            </p>
-          ))
-        )}
-        <p className="mt-3 font-semibold">Who can use it</p>
-        <p className="text-fg-2">{item.audience}</p>
-        {item.method !== undefined && (
-          <>
-            <p className="mt-3 font-semibold">Method</p>
-            <p className="whitespace-pre-wrap text-fg-2">{item.method}</p>
-          </>
-        )}
-      </div>
-      <Primary item={item} close={close} />
-      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-        {/^(?:app|routine|alert|skill):/.test(item.id) && (
-          <Button size="sm" variant="ghost" asChild>
-            <Link href={objectPath(item.id)}>Context and references</Link>
-          </Button>
-        )}
-        <SaveButton item={item} />
-      </div>
-    </>
-  );
+  return <StandardDetails item={item} close={close} />;
 }
-
 function Body({ item, close, panel }: DetailProps & { panel: boolean }) {
   const Title = panel ? DialogTitle : "h1";
   const Description = panel ? DialogDescription : "p";
@@ -232,6 +207,42 @@ export function ItemDetail({
           <Body item={item} panel close={close} />
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+function StandardDetails({ item, close }: DetailProps) {
+  return (
+    <>
+      <div className="grid gap-2 text-sm">
+        <p className="font-semibold">Requirements</p>
+        {item.requirements.length === 0 ? (
+          <p className="text-fg-2">No additional setup</p>
+        ) : (
+          item.requirements.map((line) => (
+            <p className="text-fg-2" key={line}>
+              {line}
+            </p>
+          ))
+        )}
+        <p className="mt-3 font-semibold">Who can use it</p>
+        <p className="text-fg-2">{item.audience}</p>
+        {item.method !== undefined && (
+          <>
+            <p className="mt-3 font-semibold">Method</p>
+            <p className="whitespace-pre-wrap text-fg-2">{item.method}</p>
+          </>
+        )}
+      </div>
+      <Primary item={item} close={close} />
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+        {/^(?:app|routine|alert|skill):/.test(item.id) && (
+          <Button size="sm" variant="ghost" asChild>
+            <Link href={objectPath(item.id)}>Context and references</Link>
+          </Button>
+        )}
+        <SaveButton item={item} />
+      </div>
     </>
   );
 }

@@ -22,7 +22,7 @@ export function included(person: Person, audience: Audience): boolean {
     teamsOf(person).some((team) => audience.groups.includes(team))
   );
 }
-export function canRead(ctx: Context, row: Shared): boolean {
+export function canRead(ctx: Pick<Context, "person">, row: Shared): boolean {
   return personOf(ctx) === row.owner || included(ctx.person, row.audience);
 }
 export function audienceFor(ctx: Context, row: Shared): string {
