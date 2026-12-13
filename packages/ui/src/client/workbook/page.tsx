@@ -17,7 +17,7 @@ import type { Editor, Focus } from "./editor.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
 import { availableCells, workbookWriter, type SaveState } from "./save.ts";
 import { openWithDraft } from "../drafts/open.ts";
-import { useSourceAccess } from "./access.ts";
+import { hasWorkbookUpdate, useSourceAccess } from "./access.ts";
 import { hasCode } from "../data/load.ts";
 import { AffectedReferences, WarehouseBar } from "./warehouse.tsx";
 import { ReviewDraft } from "./review.tsx";
@@ -200,7 +200,7 @@ function useSelectedCells(
                 reopen();
                 return;
               }
-              if (next.workbook.revision > writer.snapshot().revision) {
+              if (hasWorkbookUpdate(writer.snapshot(), next.workbook)) {
                 show({ ...next, focus: editor.focus() });
               }
             },

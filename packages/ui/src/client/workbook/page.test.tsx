@@ -1,4 +1,4 @@
-import type { LiveApp, WorkbookSheet, WarehouseRefresh } from "@dipper/core/browser";
+import type { LiveApp, Workbook, WorkbookSheet, WarehouseRefresh } from "@dipper/core/browser";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "bun:test";
 import { appPageApi } from "../../../test/client/pages/app-page-fixtures.ts";
@@ -7,6 +7,7 @@ import { reportWrote } from "../data/change-signal.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
 import { ApiError } from "../response.ts";
 import { PageChatProvider } from "../page-chat.ts";
+import { hasWorkbookUpdate } from "./access.ts";
 import { WarehouseBar } from "./warehouse.tsx";
 import { SheetTabs } from "./tabs.tsx";
 
@@ -187,6 +188,23 @@ test("Warehouse data opens the real chat without sending a message or changing t
   expect(ask).toHaveBeenCalledWith({ text: "" });
   expect(actions.blank).not.toHaveBeenCalled();
   expect(actions.upload).not.toHaveBeenCalled();
+});
+
+test("Ask Dipper can report a failed refresh without a revision or a change to the cells", () => {
+  const linked = {
+    id: "orders",
+    name: "Orders",
+    kind: "output",
+    cells: { A1: { value: 10 } },
+    source: { app: "plan", id: "orders" },
+  } satisfies WorkbookSheet;
+  const sheet: Workbook = { version: 1, revision: 8, sheets: [linked] };
+  const stale = { ...sheet, sheets: [{ ...linked, stale: "Refresh failed" }] };
+  expect(hasWorkbookUpdate(sheet, stale)).toBe(true);
+  expect(hasWorkbookUpdate(stale, sheet)).toBe(true);
+  expect(hasWorkbookUpdate(stale, { ...sheet, revision: 7 })).toBe(false);
+  expect(hasWorkbookUpdate(sheet, structuredClone(sheet))).toBe(false);
+  expect(hasWorkbookUpdate(sheet, { ...sheet, revision: 9 })).toBe(true);
 });
 
 test("the source explains restricted data and only editors can make a permitted copy", async () => {

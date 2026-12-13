@@ -12,6 +12,16 @@ interface SourceAccess {
   readonly unavailable: (problem: { message: string; affected: string[] }) => void;
 }
 
+// Refreshing through Ask Dipper can change a source's freshness without saving a new
+// revision. Never load an older response or remount the editor for an unchanged preview.
+export function hasWorkbookUpdate(current: Workbook, next: Workbook): boolean {
+  if (next.revision !== current.revision) {
+    return next.revision > current.revision;
+  }
+  const sources = (book: Workbook) => book.sheets.filter((s) => s.kind !== "sheet");
+  return !Value.Equal(sources(current), sources(next));
+}
+
 function sameSources(before: Workbook, after: Workbook) {
   return before.sheets.every((sheet) => {
     if (sheet.kind === "sheet") {
