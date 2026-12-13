@@ -266,6 +266,20 @@ export function upsertDeclaredText(
 export const declaredNameOf = (dataset: string): string =>
   dataset.toLowerCase().replace(/^raw_/u, "");
 
+/** The expression a staging model reads a declared table with. */
+export const sourceRead = (source: string, table: string): string =>
+  `{{ source('${source}', '${table}') }}`;
+
+const stagingFolder = (source: string): string => `staging/${source}`;
+
+/** Pipelines reserves the double underscore for the break between source and table. */
+export function stagingFor(source: string, table: string): { model: string; folder: string } {
+  return {
+    model: `stg_${source}__${table.toLowerCase().replace(/_{2,}/gu, "_")}`,
+    folder: stagingFolder(source),
+  };
+}
+
 /**
  * Where a source's file goes in the client repo's dbt project, by the source's name, which a
  * pipe's is its own. Undefined for a client repo with no dbt project, which nothing can model yet.
@@ -278,5 +292,5 @@ export async function sourceFile(repoDir: string, source: string): Promise<strin
     return undefined;
   }
   const { folders } = await projectFiles(repoDir);
-  return `${folders[0] ?? "transform/models"}/staging/${source}/_${source}__sources.yml`;
+  return `${folders[0] ?? "transform/models"}/${stagingFolder(source)}/_${source}__sources.yml`;
 }

@@ -4,6 +4,7 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { sourceRead } from "../sources/dbt-source.ts";
 import {
   readDeclaredSources,
   type DeclaredSourceEntry,
@@ -42,8 +43,6 @@ const DeclaredSourceInfo = Type.Object({
 const DeclaredSourcesResult = Type.Object({
   sources: Type.Array(DeclaredSourceInfo),
 });
-
-const readOf = (source: string, table: string): string => `{{ source('${source}', '${table}') }}`;
 
 function matchesSource(entry: DeclaredSourceEntry, asked: string): boolean {
   return entry.name.toLowerCase() === asked || entry.schema?.toLowerCase() === asked;
@@ -136,7 +135,7 @@ function formatTable(
     .map((column) => column.name);
   const base = {
     name: table.name,
-    read: readOf(sourceName, table.name),
+    read: sourceRead(sourceName, table.name),
     ...(table.description === undefined ? {} : { description: table.description }),
     columnCount: table.columns.length,
     piiColumns,

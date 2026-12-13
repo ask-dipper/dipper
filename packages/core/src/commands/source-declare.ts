@@ -11,6 +11,8 @@ import {
   piiInput,
   selectDeclaredTables,
   sourceFile,
+  sourceRead,
+  stagingFor,
   upsertDeclaredText,
   type DeclaredSource,
   type DeclaredTable,
@@ -43,16 +45,6 @@ const TYPES: Readonly<Record<string, string>> = {
 
 /** dlt's own bookkeeping tables, which no model reads. */
 const isBookkeeping = (table: string): boolean => table.toLowerCase().startsWith("_dlt_");
-
-/** How a dbt model reads one table of the source. */
-const readOf = (source: string, table: string): string => `{{ source('${source}', '${table}') }}`;
-
-/**
- * The staging model's name for a table, as Pipelines' layer check asks: stg_<source>__<table>,
- * with two underscores only between the source and the table.
- */
-const stagingName = (source: string, table: string): string =>
-  `stg_${source}__${table.toLowerCase().replace(/_{2,}/gu, "_")}`;
 
 /** Refuses a load whose source Pipelines builds cleaned tables for, which a model reads with ref(). */
 async function mustNeedDeclaring(context: Context, load: string): Promise<void> {
@@ -199,8 +191,8 @@ export const sourceDeclare = defineCommand({
       file,
       tables: selected.map((table) => ({
         name: table.name,
-        read: readOf(name, table.name),
-        staging: { model: stagingName(name, table.name), folder: `staging/${name}` },
+        read: sourceRead(name, table.name),
+        staging: stagingFor(name, table.name),
       })),
     };
     const [only] = selected;
