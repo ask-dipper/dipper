@@ -2,14 +2,12 @@
 import type { JsonValue } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "bun:test";
 import { resultName } from "../conversations/shown.ts";
-import { labeled, sourceOf, webReadUrl } from "./results.ts";
+import { labeled, webReadUrl } from "./results.ts";
 
 const text = (value: string) => ({ type: "text" as const, text: value });
 
 describe("labeled", () => {
-  it("names the command a call ran, and the URL web.read read", () => {
-    expect(sourceOf({ name: "query_run", arguments: {} })).toBe("query.run");
-    expect(sourceOf({ name: "run_command", arguments: { command: "app.set" } })).toBe("app.set");
+  it("names the command and the URL web.read read", () => {
     const read = {
       id: "c1",
       name: "run_command",

@@ -5,8 +5,7 @@ import type { Context } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import type { Conversation, Cursor } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
-import { sourceOf } from "../hooks/results.ts";
-import { RUN_COMMAND } from "../command-runtime/command-names.ts";
+import { inputOf, sourceOf } from "../command-runtime/command-names.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { canChartResult, chartTableOf, QUERY, resultName } from "./shown.ts";
 
@@ -42,8 +41,10 @@ function rememberCalls(
     }
     const tool = sourceOf(block);
     if (canChartResult(tool)) {
-      const input = block.name === RUN_COMMAND ? block.arguments["input"] : block.arguments;
-      sources.set(block.id, { tool, dates: tool === QUERY ? queryDates(input) : undefined });
+      sources.set(block.id, {
+        tool,
+        dates: tool === QUERY ? queryDates(inputOf(block)) : undefined,
+      });
     }
   }
 }
