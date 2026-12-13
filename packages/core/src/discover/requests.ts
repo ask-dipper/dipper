@@ -163,8 +163,7 @@ export async function myRequests(ctx: Context): Promise<RequestView[]> {
   const acl = await access(ctx);
   return rows.flatMap((row) => present(acl, row) ?? []);
 }
-export async function requestListings(ctx: Context): Promise<Listing[]> {
-  const rows = await myRequests(ctx);
+export function requestListings(ctx: Context, rows: RequestView[]): Listing[] {
   return rows.map((row) => {
     const library: LibraryFilter[] = row.requester === personOf(ctx) ? ["Mine"] : [];
     if (row.canReview) {
