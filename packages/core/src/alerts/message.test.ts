@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import type { Column } from "../cube/schema.ts";
 import { writeMessage } from "./message.ts";
+import type { CheckResult } from "./schema.ts";
 import type { AlertMessage } from "./scheduler.ts";
 
 const alert: AlertMessage["alert"] = {
@@ -8,19 +8,12 @@ const alert: AlertMessage["alert"] = {
   owner: "sam@acme.com",
   name: "Net revenue above 50k",
   note: "Check the Meta campaigns",
-  query: { measures: ["orders.net_revenue"] },
-  sql: "SELECT true AS triggered",
-  schedule: "0 9 * * *",
   channel: "email",
-  options: {},
   app: "weekly-sales",
   state: "active",
-  pausedReason: null,
-  createdAt: "2026-11-18T01:00:00.000Z",
-  updatedAt: "2026-11-18T01:00:00.000Z",
 };
 
-const check: NonNullable<AlertMessage["check"]> = {
+const check: CheckResult = {
   triggered: true,
   columns: [
     { name: "orders.net_revenue", title: "Net revenue", type: "number", format: "currency" },
@@ -57,17 +50,23 @@ describe("writeMessage", () => {
         "Open the alert: https://acme.dipper.example/alerts/a",
       ].join("\n\n"),
     });
-    const { text } = writeMessage({ kind: "still_true", alert, check }, { timezone: "UTC" });
+    const { text } = writeMessage(
+      { kind: "still_true", alert, check, asOf: null },
+      { timezone: "UTC" },
+    );
     expect(text).not.toContain("Open");
   });
 
-  it("sends no values of a check that reads personal data", () => {
-    const row = { who: "Ada Lovelace", triggered: true };
-    const columns: Column[] = [{ name: "who", title: "who", type: "string" }];
-    const personal = { ...check, row, columns };
-    const message: AlertMessage = { kind: "triggered", alert, check: personal, personal: true };
+  it("keeps the note and coverage when personal values are withheld", () => {
+    const message: AlertMessage = {
+      kind: "triggered",
+      alert,
+      check: "withheld",
+      asOf: "2026-11-18T05:00:00.000Z",
+    };
     const { text } = writeMessage(message, setting);
-    expect(text).not.toContain("Ada");
+    expect(text).toContain("Check the Meta campaigns");
+    expect(text).toContain("Data as of Nov 18, 2026, 12:00 AM EST.");
     expect(text).toContain("The check reads personal data, so its values aren't sent.");
   });
 

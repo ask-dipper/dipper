@@ -13,20 +13,31 @@ export interface FailureSettings {
 
 export const DEFAULT_FAILURES: FailureSettings = { intraday: 3, daily: 2, pauseAfterDays: 7 };
 
-/** Why a message goes to an alert's owner. */
-export type MessageKind = "triggered" | "still_true" | "cleared" | "failing" | "paused";
+export type CheckMessageKind = "triggered" | "still_true" | "cleared";
+export type ProblemMessageKind = "failing" | "paused";
 
 /** What a run found: the check's result, or why it had none. */
-export type Outcome =
-  | { readonly kind: "checked"; readonly check: CheckResult; readonly asOf: string | null }
-  | { readonly kind: "failed"; readonly error: string };
-
-export interface Decision {
-  readonly run: Omit<AlertRun, "sent">;
-  readonly message: MessageKind | undefined;
-  /** The alert's new state, when the run changes it. */
-  readonly state?: Pick<Alert, "state" | "pausedReason">;
+interface Checked {
+  readonly kind: "checked";
+  readonly check: CheckResult;
+  readonly asOf: string | null;
 }
+interface Failed {
+  readonly kind: "failed";
+  readonly error: string;
+}
+export type Outcome = Checked | Failed;
+
+/** A check can expire an alert after sending. Only failures can pause it. */
+export type Decision =
+  | (Checked & {
+      readonly message: CheckMessageKind | undefined;
+      readonly state?: { readonly state: "expired"; readonly pausedReason: null };
+    })
+  | (Failed & {
+      readonly message: ProblemMessageKind | undefined;
+      readonly state?: { readonly state: "paused"; readonly pausedReason: string };
+    });
 
 export interface Situation {
   readonly alert: Pick<Alert, "options">;
@@ -72,28 +83,22 @@ function reminderDue({ alert, history, now }: Situation): boolean {
   );
 }
 
-function checked(situation: Situation, { check, asOf }: Outcome & { kind: "checked" }): Decision {
-  const { alert, history, now } = situation;
-  const run = { at: now.toISOString(), row: check.row, asOf, error: null };
-  if (!check.triggered) {
-    return {
-      run: { ...run, outcome: "false" },
-      message: alert.options.notifyWhenClear === true && wasTrue(history) ? "cleared" : undefined,
-    };
+function checked(situation: Situation, outcome: Checked): Decision {
+  const { alert, history } = situation;
+  if (!outcome.check.triggered) {
+    const clear = alert.options.notifyWhenClear === true && wasTrue(history);
+    return { ...outcome, message: clear ? "cleared" : undefined };
   }
   if (!told(history)) {
     return {
-      run: { ...run, outcome: "true" },
+      ...outcome,
       message: "triggered",
       ...(alert.options.expireAfterSending === true
         ? { state: { state: "expired", pausedReason: null } }
         : {}),
     };
   }
-  return {
-    run: { ...run, outcome: "true" },
-    message: reminderDue(situation) ? "still_true" : undefined,
-  };
+  return { ...outcome, message: reminderDue(situation) ? "still_true" : undefined };
 }
 
 /** The failed runs in a row before this one, newest first. A skipped run doesn't end the row. */
@@ -103,29 +108,40 @@ function failedBefore(history: readonly AlertRun[]): AlertRun[] {
   return end === -1 ? ran : ran.slice(0, end);
 }
 
-function failed(situation: Situation, error: string): Decision {
+function failed(situation: Situation, outcome: Failed): Decision {
   const { history, now, intraday, failures } = situation;
   const before = failedBefore(history);
   const first = before.at(-1);
-  const run = { at: now.toISOString(), outcome: "failed", row: null, asOf: null, error } as const;
   const days = failures.pauseAfterDays;
   if (first !== undefined && now.getTime() - new Date(first.at).getTime() >= days * DAY_MS) {
+    const reason = `Its check failed on every run for ${String(days)} days. The last failure: ${outcome.error}`;
     return {
-      run,
+      ...outcome,
       message: "paused",
-      state: {
-        state: "paused",
-        pausedReason: `Its check failed on every run for ${String(days)} days. The last failure: ${error}`,
-      },
+      state: { state: "paused", pausedReason: reason },
     };
   }
   const tell = before.length + 1 === (intraday ? failures.intraday : failures.daily);
-  return { run, message: tell ? "failing" : undefined };
+  return { ...outcome, message: tell ? "failing" : undefined };
 }
 
 /** Decides what a run does. */
 export function decide(situation: Situation, outcome: Outcome): Decision {
-  return outcome.kind === "checked"
-    ? checked(situation, outcome)
-    : failed(situation, outcome.error);
+  return outcome.kind === "checked" ? checked(situation, outcome) : failed(situation, outcome);
+}
+
+/** A run enters history only once delivery has been attempted or ruled out. */
+export function recordedRun(outcome: Outcome, at: Date, sent: boolean): AlertRun {
+  const common = { at: at.toISOString(), sent };
+  if (outcome.kind === "failed") {
+    return { ...common, outcome: "failed", row: null, asOf: null, error: outcome.error };
+  }
+  const { check, asOf } = outcome;
+  return {
+    ...common,
+    outcome: check.triggered ? "true" : "false",
+    row: check.row,
+    asOf,
+    error: null,
+  };
 }

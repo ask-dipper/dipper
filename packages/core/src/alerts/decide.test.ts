@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { decide, DEFAULT_FAILURES, type Outcome, type Situation } from "./decide.ts";
+import { decide, DEFAULT_FAILURES, recordedRun, type Outcome, type Situation } from "./decide.ts";
 import type { AlertRun } from "./schema.ts";
 
 const NOW = new Date("2026-11-18T14:00:00.000Z");
@@ -10,12 +10,12 @@ function run(hoursAgo: number, outcome: AlertRun["outcome"], sent = false): Aler
   return { at, outcome, row: null, asOf: null, error: null, sent };
 }
 
-function check(triggered: boolean): Outcome {
+function check(triggered: boolean) {
   return {
     kind: "checked",
     check: { triggered, columns: [], row: { triggered, value: 7 } },
     asOf: "2026-11-18T05:00:00.000Z",
-  };
+  } satisfies Outcome;
 }
 
 const FAILED: Outcome = { kind: "failed", error: "Cube failed (500)" };
@@ -34,25 +34,26 @@ function situation(history: AlertRun[], more: Partial<Situation> = {}): Situatio
 describe("a check that has an answer", () => {
   it("requests a message on the turn to true without recording it as sent", () => {
     for (const history of [[], [run(24, "false")], [run(1, "failed"), run(24, "false")]]) {
-      expect(decide(situation(history), check(true))).toEqual({
-        run: {
-          at: NOW.toISOString(),
-          outcome: "true",
-          row: { triggered: true, value: 7 },
-          asOf: "2026-11-18T05:00:00.000Z",
-          error: null,
-        },
-        message: "triggered",
+      const result = check(true);
+      const decision = decide(situation(history), result);
+      expect(decision).toEqual({ ...result, message: "triggered" });
+      expect(recordedRun(decision, NOW, false)).toEqual({
+        at: NOW.toISOString(),
+        outcome: "true",
+        row: { triggered: true, value: 7 },
+        asOf: "2026-11-18T05:00:00.000Z",
+        error: null,
+        sent: false,
       });
     }
   });
 
   it("sends nothing while it stays true, or stays false", () => {
     const stays = decide(situation([run(1, "skipped"), run(24, "true", true)]), check(true));
-    expect(stays.run.outcome).toBe("true");
+    expect(recordedRun(stays, NOW, false).outcome).toBe("true");
     expect(stays.message).toBeUndefined();
     const quiet = decide(situation([run(24, "false")]), check(false));
-    expect(quiet.run.outcome).toBe("false");
+    expect(recordedRun(quiet, NOW, false).outcome).toBe("false");
     expect(quiet.message).toBeUndefined();
   });
 
@@ -74,7 +75,7 @@ describe("a check that has an answer", () => {
     expect(decide(situation(early, { alert }), check(true)).message).toBeUndefined();
     const due = [run(24, "true"), run(48, "true"), run(72, "true", true)];
     expect(decide(situation(due, { alert }), check(true))).toMatchObject({
-      run: { outcome: "true" },
+      check: { triggered: true },
       message: "still_true",
     });
   });
@@ -93,7 +94,7 @@ describe("a check that has an answer", () => {
     expect(decide(situation(history), check(false)).message).toBeUndefined();
     const alert = { options: { notifyWhenClear: true } };
     expect(decide(situation(history, { alert }), check(false))).toMatchObject({
-      run: { outcome: "false" },
+      check: { triggered: false },
       message: "cleared",
     });
     expect(decide(situation([run(24, "false")], { alert }), check(false)).message).toBeUndefined();
@@ -103,19 +104,18 @@ describe("a check that has an answer", () => {
 describe("a failed run", () => {
   it("never counts as true or false", () => {
     const decided = decide(situation([run(24, "true", true)]), FAILED);
-    expect(decided.run).toEqual({
+    const failed = recordedRun(decided, NOW, false);
+    expect(failed).toEqual({
       at: NOW.toISOString(),
       outcome: "failed",
       row: null,
       asOf: null,
       error: "Cube failed (500)",
+      sent: false,
     });
     expect(decided.message).toBeUndefined();
     // The check was true before the failure, so true again sends nothing.
-    const after = decide(
-      situation([{ ...decided.run, sent: false }, run(24, "true", true)]),
-      check(true),
-    );
+    const after = decide(situation([failed, run(24, "true", true)]), check(true));
     expect(after.message).toBeUndefined();
   });
 
@@ -144,7 +144,7 @@ describe("a failed run", () => {
   it("pauses the alert after 7 days of nothing but failures", () => {
     const week = Array.from({ length: 7 }, (_, index) => run(24 * (index + 1), "failed"));
     expect(decide(situation(week), FAILED)).toMatchObject({
-      run: { outcome: "failed" },
+      kind: "failed",
       message: "paused",
       state: {
         state: "paused",

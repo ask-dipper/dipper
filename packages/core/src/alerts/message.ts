@@ -5,7 +5,7 @@ import type { Column } from "../cube/schema.ts";
 import { formatCell, formatDateTime } from "@dipper/contracts";
 import { pathOf } from "../web/view.ts";
 import type { AlertMessage } from "./scheduler.ts";
-import { TRIGGERED } from "./schema.ts";
+import { TRIGGERED, type CheckResult } from "./schema.ts";
 
 /** A message as a channel sends it. */
 export interface WrittenMessage {
@@ -41,11 +41,8 @@ const OPENINGS: Readonly<Record<Kind, (name: string) => string>> = {
 };
 
 /** The check's values, one a line, such as "Value: $60,112". */
-function valueLines({ check, personal }: AlertMessage): string[] {
-  if (check === undefined) {
-    return [];
-  }
-  if (personal === true) {
+function valueLines(check: CheckResult | "withheld"): string[] {
+  if (check === "withheld") {
     return ["The check reads personal data, so its values aren't sent. Open Dipper to see them."];
   }
   const titled = (column: Column): string =>
@@ -58,8 +55,8 @@ function valueLines({ check, personal }: AlertMessage): string[] {
 }
 
 /** Such as "Data as of Nov 18, 2026, 12:00 AM EST". */
-function asOfLine(asOf: string | null | undefined, timezone: string): string[] {
-  if (asOf === null || asOf === undefined) {
+function asOfLine(asOf: string | null, timezone: string): string[] {
+  if (asOf === null) {
     return [];
   }
   const format = new Intl.DateTimeFormat("en-US", {
@@ -80,20 +77,21 @@ export function writeMessage(
   message: AlertMessage,
   { timezone, pagesUrl }: MessageSetting,
 ): WrittenMessage {
-  const { kind, alert, reason } = message;
+  const { kind, alert } = message;
   const link = (label: string, to: Parameters<typeof pathOf>[0]): string[] =>
     pagesUrl === undefined ? [] : [`${label}: ${new URL(pathOf(to), pagesUrl).href}`];
   const links = [
     ...link("Open the alert", { page: "alerts", alert: alert.id }),
     ...(alert.app === null ? [] : link("Open its app", { page: "app", app: alert.app })),
   ];
-  const paragraphs = [
-    OPENINGS[kind](alert.name),
-    ...(alert.note === null || message.check === undefined ? [] : [alert.note]),
-    ...(reason === undefined ? [] : [`Why: ${reason}`]),
-    [...valueLines(message), ...asOfLine(message.asOf, timezone)].join("\n"),
-    links.join("\n"),
-  ];
+  const details =
+    "reason" in message
+      ? [`Why: ${message.reason}`]
+      : [
+          alert.note ?? "",
+          [...valueLines(message.check), ...asOfLine(message.asOf, timezone)].join("\n"),
+        ];
+  const paragraphs = [OPENINGS[kind](alert.name), ...details, links.join("\n")];
   return {
     subject: SUBJECTS[kind](alert.name),
     text: paragraphs.filter((paragraph) => paragraph !== "").join("\n\n"),

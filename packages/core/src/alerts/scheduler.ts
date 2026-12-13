@@ -20,13 +20,15 @@ import {
 import {
   answered,
   decide,
+  recordedRun,
+  type CheckMessageKind,
   type Decision,
   type FailureSettings,
-  type MessageKind,
   type Outcome,
+  type ProblemMessageKind,
 } from "./decide.ts";
 import type { Alert, AlertRun, CheckResult } from "./schema.ts";
-import type { AlertStore, StoredAlert } from "./store.ts";
+import type { AlertStore } from "./store.ts";
 
 /** How long an alert's runs are kept. */
 const KEEP_RUNS_DAYS = 90;
@@ -34,21 +36,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Enough of an alert's runs to see a week of failures at one run an hour. */
 const HISTORY = 250;
 
-/** A message for an alert's owner, which a channel writes and sends. */
-export interface AlertMessage {
-  readonly kind: MessageKind;
-  readonly alert: StoredAlert;
-  /** What the check found, for a message about its result. */
-  readonly check?: CheckResult;
-  readonly asOf?: string | null;
-  /**
-   * True when the check's query reads a member flagged as personal data, or Dipper couldn't tell.
-   * A channel then sends none of the check's values, whatever the owner's groups.
-   */
-  readonly personal?: boolean;
-  /** Why the alert is failing or was paused. */
-  readonly reason?: string;
-}
+/** A channel gets a reason or the check's shareable result. Personal values stay in run history. */
+export type AlertMessage = {
+  readonly alert: Pick<Alert, "id" | "owner" | "name" | "note" | "channel" | "app" | "state">;
+} & (
+  | { readonly kind: ProblemMessageKind; readonly reason: string }
+  | {
+      readonly kind: CheckMessageKind;
+      readonly check: CheckResult | "withheld";
+      readonly asOf: string | null;
+    }
+);
 
 export interface SchedulerParts {
   readonly store: AlertStore;
@@ -69,8 +67,12 @@ export interface SchedulerParts {
 
 type Parts = SchedulerParts & { readonly at: Date; readonly failures: FailureSettings };
 
-function stored({ lastRun: _lastRun, ...alert }: Alert): StoredAlert {
-  return alert;
+/** Leave the query, its filters, and the check SQL out of every channel. */
+function messageAlert(
+  { id, owner, name, note, channel, app }: Alert,
+  state: Alert["state"],
+): AlertMessage["alert"] {
+  return { id, owner, name, note, channel, app, state };
 }
 
 /** Sends the message, and says whether it went out. A message that can't be sent is reported. */
@@ -116,7 +118,7 @@ type NewState = Pick<Alert, "state" | "pausedReason">;
 async function pause(parts: Parts, alert: Alert, reason: string, tell = true): Promise<void> {
   const state = { state: "paused", pausedReason: reason } as const;
   if ((await setState(parts, alert, state)) && tell) {
-    await send(parts, { kind: "paused", alert: { ...stored(alert), ...state }, reason });
+    await send(parts, { kind: "paused", alert: messageAlert(alert, state.state), reason });
   }
 }
 
@@ -202,47 +204,40 @@ async function runAlert(parts: Parts, alert: Alert, cron: Cron): Promise<void> {
     intraday: isIntraday(cron),
     failures: parts.failures,
   };
-  await conclude(parts, { alert, context, outcome }, decide(situation, outcome));
+  await conclude(parts, alert, context, decide(situation, outcome));
 }
 
-/** What a message about the run's outcome carries beside its kind and alert. */
-async function detailOf(
-  { alert, context, outcome }: Ran,
-  reason: string | null | undefined,
-): Promise<Pick<AlertMessage, "check" | "asOf" | "personal" | "reason">> {
-  return outcome.kind === "checked"
-    ? {
-        check: outcome.check,
-        asOf: outcome.asOf,
-        personal: await readsPersonal(alert, context),
-      }
-    : { reason: reason ?? outcome.error };
-}
-
-/** An alert's run: who it ran as, and what it found. */
-interface Ran {
-  readonly alert: Alert;
-  readonly context: Context;
-  readonly outcome: Outcome;
+async function sendDecision(
+  parts: Parts,
+  source: Alert,
+  context: Context,
+  decision: Decision,
+): Promise<boolean> {
+  if (decision.message === undefined) {
+    return false;
+  }
+  const alert = messageAlert(source, decision.state?.state ?? source.state);
+  if (decision.kind === "failed") {
+    const reason = decision.state?.pausedReason ?? decision.error;
+    return send(parts, { alert, kind: decision.message, reason });
+  }
+  const check = (await readsPersonal(source, context)) ? "withheld" : decision.check;
+  return send(parts, { alert, kind: decision.message, check, asOf: decision.asOf });
 }
 
 /** Sends the run's message if it has one, records the run, and changes the alert's state. */
-async function conclude(parts: Parts, ran: Ran, decision: Decision): Promise<void> {
-  const { store } = parts;
-  const { run, message, state } = decision;
-  const after: StoredAlert = { ...stored(ran.alert), ...state };
-  // A run says a message went out only when one did.
-  const sent =
-    message !== undefined &&
-    (await send(parts, {
-      kind: message,
-      alert: after,
-      ...(await detailOf(ran, state?.pausedReason)),
-    }));
-  await store.addRun(after.id, { ...run, sent });
+async function conclude(
+  parts: Parts,
+  alert: Alert,
+  context: Context,
+  decision: Decision,
+): Promise<void> {
+  const { state } = decision;
+  const sent = await sendDecision(parts, alert, context, decision);
+  await parts.store.addRun(alert.id, recordedRun(decision, parts.at, sent));
   // An alert that expires after sending stays active until its message has gone out.
   if (state !== undefined && (sent || state.state !== "expired")) {
-    await setState(parts, ran.alert, state);
+    await setState(parts, alert, state);
   }
 }
 

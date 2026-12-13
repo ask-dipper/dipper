@@ -215,8 +215,9 @@ describe("runDueAlerts", () => {
     await passAt("2026-11-18T14:00:00.000Z");
     expect(sent).toEqual([]);
     await passAt("2026-11-19T14:00:00.000Z");
-    expect(sent).toMatchObject([{ kind: "failing", alert: { id: "a" } }]);
-    expect(sent[0]?.reason).toBe("Cube sent a reply Dipper can't read.");
+    expect(sent).toMatchObject([
+      { kind: "failing", alert: { id: "a" }, reason: "Cube sent a reply Dipper can't read." },
+    ]);
     await passAt("2026-11-20T14:00:00.000Z");
     expect(await outcomes()).toEqual(["true", "failed", "failed"]);
     expect(sent.map(({ kind }) => kind)).toEqual(["failing", "triggered"]);
@@ -280,7 +281,7 @@ describe("runDueAlerts", () => {
     expect(await store.runs("a", 10)).toMatchObject([{ outcome: "true", sent: false }]);
   });
 
-  it("flags a message whose check reads personal data, whatever the owner's groups", async () => {
+  it("keeps personal check values in the owner's history and out of the channel", async () => {
     cube.members.set("everyone", [
       { name: "orders.order_value", kind: "measure", type: "number", aggType: "sum" },
       { name: "orders.email", kind: "dimension", type: "string", meta: { pii: true } },
@@ -289,12 +290,16 @@ describe("runDueAlerts", () => {
     await alert();
     const query = { measures: ["orders.order_value"], dimensions: ["orders.email"] };
     await alert({ id: "b", query });
-    cube.replies.push(value(60_000), value(60_000));
+    cube.replies.push(value(60_000), value(72_345));
     await runDueAlerts(scheduler());
-    expect(sent.map(({ alert: { id }, personal }) => [id, personal])).toEqual([
-      ["a", false],
-      ["b", true],
+    expect(sent).toMatchObject([
+      { alert: { id: "a" }, check: { row: { value: 60_000 } } },
+      { alert: { id: "b" }, kind: "triggered", check: "withheld" },
     ]);
+    expect(JSON.stringify(sent)).not.toContain("72345");
+    expect(sent[1]?.alert).not.toHaveProperty("query");
+    expect(sent[1]?.alert).not.toHaveProperty("sql");
+    expect(await store.runs("b", 1)).toMatchObject([{ row: { value: 72_345 }, sent: true }]);
   });
 
   it("leaves alone an alert its owner pauses while the pass checks an earlier one", async () => {
