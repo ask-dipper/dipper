@@ -11,6 +11,7 @@ import { CommandError } from "../errors.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
 import { MOST_TEXT } from "./sample-rows.ts";
+import { checkSelect } from "./select.ts";
 
 /** The draft cube's name, which no client's model uses. */
 const CUBE = "dipper_warehouse_query";
@@ -77,8 +78,9 @@ function cut(value: unknown): unknown {
     : value;
 }
 
-/** Runs a checked SELECT, as Dipper itself: no person's groups narrow it. */
-export async function queryWarehouse(context: Context, select: string): Promise<Queried> {
+/** Check every SELECT before creating a draft. Cube runs it as Dipper with every group. */
+export async function queryWarehouse(context: Context, sql: string): Promise<Queried> {
+  const select = await checkSelect(sql);
   const n = `${CUBE}.dipper_n`;
   const found = await withCubeDraft(context, queryCube(select), async (cube) =>
     loadAsEveryGroup(

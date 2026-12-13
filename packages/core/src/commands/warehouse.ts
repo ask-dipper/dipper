@@ -11,7 +11,6 @@ import { tablesOf } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
 import { SampleRows } from "../warehouse/sample-rows.ts";
 import { MOST_ROWS, queryWarehouse } from "../warehouse/query.ts";
-import { checkSelect } from "../warehouse/select.ts";
 import { dbtSqlOf } from "../warehouse/settings.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
@@ -146,6 +145,6 @@ export const warehouseQuery = defineCommand({
         "Querying the warehouse needs a folder Cube reads drafts from. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
       );
     }
-    return { result: await queryWarehouse(context, await checkSelect(sql)) };
+    return { result: await queryWarehouse(context, sql) };
   },
 });

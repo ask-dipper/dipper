@@ -4,9 +4,11 @@ import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
+import { queryWarehouse } from "../warehouse/query.ts";
 import { clientRepo, fixtureRepo, supportContext } from "./client-repo.ts";
 
 const cube = fakeCube();
@@ -186,6 +188,13 @@ describe("warehouse.query", () => {
     );
     expect(answer).toMatchObject({ ok: false, error: { code: "invalid_input" } });
     expect(cube.queries).toEqual([]);
+  });
+
+  it("also checks SQL from internal callers before sending a query to Cube", async () => {
+    const error = await rejectionOf(queryWarehouse(as("omar@acme.com"), "select 1; select 2"));
+    expect(error).toMatchObject({ code: "invalid_input" });
+    expect(cube.queries).toEqual([]);
+    expect(await readdir(drafts)).toEqual([]);
   });
 
   it("is for developers only, and not on a warehouse whose SQL Dipper can't check", async () => {
