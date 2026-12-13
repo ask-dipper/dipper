@@ -1,6 +1,7 @@
 // Add approved evidence only to this provider request. Pi never writes this extra
 // block to the transcript, so a later turn must pass today's access and expiry checks.
-import { escapeClosingTag, runCommand, Sources, type Source, type Context } from "@dipper/core";
+import { escapeClosingTag, runCommand, Sources, type Source } from "@dipper/core";
+import type { AgentContext } from "../support/context.ts";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import type { HookApi } from "@earendil-works/pi-durable";
@@ -145,31 +146,27 @@ export async function withNoteContext(
   const user = messages[index];
   // A support window may re-read an explicitly requested note through its
   // signed-in workspace. Never attach the local account's own page or notes.
-  if ("workspace" in ctx || ctx.libraryDir === undefined || user?.role !== "user") {
+  if (user?.role !== "user" || (!("workspace" in ctx) && ctx.libraryDir === undefined)) {
     return current;
   }
   const page = await api.snapshot(PageDoc, api.conversationId, context);
   const text = question(messages);
-  const { working, scope } = await lookups(
+  const { working, sources } = await lookups(
     ctx,
     page,
     messages.slice(index + 1),
     text,
     String(api.conversationId),
   );
-  const reply = await runCommand("note.resolve", { text, scope }, ctx);
-  if (!reply.ok || !Value.Check(Sources, reply.result)) {
-    return current;
-  }
   const retry = ctx.withoutNote !== undefined;
-  if (unneeded(retry, working, reply.result)) {
+  if (unneeded(retry, working, sources)) {
     return current;
   }
-  const block = [working?.block, evidenceBlock(reply.result)].filter(Boolean).join("\n");
+  const block = [working?.block, evidenceBlock(sources)].filter(Boolean).join("\n");
   const addition: Message = {
     role: "system",
     content: instructions(retry, working !== undefined),
-    timestamp: ctx.now().getTime(),
+    timestamp: user.timestamp,
   };
   return {
     messages: [
@@ -182,17 +179,22 @@ export async function withNoteContext(
 }
 
 async function lookups(
-  ctx: Context,
+  ctx: AgentContext,
   page: PageState | undefined,
   steps: readonly Message[],
   text: string,
   conversation: string,
 ) {
   const working = await workingForTurn(ctx, page?.working, steps);
+  if ("workspace" in ctx) {
+    return { working, sources: [] };
+  }
   const scope = scopeOf(
     [...(page?.scope ?? []), ...previewScope(page), ...opened(steps), ...(working?.scope ?? [])],
     text,
     conversation,
   );
-  return { working, scope };
+  const reply = await runCommand("note.resolve", { text, scope }, ctx);
+  const sources = reply.ok && Value.Check(Sources, reply.result) ? reply.result : [];
+  return { working, sources };
 }

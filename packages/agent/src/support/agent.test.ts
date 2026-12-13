@@ -1,3 +1,4 @@
+import { rejects } from "node:assert/strict";
 import { expect, onTestFinished, test, vi } from "bun:test";
 import { commandsFor } from "@dipper/core";
 import type { SystemMessage } from "@earendil-works/pi-ai";
@@ -34,7 +35,7 @@ function fixtureSite(post: Workspace["post"]): Workspace["post"] {
   };
 }
 
-async function open() {
+async function open(replies?: Workspace["post"]) {
   const faux = fauxProvider();
   const models = createModels();
   models.setProvider(faux.provider);
@@ -64,13 +65,13 @@ async function open() {
     },
   ]);
   const post = vi.fn(
-    fixtureSite(async (name, input) => {
+    fixtureSite(replies ?? (async (name, input) => {
       calls.push(`${name} ${JSON.stringify(input)}`);
       if (name === "draft.check") {
         return Promise.resolve({ ok: true, result: { run: { id: "build-42" } } });
       }
       return Promise.resolve({ ok: true, result: { value: 41200, buyer: "guest@example.org" } });
-    }),
+    })),
   );
   const agent = await startSupportAgent({
     model: "faux/faux-1",
@@ -90,6 +91,101 @@ async function open() {
   const { id } = await agent.create(email);
   return { agent, id, control, calls, faux, post };
 }
+
+test("rechecks a Discover selection before running only the approved prompt on this Mac", async () => {
+  const preview = { id: "question:orders", version: 1 };
+  const text = "How many orders this week?";
+  const { agent, id, faux } = await open(async (name, input) => {
+    expect(name).toBe("question.ask");
+    expect(input).toEqual(preview);
+    return Promise.resolve({ ok: true, result: { ...preview, text } });
+  });
+  const requests: string[] = [];
+  faux.setResponses([
+    (context) => {
+      requests.push(JSON.stringify(context.messages));
+      return fauxAssistantMessage("Checking the order count.");
+    },
+  ]);
+  await rejects(agent.send(email, id, { text: "A different request", preview }), /reopen/iu);
+  expect(requests).toHaveLength(0);
+  await agent.send(email, id, { text, preview });
+  await agent.idle(email, id);
+  expect(requests[0]).toContain(text);
+  expect(requests[0]).toContain("read-only");
+  expect(requests).toHaveLength(1);
+});
+
+test("forwards a one-answer omission with remote lookups only for that turn", async () => {
+  const withoutNote = "note:00000000-1234-1234-1234-123456789abc";
+  const seen: unknown[] = [];
+  const { agent, id, faux } = await open(async (name, _input, options) => {
+    if (name === "query.run") {
+      seen.push(options);
+    }
+    return Promise.resolve({ ok: true, result: { value: 20 } });
+  });
+  const query = () =>
+    fauxAssistantMessage(fauxToolCall("query_run", { measures: ["sales.net_revenue"] }), {
+      stopReason: "toolUse",
+    });
+  faux.setResponses([
+    query(),
+    fauxAssistantMessage("Once."),
+    query(),
+    fauxAssistantMessage("Twice."),
+  ]);
+  await agent.send(email, id, { text: "Retry", withoutNote });
+  await agent.idle(email, id);
+  await agent.send(email, id, { text: "New turn" });
+  await agent.idle(email, id);
+  expect(seen).toHaveLength(2);
+  expect(seen[0]).toMatchObject({ withoutNote });
+  expect(seen[1]).not.toHaveProperty("withoutNote");
+});
+
+test("reopens only the selected working lead and forgets it in the next turn", async () => {
+  const working = { id: "working:00000000-1234-1234-1234-123456789abc", version: 1 };
+  const modelInput: string[] = [];
+  const { agent, id, faux } = await open(async (name, input) => {
+    if (name !== "working.resume" || JSON.stringify(input) !== JSON.stringify(working)) {
+      throw new Error("Unexpected workspace access");
+    }
+    return Promise.resolve({
+      ok: true,
+      result: {
+        ...working,
+        topic: "Refunds",
+        next: "Compare processing dates",
+        createdAt: "2026-12-10T12:00:00Z",
+        expiresAt: "2026-12-17T12:00:00Z",
+        conversation: "private-chat-id",
+        evidence: [
+          {
+            id: "app:weekly-sales",
+            title: "Weekly sales",
+            kind: "App",
+            audience: "Workspace",
+            canEdit: false,
+          },
+        ],
+      },
+    });
+  });
+  const reply = (context: { messages: readonly unknown[] }) => {
+    modelInput.push(JSON.stringify(context.messages));
+    return fauxAssistantMessage("Continuing.");
+  };
+  faux.setResponses([reply, reply]);
+  await agent.send(email, id, { text: "Resume", working });
+  await agent.idle(email, id);
+  await agent.send(email, id, { text: "Another question" });
+  await agent.idle(email, id);
+  expect(modelInput[0]).toContain("Compare processing dates");
+  expect(modelInput[0]).not.toContain("private-chat-id");
+  expect(modelInput[1]).not.toContain("Compare processing dates");
+  expect(JSON.stringify(await agent.get(email, id))).not.toContain("Compare processing dates");
+});
 
 test("Pi Durable uses the remote query tool, native history and page context without a local client", async () => {
   const { agent, id, control, calls, post } = await open();

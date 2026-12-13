@@ -2,11 +2,12 @@ import {
   CommandError,
   escapeClosingTag,
   Launch,
-  runCommand,
+  maskContacts,
   type DiscoverSelection,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import type { Runtime } from "../runtime.ts";
+import { chatContext, type Runtime } from "../runtime.ts";
+import { runAs } from "../support/context.ts";
 import type { Outgoing } from "./messages.ts";
 
 /** Resolve again at send time, independent of the text the browser displayed.
@@ -17,13 +18,18 @@ export async function previewMessage(
   preview: DiscoverSelection,
   message: Outgoing,
 ): Promise<Outgoing> {
-  const ctx = await runtime.contextOf(email);
+  const ctx = await chatContext(runtime, email);
   const command = preview.id.startsWith("example:") ? "example.try" : "question.ask";
-  const checked = await runCommand(command, preview, ctx);
+  const checked = await runAs(command, preview, ctx);
   if (!checked.ok) {
     throw new CommandError(checked.error.code, checked.error.message);
   }
-  if (!Value.Check(Launch, checked.result)) {
+  if (
+    !Value.Check(Launch, checked.result) ||
+    checked.result.id !== preview.id ||
+    checked.result.version !== preview.version ||
+    ("workspace" in ctx && checked.result.text !== maskContacts(message.text))
+  ) {
     throw new CommandError("invalid_input", "Reopen this Discover item.");
   }
   const { text } = checked.result;
