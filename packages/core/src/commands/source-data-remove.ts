@@ -19,7 +19,7 @@ import { placementOf } from "../sources/placement.ts";
 import { Connection } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { activeRunReasons } from "../sources/active-runs.ts";
-import { jobOf } from "../sources/load-owner.ts";
+import { sourceLoads } from "../sources/load-owner.ts";
 
 /** The source whose data goes, as Pipelines' source_drop names it, and how to tell it's done. */
 interface Dropping {
@@ -42,7 +42,7 @@ async function droppingOf(
   const presets = await readLibrary(sourcesOf(context));
   if (presets.some((each) => each.source === source) || !Value.Check(PipeName, source)) {
     const placement = placementOf(presetNamed(presets, source), connection);
-    const owns = jobOf(placement, presets, await readClientYaml(context));
+    const owns = sourceLoads(placement, await readClientYaml(context)).jobs(presets);
     return { name: placement.label, path: placement.path, owns, off: "source.remove" };
   }
   if (connection !== undefined) {

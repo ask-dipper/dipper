@@ -54,8 +54,8 @@ export async function reloadAll(
     : { ok: false, reason: "Dagster lists no code locations." };
 }
 
-/** How to tell a new load among Dagster's loads. */
-type Find = (loads: readonly Load[]) => Load | undefined;
+/** Which listed load, if any, confirms a change or its rollback. */
+export type FindLoad = (loads: readonly Load[]) => Load | undefined;
 
 /**
  * The load `find` looks for: as Dagster lists it already, or once a reload of each code location
@@ -63,7 +63,7 @@ type Find = (loads: readonly Load[]) => Load | undefined;
  */
 export async function loadOnceReloaded(
   runner: LoadRunner,
-  find: Find,
+  find: FindLoad,
   signal?: AbortSignal,
 ): Promise<{ result: Load } | { reason: string }> {
   const already = find(await runner.list(signal));
@@ -85,7 +85,7 @@ export async function loadOnceReloaded(
 /** Reloads each code location until the load `find` looks for is gone, after a change is undone. */
 export async function reloadUntilGone(
   runner: LoadRunner,
-  find: Find,
+  find: FindLoad,
   signal?: AbortSignal,
 ): Promise<Reloaded> {
   const locations = await runner.locations(signal);

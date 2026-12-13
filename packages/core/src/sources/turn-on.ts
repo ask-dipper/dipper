@@ -12,7 +12,7 @@ import { blockText, withoutSource, withSource } from "./client-yaml.ts";
 import { readStaging } from "./library.ts";
 import type { AddedSource, KeyStatus } from "./schemas.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { fullyLoaded, ownsLoad, unchanged } from "./load-owner.ts";
+import { sourceLoads, unchanged } from "./load-owner.ts";
 import type { Placement } from "./placement.ts";
 import { sourcesOf } from "./setup.ts";
 
@@ -41,9 +41,7 @@ export async function addSource(
   const { path, label } = placement;
   const checked = await readClientYaml(context);
   const added = withSource(checked, path, block);
-  const owns = ownsLoad(placement, added);
-  const find = (loads: readonly Load[]) => loads.find((each) => owns(each.name));
-  const complete = fullyLoaded(placement, added);
+  const { find, complete } = sourceLoads(placement, added);
   const load = await changeLoadConfiguration(
     context,
     async (before) => {

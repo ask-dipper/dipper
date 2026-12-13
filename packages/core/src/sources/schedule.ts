@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { scheduleObservation } from "./schedule-observation.ts";
-import { ownsLoad, unchanged } from "./load-owner.ts";
+import { sourceLoads, unchanged } from "./load-owner.ts";
 import { blockText, clientBlocks, parseClientYaml, quoted } from "./client-yaml.ts";
 import { hasPerTableLoads, loadNameForTable, type Placement } from "./placement.ts";
 import type { AddedSchedule } from "./schemas.ts";
@@ -63,9 +63,9 @@ async function observe(
   checked: string | undefined,
   cadence: string,
 ) {
-  const owns = ownsLoad(placement, checked);
+  const loads = sourceLoads(placement, checked);
   const listed = (await context.loads?.list(context.signal)) ?? [];
-  const own = listed.find((load) => owns(load.name));
+  const own = loads.find(listed);
   if (context.loads !== undefined && own === undefined) {
     throw new CommandError("not_found", `Dagster lists no load for ${placement.label}.`);
   }
