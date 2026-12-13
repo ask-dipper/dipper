@@ -10,6 +10,9 @@ This page is the map. The rules for changing code are in [AGENTS.md](AGENTS.md),
 in the spec, [CONCEPT.md](CONCEPT.md). [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect and
 how the main flows run.
 
+Follow the [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1)
+or [pick up a developer task](CONTRIBUTING.md).
+
 ## How the pieces fit
 
 Every action in Dipper is a **command**, such as `query.run` or `load.start`. There is one list of
