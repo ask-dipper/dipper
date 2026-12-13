@@ -115,6 +115,17 @@ describe("source.raw.look", () => {
     });
   });
 
+  it("lists columns Cube cannot read and skips the sample if none are readable", async () => {
+    const context = await looking();
+    cube.replies.push(reply([listed("ORDERS", "{id}", "NUMBER", 1)]));
+    const input = { load: ORDERS.name, table: "orders" };
+    expect(await runCommand("source.raw.look", input, context)).toMatchObject({
+      ok: true,
+      result: { tables: [{ columns: { "{id}": "NUMBER" }, sample: [] }] },
+    });
+    expect(cube.queries).toHaveLength(1);
+  });
+
   it("gives values up to the characters asked for, cut past them", async () => {
     const context = await looking();
     cube.replies.push(

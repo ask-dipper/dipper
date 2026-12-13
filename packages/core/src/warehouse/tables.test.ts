@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { columnsCube, rowsCube } from "./tables.ts";
+import { columnsCube, rawSample, rowsCube } from "./tables.ts";
 
 describe("the draft cube a look reads", () => {
   it("lists a dataset's columns whatever case the warehouse keeps names in", () => {
@@ -33,7 +33,7 @@ describe("the draft cube a look reads", () => {
       name: 'odd"name',
       columns: { id: "BIGINT", "has space": "VARCHAR", "{braced}": "VARCHAR" },
     };
-    const { text } = rowsCube(table, 5);
+    const { text } = rowsCube(rawSample(table, { rows: 5 })).draft;
     expect(text).toContain('select * from "lake"."shopify_raw"."odd""name" limit 5');
     expect(text).toContain('left(cast("id" as varchar), 201)');
     expect(text).toContain('left(cast("has space" as varchar), 201)');
@@ -47,6 +47,8 @@ describe("the draft cube a look reads", () => {
       name: "orders",
       columns: { id: "TEXT" },
     };
-    expect(rowsCube(table, 5, 4000).text).toContain('left(cast("id" as varchar), 4001)');
+    expect(rowsCube(rawSample(table, { rows: 5, longest: 4000 })).draft.text).toContain(
+      'left(cast("id" as varchar), 4001)',
+    );
   });
 });
