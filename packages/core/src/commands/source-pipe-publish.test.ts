@@ -122,6 +122,30 @@ afterEach(() => {
 });
 
 describe("draft.publish of a pipe turns the pipe's load on", () => {
+  it("keeps the draft unpublished if its key is removed while fetching the last check", async () => {
+    const checks = dagsterPipeChecks(dagster.url);
+    const before = await subjects();
+    const original = await drafts.get("helpdesk");
+    const pipeChecks = {
+      ...checks,
+      latest: async (pipe: string) => {
+        const latest = await checks.latest(pipe);
+        const removed = await runCommand("source.key.remove", { source: pipe }, base);
+        expect(removed).toMatchObject({ ok: true });
+        return latest;
+      },
+    };
+    const published = await runCommand("draft.publish", PUBLISH, {
+      ...base,
+      pipeChecks,
+      loads: runner(),
+    });
+    expect(published).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await subjects()).toEqual(before);
+    expect(await clientYaml()).toBe(CLIENT_YAML);
+    expect(await drafts.get("helpdesk")).toEqual(original);
+  });
+
   it("lists the pipe in client.yaml as the developer, and Dagster lists its load", async () => {
     const loads = runner();
     const drop = vi.fn<Drops["start"]>().mockResolvedValue({ id: "d-1", status: "queued" });

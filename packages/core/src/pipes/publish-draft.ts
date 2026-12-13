@@ -14,6 +14,7 @@ import { PII_DECISIONS, sourceFile, sourceText, type PipePii } from "./dbt-sourc
 import { pipeCodeFile, pipeFile, pipeText, type PipeDraft } from "./draft.ts";
 import { PIPE_DRAFTS } from "./stored.ts";
 import { turnOnPipe } from "./turn-on.ts";
+import { mustHaveKeyFor } from "./keys.ts";
 
 /** The latest check, which a publish needs to have loaded this version, with something in it. */
 async function passedCheck(context: Context, kept: Kept<PipeDraft>): Promise<Checked> {
@@ -100,6 +101,7 @@ export const sourcePipePublish: DraftStep = {
     const source = await changeRepoFile(context, file, async (before) => {
       const current = await readDraft(PIPE_DRAFTS, context, pipe);
       mustBeVersion(current, version);
+      await mustHaveKeyFor(context, current.definition);
       const text = pipeText(current.definition);
       // The Python file goes with the pipe, and is removed once no resource names a function.
       const code = { file: pipeCodeFile(pipe), text: current.definition.code };
@@ -114,7 +116,7 @@ export const sourcePipePublish: DraftStep = {
       };
     });
     // The draft stays until the load is on, so a publish Dagster refused can be run again.
-    const turned = await turnOnPipe(context, pipe);
+    const turned = await turnOnPipe(context, kept.definition);
     // Under the write lock, at the version committed: a draft saved since stays, with its checks.
     const gone = await clearPublished(PIPE_DRAFTS, context, kept);
     // Its check passed and is the latest, so none is still running: its branch and scratch go.

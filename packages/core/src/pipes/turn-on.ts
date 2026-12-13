@@ -10,6 +10,8 @@ import { readClientYaml } from "../loads/current.ts";
 import { loadOnceReloaded, reloadUntilGone } from "../loads/reload.ts";
 import { hasSource, withoutSource, withSource } from "../sources/client-yaml.ts";
 import { FIRST_CADENCE } from "./checks.ts";
+import type { PipeDraft } from "./draft.ts";
+import { mustHaveKeyFor } from "./keys.ts";
 
 /** The pipe's load in Dagster, as Pipelines names it. */
 export const pipeLoad = (pipe: string): string => `pipe_${pipe}_load`;
@@ -28,7 +30,8 @@ const NEXT =
  * loaded already, as when a new version is published, changes nothing: each run reads the file
  * as the client repo's latest commit holds it.
  */
-export async function turnOnPipe(context: Context, pipe: string): Promise<TurnedOn> {
+export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<TurnedOn> {
+  const { pipe } = draft;
   if ((await readClientYaml(context)) === undefined) {
     return {
       next: `The client repo has no client.yaml, so Pipelines doesn't load it yet. ${NEXT}`,
@@ -38,7 +41,8 @@ export async function turnOnPipe(context: Context, pipe: string): Promise<Turned
   const find = (loads: readonly Load[]) => loads.find((each) => each.name === pipeLoad(pipe));
   const load = await changeLoadConfiguration(
     context,
-    (before) => {
+    async (before) => {
+      await mustHaveKeyFor(context, draft);
       if (hasSource(before, path)) {
         return { text: before, message: "", result: undefined };
       }

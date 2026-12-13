@@ -21,6 +21,7 @@ export function requireEncryption(encryption: unknown): void {
     rsa_bits: KEY_BITS,
     protected: HEADER,
     max_payload_bytes: MAX_PAYLOAD,
+    pipe_hosts: "required-for-client-pipes",
   };
   if (!isDeepStrictEqual(encryption, supported)) {
     throw new CommandError(
@@ -67,13 +68,14 @@ async function publicKey(folder: string): Promise<KeyObject> {
   }
 }
 
-/** Authenticate the filename too. Ingestion refuses a file moved to another connection. */
+/** Ingestion checks the filename and, for a custom pipe, the confirmed hosts at run time. */
 export async function encryptSettings(
   folder: string,
   file: string,
   settings: object,
+  pipeHosts?: readonly string[],
 ): Promise<string> {
-  const payload = Buffer.from(JSON.stringify({ file, settings }));
+  const payload = Buffer.from(JSON.stringify({ file, settings, pipe_hosts: pipeHosts }));
   if (payload.byteLength > MAX_PAYLOAD) {
     throw new CommandError(
       "invalid_input",
