@@ -19,6 +19,7 @@ import {
 } from "./conversations.ts";
 import { followedIn } from "../follow/follow.ts";
 import { ClockDoc, FOLLOWED, FollowedDoc, InfoDoc } from "./docs.ts";
+import { markUnrecorded, recordAndClear, unrecorded } from "./usage-marks.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -78,6 +79,35 @@ it("only a person's reply names the conversation, clears unread and resets quiet
     context,
   );
   await checkActivity(now().toISOString(), { title: "First title", unread: false, quiet: 0 });
+});
+
+describe("a conversation's usage record", () => {
+  it("keeps a newer message's mark when an earlier write finishes", async () => {
+    const { harness } = await testStore();
+    const first = { id: "1", owner: "sam@acme.com", at: "2026-11-18T14:00:00.000Z" };
+    const next = { ...first, at: "2026-11-18T14:01:00.000Z" };
+    await harness.commit(async (tx) => markUnrecorded(tx, first), context);
+    await recordAndClear(harness, first.id, async () => {
+      await harness.commit(async (tx) => markUnrecorded(tx, next), context);
+    });
+    expect(await unrecorded(harness)).toEqual([next]);
+    await recordAndClear(harness, next.id, async () => Promise.resolve());
+    expect(await unrecorded(harness)).toEqual([]);
+  });
+
+  it("writes even without a mark, and leaves a failed write for the next startup", async () => {
+    const { harness } = await testStore();
+    const mark = { id: "1", owner: "sam@acme.com", at: "2026-11-18T14:00:00.000Z" };
+    await recordAndClear(harness, mark.id, async () => {
+      await harness.commit(async (tx) => markUnrecorded(tx, mark), context);
+    });
+    expect(await unrecorded(harness)).toEqual([mark]);
+    const failure = new Error("Ledger unavailable");
+    expect(
+      await rejectionOf(recordAndClear(harness, mark.id, async () => Promise.reject(failure))),
+    ).toBe(failure);
+    expect(await unrecorded(harness)).toEqual([mark]);
+  });
 });
 
 describe("a deleted conversation", () => {

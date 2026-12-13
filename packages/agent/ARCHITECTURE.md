@@ -161,8 +161,7 @@ flowchart LR
   conv -- 2 --> phrases
   tools -- 4 --> conv
   conv -- 1 --> tools
-  usage -- 1 --> conv
-  conv -- 2 --> usage
+  usage --> conv
   hooks --> commandRuntime["command-runtime/"]
   tools --> commandRuntime
   tools -- 6 --> hooks
@@ -178,7 +177,8 @@ What this says:
 
 - **Conversation storage and browser output have separate entry points.** Features keep state
   through `conversations/`. The chat history and event modules assemble that state for the browser.
-  Routines read model usage through `usage/`.
+  `conversations/usage-marks.ts` keeps track of runs that still need a ledger record.
+  `usage/` writes the record and routines read model usage through it.
 - **Hooks and tools share a command runtime.** `command-runtime/` owns tool names and executes
   registry calls for both. The batch tools use the write hook's approval logic.
 - **The top files are clean.** `extension.ts` imports only hooks, sections, and tools, and

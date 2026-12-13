@@ -273,7 +273,7 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
     baseline: before.of,
   };
   const onError = setup.onError ?? throwLater;
-  const recorder = runRecorder(spending, harnessOf, onError);
+  const recorder = runRecorder(spending, harness, onError);
   if (setup.ledger !== undefined) {
     // In the background, so the conversations to record don't hold up the first message.
     recordMissed(store, recorder).catch(onError);

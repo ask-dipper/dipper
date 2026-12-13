@@ -3,12 +3,12 @@
 // (concept/models-and-usage.md#the-usage-ledger).
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Harness, Tx } from "@earendil-works/pi-durable";
-import { UNRECORDED, UnrecordedDoc } from "../conversations/docs.ts";
+import { UNRECORDED, UnrecordedDoc } from "./docs.ts";
 
 const context = BACKGROUND_CONTEXT;
 
 /** A conversation whose last run may not be recorded, with its owner and its last message's time. */
-export interface Unrecorded {
+interface Unrecorded {
   readonly id: string;
   readonly owner: string;
   readonly at: string;
@@ -22,11 +22,21 @@ export async function markUnrecorded(tx: Tx, mark: Unrecorded): Promise<void> {
   };
 }
 
-/** The mark on the conversation, if its last run may not be recorded. */
-export async function markOf(harness: Harness, id: string): Promise<Unrecorded | undefined> {
+/**
+ * Remember which run is about to be recorded. A successful write clears only that mark.
+ * The write runs outside the conversation transaction, so another turn can start meanwhile.
+ */
+export async function recordAndClear(
+  harness: Harness,
+  id: string,
+  write: () => Promise<void>,
+): Promise<void> {
   const doc = await harness.snapshot(UnrecordedDoc, UNRECORDED, context);
   const mark = doc?.conversations[id];
-  return mark === undefined ? undefined : { id, ...mark };
+  await write();
+  if (mark !== undefined) {
+    await harness.commit(async (tx) => clearMark(tx, { id, at: mark.at }), context);
+  }
 }
 
 /** Every conversation whose last run may not be recorded. */
