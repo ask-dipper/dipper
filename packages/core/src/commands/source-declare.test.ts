@@ -116,6 +116,7 @@ describe("source.declare", () => {
         ],
       },
     });
+    expect(context.loads.list).toHaveBeenCalledWith(context.signal, INPUT.load);
     const pii = (flag: boolean) => ({ config: { meta: { pii: flag } } });
     const text = await readFile(join(context.repoDir, FILE), "utf8");
     expect(text).toContain(

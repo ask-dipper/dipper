@@ -24,14 +24,39 @@ export function historiesOf(context: Context): LoadHistories {
   return context.histories;
 }
 
+/** Ask for one job's details. Runners can still return other loads, so check the name. */
+export async function findLoad(
+  runner: LoadRunner,
+  name: string,
+  signal: AbortSignal | undefined,
+): Promise<Load | undefined> {
+  return (await runner.list(signal, name)).find((load) => load.name === name);
+}
+
+/** The dataset the load writes, as Dagster names it. */
+export async function datasetOf(context: Context, load: string): Promise<string> {
+  const found = await findLoad(loadsOf(context), load, context.signal);
+  if (found === undefined) {
+    throw new CommandError(
+      "not_found",
+      `There is no load named ${load}. load.list gives the loads' names.`,
+    );
+  }
+  if (found.dataset === undefined) {
+    throw new CommandError(
+      "not_set_up",
+      `Dagster doesn't say which dataset ${load} writes, so there is nothing to look at. Upgrade Pipelines to a version that names it.`,
+    );
+  }
+  return found.dataset;
+}
+
 /** A load and one of its schedules, by name, refused with the names there are when missing. */
 export async function namedSchedule(
   context: Context,
   { load, schedule }: { readonly load: string; readonly schedule: string },
 ): Promise<{ readonly found: Load; readonly named: LoadSchedule }> {
-  const found = (await loadsOf(context).list(context.signal, load)).find(
-    (each) => each.name === load,
-  );
+  const found = await findLoad(loadsOf(context), load, context.signal);
   if (found === undefined) {
     throw new CommandError("not_found", `There is no load named ${load}.`);
   }

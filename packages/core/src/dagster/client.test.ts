@@ -68,6 +68,25 @@ describe("locations", () => {
 });
 
 describe("list", () => {
+  it("reads only the requested job in full when looking up a raw dataset", async () => {
+    const { context, repoDir } = await setUp();
+    const load = "mail_profiles_load";
+    dagster.replies.push(...jobReplies(listing, load));
+    const result = await runCommand(
+      "source.raw.look",
+      { load },
+      {
+        ...context,
+        loads: dagsterLoads(dagster.url),
+        cubeDrafts: repoDir,
+      },
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    expect(dagster.received).toHaveLength(2);
+    expect(dagster.received[0]?.query).toContain("query Names");
+    expect(dagster.received[1]?.variables).toMatchObject({ selector: { pipelineName: load } });
+  });
+
   it("lists only startable loads, with settings, dataset and latest run", async () => {
     dagster.replies.push({ body: listing });
     const loads = await dagsterLoads(dagster.url).list();
