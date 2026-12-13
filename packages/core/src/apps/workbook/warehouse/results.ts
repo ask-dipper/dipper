@@ -142,6 +142,10 @@ export function previous(context: Context, app: string, sheet: WarehouseSheet): 
   return results.get(cacheKey(context, app, sheet));
 }
 
+export function forget(context: Context, app: string, sheet: WarehouseSheet): void {
+  results.delete(cacheKey(context, app, sheet));
+}
+
 async function latest(
   context: Context,
   app: string,

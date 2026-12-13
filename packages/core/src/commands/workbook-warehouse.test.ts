@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, expect, it } from "bun:test";
+import { beforeEach, expect, it, onTestFinished } from "bun:test";
 import { Value } from "typebox/value";
 import {
   WarehouseRefresh,
@@ -8,6 +8,7 @@ import {
   WorkbookReading,
   type WarehouseSource,
 } from "@dipper/contracts";
+import { startFakeCube } from "../cube/fake.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
@@ -406,6 +407,44 @@ it("keeps the permitted last result stale after a failure and clears the warning
   fake.replies.push(channels(["Email", 40], ["Web", 10]));
   expect(await outcome(2)).toMatchObject({ revision: 3, status: "refreshed" });
   expect(await read(sheetId, "B3", 3)).toEqual([40]);
+});
+
+it("keeps a permitted result stale if the load connection drops after authorization", async () => {
+  let online = true;
+  const interrupted = await startFakeCube({
+    load: (_query, response) => {
+      if (online) {
+        response.end(JSON.stringify(counts()));
+      } else {
+        response.destroy();
+      }
+    },
+  });
+  onTestFinished(() => {
+    interrupted.close();
+  });
+  interrupted.members.set("everyone", fake.members.get("everyone") ?? []);
+  repo = await draftsRepo(interrupted.cube);
+  await repo.run(owner, "app.workbook.create", { app, title: "Operating plan" });
+  expect(await attach(flat, (await previewOf(flat)).preview)).toMatchObject({ ok: true });
+  online = false;
+  expect(await outcome(2)).toMatchObject({ revision: 2, status: "stale" });
+  expect(await read(sheetId, "B2", 2)).toEqual([31]);
+});
+
+it("never treats a refused query token as a temporary load failure", async () => {
+  await fromChannels();
+  for (const status of [401, 403]) {
+    fake.replies.push({ status, error: "Authorization failed" });
+    expect(await force(2)).toMatchObject({ ok: false, error: { code: "upstream" } });
+    fake.replies.push({ status, error: "Authorization failed" });
+    expect(await repo.run(owner, "app.get", { app })).toMatchObject({
+      ok: false,
+      error: { code: "upstream" },
+    });
+    fake.replies.push(channels(["Web", 10], ["Email", 20]));
+    expect(await read(sheetId, "B3", 2)).toEqual([20]);
+  }
 });
 
 it("doesn't trust cached values after a model removal, a scope loss, or a change in app sharing", async () => {

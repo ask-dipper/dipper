@@ -8,6 +8,7 @@ import { changeRepoFile } from "../../../change-repo.ts";
 import type { Context } from "../../../command.ts";
 import { cubeCouldNotRun } from "../../../cube/client.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";
+import { NoReply } from "../../../upstream.ts";
 import { hashOf } from "../../drafts/replay.ts";
 import { editYaml } from "../../edit.ts";
 import { appFile } from "../../files.ts";
@@ -19,7 +20,7 @@ import { editState, update, type State } from "../state.ts";
 import { transition } from "./changes.ts";
 import type { WarehouseSheet } from "./positions.ts";
 import { authorize } from "./query.ts";
-import { previous, query, remember, type Result } from "./results.ts";
+import { forget, previous, query, remember, type Result } from "./results.ts";
 
 interface Request {
   app: string;
@@ -96,7 +97,9 @@ async function load(
   try {
     return await query(context, sheet.source, access);
   } catch (error) {
-    if (!cubeCouldNotRun(error)) {
+    if (!cubeCouldNotRun(error) && !(error instanceof NoReply)) {
+      // A refused load must not remain readable through a subsequent cache hit.
+      forget(context, app, sheet);
       throw error;
     }
     const cached = previous(context, app, sheet);
