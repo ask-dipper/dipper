@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ChartSeries } from "./series.ts";
-import { drawnExtent, fixedDomain, unionOf } from "./y-scale.ts";
+import { drawnExtent, fixedDomain, sharedDomain } from "./y-scale.ts";
 
 const column = { name: "orders.count", title: "Orders", type: "number" as const, aggType: "count" };
 const series = (key: string, comparisonKey?: string): ChartSeries => ({
@@ -74,13 +74,18 @@ describe("fixedDomain", () => {
   });
 });
 
-describe("unionOf", () => {
+describe("sharedDomain", () => {
   it("covers every chart in a scale, so the larger values draw taller", () => {
-    const shared = unionOf([
-      { min: 0, max: 1_200 },
-      { min: -10, max: 90 },
-    ]);
-    expect(shared).toEqual({ min: -10, max: 1_200 });
-    expect(fixedDomain(shared, {})).toEqual([-200, 1_400]);
+    const large = { extent: { min: 0, max: 1_200 } };
+    const small = { extent: { min: -10, max: 90 } };
+    expect(sharedDomain(large, [small])).toEqual([-200, 1_400]);
+    expect(sharedDomain(small, [large])).toEqual([-200, 1_400]);
+  });
+
+  it("takes the low and high ends from different charts, including a zero end", () => {
+    const low = { min: 0, extent: { min: -50, max: 30 } };
+    const high = { max: 100, extent: { min: 0, max: 500 } };
+    expect(sharedDomain(low, [high])).toEqual([0, 100]);
+    expect(sharedDomain(high, [low])).toEqual([0, 100]);
   });
 });
