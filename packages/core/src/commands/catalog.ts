@@ -45,6 +45,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     web: "Read a web page.",
   }),
   ...cliTask("apps", {
+    request: "Ask workspace developers for a missing dependency and track the result.",
     template: "Preview a dashboard or make a private draft from a template.",
     catalogue: "Explore Discover and return to saved work in Library.",
     app: "Read apps and change their settings.",

@@ -32,6 +32,7 @@ export {
   type TemplateDays,
 } from "./discover/template-schema.ts";
 export { CreatedApp } from "./apps/drafts/schema.ts";
+export { RequestPreview, RequestView } from "./discover/request-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export {
   AccessEdited,

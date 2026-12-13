@@ -65,6 +65,7 @@ import {
 } from "./commands/datasets.ts";
 import { noteCommands } from "./commands/notes.ts";
 import { templatesCommands } from "./commands/templates.ts";
+import { requestsCommands } from "./commands/requests.ts";
 import { catalogueCommands } from "./commands/catalogue.ts";
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
@@ -160,6 +161,7 @@ import { recorded } from "./usage/record.ts";
 export const commands: readonly Command[] = [
   discover,
   ...catalogueCommands,
+  ...requestsCommands,
   ...templatesCommands,
   ...noteCommands,
   queryRun,

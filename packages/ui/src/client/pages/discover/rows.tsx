@@ -5,6 +5,7 @@ import {
   libraryFilters,
 } from "@dipper/core/browser";
 import {
+  Inbox,
   Bell,
   BookOpen,
   Boxes,
@@ -32,6 +33,7 @@ const icons: Record<Category, LucideIcon> = {
   "Data models": Database,
   "Context templates": Boxes,
   Apps: LayoutGrid,
+  Requests: Inbox,
 };
 
 export function ItemIcon({ category }: { category: Category }): ReactNode {
