@@ -18,7 +18,6 @@ import {
   LiveDoc,
   ResetEntry,
   type Conversation,
-  type Tx,
 } from "@earendil-works/pi-durable";
 import { droppedOnClose } from "../conversations/after-run.ts";
 import {
@@ -30,19 +29,13 @@ import {
   touch,
   type Store,
 } from "../conversations/conversations.ts";
-import { FOLLOWED, FollowedDoc, QuestionsDoc, SetRulesDoc } from "../conversations/docs.ts";
+import { QuestionsDoc, SetRulesDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
-import { messageText } from "../content/blocks.ts";
 import type { Runtime } from "../runtime.ts";
 import { overCeiling, type Spending } from "../usage/spending.ts";
-import {
-  quietRoutineLine,
-  ROUTINE_OUTCOME_ENTRY,
-  routineLine,
-  routineTurnPrompt,
-} from "./routine-entry.ts";
+import { routineLine, routineTurnPrompt } from "./routine-entry.ts";
 import { ROUTINE_ENTRY } from "./routine-entry-data.ts";
-import { parseRoutineReply } from "./routine-summary.ts";
+import { awaitSettled, waitingOn } from "./settled.ts";
 
 const bgContext = BACKGROUND_CONTEXT;
 
@@ -129,22 +122,6 @@ async function resolveSkill(
     : { ok: true, skill };
 }
 
-async function waitingOn(
-  tx: Tx,
-  conversationId: Conversation["id"],
-  id: string,
-): Promise<RoutineWait | undefined> {
-  if ((await tx.doc(LiveDoc, conversationId)).run !== undefined) {
-    return "busy";
-  }
-  const questions = await tx.doc(QuestionsDoc, conversationId);
-  if (questions.open.length > 0 || (questions.running?.length ?? 0) > 0) {
-    return "question";
-  }
-  const followed = await tx.doc(FollowedDoc, FOLLOWED, null);
-  return (followed.conversations[id]?.runs.length ?? 0) > 0 ? "followed_run" : undefined;
-}
-
 type ReadyState =
   | { readonly state: "ready" }
   | { readonly state: "duplicate" }
@@ -166,118 +143,6 @@ async function checkConversationReady(
     const reason = await waitingOn(tx, conversation.id, id);
     return reason === undefined ? { state: "ready" } : { state: "waiting", reason };
   }, bgContext);
-}
-
-async function lastAssistantMessage(conversation: Conversation) {
-  const page = await conversation.entries({ order: "descending" }, 10, undefined, bgContext);
-  for (const entry of page.items) {
-    const msg = entry.model?.at(-1);
-    if (msg !== undefined) {
-      return msg;
-    }
-  }
-  return undefined;
-}
-
-async function recordQuietOutcome(
-  conversation: Conversation,
-  routine: Routine,
-  options: RoutineRunOptions,
-  timezone: string,
-): Promise<void> {
-  await conversation.submit(
-    {
-      type: "write",
-      entry: {
-        kind: ROUTINE_OUTCOME_ENTRY,
-        data: {
-          routineId: routine.id,
-          requestId: options.requestId,
-          quiet: true,
-          line: quietRoutineLine(timezone, options.at),
-        },
-      },
-      requestId: `${options.requestId}:outcome`,
-    },
-    bgContext,
-  );
-}
-
-interface SettledInput {
-  readonly conversation: Conversation;
-  readonly routine: Routine;
-  readonly options: RoutineRunOptions;
-  readonly timezone: string;
-  readonly beforeCost: number | undefined;
-}
-
-async function applySettledOutcome(
-  parts: RoutineRunnerParts,
-  input: SettledInput,
-  outcome: RoutineTurnResult["outcome"],
-): Promise<void> {
-  if (input.beforeCost === undefined) {
-    return;
-  }
-  if (outcome === "quiet") {
-    await recordQuietOutcome(input.conversation, input.routine, input.options, input.timezone);
-    return;
-  }
-  await markUnread(parts.store, input.conversation.id, true);
-}
-
-function assistantFailure(last: Awaited<ReturnType<typeof lastAssistantMessage>>): {
-  readonly text: string;
-  readonly error: string | null;
-} {
-  if (last?.role !== "assistant") {
-    return { text: "", error: null };
-  }
-  const failed = last.stopReason === "error" || last.stopReason === "aborted";
-  return {
-    text: messageText(last.content),
-    error: failed ? (last.errorMessage ?? "The AI model failed.") : null,
-  };
-}
-
-async function classifySettled(parts: RoutineRunnerParts, input: SettledInput) {
-  const { conversation, routine } = input;
-  const { text, error } = assistantFailure(await lastAssistantMessage(conversation));
-  if (error !== null) {
-    return { outcome: "failed" as const, summary: null, error };
-  }
-  const questions = await parts.store.harness.snapshot(QuestionsDoc, conversation.id, bgContext);
-  const hasOpenQuestions = (questions?.open.length ?? 0) > 0;
-  const recurring = routine.kind === "recurring";
-  const parsed = parseRoutineReply(text, {
-    recurring,
-    allowQuiet: recurring && routine.delivery === "quiet_when_unchanged" && !hasOpenQuestions,
-  });
-  return {
-    outcome: parsed.quiet ? ("quiet" as const) : ("ran" as const),
-    summary: parsed.summary,
-    error: null,
-  };
-}
-
-async function awaitSettled(
-  parts: RoutineRunnerParts,
-  input: SettledInput,
-): Promise<RoutineTurnResult> {
-  const { conversation, options, beforeCost } = input;
-  await conversation.waitForIdle(bgContext);
-  const classified = await classifySettled(parts, input);
-  await applySettledOutcome(parts, input, classified.outcome);
-  const afterCost = (await usageOf(parts.store.harness, conversation.id)).costUsd;
-  const result: RoutineTurnResult = {
-    ...classified,
-    conversation: String(conversation.id),
-    costUsd: beforeCost === undefined ? 0 : Math.max(0, afterCost - beforeCost),
-  };
-  if (options.onSettled !== undefined) {
-    await options.onSettled(result);
-  }
-  return result;
 }
 
 interface PreparedRun {
@@ -509,7 +374,7 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
         }
         recordUsage(conversation, routine.owner);
       }
-      const settled = awaitSettled(parts, {
+      const settled = awaitSettled(store, {
         conversation,
         routine,
         options,

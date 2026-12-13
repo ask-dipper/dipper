@@ -50,7 +50,7 @@ function consecutiveFailuresPause(
   }
   let priorFailures = 0;
   for (const entry of recent) {
-    if (entry.outcome === "skipped") {
+    if (entry.outcome === "skipped" || entry.outcome === "waiting") {
       continue;
     }
     if (entry.outcome !== "failed") {

@@ -81,7 +81,7 @@ describe("decideRoutinePause", () => {
     expect(
       decideRoutinePause({
         routine,
-        history: [f1],
+        history: [run(f2.at, "waiting"), f1],
         run: f2,
         at: new Date(f2.at),
         intraday: false,

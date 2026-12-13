@@ -13,7 +13,7 @@ export type RoutineDelivery = Static<typeof RoutineDelivery>;
 
 const RoutineState = Type.Enum(["active", "paused", "completed"]);
 
-const RoutineRunOutcome = Type.Enum(["ran", "quiet", "skipped", "failed"]);
+const RoutineRunOutcome = Type.Enum(["ran", "quiet", "waiting", "skipped", "failed"]);
 
 /** One target-scoped permission grant attached to a routine. */
 const RoutineGrant = Type.Object(
@@ -90,6 +90,23 @@ export const RoutineView = Type.Object({
   grants: Type.Optional(Type.Array(RoutineGrant)),
 });
 export type RoutineView = Static<typeof RoutineView>;
+
+/** The original turn settings needed when an answer or a followed run resumes it. */
+export const RoutineContinuation = Type.Object({
+  beforeCost: Type.Number(),
+  timezone: Type.String(),
+  delivery: RoutineDelivery,
+  updatedAt: Type.String(),
+});
+export type RoutineContinuation = Static<typeof RoutineContinuation>;
+
+export const WaitingRoutine = Type.Object({
+  routineId: Type.String(),
+  requestId: Type.String(),
+  at: Type.String(),
+  continuation: RoutineContinuation,
+});
+export type WaitingRoutine = Static<typeof WaitingRoutine>;
 
 /** One execution attempt of a routine. */
 export const RoutineRun = Type.Object({

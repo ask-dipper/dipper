@@ -169,4 +169,11 @@ export const CHANGES: readonly (readonly string[])[] = [
       PRIMARY KEY (person, thing)
     )`,
   ],
+  // One history row per request, including turns that pause and resume.
+  [
+    "ALTER TABLE routine_run ADD COLUMN IF NOT EXISTS request_id text",
+    "ALTER TABLE routine_run ADD COLUMN IF NOT EXISTS continuation jsonb",
+    "CREATE UNIQUE INDEX IF NOT EXISTS routine_run_request ON routine_run (routine, request_id)",
+    "CREATE INDEX IF NOT EXISTS routine_run_waiting ON routine_run (conversation) WHERE outcome = 'waiting'",
+  ],
 ];

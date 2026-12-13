@@ -1,5 +1,5 @@
 // Port between core routine commands/scheduler and @dipper/agent so core stays Pi-free.
-import type { Routine } from "./schema.ts";
+import type { Routine, RoutineContinuation } from "./schema.ts";
 
 /** Latest non-empty summary from this recurring routine's earlier runs, passed strictly as data. */
 export interface PreviousRoutineRun {
@@ -27,11 +27,17 @@ export type RoutineNotStarted =
       readonly fatal: boolean;
     };
 
-/** A turn that started can report, stay quiet or fail. It cannot be skipped. */
+/** A turn that started can wait, report, stay quiet or fail. It cannot be skipped. */
 export type RoutineTurnResult = {
   readonly conversation: string;
   readonly costUsd: number;
 } & (
+  | {
+      readonly outcome: "waiting";
+      readonly summary: null;
+      readonly error: null;
+      readonly continuation: RoutineContinuation;
+    }
   | { readonly outcome: "ran" | "quiet"; readonly summary: string | null; readonly error: null }
   | { readonly outcome: "failed"; readonly summary: null; readonly error: string }
 );
