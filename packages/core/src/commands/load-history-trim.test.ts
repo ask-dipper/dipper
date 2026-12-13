@@ -513,8 +513,9 @@ it("shows an unconfirmed saved cutoff after launch failure and retries without s
   expect(latestTrim).toHaveBeenCalledWith("shopify_orders", PREVIEW.cutoff, ctx.signal);
 });
 
-it("keeps a later history start when there are no rows to remove", async () => {
-  const { ctx, read, startTrim, clientYaml, preview, detail, get } = await setup();
+async function laterHistoryStart() {
+  const made = await setup();
+  const { ctx, read, clientYaml } = made;
   const first = "2026-07-01";
   const yaml = (await clientYaml()).replace("2025-01-01", first);
   await writeFile(join(ctx.repoDir, "client.yaml"), yaml);
@@ -523,6 +524,52 @@ it("keeps a later history start when there are no rows to remove", async () => {
     throw new Error("fixture has no history days");
   }
   read.mockResolvedValue({ ...history, days: { ...history.days, first } });
+  return { ...made, first };
+}
+
+it.each(["before review", "after review"])("will not lower a cutoff saved %s", async (when) => {
+  const { ctx, clientYaml, get, loads, startTrim } = await laterHistoryStart();
+  const changed = `${await clientYaml()}    retain_from: "2026-02-01"\n`;
+  const save = async () => writeFile(join(ctx.repoDir, "client.yaml"), changed);
+  if (when === "before review") {
+    await save();
+  } else {
+    const available = await loads.list();
+    loads.list.mockImplementationOnce(async () => {
+      await save();
+      return available;
+    });
+  }
+  const confirmed = { ...PREVIEW, preview: "preview", projectCheck: "check" };
+  expect(await runCommand("load.history.trim.apply", confirmed, ctx)).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input", message: "A history trim cannot lower the saved cutoff." },
+  });
+  expect(get.mock.calls.map(([id]) => id)).toEqual(
+    when === "before review" ? [] : ["preview", "check"],
+  );
+  expect(await clientYaml()).toBe(changed);
+  expect(loads.reload).not.toHaveBeenCalled();
+  expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("restores the previous settings if Dagster still reports the old first day", async () => {
+  const { ctx, clientYaml, loads, startTrim } = await setup();
+  const before = await clientYaml();
+  const confirmed = { ...PREVIEW, preview: "preview", projectCheck: "check" };
+  const result = await runCommand("load.history.trim.apply", confirmed, ctx);
+  if (result.ok) {
+    throw new Error("Expected the stale first day to prevent the trim.");
+  }
+  expect(result.error.code).toBe("upstream");
+  expect(result.error.message).toContain("the reviewed first day");
+  expect(await clientYaml()).toBe(before);
+  expect(loads.reload).toHaveBeenCalledTimes(2);
+  expect(startTrim).not.toHaveBeenCalled();
+});
+
+it("keeps a later history start when there are no rows to remove", async () => {
+  const { first, startTrim, clientYaml, preview, detail, get, ctx } = await laterHistoryStart();
   get.mockResolvedValueOnce({
     ...preview,
     reported: [{ step: "trim_history", details: { ...detail, "removed:orders": "0" } }],
