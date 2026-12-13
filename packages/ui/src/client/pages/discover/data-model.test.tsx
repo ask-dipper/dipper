@@ -1,6 +1,8 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { it, expect, vi, afterEach } from "bun:test";
 import type { ModelView } from "@dipper/core/browser";
+import { sampleSession } from "../../../../stories/sample.ts";
+import { api } from "../../api.ts";
 import { ModelPage } from "./data-model.tsx";
 import { modelApi } from "./model-api.ts";
 
@@ -54,11 +56,14 @@ it("opens the secure form only on a developer’s explicit request", async () =>
     ],
   });
   const { connectorApi } = await import("./connector-api.ts");
+  vi.spyOn(api, "session").mockResolvedValue(sampleSession({ signedIn: true, picked: false }));
   const form = vi.spyOn(connectorApi, "form").mockRejectedValue(new Error("No form"));
   render(<ModelPage id={view.id}>Save</ModelPage>);
   const add = await screen.findByRole("button", { name: "Add key" });
   expect(form).not.toHaveBeenCalled();
   fireEvent.click(add);
-  expect(form).toHaveBeenCalledOnce();
+  await waitFor(() => {
+    expect(form).toHaveBeenCalledOnce();
+  });
   expect(screen.queryByRole("button", { name: "Set up in chat" })).toBeNull();
 });

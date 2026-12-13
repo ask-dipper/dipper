@@ -13,8 +13,16 @@ import { connectorApi, type SourceKey } from "./connector-api.ts";
 function OpenForm({ source, connection }: SourceKey) {
   const load = useLoad(
     useCallback(
-      async (signal: AbortSignal) =>
-        connectorApi.form(connection === undefined ? { source } : { source, connection }, signal),
+      async (signal: AbortSignal) => {
+        const session = await api.session();
+        if (!session.signedIn || session.picked) {
+          return undefined;
+        }
+        return connectorApi.form(
+          connection === undefined ? { source } : { source, connection },
+          signal,
+        );
+      },
       [source, connection],
     ),
   );
@@ -23,6 +31,9 @@ function OpenForm({ source, connection }: SourceKey) {
   }
   if (load.state === "failed") {
     return <Problem text={load.message} />;
+  }
+  if (!load.value) {
+    return <p className="text-sm text-fg-2">Sign in as yourself to save a source key.</p>;
   }
   return (
     <KeyFormCard
@@ -48,7 +59,7 @@ export function AddKey({
 }): ReactNode {
   const [open, set] = useState(false);
   const [account, setAccount] = useState(row.connection ?? "");
-  if (row.key === "Set") {
+  if (row.key !== "Missing") {
     return null;
   }
   if (!row.form) {
