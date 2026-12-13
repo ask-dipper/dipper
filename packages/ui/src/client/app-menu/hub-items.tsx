@@ -2,12 +2,12 @@
 // everyone, and for editors Edit hub, which asks the agent, since the agent changes hubs
 // (concept/apps.md#hubs). They fit any shadcn dropdown menu.
 import { pathOf, type HubSummary, type PinnedApp } from "@dipper/core/browser";
-import { Link2Icon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
+import { PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { api as dipperApi, type Api } from "../api.ts";
 import { usePageChat } from "../page-chat.ts";
 import type { ShowToast } from "../components/toast.tsx";
-import { copyLink, Item } from "./items.tsx";
+import { CopyLinkItem, Item } from "./items.tsx";
 import { useMenuWork } from "./work.ts";
 
 export type HubPinCalls = Pick<Api, "pinHub" | "unpinHub">;
@@ -36,18 +36,12 @@ export function HubMenuItems(props: HubMenuItemsProps): ReactNode {
       onPinned(await (pinned ? api.unpinHub(hub.id) : api.pinHub(hub.id)));
     });
   };
-  const copy = (): void => {
-    const here = window.location.href;
-    copyLink(current ? here : new URL(pathOf({ page: "hub", hub: hub.id }), here).href, notify);
-  };
   return (
     <>
       <Item icon={pinned ? PinOffIcon : PinIcon} disabled={pin.busy} onSelect={togglePin}>
         {pinned ? "Unpin from Home" : "Pin to Home"}
       </Item>
-      <Item icon={Link2Icon} onSelect={copy}>
-        Copy link
-      </Item>
+      <CopyLinkItem current={current} path={pathOf({ page: "hub", hub: hub.id })} notify={notify} />
       {hub.can.edit && ask !== undefined ? (
         <Item
           icon={PencilIcon}
