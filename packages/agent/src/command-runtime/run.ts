@@ -45,8 +45,10 @@ export async function ranCommand(
     return { envelope, result: toolResult(envelope) };
   }
   const envelope = await runAs(name, input, as, answered);
-  // Before the AI model reads the result, so a run it started is followed from the start.
-  await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
+  // Only hosted chat has a worker that resumes conversations when runs finish.
+  if (runtime.workspace === undefined) {
+    await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
+  }
   runtime.onCommand?.({ command: name, input, envelope });
   return { envelope, result: toolResult(envelope, await checkAfter(name, envelope, as, input)) };
 }

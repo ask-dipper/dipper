@@ -9,6 +9,7 @@ import {
   type Decider,
   type Envelope,
 } from "@dipper/core";
+import { fieldsOf } from "../conversations/write-input.ts";
 import { CommandEnvelope } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 
@@ -75,6 +76,13 @@ export function offered(name: string, input: object): Command | undefined {
   return byName.get(name);
 }
 
+/** A Mac conversation exists only in memory and cannot receive a scheduled message. */
+export function workspaceRefusal(name: string, input: unknown): string | undefined {
+  return name === "routine.create" && fieldsOf(input).get("conversation") === "current"
+    ? "Routines can't run in this developer chat. Omit conversation to start a new chat in the workspace."
+    : undefined;
+}
+
 export async function supportCommand(
   workspace: Workspace,
   name: string,
@@ -91,7 +99,10 @@ export async function supportCommand(
   if (!Value.Check(command.input, input)) {
     return failure("invalid_input", "Check the input with command.describe.");
   }
-  return sendCommand(workspace, command, input, options);
+  const refusal = workspaceRefusal(name, input);
+  return refusal === undefined
+    ? sendCommand(workspace, command, input, options)
+    : failure("invalid_input", refusal);
 }
 
 async function sendCommand(
