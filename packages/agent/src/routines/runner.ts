@@ -29,7 +29,7 @@ import {
   markUnread,
   ownConversation,
   personKey,
-  touchScheduled,
+  touch,
   type Store,
 } from "../conversations/conversations.ts";
 import { FOLLOWED, FollowedDoc, QuestionsDoc, SetRulesDoc } from "../conversations/docs.ts";
@@ -413,10 +413,10 @@ async function prepareConversationTurn(
       (await tx.doc(SetRulesDoc, conversation.id)).delivered = {};
       (await tx.doc(QuestionsDoc, conversation.id)).hosts = [];
     }
-    await touchScheduled(tx, parts.store, {
+    await touch(tx, {
       id: conversation.id,
       owner: personKey(routine.owner),
-      at: options.at.toISOString(),
+      scheduledAt: options.at,
     });
   }, bgContext);
 }

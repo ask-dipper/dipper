@@ -131,7 +131,12 @@ export async function commitMessage(
   const at = { harness: store.harness, conversation: conversation.id };
   return conversation.commit(async (tx) => {
     // Checked again in the commit, so a conversation deleted meanwhile refuses the message.
-    await touch(tx, store, { id: conversation.id, owner: personKey(email) }, titleText(message));
+    await touch(tx, {
+      id: conversation.id,
+      owner: personKey(email),
+      message: titleText(message),
+      now: store.now,
+    });
     if (message.page !== undefined) {
       const current = await tx.doc(PageDoc, conversation.id);
       delete current.workbook;

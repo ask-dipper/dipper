@@ -6,21 +6,27 @@ import { Value } from "typebox/value";
 import { FollowedRun, DiscoveryActivity, Speed } from "../browser.ts";
 import { AnswerSchema, AskInput } from "./questions.ts";
 
-const Info = Type.Object({
-  owner: Type.String(),
+const Listing = Type.Object({
   title: Type.String(),
   createdAt: Type.String(),
   updatedAt: Type.String(),
   /** Whether it holds a reply its owner hasn't read. Optional, since older ones lack it. */
   unread: Type.Optional(Type.Boolean()),
+});
+
+const Info = Type.Object({
+  owner: Type.String(),
+  ...Listing.properties,
   /** The speed this conversation asks its AI model's provider for. Left out, Standard. */
   speed: Type.Optional(Speed),
   /** How a conversation saved before Ultrafast existed says it is Fast. */
   fast: Type.Optional(Type.Boolean()),
 });
 
+export type ConversationInfo = Static<typeof Info>;
+
 /** Who a conversation belongs to, and what it is called. */
-export const InfoDoc = defineDoc<Static<typeof Info>>({
+export const InfoDoc = defineDoc<ConversationInfo>({
   kind: "dipper.conversation",
   version: 1,
   scope: "conversation",
@@ -31,15 +37,7 @@ export const InfoDoc = defineDoc<Static<typeof Info>>({
 });
 
 const OwnerIndex = Type.Object({
-  conversations: Type.Record(
-    Type.String(),
-    Type.Object({
-      title: Type.String(),
-      createdAt: Type.String(),
-      updatedAt: Type.String(),
-      unread: Type.Optional(Type.Boolean()),
-    }),
-  ),
+  conversations: Type.Record(Type.String(), Listing),
 });
 
 /** A person's conversations by ID, so listing them reads one document. */
@@ -97,11 +95,11 @@ export const PageDoc = defineDoc<PageState>({
 });
 
 const Clock = Type.Object({
-  /** When the person last wrote, as an ISO time, or "" before they have. */
+  /** When the person last wrote or a scheduled routine started, as an ISO time, or "" before either. */
   at: Type.String(),
 });
 
-/** The time the AI model is told: when the person last wrote (clock.ts). */
+/** The time the AI model is told (clock.ts). */
 export const ClockDoc = defineDoc<Static<typeof Clock>>({
   kind: "dipper.clock",
   version: 1,

@@ -144,6 +144,23 @@ function ready(doc: Draft<QuestionsState>): Answers | undefined {
   return { text, answered };
 }
 
+/** Send the collected answers and their transcript reference together once all sets close. */
+async function submitAnswers(
+  conversation: Conversation,
+  answers: Answers | undefined,
+): Promise<void> {
+  if (answers !== undefined) {
+    await conversation.submit(
+      {
+        type: "input",
+        content: answers.text,
+        entry: messageEntry({ answered: answers.answered }),
+      },
+      context,
+    );
+  }
+}
+
 /** The refusal for questions that aren't open: who answered them, when someone did. */
 function closedMessage(doc: Draft<QuestionsState>, questionsId: string): Refused {
   const first = doc.closed[questionsId];
@@ -249,7 +266,12 @@ export async function answerQuestions(
         running = outcome.run.id;
         startRunning(at, running);
       }
-      await touch(tx, store, { id: conversation.id, owner: by }, doc.pending.join(" "));
+      await touch(tx, {
+        id: conversation.id,
+        owner: by,
+        message: doc.pending.join(" "),
+        now: store.now,
+      });
       // A write a stopped process left running would hold these answers back for good.
       const cutOff = settleCutOff(doc, at);
       if (cutOff !== undefined) {
@@ -268,16 +290,7 @@ export async function answerQuestions(
       settled.run === undefined
         ? settled.text
         : await finish(conversation, settled.run, await runEach(run, conversation.id, settled.run));
-    if (text !== undefined) {
-      await conversation.submit(
-        {
-          type: "input",
-          content: text.text,
-          entry: messageEntry({ answered: text.answered }),
-        },
-        context,
-      );
-    }
+    await submitAnswers(conversation, text);
     return { ok: true };
   } finally {
     // A commit or grant write can fail before the allowed command starts. Release the in-process

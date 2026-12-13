@@ -1,87 +1,124 @@
-// A message on its way when its conversation is deleted is refused, and recreates nothing.
+// The conversation, its entry in Recent, and its usage mark change together.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import {
   ConversationNotFound,
   createConversation,
   deleteConversation,
-  findConversation,
   knownIds,
   listConversations,
+  markUnread,
+  ownConversation,
+  summaryOf,
   touch,
+  unrecordedConversations,
   type Store,
 } from "./conversations.ts";
 import { followedIn } from "../follow/follow.ts";
-import { FOLLOWED, FollowedDoc, InfoDoc } from "./docs.ts";
+import { ClockDoc, FOLLOWED, FollowedDoc, InfoDoc } from "./docs.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-describe("a deleted conversation", () => {
-  it("refuses a message found before the delete but committed after it", async () => {
-    const registry = createRegistry();
-    const harness = await Harness.open(
-      new MemoryStorage(),
-      { models: createModels(), registry },
-      context,
+async function testStore(): Promise<Store> {
+  const harness = await Harness.open(
+    new MemoryStorage(),
+    { models: createModels(), registry: createRegistry() },
+    context,
+  );
+  onTestFinished(async () => harness.close(context));
+  return {
+    harness,
+    ids: new Map(),
+    model: { provider: "faux", modelId: "faux-1" },
+    thinking: "high",
+    now: () => new Date("2026-11-18T14:00:00.000Z"),
+  };
+}
+
+it("only a person's reply names the conversation, clears unread and resets quiet turns", async () => {
+  const store = await testStore();
+  const { harness } = store;
+  const owner = "sam@acme.com";
+  const { id } = await createConversation(store, owner);
+  const conversation = await ownConversation(store, owner, id);
+  const turn = { id: conversation.id, owner };
+  await markUnread(store, conversation.id, true);
+  await harness.commit(async (tx) => {
+    const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
+    doc.conversations[id] = { owner, runs: [{ kind: "run", id: "run-1" }], quiet: 2 };
+  }, context);
+
+  async function checkActivity(
+    at: string,
+    { title, unread, quiet }: { title: string; unread: boolean; quiet: number },
+  ): Promise<void> {
+    const summary = await summaryOf(store, conversation);
+    expect(summary).toMatchObject({ id, title, unread, updatedAt: at, waiting: true });
+    const listed = await listConversations(store, owner);
+    expect(listed).toHaveLength(1);
+    expect(summary).toEqual(listed[0]);
+    expect((await harness.snapshot(ClockDoc, conversation.id, context))?.at).toBe(at);
+    const marks = await unrecordedConversations(store);
+    expect(marks.map((mark) => [String(mark.conversation.id), mark.owner, mark.updatedAt])).toEqual(
+      [[id, owner, at]],
     );
-    const store: Store = {
-      harness,
-      ids: new Map(),
-      model: { provider: "faux", modelId: "faux-1" },
-      thinking: "high",
-      now: () => new Date("2026-11-18T14:00:00.000Z"),
-    };
+    expect((await followedIn(harness))[0]?.quiet).toBe(quiet);
+  }
+
+  const at = "2026-11-18T15:00:00.000Z";
+  await harness.commit(async (tx) => touch(tx, { ...turn, scheduledAt: new Date(at) }), context);
+  await checkActivity(at, { title: "", unread: true, quiet: 2 });
+
+  const now = () => new Date("2026-11-18T16:00:00.000Z");
+  await harness.commit(
+    async (tx) => touch(tx, { ...turn, message: "First title\nMore", now }),
+    context,
+  );
+  await checkActivity(now().toISOString(), { title: "First title", unread: false, quiet: 0 });
+});
+
+describe("a deleted conversation", () => {
+  it("refuses messages and scheduled turns found before the delete but committed after it", async () => {
+    const store = await testStore();
+    const { harness } = store;
     const { id } = await createConversation(store, "sam@acme.com");
-    const found = await findConversation(store, "sam@acme.com", id);
-    expect(found).toBeDefined();
+    const found = await ownConversation(store, "sam@acme.com", id);
     await deleteConversation(store, "sam@acme.com", id);
-    const owner = { id: found?.id ?? harnessIdMissing(), owner: "sam@acme.com" };
+    const owner = { id: found.id, owner: "sam@acme.com" };
     expect(
-      await rejectionOf(harness.commit(async (tx) => touch(tx, store, owner, "Hello"), context)),
+      await rejectionOf(
+        harness.commit(
+          async (tx) => touch(tx, { ...owner, message: "Hello", now: store.now }),
+          context,
+        ),
+      ),
+    ).toBeInstanceOf(ConversationNotFound);
+    expect(
+      await rejectionOf(
+        harness.commit(async (tx) => touch(tx, { ...owner, scheduledAt: store.now() }), context),
+      ),
     ).toBeInstanceOf(ConversationNotFound);
     expect(await harness.snapshot(InfoDoc, owner.id, context)).toBeUndefined();
     expect(await listConversations(store, "sam@acme.com")).toEqual([]);
-    await harness.close(context);
   });
 
   it("isn't among the IDs the agent reads when it opens again", async () => {
-    const harness = await Harness.open(
-      new MemoryStorage(),
-      { models: createModels(), registry: createRegistry() },
-      context,
-    );
-    const store: Store = {
-      harness,
-      ids: new Map(),
-      model: { provider: "faux", modelId: "faux-1" },
-      thinking: "high",
-      now: () => new Date("2026-11-18T14:00:00.000Z"),
-    };
+    const store = await testStore();
+    const { harness } = store;
     const kept = await createConversation(store, "sam@acme.com");
     const deleted = await createConversation(store, "sam@acme.com");
     await deleteConversation(store, "sam@acme.com", deleted.id);
     expect([...(await knownIds(harness)).keys()]).toEqual([kept.id]);
-    await harness.close(context);
   });
 });
 
 describe("a conversation with a followed run", () => {
   it("is marked waiting until it is deleted, and then no longer followed", async () => {
-    const harness = await Harness.open(
-      new MemoryStorage(),
-      { models: createModels(), registry: createRegistry() },
-      context,
-    );
-    const store: Store = {
-      harness,
-      ids: new Map(),
-      model: { provider: "faux", modelId: "faux-1" },
-      thinking: "high",
-      now: () => new Date("2026-11-18T14:00:00.000Z"),
-    };
+    const store = await testStore();
+    const { harness } = store;
     const { id } = await createConversation(store, "sam@acme.com");
     const other = await createConversation(store, "sam@acme.com");
     await harness.commit(async (tx) => {
@@ -97,10 +134,5 @@ describe("a conversation with a followed run", () => {
     expect(listed.find((talk) => talk.id === other.id)?.waiting).toBeUndefined();
     await deleteConversation(store, "sam@acme.com", id);
     expect(await followedIn(harness)).toEqual([]);
-    await harness.close(context);
   });
 });
-
-function harnessIdMissing(): never {
-  throw new Error("The conversation wasn't found before the delete.");
-}
