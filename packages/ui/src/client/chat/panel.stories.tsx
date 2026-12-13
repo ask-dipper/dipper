@@ -72,7 +72,7 @@ const meta = {
   args: { api: fakeChatApi(), chat: sampleChat({}), onClose: () => undefined },
   decorators: [
     (Story) => (
-      <div className="flex h-screen justify-end bg-background pt-14">
+      <div className="flex h-screen justify-end bg-background pt-14 [--chrome:3.5rem]">
         <Story />
       </div>
     ),
@@ -471,5 +471,41 @@ export const LongText: Story = {
         },
       ],
     }),
+  },
+};
+
+/** The transcript scrolls above the composer and the selection stays with the question. */
+export const WorkbookSelection: Story = {
+  args: {
+    workbook: {
+      selection: { sheetId: "metrics", name: "Daily Order Metrics", range: "E8", revision: 7 },
+      refresh: () => undefined,
+    },
+    chat: {
+      ...sampleChat({
+        history: [
+          ...EARLIER,
+          {
+            type: "person",
+            text: "Add a tab with daily revenue, orders, customers and units by channel.",
+          },
+          {
+            type: "agent",
+            text: "I added **Daily Order Metrics**. It covers the last 30 complete days with one row per order date and channel.\n\nThe new tab is read-only. You can use it in formulas on the other sheets.",
+          },
+          { type: "person", text: "How many customers ordered on the first day?" },
+          {
+            type: "agent",
+            text: "On the first day, **4,525** customers ordered online and **35** at a store.\n\nA customer can order in both places. Count distinct customers across the two channels to get the daily total.",
+          },
+        ],
+      }),
+      thinking: {
+        level: "high",
+        levels: ["medium", "high"],
+        disabled: false,
+        select: () => undefined,
+      },
+    },
   },
 };

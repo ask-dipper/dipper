@@ -1,4 +1,4 @@
-// The chat panel's width as numbers (concept/chat.md): 400 pixels to start, between 320 and 720,
+// The chat panel's width as numbers (concept/chat.md): 400 pixels docked or 520 above a sheet, between 320 and 720,
 // and never more than 60% of the window. Each browser remembers the width a person set. A window
 // too narrow to leave the page 320 pixels beside the panel has no docked panel: the chat is a full
 // page there.
@@ -35,11 +35,9 @@ export function clampWidth(px: number, viewport: number): number {
 
 /**
  * A stored width, as the number or the text a browser keeps. Anything but a width between 320 and
- * 720 means the starting width.
+ * 720 leaves the surface to pick its own default.
  */
-export function parseWidth(value: unknown): number {
+export function parseWidth(value: unknown): number | undefined {
   const width = typeof value === "string" ? Number.parseFloat(value) : value;
-  return typeof width === "number" && width >= MIN_WIDTH && width <= MAX_WIDTH
-    ? width
-    : START_WIDTH;
+  return typeof width === "number" && width >= MIN_WIDTH && width <= MAX_WIDTH ? width : undefined;
 }

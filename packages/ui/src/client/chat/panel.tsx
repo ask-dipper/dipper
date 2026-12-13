@@ -434,6 +434,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
 }
 
 interface ComposerProps {
+  readonly context: ReactNode;
   readonly chat: ChatController;
   readonly empty: boolean;
   readonly about: About | undefined;
@@ -454,7 +455,7 @@ function composerPlaceholder(running: boolean, empty: boolean, hasRoutine: boole
   return hasRoutine ? "Steer this routine…" : "Ask a follow-up…";
 }
 
-function Composer({ chat, empty, about, expanded, fresh, now, onEscape }: ComposerProps) {
+function Composer({ chat, empty, about, expanded, fresh, now, onEscape, context }: ComposerProps) {
   const { running, history, sent, waiting, starting } = chat.view;
   const chord = useChatChord();
   const { routines } = chat;
@@ -469,7 +470,7 @@ function Composer({ chat, empty, about, expanded, fresh, now, onEscape }: Compos
   );
   const placeholder = composerPlaceholder(running, empty, routines?.current !== undefined);
   return (
-    <div className="min-w-0 shrink-0 px-4 pt-1 pb-5">
+    <div className={cn("min-w-0 shrink-0 px-4 pb-5", context !== null ? "pt-3" : "pt-1")}>
       {routines === undefined ? null : (
         <PendingFollowUpList
           followUps={routines.pendingFollowUps}
@@ -480,6 +481,7 @@ function Composer({ chat, empty, about, expanded, fresh, now, onEscape }: Compos
         />
       )}
       <AskBox
+        context={context}
         placeholder={placeholder}
         onSend={chat.send}
         onNew={chat.startNew}
@@ -634,7 +636,7 @@ function useEdges(
   workbook: boolean,
   chat: ChatController,
 ) {
-  const { width, handle } = useWidth(panel);
+  const { width, handle } = useWidth(panel, workbook);
   const floating = workbook && !expanded;
   const height = useHeight(panel, floating, floating && hasWarehousePreview(chat));
   if (!floating) {
@@ -706,8 +708,8 @@ export function ChatPanel({
             <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
           </QueriesProvider>
         )}
-        {workbook ? <SheetContext workbook={workbook} /> : null}
         <Composer
+          context={workbook ? <SheetContext workbook={workbook} /> : null}
           chat={chat}
           empty={empty}
           about={about}

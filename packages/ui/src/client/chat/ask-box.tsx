@@ -53,6 +53,8 @@ import type { ThinkingControl } from "./chat-controller.ts";
 
 interface AskBoxProps {
   readonly placeholder: string;
+  /** Live workbook context is separate from the editable message. */
+  readonly context?: ReactNode;
   /** Sends the text, with the images and CSV files added to the box when there are any. */
   readonly onSend: (message: Message) => void;
   /** Starts a new chat, which /new then does. Left out where the box has no chat to leave. */
@@ -498,6 +500,7 @@ export function AskBox(props: AskBoxProps): ReactNode {
       )}
     >
       <Menus skills={skills} mentions={mentions} names={names} />
+      {props.context}
       <AttachmentStrip attached={attached} />
       {selection.bar === undefined ? null : (
         <div className="min-w-0 pt-1.5 pb-1">

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- In spreadsheets, Ask Dipper opens at 520 × 660 pixels when space allows and keeps the active range in a chip above the message text. Previously saved panel sizes still apply. Upgrade step: none.
+
 ## 0.7.8
 
 - Ask Dipper keeps web reads outside scripts so each new site still needs your permission. Scripted changes now follow the same approval rules as other requests, including separate questions for access changes and warehouse tabs, and keep the exact email address you approve. Upgrade step: for Dipper Pi, update the workspace and Pi together.

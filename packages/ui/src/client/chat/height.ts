@@ -7,8 +7,8 @@ const BOTTOM = 52;
 const MARGIN = 10;
 const HEIGHT_KEY = "dipper.chat-height";
 const MIN_HEIGHT = 360;
-const START_HEIGHT = 512;
-const PREVIEW_HEIGHT = 656;
+const START_HEIGHT = 660;
+const PREVIEW_HEIGHT = 740;
 
 function storedHeight(): number | undefined {
   const px = Number(readKept(HEIGHT_KEY));

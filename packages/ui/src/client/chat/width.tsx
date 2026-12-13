@@ -12,8 +12,8 @@ import {
   WIDTH_KEY,
 } from "./width-math.ts";
 
-/** The stored width, or the starting one when there is none or the browser blocks storage. */
-const storedWidth = (): number => parseWidth(readKept(WIDTH_KEY));
+/** An unset width follows the current surface when switching between apps. */
+const storedWidth = (): number | undefined => parseWidth(readKept(WIDTH_KEY));
 
 /** Keeps the width for the next visit. False when the browser blocks storage. */
 const storeWidth = (width: number): boolean => writeKept(WIDTH_KEY, String(width));
@@ -32,13 +32,17 @@ export function useDocks(): boolean {
   return docks(useSyncExternalStore(onResize, windowWidth));
 }
 
-export function useWidth(panel: RefObject<HTMLElement | null>): {
+export function useWidth(
+  panel: RefObject<HTMLElement | null>,
+  workbook = false,
+): {
   width: number;
   handle: ResizeProps;
 } {
   const [chosen, setChosen] = useState(storedWidth);
   const viewport = useSyncExternalStore(onResize, windowWidth);
-  const width = clampWidth(chosen, viewport);
+  const initial = workbook ? 520 : START_WIDTH;
+  const width = clampWidth(chosen ?? initial, viewport);
   const choose = (next: number): void => {
     setChosen(next);
     storeWidth(next);
@@ -53,7 +57,7 @@ export function useWidth(panel: RefObject<HTMLElement | null>): {
       max: maxWidth(viewport),
       choose,
       reset: () => {
-        choose(START_WIDTH);
+        choose(initial);
       },
     },
   };
