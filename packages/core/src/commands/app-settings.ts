@@ -5,9 +5,8 @@ import { strict } from "../strict.ts";
 import Type from "typebox";
 import { changeApp } from "../apps/change.ts";
 import { AppId, AppSettingsResult } from "@dipper/contracts";
-import { checkedGroups, COMMITS, settingsChange, SettingsInput } from "../apps/settings.ts";
+import { COMMITS, settingsChange, SettingsInput } from "../apps/settings.ts";
 import { summarize } from "../apps/summary.ts";
-import { accessProblems, restrictedNotes } from "../apps/validate.ts";
 import { defineCommand } from "../command.ts";
 
 export const appSet = defineCommand({
@@ -22,16 +21,7 @@ export const appSet = defineCommand({
   example: { app: "weekly-sales", title: "Sales by week" },
   run: async ({ app: id, ...settings }, context) => {
     const change = await settingsChange(context, id, settings);
-    const { visibility, groups = [] } = settings;
-    if (visibility === undefined) {
-      return { result: await summarize(context, await changeApp(context, id, change)) };
-    }
-    const names = await checkedGroups(context, "app", groups, visibility === "workspace");
-    const shared = await changeApp(context, id, {
-      ...change,
-      check: async (next) => accessProblems(next, context.cube, names),
-    });
-    const restricted = await restrictedNotes(shared, context.cube, names);
-    return { result: { ...(await summarize(context, shared)), restricted } };
+    const { app, ...notes } = await changeApp(context, id, change);
+    return { result: { ...(await summarize(context, app)), ...notes } };
   },
 });

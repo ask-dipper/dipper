@@ -74,6 +74,8 @@ describe("app.set with a title", () => {
     const renamed = await runCommand("app.set", input, contextAs("li@acme.com", repoDir));
     expect(renamed).toMatchObject({ ok: true, result: { title: "Sales by week" } });
     expect(renamed).not.toHaveProperty("result.updatedBy");
+    expect(renamed).not.toHaveProperty("result.restricted");
+    expect(fake.metaReads).toEqual([]);
     expect(await fileIn(repoDir)).toContain("title: Sales by week\n");
   });
 
@@ -184,6 +186,23 @@ describe("app.set with a description", () => {
 });
 
 describe("app.set with visibility", () => {
+  it("checks sharing even when another setting changes, and skips Cube for a private app", async () => {
+    const repoDir = await clientRepo(false);
+    const li = contextAs("li@acme.com", repoDir);
+    const settings = { app: "sales", title: "Private sales", visibility: "restricted" };
+    expect(await runCommand("app.set", { ...settings, groups: ["marketing"] }, li)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(await fileIn(repoDir)).toBe(SALES);
+    const reads = fake.metaReads.length;
+    expect(await runCommand("app.set", settings, li)).toMatchObject({
+      ok: true,
+      result: { title: "Private sales", groups: [], restricted: [] },
+    });
+    expect(fake.metaReads).toHaveLength(reads);
+  });
+
   it("shares the app with groups that see its data", async () => {
     const repoDir = await clientRepo(true);
     fake.members.set("marketing", [{ name: "orders.cogs", kind: "measure" }]);
@@ -192,6 +211,8 @@ describe("app.set with visibility", () => {
       ok: true,
       result: { visibility: "restricted", groups: ["finance", "marketing"] },
     });
+    // The whole model and each group's view are checked once, before the commit.
+    expect(fake.metaReads).toHaveLength(3);
     expect(await fileIn(repoDir)).toBe(
       SALES.replace("groups: [finance]", "groups: [finance, marketing]"),
     );
@@ -223,6 +244,8 @@ describe("app.set with visibility", () => {
         ],
       },
     });
+    // Finance carries the scope. Only marketing needs a second view with all scopes.
+    expect(fake.metaReads).toHaveLength(4);
     const workspace = await runCommand("app.set", { app: "sales", visibility: "workspace" }, li);
     expect(workspace).toMatchObject({
       ok: true,
