@@ -25,6 +25,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   repeat: EVERYONE,
   spreadsheet: { role: "editor" },
   discover: EVERYONE,
+  context: EVERYONE,
 };
 
 /** The things Dipper itself can tell are done, from what it keeps for the person. */

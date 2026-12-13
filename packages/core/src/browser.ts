@@ -3,6 +3,21 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { CommandEnvelope } from "./command-envelope.ts";
 export {
+  noteTypes,
+  noteStates,
+  NoteDetail,
+  NoteView,
+  NoteDownload,
+  NoteList,
+  RemovedNote,
+  matchesNote,
+  type CheckNote,
+  type SaveNote,
+  type NoteInput,
+  type NoteType,
+  type NoteFilter,
+} from "./notes/schema.ts";
+export {
   categories,
   libraryFilters,
   Catalogue,
