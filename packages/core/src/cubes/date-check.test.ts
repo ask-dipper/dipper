@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { behindUtc } from "./day-check.ts";
+import { behindUtc } from "./date-check.ts";
 
 describe("behindUtc", () => {
   it("is true where midnight UTC falls on the day before, for all or part of the year", () => {
