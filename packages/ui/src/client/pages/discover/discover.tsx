@@ -16,6 +16,7 @@ import { Link, navigate, useSearch } from "../../navigation/router.tsx";
 import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { catalogueApi, discoverPath } from "./catalogue-api.ts";
+import { NewItem } from "./new-item.tsx";
 import { ItemDetail } from "./detail.tsx";
 import { Rows, Library, noMatches, filterButton } from "./rows.tsx";
 
@@ -105,6 +106,7 @@ function Browse({ items, library }: ViewProps) {
           onWords={search}
           className="w-full sm:ml-auto sm:w-72"
         />
+        <NewItem category={category} items={items} />
         <Button variant="ghost" asChild>
           <Link href={contextPath()}>
             <BookOpen />

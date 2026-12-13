@@ -76,3 +76,18 @@ export function matches(item: Listing, { text = "", category, library, ready }: 
       .every((word) => words.includes(word))
   );
 }
+
+export function listing(
+  item: Pick<Listing, "id" | "category" | "title" | "description" | "action"> & Partial<Listing>,
+): Listing {
+  return {
+    author: "Dipper",
+    audience: "Everyone in this workspace",
+    requirements: [],
+    status: "Ready",
+    ready: true,
+    saved: false,
+    library: [],
+    ...item,
+  };
+}

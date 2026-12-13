@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share]
 ---
 
 # Find and save work in Discover
@@ -22,12 +22,23 @@ Everyone can browse and save items they can see. Each item still has its own acc
 3. Open Library and choose Saved for later to find it again. Use the save control again to remove
    your bookmark.
 
+Editors and developers can open an app template, change the period in its sample preview,
+and choose Use template to start a private sketch in Apps. Ask Dipper to connect your
+metrics in this new draft. Review and publish it as you would any app.
+
+Choose New app template to start with metric labels or a layout from a published app.
+Review its title, labels and preview before sharing with the workspace. It starts privately.
+
 You can also ask Dipper to find an item in Discover or list your saved items.
 
 ## What changes and where
 
 Bookmarks are private. Dipper stores the item identifier in its data directory. Saving
 creates no copy and grants no access. Removing a bookmark leaves the original in place.
+
+Templates keep card positions and labels. The new app starts with the period you picked.
+The preview numbers, source permissions, prose, callouts, data bindings and Context notes
+stay behind. Driver trees use a table placeholder until you connect the metrics.
 
 ## If it goes wrong
 

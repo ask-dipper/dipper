@@ -15,6 +15,7 @@ import { usePageChat } from "../../page-chat.ts";
 import { Link, navigate } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { catalogueApi } from "./catalogue-api.ts";
+import { TemplatePanel } from "./template.tsx";
 import { ItemIcon, ListingStatus } from "./rows.tsx";
 
 export function SaveButton({ item }: { item: Listing }): ReactNode {
@@ -84,6 +85,13 @@ interface DetailProps {
   close: () => void;
 }
 function Details({ item, close }: DetailProps) {
+  if (item.category === "App templates") {
+    return (
+      <TemplatePanel id={item.id}>
+        <SaveButton item={item} />
+      </TemplatePanel>
+    );
+  }
   return (
     <>
       <div className="grid gap-2 text-sm">
