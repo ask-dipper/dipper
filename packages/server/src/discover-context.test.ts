@@ -136,3 +136,37 @@ it("restores Discover and Context across server restarts without sharing decisio
     cube.close();
   }
 });
+
+it("expires old private investigations at startup even when nobody opens Personal", async () => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), "dipper-working-"));
+  const cube = await startFakeCube();
+  try {
+    const config = testConfig({ dataDir: temp.path, cube: cube.cube });
+    const conversation = "investigation";
+    const createdAt = "2020-01-01T12:00:00.000Z";
+    const chat = {
+      ...(await contextFor(config, owner, { name: "chat" })),
+      origin: { conversation },
+      conversations: async () => Promise.resolve([{ id: conversation, createdAt }]),
+    };
+    const then = { ...chat, now: () => new Date(createdAt) };
+    const lead = { next: "Compare processing dates", evidence: ["app:products"] };
+    expect(await runCommand("working.save", { ...lead, topic: "Orders" }, chat)).toMatchObject({
+      ok: true,
+    });
+    expect(await runCommand("working.save", { ...lead, topic: "Refunds" }, then)).toMatchObject({
+      ok: true,
+    });
+    // Keep the reader's clock fixed so only the startup sweep can erase the old row.
+    const refunds = async () => runCommand("working.resume", { topic: "Refunds" }, then);
+    expect(await refunds()).toMatchObject({ ok: true });
+    await startTestServer({}, config);
+    expect(await refunds()).toMatchObject(denied);
+    expect(await runCommand("working.resume", { topic: "Orders" }, chat)).toMatchObject({
+      ok: true,
+    });
+  } finally {
+    await closeServers();
+    cube.close();
+  }
+});
