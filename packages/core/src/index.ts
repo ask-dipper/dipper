@@ -42,11 +42,6 @@ export {
   formatRoutineDivider,
   formatScheduledTime,
 } from "./schedule/words.ts";
-export {
-  BUSY_SKIP_ERROR,
-  WAITING_FOLLOWED_ERROR,
-  WAITING_QUESTION_ERROR,
-} from "./routines/decide.ts";
 export { runDueRoutines } from "./routines/scheduler.ts";
 export { memoryRoutines, type RoutineStore } from "./routines/store.ts";
 export type { Routine, RoutineGrant } from "./routines/schema.ts";
@@ -64,6 +59,7 @@ export type {
   RoutineRunOptions,
   RoutineStart,
   RoutineTurnResult,
+  RoutineWait,
 } from "./routines/runner.ts";
 export { duckdbMirror, privateHomeMirror } from "./usage/home-mirror.ts";
 export { refreshHomeMirror, refreshIsDue } from "./home/mirror/refresh.ts";

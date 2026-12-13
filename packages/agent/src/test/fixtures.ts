@@ -41,7 +41,8 @@ import type { AgentEvent, CommandRun, StepTracer, UsageAlert } from "../types.ts
 /** Waits for a routine the test expects to have started. */
 export async function routineTurn(start: RoutineStart): Promise<RoutineTurnResult> {
   if ("outcome" in start) {
-    throw new Error(`Expected a routine turn, but it ${start.outcome}: ${start.error}`);
+    const reason = start.outcome === "skipped" ? start.reason : start.error;
+    throw new Error(`Expected a routine turn, but it ${start.outcome}: ${reason}`);
   }
   return start.settled;
 }

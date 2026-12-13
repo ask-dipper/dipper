@@ -14,6 +14,7 @@ import type { PreviousRoutineRun, RoutineRunner, RoutineTurnResult } from "../ro
 import { MAX_ACTIVE_ROUTINES, RoutineView } from "../routines/schema.ts";
 import { memoryRoutines, type RoutineStore } from "../routines/store.ts";
 import { testContext } from "../test/context.ts";
+import { ceilingMessage } from "../usage/caps.ts";
 
 let routines: RoutineStore;
 let now: Date;
@@ -563,12 +564,11 @@ describe("routine.run and routine.runs", () => {
       Promise.resolve({
         outcome: "skipped",
         conversation: "conv-1",
-        error: "Ceiling reached.",
-        skipKind: "ceiling",
+        reason: "ceiling",
       });
     expect(await runCommand("routine.run", { id: created.id }, as(SAM))).toMatchObject({
       ok: false,
-      error: { code: "forbidden", message: "Ceiling reached." },
+      error: { code: "forbidden", message: ceilingMessage() },
     });
     expect((await routines.get(created.id))?.state).toBe("paused");
     expect(await routines.runs(created.id, { limit: 2 })).toEqual([
@@ -576,7 +576,7 @@ describe("routine.run and routine.runs", () => {
         at: now.toISOString(),
         outcome: "skipped",
         conversation: "conv-1",
-        error: "Ceiling reached.",
+        error: ceilingMessage(),
         summary: null,
         costUsd: null,
       },
@@ -622,43 +622,52 @@ describe("routine.run and routine.runs", () => {
     });
   });
 
-  it("passes previousRun on manual recurring routine.run and maps skipKind: busy to conflict", async () => {
-    const recurring = Value.Parse(
-      RoutineView,
-      await done(
-        "routine.create",
-        { name: "Weekly revenue", schedule: "0 9 * * 1", prompt: "Check revenue" },
-        as(SAM),
-      ),
-    );
-    await routines.addRun(recurring.id, {
-      at: "2026-11-16T14:00:00.000Z",
-      outcome: "quiet",
-      summary: "Flat week over week.",
-      error: null,
-      conversation: recurring.conversation ?? null,
-      costUsd: 0.01,
-    });
-    let capturedPrevious: PreviousRoutineRun | undefined;
-    nextStart = async (_routine, { previousRun }) => {
-      capturedPrevious = previousRun;
-      return Promise.resolve({
-        outcome: "skipped",
-        conversation: recurring.conversation ?? "conv-1",
-        error: "Skipped while the conversation is busy.",
-        skipKind: "busy",
+  it.each([
+    ["busy", "Skipped while the conversation is busy."],
+    ["question", "Skipped while waiting on an open confirmation or question."],
+    ["followed_run", "Skipped while waiting on a followed run."],
+  ] as const)(
+    "passes the previous summary and records the same %s reason it reports",
+    async (reason, message) => {
+      const recurring = Value.Parse(
+        RoutineView,
+        await done(
+          "routine.create",
+          { name: "Weekly revenue", schedule: "0 9 * * 1", prompt: "Check revenue" },
+          as(SAM),
+        ),
+      );
+      await routines.addRun(recurring.id, {
+        at: "2026-11-16T14:00:00.000Z",
+        outcome: "quiet",
+        summary: "Flat week over week.",
+        error: null,
+        conversation: recurring.conversation ?? null,
+        costUsd: 0.01,
       });
-    };
-    expect(await runCommand("routine.run", { id: recurring.id }, as(SAM))).toMatchObject({
-      ok: false,
-      error: { code: "conflict", message: "Skipped while the conversation is busy." },
-    });
-    expect(capturedPrevious).toEqual({
-      at: "2026-11-16T14:00:00.000Z",
-      outcome: "quiet",
-      summary: "Flat week over week.",
-    });
-  });
+      let capturedPrevious: PreviousRoutineRun | undefined;
+      nextStart = async (_routine, { previousRun }) => {
+        capturedPrevious = previousRun;
+        return Promise.resolve({
+          outcome: "skipped",
+          conversation: recurring.conversation ?? "conv-1",
+          reason,
+        });
+      };
+      expect(await runCommand("routine.run", { id: recurring.id }, as(SAM))).toMatchObject({
+        ok: false,
+        error: { code: "conflict", message },
+      });
+      expect(await routines.runs(recurring.id, { limit: 1 })).toMatchObject([
+        { outcome: "skipped", error: message, costUsd: null, summary: null },
+      ]);
+      expect(capturedPrevious).toEqual({
+        at: "2026-11-16T14:00:00.000Z",
+        outcome: "quiet",
+        summary: "Flat week over week.",
+      });
+    },
+  );
 });
 
 describe("routine.grant.revoke", () => {

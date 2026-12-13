@@ -1,15 +1,20 @@
 // Recurring routine failure and busy-wait pause rules (concept/routines.md#schedule-and-guardrails).
+import { ceilingMessage } from "../usage/caps.ts";
+import type { RoutineSkipReason, RoutineWait } from "./runner.ts";
 import type { Routine, RoutineRun } from "./schema.ts";
 
-export const BUSY_SKIP_ERROR = "Skipped while the conversation is busy.";
-export const WAITING_QUESTION_ERROR = "Skipped while waiting on an open confirmation or question.";
-export const WAITING_FOLLOWED_ERROR = "Skipped while waiting on a followed run.";
+// Run history keeps the message. These exact strings also identify past waits for the 7-day rule.
+const WAITING_MESSAGES: Readonly<Record<RoutineWait, string>> = {
+  busy: "Skipped while the conversation is busy.",
+  question: "Skipped while waiting on an open confirmation or question.",
+  followed_run: "Skipped while waiting on a followed run.",
+};
+const WAITING_SKIP_ERRORS = new Set(Object.values(WAITING_MESSAGES));
 
-const WAITING_SKIP_ERRORS = new Set([
-  BUSY_SKIP_ERROR,
-  WAITING_QUESTION_ERROR,
-  WAITING_FOLLOWED_ERROR,
-]);
+/** The same explanation goes in run history and the reply to a manual run. */
+export function skipMessage(reason: RoutineSkipReason): string {
+  return reason === "ceiling" ? ceilingMessage() : WAITING_MESSAGES[reason];
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INTRADAY_FAILURES = 3;

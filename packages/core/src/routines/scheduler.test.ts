@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import type { Person } from "../access/access.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { testContext } from "../test/context.ts";
+import { ceilingMessage } from "../usage/caps.ts";
 import type {
   PreviousRoutineRun,
   RoutineRunner,
@@ -187,13 +188,12 @@ describe("runDueRoutines", () => {
       Promise.resolve({
         outcome: "skipped",
         conversation: "conv-1",
-        error: "Monthly AI ceiling reached.",
-        skipKind: "ceiling",
+        reason: "ceiling",
       });
     expect(await runDueRoutines(parts())).toBe(1);
     const paused = await store.get("r1");
     expect(paused?.state).toBe("paused");
-    expect(paused?.pausedReason).toBe("Monthly AI ceiling reached.");
+    expect(paused?.pausedReason).toBe(ceilingMessage());
     expect(await runDueRoutines(parts())).toBe(0);
   });
 
@@ -400,18 +400,12 @@ describe("runDueRoutines", () => {
       costUsd: null,
     });
     now = new Date("2026-11-18T14:00:00.000Z");
-    startBehavior = async (routine) => {
-      const error =
-        routine.id === "waiting"
-          ? "Skipped while waiting on an open confirmation or question."
-          : "Ceiling reached.";
-      return Promise.resolve({
+    startBehavior = async (routine) =>
+      Promise.resolve({
         outcome: "skipped",
         conversation: routine.conversation ?? "conv-1",
-        error,
-        skipKind: routine.id === "waiting" ? "busy" : "ceiling",
+        reason: routine.id === "waiting" ? "question" : "ceiling",
       });
-    };
     expect(await runDueRoutines(parts())).toBe(2);
     expect((await store.get("waiting"))?.state).toBe("paused");
     expect(postedNotes.some((n) => n.routineId === "waiting")).toBe(true);

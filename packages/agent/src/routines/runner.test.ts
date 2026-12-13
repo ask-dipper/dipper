@@ -253,7 +253,7 @@ Check orders for the named campaign.`,
       requestId: "req-capped",
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
-    expect(started).toMatchObject({ outcome: "skipped", conversation: id, skipKind: "ceiling" });
+    expect(started).toEqual({ outcome: "skipped", conversation: id, reason: "ceiling" });
     expect(started).not.toHaveProperty("settled");
     expect(faux.state.callCount).toBe(0);
     const detail = await agent.get(SAM, id);
