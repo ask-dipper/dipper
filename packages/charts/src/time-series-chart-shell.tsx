@@ -15,11 +15,11 @@ import { type ChartPhase, isChartInteractionPhase } from "./chart-phase.ts";
 import { ChartRevealClip } from "./chart-reveal-clip.tsx";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains } from "./fixed-domains.tsx";
-import { extractReferenceAreaConfigs } from "./reference-area-config.ts";
+import { includeReferenceLines } from "./reference-line.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
 import { useChartPhaseOrchestrator } from "./use-chart-phase-orchestrator.ts";
 import { buildYScalesFromDomains, getPrimaryYScale } from "./y-axis-scales.ts";
-import { computeYDomainsByAxis, includeReferenceAreas } from "./y-domain-utils.ts";
+import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 import {
   bands,
   bucketTimeX,
@@ -157,7 +157,7 @@ function useTimeSeriesScales(
       lines: domainLines ?? lines,
       resolveDomain: (dataKeys) => resolveTimeSeriesYDomain(data, dataKeys),
     });
-    return includeReferenceAreas(base, extractReferenceAreaConfigs(children));
+    return includeReferenceLines(base, children);
   }, [children, data, domainLines, lines]);
   const yScales = useMemo(
     () =>

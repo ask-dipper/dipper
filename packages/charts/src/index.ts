@@ -19,7 +19,7 @@ export { fewLogTicks, logDomain } from "./log-ticks.ts";
 export { MarkerTooltipContent, useActiveMarkers } from "./markers/chart-markers.tsx";
 export { MarkerGroup } from "./markers/marker-group.tsx";
 export type { ChartMarker } from "./markers/marker-group.tsx";
-export { ReferenceArea } from "./reference-area.tsx";
+export { ReferenceLine } from "./reference-line.tsx";
 export { Scatter, ScatterChart } from "./scatter-chart.tsx";
 export { FadedSeries } from "./series-fade.tsx";
 export { stackOffsetsOf } from "./stack-offsets.ts";

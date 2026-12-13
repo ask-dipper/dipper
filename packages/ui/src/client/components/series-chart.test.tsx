@@ -79,7 +79,7 @@ describe("SeriesChart", () => {
     /** The y of each reference line the chart draws, and of the plot's top and bottom. */
     async function drawn(container: HTMLElement, count: number) {
       const lines = await waitFor(() => {
-        const found = [...container.querySelectorAll(".chart-reference-area line")];
+        const found = [...container.querySelectorAll(".chart-reference-line")];
         expect(found).toHaveLength(count);
         return found;
       });
@@ -106,6 +106,19 @@ describe("SeriesChart", () => {
         expect(text?.textContent).toContain("Target 900");
       },
     );
+
+    it("draws lines at both fixed bounds and leaves out levels beyond them", async () => {
+      const { container } = render(
+        <SeriesChart
+          kind="line"
+          data={one}
+          yAxis={{ min: 0, max: 400 }}
+          referenceLines={[{ value: -10 }, { value: 0 }, { value: 400 }, { value: 410 }]}
+        />,
+      );
+      const { ys, height } = await drawn(container, 2);
+      expect(ys).toEqual([height, 0]);
+    });
 
     it("draws the median of its values, in the series' color, between its extremes", async () => {
       const { container } = render(
@@ -139,7 +152,7 @@ describe("SeriesChart", () => {
       await waitFor(() => {
         expect(container.querySelectorAll("path.visx-linepath")).toHaveLength(1);
       });
-      expect(container.querySelector(".chart-reference-area")).toBeNull();
+      expect(container.querySelector(".chart-reference-line")).toBeNull();
     });
   });
 

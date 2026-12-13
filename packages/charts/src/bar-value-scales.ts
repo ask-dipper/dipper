@@ -1,10 +1,9 @@
 import { scaleLinear } from "@visx/scale";
 import type { ReactNode } from "react";
 import type { LineConfig } from "./chart-context.tsx";
-import { extractReferenceAreaConfigs } from "./reference-area-config.ts";
+import { includeReferenceLines } from "./reference-line.tsx";
 import { stackOffsetsOf } from "./stack-offsets.ts";
 import { buildYScalesForLines, wrapSingleYScale } from "./y-axis-scales.ts";
-import { includeReferenceAreas } from "./y-domain-utils.ts";
 
 type ScaleLinear = ReturnType<typeof scaleLinear<number>>;
 
@@ -88,11 +87,11 @@ function buildVerticalBarYScales(
       return max === 0 && min === 0 ? [0, 110] : [min * 1.1, max * 1.1];
     },
   });
-  const domains = includeReferenceAreas(
+  const domains = includeReferenceLines(
     Object.fromEntries(
       Object.entries(scales).map(([axis, scale]) => [axis, domainPair(scale.domain())]),
     ),
-    extractReferenceAreaConfigs(children),
+    children,
   );
   return Object.fromEntries(
     Object.entries(scales).map(([axis, scale]) => {
@@ -123,10 +122,7 @@ export function computeBarValueScales(options: BarValueScaleOptions): {
   const minVal = stacked ? (isHorizontal ? stackExtent.min : 0) : groupedBounds.min;
   const hMax = minVal < 0 && !stacked ? groupedBounds.max : maxVal;
 
-  const leftDomain = includeReferenceAreas(
-    { left: [minVal * 1.1, hMax * 1.1] },
-    extractReferenceAreaConfigs(children),
-  )["left"];
+  const leftDomain = includeReferenceLines({ left: [minVal * 1.1, hMax * 1.1] }, children)["left"];
   const fixedLeft = fixed["left"];
   const resolvedLeft = fixedLeft ?? leftDomain;
   const valueScale = scaleLinear({
