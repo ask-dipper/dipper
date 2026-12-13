@@ -171,11 +171,12 @@ describe("load.time.set", () => {
     expect(await file()).toBe(TIMED);
     expect((await logOf(repoDir))[0]).toBe("omar@acme.com: Run shopify_sessions_dlt_load at 00:00");
     const [until] = loads.reload.mock.calls[0] ?? [];
-    expect(until?.location).toBe("ingestion");
+    expect(until).toMatchObject({ location: "ingestion", only: SESSIONS.name });
     const moved = (cron: string) => [
       { ...SESSIONS, schedules: SESSIONS.schedules.map((each) => ({ ...each, cron })) },
     ];
     expect(until?.settled(moved("11 6 * * *"))).toBe(false);
+    expect(until?.settled(moved("0 1 * * *"))).toBe(false);
     expect(until?.settled(moved("0 0 * * *"))).toBe(true);
   });
 
@@ -206,6 +207,12 @@ describe("load.time.set", () => {
     });
     expect(await file()).toBe(CLIENT_YAML);
     expect(loads.reload).toHaveBeenCalledTimes(2);
+    const [restore] = loads.reload.mock.calls[1] ?? [];
+    expect(restore).toMatchObject({ location: "ingestion", only: SESSIONS.name });
+    expect(restore?.settled([SESSIONS])).toBe(true);
+    expect(restore?.settled([ORDERS])).toBe(false);
+    const changed = SESSIONS.schedules.map((each) => ({ ...each, cron: "0 0 * * *" }));
+    expect(restore?.settled([{ ...SESSIONS, schedules: changed }])).toBe(false);
   });
 
   it.each([

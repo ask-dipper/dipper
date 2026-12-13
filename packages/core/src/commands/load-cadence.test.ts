@@ -149,7 +149,7 @@ describe("load.cadence.set", () => {
     expect(await file()).toBe(CLIENT_YAML.replace("refresh: hourly", "refresh: daily"));
     expect((await logOf(repoDir))[0]).toBe("omar@acme.com: Run shopify_orders_dlt_load daily");
     const [until] = loads.reload.mock.calls[0] ?? [];
-    expect(until?.location).toBe("ingestion");
+    expect(until).toMatchObject({ location: "ingestion", only: ORDERS.name });
     const moved = (cron: string) => [
       { ...ORDERS, schedules: ORDERS.schedules.map((each) => ({ ...each, cron })) },
     ];
@@ -165,6 +165,21 @@ describe("load.cadence.set", () => {
       },
     ];
     expect(until?.settled(untagged)).toBe(false);
+  });
+
+  it("uses the load returned by the reload without listing it again", async () => {
+    const verified = {
+      ...ORDERS,
+      schedules: ORDERS.schedules.map((schedule) =>
+        schedule.name === input("daily").schedule ? { ...schedule, cron: "7 6 * * *" } : schedule,
+      ),
+    };
+    const { context, loads } = await setUp("omar@acme.com", [{ ok: true, load: verified }]);
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
+      ok: true,
+      result: { load: verified },
+    });
+    expect(loads.list).toHaveBeenCalledOnce();
   });
 
   it("puts the old cadence back, and reloads again, when Dagster can't load the new one", async () => {
@@ -184,6 +199,11 @@ describe("load.cadence.set", () => {
       "omar@acme.com: Run shopify_orders_dlt_load daily",
     ]);
     expect(loads.reload).toHaveBeenCalledTimes(2);
+    const [restore] = loads.reload.mock.calls[1] ?? [];
+    expect(restore).toMatchObject({ location: "ingestion", only: ORDERS.name });
+    expect(restore?.settled([ORDERS])).toBe(true);
+    const withoutTag = ORDERS.schedules.map(({ cadence: _cadence, ...schedule }) => schedule);
+    expect(restore?.settled([{ ...ORDERS, schedules: withoutTag }])).toBe(false);
   });
 
   it("reports both refusals when the old cadence is restored but Dagster won't reload it", async () => {

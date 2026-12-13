@@ -6,18 +6,10 @@ import type { Static } from "typebox";
 import { scheduleInWords } from "../schedule/words.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import type { Load, LoadSchedule } from "./runner.ts";
-import {
-  cadenceIn,
-  hasSetting,
-  timeIn,
-  withoutScheduleBlock,
-  withoutTime,
-  withTime,
-} from "./client-yaml.ts";
-import { changeLoadConfiguration } from "./configuration.ts";
+import { cadenceIn, timeIn, withoutTime, withTime } from "./client-yaml.ts";
+import { changeSchedule } from "./change-schedule.ts";
 import { readClientYaml } from "./current.ts";
-import { cronIn, loadsOf, namedSchedule } from "./guard.ts";
+import { namedSchedule } from "./guard.ts";
 import { loadShown } from "./shown.ts";
 import type { TimeSet } from "./time.ts";
 import { TIMED_CADENCES, type TimeChange } from "./time.ts";
@@ -96,63 +88,21 @@ async function planned(context: Context, input: TimeInput) {
   return { found, named, settings, cron, change };
 }
 
-interface Changing {
-  readonly load: Load;
-  readonly schedule: LoadSchedule;
-  readonly settings: { readonly cadence: string; readonly time: string };
-  readonly cron: string;
-}
-
-/** Writes the time, then checks that Dagster's cron line has become the one it gives. */
-async function applied(context: Context, changing: Changing, change: TimeChange) {
-  const { load, schedule, settings, cron } = changing;
-  const { location, name } = load;
-  const current = (loads: readonly Load[]) => cronIn(loads, name, schedule.name);
-  const putBack = (now: string | undefined) =>
-    change.from === undefined
-      ? withoutTime(now, settings.time)
-      : withTime(now, settings, change.from);
-  return changeLoadConfiguration(
-    context,
-    (before) => {
-      const hadOwn = hasSetting(before, settings.cadence);
-      return {
-        text: withTime(before, settings, change.to),
-        message: `Run ${name} at ${change.to}`,
-        result: {
-          undo: (now) => (!hadOwn ? withoutScheduleBlock(now, settings.cadence) : putBack(now)),
-          message: `Put back ${name} at ${change.from ?? "the time Pipelines picks"}`,
-          reload: async (runner) =>
-            runner.reload(
-              { location, only: name, settled: (loads) => current(loads) === schedule.cron },
-              context.signal,
-            ),
-          restored: `Dipper put back ${change.from ?? "the time Pipelines picks"} in client.yaml.`,
-        },
-      };
-    },
-    async (runner) => {
-      const outcome = await runner.reload(
-        { location, only: name, settled: (loads) => current(loads) === cron },
-        context.signal,
-      );
-      return outcome.ok ? { result: outcome.load } : outcome;
-    },
-    `Dagster couldn't load ${name} at ${change.to}`,
-  );
-}
-
 export async function setTime(context: Context, input: TimeInput): Promise<Static<typeof TimeSet>> {
-  const { found, named, settings, cron, change } = await planned(context, input);
+  const plan = await planned(context, input);
+  const { found, settings, cron, change } = plan;
   if (change.from === change.to) {
     return { change, load: await loadShown(context, found) };
   }
-  const verified = await applied(context, { load: found, schedule: named, settings, cron }, change);
-  const now =
-    verified ??
-    (await loadsOf(context).list(context.signal, input.load)).find(
-      (each) => each.name === input.load,
-    ) ??
-    found;
-  return { change, load: await loadShown(context, now) };
+  const updated = await changeSchedule(context, plan, {
+    kind: "time",
+    cadenceSetting: settings.cadence,
+    cron,
+    write: (before) => withTime(before, settings, change.to),
+    undo: (now) =>
+      change.from === undefined
+        ? withoutTime(now, settings.time)
+        : withTime(now, settings, change.from),
+  });
+  return { change, load: await loadShown(context, updated) };
 }

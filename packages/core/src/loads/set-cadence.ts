@@ -11,18 +11,16 @@ import { withOrigin } from "./origin.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
   cadenceIn,
-  hasSetting,
   timeIn,
   withCadence,
   withoutAuditSlot,
-  withoutScheduleBlock,
   withoutTime,
   withTime,
 } from "./client-yaml.ts";
-import { changeLoadConfiguration } from "./configuration.ts";
+import { changeSchedule } from "./change-schedule.ts";
 import { readClientYaml } from "./current.ts";
 import { loadShown } from "./shown.ts";
-import { cronIn, loadsOf, namedSchedule } from "./guard.ts";
+import { loadsOf, namedSchedule } from "./guard.ts";
 import { TIMED_CADENCES } from "./time.ts";
 
 interface CadenceInput {
@@ -38,7 +36,7 @@ async function timedSchedule(
   { load, schedule }: CadenceInput,
 ): Promise<{
   readonly found: Load;
-  readonly timed: LoadSchedule;
+  readonly named: LoadSchedule;
   readonly cadence: NonNullable<LoadSchedule["cadence"]>;
 }> {
   const { found, named } = await namedSchedule(context, { load, schedule });
@@ -48,7 +46,7 @@ async function timedSchedule(
       `${schedule} runs at times Pipelines sets, so its cadence can't change here.`,
     );
   }
-  return { found, timed: named, cadence: named.cadence };
+  return { found, named, cadence: named.cadence };
 }
 
 /** A time of day or audit slot client.yaml gives a schedule that becomes invalid at the new cadence. */
@@ -98,11 +96,11 @@ async function planned(
   input: CadenceInput,
 ): Promise<{
   readonly found: Load;
-  readonly cron: string;
+  readonly named: LoadSchedule;
   readonly change: CadenceChange;
   readonly dropped: Dropped | undefined;
 }> {
-  const { found, timed, cadence } = await timedSchedule(context, input);
+  const { found, named, cadence } = await timedSchedule(context, input);
   const { setting, allowed } = cadence;
   if (!allowed.includes(input.cadence)) {
     throw new CommandError(
@@ -131,76 +129,7 @@ async function planned(
         }
       : {}),
   };
-  return { found, cron: timed.cron, change, dropped: droppedTime(text, cadence, input.cadence) };
-}
-
-/** The schedule a cadence change is made to, with its cron line before the change. */
-interface Changing {
-  readonly load: Load;
-  readonly schedule: string;
-  readonly cron: string;
-}
-
-/** Changes one cadence and checks that Dagster's cron line has moved. */
-async function applied(
-  context: Context,
-  changing: Changing,
-  change: CadenceChange,
-  dropped: Dropped | undefined,
-) {
-  const {
-    load: { name, location },
-    schedule,
-    cron,
-  } = changing;
-  const { setting, from, to } = change;
-  const words = (cadence: string) => cadence.replaceAll("_", " ");
-  const currentCron = (loads: readonly Load[]) =>
-    cronIn(loads, name, schedule, { withCadence: true });
-  const moved = (loads: readonly Load[]) => {
-    const now = currentCron(loads);
-    return now !== undefined && now !== cron;
-  };
-  return changeLoadConfiguration(
-    context,
-    (before) => {
-      const hadOwn = hasSetting(before, setting);
-      const cleaned =
-        dropped === undefined || !hadOwn
-          ? before
-          : dropped.kind === "time"
-            ? withoutTime(before, dropped.settings.time)
-            : withoutAuditSlot(before, dropped.schedulePath, "daily");
-      return {
-        text: withCadence(cleaned, setting, to),
-        message: `Run ${name} ${words(to)}`,
-        result: {
-          undo: (now) => {
-            if (!hadOwn) {
-              return withoutScheduleBlock(now, setting);
-            }
-            const cadence = withCadence(now, setting, from);
-            if (dropped === undefined || dropped.at === undefined) {
-              return cadence;
-            }
-            return withTime(cadence, dropped.settings, dropped.at);
-          },
-          message: `Put back ${name} at ${words(from)}`,
-          reload: async (runner) =>
-            runner.reload(
-              { location, only: name, settled: (loads) => currentCron(loads) === cron },
-              context.signal,
-            ),
-          restored: `Dipper put back ${from} in client.yaml.`,
-        },
-      };
-    },
-    async (runner) => {
-      const outcome = await runner.reload({ location, only: name, settled: moved }, context.signal);
-      return outcome.ok ? { result: outcome.load } : outcome;
-    },
-    `Dagster couldn't load ${name} at ${to}`,
-  );
+  return { found, named, change, dropped: droppedTime(text, cadence, input.cadence) };
 }
 
 async function enableNewAudits(context: Context, load: Load): Promise<Load> {
@@ -228,24 +157,32 @@ export async function setCadence(
   context: Context,
   input: CadenceInput,
 ): Promise<Static<typeof CadenceSet>> {
-  const { found, cron, change, dropped } = await planned(context, input);
+  const plan = await planned(context, input);
+  const { found, named, change, dropped } = plan;
   if (change.from === change.to) {
     return { change, load: await loadShown(context, found) };
   }
-  const wasOn = found.schedules.some((each) => each.name === input.schedule && each.on);
-  const verified = await applied(
-    context,
-    { load: found, schedule: input.schedule, cron },
-    change,
-    dropped,
-  );
-  const listed =
-    verified ??
-    (await loadsOf(context).list(context.signal, input.load)).find(
-      (each) => each.name === input.load,
-    ) ??
-    found;
+  const { setting, from, to } = change;
+  const listed = await changeSchedule(context, plan, {
+    kind: "cadence",
+    cadenceSetting: setting,
+    write: (before, hasOwn) => {
+      const cleaned =
+        dropped === undefined || !hasOwn
+          ? before
+          : dropped.kind === "time"
+            ? withoutTime(before, dropped.settings.time)
+            : withoutAuditSlot(before, dropped.schedulePath, "daily");
+      return withCadence(cleaned, setting, to);
+    },
+    undo: (now) => {
+      const cadence = withCadence(now, setting, from);
+      return dropped?.at === undefined ? cadence : withTime(cadence, dropped.settings, dropped.at);
+    },
+  });
   const now =
-    wasOn && !TIMED_CADENCES.includes(change.to) ? await enableNewAudits(context, listed) : listed;
+    named.on && !TIMED_CADENCES.includes(change.to)
+      ? await enableNewAudits(context, listed)
+      : listed;
   return { change, load: await loadShown(context, now) };
 }
