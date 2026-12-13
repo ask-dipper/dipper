@@ -8,7 +8,7 @@ import {
   type DatasetResult,
   type DatasetSlice,
 } from "@dipper/contracts";
-import type { DriverDatasetState } from "./driver-tree-reconcile.ts";
+import { type DriverDatasetState, finiteNumber } from "./driver-tree-math.ts";
 
 export interface DriverNodeSplitSpec {
   readonly dimension: string;
@@ -46,28 +46,15 @@ interface SliceEntry {
   readonly sortScore: number;
 }
 
-interface RawPair {
-  readonly rawValue: string | null;
+interface SliceValue {
   readonly label: string;
   readonly value: number | null;
 }
 
 interface SplitEnv {
-  readonly baseStates: ReadonlyMap<string, DriverDatasetState>;
   readonly splits: ReadonlyMap<string, DriverNodeSplitState>;
   readonly states: Map<string, DriverDatasetState>;
   readonly origins: Map<string, DriverNodeOrigin>;
-}
-
-function finiteNumber(value: unknown): number | null {
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : null;
-  }
-  if (typeof value === "string" && value.trim() !== "") {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
 }
 
 function dimensionDisplay(
@@ -81,55 +68,7 @@ function dimensionDisplay(
   return { key, label: dimCol === undefined ? key : formatCell(raw, dimCol) };
 }
 
-function addRowValue(
-  out: Map<string | null, RawPair>,
-  raw: FormatCell | undefined,
-  val: number | null,
-  dimCol: Column | undefined,
-): void {
-  const { key, label } = dimensionDisplay(raw, dimCol);
-  const prev = out.get(key);
-  const value = prev === undefined ? val : val === null ? prev.value : (prev.value ?? 0) + val;
-  out.set(key, { rawValue: key, label, value });
-}
-
-function rowValuesByKey(
-  rows: readonly Readonly<Record<string, FormatCell | undefined>>[],
-  dimension: string,
-  field: string,
-  dimCol: Column | undefined,
-): Map<string | null, RawPair> {
-  const out = new Map<string | null, RawPair>();
-  for (const row of rows) {
-    addRowValue(out, row[dimension], finiteNumber(row[field]), dimCol);
-  }
-  return out;
-}
-
-function periodValue(pair: RawPair | undefined, fallback: number | null): number | null {
-  return pair === undefined ? fallback : pair.value;
-}
-
-function sortScoreFor(current: number | null, prior: number | null, comparing: boolean): number {
-  if (comparing && current !== null && prior !== null) {
-    return Math.abs(current - prior);
-  }
-  return Math.abs(current ?? 0);
-}
-
-function sliceEntryFor(
-  key: string | null,
-  pairs: { readonly cur: RawPair | undefined; readonly cmp: RawPair | undefined },
-  opts: { readonly comparing: boolean; readonly additive: boolean },
-): SliceEntry {
-  const label = pairs.cur?.label ?? pairs.cmp?.label ?? "(blank)";
-  const fallback = opts.additive ? 0 : null;
-  const current = periodValue(pairs.cur, fallback);
-  const prior = opts.comparing ? periodValue(pairs.cmp, fallback) : null;
-  const sortScore = sortScoreFor(current, prior, opts.comparing);
-  return { rawValue: key, label, current, prior, sortScore };
-}
-
+/** Visit current rows first so equally ranked slices keep their order in the result. */
 function pairSlices(
   result: DatasetResult,
   dimension: string,
@@ -137,26 +76,57 @@ function pairSlices(
   additive: boolean,
 ): SliceEntry[] {
   const dimCol = result.columns.find((col) => col.name === dimension);
-  const curMap = rowValuesByKey(result.current.rows, dimension, field, dimCol);
-  const cmp = result.comparison;
-  const cmpMap = cmp === null ? undefined : rowValuesByKey(cmp.rows, dimension, field, dimCol);
-  const keys = new Set<string | null>([...curMap.keys(), ...(cmpMap?.keys() ?? [])]);
-  const opts = { comparing: cmpMap !== undefined, additive };
-  const entries = [...keys].map((key) =>
-    sliceEntryFor(key, { cur: curMap.get(key), cmp: cmpMap?.get(key) }, opts),
-  );
+  const pairs = new Map<string | null, { current?: SliceValue; prior?: SliceValue }>();
+
+  function collect(period: "current" | "prior", rows: DatasetResult["current"]["rows"]) {
+    for (const row of rows) {
+      const { key, label } = dimensionDisplay(row[dimension], dimCol);
+      const pair = pairs.get(key) ?? {};
+      const previous = pair[period];
+      let value = finiteNumber(row[field]);
+      if (previous !== undefined) {
+        value = value === null ? previous.value : (previous.value ?? 0) + value;
+      }
+      pair[period] = { label, value };
+      pairs.set(key, pair);
+    }
+  }
+
+  collect("current", result.current.rows);
+  if (result.comparison !== null) {
+    collect("prior", result.comparison.rows);
+  }
+
+  // A missing slice contributes zero to a sum. A present but empty value stays unknown.
+  const missing = additive ? 0 : null;
+  const missingPrior = result.comparison === null ? null : missing;
+  const entries = Array.from(pairs, ([rawValue, pair]) => {
+    const label = pair.current?.label ?? pair.prior?.label ?? "(blank)";
+    const current = pair.current === undefined ? missing : pair.current.value;
+    const prior = pair.prior === undefined ? missingPrior : pair.prior.value;
+    const sortScore =
+      current !== null && prior !== null ? Math.abs(current - prior) : Math.abs(current ?? 0);
+    return { rawValue, label, current, prior, sortScore };
+  });
   return entries.toSorted(
     (a, b) => b.sortScore - a.sortScore || Math.abs(b.current ?? 0) - Math.abs(a.current ?? 0),
   );
 }
 
+interface ChildBuildContext {
+  readonly parent: DriverNode;
+  readonly parentId: string;
+  readonly parentOrigin: DriverNodeOrigin;
+  readonly spec: DriverNodeSplitSpec;
+  readonly result: DatasetResult;
+  readonly columns: DatasetResult["columns"];
+}
+
 function buildSliceDataset(
-  template: DatasetResult,
-  columns: DatasetResult["columns"],
-  field: string,
-  values: { readonly current: number | null; readonly prior: number | null },
+  { result: template, columns, parent }: ChildBuildContext,
+  { current, prior }: Pick<SliceEntry, "current" | "prior">,
 ): DatasetResult {
-  const { current, prior } = values;
+  const { field } = parent;
   return {
     columns,
     current: {
@@ -177,48 +147,18 @@ function buildSliceDataset(
   };
 }
 
-function placeholderSplitResult(
-  parent: DriverNode,
-  parentId: string,
-  opts: { readonly suffix: string; readonly label: string; readonly state: DriverDatasetState },
-  env: SplitEnv,
-): DriverNode {
-  const childId = `${parentId}__split__${opts.suffix}`;
-  const dsKey = `__split__:${childId}`;
-  env.states.set(dsKey, opts.state);
-  return {
-    ...parent,
-    relation: "sum",
-    collapsed: false,
-    children: [{ id: childId, label: opts.label, dataset: dsKey, field: parent.field }],
-  };
-}
-
-interface ChildBuildContext {
-  readonly parent: DriverNode;
-  readonly parentId: string;
-  readonly parentOrigin: DriverNodeOrigin;
-  readonly spec: DriverNodeSplitSpec;
-  readonly result: DatasetResult;
-  readonly metricCol: Column;
-  readonly columns: DatasetResult["columns"];
-}
-
 function buildSliceChild(
   ctx: ChildBuildContext,
   entry: SliceEntry,
   index: number,
   env: SplitEnv,
 ): DriverNode {
-  const { parent, parentId, parentOrigin, spec, result, columns } = ctx;
+  const { parent, parentId, parentOrigin, spec } = ctx;
   const childId = `${parentId}__split__${String(index)}`;
   const dsKey = `__split__:${childId}`;
   env.states.set(dsKey, {
     status: "ready",
-    result: buildSliceDataset(result, columns, parent.field, {
-      current: entry.current,
-      prior: entry.prior,
-    }),
+    result: buildSliceDataset(ctx, entry),
   });
   const childOrigin: DriverNodeOrigin = {
     dataset: parentOrigin.dataset,
@@ -244,7 +184,7 @@ function buildOtherNode(
   tail: readonly SliceEntry[],
   env: SplitEnv,
 ): DriverNode {
-  const { parent, parentId, parentOrigin, result, columns } = ctx;
+  const { parent, parentId, parentOrigin, result } = ctx;
   const otherId = `${parentId}__split__other`;
   const dsKey = `__split__:${otherId}`;
   const current = tail.reduce((acc, item) => acc + (item.current ?? 0), 0);
@@ -252,7 +192,7 @@ function buildOtherNode(
     result.comparison === null ? null : tail.reduce((acc, item) => acc + (item.prior ?? 0), 0);
   env.states.set(dsKey, {
     status: "ready",
-    result: buildSliceDataset(result, columns, parent.field, { current, prior }),
+    result: buildSliceDataset(ctx, { current, prior }),
   });
   env.origins.set(otherId, { ...parentOrigin, isAdHoc: true, isRolledUpOther: true });
   return {
@@ -266,54 +206,58 @@ function buildOtherNode(
   };
 }
 
-function readySplitNode(
+function applySplitState(
   parent: DriverNode,
   parentId: string,
-  splitCtx: {
-    readonly origin: DriverNodeOrigin;
-    readonly split: Extract<DriverNodeSplitState, { readonly status: "ready" }>;
-  },
+  { origin, split }: { readonly origin: DriverNodeOrigin; readonly split: DriverNodeSplitState },
   env: SplitEnv,
 ): DriverNode {
-  const { spec, result } = splitCtx.split;
+  const { spec } = split;
+  function placeholder(state: Exclude<DriverDatasetState, { status: "ready" }>): DriverNode {
+    const id = `${parentId}__split__${state.status}`;
+    const dataset = `__split__:${id}`;
+    const label =
+      state.status === "loading" ? `Splitting by ${spec.dimensionTitle}…` : spec.dimensionTitle;
+    env.states.set(dataset, state);
+    return {
+      ...parent,
+      relation: "sum",
+      collapsed: false,
+      children: [{ id, label, dataset, field: parent.field }],
+    };
+  }
+
+  if (split.status === "loading") {
+    return placeholder({ status: "loading" });
+  }
+  if (split.status === "error") {
+    return placeholder({ status: "error", message: split.message, code: split.code });
+  }
+  const { result } = split;
   const metricCol = result.columns.find((col) => col.name === parent.field);
   if (metricCol === undefined) {
-    return placeholderSplitResult(
-      parent,
-      parentId,
-      {
-        suffix: "error",
-        label: spec.dimensionTitle,
-        state: { status: "error", message: `Field ${parent.field} missing from split result.` },
-      },
-      env,
-    );
+    return placeholder({
+      status: "error",
+      message: `Field ${parent.field} missing from split result.`,
+    });
   }
   const additive = metricCol.aggType === "sum" || metricCol.aggType === "count";
   const slices = pairSlices(result, spec.dimension, parent.field, additive);
   if (slices.length === 0) {
-    return placeholderSplitResult(
-      parent,
-      parentId,
-      {
-        suffix: "error",
-        label: spec.dimensionTitle,
-        state: { status: "error", message: `No ${spec.dimensionTitle} values for this period.` },
-      },
-      env,
-    );
+    return placeholder({
+      status: "error",
+      message: `No ${spec.dimensionTitle} values for this period.`,
+    });
   }
-  const keep =
-    slices.length === MAX_SPLIT_CHILDREN + 1
-      ? slices.length
-      : Math.min(slices.length, MAX_SPLIT_CHILDREN);
+
+  // With just one slice left over, show it by name instead of rolling it into Other.
+  const keep = slices.length === MAX_SPLIT_CHILDREN + 1 ? slices.length : MAX_SPLIT_CHILDREN;
   const ctx: ChildBuildContext = {
     parent,
     parentId,
-    parentOrigin: splitCtx.origin,
+    parentOrigin: origin,
     spec,
     result,
-    metricCol,
     columns: [metricCol],
   };
   const children = slices.slice(0, keep).map((entry, idx) => buildSliceChild(ctx, entry, idx, env));
@@ -321,40 +265,6 @@ function readySplitNode(
     children.push(buildOtherNode(ctx, slices.slice(keep), env));
   }
   return { ...parent, relation: additive ? "sum" : "directional", collapsed: false, children };
-}
-
-function applySplitState(
-  node: DriverNode,
-  id: string,
-  ctx: { readonly origin: DriverNodeOrigin; readonly split: DriverNodeSplitState },
-  env: SplitEnv,
-): DriverNode {
-  const { origin, split } = ctx;
-  if (split.status === "loading") {
-    return placeholderSplitResult(
-      node,
-      id,
-      {
-        suffix: "loading",
-        label: `Splitting by ${split.spec.dimensionTitle}…`,
-        state: { status: "loading" },
-      },
-      env,
-    );
-  }
-  if (split.status === "error") {
-    return placeholderSplitResult(
-      node,
-      id,
-      {
-        suffix: "error",
-        label: split.spec.dimensionTitle,
-        state: { status: "error", message: split.message, code: split.code },
-      },
-      env,
-    );
-  }
-  return readySplitNode(node, id, { origin, split }, env);
 }
 
 function applyNode(
@@ -365,12 +275,6 @@ function applyNode(
 ): DriverNode {
   const id = driverNodeId(node, path);
   env.origins.set(id, origin);
-  if (!origin.isAdHoc && !env.states.has(node.dataset)) {
-    const base = env.baseStates.get(node.dataset);
-    if (base !== undefined) {
-      env.states.set(node.dataset, base);
-    }
-  }
   const split = env.splits.get(id);
   if (split !== undefined) {
     return applySplitState(node, id, { origin, split }, env);
@@ -405,7 +309,6 @@ export function applyDriverSplits(
   readonly origins: ReadonlyMap<string, DriverNodeOrigin>;
 } {
   const env: SplitEnv = {
-    baseStates: datasetStates,
     splits,
     states: new Map(datasetStates),
     origins: new Map(),
