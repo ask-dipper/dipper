@@ -1,6 +1,7 @@
 // How a plan's step stands once it names a run (concept/chat.md#plans): the run's state decides.
 // It is domain logic the chat page and the agent share, so it is browser-safe and outside the wire
 // schemas.
+import type { LoadRun } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 
 /** How one step of a plan stands. `waiting` is waiting on the person. */
@@ -14,7 +15,7 @@ export const PlanStatus = Type.Union([
 export type PlanStatus = Static<typeof PlanStatus>;
 
 /** How a run stands, as run.get says it. */
-export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "canceled";
+export type RunStatus = LoadRun["status"];
 
 /**
  * The state a run gives the step that names it. A run that succeeded is a step done, unless the
