@@ -4,7 +4,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { connectorTitle } from "../loads/titles.ts";
-import { mapNames, parseClientYaml } from "../sources/client-yaml.ts";
+import { clientBlocks, parseClientYaml, type ClientBlocks } from "../sources/client-yaml.ts";
 import { enabledBy } from "../sources/history.ts";
 import { CONNECTION, installedSources, type Preset, type Staging } from "../sources/library.ts";
 import { placementOf } from "../sources/placement.ts";
@@ -17,8 +17,7 @@ interface Workspace {
   readonly models: Subject[];
   readonly readers: Readers;
   readonly staging: Staging | undefined;
-  readonly text: string | undefined;
-  readonly yaml: ReturnType<typeof parseClientYaml>;
+  readonly blocks: ClientBlocks;
   readonly folder: string;
   readonly canInspect: boolean;
   readonly developer: boolean;
@@ -40,7 +39,7 @@ async function connectionNames(ws: Workspace, preset: Preset): Promise<(string |
   if (!preset.connections) {
     return [undefined];
   }
-  const names = new Set(mapNames(ws.yaml.getIn(["sources", preset.source], true)));
+  const names = new Set(ws.blocks.namesUnder(["sources", preset.source]));
   const [before = "", after = ""] = preset.file.split(CONNECTION);
   const files = await credentialFiles(ws.folder);
   for (const file of files) {
@@ -77,9 +76,9 @@ async function inspect(
 ): Promise<ConnectorSource> {
   const { source, connections: named } = preset;
   const placement = named && connection === undefined ? undefined : placementOf(preset, connection);
-  const active = placement !== undefined && ws.yaml.hasIn(placement.path);
+  const active = placement !== undefined && ws.blocks.has(placement.path);
   const tables = sourceTables(ws, source, connection);
-  const readers = directReaders(ws.readers, placement, tables, ws.text);
+  const readers = directReaders(ws.readers, placement, tables, ws.blocks);
   const key = placement ? await present(ws.folder, placement.file) : "Missing";
   const fastest = preset.cadences[0];
   return {
@@ -123,9 +122,8 @@ async function tools(ctx: Context, models: Subject[]): Promise<ConnectorView[]> 
   const ws = {
     models,
     readers,
-    text,
     staging,
-    yaml: parseClientYaml(text ?? "{}"),
+    blocks: clientBlocks(parseClientYaml(text ?? "{}")),
     folder: await credentialDirectory(ctx),
     developer,
     canInspect: developer || ctx.person.support,

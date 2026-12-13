@@ -1,6 +1,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readFeeds, type Feeds } from "../marts/feeds.ts";
+import type { ClientBlocks } from "../sources/client-yaml.ts";
 import { declaredNameOf } from "../sources/dbt-source.ts";
 import { sourceLoads } from "../sources/load-owner.ts";
 import type { Placement } from "../sources/placement.ts";
@@ -32,12 +33,12 @@ export function directReaders(
   state: Readers,
   placement: Placement | undefined,
   tables: string[],
-  text: string | undefined,
+  blocks: ClientBlocks,
 ): string[] {
   const raw = new Set<string>();
   if (placement) {
     raw.add(placement.connection ?? placement.preset.source);
-    const { owns } = sourceLoads(placement, text);
+    const { owns } = sourceLoads(placement, blocks);
     for (const load of state.loads) {
       if (load.dataset !== undefined && owns(load.name)) {
         raw.add(declaredNameOf(load.dataset));
