@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { SourceIcon } from "../data-health/source-icon.tsx";
 import { Link } from "../../navigation/router.tsx";
 import { discoverPath } from "./catalogue-api.ts";
 
@@ -59,6 +60,32 @@ interface RowsProps {
   items: readonly Listing[];
   library: boolean;
 }
+export function ConnectorTiles({ items }: { items: Listing[] }): ReactNode {
+  return (
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((item) => (
+        <Link
+          key={item.id}
+          href={discoverPath(item.id)}
+          className="grid min-w-0 content-start gap-3 rounded-card bg-card p-5 text-sm shadow-card hover:shadow-pop"
+        >
+          <div className="flex items-center gap-3">
+            <SourceIcon
+              kind={item.id === "builder:pipe" ? "pipe" : "library"}
+              name={item.id.slice("connector:".length)}
+            />
+            <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{item.title}</span>
+            {item.saved && <span className="text-xs text-info">Saved</span>}
+          </div>
+          <span className="text-xs text-fg-2">
+            {item.description} · <ListingStatus item={item} />
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function Rows({ items, library }: RowsProps): ReactNode {
   return (
     <div className="@container overflow-hidden rounded-card bg-card shadow-card">

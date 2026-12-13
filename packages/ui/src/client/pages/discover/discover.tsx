@@ -18,7 +18,7 @@ import { usePageTitle } from "../../states/title.ts";
 import { catalogueApi, discoverPath } from "./catalogue-api.ts";
 import { NewItem } from "./new-item.tsx";
 import { ItemDetail } from "./detail.tsx";
-import { Rows, Library, noMatches, filterButton } from "./rows.tsx";
+import { ConnectorTiles, Rows, Library, noMatches, filterButton } from "./rows.tsx";
 
 const views = [
   { value: "Explore", label: "Explore" },
@@ -57,7 +57,11 @@ function Explore({ items, category, choose }: ExploreProps) {
                 <h2 className="text-lg font-semibold tracking-tight">
                   {kind === "Questions" ? "Question gallery" : kind}
                 </h2>
-                <Rows items={group} library={false} />
+                {kind === "Connectors" ? (
+                  <ConnectorTiles items={group} />
+                ) : (
+                  <Rows items={group} library={false} />
+                )}
               </section>
             );
           })}

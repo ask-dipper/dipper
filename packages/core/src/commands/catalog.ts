@@ -79,6 +79,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
   }),
   ...cliTask("connect", {
+    connector: "Inspect a connector and its sources in Discover.",
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",

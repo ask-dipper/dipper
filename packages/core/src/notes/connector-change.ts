@@ -21,9 +21,7 @@ export async function watched(ctx: Context): Promise<readonly Preset[]> {
   }
   try {
     const presets = await readLibrary(ctx.sources);
-    return presets.filter(
-      (p) => p.connector !== undefined && homes.has(`connector:${p.connector}`),
-    );
+    return presets.filter((p) => homes.has(`connector:${p.connector ?? p.source}`));
   } catch (error) {
     if (
       error instanceof CommandError &&
@@ -54,9 +52,7 @@ export function changedSources(
   });
 }
 export function changeConnectors(ctx: Context, presets: readonly Preset[]): void {
-  const homes = presets.flatMap((p) =>
-    p.connector === undefined ? [] : [`connector:${p.connector}`],
-  );
+  const homes = presets.map((p) => `connector:${p.connector ?? p.source}`);
   if (homes.length > 0) {
     changeHomes(ctx, homes);
   }
