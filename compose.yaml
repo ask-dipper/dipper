@@ -42,11 +42,8 @@ services:
     image: cubejs/cube:v1.8.15
     ports: ["127.0.0.1:${DIPPER_CUBE_PORT:-4000}:4000"]
     restart: ${DIPPER_RESTART:-no}
-    # The client's secret and warehouse settings, such as CUBEJS_API_SECRET and CUBEJS_DB_TYPE,
-    # come from its own .env, never from this file. Acme has none.
-    env_file:
-      - path: ${DIPPER_CLIENT_DIR:-./fixtures/client}/.env
-        required: false
+    # stack/cube-settings.sh adds only this client's Cube and warehouse settings.
+    # Never give Cube the web app's sign-in, email or provider credentials.
     environment:
       CUBEJS_CACHE_AND_QUEUE_DRIVER: memory
     volumes:

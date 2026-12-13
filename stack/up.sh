@@ -20,7 +20,13 @@ if ! docker compose run --rm --no-deps -T postgres bash -s <stack/postgres-passw
   exit 1
 fi
 # Cube reads the lake as it was when Cube started, so the stack restarts.
-docker compose up -d --wait --force-recreate --build
+start=(docker compose up -d --wait --force-recreate --build)
+if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
+  # Insert the client's Cube settings after the base and before lake overrides.
+  COMPOSE_FILE=${COMPOSE_FILE%%:*}:-:${COMPOSE_FILE#*:} bash stack/cube-settings.sh "${start[@]}"
+else
+  "${start[@]}"
+fi
 # The image each code run and statistics call starts from (concept/sandbox.md). Nothing runs from
 # it until code.run or a stats command.
 docker build --quiet --tag "$DIPPER_SANDBOX_IMAGE" --file stack/sandbox/Dockerfile . >/dev/null
