@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "bun:test";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "bun:test";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,6 +10,7 @@ import { fakeApi } from "../../../test/client/fake-api.ts";
 import { HubMenuItems, type HubPinCalls } from "./hub-items.tsx";
 
 const GROWTH = { id: "growth", title: "Growth" };
+const OPEN_TAB = "/hubs/growth/ads?region=North";
 
 function chat(): PageChat {
   return { conversations: [], ask: vi.fn(), open: vi.fn() };
@@ -18,7 +19,10 @@ function chat(): PageChat {
 async function open(
   edit: boolean,
   pageChat: PageChat | undefined,
-  pinHub = vi.fn<HubPinCalls["pinHub"]>().mockResolvedValue([]),
+  {
+    pinHub = vi.fn<HubPinCalls["pinHub"]>().mockResolvedValue([]),
+    current = false,
+  }: Partial<HubPinCalls> & { current?: boolean } = {},
 ) {
   render(
     <PageChatProvider value={pageChat}>
@@ -27,6 +31,7 @@ async function open(
         <DropdownMenuContent>
           <HubMenuItems
             hub={{ ...GROWTH, can: { edit } }}
+            current={current}
             pinned={false}
             onPinned={vi.fn()}
             notify={vi.fn()}
@@ -44,10 +49,6 @@ async function open(
 const items = (): (string | null)[] =>
   Array.from(document.querySelectorAll('[role="menuitem"]'), (item) => item.textContent);
 
-afterEach(() => {
-  cleanup();
-});
-
 it("gives a viewer Pin to Home and Copy link only", async () => {
   await open(false, chat());
   expect(items()).toEqual(["Pin to Home", "Copy link"]);
@@ -59,9 +60,20 @@ it("pins the hub", async () => {
   expect(pinHub).toHaveBeenCalledWith("growth");
 });
 
+it.each([
+  [OPEN_TAB, true],
+  ["/hubs/growth", false],
+] as const)("copies the hub link %s", async (path, current) => {
+  window.history.replaceState(null, "", OPEN_TAB);
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  await open(false, chat(), { current });
+  fireEvent.click(screen.getByRole("menuitem", { name: "Copy link" }));
+  expect(writeText).toHaveBeenCalledWith(`${window.location.origin}${path}`);
+});
+
 it("won't pin again after reopening the hub menu during a pin", async () => {
   const pinHub = vi.fn<HubPinCalls["pinHub"]>(async () => new Promise(() => undefined));
-  await open(false, chat(), pinHub);
+  await open(false, chat(), { pinHub });
   fireEvent.click(screen.getByRole("menuitem", { name: "Pin to Home" }));
   fireEvent.keyDown(screen.getByRole("button", { name: "Settings" }), { key: "Enter" });
   const pin = await screen.findByRole("menuitem", { name: "Pin to Home" });

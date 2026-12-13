@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../../vendor/shadcn/dropdown-menu.tsx";
+import { copy } from "../components/copy.ts";
 import { MENU_ITEM } from "../components/more-menu.tsx";
 import type { ShowToast } from "../components/toast.tsx";
 import { useAppMenu } from "./context.tsx";
@@ -41,64 +42,38 @@ export interface AppMenuItemsProps extends MenuCallbacks {
 
 export function AppMenuItems(props: AppMenuItemsProps): ReactNode {
   const { app, pinned, current = false, ...callbacks } = props;
-  const { pin, pinning, copy, restore, restoring, show } = useActions(app, callbacks);
+  const { api, open, notify } = useAppMenu();
+  const pin = useMenuWork(api, `pin:app:${app.id}`, notify);
+  const restore = useMenuWork(api, `restore:app:${app.id}`, notify);
+  const togglePin = (): void => {
+    pin.run(async () => {
+      callbacks.onPinned(await (pinned ? api.unpinApp(app.id) : api.pinApp(app.id)));
+    });
+  };
+  const restoreApp = (): void => {
+    restore.run(async () => {
+      callbacks.onChanged(await api.restoreApp(app.id));
+    });
+  };
+  const show = (kind: DialogKind) => (): void => {
+    open({ kind, app, callbacks });
+  };
   return (
     <>
       {app.archived === undefined ? (
-        <Item
-          icon={pinned ? PinOffIcon : PinIcon}
-          disabled={pinning}
-          onSelect={() => {
-            pin(pinned);
-          }}
-        >
+        <Item icon={pinned ? PinOffIcon : PinIcon} disabled={pin.busy} onSelect={togglePin}>
           {pinned ? "Unpin from Home" : "Pin to Home"}
         </Item>
       ) : null}
-      <Item
-        icon={Link2Icon}
-        onSelect={() => {
-          copy(current);
-        }}
-      >
-        Copy link
-      </Item>
+      <CopyLinkItem current={current} path={pathOf({ page: "app", app: app.id })} notify={notify} />
       <SettingsItems app={app} show={show} />
       {app.can.restore ? (
-        <Item icon={ArchiveRestoreIcon} disabled={restoring} onSelect={restore}>
+        <Item icon={ArchiveRestoreIcon} disabled={restore.busy} onSelect={restoreApp}>
           Restore
         </Item>
       ) : null}
     </>
   );
-}
-
-/** What the items do: run a command, copy a link, or open a dialog. */
-function useActions(app: MenuApp, callbacks: MenuCallbacks) {
-  const { api, open, notify } = useAppMenu();
-  const pin = useMenuWork(api, `pin:app:${app.id}`, notify);
-  const restore = useMenuWork(api, `restore:app:${app.id}`, notify);
-  return {
-    pinning: pin.busy,
-    pin: (pinned: boolean): void => {
-      pin.run(async () => {
-        callbacks.onPinned(await (pinned ? api.unpinApp(app.id) : api.pinApp(app.id)));
-      });
-    },
-    copy: (current: boolean): void => {
-      const here = window.location.href;
-      copyLink(current ? here : new URL(pathOf({ page: "app", app: app.id }), here).href, notify);
-    },
-    restoring: restore.busy,
-    restore: (): void => {
-      restore.run(async () => {
-        callbacks.onChanged(await api.restoreApp(app.id));
-      });
-    },
-    show: (kind: DialogKind) => (): void => {
-      open({ kind, app, callbacks });
-    },
-  };
 }
 
 interface Setting {
@@ -177,22 +152,30 @@ export function Item({
   );
 }
 
-/** Copies a link and says whether it worked. */
-export function copyLink(link: string, notify: ShowToast): void {
-  copyText(link).then(
-    () => {
-      notify("Link copied", { success: true });
-    },
-    () => {
-      notify("Couldn't copy the link. Copy it from the address bar.");
-    },
-  );
-}
-
-async function copyText(text: string): Promise<void> {
-  // navigator.clipboard is missing outside a secure context, such as plain http on another host.
-  if (typeof navigator.clipboard === "undefined") {
-    throw new Error("No clipboard here.");
+/** Keep the open tab and filters on the page itself. A row copies the plain link. */
+export function CopyLinkItem({
+  current,
+  path,
+  notify,
+}: {
+  readonly current: boolean;
+  readonly path: string;
+  readonly notify: ShowToast;
+}): ReactNode {
+  function copyLink(): void {
+    const here = window.location.href;
+    copy(current ? here : new URL(path, here).href).then(
+      () => {
+        notify("Link copied", { success: true });
+      },
+      () => {
+        notify("Couldn't copy the link. Copy it from the address bar.");
+      },
+    );
   }
-  await navigator.clipboard.writeText(text);
+  return (
+    <Item icon={Link2Icon} onSelect={copyLink}>
+      Copy link
+    </Item>
+  );
 }
