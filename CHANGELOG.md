@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.7.1
+
 - The Python sandbox now uses Python 3.14.10 and builds from pinned images with only its runtime and dependency files. Upgrade step: none.
 
 ## 0.7.0
