@@ -129,6 +129,38 @@ The proxy must replace `X-Forwarded-For` with the client's IP address, not pass 
 to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted
 forwarded address it counts by the connecting socket's IP.
 
+### Developer chat on a Mac
+
+For your own development work, use the workspace owner's approved data policy and a Pi
+Codex subscription you control. From this checkout on your Mac, run
+`pnpm support https://workspace.example.org --as dev@example.org`. This installs a local
+Chrome native messaging host for that workspace and writes an unpacked extension. It uses
+your existing Pi login. The default model is `gpt-6.2-sol`. Check `pi --list-models` for availability.
+Use `--model` for another model available through the same Pi subscription.
+
+1. In regular Google Chrome, open `chrome://extensions`, turn on Developer mode and choose
+   **Load unpacked**. Select the **Dipper Pi** folder printed by the command. Pin Dipper Pi.
+2. Sign in normally in the tab it opens. The email must match a developer with admin or support
+   access. The Mac checks the session against the email and never supplies a user to the server.
+3. Check for **PI** on the extension, then use Ask. Review the native Mac prompt for each
+   message. If the badge is missing or says **OFF**, close that tab and click the extension to
+   open a new one. Other tabs still use the workspace's usual AI connection.
+
+Only the extension's tab can reach the local agent. While the extension is active, Chrome
+blocks hosted chat requests in that tab, even when Pi stops. The host runs Pi from this
+checkout and keeps conversation history in memory until you close the tab. Keep this
+checkout and its dependencies available. Closing the tab before disabling or reloading
+the extension avoids switching back to hosted chat.
+
+OpenAI receives your approved text, page and app names, conversation and workspace results
+under your personal plan. The local agent masks contact details in command results. The
+hosted workspace authorizes and runs each command and records it as web activity. Developer
+chat supports text, a limited set of reads and separately confirmed draft edits. Review and
+publish drafts in Dipper. Files, images, routines and Jev are unavailable in this mode.
+
+To uninstall, close the tab, remove Dipper Pi from Chrome, and remove the native host
+registration printed by the command and the corresponding local support directory.
+
 ### Worktrunk worktrees
 
 Run `wt switch --create <branch>` to create a worktree. Approve the repo hooks when Worktrunk asks.

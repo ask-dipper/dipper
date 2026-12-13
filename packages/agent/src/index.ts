@@ -12,6 +12,7 @@ import {
   type UsageLedger,
 } from "@dipper/core";
 import type { Agent } from "./agent.ts";
+import type { SupportWindow } from "./support/pi.ts";
 import agentPackage from "../package.json" with { type: "json" };
 import type { CommandRun, StepTracer, UsageAlert } from "./types.ts";
 import { jevJudge } from "./hooks/judge.ts";
@@ -143,4 +144,12 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     ...decisionsFor(config, options.onError),
     ...rest,
   });
+}
+
+export type { SupportWindow } from "./support/pi.ts";
+
+/** Only the local support launcher loads Pi's developer CLI. */
+export async function runSupportPi(id: string, launch: SupportWindow): Promise<void> {
+  const support = await import("./support/pi.ts");
+  await support.runSupportPi(id, launch);
 }

@@ -11,6 +11,7 @@ import {
   McpClient,
   Session,
   CalendarResult,
+  CommandEnvelope as Envelope,
   DatasetResult,
   type DatasetSlice,
   DiscardedApp,
@@ -52,18 +53,6 @@ import { reportSignedOut } from "./states/sign-in-ended.ts";
 const TIMEOUT_MS = 150_000;
 /** A download fails on the server at its own limit. Waiting past it shows that failure. */
 const DOWNLOAD_TIMEOUT_MS = DOWNLOAD_TIME_LIMIT_MS + 30_000;
-
-const Envelope = Type.Union([
-  Type.Object({
-    ok: Type.Literal(true),
-    result: Type.Unknown(),
-    asOf: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  }),
-  Type.Object({
-    ok: Type.Literal(false),
-    error: Type.Object({ code: Type.String(), message: Type.String() }),
-  }),
-]);
 
 export type { McpClient, Session } from "@dipper/core/browser";
 

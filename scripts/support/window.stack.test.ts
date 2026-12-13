@@ -1,0 +1,171 @@
+// The hosted UI and command API in a real browser, with a synthetic Pi and no paid model.
+import { expect, test, onTestFinished } from "bun:test";
+import { chromium, type Page } from "playwright";
+import { scriptedSupport } from "@dipper/agent/testing";
+import { toolEnv } from "@dipper/core";
+import { closeServers, fakeSignIn, startTestServer } from "@dipper/server/testing";
+import { supportSession } from "./window.ts";
+import { extensionFiles } from "./extension.ts";
+
+const email = "support@dipper.dev";
+
+async function acme() {
+  const account = (headers: { cookie?: string | undefined }) =>
+    headers.cookie?.includes("fixture=acme") === true;
+  const signIn = fakeSignIn({
+    methods: ["email"],
+    emailOf: async (headers) => Promise.resolve(account(headers) ? email : undefined),
+    profileOf: async (headers) => Promise.resolve(account(headers) ? { email } : undefined),
+  });
+  const { server, origin } = await startTestServer({ signIn, dev: true });
+  onTestFinished(closeServers);
+  const paths: string[] = [];
+  server.prependListener("request", (request) => {
+    if (request.url?.startsWith("/api/") === true) {
+      paths.push(request.url);
+    }
+  });
+  const browser = await chromium.launch({ env: toolEnv("chromium") });
+  onTestFinished(async () => browser.close());
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  await context.addCookies([{ name: "fixture", value: "acme", url: origin, httpOnly: true }]);
+  const page = await context.newPage();
+  return { page, origin, paths, context };
+}
+
+// CI's Chromium headless shell has no extension system. Exercise both actual
+// content scripts, replacing only Chrome's private port with a test binding.
+async function deliver(page: Page, message: object): Promise<void> {
+  try {
+    await page.evaluate(
+      (payload) => window.dispatchEvent(new CustomEvent("acme", { detail: payload })),
+      message,
+    );
+  } catch (error) {
+    // Just like a Chrome port, a document stops receiving packets at navigation.
+    if (!(
+      error instanceof Error &&
+      /Execution context was destroyed|Target page, context or browser has been closed/.test(
+        error.message,
+      )
+    )) {
+      throw error;
+    }
+  }
+}
+
+async function attachChat(
+  page: Page,
+  target: Parameters<typeof supportSession>[0],
+  open: Parameters<typeof supportSession>[1],
+  dialogs: Parameters<typeof supportSession>[2],
+) {
+  const { origin } = target;
+  const session = await supportSession(target, open, dialogs, (message) => {
+    if ("type" in message && message.type === "end") {
+      void page.close();
+    } else if (!page.isClosed()) {
+      void deliver(page, message);
+    }
+  });
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) {
+      session.receive({ type: "pause" });
+    }
+  });
+  const files = extensionFiles(origin, "fixture", "dev.dipper.test");
+  await page.exposeBinding("toPi", async (_source, message: unknown) => {
+    if (
+      typeof message === "object" &&
+      message !== null &&
+      "type" in message &&
+      message.type === "end"
+    ) {
+      await page.close();
+      return;
+    }
+    session.receive(message);
+  });
+  await page.addInitScript({
+    content: `(()=>{
+    const chrome={runtime:{connect:()=>({
+      postMessage:toPi,
+      onDisconnect:{addListener:()=>{}},
+      onMessage:{addListener:fn=>window.addEventListener("acme",event=>fn(event.detail))}
+    })}};
+    ${files["relay.js"]}
+    ${files["page.js"]}
+    void toPi({type:"connect"});
+  })()`,
+  });
+  return session.close;
+}
+
+async function ask(page: Page) {
+  const editor = page.locator('[contenteditable="true"]').first();
+  await editor.click();
+  await page.keyboard.insertText("What commands can I use?");
+  await page.keyboard.press("Enter");
+  await page.getByText("From this Mac.", { exact: false }).first().waitFor();
+}
+
+test("Ask stays in the original tab, uses a workspace command with the session, and ends on sign-out", async () => {
+  const { page, origin, paths, context } = await acme();
+  const approved: string[] = [];
+  const close = await attachChat(
+    page,
+    { email, origin },
+    scriptedSupport([
+      { tool: "run_command", args: { command: "command.describe", input: { name: "query.run" } } },
+      { tool: "run_command", args: { command: "token.create" } },
+      "From this Mac.",
+    ]),
+    {
+      approve: async (text) => {
+        approved.push(text);
+        return Promise.resolve(true);
+      },
+      approveDraft: async () => Promise.resolve(false),
+    },
+  );
+  onTestFinished(close);
+  await page.goto(`${origin}/#dipper-pi`);
+  await ask(page);
+  expect(approved).toHaveLength(1);
+  expect(approved[0]).toContain("What commands can I use?");
+  expect(paths).toContain("/api/commands/command.describe");
+  expect(paths).not.toContain("/api/commands/token.create");
+  await page.reload();
+  await page.getByText("What commands can I use?", { exact: false }).first().waitFor();
+  expect(
+    await page.evaluate(async () => {
+      const response = await window.fetch("/api/chat/unsupported");
+      const value: unknown = await response.json();
+      return value;
+    }),
+  ).toMatchObject({ ok: false });
+  const closed = page.waitForEvent("close");
+  await context.clearCookies();
+  await page.evaluate(async () => window.fetch("/api/chat")).catch(() => undefined);
+  await closed;
+  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+}, 60_000);
+
+test("signing out closes the developer session without waiting for another question", async () => {
+  const { page, origin, paths } = await acme();
+  const close = await attachChat(page, { email, origin }, scriptedSupport([]), {
+    approve: async () => Promise.resolve(false),
+    approveDraft: async () => Promise.resolve(false),
+  });
+  onTestFinished(close);
+  await page.route(new URL("/api/auth/sign-out", origin).href, async (route) =>
+    route.fulfill({ json: { success: true } }),
+  );
+  await page.goto(`${origin}/#dipper-pi`);
+  await page.locator('[contenteditable="true"]').first().waitFor();
+  const closed = page.waitForEvent("close", { timeout: 2500 });
+  await page.evaluate(async () => window.fetch("/api/auth/sign-out", { method: "POST" }));
+  await closed;
+  expect(page.isClosed()).toBe(true);
+  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+}, 60_000);

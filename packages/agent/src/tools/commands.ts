@@ -68,7 +68,7 @@ export function typedTools(runtime: Runtime): ToolRegistration[] {
   });
 }
 
-const RunInput = Type.Object(
+export const RunInput = Type.Object(
   {
     command: Type.String({ description: "The command's name, such as app.set." }),
     input: Type.Optional(

@@ -1,5 +1,6 @@
 export { preparePrivateSqlite } from "./private-files.ts";
 export { version } from "./version.ts";
+export { maskContacts } from "./privacy/mask.ts";
 
 export {
   failure,
@@ -17,6 +18,7 @@ export { readAccessFile } from "./access/file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
+  toolEnv,
   pickerIsOn,
   readConfig,
   decisionSettings,
