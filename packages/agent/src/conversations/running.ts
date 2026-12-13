@@ -3,9 +3,7 @@
 // process owns the storage at a time (concept/agent-runtime.md), so a mark this Harness never made
 // was left by a process that stopped mid-write. That write may or may not have taken effect, so it
 // is never run again: the next answer or message settles it, and the AI model is told to check.
-import type { Draft } from "@earendil-works/chord";
 import type { ConversationId, Harness } from "@earendil-works/pi-durable";
-import type { QuestionsState } from "./docs.ts";
 import { dipperNote } from "../content/notes.ts";
 
 /** The sets whose writes each open Harness is running, as conversation and set ID. */
@@ -47,18 +45,15 @@ function cutOffNote(setIds: readonly string[]): string {
   );
 }
 
-/**
- * Settles the writes marked as running that no open Harness is running: their marks were left by
- * a process that stopped. Returns the note for the AI model about them, or undefined when there
- * are none. Called in a commit of the questions document.
- */
-export function settleCutOff(doc: Draft<QuestionsState>, at: RunningIn): string | undefined {
-  const running = doc.running ?? [];
+/** Writes left behind by a stopped process. */
+export function interrupted(
+  running: readonly string[],
+  at: RunningIn,
+): { remaining: string[]; note: string } | undefined {
   const keys = liveIn(at.harness);
   const cutOff = running.filter((setId) => !keys.has(keyOf(at, setId)));
   if (cutOff.length === 0) {
     return undefined;
   }
-  doc.running = running.filter((setId) => !cutOff.includes(setId));
-  return cutOffNote(cutOff);
+  return { remaining: running.filter((id) => !cutOff.includes(id)), note: cutOffNote(cutOff) };
 }

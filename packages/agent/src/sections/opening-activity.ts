@@ -2,7 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
 import type { DiscoveryActivity } from "../browser.ts";
 import { messageDataOf } from "../conversations/message-entry.ts";
-import { QuestionsDoc } from "../conversations/docs.ts";
+import { recordDiscovery } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
 import type { Discovery } from "./discovery.ts";
 
@@ -57,8 +57,7 @@ export function openingCommands(runtime: Runtime, lookup: Lookup): PromptSection
     const activity = discoveryActivity(report);
     if (activity !== undefined) {
       await runtime.harness().commit(async (tx) => {
-        const doc = await tx.doc(QuestionsDoc, input.conversationId);
-        doc.discovery ??= activity;
+        await recordDiscovery(tx, input.conversationId, activity);
       }, context);
     }
     return instructions || undefined;

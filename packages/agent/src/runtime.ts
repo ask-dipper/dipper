@@ -4,7 +4,8 @@ import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/c
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import { remoteContext, type AgentContext } from "./support/context.ts";
 import type { Workspace } from "./support/commands.ts";
-import { InfoDoc, QuestionsDoc } from "./conversations/docs.ts";
+import { questionSnapshot } from "./conversations/questions-state.ts";
+import { InfoDoc } from "./conversations/docs.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
 
@@ -80,7 +81,7 @@ export async function callContext(
   const owner = await ownerContext(runtime, api, api.conversationId, context);
   const as = { ...owner, origin: { conversation: String(api.conversationId) } };
   if ("workspace" in as) {
-    const questions = await api.snapshot(QuestionsDoc, api.conversationId, context);
+    const questions = await questionSnapshot(api, api.conversationId, context);
     return {
       ...as,
       hosts: questions?.hosts ?? [],

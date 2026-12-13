@@ -30,7 +30,12 @@ import {
   touch,
   type Store,
 } from "../conversations/conversations.ts";
-import { FOLLOWED, FollowedDoc, QuestionsDoc, SetRulesDoc } from "../conversations/docs.ts";
+import {
+  questionSnapshot,
+  waitingForAnswers,
+  resetQuestions,
+} from "../conversations/questions-state.ts";
+import { FOLLOWED, FollowedDoc, SetRulesDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
 import { messageText } from "../content/blocks.ts";
 import type { Runtime } from "../runtime.ts";
@@ -137,8 +142,7 @@ async function waitingOn(
   if ((await tx.doc(LiveDoc, conversationId)).run !== undefined) {
     return "busy";
   }
-  const questions = await tx.doc(QuestionsDoc, conversationId);
-  if (questions.open.length > 0 || (questions.running?.length ?? 0) > 0) {
+  if (await waitingForAnswers(tx, conversationId)) {
     return "question";
   }
   const followed = await tx.doc(FollowedDoc, FOLLOWED, null);
@@ -246,7 +250,7 @@ async function classifySettled(parts: RoutineRunnerParts, input: SettledInput) {
   if (error !== null) {
     return { outcome: "failed" as const, summary: null, error };
   }
-  const questions = await parts.store.harness.snapshot(QuestionsDoc, conversation.id, bgContext);
+  const questions = await questionSnapshot(parts.store.harness, conversation.id, bgContext);
   const hasOpenQuestions = (questions?.open.length ?? 0) > 0;
   const recurring = routine.kind === "recurring";
   const parsed = parseRoutineReply(text, {
@@ -399,7 +403,7 @@ async function prepareConversationTurn(
   await conversation.commit(async (tx) => {
     if (routine.kind === "recurring") {
       (await tx.doc(SetRulesDoc, conversation.id)).delivered = {};
-      (await tx.doc(QuestionsDoc, conversation.id)).hosts = [];
+      await resetQuestions(tx, conversation.id);
     }
     await touch(tx, {
       id: conversation.id,

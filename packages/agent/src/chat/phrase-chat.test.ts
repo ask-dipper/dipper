@@ -45,6 +45,16 @@ async function chat(responses: FauxResponseStep[] = [fauxAssistantMessage("From 
 }
 
 describe("a phrase in a conversation", () => {
+  it("settles overlapping sends and a later retry of one phrase only once", async () => {
+    const { agent, id, told } = await chat();
+    const send = async () => agent.send(SAM, id, { text: "Dark mode.", requestId: "r1" });
+    await Promise.all([send(), send()]);
+    await send();
+    await agent.idle(SAM, id);
+    expect(told.ran).toHaveLength(1);
+    expect((await agent.get(SAM, id))?.history).toHaveLength(4);
+  });
+
   it("runs its command and replies without the AI model", async () => {
     const { agent, faux, id, told, say } = await chat();
     await say("Dark mode.", "dark-mode-send");

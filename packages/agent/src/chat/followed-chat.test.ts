@@ -132,6 +132,44 @@ const lastUserText = (messages: readonly Message[]): string => {
 };
 
 describe("a run the agent started", () => {
+  it("can investigate a failed load while an earlier question stays open", async () => {
+    const t = await startedLoad({
+      responses: [
+        calls(
+          "ask",
+          {
+            questions: [
+              {
+                header: "Orders",
+                question: "Which orders?",
+                options: [
+                  { label: "All", description: "Every order" },
+                  { label: "Recent", description: "Last month" },
+                ],
+              },
+            ],
+          },
+          "orders",
+        ),
+        calls("run_command", { command: "load.list", input: {} }, "inspect"),
+        fauxAssistantMessage("I checked the failure."),
+      ],
+    });
+    await t.agent.send(DEV, t.id, { text: "Compare orders" });
+    await t.agent.idle(DEV, t.id);
+    const before = await t.agent.get(DEV, t.id);
+    expect(before?.questions).toHaveLength(1);
+    t.end(FAILED);
+    await eventually(async () => {
+      const detail = await t.agent.get(DEV, t.id);
+      expect(detail?.history.at(-1)).toMatchObject({
+        type: "agent",
+        text: "I checked the failure.",
+      });
+      expect(detail?.questions).toEqual(before?.questions);
+    });
+  });
+
   it("shows the waiting mark and its runs from the same reading", async () => {
     const { agent } = await testAgent({
       repoDir: shared.repoDir,

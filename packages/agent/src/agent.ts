@@ -25,7 +25,7 @@ import {
   summaryWithRuns,
   type Store,
 } from "./conversations/conversations.ts";
-import { QuestionsDoc } from "./conversations/docs.ts";
+import { questionSnapshot } from "./conversations/questions-state.ts";
 import { watchConversation } from "./chat/events.ts";
 import {
   speedConversations,
@@ -49,7 +49,12 @@ import { remoteFiles } from "./support/context.ts";
 import { checkFiles, keepFiles, type CheckedFile } from "./attachments/csv-files.ts";
 import { checkImages, imageOf, type StoredImage } from "./attachments/images.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
-import { sendMessage, withdrawMessage, type Message } from "./conversations/messages.ts";
+import {
+  alreadySent,
+  sendMessage,
+  withdrawMessage,
+  type Message,
+} from "./conversations/messages.ts";
 import { settlePhrase } from "./phrases/phrase-run.ts";
 import { checkPhrases } from "./phrases/phrases.ts";
 import { withSkill } from "./conversations/skill-run.ts";
@@ -424,6 +429,12 @@ async function sendChatMessage(
     readonly afterRun: (email: string, id: string) => Promise<void>;
   },
 ): Promise<void> {
+  if (
+    args.message.requestId !== undefined &&
+    (await alreadySent(await ownConversation(store, args.email, args.id), args.message.requestId))
+  ) {
+    return;
+  }
   const files = checkAttachments(args.message, accounts.seesImages);
   await checkCeiling(accounts.spending, args.email);
   await accounts.beforeRun(args.id);
@@ -441,6 +452,28 @@ async function sendChatMessage(
     await sendMessage(store, args.email, args.id, sending);
   }
   await args.afterRun(args.email, args.id);
+}
+
+/** Share an in-flight send until Pi can recognize its request ID durably. */
+function oncePerRequest(send: Agent["send"]): Agent["send"] {
+  const sending = new Map<string, Promise<void>>();
+  return async (email, id, message) => {
+    if (message.requestId === undefined) {
+      return send(email, id, message);
+    }
+    const key = JSON.stringify([email, id, message.requestId]);
+    const pending = sending.get(key);
+    if (pending !== undefined) {
+      return pending;
+    }
+    const sent = send(email, id, message);
+    sending.set(key, sent);
+    try {
+      await sent;
+    } finally {
+      sending.delete(key);
+    }
+  };
 }
 
 function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
@@ -468,8 +501,9 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       }
       return removed;
     },
-    send: async (email, id, message) =>
+    send: oncePerRequest(async (email, id, message) =>
       sendChatMessage(store, runtime, accounts, { email, id, message, afterRun }),
+    ),
     seesImages: () => seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),
     answer: async (email, id, questionsId, answers) => {
@@ -567,7 +601,7 @@ async function detailOf(
   if (conversation === undefined || summary === undefined) {
     return undefined;
   }
-  const questions = await store.harness.snapshot(QuestionsDoc, conversation.id, context);
+  const questions = await questionSnapshot(store.harness, conversation.id, context);
   const { open = [], discovery } = questions ?? {};
   const speed = await setting(email, conversation);
   const thinking = await conversationThinking(conversation, models);

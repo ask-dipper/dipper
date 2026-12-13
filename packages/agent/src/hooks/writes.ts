@@ -26,12 +26,8 @@ import {
 import { Value } from "typebox/value";
 import { workspaceRefusal } from "../support/commands.ts";
 import type { Question } from "../browser.ts";
-import {
-  PageDoc,
-  QuestionsDoc,
-  type CommandCall,
-  type PendingGrant,
-} from "../conversations/docs.ts";
+import { PageDoc, type CommandCall, type PendingGrant } from "../conversations/docs.ts";
+import { openQuestions } from "../conversations/questions-state.ts";
 import { resultIn, textBlocks } from "../content/blocks.ts";
 import { isCode } from "../conversations/shown.ts";
 import {
@@ -90,8 +86,6 @@ async function writeOf(
   const as = await ownerContext(runtime, api, api.conversationId, context);
   return mayRun(as.person, command) ? { command, input, as } : undefined;
 }
-
-const same = (a: CommandCall) => (b: CommandCall) => a.command === b.command && a.input === b.input;
 
 function isRecurringRoutineCreate(command: string, input: unknown): boolean {
   return command === "routine.create" && typeof fieldsOf(input).get("schedule") === "string";
@@ -209,21 +203,14 @@ export async function checkWrite(
   }
   const spec = writeOpenSpec(key, write.input, shown, routine);
   await runtime.harness().commit(async (tx) => {
-    const doc = await tx.doc(QuestionsDoc, api.conversationId);
-    // One question per call, kept beside any other questions of the same run.
-    const asked = doc.open.some(
-      (open) => open.id === id || (open.call !== undefined && same(key)(open.call)),
-    );
-    if (!asked) {
-      doc.open.push({
-        id,
-        kind: "write",
-        call: key,
-        questions: [spec.question],
-        ...(spec.routineGrant === undefined ? {} : { routineGrant: spec.routineGrant }),
-        ...(spec.testRun === undefined ? {} : { testRun: true }),
-      });
-    }
+    await openQuestions(tx, api.conversationId, {
+      id,
+      kind: "write",
+      call: key,
+      questions: [spec.question],
+      ...(spec.routineGrant === undefined ? {} : { routineGrant: spec.routineGrant }),
+      ...(spec.testRun === undefined ? {} : { testRun: true }),
+    });
   }, context);
   return {
     block: `Dipper asked the person whether to run ${key.command} with ${key.input}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
@@ -240,10 +227,7 @@ export async function keepBatch(
   const calls = asks.map(({ command, input }) => ({ command, input: canonical(input) }));
   const id = `write-${callId}`;
   await runtime.harness().commit(async (tx) => {
-    const doc = await tx.doc(QuestionsDoc, conversationId);
-    if (!doc.open.some((open) => open.id === id)) {
-      doc.open.push({ id, kind: "write", calls, questions: [question] });
-    }
+    await openQuestions(tx, conversationId, { id, kind: "write", calls, questions: [question] });
   }, context);
 }
 

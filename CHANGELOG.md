@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Retrying a chat message keeps new questions open and avoids saving attachments twice. You can retry a failed answer without repeating a completed change. Dipper can keep checking a finished job while an earlier question waits for you. Upgrade step: none.
+
 ## 0.7.7
 
 - Developer chat on the Mac no longer shows a wait for runs it cannot follow. Ask for an update to check a run. Reminders need a new workspace chat. Upgrade step: reinstall Dipper Pi on your Mac and reload the extension.
