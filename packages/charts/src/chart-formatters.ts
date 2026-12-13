@@ -1,3 +1,7 @@
+export function labelOf(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
 export const shortDateFmt = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",

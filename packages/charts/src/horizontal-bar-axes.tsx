@@ -5,6 +5,7 @@ import { memo, type ReactNode, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { BarChart, type BarChartProps } from "./bar-chart.tsx";
 import { useChartStable, usePortalContainer, useYScale } from "./chart-context.tsx";
+import { labelOf } from "./chart-formatters.ts";
 import { widestLabel, useFontRevision } from "./label-measure.ts";
 import { resolveYAxisTicks, Y_AXIS_DEFAULT_TICK_COUNT } from "./y-axis-ticks.ts";
 
@@ -36,10 +37,6 @@ function categoryAxisWidth(
 
 export type HorizontalBarChartProps = Omit<BarChartProps, "orientation" | "leftOf">;
 
-function readLabelString(value: unknown): string {
-  return typeof value === "string" || typeof value === "number" ? String(value) : "";
-}
-
 /**
  * A bar chart with categories down the left side and bars running right. Its left margin is
  * sized to the category names, so pass the other three margins only.
@@ -52,7 +49,7 @@ export function HorizontalBarChart(props: HorizontalBarChartProps): ReactNode {
       fontRevision < 0
         ? MIN_LABELS_WIDTH
         : categoryAxisWidth(
-            data.map((d) => readLabelString(d[xDataKey])),
+            data.map((d) => labelOf(d[xDataKey])),
             box,
             width,
           ),
@@ -80,13 +77,13 @@ const BarCategoryAxisInner = memo(function BarCategoryAxisInnerImpl({
 }: {
   readonly container: HTMLDivElement;
 }) {
-  const { margin, x, data, innerHeight } = useChartStable();
+  const { margin, x, innerHeight } = useChartStable();
 
   const labels = useMemo(() => {
     if (x.kind !== "category" || x.scale.bandwidth() <= 0) {
       return [];
     }
-    const names = [...new Set(data.map(x.key))];
+    const names = x.scale.domain();
     const rowStep = innerHeight / Math.max(1, names.length);
     const step = rowStep > 0 ? Math.max(1, Math.ceil(MIN_ROW_SPACING / rowStep)) : 1;
     return names
@@ -95,7 +92,7 @@ const BarCategoryAxisInner = memo(function BarCategoryAxisInnerImpl({
         label,
         y: (x.scale(label) ?? 0) + x.scale.bandwidth() / 2 + margin.top,
       }));
-  }, [x, data, innerHeight, margin.top]);
+  }, [x, innerHeight, margin.top]);
 
   const width = Math.max(0, margin.left - LABEL_GAP);
 

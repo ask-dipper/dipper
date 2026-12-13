@@ -134,7 +134,8 @@ function AnimatedBar({
 
 /** Geometry shared by every bar in one series. */
 interface BarLayout {
-  readonly x: CategoryX;
+  readonly band: CategoryX["scale"];
+  readonly labels: readonly string[];
   readonly scale: ScaleLinear;
   readonly isHorizontal: boolean;
   readonly stackOffsets: Map<number, Map<string, number>> | undefined;
@@ -147,9 +148,9 @@ interface BarLayout {
 }
 
 /** Measure along the value axis and across the band. Only the final coordinates depend on orientation. */
-function barRect({ row, rowIndex, layout }: BarRowItemProps, value: number): BarRect {
-  const { x, scale, stackOffsets, stackGap, dataKey, barWidth, groupOffset } = layout;
-  const across = (x.scale(x.key(row)) ?? 0) + groupOffset;
+function barRect({ rowIndex, layout }: BarRowItemProps, value: number): BarRect {
+  const { band, labels, scale, stackOffsets, stackGap, dataKey, barWidth, groupOffset } = layout;
+  const across = (band(labels[rowIndex] ?? "") ?? 0) + groupOffset;
   const offset = stackOffsets?.get(rowIndex)?.get(dataKey) ?? 0;
   const from = scale(offset);
   const to = scale(offset + value);
@@ -279,7 +280,8 @@ function useBarSeriesLayout(
   const staggerDelay = chart.data.length > 1 ? (totalAnim * 0.4) / 1000 / chart.data.length : 0;
   return {
     ...geometry,
-    x: props.x,
+    band: props.x.scale,
+    labels: chart.xLabels,
     scale: isHorizontal ? chart.yScale : valueScale,
     isHorizontal,
     stackOffsets: chart.stackOffsets,
@@ -322,12 +324,12 @@ function BarSeries({
 }
 
 const BarInner = memo(function BarInnerImpl(props: BarInnerProps) {
-  const { dataKey, fill = chartCssVars.linePrimary, fills, animate = true, x } = props;
+  const { dataKey, fill = chartCssVars.linePrimary, fills, animate = true } = props;
   const actionFor = useContext(BarActions);
   const chart = useChartStable();
   const entrance = useMemo(() => entranceFor(chart.enterTransition), [chart.enterTransition]);
   const layout = useBarSeriesLayout(props, chart);
-  const keys = useMemo(() => distinctKeys(chart.data.map(x.key)), [chart.data, x]);
+  const keys = useMemo(() => distinctKeys(chart.xLabels), [chart.xLabels]);
 
   return (
     <BarSeries dataKey={dataKey}>
