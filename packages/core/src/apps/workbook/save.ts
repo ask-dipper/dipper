@@ -57,7 +57,7 @@ function projection(state: State, op: PreparedOp): PreparedOp | undefined {
   return { ...op, cells };
 }
 
-function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
+async function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
   if (!state.pending) {
     return { ...next, revision: state.published.revision + 1 };
   }
@@ -69,7 +69,7 @@ function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
     }
     safe.push(change);
   }
-  return editWorkbook(state.published, state.published.revision, safe).workbook;
+  return (await editWorkbook(state.published, state.published.revision, safe)).workbook;
 }
 
 function previousChanges(draft: DraftBody | undefined) {
@@ -146,19 +146,21 @@ async function examine(
   report: boolean,
 ) {
   const { published, working, app } = state;
-  const removed = new Set(ops.filter((op) => op.op === "removeSheet").map((op) => op.sheetId));
+  const removed = new Set(
+    ops.filter((op) => op.op === "removeSheet" || op.op === "deleteSheet").map((op) => op.sheetId),
+  );
   await checkTabRemoval(working, next, removed);
   const named = [published, working, next].some(hasNames);
   const links: Links = named ? await consumers(context, app.id) : new Map();
   const calc = calculations(context, app.id);
   if (!named && !report && !state.pending) {
     await materialize(context, app.id, next);
-    return { file: proposedFile(state, ops, next), names: [], impact: undefined };
+    return { file: await proposedFile(state, ops, next), names: [], impact: undefined };
   }
   const current = await calc(working);
   const changed = await calc(next);
   const { outputs, ...impact } = assess(current, changed, links);
-  let file = outputs.length ? undefined : proposedFile(state, ops, next);
+  let file = outputs.length ? undefined : await proposedFile(state, ops, next);
   // An edit that looks independent in the draft can still feed the published formula.
   if (state.pending && file) {
     await checkTabRemoval(published, file, removed);
@@ -214,7 +216,7 @@ export async function saveWorkbook(
       throw new CommandError("invalid_input", "Choose a spreadsheet app.");
     }
     const ops = await prepare(context, state, requested);
-    const { workbook: next, undo } = editWorkbook(state.working, revision, ops);
+    const { workbook: next, undo } = await editWorkbook(state.working, revision, ops);
     const analysis = await examine(
       context,
       state,

@@ -76,7 +76,18 @@ const CommonSheet = {
   cells: Type.Record(Address, WorkbookCell, { ...strict, maxProperties: MAX_WORKBOOK_CELLS }),
 };
 const Sheet = Type.Union([
-  Type.Object({ ...CommonSheet, kind: Type.Literal("sheet") }, strict),
+  Type.Object(
+    {
+      ...CommonSheet,
+      kind: Type.Literal("sheet"),
+      locked: Type.Optional(
+        Type.Boolean({
+          description: "Prevent accidental edits. Any editor can unlock this sheet.",
+        }),
+      ),
+    },
+    strict,
+  ),
   Type.Object(
     {
       ...CommonSheet,
@@ -132,6 +143,17 @@ export const Workbook = Type.Object(
 );
 export type Workbook = Static<typeof Workbook>;
 
+const LineNumber = Type.Integer({ minimum: 1, maximum: SHEET_ROWS });
+const Lines = {
+  sheetId: SheetId,
+  axis: Type.Enum(["row", "column"]),
+  start: Type.Integer({
+    minimum: 1,
+    maximum: SHEET_ROWS,
+    description: "First row or column, counting from 1. A is 1, B is 2 and AZ is 52.",
+  }),
+  count: LineNumber,
+};
 export const WorkbookOp = Type.Union([
   Type.Object(
     {
@@ -178,6 +200,60 @@ export const WorkbookOp = Type.Union([
     },
   ),
   Type.Object({ op: Type.Literal("addSheet"), sheetId: SheetId, name: SheetName }, strict),
+  Type.Object(
+    { op: Type.Literal("renameSheet"), sheetId: SheetId, name: SheetName },
+    { ...strict, description: "Rename a tab and update its formula references." },
+  ),
+  Type.Object(
+    {
+      op: Type.Literal("moveSheet"),
+      sheetId: SheetId,
+      position: Type.Integer({ minimum: 1, maximum: MAX_SHEETS }),
+    },
+    { ...strict, description: "Move a tab to its new position, counting from 1." },
+  ),
+  Type.Object(
+    { op: Type.Literal("duplicateSheet"), sheetId: SheetId, id: SheetId, name: SheetName },
+    {
+      ...strict,
+      description:
+        "Copy an ordinary sheet's cells, formulas and sizes to a new editable sheet beside it. Workbook names stay with the original.",
+    },
+  ),
+  Type.Object(
+    { op: Type.Literal("lockSheet"), sheetId: SheetId, locked: Type.Boolean() },
+    {
+      ...strict,
+      description: "Prevent accidental edits on an ordinary sheet or let editors change it again.",
+    },
+  ),
+  Type.Object(
+    { op: Type.Literal("deleteSheet"), sheetId: SheetId, name: SheetName },
+    {
+      ...strict,
+      description:
+        "Delete this tab and all its cells. Confirm its current name and the person's intent first.",
+    },
+  ),
+  Type.Object(
+    { op: Type.Literal("insertLines"), ...Lines },
+    { ...strict, description: "Insert empty rows or columns before start." },
+  ),
+  Type.Object(
+    { op: Type.Literal("deleteLines"), ...Lines },
+    {
+      ...strict,
+      description: "Delete entire rows or columns and close the gap. Confirm which lines first.",
+    },
+  ),
+  Type.Object(
+    { op: Type.Literal("moveLines"), ...Lines, to: LineNumber },
+    {
+      ...strict,
+      description:
+        "Move rows or columns together. Give their new first position after moving, counting from 1.",
+    },
+  ),
   Type.Object(
     { op: Type.Literal("setSizes"), sheetId: SheetId, sizes: Type.Union([Sizes, Type.Null()]) },
     {

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Right-click a spreadsheet tab or use its menu to rename, duplicate, move, lock or delete it. Any editor can unlock an ordinary sheet. Right-click row numbers and column letters to insert, move or delete rows and columns. Ask Dipper can make the same changes. Upgrade step: none.
+
 ## 0.7.8
 
 - Ask Dipper keeps web reads outside scripts so each new site still needs your permission. Scripted changes now follow the same approval rules as other requests, including separate questions for access changes and warehouse tabs, and keep the exact email address you approve. Upgrade step: for Dipper Pi, update the workspace and Pi together.

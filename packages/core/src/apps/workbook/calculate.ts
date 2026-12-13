@@ -1,4 +1,4 @@
-import { Worker } from "node:worker_threads";
+import { workbookWorker } from "./worker.ts";
 import type { Workbook, WorkbookSheet, WorkbookImpact } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -46,31 +46,7 @@ export async function calculate(book: Workbook): Promise<Calculated> {
   ) {
     return { values: {}, errors: [], dependencies: [] };
   }
-  const child = new Worker(new URL("./calculate-worker.ts", import.meta.url), {
-    workerData: book,
-    execArgv: [],
-    env: {},
-    resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32 },
-  });
-  const done = Promise.withResolvers<unknown>();
-  const fail = () => {
-    done.reject(
-      new CommandError(
-        "upstream",
-        "Couldn’t calculate this workbook. Check the formulas or simplify the calculation.",
-      ),
-    );
-  };
-  const timeout = setTimeout(fail, 15000);
-  try {
-    child.once("message", done.resolve);
-    child.once("error", fail);
-    child.once("exit", fail);
-    return resultOf(await done.promise);
-  } finally {
-    clearTimeout(timeout);
-    await child.terminate();
-  }
+  return workbookWorker(new URL("./calculate-worker.ts", import.meta.url), book, resultOf);
 }
 
 export function valueAt(

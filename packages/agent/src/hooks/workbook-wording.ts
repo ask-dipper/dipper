@@ -1,6 +1,6 @@
 // The same edit can add a tab and then write to it. Resolve IDs in operation order so the
 // permission question names the sheet the person will see, even for a new tab.
-import { WorkbookOps, type WorkbookCell, type WorkbookOp } from "@dipper/core/browser";
+import { addressOf, WorkbookOps, type WorkbookCell, type WorkbookOp } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
@@ -83,11 +83,72 @@ function addition(
   return [`Add the sheet ${op.name}.`];
 }
 
+function lineWords(op: Extract<WorkbookOp, { axis: "row" | "column" }>, name: string) {
+  const at = (n: number) => (op.axis === "row" ? String(n) : addressOf(0, n - 1).slice(0, -1));
+  const selection =
+    op.count === 1
+      ? `${op.axis} ${at(op.start)}`
+      : `${op.axis}s ${at(op.start)}–${at(op.start + op.count - 1)}`;
+  if (op.op === "moveLines") {
+    return [`Move ${selection} to ${op.axis} ${at(op.to)} on ${name}.`];
+  }
+  if (op.op === "insertLines") {
+    return [`Insert blank ${selection} on ${name}.`];
+  }
+  return [`Delete ${selection} on ${name}, including all their cells.`];
+}
+
+function tabWords(
+  op: Extract<
+    WorkbookOp,
+    { op: "renameSheet" | "deleteSheet" | "moveSheet" | "lockSheet" | "duplicateSheet" }
+  >,
+  names: Map<string, string>,
+) {
+  const name = names.get(op.sheetId) ?? op.sheetId;
+  switch (op.op) {
+    case "renameSheet":
+      names.set(op.sheetId, op.name);
+      return [`Rename ${name} to ${op.name} and update formula references.`];
+    case "deleteSheet":
+      names.delete(op.sheetId);
+      return [`Delete the sheet ${op.name} and all its cells from this workbook.`];
+    case "moveSheet":
+      return [`Move ${name} to position ${String(op.position)}.`];
+    case "duplicateSheet":
+      names.set(op.id, op.name);
+      return [`Duplicate ${name} as ${op.name}. Named ranges stay on the original.`];
+    case "lockSheet":
+      return [`${op.locked ? "Lock" : "Unlock"} ${name}. Any editor can unlock this sheet.`];
+  }
+}
 function operationWords(op: WorkbookOp, names: Map<string, string>): string[] {
+  if (
+    op.op === "renameSheet" ||
+    op.op === "deleteSheet" ||
+    op.op === "duplicateSheet" ||
+    op.op === "moveSheet" ||
+    op.op === "lockSheet"
+  ) {
+    return tabWords(op, names);
+  }
   if ("name" in op && op.op !== "defineRange") {
     return addition(op, names);
   }
+  return contentWords(op, names);
+}
+function contentWords(
+  op: Extract<
+    WorkbookOp,
+    | { op: "defineRange" | "removeRange" | "setSizes" | "removeSheet" | "setCells" }
+    | { axis: string }
+  >,
+  names: Map<string, string>,
+): string[] {
   const name = names.get(op.sheetId) ?? op.sheetId;
+  if ("axis" in op) {
+    return lineWords(op, name);
+  }
   if (op.op === "defineRange") {
     const ending = op.protected ? " and protect it." : " without protection.";
     return [`Name ${name}!${op.range} ${op.name}${ending}`];

@@ -45,6 +45,27 @@ describe("a write's own words", () => {
     expect(allowing).toContain("Reset row heights and column widths on Costs.");
   });
 
+  it("names destructive workbook edits and distinguishes positions from sheet IDs", () => {
+    const input = {
+      app: "plan",
+      revision: 3,
+      ops: [
+        { op: "renameSheet", sheetId: "s", name: "Plan" },
+        { op: "lockSheet", sheetId: "s", locked: false },
+        { op: "deleteLines", axis: "column", start: 2, count: 2, sheetId: "s" },
+        { op: "moveLines", axis: "row", start: 4, count: 1, to: 2, sheetId: "s" },
+        { op: "deleteSheet", sheetId: "s", name: "Plan" },
+      ],
+    };
+    const shown = { title: "Costs", summary: undefined, sheets: new Map([["s", "Budget"]]) };
+    const text = writeQuestion("app.workbook.edit", input, shown).options[0]?.description;
+    expect(text).toContain("Rename Budget to Plan");
+    expect(text).toContain("Unlock Plan");
+    expect(text).toContain("Delete columns B–C on Plan");
+    expect(text).toContain("Move row 4 to row 2 on Plan");
+    expect(text).toContain("Delete the sheet Plan");
+  });
+
   it("are kept only for commands that exist", () => {
     const names = new Set(commands.map(({ name }) => name));
     expect(WORDED.filter((name) => !names.has(name))).toEqual([]);
