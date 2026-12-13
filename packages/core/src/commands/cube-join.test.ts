@@ -7,7 +7,7 @@ import { parse } from "yaml";
 import type { Context, Envelope } from "../command.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
-import * as sources from "../sources/raw-read.ts";
+import * as warehouse from "../warehouse/tables.ts";
 import { logOf } from "./client-repo.ts";
 import { cubeAnswers } from "../test/cube-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -199,7 +199,7 @@ describe("cube.join.add", () => {
   it("counts the joined columns together, then saves both comparisons only for a unique key", async () => {
     const { repoDir, who } = await omar();
     const columns = { variant_id: "VARCHAR", store_id: "INTEGER", shop_id: "INTEGER" };
-    vi.spyOn(sources, "readTablesNamed").mockResolvedValue([
+    vi.spyOn(warehouse, "readTablesNamed").mockResolvedValue([
       { catalog: "lake", schema: "marts", name: "fct_visits", columns },
       { catalog: "lake", schema: "marts", name: "dim_products", columns },
     ]);

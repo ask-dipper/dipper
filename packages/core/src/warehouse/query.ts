@@ -1,6 +1,6 @@
 // How Dipper runs a developer's query of the warehouse (concept/data-stack.md#querying-the-warehouse):
 // through Cube, with Cube's own read-only login, from a draft the live model never holds, as a
-// look at raw tables does (sources/raw-read.ts). Cube must know a cube's columns before it runs
+// look at raw tables does (tables.ts). Cube must know a cube's columns before it runs
 // it, and a query's are the developer's, so the draft packs each row into one JSON text, numbered
 // in the query's order, and Dipper unpacks it here.
 import Type from "typebox";
@@ -10,7 +10,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
-import { MOST_TEXT } from "../sources/raw-read.ts";
+import { MOST_TEXT } from "./sample-rows.ts";
 
 /** The draft cube's name, which no client's model uses. */
 const CUBE = "dipper_warehouse_query";

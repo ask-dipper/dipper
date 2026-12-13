@@ -6,23 +6,14 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { loadsOf } from "../loads/guard.ts";
 import { RawTables } from "../sources/raw-result.ts";
-import {
-  charactersAsked,
-  MOST_ROWS,
-  MOST_TEXT,
-  readRawRows,
-  readRawTables,
-  type FoundTable,
-} from "../sources/raw-read.ts";
+import { charactersAsked, FEW_ROWS, MOST_ROWS, MOST_TEXT } from "../warehouse/sample-rows.ts";
+import { readRawRows, readRawTables, type FoundTable } from "../warehouse/tables.ts";
 
 /**
  * Developers only: not admins, not Dipper's support account, and never Claude or ChatGPT. The
  * Raw tables page reads it; the in-app agent reads the warehouse with warehouse.query instead.
  */
 const FOR_DEVELOPERS_ONLY = { role: "developer", mcp: false, agent: false } as const;
-
-/** How many rows a look at one table reads when nobody says. */
-const FEW_ROWS = 5;
 
 const Asked = Type.Object(
   {

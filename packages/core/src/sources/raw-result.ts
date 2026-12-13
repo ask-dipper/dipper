@@ -2,9 +2,6 @@
 import Type, { type Static } from "typebox";
 import { SampleRows } from "../warehouse/sample-rows.ts";
 
-/** The most characters of one value a look or a model's rows can ask for. */
-export const LONGEST_TEXT = 4000;
-
 /** One table of a raw dataset. */
 const RawTable = Type.Object({
   name: Type.String({ description: "The table's name in the warehouse." }),

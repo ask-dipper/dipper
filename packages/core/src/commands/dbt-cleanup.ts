@@ -11,7 +11,7 @@ import { startDrop } from "../loads/drops.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { git, headCommit, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
-import { existingDbtModels } from "../sources/raw-read.ts";
+import { existingDbtModels } from "../warehouse/tables.ts";
 import { NOTHING } from "../strict.ts";
 
 async function removedModels(
