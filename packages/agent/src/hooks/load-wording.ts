@@ -2,7 +2,8 @@
 // words: which schedule or days, and what changes (concept/data-stack.md#schedules,
 // concept/data-stack.md#history).
 import { cadenceInWords, listed } from "@dipper/core";
-import { fieldsOf, isPipeDraft, type Worded, type Wording } from "./approval.ts";
+import { fieldsOf, isPipeDraft } from "../conversations/write-input.ts";
+import type { Worded, Wording } from "./approval.ts";
 
 /** Switching a load's schedule on or off. */
 function switchWording(input: unknown): Wording {

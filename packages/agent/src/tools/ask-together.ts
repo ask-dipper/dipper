@@ -17,7 +17,7 @@ import {
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { fieldsOf } from "../hooks/approval.ts";
+import { fieldsOf } from "../conversations/write-input.ts";
 import { togetherQuestion } from "../hooks/wordings.ts";
 import { canonical, keepBatch } from "../hooks/writes.ts";
 import { callContext, type Runtime } from "../runtime.ts";

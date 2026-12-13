@@ -4,17 +4,6 @@
 import type { Question } from "../browser.ts";
 import { ALLOW } from "../conversations/permission-choices.ts";
 
-/** The fields of a call's input, which the AI model wrote. None when it isn't an object. */
-export const fieldsOf = (input: unknown): ReadonlyMap<string, unknown> =>
-  new Map(typeof input === "object" && input !== null ? Object.entries(input) : []);
-
-/**
- * Whether a draft.* call is about a client's own pipe, which the loads commands teach and ask about
- * in their own words, rather than about the model.
- */
-export const isPipeDraft = (command: string, input: unknown): boolean =>
-  command.startsWith("draft.") && fieldsOf(input).get("kind") === "source.pipe";
-
 /** What Dipper asks before a call, and what Allow lets through. */
 export interface Wording {
   readonly question: string;
