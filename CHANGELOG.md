@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Spreadsheet approvals summarize the purpose and affected tabs. They flag existing cells that will be replaced or cleared. The optional `purpose` field on `app.workbook.edit` supplies the action in the question. Upgrade step: none.
+
 - Home no longer shows a sun or moon beside the greeting. Upgrade step: none.
 
 - Routines that finish after a restart now show the correct cost and mark reports unread. Quiet runs show “Nothing new” without an unread dot. Upgrade step: none.

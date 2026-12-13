@@ -60,6 +60,7 @@ function growth(plan: Plan) {
       command("app.workbook.edit", {
         app: plan.app,
         revision: plan.revision,
+        purpose: "Set growth to 5%",
         ops: [
           { op: "setCells", sheetId: plan.sheetId, cells: { B2: { value: 0.05, format: "0%" } } },
         ],
@@ -458,6 +459,8 @@ async function draft(page: Page, settings: Config, plan: Plan) {
   await selectB2(page);
   await button(page, "Ask").click();
   const approve = await ask(page, "Set this input to 5%. Which forecast changes?");
+  await chat(page).getByText(`Set growth to 5% in ${title}?`, { exact: true }).first().waitFor();
+  await chat(page).getByText("Replace 1 cell on Assumptions.", { exact: true }).first().waitFor();
   await choose(page, "Sheet1");
   await approve.click();
   await button(page, "Review draft").waitFor();

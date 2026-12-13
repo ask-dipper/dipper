@@ -6,6 +6,7 @@ import { expect, it, onTestFinished } from "bun:test";
 import { RequestPreview } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { writeQuestion } from "../hooks/wordings.ts";
 import { writePreview } from "./write-preview.ts";
 import type { Workspace } from "./commands.ts";
 import { remoteContext } from "./context.ts";
@@ -97,4 +98,66 @@ it("refuses an invalid preview and a malformed workspace response", async () => 
     title: "New title",
   });
   expect((await rejectionOf(failed)).message).toBe("Could not review this change.");
+});
+
+it("summarizes replacements and clears from the saved revision without sending old values to the approval", async () => {
+  const { hosted, remote } = await agents();
+  const app = "model-approval";
+  expect(await runCommand("app.workbook.create", { app, title: "Budget" }, hosted)).toMatchObject({
+    ok: true,
+  });
+  const name = "app.workbook.edit";
+  const sheetId = "sheet-1";
+  expect(
+    await runCommand(
+      name,
+      {
+        app,
+        revision: 1,
+        ops: [
+          {
+            op: "setCells",
+            sheetId,
+            cells: {
+              A1: { text: "private label" },
+              A2: { value: 0 },
+              A3: { value: false },
+              A4: { value: 4 },
+            },
+          },
+        ],
+      },
+      hosted,
+    ),
+  ).toMatchObject({ ok: true });
+  const input = {
+    app,
+    revision: 2,
+    purpose: "Build a monthly revenue model",
+    ops: [
+      { op: "renameSheet", sheetId, name: "Forecast" },
+      {
+        op: "setCells",
+        sheetId,
+        cells: {
+          A1: { formula: "=SUM(B2:B3)" },
+          A2: null,
+          A3: { bold: true },
+          A4: { value: 4, bold: true },
+        },
+      },
+      { op: "setCells", sheetId, cells: { B2: { value: 210 }, B3: { value: 275 } } },
+    ],
+  };
+  for (const as of [hosted, remote]) {
+    const shown = await writePreview(as, name, input);
+    const question = writeQuestion(name, input, shown);
+    expect(question.question).toBe("Build a monthly revenue model in Budget?");
+    const description = question.options[0]?.description;
+    expect(description).toContain("Forecast");
+    expect(description).toContain("replace 1 cell");
+    expect(description).toContain("clear 2 cells");
+    expect(description).not.toMatch(/private label|SUM|bold|210|275|\n/);
+    expect(description?.length).toBeLessThan(230);
+  }
 });

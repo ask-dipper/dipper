@@ -3,10 +3,15 @@ import {
   draftPublishApproval,
   draftsIn,
   findApp,
+  workbookEditState,
   removeSummary,
   requestSummary,
   type Context,
 } from "@dipper/core";
+import { WorkbookOps } from "@dipper/core/browser";
+import { Value } from "typebox/value";
+import { workbookSummary } from "./hooks/workbook-wording.ts";
+import { compactEdit } from "./hooks/workbook-impact.ts";
 import { fieldsOf, writeTarget } from "./conversations/write-input.ts";
 import type { WritePreview } from "./runtime.ts";
 
@@ -63,6 +68,30 @@ async function publishSummary(
     : undefined;
 }
 
+async function spreadsheetPreview(as: Context, input: unknown): Promise<WritePreview | undefined> {
+  const fields = fieldsOf(input);
+  const id = fields.get("app");
+  const ops = fields.get("ops");
+  if (
+    typeof id !== "string" ||
+    !Value.Check(WorkbookOps, ops) ||
+    !compactEdit(ops, fields.get("purpose"))
+  ) {
+    return undefined;
+  }
+  try {
+    const { app, working } = await workbookEditState(as, id);
+    const sheets = new Map(working.sheets.map((s) => [s.id, s.name]));
+    const current = working.revision === fields.get("revision") ? working : undefined;
+    return { title: app.title, sheets, summary: workbookSummary(ops, new Map(sheets), current) };
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 /** A code run with several changes shows only their names. The other questions include details. */
 export async function writePreview(
   as: Context,
@@ -70,6 +99,12 @@ export async function writePreview(
   input: unknown,
   detail: "full" | "names" = "full",
 ): Promise<WritePreview> {
+  if (name === "app.workbook.edit" && detail === "full") {
+    const preview = await spreadsheetPreview(as, input);
+    if (preview) {
+      return preview;
+    }
+  }
   return {
     ...(await appNames(as, input)),
     summary: detail === "names" ? undefined : await publishSummary(as, name, input),

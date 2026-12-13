@@ -118,6 +118,7 @@ export {
   type RenderScope,
 } from "./apps/render-token.ts";
 export { findApp } from "./apps/files.ts";
+export { editState as workbookEditState } from "./apps/workbook/state.ts";
 export {
   commandDefinition,
   commands,

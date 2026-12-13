@@ -166,6 +166,15 @@ export const appWorkbookEdit = defineCommand({
       app: AppId,
       revision: Type.Integer({ minimum: 1 }),
       ops: WorkbookOps,
+      purpose: Type.Optional(
+        Type.String({
+          minLength: 1,
+          maxLength: 96,
+          pattern: "^[^\\r\\n]+$",
+          description:
+            "Short verb phrase for the approval, such as Build a monthly revenue model. Omit the workbook name, implementation details and punctuation. Dipper checks what will be replaced or cleared separately.",
+        }),
+      ),
       report: Type.Optional(
         Type.Boolean({
           description:

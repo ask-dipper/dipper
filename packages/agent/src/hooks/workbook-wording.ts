@@ -1,7 +1,14 @@
 // The same edit can add a tab and then write to it. Resolve IDs in operation order so the
 // permission question names the sheet the person will see, even for a new tab.
-import { addressOf, WorkbookOps, type WorkbookCell, type WorkbookOp } from "@dipper/core/browser";
+import {
+  addressOf,
+  WorkbookOps,
+  type Workbook,
+  type WorkbookCell,
+  type WorkbookOp,
+} from "@dipper/core/browser";
 import { Value } from "typebox/value";
+import { compactEdit, cellSummary } from "./workbook-impact.ts";
 import type { Question } from "../browser.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
 import type { Worded, Wording } from "./approval.ts";
@@ -25,23 +32,12 @@ function cellWords(cell: WorkbookCell) {
   return formats.length === 0 ? sample : `${sample} (${formats.join(", ")})`;
 }
 
-function countCells(verb: string, count: number): string {
-  return count === 0 ? "" : `${verb} ${String(count)} ${count === 1 ? "cell" : "cells"}`;
-}
-
 function replacements(name: string, cells: Record<string, WorkbookCell | null>) {
   const entries = Object.entries(cells);
-  const lines = entries.slice(0, 5).map(([address, cell]) => {
+  return entries.map(([address, cell]) => {
     const at = `${name}!${address}`;
     return cell === null ? `Clear ${at}.` : `Set ${at} to ${cellWords(cell)}.`;
   });
-  if (entries.length > lines.length) {
-    const rest = entries.slice(lines.length);
-    const cleared = rest.filter(([, cell]) => cell === null).length;
-    const totals = [countCells("set", rest.length - cleared), countCells("clear", cleared)];
-    lines.push(`On ${name}, also ${totals.filter((item) => item !== "").join(" and ")}.`);
-  }
-  return lines;
 }
 
 export function warehouseRequests(input: unknown): Question["warehouse"] {
@@ -167,27 +163,84 @@ function contentWords(
   return replacements(name, op.cells);
 }
 
+function compactActions(ops: WorkbookOp[], names: Map<string, string>) {
+  const actions: string[] = [];
+  const ranges = new Map<string, number>();
+  const sizes = new Set<string>();
+  for (const op of ops) {
+    if (op.op === "defineRange") {
+      const key = op.protected ? "protected range" : "named range";
+      ranges.set(key, (ranges.get(key) ?? 0) + 1);
+    } else if (op.op === "setSizes" && op.sizes !== null) {
+      sizes.add(names.get(op.sheetId) ?? op.sheetId);
+    } else {
+      actions.push(...operationWords(op, names));
+    }
+  }
+  return [...actions, ...formatActions(sizes, ranges)];
+}
+
+function formatActions(sizes: Set<string>, ranges: Map<string, number>) {
+  const actions: string[] = [];
+  if (sizes.size) {
+    actions.push(`Resize rows or columns on ${[...sizes].join(", ")}.`);
+  }
+  for (const [key, n] of ranges) {
+    actions.push(`Define ${String(n)} ${key}${n === 1 ? "" : "s"}.`);
+  }
+  return actions;
+}
+
+function editQuestion(purpose: unknown, title: string) {
+  const verb = typeof purpose === "string" ? purpose.trim().replace(/[.!?]+$/u, "") : "";
+  return verb ? `${verb} in ${title}?` : `Save changes to ${title}?`;
+}
+
+export function workbookSummary(
+  ops: WorkbookOp[],
+  names: Map<string, string>,
+  book?: Workbook,
+): string {
+  const changes = ops.filter((op) => op.op !== "setCells");
+  const actions =
+    changes.length <= 2
+      ? changes.flatMap((op) => operationWords(op, names))
+      : compactActions(changes, names);
+  return [...actions, ...cellSummary(ops, names, book)].join(" ");
+}
+
 export function editWorkbookWording(
   input: unknown,
-  shown?: { readonly title: string | undefined; readonly sheets?: ReadonlyMap<string, string> },
+  shown: {
+    readonly summary?: string | undefined;
+    readonly title: string | undefined;
+    readonly sheets?: ReadonlyMap<string, string>;
+  } = { title: undefined },
 ): Wording | undefined {
   const fields = fieldsOf(input);
   const ops = fields.get("ops");
   if (!Value.Check(WorkbookOps, ops)) {
     return undefined;
   }
-  const title = shown?.title ?? String(fields.get("app"));
+  const title = shown.title ?? String(fields.get("app"));
   if (ops.length === 1 && ops[0]?.op === "addWarehouse") {
     return {
       question: `Add ${ops[0].name} to ${title}?`,
       allowing: "Add a read-only warehouse tab. Each person needs access to its data.",
     };
   }
-  const names = new Map(shown?.sheets);
-  const lines = ops.flatMap((op) => operationWords(op, names)).map((line) => `- ${line}`);
+  const names = new Map(shown.sheets);
+  const purpose = fields.get("purpose");
+  if (compactEdit(ops, purpose)) {
+    return {
+      question: editQuestion(purpose, title),
+      allowing: shown.summary ?? workbookSummary(ops, names),
+    };
+  }
+  const lines = ops.flatMap((op) => operationWords(op, names));
   return {
     question: `Save changes to ${title}?`,
-    allowing: `${lines.join("\n")}\n\nProtected changes go to Review. Independent edits save immediately.`,
+    allowing: `${lines.join(" ")} Protected changes go to Review. Independent edits save immediately.`,
   };
 }
 
