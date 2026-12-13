@@ -2,7 +2,12 @@
 import { modelAccess, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
-import { loadMeta, type Meta } from "./client.ts";
+import { loadMeta, type CubeConnection, type Meta } from "./client.ts";
+
+/** Share metadata within this request only. The client keys it by draft and audience. */
+export function cubeForRequest(cube: CubeConnection): CubeConnection {
+  return { ...cube, metas: new Map() };
+}
 
 /** Only the definitions this person's groups and scopes let them query, on this request. */
 export async function visibleMeta({

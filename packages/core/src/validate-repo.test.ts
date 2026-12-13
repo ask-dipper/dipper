@@ -24,6 +24,51 @@ async function repoWith(files: Record<string, string>): Promise<string> {
 }
 
 describe("validateRepo", () => {
+  it("shares a model read across apps, hubs and terms only for one validation", async () => {
+    const repoDir = await repoWith({
+      "apps/sales/app.yaml": `id: sales
+title: Sales
+access: { visibility: workspace }
+inputs:
+  region: { type: select, options: { dimension: orders.region } }
+datasets:
+  totals: { measures: [orders.count] }
+layout:
+  - { id: t, type: table, at: { x: 0, y: 0, w: 12, h: 8 }, dataset: totals }
+`,
+      "hubs/revenue.yaml": `id: revenue
+title: Revenue
+apps: [sales]
+filters:
+  region: { type: select, options: { dimension: orders.region } }
+`,
+      "terms.yml": "partner: { title: Partner, description: A store. }\n",
+    });
+    const fake = await startFakeCube();
+    const config = { repoDir, cube: fake.cube };
+    try {
+      fake.members.set("everyone", [
+        { name: "orders.count", kind: "measure" },
+        { name: "orders.region", kind: "dimension" },
+      ]);
+      expect(await validateRepo(config)).toEqual([
+        { file: "apps/sales/app.yaml", problems: [] },
+        { file: "hubs/revenue.yaml", problems: [] },
+        { file: "terms.yml", problems: [] },
+      ]);
+      // One view of the full model and a separate view for the workspace audience.
+      expect(fake.metaReads).toHaveLength(2);
+      expect(fake.metaReads).toContainEqual(["everyone"]);
+      fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+      const reports = await validateRepo(config);
+      expect(reports[0]?.problems).toContain("orders.region isn't in the Cube model.");
+      expect(reports[1]?.problems).toContain("orders.region isn't in the Cube model.");
+      expect(fake.metaReads).toHaveLength(4);
+    } finally {
+      fake.close();
+    }
+  });
+
   it("reports when a managed view exposes a field its group can't query at the source", async () => {
     const repoDir = await repoWith({
       "model/cubes/orders.yml": `cubes:

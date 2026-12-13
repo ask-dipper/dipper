@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { findPerson } from "../access/access.ts";
-import { checkMembers, loadMembers, loadMeta, loadQuery, type CubeConnection } from "./client.ts";
+import { checkMembers, loadMembers, loadMeta, loadQuery } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
-import { visibleMeta } from "./request.ts";
+import { cubeForRequest, visibleMeta } from "./request.ts";
 import type { CubeQuery } from "./schema.ts";
 
 let fake: FakeCube;
@@ -37,7 +37,7 @@ groups:
 scopes:
   profitability: Margins
 `;
-    const cube: CubeConnection = { ...fake.cube, metas: new Map() };
+    const cube = cubeForRequest(fake.cube);
     const maya = { cube, person: findPerson(access, "maya@acme.com") };
     const sam = { cube, person: findPerson(access, "sam@acme.com") };
     expect(await rejectionOf(visibleMeta({ ...maya, signal: AbortSignal.abort() }))).toBeInstanceOf(
@@ -55,7 +55,7 @@ scopes:
   it("shares lookups only for the same request, groups and draft, and checks every query", async () => {
     const email = "orders.email";
     fake.members.get("everyone")?.push({ name: email, kind: "dimension", meta: { pii: true } });
-    const kept: CubeConnection = { ...fake.cube, metas: new Map() };
+    const kept = cubeForRequest(fake.cube);
     const [first, second] = await Promise.all([
       checkMembers(kept, request),
       checkMembers(kept, request),
@@ -77,14 +77,14 @@ scopes:
       false,
     );
     fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
-    const next = await checkMembers({ ...fake.cube, metas: new Map() }, request);
+    const next = await checkMembers(cubeForRequest(fake.cube), request);
     expect(next.personal.has(email)).toBe(false);
     expect(fake.metaReads).toHaveLength(4);
   });
 
   it("reads each group's member list once, and again for a draft", async () => {
     fake.replies.push(counted, counted);
-    const kept: CubeConnection = { ...fake.cube, metas: new Map() };
+    const kept = cubeForRequest(fake.cube);
     await loadQuery(kept, request);
     await loadQuery(kept, request);
     await loadMembers(kept, ["everyone", "finance"]);
@@ -93,7 +93,7 @@ scopes:
   });
 
   it("reads the member list again after a read fails", async () => {
-    const kept: CubeConnection = { ...fake.cube, metas: new Map() };
+    const kept = cubeForRequest(fake.cube);
     expect(await rejectionOf(loadMeta(kept, everyone, AbortSignal.abort()))).toBeInstanceOf(Error);
     expect(await loadMeta(kept, everyone)).toMatchObject({ cubes: [{}] });
   });

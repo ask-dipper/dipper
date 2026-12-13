@@ -3,7 +3,7 @@
 // events.yaml, context.md, skills, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
-import { validateApps } from "./apps/validate.ts";
+import { validateApps, type Repo } from "./apps/validate.ts";
 import { validateHubs } from "./hubs/validate.ts";
 import { dateWarnings } from "./cubes/date-check.ts";
 import { viewReports } from "./model/view-check.ts";
@@ -12,6 +12,7 @@ import { definitionsOf } from "./cube/definitions.ts";
 import type { Config } from "./config.ts";
 import { readClientConfig } from "./context.ts";
 import { loadMeta } from "./cube/client.ts";
+import { cubeForRequest } from "./cube/request.ts";
 import type { FileReport } from "./repo/files.ts";
 import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "./repo/brand-context.ts";
 import { scopeProblems } from "./events/scope.ts";
@@ -26,27 +27,25 @@ export async function validateRepo(config: Config): Promise<FileReport[]> {
     readAccessFile(config.repoDir),
     readClientConfig(config.repoDir),
   ]);
-  const names = accessNames(access);
-  const { groups } = names;
   const repo = {
     repoDir: config.repoDir,
-    cube: config.cube,
+    cube: cubeForRequest(config.cube),
     weekStart: client.weekStart,
-    ...names,
+    ...accessNames(access),
   };
   const zone = { timezone: client.timezone, warehouse: config.cube.warehouse };
   const reports = await Promise.all([
     validateApps(repo),
     validateHubs(repo),
     validateTheme(config.repoDir, client.theme),
-    validateTerms(config, groups),
-    validateEvents(config, groups, client.timezone),
+    validateTerms(repo),
+    validateEvents(repo, client.timezone),
     validateBrandContext(config.repoDir),
-    validateSkills(config.repoDir, groups),
+    validateSkills(config.repoDir, repo.groups),
     dateWarnings(config.repoDir, zone),
     viewReports(config.repoDir),
   ]);
-  const home = await validateHome(config, groups, client.homeMetrics);
+  const home = await validateHome(repo, client.homeMetrics);
   return [...reports.flat(), ...home];
 }
 
@@ -55,14 +54,13 @@ export async function validateRepo(config: Config): Promise<FileReport[]> {
  * every group together sees it. A client that names none has nothing to check.
  */
 async function validateHome(
-  config: Config,
-  groups: readonly string[],
+  { cube, groups }: Repo,
   names: readonly string[],
 ): Promise<FileReport[]> {
   if (names.length === 0) {
     return [];
   }
-  const meta = await loadMeta(config.cube, [...groups, DIPPER_GROUP]);
+  const meta = await loadMeta(cube, [...groups, DIPPER_GROUP]);
   return [{ file: "dipper.config.yaml", problems: homeMetricProblems(meta, names) }];
 }
 
@@ -71,11 +69,10 @@ async function validateHome(
  * a dimension and values the model has, as every group together sees it.
  */
 async function validateEvents(
-  config: Config,
-  groups: readonly string[],
+  { repoDir, cube, groups }: Repo,
   timezone: string,
 ): Promise<FileReport[]> {
-  const checked = await checkEventsFile(config.repoDir);
+  const checked = await checkEventsFile(repoDir);
   if (checked === undefined) {
     return [];
   }
@@ -85,7 +82,7 @@ async function validateEvents(
   const everyGroup = [...groups, DIPPER_GROUP];
   const problems = [
     ...unknownGroups(checked.value, groups),
-    ...(await scopeProblems(checked.value, config.cube, {
+    ...(await scopeProblems(checked.value, cube, {
       groups: everyGroup,
       timezone,
       modelGroups: async () => Promise.resolve(everyGroup),
@@ -108,8 +105,8 @@ async function validateBrandContext(repoDir: string): Promise<FileReport[]> {
  * Checks terms.yml, then warns about each term name a metric or dimension also has. Every group in
  * access.yaml together sees every member in the model.
  */
-async function validateTerms(config: Config, groups: readonly string[]): Promise<FileReport[]> {
-  const checked = await checkTermsFile(config.repoDir);
+async function validateTerms({ repoDir, cube, groups }: Repo): Promise<FileReport[]> {
+  const checked = await checkTermsFile(repoDir);
   if (checked === undefined) {
     return [];
   }
@@ -119,7 +116,7 @@ async function validateTerms(config: Config, groups: readonly string[]): Promise
   if (checked.value.length === 0) {
     return [{ file: TERMS_FILE, problems: [] }];
   }
-  const members = definitionsOf(await loadMeta(config.cube, groups));
+  const members = definitionsOf(await loadMeta(cube, groups));
   const warnings = clashesWithCubeModel(checked.value, members);
   return [{ file: TERMS_FILE, problems: [], ...(warnings.length === 0 ? {} : { warnings }) }];
 }
