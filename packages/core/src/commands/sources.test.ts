@@ -413,6 +413,21 @@ describe("source.add", () => {
     expect((await logOf(repoDir))[0]).toContain("Turn on klaviyo");
   });
 
+  it("leaves malformed YAML and a source with no settings untouched", async () => {
+    const { context, loads, clientYaml, repoDir } = await setUp();
+    await runCommand("source.key.set", KEY, context);
+    for (const { text, code } of [
+      { text: "sources: [", code: "invalid_input" },
+      { text: "sources:\n  klaviyo:\n", code: "conflict" },
+    ]) {
+      await writeFile(join(repoDir, "client.yaml"), text);
+      const added = await runCommand("source.add", { source: "klaviyo" }, context);
+      expect(added).toMatchObject({ ok: false, error: { code } });
+      expect(await clientYaml()).toBe(text);
+    }
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
   it("refuses until the source's key is set, since Dagster can't load it without one", async () => {
     const { context, loads, clientYaml } = await setUp();
     const added = await runCommand("source.add", { source: "klaviyo" }, context);

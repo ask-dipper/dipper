@@ -53,8 +53,9 @@ export async function addSource(
           `${label}'s key status changed. Check who set it and the destination before turning the source on again.`,
         );
       }
+      unchanged(before, checked);
       return {
-        text: withSource(unchanged(before, checked), path, block),
+        text: added,
         message: `Turn on ${label}`,
         result: {
           undo: (now) => withoutSource(now, path),
