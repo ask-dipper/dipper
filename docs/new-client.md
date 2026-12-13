@@ -287,6 +287,12 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
 
 ### Upgrade the sign-in database
 
+The managed database stays on PostgreSQL 18. Before moving an existing volume to 18.7,
+review [18.6](https://www.postgresql.org/docs/release/18.6/) and
+[18.7](https://www.postgresql.org/docs/release/18.7/) for any extension, replication,
+restore or index steps that apply. Keep the volume. Test the backup on an isolated stack
+and verify sign-in, sign-out and sign-in again after restart.
+
 The managed Postgres database uses one random password per stack. The first
 `pnpm client:restart <client>` on this version upgrades the existing volume in place. For a
 standalone stack, stop the web process and run `pnpm stack` before starting it again. Take a

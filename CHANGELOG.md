@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Dipper's sign-in database now uses PostgreSQL 18.7. Upgrade step: [back up the database and check the PostgreSQL migration notes](docs/new-client.md#upgrade-the-sign-in-database) before restarting.
+
 ## 0.5.3
 
 - Saving or removing a source key now waits for other workspace changes. Turning on a source checks its key again before committing. Upgrade step: none.
