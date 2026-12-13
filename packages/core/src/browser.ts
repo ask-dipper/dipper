@@ -33,6 +33,7 @@ export {
 } from "./discover/template-schema.ts";
 export { CreatedApp } from "./apps/drafts/schema.ts";
 export {
+  CollectionKey,
   Checklist,
   type ResultStep,
   type CreateCollection,

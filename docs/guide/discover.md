@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove]
 ---
 
 # Find and save work in Discover
@@ -43,6 +43,14 @@ After setup, verify each included result with what you observed. Reopen the chec
 Library or ask Dipper in any chat to pick up where you left off. Download the current
 checklist as Markdown or use Revise choice to clear a result and check it again. Starting
 another copy leaves the first checklist alone.
+
+Choose Add decision on a started checklist for a private note. Open Context or References
+to return to it or link an existing note. Each copy starts with no notes. Editing or
+verifying a decision leaves the checklist unchanged. Removing a checklist keeps its
+template, the apps you used and notes referenced by surviving items.
+
+Choose a Context template in Discover to open a blank note of that type. Select a home
+and check the audience before saving. Preferences stay in Personal.
 
 ## What changes and where
 

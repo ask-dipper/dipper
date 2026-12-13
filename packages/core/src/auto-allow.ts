@@ -43,6 +43,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "hub.remove": JUDGE,
   "hub.restore": NEVER,
   "catalogue.save": NEVER,
+  "collection.remove": NEVER,
   "collection.start": NEVER,
   "collection.create": NEVER,
   "collection.change": NEVER,

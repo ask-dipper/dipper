@@ -3,6 +3,7 @@ import { strict } from "../strict.ts";
 import { Dependency, Evidence, RequestTarget } from "./request-schema.ts";
 import { Category, ListingId } from "./schema.ts";
 
+export const CollectionKey = Type.Object({ id: ListingId }, strict);
 const title = Type.String({ maxLength: 120, pattern: "\\S" });
 const Target = Type.Object(
   {

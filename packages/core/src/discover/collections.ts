@@ -3,6 +3,7 @@ import type { Context } from "../command.ts";
 import { personOf } from "../commands/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
+import { ownedBy, removeOwned } from "../notes/lifecycle.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import type {
   ChangeStep,
@@ -231,6 +232,31 @@ export async function updateChecklist(
       });
       return checklist(supply, updated.template, myCollections(ctx), updated);
     },
+    { signal: ctx.signal },
+  );
+}
+
+export async function removeChecklist(
+  ctx: Context,
+  input: { id: string; version: number },
+): Promise<{ id: string }> {
+  return withWriteLock(
+    ctx.repoDir,
+    async () =>
+      Promise.resolve(
+        changeLibrary(ctx, (db) => {
+          const row = checklists.get(db, input.id);
+          if (row?.owner !== personOf(ctx)) {
+            throw missing();
+          }
+          if (row.version !== input.version) {
+            throw new CommandError("conflict", "The checklist changed. Open it again.");
+          }
+          removeOwned(db, [row.id], ownedBy(row.owner));
+          checklists.remove(db, row.id);
+          return { id: row.id };
+        }),
+      ),
     { signal: ctx.signal },
   );
 }

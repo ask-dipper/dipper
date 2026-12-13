@@ -83,7 +83,11 @@ export function NoteRows({
             {note.status !== "Verified" && <Freshness status={note.status} />}
           </span>
           <span className="flex items-center gap-1.5 text-xs text-fg-2">
-            {note.home === "personal" ? <Lock className="size-3" /> : <NoteIcon type={note.type} />}
+            {note.home === "personal" || note.private === true ? (
+              <Lock className="size-3" />
+            ) : (
+              <NoteIcon type={note.type} />
+            )}
             {note.homeTitle} · {note.type}
           </span>
         </button>

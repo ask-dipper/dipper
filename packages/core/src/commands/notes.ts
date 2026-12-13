@@ -112,7 +112,7 @@ const noteExport = defineCommand({
       const note = noteDetail(ctx, notes.find(ctx, id));
       return Promise.resolve({ result: { markdown: note.body, name: `${id.slice(5)}.md` } });
     }
-    const shared = visibleNotes(ctx).filter((note) => note.home !== "personal");
+    const shared = visibleNotes(ctx).filter((note) => matchesNote(note, { visibility: "Shared" }));
     return Promise.resolve({
       result: {
         name: "context.md",

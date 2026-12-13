@@ -9,6 +9,7 @@ export const NoteObject = Type.Object(
     kind: Type.String(),
     audience: Type.String(),
     canEdit: Type.Boolean(),
+    private: Type.Optional(Type.Boolean()),
     parent: Type.Optional(NoteHome),
     path: Type.Optional(Type.String()),
   },

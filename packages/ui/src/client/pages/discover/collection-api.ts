@@ -1,4 +1,5 @@
 import {
+  CollectionKey,
   Checklist,
   Listing,
   type CreateCollection,
@@ -12,6 +13,9 @@ const get = async (id: string, signal?: AbortSignal): Promise<Checklist> =>
   run("collection.get", { id }, Checklist, signal);
 export const collectionApi = {
   get,
+  remove: async ({ id, version }: Checklist): Promise<void> => {
+    await run("collection.remove", { id, version }, CollectionKey);
+  },
   start: async (id: string): Promise<Checklist> => run("collection.start", { id }, Checklist),
   create: async (input: CreateCollection): Promise<Listing> =>
     run("collection.create", input, Listing),

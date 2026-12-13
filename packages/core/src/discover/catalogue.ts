@@ -6,6 +6,7 @@ import { CommandError } from "../errors.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import type { Listing } from "./schema.ts";
 import { supplies } from "./supplies.ts";
+import { noteTemplates } from "./note-templates.ts";
 import { withCollections } from "./collections.ts";
 const bookmarks = records("bookmarks", Type.Array(Type.String()));
 
@@ -26,7 +27,11 @@ export function saveForLater(ctx: Context, id: string, saved: boolean): void {
  * never proof of access and never holds a copy of the title or contents. */
 export async function catalogue(ctx: Context): Promise<Listing[]> {
   const supply = await supplies(ctx);
-  const items = [...withCollections(ctx, supply), ...requestListings(ctx, supply.requests)];
+  const items = [
+    ...withCollections(ctx, supply),
+    ...noteTemplates(),
+    ...requestListings(ctx, supply.requests),
+  ];
   const saved = new Set(bookmarks.find(ctx, personOf(ctx)));
   return items.map((item) => {
     const library = [...item.library];
