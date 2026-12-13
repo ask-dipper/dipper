@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { Extent } from "../data/combo-axes.ts";
+import type { Extent } from "@dipper/charts";
 import { fixedDomain, unionOf, type Ends } from "../data/y-scale.ts";
 
 /** What one chart in a scale reports: the values it draws, and the ends it sets. */

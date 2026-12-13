@@ -4,8 +4,8 @@
 // measure is.
 import type { AxisEnds } from "@dipper/core/browser";
 import { useMemo, type ReactNode } from "react";
-import { Grid } from "@dipper/charts";
-import { fittedAxes, rangeOf } from "../data/combo-axes.ts";
+import { Grid, rangeOf } from "@dipper/charts";
+import { fittedAxes } from "../data/combo-axes.ts";
 import type { ChartData, ChartSeries } from "../data/series.ts";
 import { domainsOf, LEFT, RIGHT, sideAxis } from "./two-axes.tsx";
 

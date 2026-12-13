@@ -11,12 +11,13 @@ import {
   BarChart,
   BarXAxis,
   Bar,
+  extentOf,
   FixedDomains,
   FadedSeries,
   Grid,
   ChartTooltip,
 } from "@dipper/charts";
-import { alignedAxes, extentOf } from "../data/combo-axes.ts";
+import { alignedAxes } from "../data/combo-axes.ts";
 import type { ComboData } from "../data/combo.ts";
 import { seriesLegendId, type ChartSeries } from "../data/series.ts";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
