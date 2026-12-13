@@ -12,6 +12,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import { describe, expect, it, vi } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
+import * as history from "../usage/conversation.ts";
 import { messageText } from "../content/blocks.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import {
@@ -70,6 +71,122 @@ function madeUpLoads(id: string): NonNullable<Context["loads"]> {
 }
 
 describe("recurring routines", () => {
+  it.each(["confirmation", "followed load"])(
+    "finishes one scheduled run after a %s",
+    async (pause) => {
+      const routines = memoryRoutines();
+      const repoDir = await testRepo();
+      const at = new Date("2026-11-19T14:00:00.000Z");
+      const load = pause === "followed load";
+      let ended = false;
+      // The faux provider charges nothing. Give each turn a distinct cumulative meter reading.
+      let cost = 12;
+      const original = history.usageOf;
+      const meter = vi
+        .spyOn(history, "usageOf")
+        .mockImplementation(async (harness, conversation) => ({
+          ...(await original(harness, conversation)),
+          costUsd: cost,
+        }));
+      meter.mockImplementationOnce(async (harness, conversation) => ({
+        ...(await original(harness, conversation)),
+        costUsd: 10,
+      }));
+      const { agent } = await testAgent({
+        repoDir,
+        apiUrl: shared.cube.apiUrl,
+        routines,
+        clock: () => at,
+        loads: madeUpLoads("run-1"),
+        web: { read: async (url) => Promise.resolve({ url, text: "ok" }) },
+        follow: {
+          every: 10,
+          read: async (): Promise<FollowedNow> =>
+            Promise.resolve(
+              ended
+                ? {
+                    ended: true,
+                    line: "Load failed.",
+                    report: {
+                      id: "run-1",
+                      job: "shop_orders_load",
+                      queuedAt: at.toISOString(),
+                      status: "failed",
+                      reason: "Load failed.",
+                    },
+                  }
+                : { ended: false },
+            ),
+        },
+        responses: rulesFirst([
+          load
+            ? runs("load.start", { load: "shop_orders_load" }, "l")
+            : runs("web.read", { url: "https://example.com" }, "w"),
+          ...(load ? [fauxAssistantMessage("Waiting.")] : []),
+          () => {
+            cost = 15;
+            return fauxAssistantMessage(
+              'Done. <routine-summary quiet="true">Checked all orders.</routine-summary>',
+            );
+          },
+        ]),
+      });
+      closeAfterTest(async () => agent.close());
+      const { id } = await agent.create(DEV);
+      const routine = recurring({
+        owner: DEV,
+        conversation: id,
+        delivery: "quiet_when_unchanged",
+        grants: load
+          ? [
+              {
+                id: "grant",
+                command: "load.start",
+                target: "load:shop_orders_load",
+                label: "Start load",
+                grantedAt: at.toISOString(),
+              },
+            ]
+          : [],
+      });
+      await routines.create(routine);
+      await runDueRoutines({
+        store: routines,
+        runner: agent.routineRunner,
+        now: () => at,
+        settings: async () => Promise.resolve({ timezone: "America/New_York" }),
+        contextOf: async (email) =>
+          contextFor({ repoDir, cube: { apiUrl: shared.cube.apiUrl, secret: "test" } }, email, {
+            name: "chat",
+          }),
+        report: (error) => {
+          throw error instanceof Error ? error : new Error(String(error));
+        },
+      });
+      const rows = async () => routines.runs(routine.id, { limit: 10 });
+      expect(await rows()).toMatchObject([{ outcome: "waiting", summary: null, costUsd: 2 }]);
+      expect(await routines.waiting(id)).toMatchObject([
+        { requestId: `routine:${routine.id}:${at.toISOString()}` },
+      ]);
+      expect((await agent.get(DEV, id))?.following ?? []).toHaveLength(load ? 1 : 0);
+      await agent.read(DEV, id);
+      if (load) {
+        ended = true;
+      } else {
+        await agent.answer(DEV, id, "host-w", [{ question: 0, picked: ["Allow once"] }]);
+      }
+      await eventually(async () => {
+        expect(await rows()).toMatchObject([
+          { at: at.toISOString(), outcome: "quiet", summary: "Checked all orders.", costUsd: 5 },
+        ]);
+      });
+      expect((await routines.get(routine.id))?.spendUsd).toBe(5);
+      const detail = await agent.get(DEV, id);
+      expect(detail).toMatchObject({ unread: false });
+      expect(detail?.history[0]).toMatchObject({ quiet: true, at: at.toISOString() });
+    },
+  );
+
   it("resets model context while preserving visual history, follow-ups, and data-labeled summaries", async () => {
     const seen: Message[][] = [];
     const { agent } = await testAgent({
@@ -275,7 +392,7 @@ describe("recurring routines", () => {
         { requestId: "o-1", at: quietAt },
       ),
     );
-    expect(r3.outcome).toBe("ran");
+    expect(r3.outcome).toBe("waiting");
     expect((await agent.get(SAM, openId))?.unread).toBe(true);
   });
 

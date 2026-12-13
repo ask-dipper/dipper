@@ -42,6 +42,7 @@ export {
   formatRoutineDivider,
   formatScheduledTime,
 } from "./schedule/words.ts";
+export { recordRoutineOutcome } from "./routines/validate.ts";
 export { runDueRoutines } from "./routines/scheduler.ts";
 export { memoryRoutines, type RoutineStore } from "./routines/store.ts";
 export type { Routine, RoutineGrant } from "./routines/schema.ts";

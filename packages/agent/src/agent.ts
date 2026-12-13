@@ -12,7 +12,7 @@ import {
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
 import { createRegistry, Harness, type Storage } from "@earendil-works/pi-durable";
-import { droppedOnClose, markUnreadOnceIdle } from "./conversations/after-run.ts";
+import { droppedOnClose, onceIdle } from "./conversations/after-run.ts";
 import {
   deleteConversation,
   findConversation,
@@ -59,6 +59,7 @@ import { settlePhrase } from "./phrases/phrase-run.ts";
 import { checkPhrases } from "./phrases/phrases.ts";
 import { withSkill } from "./conversations/skill-run.ts";
 import { saveRoutineGrant } from "./routines/routine-grants.ts";
+import { finishWaiting } from "./routines/settled.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
 import { MAX_TURNS } from "./hooks/run-limits.ts";
@@ -353,14 +354,25 @@ function followFor(
 /** Once the run a message started ends: its use is recorded, and its reply waits to be read. */
 function afterRunner(
   store: Store,
-  { recorder, onError }: Accounts,
+  { recorder, onError, routines, late }: Accounts,
   closed: () => boolean,
-): (email: string, id: string) => Promise<void> {
-  return async (email, id) => {
+): (email: string, id: string, carries?: boolean) => Promise<void> {
+  return async (email, id, carries = true) => {
     const conversation = await ownConversation(store, email, id);
-    recorder.record(conversation, personKey(email));
+    if (carries) {
+      recorder.record(conversation, personKey(email));
+    }
     // In the background, so send doesn't wait for the agent's answer. Failures go to onError.
-    markUnreadOnceIdle(store, conversation, { onError, closed });
+    onceIdle(conversation, { onError, closed }, async () => {
+      if (
+        !(await finishWaiting(store, conversation, personKey(email), {
+          routines,
+          runner: late.runner,
+        }))
+      ) {
+        await markUnread(store, conversation.id, true);
+      }
+    });
   };
 }
 

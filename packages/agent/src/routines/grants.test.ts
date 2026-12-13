@@ -589,9 +589,11 @@ describe("test-run-to-teach on routine.create", () => {
     expect(detail?.history).toContainEqual<unknown>(
       expect.objectContaining({ type: "agent", text: "Test check ran." }),
     );
-    expect(await routines.runs(created.id, { limit: 10 })).toMatchObject([
-      { outcome: "ran", summary: "Baseline ok." },
-    ]);
+    await eventually(async () => {
+      expect(await routines.runs(created.id, { limit: 10 })).toMatchObject([
+        { outcome: "ran", summary: "Baseline ok." },
+      ]);
+    });
   });
 
   it("supports Create without running now and keeps 2 options for one-off routines", async () => {
