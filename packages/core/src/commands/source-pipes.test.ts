@@ -1,5 +1,5 @@
-import { ENCRYPTION, prepareSettings } from "../test/source-encryption.ts";
-import { mkdtemp, stat, writeFile } from "node:fs/promises";
+import { ENCRYPTION, expectEncrypted, prepareSettings } from "../test/source-encryption.ts";
+import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
@@ -13,7 +13,7 @@ import listing from "../dagster/fixtures/listing-source-check.json" with { type:
 import started from "../dagster/fixtures/started.json" with { type: "json" };
 import { memoryDrafts } from "../drafts/store.ts";
 import { checkHelpdesk, HELPDESK, passedPipeCheck } from "../test/pipes.ts";
-import type { PipeDraftBody } from "../pipes/draft.ts";
+import { pipeText, type PipeDraftBody } from "../pipes/draft.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { setUp } from "../test/sources.ts";
@@ -165,6 +165,35 @@ describe("the pipe's key", () => {
     expect(await runCommand("source.key.set", KEY, as(OMAR))).toMatchObject({
       ok: true,
       result: { key: { set: true, hosts: ["api.helpdesk.example"] } },
+    });
+    await expectEncrypted(join(settingsDir, KEY.confirmed.file), KEY.values, KEY.confirmed.hosts);
+  });
+
+  it("keeps the published key when a new draft changes the hosts", async () => {
+    await mkdir(join(repoDir, "pipes"));
+    await writeFile(join(repoDir, "pipes/helpdesk.yaml"), pipeText(HELPDESK));
+    await writeFile(join(repoDir, "client.yaml"), "version: 1\npipes:\n  helpdesk:\n");
+    const context = as(OMAR);
+    await runCommand("source.pipe.draft", HELPDESK, context);
+    expect(await runCommand("source.key.set", KEY, context)).toMatchObject({ ok: true });
+    const path = join(settingsDir, KEY.confirmed.file);
+    const previous = await readFile(path, "utf8");
+    const hosts = [...HELPDESK.hosts, "files.helpdesk.example"];
+    const draft = { ...HELPDESK, hosts };
+    expect(await runCommand("source.pipe.draft", draft, context)).toMatchObject({ ok: true });
+    const next = {
+      ...KEY,
+      confirmed: { ...KEY.confirmed, hosts },
+      values: { api_token: "new-token" },
+    };
+    expect(await runCommand("source.key.set", next, context)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(await readFile(path, "utf8")).toBe(previous);
+    expect(await runCommand("source.key.form", { source: KEY.source }, context)).toMatchObject({
+      ok: true,
+      result: { key: { set: true, hosts: KEY.confirmed.hosts } },
     });
   });
 });

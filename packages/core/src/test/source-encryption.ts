@@ -11,6 +11,7 @@ export const ENCRYPTION = {
   rsa_bits: [3072, 4096],
   protected: { typ: "source-settings-v1+jwe", alg: "RSA-OAEP-256", enc: "A256GCM" },
   max_payload_bytes: 49_152,
+  pipe_hosts: "required-for-client-pipes",
 };
 
 let keys: { publicKey: KeyObject; privateKey: KeyObject } | undefined;
@@ -25,7 +26,11 @@ export async function prepareSettings(folder: string): Promise<void> {
   await writeFile(join(folder, ENCRYPTION.public_key), pem, { mode: 0o640 });
 }
 
-export async function expectEncrypted(file: string, settings: object): Promise<void> {
+export async function expectEncrypted(
+  file: string,
+  settings: object,
+  pipeHosts?: readonly string[],
+): Promise<void> {
   const stored: unknown = JSON.parse(await readFile(file, "utf8"));
   if (
     typeof stored !== "object" ||
@@ -44,5 +49,6 @@ export async function expectEncrypted(file: string, settings: object): Promise<v
   expect(JSON.parse(new TextDecoder().decode(plaintext))).toEqual({
     file: basename(file),
     settings,
+    ...(pipeHosts === undefined ? {} : { pipe_hosts: pipeHosts }),
   });
 }

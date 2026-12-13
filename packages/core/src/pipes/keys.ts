@@ -1,6 +1,7 @@
 // A custom pipe's key (concept/connectors.md#the-key): entered in the same form as a preset's, with
 // a field for each setting the draft's sign-in names, and bound to the draft's hosts. Its file is
 // <pipe>.json in Pipelines' settings folder, beside the presets' own.
+import { isDeepStrictEqual } from "node:util";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -9,6 +10,7 @@ import { presetOfFile, type Preset } from "../sources/library.ts";
 import type { KeyField } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { PipeName, type PipeDraft } from "./draft.ts";
+import { readPublished } from "./published.ts";
 
 /** The pipe's settings file. */
 const pipeSettingsFile = (pipe: string): string => `${pipe}.json`;
@@ -101,6 +103,27 @@ export async function leftPipeKey(
   return set ? pipePreset(source) : undefined;
 }
 
+function sameHosts(first: readonly string[], second: readonly string[]): boolean {
+  return isDeepStrictEqual(new Set(first), new Set(second));
+}
+
+/** A draft and a published load share one file. Keep the published key usable. */
+export async function protectPublishedKey(context: Context, preset: Preset): Promise<void> {
+  const published = await readPublished(context, preset.source);
+  if (published === undefined) {
+    return;
+  }
+  if (
+    published.problems !== undefined ||
+    (published.settings.length > 0 && !sameHosts(published.hosts, preset.form?.hosts ?? []))
+  ) {
+    throw new CommandError(
+      "conflict",
+      `Check the published pipe ${preset.source} before replacing its key. Use a different pipe name to change hosts while the published pipe still uses this key.`,
+    );
+  }
+}
+
 /**
  * Refuses a check or a publish until the pipe's key is set for the draft's hosts, so the key never
  * goes to a host its person didn't confirm. Changing a host means entering the key again.
@@ -116,8 +139,7 @@ export async function mustHaveKeyFor(context: Context, draft: PipeDraft): Promis
       `${draft.pipe} has no key yet. Show its form with source.key.form; the person enters it there.`,
     );
   }
-  const confirmed = [...(key.hosts ?? [])].sort().join(",");
-  if (confirmed !== [...draft.hosts].sort().join(",")) {
+  if (!sameHosts(key.hosts ?? [], draft.hosts)) {
     throw new CommandError(
       "invalid_input",
       `${draft.pipe}'s key was entered for other hosts than the draft's. Show its form with source.key.form so the person enters it again for these hosts.`,

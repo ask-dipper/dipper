@@ -192,6 +192,14 @@ Before the first save, follow [Pipelines' preparation and upgrade guide](https:/
 on the pinned release. Stop writes and drain runs. Prepare a **new** settings directory even
 for a fresh workspace. The offline ingestion tool encrypts and verifies any existing JSON files
 and publishes only `source-settings.pub` alongside them. Preserve Dipper's private notes separately.
+
+For custom pipes with credentials, verify the approved hosts with the key owner. Include
+the [pipe host approvals](https://github.com/ask-dipper/pipelines/blob/main/docs/encrypted-source-settings.md#confirm-custom-pipe-hosts)
+when preparing existing settings, including an earlier encrypted directory whose keys predate
+host checks. A rotation preserves approvals. Confirm each published pipe passes its check
+before resuming its schedule. A draft with different hosts needs its own name and key while
+the published pipe still uses the original key. Library sources need no host file.
+
 In `pipelines.env`, point `SOURCE_SETTINGS_HOST_DIR` at the prepared folder and
 `SOURCE_SETTINGS_KEY_HOST_PATH` at the matching private file outside it. Keep that file under
 ingestion's ownership with mode `0400` or `0600`. Give Dipper only the folder through
@@ -274,7 +282,8 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
 3. Pause source key changes and scheduled launches. Wait for Dagster to drain queued and running
    work. If the new contract requires a newer Dipper, verify that Dipper with the old toolkit
    first, keeping saves closed. For encrypted settings, check that the pinned contract declares
-   `secrets_folder.encryption.format` as `compact-jwe-v1`. Follow the
+   `secrets_folder.encryption.format` as `compact-jwe-v1` and
+   `secrets_folder.encryption.pipe_hosts` as `required-for-client-pipes`. Follow the
    [offline preparation and switch instructions](#share-source-credentials-with-dagster).
    Keep the original directory offline. Never run the old writer on the new directory.
 4. Commit the toolkit pin and restart the services with the matching contract and mounts.
