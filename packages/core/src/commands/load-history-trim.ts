@@ -27,7 +27,7 @@ import { configureTrim, trimSupport } from "../loads/history-trim-configuration.
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
 import type { Placement } from "../sources/placement.ts";
-import { historySetting } from "../loads/history-settings.ts";
+import { historySetting, planHistoryTrim } from "../loads/history-settings.ts";
 
 const Inputs = { load: Type.String(), cutoff: Day };
 const RunInput = { run: Type.String({ description: "The history trim run's ID." }) };
@@ -182,15 +182,14 @@ export const loadHistoryTrimApply = defineCommand({
   role: "developer",
   mcp: "developer",
   run: async ({ load, cutoff, preview, projectCheck }, context) => {
-    const { source, first, retainFrom, resource, warnings } = await trimOf(context, load);
-    if (retainFrom !== undefined && cutoff < retainFrom) {
-      throw new CommandError("invalid_input", "A history trim cannot lower the saved cutoff.");
-    }
+    const setting = await trimOf(context, load);
+    const edit = planHistoryTrim(setting, cutoff);
+    const { source, resource, warnings } = setting;
     const confirm = { source, cutoff, preview, projectCheck, warnings };
     const start = trimJobsOf(context).startTrim;
     await verified(context, confirm);
-    if (retainFrom !== cutoff) {
-      await configureTrim(context, load, confirm, first);
+    if (edit !== undefined) {
+      await configureTrim(context, load, edit);
     }
     const run = await start(
       {
