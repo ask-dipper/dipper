@@ -35,7 +35,8 @@ import {
   withoutTable,
   withTable,
 } from "./tables.ts";
-import { blockIn, runsOf } from "./turn-off.ts";
+import { activeRunReasons } from "./active-runs.ts";
+import { blockIn } from "./turn-off.ts";
 
 /** Which table: the source, its connection where it has them, and the table's name. */
 export interface TablePlace {
@@ -263,7 +264,7 @@ async function needs(
       context.repoDir,
       raw.map((table) => ({ source, table })),
     ),
-    runsOf(context, (job) => job === load),
+    activeRunReasons(context, { load }),
   ]);
   return [
     ...(reading.length === 0
@@ -272,11 +273,7 @@ async function needs(
           `These dbt models read it with source(), and dbt refuses a model whose source table is gone: ${reading.join(", ")}. dbt.remove takes each out first, after anything that reads it.`,
         ]),
     ...snapshots,
-    ...(runs.length === 0
-      ? []
-      : [
-          `Runs of its load are queued or running: ${runs.join(", ")}. run.cancel stops them, or they end by themselves.`,
-        ]),
+    ...runs,
   ];
 }
 

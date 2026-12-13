@@ -88,6 +88,38 @@ export function fullyLoaded(
   };
 }
 
+/**
+ * Whether a job is the source's: a load the contract lists for it, or a job named after it and
+ * after no source with a longer name, such as shopify_orders_history, and not
+ * shopify_inventory_history_load for shopify_inventory.
+ */
+export function jobOf(
+  placement: Placement,
+  presets: readonly Preset[],
+  clientYaml: string | undefined,
+): (job: string) => boolean {
+  const blocks = clientBlocks(clientYaml);
+  const prefix = (...parts: string[]) => `${parts.join("_")}_`;
+  const { preset, connection } = placement;
+  const own = connection === undefined ? prefix(preset.source) : prefix(preset.source, connection);
+  const others = presets.flatMap(({ source, connections }) =>
+    connections
+      ? blocks.namesUnder(["sources", source]).map((each) => prefix(source, each))
+      : [prefix(source)],
+  );
+  const owns = ownsLoad(placement, clientYaml);
+  const on = blocks.has(placement.path);
+  const connectionOf = connectionsIn(clientYaml);
+  const attributed = (job: string) =>
+    preset.loads.some((template) => isJob(template, job)) &&
+    (on || connectionOf(preset, job) !== undefined);
+  return (job: string) =>
+    owns(job) ||
+    (!attributed(job) &&
+      job.startsWith(own) &&
+      !others.some((other) => other.length > own.length && job.startsWith(other)));
+}
+
 export function unchanged(
   before: string | undefined,
   checked: string | undefined,
