@@ -6,7 +6,7 @@
 import { LinePath } from "@visx/shape";
 import { motion, type Transition } from "motion/react";
 import { type ReactNode, useId } from "react";
-import { chartCssVars, useChartHover, useChartStable, useYScale } from "./chart-context.tsx";
+import { chartCssVars, useTooltipData, useChartStable, useYScale } from "./chart-context.tsx";
 import { useSeriesFade } from "./series-fade.tsx";
 import type { CategoryX } from "./x-model.ts";
 
@@ -157,7 +157,7 @@ function BandLineContent({ props, x: model }: BandLineContentProps): ReactNode {
   const { data, innerWidth, innerHeight, isLoaded } = useChartStable();
   const coverId = `band-line-${useId().replaceAll(":", "")}`;
   const fade = useSeriesFade(valueKey);
-  const { tooltipData } = useChartHover();
+  const tooltipData = useTooltipData();
   const yScale = useYScale(yAxisId);
   const defined = (d: Row): boolean => typeof d[valueKey] === "number";
   const x = model.at;

@@ -9,6 +9,7 @@ import {
   ChartProvider,
   type LineConfig,
   type Margin,
+  type TooltipState,
 } from "./chart-context.tsx";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase.ts";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
@@ -155,7 +156,7 @@ function useScatterScales(
 function buildScatterContext(
   props: ScatterChartInnerProps,
   scales: ReturnType<typeof useScatterScales>,
-  interaction: Pick<ReturnType<typeof useChartInteraction>, "tooltipData" | "setTooltipData">,
+  interaction: TooltipState,
   lifecycle: { readonly isLoaded: boolean; readonly revealEpoch: number },
 ): ChartContextValue {
   const { width, height, data, margin, animationDuration, lines } = props;

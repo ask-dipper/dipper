@@ -82,19 +82,12 @@ export interface TooltipData {
   xPositions?: Record<string, number> | undefined;
 }
 
-/**
- * Hover state — every field here changes on mouse movement.
- * Lives in its own context so cold consumers (Grid, YAxis, …)
- * can subscribe to the stable slice and skip re-rendering on every hover.
- */
-export interface ChartHoverContextValue {
-  tooltipData: TooltipData | null;
-  setTooltipData: Dispatch<SetStateAction<TooltipData | null>>;
-  hoveredBarIndex?: number | null | undefined;
-  setHoveredBarIndex?: ((index: number | null) => void) | undefined;
+export interface TooltipState {
+  readonly tooltipData: TooltipData | null;
+  readonly setTooltipData: Dispatch<SetStateAction<TooltipData | null>>;
 }
 
-export interface ChartContextValue extends ChartHoverContextValue {
+export interface ChartContextValue extends TooltipState {
   data: Record<string, unknown>[];
   renderData: Record<string, unknown>[];
   /** Where each row sits across the plot (x-model.ts). */
@@ -129,13 +122,10 @@ export interface ChartContextValue extends ChartHoverContextValue {
  * Everything but what changes while the pointer moves. `setTooltipData` is a state setter, which
  * never changes, so an overlay can open the tooltip without redrawing on every hover.
  */
-export type ChartStableContextValue = Omit<
-  ChartContextValue,
-  "tooltipData" | "hoveredBarIndex" | "setHoveredBarIndex"
->;
+export type ChartStableContextValue = Omit<ChartContextValue, "tooltipData">;
 
 const ChartStableContext = createContext<ChartStableContextValue | null>(null);
-const ChartHoverContext = createContext<ChartHoverContextValue | null>(null);
+const TooltipDataContext = createContext<TooltipData | null | undefined>(undefined);
 
 function useScaleSlice(v: ChartContextValue) {
   return useMemo(
@@ -219,18 +209,11 @@ export function ChartProvider({
   readonly value: ChartContextValue;
 }): ReactNode {
   const stable = useStableSlice(value);
-  const hover = useMemo<ChartHoverContextValue>(
-    () => ({
-      tooltipData: value.tooltipData,
-      setTooltipData: value.setTooltipData,
-      hoveredBarIndex: value.hoveredBarIndex,
-      setHoveredBarIndex: value.setHoveredBarIndex,
-    }),
-    [value.tooltipData, value.setTooltipData, value.hoveredBarIndex, value.setHoveredBarIndex],
-  );
   return (
     <ChartStableContext.Provider value={stable}>
-      <ChartHoverContext.Provider value={hover}>{children}</ChartHoverContext.Provider>
+      <TooltipDataContext.Provider value={value.tooltipData}>
+        {children}
+      </TooltipDataContext.Provider>
     </ChartStableContext.Provider>
   );
 }
@@ -264,19 +247,17 @@ export function useYScale(yAxisId?: string | number): ScaleLinear<number> {
   return yScales[id] ?? yScale;
 }
 
-export function useChartHover(): ChartHoverContextValue {
-  const context = useContext(ChartHoverContext);
-  if (context === null) {
-    throw new Error(
-      "useChartHover must be used within a ChartProvider. " +
-        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ScatterChart>.",
-    );
+/** Only marks that follow the pointer subscribe here. A null value hides the tooltip. */
+export function useTooltipData(): TooltipData | null {
+  const data = useContext(TooltipDataContext);
+  if (data === undefined) {
+    throw new Error("useTooltipData must be used within a ChartProvider.");
   }
-  return context;
+  return data;
 }
 
 export function useChart(): ChartContextValue {
   const stable = useChartStable();
-  const hover = useChartHover();
-  return { ...stable, ...hover };
+  const tooltipData = useTooltipData();
+  return { ...stable, tooltipData };
 }
