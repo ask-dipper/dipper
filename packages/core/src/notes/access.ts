@@ -97,8 +97,9 @@ function statusOf(ctx: NoteContext, revision: Revision): NoteView["status"] {
   if (check.kind === "Disputed") {
     return "Disputed";
   }
+  // A check made with Invalidate on change stays bound to its original home.
+  // Preserving the note after deletion turns the option off for future checks only.
   const changed =
-    revision.onChange &&
     check.fingerprint !== undefined &&
     check.fingerprint !== ctx.objects.get(revision.home)?.fingerprint;
   if (check.invalidatedAt !== undefined || changed) {
