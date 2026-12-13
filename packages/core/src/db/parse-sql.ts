@@ -1,7 +1,7 @@
 // DuckDB's own reading of a statement's shape, without running it. A new metric's SQL is checked
 // with it (metrics/expression.ts), and so is a developer's query of the warehouse
 // (warehouse/select.ts). The database is in memory, holds nothing, and only parses.
-import { openDuckDB } from "../db/duckdb.ts";
+import { openDuckDB } from "./duckdb.ts";
 
 const PARSER = { enable_external_access: "false", threads: "1" };
 

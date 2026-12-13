@@ -297,6 +297,8 @@ flowchart LR
 - `warehouse/tables.ts` reads table metadata and samples through temporary Cube drafts for
   sources, marts, cube joins, and dbt cleanup. `warehouse/sample-rows.ts` sets the shared
   row and text limits for raw tables and mart rows.
+- `warehouse/query.ts` checks each SELECT before it creates a Cube draft. Warehouse queries and
+  metric expressions share DuckDB's parser in `db/parse-sql.ts` and apply their own SQL rules.
 - `marts/table.ts` infers the warehouse table name from published Cube models. Cube drafts and
   dbt snapshot history reads use the same database and schema rules.
 - `drafts/kind.ts` defines how versioned drafts plug into the shared commands. Each feature

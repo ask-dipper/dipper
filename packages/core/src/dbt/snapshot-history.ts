@@ -12,7 +12,6 @@ import { CommandError } from "../errors.ts";
 import { readMarts, readSchemas } from "../marts/dbt.ts";
 import { readModel } from "../model/model.ts";
 import { queryWarehouse } from "../warehouse/query.ts";
-import { checkSelect } from "../warehouse/select.ts";
 
 const Read = Type.Object({ since: Type.Union([Type.String(), Type.Null()]), rows: Type.Number() });
 
@@ -34,10 +33,8 @@ async function tableIn(repoDir: string, name: string): Promise<string> {
 /** When the history starts and how many rows it holds. Throws CommandError when it can't be read. */
 async function historyOf(context: Context, name: string) {
   const table = await tableIn(context.repoDir, name);
-  const select = await checkSelect(
-    `select cast(cast(min(dbt_valid_from) as date) as varchar) as since, count(*) as rows from ${table}`,
-  );
-  const [row] = (await queryWarehouse(context, select)).rows;
+  const sql = `select cast(cast(min(dbt_valid_from) as date) as varchar) as since, count(*) as rows from ${table}`;
+  const [row] = (await queryWarehouse(context, sql)).rows;
   if (!Value.Check(Read, row)) {
     throw new CommandError("upstream", "The warehouse sent no count.");
   }
