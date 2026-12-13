@@ -2,26 +2,70 @@
 // Dipper adds the schedule block under the source in client.yaml, committed as the person, and
 // Dagster loads the code location again until the schedule shows. A schedule Dagster can't load is
 // taken out again, so the other loads keep running.
-import { isMap, isScalar, parseDocument } from "yaml";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { type Document, isMap, isScalar, parseDocument } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { readClientYaml } from "../loads/current.ts";
+import type { LoadRunner } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { scheduleObservation } from "./schedule-observation.ts";
 import { sourceLoads, unchanged } from "./load-owner.ts";
-import { blockText, clientBlocks, parseClientYaml, quoted } from "./client-yaml.ts";
+import {
+  blockText,
+  checkBlock,
+  clientBlocks,
+  parseClientYaml,
+  quoted,
+  scheduleBlock,
+  type ScheduleBlock,
+  sourceBlock,
+} from "./client-yaml.ts";
 import { hasPerTableLoads, loadNameForTable, type Placement } from "./placement.ts";
 import type { AddedSchedule } from "./schemas.ts";
 
-/** A schedule block as client.yaml holds it. */
-export type ScheduleBlock = Readonly<Record<string, string>>;
+interface FirstSchedule {
+  readonly cadence: string;
+  readonly start?: string | undefined;
+}
 
-/** client.yaml with the schedule added under the source, and the rest as it was. */
-function withSchedule(
-  text: string | undefined,
-  path: readonly string[],
-  schedule: ScheduleBlock,
-): string {
-  const doc = parseClientYaml(text);
+/** Check the whole resulting block against the contract before asking Dagster about loads. */
+async function prepareSchedule(context: Context, placement: Placement, input: FirstSchedule) {
+  const { preset, label } = placement;
+  if (!preset.settings.includes("schedule") || preset.cadences.length === 0) {
+    throw new CommandError("invalid_input", `${label} runs by hand, with no schedule.`);
+  }
+  if (!preset.cadences.includes(input.cadence)) {
+    throw new CommandError(
+      "invalid_input",
+      `${label} can't run ${input.cadence}. Its schedule takes ${preset.cadences.join(", ")}.`,
+    );
+  }
+  const checked = await readClientYaml(context);
+  const doc = parseClientYaml(checked);
+  const block = sourceBlock(doc, placement.path);
+  if (block === undefined) {
+    throw new CommandError(
+      "not_found",
+      `client.yaml doesn't turn ${label} on: source.add turns it on with its schedule.`,
+    );
+  }
+  const settings = Type.Record(Type.String(), Type.Unknown());
+  const before = Value.Check(settings, block) ? block : {};
+  if ("schedule" in before) {
+    throw new CommandError(
+      "conflict",
+      `${label} has a schedule already: load.cadence.set changes how often it runs.`,
+    );
+  }
+  const schedule = scheduleBlock(preset, input.cadence, input.start, context.now);
+  checkBlock(placement, { ...before, schedule });
+  return { checked, doc, schedule };
+}
+
+/** Add the schedule to the checked document, keeping the rest as it was. */
+function withSchedule(doc: Document, path: readonly string[], schedule: ScheduleBlock): string {
   const node: unknown = doc.getIn(path, true);
   if (isMap(node)) {
     node.set("schedule", quoted(doc, schedule));
@@ -71,10 +115,16 @@ async function observe(
   }
   const tabs = inheriting(checked, placement);
   const targets = tabs ?? (own === undefined ? [] : [own.name]);
+  const { matches, scheduled } = scheduleObservation(listed, targets, cadence);
   return {
-    location: own?.location,
+    matches,
+    scheduled,
     future: tabs?.length === 0,
-    ...scheduleObservation(listed, targets, cadence),
+    reload: async (runner: LoadRunner, applied: boolean) =>
+      runner.reload(
+        { location: own?.location ?? "", settled: (now) => matches(now, applied) },
+        context.signal,
+      ),
   };
 }
 
@@ -90,37 +140,33 @@ const nextSchedule = (connected: boolean, future: boolean): string => {
 export async function addSchedule(
   context: Context,
   placement: Placement,
-  schedule: ScheduleBlock,
-  checked: string | undefined,
+  input: FirstSchedule,
 ): Promise<AddedSchedule> {
   const { path, label } = placement;
-  const { location, matches, scheduled, future } = await observe(
+  const { checked, doc, schedule } = await prepareSchedule(context, placement, input);
+  const { reload, matches, scheduled, future } = await observe(
     context,
     placement,
     checked,
-    String(schedule["refresh"]),
+    schedule.refresh,
   );
   const load = await changeLoadConfiguration(
     context,
-    (before) => ({
-      text: withSchedule(unchanged(before, checked), path, schedule),
-      message: `Give ${label} a schedule, ${String(schedule["refresh"]).replaceAll("_", " ")}`,
-      result: {
-        undo: (now) => withoutSchedule(now, path),
-        message: `Take ${label}'s schedule back out: Dagster couldn't load it`,
-        restored: "Dipper removed the new schedule.",
-        reload: async (active) =>
-          active.reload(
-            { location: location ?? "", settled: (now) => matches(now, false) },
-            context.signal,
-          ),
-      },
-    }),
+    (before) => {
+      unchanged(before, checked);
+      return {
+        text: withSchedule(doc, path, schedule),
+        message: `Give ${label} a schedule, ${schedule.refresh.replaceAll("_", " ")}`,
+        result: {
+          undo: (now) => withoutSchedule(now, path),
+          message: `Take ${label}'s schedule back out: Dagster couldn't load it`,
+          restored: "Dipper removed the new schedule.",
+          reload: async (active) => reload(active, false),
+        },
+      };
+    },
     async (active) => {
-      const outcome = await active.reload(
-        { location: location ?? "", settled: (now) => matches(now, true) },
-        context.signal,
-      );
+      const outcome = await reload(active, true);
       if (!outcome.ok) {
         return { reason: outcome.reason };
       }

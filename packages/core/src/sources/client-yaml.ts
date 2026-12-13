@@ -82,27 +82,25 @@ function cadenceFor(preset: Preset, asked: string | undefined): string | undefin
   return chosen;
 }
 
-interface ScheduleBlock {
+export interface ScheduleBlock {
   readonly start?: string;
   readonly refresh: string;
 }
 
 /** The first schedule follows the preset's shape. Default the start to the current whole second. */
-function scheduleBlock(
+export function scheduleBlock(
   preset: Preset,
   cadence: string,
   start: string | undefined,
   now: () => Date,
 ): ScheduleBlock {
-  if (!preset.schedule.includes("start")) {
-    return { refresh: cadence };
-  }
+  const first =
+    start ??
+    now()
+      .toISOString()
+      .replace(/\.\d{3}Z$/u, "Z");
   return {
-    start:
-      start ??
-      now()
-        .toISOString()
-        .replace(/\.\d{3}Z$/u, "Z"),
+    ...(preset.schedule.includes("start") ? { start: first } : {}),
     refresh: cadence,
   };
 }

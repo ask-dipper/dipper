@@ -1,4 +1,4 @@
-// source.list, source.key.form, and source.add: setting up a source from Pipelines' standard
+// Setting up a source and its first schedule from Pipelines' standard
 // library (concept/connectors.md#the-standard-library). A preset needs its key, entered in a form
 // whose value never reaches the agent (source-keys.ts), and its block in client.yaml, which Dipper
 // commits as the person before Dagster loads it again.
@@ -17,7 +17,8 @@ import { hostsOf, keyStatus } from "../sources/keys.ts";
 import { readLibrary, unknownSource, type Preset } from "../sources/library.ts";
 import { findPresetOrPipe } from "../pipes/keys.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
-import { AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
+import { addSchedule } from "../sources/schedule.ts";
+import { AddedSchedule, AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
 import { addSource } from "../sources/turn-on.ts";
 import { sourcesOf } from "../sources/setup.ts";
 
@@ -99,7 +100,7 @@ export const sourceList = defineCommand({
 });
 
 /** The source, or one of its connections, for someone who may set it up. */
-export async function placementFor(
+async function placementFor(
   context: Context,
   source: string,
   connection: string | undefined,
@@ -156,8 +157,7 @@ export const sourceAdd = defineCommand({
     "Use after source.list, once the person has saved the source's key in its form. Ask for the cadence and, for ads and reports, where history starts. Ask the person for each setting source.list says it needs, such as Loop Returns' shop_id, a BigQuery connection's project, dataset, and tables, or a Google Sheets connection's tabs: never guess one. For a source with named connections, ask what to call each one: a client with three VeraCore systems adds three connections, each with its own key. For a source with a lookup, such as Google Sheets, run source.table.options with the connection first and give each table the settings it returns for the title the person named; offer daily_snapshots: true on a tab whose past days they want to keep. Once the source is on, source.table.add adds a table to it.",
   input: Type.Object(
     {
-      source: Type.String({ description: "The source's name, as source.list gives it." }),
-      connection: Type.Optional(Connection),
+      ...SourceName.properties,
       settings: Type.Optional(
         Type.Record(Type.String(), Type.Unknown(), {
           description:
@@ -190,5 +190,37 @@ export const sourceAdd = defineCommand({
   run: async (input, context) => {
     const { placement } = await placementFor(context, input.source, input.connection);
     return { result: await addSource(context, placement, input) };
+  },
+});
+
+// A schedule that exists is changed with load.cadence.set and switched on with load.schedule.
+export const sourceScheduleAdd = defineCommand({
+  name: "source.schedule.add",
+  description:
+    "Gives a source that is on without a schedule its first one, for developers: adds the schedule to the source's block in client.yaml, checked against the shape Pipelines publishes, commits as you, and has Dagster load it again. The schedule arrives off, until load.schedule switches it on. When every tab has an override, the connection default is saved for future tabs and no current tab changes. Returns what it wrote and the load when a load adopts the schedule.",
+  guidance:
+    "Use when load.list shows a load with no schedule and the person wants it to run on its own. source.list gives the cadences the source may take. For a schedule that exists, use load.cadence.set.",
+  input: Type.Object(
+    {
+      ...SourceName.properties,
+      cadence: Type.String({
+        description: "How often it should run: one of the source's cadences, such as daily.",
+      }),
+      start: Type.Optional(
+        Type.String({
+          description:
+            "Where its schedule starts, as an ISO instant, for a source whose schedule takes one. Defaults to now.",
+        }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
+  output: AddedSchedule,
+  effects: "write",
+  mcp: "developer",
+  role: "developer",
+  run: async (input, context) => {
+    const { placement } = await placementFor(context, input.source, input.connection);
+    return { result: await addSchedule(context, placement, input) };
   },
 });
