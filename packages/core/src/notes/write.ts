@@ -17,7 +17,7 @@ export function editable(
   version: number | undefined,
 ): NoteRecord {
   const note = notes.get(db, id);
-  if (!note) {
+  if (!note || note.id === ctx.withoutNote) {
     throw unavailable();
   }
   allowEdit(noteAccess(ctx, note.current.home, note.createdBy, note.retained));

@@ -1,4 +1,5 @@
 export { preparePrivateSqlite } from "./private-files.ts";
+export { Sources, Source, Lookup as NoteLookup } from "./notes/evidence-schema.ts";
 export { version } from "./version.ts";
 export { maskContacts } from "./privacy/mask.ts";
 

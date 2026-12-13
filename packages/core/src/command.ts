@@ -87,6 +87,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly repoDir: string;
   /** Private Discover and Context records, outside the client repo. */
   readonly libraryDir?: string;
+  /** Only on a retry that explicitly omits one Context note. */
+  readonly withoutNote?: string;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;
   /**

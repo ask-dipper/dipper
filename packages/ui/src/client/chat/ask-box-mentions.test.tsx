@@ -19,6 +19,7 @@ const PLACES: Places = {
     { id: "margins", title: "Margins" },
   ],
   hubs: [{ id: "sales", title: "Sales" }],
+  notes: [{ id: "example", title: "Refund dates" }],
 };
 
 function show() {
@@ -44,6 +45,16 @@ function show() {
 }
 
 describe("the @ menu", () => {
+  it("inserts the exact note ID after choosing a note by keyboard", async () => {
+    const { box, onSend, send } = show();
+    typeIn(box, "Explain @refund d");
+    send();
+    await waitFor(() => {
+      expect(box.querySelector('[data-mention="note:example"]')?.textContent).toBe("@Refund dates");
+    });
+    send();
+    expect(onSend).toHaveBeenCalledWith({ text: "Explain [Refund dates](note:example)" });
+  });
   it("lists components first, then apps, hubs, metrics, and pages, each with its kind", () => {
     const { box, rows } = show();
     typeIn(box, "Make @sales");

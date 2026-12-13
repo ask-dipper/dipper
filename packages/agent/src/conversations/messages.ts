@@ -54,6 +54,7 @@ function pageState(page: PageContext): PageState {
   // as data, and a closing tag inside them is broken up, as in tool results.
   const body = escapeClosingTag(lines.join("\n"), "page");
   return {
+    scope: scopeIds(page),
     text: `${PAGE_NOTE}\n<page-context>\n${body}\n</page-context>`,
     ...(workbook === undefined ? {} : { workbook }),
   };
@@ -71,6 +72,28 @@ function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
     lines.push("The grid has unsaved changes. These cells may differ from the saved workbook.");
   }
   return { app: app.id, revision, pending };
+
+}
+
+function scopeIds(page: PageContext): string[] {
+  const ids: string[] = [];
+  if (page.app) {
+    ids.push(`app:${page.app.id}`);
+    if (page.selected !== undefined) {
+      ids.push(`component:${page.app.id}:${page.selected}`);
+    }
+  }
+  if (page.hub) {
+    ids.push(`hub:${page.hub.id}`);
+  }
+  const query = new URLSearchParams(page.path?.split("?")[1] ?? "");
+  for (const key of ["object", "item", "note"]) {
+    const id = query.get(key);
+    if (id !== null && id.length > 0) {
+      ids.push(id);
+    }
+  }
+  return ids;
 }
 
 /** The page the person is on, by its title and address, on every page and not only on an app. */
@@ -104,6 +127,8 @@ export interface Message {
   readonly page?: PageContext;
   /** Sending again with the same ID sends nothing twice, as after a dropped connection. */
   readonly requestId?: string;
+  /** Exclude this note only until the next person message. */
+  readonly withoutNote?: string;
 }
 
 /**
@@ -150,10 +175,15 @@ export async function commitMessage(
       message: titleText(message),
       now: store.now,
     });
+    const page = await tx.doc(PageDoc, conversation.id);
     if (message.page !== undefined) {
-      const current = await tx.doc(PageDoc, conversation.id);
-      delete current.workbook;
-      Object.assign(current, pageState(message.page));
+      delete page.workbook;
+      Object.assign(page, pageState(message.page));
+    }
+    if (message.withoutNote === undefined) {
+      delete page.withoutNote;
+    } else {
+      page.withoutNote = message.withoutNote;
     }
     return declineQuestions(tx, at, personKey(email));
   }, context);

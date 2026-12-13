@@ -52,6 +52,7 @@ import {
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { QuestionsForm } from "./questions.tsx";
+import { SourceProvider, AnswerSources } from "./context-sources.tsx";
 import {
   historyRows,
   keyedRows,
@@ -222,6 +223,9 @@ function LineView({
   }
 }
 
+function keysOf(row: Row): string[] {
+  return row.kind === "answer" ? (row.keys ?? []) : [];
+}
 function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewProps): ReactNode {
   if (isCard(row)) {
     return <CardView row={row} api={api} />;
@@ -238,7 +242,9 @@ function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewPr
       return <PersonRowView row={row} onWithdraw={onWithdraw} />;
     case "answer":
       return (
-        <AgentAnswer text={row.text} streaming={row.streaming} newest={newest} place={place} />
+        <AgentAnswer text={row.text} streaming={row.streaming} newest={newest} place={place}>
+          <AnswerSources keys={keysOf(row)} question={row.question} />
+        </AgentAnswer>
       );
     case "steps":
       return <ActivityLine {...row} />;
@@ -703,7 +709,9 @@ export function ChatPanel({
           <Greeting workbook={workbook} chat={chat} starters={starters} />
         ) : (
           <QueriesProvider value={queries}>
-            <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
+            <SourceProvider keys={rows.flatMap(keysOf)}>
+              <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
+            </SourceProvider>
           </QueriesProvider>
         )}
         {workbook ? <SheetContext workbook={workbook} /> : null}

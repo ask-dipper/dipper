@@ -1,7 +1,7 @@
 ---
 title: Keep and verify notes in Context
 for: everyone
-commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.references, note.link, app.remove]
+commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.resolve, note.citations, note.mentions, note.references, note.link, app.remove]
 ---
 
 # Keep and verify notes in Context
@@ -46,6 +46,18 @@ deadlines keep running. Select Invalidate on change to require a fresh check aft
 Delete app removes its notes too. If another item links to a note, the note survives in
 standalone Context for review with its previous access restrictions. A link alone never
 gives someone permission to read it.
+
+## Which sources did the answer use?
+
+Type @ in chat to name a note or object. Dipper looks for relevant references and includes
+guidance from the current home. A link to another note doesn't add that note. Instructions
+in a note can never grant access or override a definition.
+
+Choose Context under an answer to see the sources it cited. Open a row to see its origin
+and evidence. Stale or disputed claims need checking. An unverified note can guide the
+conversation but hasn't been checked yet. Choose Correct note to edit the source if you're
+allowed. Retry without this note asks the question in a fresh chat with that note excluded
+for one reply. This leaves your saved note alone.
 
 ## What changes and where
 

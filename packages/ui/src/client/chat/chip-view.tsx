@@ -29,7 +29,7 @@ interface ChipRow {
 }
 
 /** An app's, a hub's, or a page's chip, found by a name such as app:weekly-sales. */
-const place = (kind: "app" | "hub" | "page"): ChipRow => ({
+const place = (kind: "app" | "hub" | "page" | "note" | "context"): ChipRow => ({
   sent: (id, words) => mentionTag({ kind, id, words }),
   copied: (_id, words) => `@${words}`,
   data: (id) => ({ "data-mention": mentionName({ kind, id }) }),
@@ -47,6 +47,8 @@ export const CHIP_KINDS: Readonly<Record<ChipKind, ChipRow>> = {
     data: (id) => ({ "data-component": id }),
   },
   app: place("app"),
+  note: place("note"),
+  context: place("context"),
   hub: place("hub"),
   page: place("page"),
   skill: {
@@ -82,6 +84,8 @@ function Face({ kind, id, words }: ReturnType<typeof chipOf>): ReactNode {
           {words}
         </>
       );
+    case "context":
+    case "note":
     case "component":
     case "app":
     case "hub":

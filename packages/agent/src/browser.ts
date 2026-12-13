@@ -11,6 +11,7 @@ import {
   KeyForm,
   QueryResult,
   ModeSet,
+  NoteId,
   SEED_FILE_CAP,
   ThinkingLevel,
   ViewOpened,
@@ -455,6 +456,7 @@ export type PageContext = Static<typeof PageContext>;
 export const NewMessage = Type.Object({
   text: Type.String({ maxLength: 20_000 }),
   typed: Type.Optional(Type.String({ maxLength: 20_000 })),
+  withoutNote: Type.Optional(NoteId),
   images: Type.Optional(Type.Array(Attachment, { maxItems: MAX_IMAGES })),
   files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
   bar: Type.Optional(BarSelection),

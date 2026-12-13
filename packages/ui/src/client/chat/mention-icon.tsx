@@ -8,7 +8,7 @@ import {
   type Look,
   type MentionKind,
 } from "@dipper/core/browser";
-import { LayoutPanelTopIcon } from "lucide-react";
+import { LayoutPanelTopIcon, BookOpenIcon, FileTextIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { MetricIcon } from "../components/metric-icon.tsx";
@@ -43,23 +43,25 @@ function pageIcon(id: string, box: string): ReactNode {
   return <Icon aria-hidden className={cn(box, PLAIN)} />;
 }
 
+function metricIconName(name: Parameters<typeof MetricIcon>[0]["name"] | undefined) {
+  return name ?? DEFAULT_METRIC_ICON;
+}
 /** The icon for what a mention names. An app or a hub the person can't list wears the plain one. */
 export function MentionIcon({ kind, id, className = "size-4" }: MentionIconProps): ReactNode {
   const places = useChatCatalog().places;
   const metrics = useMetrics();
   const box = cn("inline-block shrink-0 align-[-0.125em]", className);
   switch (kind) {
+    case "context":
+      return <BookOpenIcon className={cn(box, PLAIN)} aria-hidden />;
+    case "note":
+      return <FileTextIcon className={cn(box, PLAIN)} aria-hidden />;
     case "app":
       return lookIcon(lookIn(places.apps, id), false, box);
     case "hub":
       return lookIcon(lookIn(places.hubs, id), true, box);
     case "metric":
-      return (
-        <MetricIcon
-          name={metrics.get(id)?.icon ?? DEFAULT_METRIC_ICON}
-          className={cn(box, PLAIN)}
-        />
-      );
+      return <MetricIcon name={metricIconName(metrics.get(id)?.icon)} className={cn(box, PLAIN)} />;
     case "page":
       return pageIcon(id, box);
     case "component":

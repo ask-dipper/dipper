@@ -84,10 +84,11 @@ const refused = (error: unknown): boolean => hasCode(error, "conflict");
 const isAgain = (
   before: Unsent,
   conversation: string | undefined,
-  { text, images, files, bar, node }: Message,
+  { text, images, files, bar, node, withoutNote }: Message,
 ): before is NonNullable<Unsent> =>
   before !== undefined &&
   before.conversation === conversation &&
+  before.message.withoutNote === withoutNote &&
   before.message.text === text &&
   before.message.images === images &&
   before.message.files === files &&
