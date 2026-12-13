@@ -105,6 +105,37 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+test("an editor can create and open a spreadsheet without chat", async () => {
+  const createWorkbook = vi.fn(async (app: string) =>
+    Promise.resolve({
+      app,
+      title: "Revenue plan",
+      path: "/apps/new-sheet",
+      sheetId: "sheet-1",
+      revision: 1,
+    }),
+  );
+  show({ person: MAYA, api: pageApi({ createWorkbook }) });
+  fireEvent.click(await screen.findByRole("button", { name: "New spreadsheet" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+    target: { value: " Revenue plan " },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create spreadsheet" }));
+  await waitFor(() => {
+    expect(window.location.pathname).toBe("/apps/new-sheet");
+  });
+  expect(createWorkbook).toHaveBeenCalledWith(
+    expect.stringMatching(/^revenue-plan-/),
+    "Revenue plan",
+  );
+});
+
+test("viewers can open shared spreadsheets but cannot create one", async () => {
+  show();
+  expect(await screen.findByText("Daily pulse")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "New spreadsheet" })).toBeNull();
+});
+
 test.each([
   ["2026-01-01T06:30:00Z", "Dec 31, 2025"],
   ["2026-01-01", "Jan 1"],

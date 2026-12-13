@@ -64,6 +64,7 @@ function settingsSummary(
 async function summaryOf(context: Context, app: App, spans: Spans): Promise<AppSummary> {
   return {
     ...settingsSummary(app),
+    ...(app.workbook === undefined ? {} : { workbookRevision: app.workbook.revision }),
     components: placedComponents(app).flatMap(({ component }) => component.title ?? []),
     ...(await fileTimes(context.repoDir, appFile(app.id), spans)),
     can: appCan(app, context.person),

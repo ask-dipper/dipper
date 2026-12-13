@@ -53,6 +53,8 @@ const WORDS: Readonly<Record<string, Words>> = {
   "app.history": ["Read an app's history", "Reading an app's history"],
   "app.copy": ["Copied an app into a draft", "Copying an app"],
   "app.create": ["Started a new app", "Starting a new app"],
+  "app.workbook.create": ["Created a spreadsheet", "Creating a spreadsheet"],
+  "app.workbook.edit": ["Saved spreadsheet changes", "Saving spreadsheet changes"],
   "app.edit": DRAFT,
   "app.publish": ["Published an app", "Publishing an app"],
   "app.discard": ["Discarded an app's draft", "Discarding an app's draft"],

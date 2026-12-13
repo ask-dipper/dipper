@@ -23,6 +23,20 @@ export {
   type AnswerParts,
 } from "./apps/answer.ts";
 export { boundOf } from "@dipper/contracts";
+export {
+  Workbook,
+  WorkbookCell,
+  WorkbookOp,
+  WorkbookOps,
+  WorkbookCreated,
+  WorkbookSaved,
+  SheetName,
+  SHEET_COLUMNS,
+  SHEET_ROWS,
+  MAX_SHEETS,
+  MAX_WORKBOOK_CELLS,
+  type WorkbookSheet,
+} from "@dipper/contracts";
 export { kpi } from "@dipper/contracts";
 export {
   allDriverExpandableIds,
@@ -89,6 +103,7 @@ export {
   type Callout,
   AppCan,
   AppSummary,
+  AppSettingsResult,
   ArchivedApp,
   LiveApp,
   OpenedApp,

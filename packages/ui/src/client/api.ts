@@ -7,6 +7,7 @@ import {
   type AnswerParts,
   type AppOp,
   AppSummary,
+  AppSettingsResult,
   AuthRedirect,
   McpClient,
   Session,
@@ -28,6 +29,9 @@ import {
   type Metric,
   MetricList,
   OpenedApp,
+  WorkbookCreated,
+  type WorkbookOp,
+  WorkbookSaved,
   OptionsResult,
   PinnedApp,
   Published,
@@ -376,7 +380,7 @@ interface Sharing {
 }
 
 const setApp = async (app: string, settings: object): Promise<AppSummary> =>
-  run("app.set", { app, ...settings }, AppSummary);
+  run("app.set", { app, ...settings }, AppSettingsResult);
 
 const PINS = Type.Array(PinnedApp);
 
@@ -445,6 +449,10 @@ export const api = {
   recentApps: async (): Promise<RecentApp[]> => run("app.recent", {}, Type.Array(RecentApp)),
   /** The app, or who archived it and when. Either says what the person may do with it. */
   getApp: async (app: string): Promise<OpenedApp> => run("app.get", { app }, OpenedApp),
+  createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
+    run("app.workbook.create", { app, title }, WorkbookCreated),
+  editWorkbook: async (app: string, revision: number, ops: WorkbookOp[]): Promise<WorkbookSaved> =>
+    run("app.workbook.edit", { app, revision, ops }, WorkbookSaved),
   renameApp: async (app: string, title: string): Promise<AppSummary> => setApp(app, { title }),
   setAppDescription: async (app: string, description: string | null): Promise<AppSummary> =>
     setApp(app, { description }),

@@ -132,7 +132,7 @@ function SettingsItems(props: { app: MenuApp; show: (kind: DialogKind) => () => 
           {label}
         </Item>
       ))}
-      {can.edit ? (
+      {can.edit && app.workbookRevision === undefined ? (
         <Item icon={HistoryIcon} onSelect={show("history")}>
           History…
         </Item>

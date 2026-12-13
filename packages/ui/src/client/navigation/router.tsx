@@ -5,7 +5,7 @@
 // navigate().
 import type { ReactNode } from "react";
 
-export { Link, navigate, useHash, usePathname, useSearch } from "./location.tsx";
+export { beforePageChange, Link, navigate, useHash, usePathname, useSearch } from "./location.tsx";
 
 /** The values of a path's ":name" parts, such as { id: "weekly-sales" } for "/apps/:id". */
 type Params = Readonly<Record<string, string>>;

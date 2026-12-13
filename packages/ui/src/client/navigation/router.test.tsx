@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "bun:test";
 import {
+  beforePageChange,
   Link,
   matchRoute,
   navigate,
@@ -124,6 +125,39 @@ test("navigate scrolls to the top of a new page", () => {
   ).toEqual([[0, 0]]);
 });
 
+test("links wait for an editor to finish and a failed save leaves the page in place", async () => {
+  const save = Promise.withResolvers<boolean>();
+  const prepare = vi.fn(async () => Promise.resolve(false)).mockReturnValueOnce(save.promise);
+  const release = beforePageChange(prepare);
+  try {
+    render(
+      <>
+        <Link href="/apps">Apps</Link>
+        <Where />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Apps" }));
+    expect(screen.getByText("at /")).toBeDefined();
+    await act(async () => {
+      save.resolve(true);
+      await save.promise;
+    });
+    expect(screen.getByText("at /apps")).toBeDefined();
+    await act(async () => {
+      navigate("/settings/profile");
+      await Promise.resolve();
+    });
+    expect(screen.getByText("at /apps")).toBeDefined();
+    expect(prepare).toHaveBeenCalledTimes(2);
+  } finally {
+    release();
+  }
+  act(() => {
+    navigate("/");
+  });
+  expect(screen.getByText("at /")).toBeDefined();
+});
+
 test("navigate keeps the scroll when only the query or the hash changes", () => {
   window.history.replaceState(null, "", "/apps");
   expect(
@@ -137,6 +171,35 @@ test("navigate keeps the scroll when only the query or the hash changes", () => 
     }),
   ).toEqual([]);
   expect(window.location.search).toBe("?filter=pinned");
+});
+
+test("Back keeps the current editor on screen until its save succeeds", async () => {
+  window.history.replaceState(null, "", "/apps/plan?tab=2");
+  const first = Promise.withResolvers<boolean>();
+  const prepare = vi.fn(async () => Promise.resolve(true)).mockReturnValueOnce(first.promise);
+  const release = beforePageChange(prepare);
+  function back() {
+    window.history.replaceState(null, "", "/apps");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+  try {
+    render(<Where />);
+    act(back);
+    expect(screen.getByText("at /apps/plan")).toBeDefined();
+    await act(async () => {
+      first.resolve(false);
+      await first.promise;
+    });
+    expect(window.location.pathname + window.location.search).toBe("/apps/plan?tab=2");
+    expect(screen.getByText("at /apps/plan")).toBeDefined();
+    await act(async () => {
+      back();
+      await Promise.resolve();
+    });
+    expect(screen.getByText("at /apps")).toBeDefined();
+  } finally {
+    release();
+  }
 });
 
 test("navigate keeps the scroll when it replaces the current entry", () => {

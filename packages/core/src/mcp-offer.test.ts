@@ -70,6 +70,8 @@ const WRITES = [
   "app.set",
   "app.create",
   "app.edit",
+  "app.workbook.create",
+  "app.workbook.edit",
   "app.draft.undo",
   "app.discard",
   "app.publish",

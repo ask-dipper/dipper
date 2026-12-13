@@ -162,6 +162,7 @@ export {
   AppCan,
   AppId,
   AppSummary,
+  AppSettingsResult,
   ArchivedApp,
   At,
   Callout,
@@ -182,6 +183,20 @@ export {
   writeRef,
 } from "./apps/schema.ts";
 export type { DataComponent } from "./apps/schema.ts";
+export {
+  Workbook,
+  WorkbookCell,
+  WorkbookOp,
+  WorkbookOps,
+  WorkbookCreated,
+  WorkbookSaved,
+  SheetName,
+  SHEET_COLUMNS,
+  SHEET_ROWS,
+  MAX_SHEETS,
+  MAX_WORKBOOK_CELLS,
+  type WorkbookSheet,
+} from "./apps/workbook.ts";
 export { COMPONENT_TYPES, shrunkTooFar, smallestSize, usualSizeOf } from "./apps/sizes.ts";
 export type { Size } from "./apps/sizes.ts";
 export {

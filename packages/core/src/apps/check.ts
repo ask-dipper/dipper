@@ -8,6 +8,7 @@ import type { Shared } from "./permissions.ts";
 import { App, placementProblems, series, scaleProblems } from "@dipper/contracts";
 import { blocksOf, placedComponents } from "./tree.ts";
 import { unsupportedParts } from "./unsupported.ts";
+import { workbookProblems } from "./workbook.ts";
 
 export type Checked =
   | { readonly ok: true; readonly app: App }
@@ -24,6 +25,7 @@ export function checkApp(value: unknown, weekStart: Weekday): Checked {
   }
   const problems = [
     ...accessProblems(value, "app"),
+    ...workbookProblems(value),
     ...layoutProblems(value),
     ...calloutProblems(value),
     ...bindingProblems(value, weekStart),

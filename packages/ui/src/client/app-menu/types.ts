@@ -2,6 +2,7 @@
 // what it tells the page after a change.
 import {
   lookOf,
+  type App,
   type AppSummary,
   type DraftView,
   type Look,
@@ -41,6 +42,7 @@ export type MenuApp = Pick<
   | "owner"
   | "locked"
   | "archived"
+  | "workbookRevision"
   | "can"
 >;
 
@@ -57,6 +59,13 @@ interface MenuSource extends Pick<
   readonly groups?: MenuApp["groups"];
   readonly locked?: boolean | undefined;
   readonly archived?: MenuApp["archived"];
+  readonly workbookRevision?: MenuApp["workbookRevision"];
+  readonly workbook?: App["workbook"];
+}
+
+function spreadsheet(item: MenuSource) {
+  const workbookRevision = item.workbook?.revision ?? item.workbookRevision;
+  return workbookRevision === undefined ? {} : { workbookRevision };
 }
 
 /** The menu's facts about an app. */
@@ -70,6 +79,7 @@ export function menuOf(item: MenuSource): MenuApp {
     groups,
     locked: item.locked ?? false,
     can: item.can,
+    ...spreadsheet(item),
     ...lookOf(item),
     ...(item.owner === undefined ? {} : { owner: item.owner }),
     ...(item.archived === undefined ? {} : { archived: item.archived }),

@@ -156,6 +156,17 @@ function closedMessage(doc: Draft<QuestionsState>, questionsId: string): Refused
 const ranIds = ({ id, calls }: Starting): string[] =>
   calls.length === 1 ? [id] : calls.map((_call, index) => `${id}.${String(index + 1)}`);
 
+function ranEntry(command: string, outcome: Ran | undefined) {
+  return {
+    command,
+    ok: outcome?.ok ?? false,
+    ...(outcome?.openedApp === undefined ? {} : { openedApp: outcome.openedApp }),
+    ...(outcome?.openedConversation === undefined
+      ? {}
+      : { conversation: outcome.openedConversation }),
+  };
+}
+
 /** Keeps how an allowed write went, as its answer. Returns the answers once they are ready. */
 async function finish(
   conversation: Conversation,
@@ -167,14 +178,7 @@ async function finish(
     doc.running = (doc.running ?? []).filter((id) => id !== run.id);
     const ranNow = { ...doc.ran };
     for (const [index, id] of ranIds(run).entries()) {
-      const outcome = ran[index];
-      ranNow[id] = {
-        command: run.calls[index]?.command ?? "",
-        ok: outcome?.ok ?? false,
-        ...(outcome?.openedConversation === undefined
-          ? {}
-          : { conversation: outcome.openedConversation }),
-      };
+      ranNow[id] = ranEntry(run.calls[index]?.command ?? "", ran[index]);
     }
     doc.ran = ranNow;
     doc.pending.push(allowedAnswer(run, ran, { grant: run.grant }));

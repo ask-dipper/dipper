@@ -106,7 +106,7 @@ function createdOf(blocks: readonly string[]): AgentEvent[] {
 
 /** What a successful call asks the client to do: go to a page, or show a mode or an accent. */
 function viewEvents(tool: string, blocks: readonly string[]): AgentEvent[] {
-  if (tool === VIEW_OPEN) {
+  if (tool === VIEW_OPEN || tool === "app.workbook.create") {
     return openedOf(blocks);
   }
   if (NEW_APP.has(tool)) {
@@ -115,7 +115,7 @@ function viewEvents(tool: string, blocks: readonly string[]): AgentEvent[] {
   return tool === VIEW_SET ? choicesOf(blocks) : [];
 }
 
-/** The page a successful view.open call opened, from its result. */
+/** Pages opened by view.open and newly created spreadsheets. */
 function openedOf(blocks: readonly string[]): AgentEvent[] {
   const opened = resultIn(blocks, isOpened)?.result;
   if (opened === undefined) {
@@ -258,7 +258,7 @@ function unaskedEvents(before: QuestionsState | null, after: QuestionsState): Ag
 function ranEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
   return Object.entries(after.ran ?? {})
     .filter(([id]) => before?.ran?.[id] === undefined)
-    .flatMap(([id, { command, ok, conversation }]): AgentEvent[] => [
+    .flatMap(([id, { command, ok, conversation, openedApp }]): AgentEvent[] => [
       {
         type: "tool_end",
         callId: id,
@@ -267,6 +267,7 @@ function ranEvents(before: QuestionsState | null, after: QuestionsState): AgentE
         ...(WRITES.has(command) ? { wrote: true } : {}),
       },
       ...(conversation === undefined ? [] : [{ type: "open_conversation" as const, conversation }]),
+      ...(openedApp === undefined ? [] : [{ type: "open" as const, ...openedApp }]),
     ]);
 }
 

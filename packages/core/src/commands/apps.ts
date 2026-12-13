@@ -45,7 +45,7 @@ function opened(app: App, person: Person, draft: DraftInfo | undefined): OpenedA
 export const appGet = defineCommand({
   name: "app.get",
   description:
-    "Returns an app's definition: its inputs, datasets, and layout, with what the person may do with it. An archived app returns only its title and who archived it and when. It reads only published apps: an app hidden from the person's groups, or one with problems, answers not_found, like a missing one. An app never published answers not_found too, but to someone who may edit its draft the error says it exists only as a draft and to read it with app.draft.get. An editor also gets the draft's version of a published app and how many changes it holds, and app.draft.get returns the draft.",
+    "Returns an app's definition: its inputs, datasets and layout or its workbook with authored cells, formulas and revision, with what the person may do with it. An archived app returns only its title and who archived it and when. It reads only published apps: an app hidden from the person's groups, or one with problems, answers not_found, like a missing one. An app never published answers not_found too, but to someone who may edit its draft the error says it exists only as a draft and to read it with app.draft.get. An editor also gets the draft's version of a published app and how many changes it holds, and app.draft.get returns the draft.",
   guidance:
     "Use it before you show, explain, or change an app: it gives the component ids, datasets, and inputs the other tools take. Read the open app with it when the question is about the page.",
   input: Type.Object({ app: AppId }, { additionalProperties: false }),

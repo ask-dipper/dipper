@@ -17,6 +17,7 @@ import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { withAuthor } from "../ops/callouts.ts";
+import { requireDashboard } from "../workbook.ts";
 import {
   driverTree,
   driverTreeDepth,
@@ -167,6 +168,7 @@ async function openedAs(
     app = change ? await openApp(context, id) : await findApp(context, id);
   }
   mustEdit(app, context.person);
+  requireDashboard(app);
   return {
     app,
     text,

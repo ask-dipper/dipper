@@ -3,7 +3,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { stubGlobal } from "../../../../scripts/test/stubs.ts";
 import { ApiError, api as pageApi, callRoute } from "./api.ts";
-import { draftView } from "../../test/client/fake-api.ts";
+import { appSummary, draftView } from "../../test/client/fake-api.ts";
 import { hostApi, type Host } from "./host-api.ts";
 import * as signIn from "./states/sign-in-ended.ts";
 import { clearSignedOut, reportSignedOut } from "./states/sign-in-ended.ts";
@@ -38,6 +38,20 @@ const dataset: DatasetResult = {
 const theme: ThemeResult = { chart: { light: {}, dark: {} }, colors: {} };
 
 describe("api", () => {
+  it("accepts the access notes that app.set returns after sharing a workbook", async () => {
+    const result = {
+      ...appSummary("forecast", "Forecast", { workbookRevision: 2 }),
+      restricted: [],
+    };
+    stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.resolve(Response.json({ ok: true, result }))),
+    );
+    expect(await pageApi.setAppVisibility("forecast", { visibility: "workspace" })).toMatchObject({
+      id: "forecast",
+      workbookRevision: 2,
+    });
+  });
   it("shares identical breakdowns within a catalog, keeping different definitions separate", async () => {
     const region = { name: "sales.region", title: "Region" };
     const make = (name: string, dimension: object) => ({
