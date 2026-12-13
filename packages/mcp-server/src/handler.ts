@@ -3,15 +3,15 @@
 // the web server's address in DIPPER_WEB_URL, and the public address in DIPPER_PUBLIC_URL that
 // `pnpm tunnel` serves (concept/external-mcp.md).
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { readBrandContext, serverAddresses, type Config, type Stores } from "@dipper/core";
+import { serverAddresses, type Config, type Stores } from "@dipper/core";
 import {
   hostHeaderValidation,
   localhostOriginValidation,
   toNodeHandler,
 } from "@modelcontextprotocol/node";
 import { createMcpHandler, localhostAllowedHostnames } from "@modelcontextprotocol/server";
-import { addSkillPrompts } from "./prompts.ts";
-import { contextOnce, toolServer, type McpPerson } from "./tools.ts";
+import { serverForRequest } from "./server.ts";
+import type { McpPerson } from "./tools.ts";
 
 /** A request as a framework such as Express hands it over, with its JSON body parsed. */
 type McpRequest = IncomingMessage & {
@@ -77,21 +77,10 @@ export function mcpHandler<R extends McpRequest>(
         .end(JSON.stringify(SIGN_IN_FIRST));
       return;
     }
-    // Built for each request, and shared by its prompts and every command it runs, so a change to
-    // access.yaml or context.md reaches the next request.
-    const context = contextOnce({ config, person, stores, report });
-    const handler = createMcpHandler(async () => {
-      const brandContext = await readBrandContext(config.repoDir);
-      const server = toolServer(config, person, viewHtml, {
-        stores,
-        report,
-        logError,
-        brandContext,
-        context,
-      });
-      await addSkillPrompts(server, context);
-      return server;
-    }, handlerOptions);
+    const handler = createMcpHandler(
+      serverForRequest({ config, person, profile: "analyst", stores, report, logError, viewHtml }),
+      handlerOptions,
+    );
     try {
       await privateReplies(handler)(request, response, request.body);
     } finally {

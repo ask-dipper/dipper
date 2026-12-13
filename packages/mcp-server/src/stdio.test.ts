@@ -1,4 +1,6 @@
 // The local MCP over stdio: what each profile reaches, as the person access.yaml lists.
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { fixtureRepo, type Config } from "@dipper/core";
 import Type from "typebox";
@@ -54,7 +56,7 @@ async function connect(connection: Partial<LocalConnection> & { email: string })
     clientInfo: { name: "test", version: "0" },
   });
   input.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
-  return { request, input, mcp, errors };
+  return { request, input, mcp, errors, repoDir };
 }
 
 function isReply(message: unknown): message is { id: number; result: unknown } {
@@ -106,6 +108,21 @@ describe("dipper mcp over stdio", () => {
       arguments: { command: "access.list" },
     });
     expect(called).toMatchObject({ isError: true });
+  });
+
+  it("applies a role change on the next tool call without reconnecting", async () => {
+    const { request, repoDir } = await connect({ email: "dev@acme.com" });
+    const listPeople = async () =>
+      request("tools/call", { ...runRead, arguments: { command: "access.list" } });
+    expect(await listPeople()).toHaveProperty("structuredContent.result.people", expect.any(Array));
+
+    await writeFile(
+      join(repoDir, "access.yaml"),
+      "people: [{ email: dev@acme.com, role: viewer }]\n",
+    );
+    const denied = await listPeople();
+    expect(denied).toMatchObject({ isError: true });
+    expect(denied).toHaveProperty("content.0.text", expect.stringMatching(/^forbidden: /u));
   });
 
   it("settles closed when the host closes the input", async () => {

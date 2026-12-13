@@ -393,8 +393,9 @@ Choose the surface that made the call.
   [approved changes](packages/agent/src/hooks/allowed.ts) reach
   [ranCommand](packages/agent/src/command-runtime/run.ts). See the [agent map](packages/agent/ARCHITECTURE.md).
 - **MCP** — Start in [handler.ts](packages/mcp-server/src/handler.ts) for HTTP or
-  [stdio.ts](packages/mcp-server/src/stdio.ts) for `dipper mcp`. Both register the
-  [same tools](packages/mcp-server/src/tools.ts). Follow `runAs` to the registry.
+  [stdio.ts](packages/mcp-server/src/stdio.ts) for `dipper mcp`. See [server.ts](packages/mcp-server/src/server.ts)
+  for when each reads the person's access, then follow `runAs` in
+  [tools.ts](packages/mcp-server/src/tools.ts) to the registry.
 - **Sandbox** — Follow [dipper.call](packages/data-core/src/dipper_data_core/sandbox/client.py)
   to `caller` in [code.ts](packages/core/src/commands/code.ts). It holds changes that need
   confirmation until the script finishes and sends other calls to the registry.

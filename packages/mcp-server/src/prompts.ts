@@ -19,7 +19,7 @@ import {
 } from "@modelcontextprotocol/server";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { jsonSchema, type Opened } from "./tools.ts";
+import { jsonSchema, type ContextResult } from "./tools.ts";
 
 const Loaded = Type.Object({
   name: Type.String(),
@@ -30,13 +30,10 @@ const Loaded = Type.Object({
 
 const Given = Type.Record(Type.String(), Type.Unknown());
 
-/**
- * Adds one prompt per skill the person can run, from the request's context (contextOnce). Nobody,
- * or an unlisted person, gets none.
- */
+/** When the server opens, register only the skills the person can run. */
 export async function addSkillPrompts(
   server: McpServer,
-  personContext: () => Promise<Opened>,
+  personContext: () => Promise<ContextResult>,
 ): Promise<void> {
   const opened = await personContext();
   if ("error" in opened) {
