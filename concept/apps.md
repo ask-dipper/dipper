@@ -2,6 +2,8 @@
 
 An app is an `app.yaml` file in the client repo. It declares [datasets and inputs](datasets.md) and lays out components that bind to them.
 
+A planned [spreadsheet app](spreadsheets.md) uses the app shell and access rules. Its workbook fills the page below the header. The layout and components below describe grid apps.
+
 ## App file
 
 The agent and UI edit through ops, and YAML is the serialization. The `yaml` package's Document API preserves comments and ordering across round-trips.
