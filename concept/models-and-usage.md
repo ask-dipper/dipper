@@ -24,7 +24,7 @@ ChatGPT and Claude plans can't power a service for other people:
 - OpenAI's Sign in with ChatGPT terms (effective Nov 4, 2026) forbid using one person's ChatGPT plan to fulfill another person's requests. They also require stored sign-in tokens to stay local and under the person's control, not in a remote or managed environment ([terms](https://openai.com/policies/sign-in-with-chatgpt-terms/)).
 - Anthropic forbids routing requests through Claude Free, Pro, Max, or Ultra plan credentials in third-party products ([Claude Code legal page](https://code.claude.com/docs/en/legal-and-compliance)).
 
-So the subscription runs only in local development, where I'm the only person asking.
+Today Dipper uses my subscription only in local development, where I'm the only person asking. The [Personal AI proposal](personal-ai.md) keeps personal credentials off the workspace server. It would let each authorized person run Dipper's agent on their own computer using their own eligible ChatGPT plan, subject to provider and client approval. The usage and caps below describe today's hosted chat.
 
 ## Measuring use
 

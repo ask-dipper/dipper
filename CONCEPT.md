@@ -24,6 +24,7 @@ Principles:
 - Aim to make every data operation available in Dipper, without requiring clients to hand over control. Dipper changes the warehouse only by starting a named job the connected stack exposes, saying what to do and never how. What can't be undone requires the developer role, the person's confirmation, and a refusal while something still uses it ([data stack](concept/data-stack.md)).
 - Typed everywhere, parsed at every boundary: input from people, files, Cube results, dbt manifest, Dagster API, MCP.
 - One chat interface across every surface.
+- Clients choose which AI providers may handle their data. Within those limits, people should be able to bring their own AI connection without giving the workspace their credentials ([Personal AI proposal](concept/personal-ai.md)).
 - No subagents.
 - Governed components.
 - Governed metrics. Results from statistics commands are labeled Analysis.
@@ -60,6 +61,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits, custom components later |
 | | [Statistics](concept/statistics.md) | Commands for correlation, trend, anomalies, comparison, customer groups, and drivers; their rules and runtime |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers, metering, caps |
+| | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
 | Data | [Data stack](concept/data-stack.md) | Pipelines, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
 | | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
