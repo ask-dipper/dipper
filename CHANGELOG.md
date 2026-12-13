@@ -42,7 +42,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Keep Markdown notes in Personal or shared Context, search and download them, and review revisions, evidence, disputes and verification deadlines. Upgrade step: none.
 
-- Open Discover from the top bar to explore reusable work. Save an item privately and return to it from Library. Upgrade step: none.
+- Open Discover to explore reusable work, preview sample dashboards and resume a featured collection. Save items privately and return to them from Library. Upgrade step: none.
 
 ## 0.7.8
 

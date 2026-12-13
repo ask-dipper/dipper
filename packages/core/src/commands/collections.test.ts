@@ -58,8 +58,50 @@ it("opens the most recently started checklist first regardless of randomly assig
   const view = answer(Checklist, await call(owner, "collection.get", template));
   expect(view.copies.map((copy) => copy.id)).toEqual(["started:aaa", "started:zzz"]);
   expect(await call(owner, "catalogue.get", template)).toMatchObject({
-    result: { status: "0 of 2 verified" },
+    result: { status: "0 of 2 verified", checklist: { started: "started:aaa" } },
   });
+});
+
+it("projects only included results and the current reader’s latest checks onto Explore", async () => {
+  const { call } = await libraryFixture();
+  const { id } = await first(call);
+  const step = "template:cover";
+  const choice = answer(
+    Checklist,
+    await call(owner, "collection.change", { id, version: 1, action: "Reuse", step, app: "sales" }),
+  );
+  const skipped = answer(
+    Checklist,
+    await call(owner, "collection.change", {
+      id,
+      version: choice.version,
+      action: "Skip",
+      step: "example:buy",
+    }),
+  );
+  const read = async (who: string) =>
+    answer(Listing, await call(who, "catalogue.get", template)).checklist;
+  const stock = { title: "Stock cover", category: "App templates", verified: false } as const;
+  const warning = { title: "Low stock warning", category: "Alerts", verified: false } as const;
+  const steps = [stock, warning];
+  expect(await read(owner)).toEqual({ started: id, steps });
+  answer(
+    Checklist,
+    await call(owner, "collection.verify", {
+      id,
+      version: skipped.version,
+      step,
+      evidence: "The private check used today's figures.",
+    }),
+  );
+  expect(await read(owner)).toEqual({
+    started: id,
+    steps: [{ ...stock, verified: true }, warning],
+  });
+  const second = await read("li");
+  expect(second?.started).toBeUndefined();
+  expect(second?.steps.map((s) => s.verified)).toEqual([false, false, false]);
+  expect(await read(owner)).not.toEqual(second);
 });
 
 it("restores accepted choices, requests and evidence in a new chat and reopens without counting setup", async () => {

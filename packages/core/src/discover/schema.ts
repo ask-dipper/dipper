@@ -27,6 +27,22 @@ export type Category = Static<typeof Category>;
 export const LibraryFilter = Type.Enum([...libraryFilters]);
 export type LibraryFilter = Static<typeof LibraryFilter>;
 export const ListingId = Type.String({ minLength: 1, maxLength: 240 });
+const ChecklistPreview = Type.Object(
+  {
+    started: Type.Optional(ListingId),
+    steps: Type.Array(
+      Type.Object(
+        {
+          title: Type.String(),
+          category: Type.Optional(Category),
+          verified: Type.Boolean(),
+        },
+        strict,
+      ),
+    ),
+  },
+  strict,
+);
 export const Listing = Type.Object(
   {
     id: ListingId,
@@ -42,6 +58,7 @@ export const Listing = Type.Object(
     saved: Type.Boolean(),
     library: Type.Array(LibraryFilter),
     libraryOnly: Type.Optional(Type.Boolean()),
+    checklist: Type.Optional(ChecklistPreview),
     collections: Type.Optional(
       Type.Array(
         Type.Object({ id: ListingId, title: Type.String(), started: Type.Boolean() }, strict),

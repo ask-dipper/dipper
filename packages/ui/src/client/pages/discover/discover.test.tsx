@@ -33,6 +33,7 @@ test("an editor can inspect sample rows, change the period and use a template in
   });
   const use = vi.spyOn(catalogueApi, "useTemplate").mockResolvedValue("/apps/new");
   render(<DiscoverPage />);
+  expect(await screen.findByText("Sample · Net revenue")).toBeDefined();
   fireEvent.click(await screen.findByText("Trading"));
   expect(await screen.findByText(/Preview · sample data/)).toBeDefined();
   const first = screen.getByText("Net revenue").parentElement?.textContent;
@@ -98,6 +99,54 @@ test("Discover opens a readable detail and refreshes both tabs after saving", as
   expect(screen.getByText("My data")).toBeDefined();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nothing here" } });
   expect(screen.getByText(/No matches/)).toBeDefined();
+});
+
+test("Explore resumes the reader’s checklist, keeps filters complete and offers the whole shelf", async () => {
+  const item: Listing = {
+    id: "collection:stock",
+    category: "Collections",
+    title: "Stock checks",
+    description: "See what might sell out",
+    author: "Dipper",
+    audience: "Workspace",
+    action: "Start collection",
+    requirements: [],
+    status: "1 of 2 verified",
+    ready: true,
+    library: [],
+    saved: false,
+    checklist: {
+      started: "started:latest",
+      steps: [
+        { title: "Cover", category: "App templates", verified: true },
+        { title: "Reminder", category: "Alerts", verified: false },
+      ],
+    },
+  };
+  const questions = ["First", "Second", "Third", "Fourth"].map((title): Listing => ({
+    ...item,
+    id: `question:${title}`,
+    category: "Questions",
+    title,
+    status: "Ready",
+  }));
+  vi.spyOn(catalogueApi, "list").mockResolvedValue([item, ...questions]);
+  render(<DiscoverPage />);
+  const feature = await screen.findByRole("link", { name: /Stock checks.*Resume setup/ });
+  expect(feature.getAttribute("href")).toBe("/discover?item=started%3Alatest");
+  expect(feature.textContent).toContain("Cover");
+  expect(feature.textContent).toContain("Reminder");
+  expect(screen.queryByText("Fourth")).toBeNull();
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "stock checks" } });
+  expect(screen.queryByText("Resume setup")).toBeNull();
+  expect(screen.getByRole("link", { name: /Stock checks/ }).getAttribute("href")).toBe(
+    "/discover?item=collection%3Astock",
+  );
+  fireEvent.change(search, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "See all questions" }));
+  expect(screen.getByText("Fourth")).toBeDefined();
+  expect(screen.queryByText("Stock checks")).toBeNull();
 });
 
 test("previews copied charts in reading order and redraws the chosen bar orientation for the selected period", async () => {

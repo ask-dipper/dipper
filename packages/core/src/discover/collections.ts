@@ -43,6 +43,20 @@ function filters(privateItem: boolean, complete: boolean, list?: Started): Listi
   }
   return privateItem ? ["Mine"] : [];
 }
+// Use the same access-checked projection and denominator as the checklist.
+// Explore needs no decisions, request details, reuse targets or evidence.
+function preview(view: ReturnType<typeof progress>): NonNullable<Listing["checklist"]> {
+  return {
+    ...(view.started ? { started: view.id } : {}),
+    steps: view.steps
+      .filter((step) => step.status !== "Skipped")
+      .map((step) => ({
+        title: step.title,
+        ...(step.available ? { category: step.category } : {}),
+        verified: step.status === "Verified",
+      })),
+  };
+}
 function describe(
   template: CollectionTemplate,
   supply: Supplies,
@@ -60,6 +74,7 @@ function describe(
     audience: privateItem ? "Only you" : "Everyone in this workspace",
     libraryOnly: Boolean(list),
     ...availability(view),
+    ...(!list ? { checklist: preview(view) } : {}),
     action: list ? "Open checklist" : "Start collection",
     library: filters(privateItem, view.complete, list),
   });

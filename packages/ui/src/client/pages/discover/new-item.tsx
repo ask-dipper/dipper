@@ -10,7 +10,7 @@ import { NewExample } from "./new-example.tsx";
 import { SkillForm } from "./skill-form.tsx";
 import { QuestionForm } from "./question-form.tsx";
 import { NewCollection } from "./new-collection.tsx";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import {
@@ -338,6 +338,7 @@ function NewButton({
             <Button>
               <Plus />
               New
+              <ChevronDown />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
