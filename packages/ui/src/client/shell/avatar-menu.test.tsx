@@ -44,6 +44,7 @@ test("shows who is viewing, the pages that exist, the modes, and Sign out", asyn
   expect(items()).toEqual([
     "Metrics",
     "Data health",
+    "Context health",
     "Alerts",
     "Settings",
     "Light",
@@ -73,6 +74,7 @@ test.each([
 test.each([
   ["Metrics", "/metrics"],
   ["Data health", "/data-health"],
+  ["Context health", "/context-health"],
   ["Alerts", "/alerts"],
 ])("%s opens its page without loading the app again", async (name, path) => {
   await open();
@@ -128,6 +130,7 @@ test("someone who didn't sign in, on a developer's machine, has no Sign out", as
   expect(items()).toEqual([
     "Metrics",
     "Data health",
+    "Context health",
     "Alerts",
     "Settings",
     "Light",

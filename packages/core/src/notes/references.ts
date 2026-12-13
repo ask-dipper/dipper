@@ -1,3 +1,4 @@
+import { personOf } from "../commands/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { noteDetail, visibleNotes } from "./access.ts";
@@ -81,7 +82,7 @@ export function linkNote(ctx: NoteContext, input: LinkNote): References {
     if (remove === true) {
       edges.remove(db, key);
     } else {
-      edges.put(db, key, { from, to });
+      edges.put(db, key, { from, to, owner: personOf(ctx) });
     }
   });
   return references(ctx, from);

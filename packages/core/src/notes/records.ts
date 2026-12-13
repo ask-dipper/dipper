@@ -3,9 +3,17 @@ import { NoteRecord } from "./schema.ts";
 import { NoteEdge } from "./object-schema.ts";
 
 import { Pending } from "./suggestion-schema.ts";
+import { Broken } from "./health-schema.ts";
+import Type from "typebox";
+import { strict } from "../strict.ts";
+export const broken = records("broken-links", Broken);
+const StoredEdge = Type.Object(
+  { ...NoteEdge.properties, owner: Type.Optional(Type.String()) },
+  strict,
+);
 export const pending = records("suggestions", Pending);
 export const notes = records("notes", NoteRecord);
-export const edges = records("note-links", NoteEdge);
+export const edges = records("note-links", StoredEdge);
 export function edgeKey({ from, to }: NoteEdge): string {
   return JSON.stringify([from, to]);
 }

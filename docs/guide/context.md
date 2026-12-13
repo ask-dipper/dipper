@@ -32,7 +32,7 @@ developers can write and review standalone workspace notes.
 
 You can also ask Dipper in chat. Review the proposed wording and audience before approving it.
 
-## How to follow an object
+### How to follow an object
 
 Open Context on an app or choose an item in Open object context. Context lists the notes it
 owns. Readers can see these notes and editors can change them. References separates the
@@ -47,7 +47,7 @@ Delete app removes its notes too. If another item links to a note, the note surv
 standalone Context for review with its previous access restrictions. A link alone never
 gives someone permission to read it.
 
-## Which sources did the answer use?
+### Which sources did the answer use?
 
 Type @ in chat to name a note or object. Dipper looks for relevant references and includes
 guidance from the current home. A link to another note doesn't add that note. Instructions
@@ -59,7 +59,7 @@ conversation but hasn't been checked yet. Choose Correct note to edit the source
 allowed. Retry without this note asks the question in a fresh chat with that note excluded
 for one reply. This leaves your saved note alone.
 
-## Review a suggestion
+### Review a suggestion
 
 Dipper can suggest a personal preference or a change to a note. Check the wording, source,
 reason and who will see it. Choose **Edit** to change the wording, **Approve** to keep it
@@ -67,6 +67,22 @@ or **Dismiss** to discard the suggestion. Leave it open to decide later under **
 changes** in Context. Suggestions are private and won't guide a new answer. Approval
 creates an unverified note. If someone else edits the original, review it and ask for a
 fresh suggestion.
+
+### Context health
+
+Open **Context health** beside **Data health** in your account menu. Filter by reason
+and note type, inspect the last check and decide what needs to change. **Mark reviewed**
+acknowledges a broken link or the restrictions on a preserved note. It keeps those
+restrictions and leaves verification alone.
+
+A developer can open a connector in Context and choose **Add a field reference**.
+**Check field now** checks whether the enabled source still declares the field in the
+installed Pipelines contract. A missing field or disabled source records a dispute.
+Check that rows actually arrived in Data health. Have a person confirm business decisions.
+
+Run `/review-context` in chat for a private review. **Schedule a digest** sets up a weekly
+routine after you confirm. **Turn off reminders** pauses it. Context health and expiry
+keep working without a routine or chat.
 
 ## What changes and where
 

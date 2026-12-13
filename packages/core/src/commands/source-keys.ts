@@ -4,6 +4,7 @@
 // appears. Removing one carries no key, so the chat may ask to, while no source client.yaml turns on
 // reads the file: Dagster refuses to load a client whose source has no key. A pipe's key outlives
 // the pipe, so it can be removed once source.pipe.remove has unpublished it.
+import { changeConnectors } from "../notes/connector-change.ts";
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -166,6 +167,7 @@ export const sourceKeySet = defineCommand({
         };
         const folder = await credentialDirectory(context);
         const saved = await writeKey(folder, target.placement, values, writer);
+        changeConnectors(context, target.sharing.map((s) => s.preset));
         return { key: saved, sharing: target.sharing };
       },
       { signal: context.signal },
@@ -198,6 +200,7 @@ export const sourceKeyRemove = defineCommand({
         const { placement, sharing } = await keyed(context, source, connection, "remove");
         await mustBeUnread(context, placement, sharing);
         await removeKey(await credentialDirectory(context), placement.file);
+        changeConnectors(context, sharing.map((s) => s.preset));
       },
       { signal: context.signal },
     );

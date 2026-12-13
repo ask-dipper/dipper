@@ -1,5 +1,6 @@
 // Called only after the owning domain accepts the write. A note link is never a reason
 // to block removal, nor a grant to the surviving object's audience.
+import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -8,7 +9,7 @@ import { placedComponents } from "../apps/tree.ts";
 import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { changeLibrary } from "../library/db.ts";
-import { notes, edges, edgeKey, pending } from "./records.ts";
+import { notes, edges, edgeKey, pending, broken } from "./records.ts";
 import type { Retained, NoteRecord } from "./schema.ts";
 
 type Restrictions = Omit<Retained, "home">;
@@ -37,12 +38,27 @@ export function appHomes(app: App): string[] {
   ];
 }
 export function unlinkTargets(db: DatabaseSync, ids: ReadonlySet<string>): void {
+  clearReviews(db, ids);
+  unlinkRemoved(db, ids);
+}
+function clearReviews(db: DatabaseSync, ids: ReadonlySet<string>): void {
   for (const row of pending.all(db)) {
     if (ids.has(row.proposed.home) || (row.target && ids.has(row.target.id))) {
       pending.remove(db, row.id);
     }
   }
+  for (const previous of broken.all(db)) {
+    if (ids.has(previous.from)) {
+      broken.remove(db, previous.id);
+    }
+  }
+}
+function unlinkRemoved(db: DatabaseSync, ids: ReadonlySet<string>): void {
   for (const edge of edges.all(db)) {
+    if (edge.owner !== undefined && !ids.has(edge.from) && ids.has(edge.to)) {
+      const id = `broken:${randomUUID()}`;
+      broken.put(db, id, { id, from: edge.from, owner: edge.owner });
+    }
     if (ids.has(edge.from) || ids.has(edge.to)) {
       edges.remove(db, edgeKey(edge));
     }

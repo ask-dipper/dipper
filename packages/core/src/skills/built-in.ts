@@ -13,6 +13,7 @@ import { checkSkill, type Audience, type Skill } from "./file.ts";
 const BUILT_IN: Readonly<Record<string, Audience>> = {
   "dipper-101": "everyone",
   "my-data": "everyone",
+  "review-context": "everyone",
   "why-did-this-change": "everyone",
   // app.create needs the editor role, even for an admin.
   "build-app": "editors",
@@ -62,6 +63,9 @@ export function inAudience(audience: Audience, person: Person): boolean {
 export function skillHandoff(skill: Skill, surface: Surface): string | undefined {
   if (skill.kind !== "built-in" || surface.name !== "mcp") {
     return undefined;
+  }
+  if (skill.name === "review-context") {
+    return "Run /review-context privately in Dipper chat.";
   }
   if (skill.name === "build-a-pipeline") {
     return "Run /build-a-pipeline in Dipper chat. If the source needs a key, enter it in the secure form in Dipper chat, never in a message.";

@@ -10,6 +10,7 @@ import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
 import { dateLabel, field, Freshness, NoteIcon, ReviewDays } from "./controls.tsx";
 import { Link } from "../../navigation/router.tsx";
+import { CheckField } from "./field-check.tsx";
 import { NoteLinks } from "./references.tsx";
 import { noteApi, objectPath } from "./notes-api.ts";
 
@@ -187,6 +188,7 @@ export function Reader({
         <p className="rounded-control bg-sunken p-3 text-fg-2">{note.reviewReason}</p>
       )}
       <Evidence note={note} timezone={timezone} />
+      <CheckField note={note} />
       <MarkdownText text={note.body} />
       <div className="flex flex-wrap items-center gap-2">
         {chat && (
@@ -232,7 +234,8 @@ function Heading({ note, edit }: { note: NoteDetail; edit: () => void }) {
               {note.homeTitle}
             </Link>
           )}{" "}
-          · {note.audience} · {note.type} · {note.inclusion}
+          · {note.audience} · {note.type} ·{" "}
+          {note.inclusion === "Reference" ? "When relevant" : "Always include"}
         </p>
         <h2 className="text-xl font-semibold">{note.title}</h2>
       </div>

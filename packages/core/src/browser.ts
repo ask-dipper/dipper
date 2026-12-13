@@ -3,6 +3,18 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { CommandEnvelope } from "./command-envelope.ts";
 export {
+  HealthEntry,
+  HealthEntries,
+  reviewReasons,
+  needsReview,
+  fieldClaim,
+  fieldOf,
+  FieldRefs,
+  type FieldRef,
+  type HealthFilter,
+  type Acknowledge,
+} from "./notes/health-schema.ts";
+export {
   Suggestion,
   Suggestions,
   SuggestionKey,

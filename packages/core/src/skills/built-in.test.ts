@@ -81,6 +81,10 @@ async function methods(): Promise<Skill[]> {
 }
 
 describe("the built-in skills", () => {
+  it("ships the Context review skill", () => {
+    expect(BUILT_IN_NAMES).toContain("review-context");
+  });
+
   it("mark the skills that build something", async () => {
     const builds = (await builtInSkills()).filter((skill) => skill.builds === true);
     expect(builds.map(({ name }) => name)).toEqual([

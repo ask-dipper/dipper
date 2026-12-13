@@ -10,6 +10,8 @@ import { personOf } from "../commands/person.ts";
 import { visibleHubs } from "../hubs/files.ts";
 import { myCollections } from "../discover/collection-store.ts";
 import { skillsFor } from "../skills/repo.ts";
+import { connectors } from "./connectors.ts";
+import type { FieldRef } from "./health-schema.ts";
 import { pathOf } from "../web/view.ts";
 import type { NoteObject } from "./object-schema.ts";
 
@@ -17,6 +19,7 @@ export interface ObjectEntry {
   readonly object: NoteObject;
   readonly fingerprint: string;
   readonly dependencies: readonly string[];
+  readonly fields?: readonly FieldRef[];
 }
 export interface NoteContext extends Context {
   readonly objects: ReadonlyMap<string, ObjectEntry>;
@@ -183,8 +186,31 @@ async function sharedEntries(ctx: Context): Promise<ObjectEntry[]> {
     ),
   ];
 }
+async function connectorEntries(ctx: Context): Promise<ObjectEntry[]> {
+  const installed = await connectors(ctx);
+  return installed.map(({ id, title, version, fields }) => ({
+    ...objectEntry(
+      {
+        id,
+        title,
+        kind: "Connector",
+        audience: "Workspace",
+        canEdit: ctx.person.role === "developer",
+        path: `${pathOf({ page: "discover" })}?item=${encodeURIComponent(id)}`,
+      },
+      version,
+    ),
+    ...(ctx.person.role === "developer" ? { fields } : {}),
+  }));
+}
+
 /** Resolve through each domain on this call. Neither a past link nor a stored note grants access. */
 export async function noteContext(ctx: Context): Promise<NoteContext> {
-  const groups = await Promise.all([appEntries(ctx), automationEntries(ctx), sharedEntries(ctx)]);
+  const groups = await Promise.all([
+    appEntries(ctx),
+    automationEntries(ctx),
+    sharedEntries(ctx),
+    connectorEntries(ctx),
+  ]);
   return { ...ctx, objects: new Map(groups.flat().map((entry) => [entry.object.id, entry])) };
 }
