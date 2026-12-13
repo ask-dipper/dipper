@@ -1,6 +1,6 @@
-// People, roles, groups, and scopes from a client repo's access.yaml (concept/access.md). A group
-// is a team, which an app or hub is shared with. A scope is a kind of sensitive data: a person
-// holds one directly or through a group that carries it, and it never opens an app.
+// People, roles, groups, and scopes from a client repo's access.yaml (concept/access.md). An app
+// or hub can be shared with a group. A person holds a scope directly or through a group that
+// carries it. Scopes govern sensitive data and never open an app.
 import Type, { type Static } from "typebox";
 import { Role, type GroupInfo } from "./result.ts";
 export type { Role } from "./result.ts";
@@ -11,20 +11,28 @@ import { latestParsed } from "../repo/parsed-files.ts";
 const ROLE_RANK: Readonly<Record<Role, number>> = { viewer: 0, editor: 1, developer: 2 };
 
 /** The group every client has. `everyone` holds every person and needs no listing. */
-const EVERYONE = "everyone";
-/** The scopes every client has. */
-const BUILT_IN_SCOPES: readonly string[] = ["pii", "lake"];
-/** True for a name every client has: the everyone group, and the pii and lake scopes. */
-export function isBuiltInGroup(name: string): boolean {
-  return name === EVERYONE || BUILT_IN_SCOPES.includes(name);
-}
-/** True for a scope every client has: pii and lake. */
-export function isBuiltInScope(name: string): boolean {
-  return BUILT_IN_SCOPES.includes(name);
-}
+export const EVERYONE = "everyone";
 
 /** Dipper's own group in Cube, which no person can have. Only it sees the coverage cube. */
 export const DIPPER_GROUP = "dipper";
+
+/** The scopes every client has and their descriptions unless access.yaml supplies its own. */
+const BUILT_IN_SCOPES = new Map([
+  ["pii", "Customer names and emails"],
+  ["lake", "Raw, staging, and mart tables in the sandbox"],
+]);
+
+export function isBuiltInScope(name: string): boolean {
+  return BUILT_IN_SCOPES.has(name);
+}
+
+/** Groups and scopes share a namespace. A reserved name has the same kind in every command. */
+export function builtInKind(name: string): "group" | "scope" | undefined {
+  if (name === EVERYONE || name === DIPPER_GROUP) {
+    return "group";
+  }
+  return isBuiltInScope(name) ? "scope" : undefined;
+}
 
 const AccessFile = Type.Object(
   {
@@ -91,12 +99,6 @@ export function hasRole(person: Person, needed: Role): boolean {
   return ROLE_RANK[person.role] >= ROLE_RANK[needed];
 }
 
-/** What the built-in scopes are for, unless access.yaml says otherwise. */
-const BUILT_IN_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  pii: "Customer names and emails",
-  lake: "Raw, staging, and mart tables in the sandbox",
-};
-
 type File = Static<typeof AccessFile>;
 
 /** What the file's groups and scopes are. */
@@ -104,14 +106,12 @@ interface Declared {
   /** Each group the file declares, with what it is for and the scopes it carries. */
   readonly groups: ReadonlyMap<string, { readonly about?: string; readonly scopes: string[] }>;
   /** Each scope, built-in ones first, with what it is for. */
-  readonly scopes: ReadonlyMap<string, string | undefined>;
+  readonly scopes: ReadonlyMap<string, string>;
 }
 
 /** The file's groups and scopes, built-in scopes included. */
 function declaredIn(file: File): Declared {
-  const scopes = new Map<string, string | undefined>(
-    BUILT_IN_SCOPES.map((name) => [name, BUILT_IN_DESCRIPTIONS[name]]),
-  );
+  const scopes = new Map(BUILT_IN_SCOPES);
   const groups = new Map<string, { about?: string; scopes: string[] }>();
   for (const [name, value] of Object.entries(file.groups ?? {})) {
     const { about, scopes: carried = [] } = typeof value === "string" ? { about: value } : value;

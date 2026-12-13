@@ -2,11 +2,8 @@
 // developers manage people and groups. Only an admin grants or takes the admin flag, or changes an
 // admin. Nobody changes or removes themselves, so nobody locks themselves out and a workspace with
 // an admin keeps one. Support accounts are Dipper's host's, so Dipper never changes one.
-import { DIPPER_GROUP, isBuiltInGroup, type Access, type Person } from "./access.ts";
+import { builtInKind, EVERYONE, type Access, type Person } from "./access.ts";
 import { CommandError } from "../errors.ts";
-
-/** Groups Dipper never puts anyone in or takes anyone out of. */
-const FIXED_GROUPS: readonly string[] = ["everyone"];
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -24,7 +21,7 @@ export function listedPerson(access: Access, email: string): Person {
 
 /** Throws unless the group is one whose people Dipper may change. */
 export function checkGroupOpen(access: Access, group: string): void {
-  if (FIXED_GROUPS.includes(group)) {
+  if (group === EVERYONE) {
     throw new CommandError("invalid_input", "Everyone is in the everyone group. It can't change.");
   }
   if (access.scopes.some((each) => each.name === group)) {
@@ -40,7 +37,7 @@ export function checkGroupOpen(access: Access, group: string): void {
 
 /** Throws when a new group or scope can't take the name: a built-in one, or one the file has. */
 export function checkNameFree(access: Access, name: string): void {
-  if (isBuiltInGroup(name) || name === DIPPER_GROUP) {
+  if (builtInKind(name) !== undefined) {
     throw new CommandError("invalid_input", `${name} is a built-in name. Pick another.`);
   }
   for (const [noun, taken] of [
