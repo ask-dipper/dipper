@@ -12,12 +12,18 @@ copied shadcn code in `src/vendor/`. The server that serves it is its own packag
 `@dipper/charts` package. Import counts below are from the 2026-12-05 audit, which excluded tests
 and stories.
 
-## Two programs, one door each way
+## Web app and MCP view entry points
 
-The browser reaches the server only through `api.ts` (and `chat-api.ts` for the chat), and the
-server reaches Dipper only through `@dipper/core`, `@dipper/agent`, and `@dipper/mcp-server`.
-Browser code imports core only from `@dipper/core/browser`, which `dependency-cruiser.config.js`
-enforces.
+- **Web app.** [index.html](index.html) loads [main.tsx](src/client/main.tsx). Once `Root` has
+  the session, `Page` checks [authPage](src/client/routes.tsx) for a sign-in or consent page.
+  Otherwise [Shell](src/client/shell/shell.tsx) matches the address against `appRoutes` and
+  renders the page.
+- **MCP view.** [view.html](view.html) loads [view/main.ts](src/client/view/main.ts).
+  [startView](src/client/view/view.tsx) connects to the host that displays the result.
+  [host-api.ts](src/client/host-api.ts) asks that host to call Dipper's MCP tools.
+
+Both browser entry points import core only from `@dipper/core/browser`. The server uses
+`@dipper/core`, `@dipper/agent`, and `@dipper/mcp-server`.
 
 ```mermaid
 flowchart LR
@@ -30,9 +36,9 @@ flowchart LR
     pages --> nav
     pages --> feats["Features<br/>chat, drafts, library,<br/>app view, app menu"]
     feats --> prims["Primitives<br/>components, layout,<br/>inputs, states, data"]
-    prims --> api["api.ts<br/>parses every reply<br/>with a core schema"]
-    feats --> chatapi["chat/chat-api.ts"]
-    view["view/<br/>the view Claude and<br/>ChatGPT draw results in"] --> hostapi["host-api.ts"]
+    prims --> api["api.ts<br/>fetch and EventSource"]
+    feats --> chatapi["chat/chat-api.ts"] --> api
+    view["view/main.ts<br/>embedded MCP view"] --> hostapi["host-api.ts"]
   end
 
   subgraph server["The web server: packages/server"]
@@ -45,9 +51,9 @@ flowchart LR
   end
 
   prims --> charts["@dipper/charts<br/>scales, axes, marks, tooltips"]
-  api -- "JSON" --> cmds
-  chatapi -- "send a message" --> chat
-  chat -. "server-sent events" .-> chatapi
+  api -- "commands" --> cmds
+  api -- "chat requests" --> chat
+  chat -.->|server-sent events| api
   hostapi -- "through Claude or ChatGPT" --> mcp
 
   cmds --> core[("@dipper/core<br/>runCommand")]
@@ -68,8 +74,8 @@ flowchart LR
   class core,agent,mcpsrv out
 ```
 
-A new thing a page needs from the server is a command in core, called through `api.ts`, never a
-new server route. That is why the server is so small: it has one route for every command.
+For a new page operation, add a command in core. The web app's [api.ts](src/client/api.ts)
+posts it to the shared [command route](../server/src/commands.ts).
 
 ## The client's layers
 
@@ -148,19 +154,22 @@ The chat panel is nearly as large as the whole `packages/agent` that runs behind
 
 ## A tile on a page
 
-How a chart gets its numbers. Every reply from the server is parsed with a schema before any
-component sees it.
+In [AppView](src/client/app-view/app-view.tsx), `useAppPage` calls
+[useDatasets](src/client/data/use-datasets.ts) once for the grid so tiles can share a read.
+In [layout.tsx](src/client/layout/layout.tsx), `Drawn` uses `tileDatasets` to select one
+tile's reads. The selection stays the same when an unrelated dataset finishes loading.
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant T as A tile<br/>components/kinds
+  participant P as AppView
   participant H as A data hook<br/>data/use-datasets.ts
   participant A as api.ts
   participant S as commands.ts
   participant C as core runCommand
+  participant T as A grid tile<br/>layout.tsx
 
-  T->>H: the datasets this app's tiles need
+  P->>H: app and current inputs
   H->>A: dataset.run, with the page's inputs
   A->>S: POST /api/commands/dataset.run
   S->>S: who is asking, from the sign-in
@@ -169,8 +178,9 @@ sequenceDiagram
   S-->>A: JSON
   A->>A: parse it with a schema from core/browser
   A-->>H: typed rows, or a typed failure
-  H-->>T: rows, or a state: loading, empty, an error
-  T->>T: draw it with @dipper/charts
+  H-->>P: read states by dataset
+  P-->>T: page data through the layout
+  T->>T: select this tile's reads and draw its component
 ```
 
 ## How the folders actually lean
@@ -221,29 +231,29 @@ What this says:
 
 ## Reuse the layers under a page
 
-- Start with `@dipper/charts` for marks, axes, and tooltips. Data and tile components prepare the
-  rows and wire the chart into an app.
-- Start with `client/data/load.ts` for read state, cancellation, and polling. Pages choose when
-  to refresh and group the reads they display.
-- Start with `client/navigation/` for links, route information, and shared shortcuts. The route
-  table opens pages, and the shell hosts features such as the chat dock.
-- Start with `client/chat/chat-routines.ts` for the routine list and actions shown alongside chat.
-  It gets the selected conversation from `chat-session.ts` and asks the session to refresh when
-  a routine starts a run.
-- Start with `client/chat/conversation-watch.ts` for one conversation's event stream and history
-  reads. `chat-session.ts` chooses the conversation and handles the first-send handshake.
+- [@dipper/charts](../charts/) draws marks, axes, and tooltips. Data and tile components prepare
+  the rows and wire the chart into an app.
+- [load.ts](src/client/data/load.ts) handles read state, cancellation, and polling. Pages choose
+  when to refresh and group the reads they display.
+- [navigation/](src/client/navigation/) provides links, route matching, and shared shortcuts.
+- [chat-routines.ts](src/client/chat/chat-routines.ts) manages the routine list and actions
+  alongside chat. It gets the selected conversation from `chat-session.ts` and asks the session
+  to refresh when a routine starts a run.
 
 ## Where to start reading the web app
 
-1. `packages/server/src/main.ts`, then `server.ts` beside it: what runs and in what order.
-2. `packages/server/src/commands.ts` and `client/api.ts`: both ends of the one command route.
-3. `client/routes.tsx`: every page by its address.
-4. One small page end to end, such as `client/pages/alerts/`, then a large one, `pages/home/`.
-5. `client/data/use-datasets.ts` and one tile kind in `client/components/kinds/`: how a chart gets
-   its rows.
-6. `packages/server/src/chat.ts`, then `client/chat/chat-api.ts`, `conversation-watch.ts`, and
-   `chat-session.ts`:
-   the chat stream, history refreshes, and the conversation state they update.
+- **Find a page** by address in [routes.tsx](src/client/routes.tsx). For a small example, follow
+  `/alerts` to [AlertsPage](src/client/pages/alerts/alerts.tsx).
+- **Open an app** by following `/apps/:id` to [AppPage](src/client/pages/app/app-page.tsx).
+  [OpenedApp](src/client/pages/app/opened-app.tsx) handles published apps and drafts. For a
+  spreadsheet, follow [WorkbookPage](src/client/workbook/page.tsx). For a grid, follow
+  [the path to a tile](#a-tile-on-a-page) and its [component kind](src/client/components/kinds/index.ts).
+- **Follow a conversation** from [chat-session.ts](src/client/chat/chat-session.ts), which
+  selects the conversation and coordinates the first send. [watchConversation](src/client/chat/conversation-watch.ts)
+  watches events and refreshes history. [chat-api.ts](src/client/chat/chat-api.ts) uses
+  `callRoute` and `watchRoute` in [api.ts](src/client/api.ts) to reach the
+  [chat routes](../server/src/chat.ts).
+- **Trace a request on the server** in the [server map](../server/ARCHITECTURE.md).
 
 ## Keeping this current
 
