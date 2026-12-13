@@ -4,9 +4,13 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import type { Person } from "../access/access.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { testContext } from "../test/context.ts";
-import type { PreviousRoutineRun, RoutineRunner, StartedRoutineRun } from "./runner.ts";
+import type {
+  PreviousRoutineRun,
+  RoutineRunner,
+  RoutineStart,
+  RoutineTurnResult,
+} from "./runner.ts";
 import { runDueRoutines, type RoutineSchedulerParts } from "./scheduler.ts";
-import type { Routine } from "./schema.ts";
 import { memoryRoutines, type RoutineStore, type StoredRoutine } from "./store.ts";
 
 let store: RoutineStore;
@@ -20,11 +24,11 @@ let postedNotes: {
   readonly reason: string;
   readonly requestId: string;
 }[];
-let startBehavior: (
-  routine: Routine,
-  requestId: string,
-  previousRun: PreviousRoutineRun | undefined,
-) => Promise<StartedRoutineRun>;
+let startBehavior: RoutineRunner["start"];
+
+function startedTurn(result: RoutineTurnResult): RoutineStart {
+  return { conversation: result.conversation, settled: Promise.resolve(result) };
+}
 
 const SAM = "sam@acme.com";
 const cube: CubeConnection = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -37,21 +41,19 @@ beforeEach(() => {
   startedIds = [];
   seenPrevious = [];
   postedNotes = [];
-  startBehavior = async (routine, requestId, previousRun) => {
+  startBehavior = async (routine, { requestId, previousRun }) => {
     startedIds.push(requestId);
     seenPrevious.push(previousRun);
     const conversation = routine.conversation ?? "conv-new";
-    return Promise.resolve({
-      status: "started",
-      conversation,
-      settled: Promise.resolve({
+    return Promise.resolve(
+      startedTurn({
         outcome: "ran",
         conversation,
         summary: "Summary",
         error: null,
         costUsd: 0.02,
       }),
-    });
+    );
   };
 });
 
@@ -59,8 +61,7 @@ function runner(): RoutineRunner {
   return {
     createConversation: async () => Promise.resolve("conv-created"),
     hasConversation: async () => Promise.resolve(true),
-    start: async (routine, options) =>
-      startBehavior(routine, options.requestId, options.previousRun),
+    start: startBehavior,
     postNote: async (routine, note) => {
       postedNotes.push({ routineId: routine.id, reason: note.reason, requestId: note.requestId });
       return Promise.resolve();
@@ -122,11 +123,13 @@ describe("runDueRoutines", () => {
   it("starts the next due routine without waiting for the first turn and does not start it twice", async () => {
     await seed();
     await seed({ id: "r2" });
-    const first = Promise.withResolvers<Awaited<StartedRoutineRun["settled"]>>();
+    const first = Promise.withResolvers<RoutineTurnResult>();
     const usual = startBehavior;
-    startBehavior = async (routine, requestId, previousRun) => {
-      const started = await usual(routine, requestId, previousRun);
-      return routine.id === "r1" ? { ...started, settled: first.promise } : started;
+    startBehavior = async (routine, options) => {
+      const started = await usual(routine, options);
+      return routine.id === "r1" && "settled" in started
+        ? { ...started, settled: first.promise }
+        : started;
     };
     const inFlight = new Map<string, Promise<void>>();
     try {
@@ -182,16 +185,10 @@ describe("runDueRoutines", () => {
     await seed();
     startBehavior = async () =>
       Promise.resolve({
-        status: "skipped",
+        outcome: "skipped",
         conversation: "conv-1",
         error: "Monthly AI ceiling reached.",
-        settled: Promise.resolve({
-          outcome: "skipped",
-          conversation: "conv-1",
-          summary: null,
-          error: "Monthly AI ceiling reached.",
-          costUsd: null,
-        }),
+        skipKind: "ceiling",
       });
     expect(await runDueRoutines(parts())).toBe(1);
     const paused = await store.get("r1");
@@ -244,17 +241,10 @@ describe("runDueRoutines", () => {
     now = new Date("2026-11-19T14:00:00.000Z");
     startBehavior = async (routine) =>
       Promise.resolve({
-        status: "failed",
+        outcome: "failed",
         conversation: routine.conversation,
         error: "Its conversation was deleted.",
-        settled: Promise.resolve({
-          outcome: "failed",
-          conversation: routine.conversation,
-          summary: null,
-          error: "Its conversation was deleted.",
-          costUsd: null,
-          fatal: true,
-        }),
+        fatal: true,
       });
     expect(await runDueRoutines(parts())).toBe(1);
     expect((await store.get("rec"))?.state).toBe("paused");
@@ -278,22 +268,18 @@ describe("runDueRoutines", () => {
     });
     await seed({ id: "throws" });
     await seed({ id: "ok" });
-    startBehavior = async (routine, requestId) => {
+    startBehavior = async (routine, { requestId }) => {
       if (routine.id === "throws") {
         return Promise.reject(new Error("boom"));
       }
       startedIds.push(requestId);
-      return {
-        status: "started",
-        conversation: routine.conversation,
-        settled: Promise.resolve({
-          outcome: "ran",
-          conversation: routine.conversation,
-          summary: "ok",
-          error: null,
-          costUsd: null,
-        }),
-      };
+      return startedTurn({
+        outcome: "ran",
+        conversation: routine.conversation ?? "conv-new",
+        summary: "ok",
+        error: null,
+        costUsd: 0,
+      });
     };
     expect(await runDueRoutines(parts())).toBe(1);
     expect(reported).toHaveLength(1);
@@ -311,19 +297,17 @@ describe("runDueRoutines", () => {
       createdAt: "2026-11-18T13:00:00.000Z",
       updatedAt: "2026-11-18T13:00:00.000Z",
     });
-    startBehavior = async (routine, _req, previousRun) => {
+    startBehavior = async (routine, { previousRun }) => {
       seenPrevious.push(previousRun);
-      return Promise.resolve({
-        status: "started",
-        conversation: routine.conversation,
-        settled: Promise.resolve({
+      return Promise.resolve(
+        startedTurn({
           outcome: seenPrevious.length === 1 ? "quiet" : "ran",
-          conversation: routine.conversation,
+          conversation: routine.conversation ?? "conv-new",
           summary: seenPrevious.length === 1 ? "All apps healthy." : "New bug found.",
           error: null,
           costUsd: 0.01,
         }),
-      });
+      );
     };
 
     expect(await runDueRoutines(parts())).toBe(1);
@@ -333,19 +317,17 @@ describe("runDueRoutines", () => {
 
     // Failed run does not erase earlier quiet summary.
     now = new Date("2026-11-19T14:00:00.000Z");
-    startBehavior = async (routine, _req, previousRun) => {
+    startBehavior = async (routine, { previousRun }) => {
       seenPrevious.push(previousRun);
-      return Promise.resolve({
-        status: "started",
-        conversation: routine.conversation,
-        settled: Promise.resolve({
+      return Promise.resolve(
+        startedTurn({
           outcome: "failed",
-          conversation: routine.conversation,
+          conversation: routine.conversation ?? "conv-new",
           summary: null,
           error: "Transient timeout",
           costUsd: 0,
         }),
-      });
+      );
     };
     expect(await runDueRoutines(parts())).toBe(1);
     expect(seenPrevious[1]).toMatchObject({ outcome: "quiet", summary: "All apps healthy." });
@@ -362,17 +344,15 @@ describe("runDueRoutines", () => {
       updatedAt: "2026-11-18T13:00:00.000Z",
     });
     startBehavior = async (routine) =>
-      Promise.resolve({
-        status: "started",
-        conversation: routine.conversation,
-        settled: Promise.resolve({
+      Promise.resolve(
+        startedTurn({
           outcome: "failed",
-          conversation: routine.conversation,
+          conversation: routine.conversation ?? "conv-new",
           summary: null,
           error: "Model error",
-          costUsd: null,
+          costUsd: 0,
         }),
-      });
+      );
     for (const [hour, expectedState] of [
       ["14", "active"],
       ["17", "active"],
@@ -426,17 +406,10 @@ describe("runDueRoutines", () => {
           ? "Skipped while waiting on an open confirmation or question."
           : "Ceiling reached.";
       return Promise.resolve({
-        status: "skipped",
-        conversation: routine.conversation,
+        outcome: "skipped",
+        conversation: routine.conversation ?? "conv-1",
         error,
-        settled: Promise.resolve({
-          outcome: "skipped",
-          conversation: routine.conversation,
-          summary: null,
-          error,
-          costUsd: null,
-          skipKind: routine.id === "waiting" ? "busy" : "ceiling",
-        }),
+        skipKind: routine.id === "waiting" ? "busy" : "ceiling",
       });
     };
     expect(await runDueRoutines(parts())).toBe(2);

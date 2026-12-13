@@ -336,31 +336,24 @@ async function finishRecurring(
   store: RoutineStore,
   routine: Routine,
   finished: FinishedRoutineRun,
+  run: RoutineRun,
   history: readonly RoutineRun[],
 ): Promise<void> {
   const { at, requestId, result, runner } = finished;
-  const atIso = at.toISOString();
   const pause = decideRoutinePause({
     routine,
     history,
-    run: {
-      at: atIso,
-      outcome: result.outcome,
-      summary: result.summary,
-      error: result.error,
-      conversation: result.conversation,
-      costUsd: result.costUsd,
-    },
+    run,
     at,
     intraday: isRoutineIntraday(routine.schedule),
-    fatal: result.fatal === true,
+    fatal: "fatal" in result && result.fatal,
   });
   if (pause === undefined) {
     return;
   }
   const paused = await store.setState(
     routine.id,
-    { state: "paused", pausedReason: pause.reason, updatedAt: atIso },
+    { state: "paused", pausedReason: pause.reason, updatedAt: run.at },
     routine.updatedAt,
   );
   if (!paused || !pause.postNote || runner?.postNote === undefined) {
@@ -384,10 +377,10 @@ export async function recordRoutineOutcome(
   const run: RoutineRun = {
     at: atIso,
     outcome: result.outcome,
-    summary: result.summary,
+    summary: "summary" in result ? result.summary : null,
     error: result.error,
     conversation: result.conversation,
-    costUsd: result.costUsd,
+    costUsd: "costUsd" in result ? result.costUsd : null,
   };
   const history =
     routine.kind === "recurring"
@@ -398,5 +391,5 @@ export async function recordRoutineOutcome(
     await finishOneOff(store, routine, atIso, result);
     return;
   }
-  await finishRecurring(store, routine, finished, history);
+  await finishRecurring(store, routine, finished, run, history);
 }

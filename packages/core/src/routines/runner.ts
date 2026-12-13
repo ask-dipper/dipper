@@ -1,5 +1,5 @@
 // Port between core routine commands/scheduler and @dipper/agent so core stays Pi-free.
-import type { Routine, RoutineRunOutcome } from "./schema.ts";
+import type { Routine } from "./schema.ts";
 
 /** Latest non-empty summary from this recurring routine's earlier runs, passed strictly as data. */
 export interface PreviousRoutineRun {
@@ -8,37 +8,50 @@ export interface PreviousRoutineRun {
   readonly summary: string;
 }
 
-export interface RoutineRunResult {
-  readonly outcome: RoutineRunOutcome;
-  readonly conversation: string | null;
-  readonly summary: string | null;
-  readonly error: string | null;
-  readonly costUsd: number | null;
-  /** True when the failure is permanent (e.g. deleted conversation or unavailable skill) and should pause a recurring routine. */
-  readonly fatal?: boolean;
-  /** Distinguishes AI ceiling skips from busy/waiting skips so recurring guardrails treat them accurately. */
-  readonly skipKind?: "ceiling" | "busy";
-}
+/** A skip or a failure before a turn started has no summary or AI spend. */
+export type RoutineNotStarted =
+  | {
+      readonly outcome: "skipped";
+      readonly conversation: string;
+      readonly skipKind: "ceiling" | "busy";
+      readonly error: string;
+    }
+  | {
+      readonly outcome: "failed";
+      readonly conversation: string | null;
+      readonly error: string;
+      /** A permanent failure, such as a deleted conversation, pauses a recurring routine. */
+      readonly fatal: boolean;
+    };
 
-export interface StartedRoutineRun {
-  readonly status: "started" | "skipped" | "failed";
-  readonly conversation: string | null;
-  readonly error?: string | null;
-  readonly settled: Promise<RoutineRunResult>;
-}
+/** A turn that started can report, stay quiet or fail. It cannot be skipped. */
+export type RoutineTurnResult = {
+  readonly conversation: string;
+  readonly costUsd: number;
+} & (
+  | { readonly outcome: "ran" | "quiet"; readonly summary: string | null; readonly error: null }
+  | { readonly outcome: "failed"; readonly summary: null; readonly error: string }
+);
+
+export type RoutineRunResult = RoutineNotStarted | RoutineTurnResult;
+
+/** Only a turn that started has a result still to come. */
+export type RoutineStart =
+  | RoutineNotStarted
+  | { readonly conversation: string; readonly settled: Promise<RoutineTurnResult> };
 
 export interface RoutineRunOptions {
   readonly requestId: string;
   readonly at: Date;
   readonly previousRun?: PreviousRoutineRun | undefined;
   /** Optional callback invoked when a background-started run finishes (used by routine.run). */
-  readonly onSettled?: (result: RoutineRunResult) => Promise<void>;
+  readonly onSettled?: (result: RoutineTurnResult) => Promise<void>;
 }
 
 export interface RoutineRunner {
   readonly createConversation: (owner: string, title: string) => Promise<string>;
   readonly hasConversation: (owner: string, conversationId: string) => Promise<boolean>;
-  readonly start: (routine: Routine, options: RoutineRunOptions) => Promise<StartedRoutineRun>;
+  readonly start: (routine: Routine, options: RoutineRunOptions) => Promise<RoutineStart>;
   /** Posts a Dipper note into the routine's conversation (for example when Dipper pauses it). */
   readonly postNote?: (
     routine: Routine,

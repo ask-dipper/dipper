@@ -3,18 +3,16 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
-import type { RoutineRunResult, StartedRoutineRun } from "./runner.ts";
+import type { RoutineNotStarted } from "./runner.ts";
 import type { RoutineRunStarted } from "./schema.ts";
 import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
 
-function runFailure(started: StartedRoutineRun, result: RoutineRunResult): CommandError {
-  const error = result.error ?? started.error;
-  if (started.status === "skipped") {
+function runFailure(result: RoutineNotStarted): CommandError {
+  if (result.outcome === "skipped") {
     const code = result.skipKind === "busy" ? "conflict" : "forbidden";
-    return new CommandError(code, error ?? "The routine was skipped.");
+    return new CommandError(code, result.error);
   }
-  const code = result.fatal === true ? "not_found" : "upstream";
-  return new CommandError(code, error ?? "The routine couldn't start.");
+  return new CommandError(result.fatal ? "not_found" : "upstream", result.error);
 }
 
 export async function runRoutineNow(context: Context, id: string): Promise<RoutineRunStarted> {
@@ -31,21 +29,20 @@ export async function runRoutineNow(context: Context, id: string): Promise<Routi
   const requestId = `routine:${routine.id}:manual:${at.toISOString()}`;
   const previousRun = await lastSummaryOf(store, routine);
   let target = routine;
-  const started = await runner.start(routine, {
+  const start = await runner.start(routine, {
     requestId,
     at,
     previousRun,
     onSettled: async (result) =>
       recordRoutineOutcome(store, target, { at, requestId, result, runner }),
   });
-  if (started.status !== "started" || started.conversation === null) {
-    const result = await started.settled;
-    await recordRoutineOutcome(store, routine, { at, requestId, result, runner });
-    throw runFailure(started, result);
+  if ("outcome" in start) {
+    await recordRoutineOutcome(store, routine, { at, requestId, result: start, runner });
+    throw runFailure(start);
   }
   if (routine.conversation === null) {
-    await store.setConversation(routine.id, started.conversation);
-    target = { ...routine, conversation: started.conversation };
+    await store.setConversation(routine.id, start.conversation);
+    target = { ...routine, conversation: start.conversation };
   }
-  return { id: routine.id, conversation: started.conversation, status: "started" };
+  return { id: routine.id, conversation: start.conversation, status: "started" };
 }

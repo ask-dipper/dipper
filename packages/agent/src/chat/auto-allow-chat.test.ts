@@ -18,7 +18,7 @@ import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi
 import { describe, expect, it, vi } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import type { Judge, Verdict } from "../hooks/judge.ts";
-import { calls, questionsIn, runs, type watchedChat } from "../test/fixtures.ts";
+import { calls, questionsIn, routineTurn, runs, type watchedChat } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 import type { CommandRun } from "../types.ts";
 
@@ -397,7 +397,7 @@ describe("a turn Dipper started", () => {
     const routine = oneOff(t.id, "Rename weekly sales to Weekly revenue.");
     const at = new Date("2026-11-19T14:00:00.000Z");
     const run = await t.agent.routineRunner.start(routine, { requestId: "once-1", at });
-    await run.settled;
+    await routineTurn(run);
     expect(questionsIn(t.events)).toEqual([]);
     expect(t.judge).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({

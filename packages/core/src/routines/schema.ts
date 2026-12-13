@@ -13,8 +13,7 @@ export type RoutineDelivery = Static<typeof RoutineDelivery>;
 
 const RoutineState = Type.Enum(["active", "paused", "completed"]);
 
-export const RoutineRunOutcome = Type.Enum(["ran", "quiet", "skipped", "failed"]);
-export type RoutineRunOutcome = Static<typeof RoutineRunOutcome>;
+const RoutineRunOutcome = Type.Enum(["ran", "quiet", "skipped", "failed"]);
 
 /** One target-scoped permission grant attached to a routine. */
 const RoutineGrant = Type.Object(

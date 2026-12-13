@@ -2,7 +2,7 @@
 // every active routine each minute alongside alerts. Routines do not inherit alerts.quiet.
 import type { Context } from "../command.ts";
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
-import type { RoutineRunner, StartedRoutineRun } from "./runner.ts";
+import type { RoutineRunner, RoutineStart } from "./runner.ts";
 import type { Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
@@ -108,12 +108,12 @@ async function attend(parts: Parts, listed: Routine): Promise<boolean> {
   if (parts.signal?.aborted === true) {
     return false;
   }
-  const started = await parts.runner.start(routine, {
+  const start = await parts.runner.start(routine, {
     requestId: plan.requestId,
     at: parts.at,
     previousRun,
   });
-  const settled = recordAfterTurn(parts, routine, plan.requestId, started)
+  const settled = recordWhenDone(parts, routine, plan.requestId, start)
     .catch(parts.report)
     .finally(() => {
       parts.pending.delete(routine.id);
@@ -130,15 +130,15 @@ async function rememberConversation(parts: Parts, routine: Routine, conversation
   return { ...routine, conversation };
 }
 
-async function recordAfterTurn(
+async function recordWhenDone(
   parts: Parts,
   routine: Routine,
   requestId: string,
-  started: StartedRoutineRun,
+  start: RoutineStart,
 ): Promise<void> {
   const [target, result] = await Promise.all([
-    rememberConversation(parts, routine, started.conversation),
-    started.settled,
+    rememberConversation(parts, routine, start.conversation),
+    "outcome" in start ? start : start.settled,
   ]);
   await recordRoutineOutcome(parts.store, target, {
     at: parts.at,

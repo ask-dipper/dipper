@@ -198,7 +198,7 @@ describe("web.read routine grants", () => {
       requestId: "g-2",
       at: new Date("2026-11-23T14:00:00.000Z"),
     });
-    expect(run2.status).toBe("started");
+    expect(run2).toHaveProperty("settled");
     await waitForQuestion(events, "host-w-5");
     expect(read).toHaveBeenCalledTimes(2);
     expect(read).toHaveBeenLastCalledWith(
@@ -230,7 +230,7 @@ describe("web.read routine grants", () => {
       requestId: "g-3",
       at: new Date("2026-11-30T14:00:00.000Z"),
     });
-    expect(run3.status).toBe("started");
+    expect(run3).toHaveProperty("settled");
     await waitForQuestion(events, "host-w-6");
     await agent.answer(SAM, convId, "host-w-6", [{ question: 0, picked: ["Don't allow"] }]);
     await agent.idle(SAM, convId);
@@ -378,7 +378,7 @@ describe("write routine grants, red lines, live role checks, and code.run", () =
       requestId: "wr-2",
       at: new Date("2026-11-26T14:00:00.000Z"),
     });
-    expect(run2.status).toBe("started");
+    expect(run2).toHaveProperty("settled");
     await eventually(() => {
       expect(events).toContainEqual<unknown>(
         expect.objectContaining({ type: "questions", id: "write-c-3" }),

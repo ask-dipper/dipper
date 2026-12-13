@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { memoryStores, type RoutineRunner } from "@dipper/core";
+import { memoryStores, type RoutineRunner, type RoutineTurnResult } from "@dipper/core";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import { eventually } from "../../../scripts/test/eventually.ts";
 import { fakeTimers, restoreClock, currentClock } from "../../../scripts/test/clock.ts";
@@ -79,9 +79,8 @@ describe("routinePass", () => {
     };
     await stores.routines.create(routine);
     await stores.routines.create({ ...routine, id: "r2" });
-    const first =
-      Promise.withResolvers<Awaited<Awaited<ReturnType<RoutineRunner["start"]>>["settled"]>>();
-    const result: Awaited<typeof first.promise> = {
+    const first = Promise.withResolvers<RoutineTurnResult>();
+    const result: RoutineTurnResult = {
       outcome: "ran",
       conversation: "conv-1",
       summary: null,
@@ -93,7 +92,6 @@ describe("routinePass", () => {
       hasConversation: async () => Promise.resolve(true),
       start: vi.fn<RoutineRunner["start"]>(async (selected) =>
         Promise.resolve({
-          status: "started",
           conversation: "conv-1",
           settled: selected.id === "r1" ? first.promise : Promise.resolve(result),
         }),

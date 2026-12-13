@@ -13,7 +13,9 @@ import {
   type Context,
   type FeedbackStore,
   type IssueFiler,
+  type RoutineStart,
   type RoutineStore,
+  type RoutineTurnResult,
   type Sandbox,
   type SourceSetup,
   type UsageLedger,
@@ -35,6 +37,14 @@ import { messageText } from "../content/blocks.ts";
 import type { Judge } from "../hooks/judge.ts";
 import { rulesFirst } from "./rules-first.ts";
 import type { AgentEvent, CommandRun, StepTracer, UsageAlert } from "../types.ts";
+
+/** Waits for a routine the test expects to have started. */
+export async function routineTurn(start: RoutineStart): Promise<RoutineTurnResult> {
+  if ("outcome" in start) {
+    throw new Error(`Expected a routine turn, but it ${start.outcome}: ${start.error}`);
+  }
+  return start.settled;
+}
 
 /** Acme's repo with a context.md, and contact details in an app's description for masking. */
 export async function testRepo(): Promise<string> {
