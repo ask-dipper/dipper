@@ -72,7 +72,7 @@ start on this stack.
 - [Alerts](src/alerts.ts) check each minute. [Routines](src/routines.ts) do the same when
   the chat agent is running.
 - [History trims](src/history-trim-builds.ts) check Dagster each minute when configured.
-  [Core](../core/src/schedule/history-trim-builds.ts) looks for a completed trim that still
+  [Core](../core/src/history-trim-builds.ts) looks for a completed trim that still
   needs its first reporting build. Once a build exists, a developer decides whether to retry it.
 - [Home](src/home-mirror.ts) checks the client's refresh schedule each minute if its mirror opened.
 - [Usage](src/usage.ts) checks hourly and rolls up once per UTC day.

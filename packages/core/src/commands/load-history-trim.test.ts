@@ -4,6 +4,7 @@ import { expect, it, vi } from "bun:test";
 import { Value } from "typebox/value";
 import type { OneRun, Runs } from "../loads/run-reader.ts";
 import { CommandError } from "../errors.ts";
+import { reconcileTrimBuilds } from "../history-trim-builds.ts";
 import { AFTER_TRIM, TRIM_CHECK_JOB, TRIM_JOB, type Drops } from "../loads/drop-runner.ts";
 import type { LoadHistories } from "../loads/history.ts";
 import { startedRuns } from "../loads/followed.ts";
@@ -13,7 +14,6 @@ import { runCommand } from "../registry.ts";
 import { headCommit } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { setTrimSources, setUp, TEST_ORDER_WARNINGS } from "../test/sources.ts";
-import { reconcileTrimBuilds } from "../schedule/history-trim-builds.ts";
 
 const LOAD = "shopify_orders_dlt_load";
 const PREVIEW = { load: LOAD, cutoff: "2026-01-01" };
@@ -636,4 +636,46 @@ it("reconciles a completed apply from Dagster after a restart without retrying a
   expect(loads.start.mock.calls[0]?.[0].tags[AFTER_TRIM]).toBe("trim");
   expect(startTrim).not.toHaveBeenCalled();
   expect(reportError).not.toHaveBeenCalled();
+});
+
+it("keeps a trim pending until the run and owner are available, then handles it once", async () => {
+  const { ctx, loads, startTrim, trimBuild, get, preview, detail } = await setup();
+  const apply = { id: "trim", startedBy: ctx.person.email, applyKey: "shopify_orders/2026-01-01" };
+  const unavailable = new Error("Build lookup unavailable");
+  trimBuild.mockRejectedValueOnce(unavailable).mockResolvedValue(undefined);
+  get.mockResolvedValueOnce(undefined).mockResolvedValue({
+    ...preview,
+    id: apply.id,
+    reported: [
+      { step: "trim_history", details: { ...detail, mode: "apply", receipt_run: apply.id } },
+    ],
+  });
+  const contextOf = vi
+    .fn<(email: string) => Promise<typeof ctx | undefined>>()
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValue(ctx);
+  loads.start.mockResolvedValue({ id: "build", status: "queued" });
+  const reportError = vi.fn();
+  const pass = reconcileTrimBuilds({
+    async *applies() {
+      yield await Promise.resolve(apply);
+    },
+    read: get,
+    buildFor: trimBuild,
+    contextOf,
+    reportError,
+  });
+  expect(await pass()).toBe(0);
+  expect(reportError).toHaveBeenCalledWith(unavailable);
+  expect(await pass()).toBe(0);
+  expect(contextOf).not.toHaveBeenCalled();
+  expect(await pass()).toBe(0);
+  expect(loads.start).not.toHaveBeenCalled();
+  expect(await pass()).toBe(1);
+  expect(contextOf).toHaveBeenCalledWith(apply.startedBy);
+  trimBuild.mockClear();
+  expect(await pass()).toBe(0);
+  expect(trimBuild).not.toHaveBeenCalled();
+  expect(loads.start).toHaveBeenCalledTimes(1);
+  expect(startTrim).not.toHaveBeenCalled();
 });
