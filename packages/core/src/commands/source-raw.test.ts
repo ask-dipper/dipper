@@ -81,7 +81,7 @@ describe("source.raw.look", () => {
 
   it("gives one table's rows as they are, long text cut, without the pii scope too", async () => {
     const context = await looking();
-    expect(context.person.groups).not.toContain("pii");
+    expect(context.person.scopes ?? []).not.toContain("pii");
     cube.replies.push(
       reply(COLUMNS),
       reply([

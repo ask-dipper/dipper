@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Person } from "../access/access.ts";
+import { findPerson, type Person } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
 import { appCan, canEdit, canLock, canSee, mustEdit } from "./permissions.ts";
 import type { App } from "@dipper/contracts";
@@ -104,23 +104,20 @@ describe("who can change an app", () => {
 });
 
 describe("a scope", () => {
-  it("never opens an app, even one an old file shares with it", () => {
+  it("never opens an app, whether held directly or through a group, even for an old file", () => {
+    const access = `
+people:
+  - { email: kim@acme.com, role: viewer, scopes: [pii] }
+  - { email: lee@acme.com, role: viewer, groups: [finance] }
+groups:
+  finance: { scopes: [pii] }
+`;
     const shared = { access: { visibility: "restricted" as const, groups: ["pii"] } };
-    const holder = person({
-      email: "kim@acme.com",
-      role: "viewer",
-      groups: ["everyone", "pii"],
-      scopes: ["pii"],
-    });
-    expect(canSee(shared, holder)).toBe(false);
-    expect(
-      canSee(
-        { access: { visibility: "restricted", groups: ["finance"] } },
-        {
-          ...holder,
-          groups: ["everyone", "finance", "pii"],
-        },
-      ),
-    ).toBe(true);
+    const kim = findPerson(access, "kim@acme.com");
+    const lee = findPerson(access, "lee@acme.com");
+    expect(canSee(shared, kim)).toBe(false);
+    expect(canSee(shared, lee)).toBe(false);
+    expect(canSee(app(), kim)).toBe(false);
+    expect(canSee(app(), lee)).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 // Who can see and change an app or a hub (concept/access.md, concept/edit-lifecycle.md). Every
 // surface gets these rules from the command layer, which also tells the page what to offer
 // (AppCan). A hub has an app's owner, lock, archive, and sharing, so the same rules judge both.
-import { hasRole, teamsOf, type Person } from "../access/access.ts";
+import { hasRole, type Person } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
 import type { App, AppCan } from "@dipper/contracts";
 
@@ -19,12 +19,11 @@ function isOwner(app: Shared, person: Person): boolean {
  */
 export function canSee(app: Shared, person: Person): boolean {
   const { visibility = "restricted", groups = [] } = app.access ?? {};
-  const teams = teamsOf(person);
   return (
     visibility === "workspace" ||
     person.admin ||
     isOwner(app, person) ||
-    groups.some((group) => teams.includes(group))
+    groups.some((group) => person.groups.includes(group))
   );
 }
 

@@ -77,26 +77,17 @@ type AccountFlags =
 export type Person = AccountFlags & {
   readonly email: string;
   readonly role: Role;
-  /**
-   * Every name the person holds, as Cube gets them: `everyone`, their groups, and their scopes,
-   * held directly or through a group.
-   */
+  /** Groups the person belongs to, including everyone. Membership can open an app or hub. */
   readonly groups: readonly string[];
-  /** The names in `groups` that are scopes, which never open an app or a hub. None when left out. */
+  /** All scopes the person holds, directly or through a group. None when left out. */
   readonly scopes?: readonly string[];
   /** The scopes access.yaml gives the person directly, not through a group. None when left out. */
   readonly ownScopes?: readonly string[];
 };
 
-/** The person's groups without their scopes: the names that open an app or a hub. */
-export function teamsOf(person: Person): string[] {
-  const scopes = person.scopes ?? [];
-  return person.groups.filter((group) => !scopes.includes(group));
-}
-
 /** Cube policies, events and skills can name either a group or a scope. */
 export function policyNamesOf({ groups, scopes }: Pick<Person, "groups" | "scopes">): string[] {
-  return [...new Set([...groups, ...(scopes ?? [])])];
+  return [...groups, ...(scopes ?? [])];
 }
 
 /** True when the person's role is the needed role or a higher one. */
@@ -237,7 +228,7 @@ function personOf(entry: File["people"][number], declared: Declared): Person {
     email: entry.email,
     role: entry.role,
     ...flags,
-    groups: [...new Set([EVERYONE, ...groups, ...scopes])],
+    groups: [...new Set([EVERYONE, ...groups])],
     scopes,
     ownScopes: own,
   };
@@ -283,11 +274,11 @@ export function listGroups(accessYaml: string): string[] {
 }
 
 function groupNames({ groups, scopes }: Access): string[] {
-  const [everyone, ...teams] = groups.map((group) => group.name);
+  const [everyone, ...others] = groups.map((group) => group.name);
   return [
     ...(everyone === undefined ? [] : [everyone]),
     ...scopes.map(({ name }) => name),
-    ...teams,
+    ...others,
   ];
 }
 

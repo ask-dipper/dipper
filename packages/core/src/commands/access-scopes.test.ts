@@ -51,11 +51,12 @@ describe("scope.create", () => {
     expect(access).toContain("finance: { about: Margins, scopes: [profitability] }");
     // Ana holds it directly, and Sam through finance. Neither joined a group.
     expect(findPerson(access, "ana@acme.com")).toMatchObject({
-      groups: ["everyone", "marketing", "profitability"],
+      groups: ["everyone", "marketing"],
+      scopes: ["profitability"],
       ownScopes: ["profitability"],
     });
     expect(findPerson(access, "sam@acme.com")).toMatchObject({
-      groups: ["everyone", "finance", "profitability"],
+      groups: ["everyone", "finance"],
       scopes: ["profitability"],
       ownScopes: [],
     });
