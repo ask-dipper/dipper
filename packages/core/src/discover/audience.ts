@@ -1,4 +1,4 @@
-import { parseAccess, teamsOf, type Person } from "../access/access.ts";
+import { parseAccess, type Person } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { personOf } from "../access/person.ts";
@@ -19,7 +19,7 @@ export function included(person: Person, audience: Audience): boolean {
   return (
     audience.workspace ||
     audience.people.includes(person.email.toLowerCase()) ||
-    teamsOf(person).some((team) => audience.groups.includes(team))
+    person.groups.some((team) => audience.groups.includes(team))
   );
 }
 export function canRead(ctx: Pick<Context, "person">, row: Shared): boolean {

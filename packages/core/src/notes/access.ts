@@ -7,7 +7,7 @@ import type { NoteRecord, NoteView, NoteDetail, Revision } from "./schema.ts";
 import { notes } from "./records.ts";
 import type { NoteContext } from "./objects.ts";
 import type { Retained } from "./schema.ts";
-import { originalRights } from "./restrictions.ts";
+import { meetsRequirements, originalRights } from "./restrictions.ts";
 
 export interface NoteAccess {
   homeTitle: string;
@@ -24,7 +24,7 @@ function retainsAccess(ctx: Context, rule: Retained, me: string) {
   const shared = rule.sharing;
   return (
     rule.readers.includes(me) &&
-    (rule.requires ?? []).every((name) => ctx.person.groups.includes(name)) &&
+    meetsRequirements(ctx.person, rule.requires) &&
     (!shared || me === shared.owner || included(ctx.person, shared.audience))
   );
 }

@@ -4,7 +4,7 @@ import { escapeClosingTag, runCommand, WorkingKey, WorkingNote, type Context } f
 import type { Message } from "@earendil-works/pi-ai";
 import { Value } from "typebox/value";
 import { textBlocks, resultIn } from "../content/blocks.ts";
-import { sourceOf } from "./results.ts";
+import { sourceOf } from "../command-runtime/command-names.ts";
 
 function chosen(messages: readonly Message[]): WorkingKey | undefined {
   const requests = new Set<string>();

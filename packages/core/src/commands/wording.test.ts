@@ -6,7 +6,10 @@ import { decision } from "../test/context-notes.ts";
 import { memoryLedger } from "../usage/memory.ts";
 import { NoteDetail } from "../notes/schema.ts";
 import { Overview } from "../notes/overview-schema.ts";
-import { NOW } from "./client-repo.ts";
+import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
+import { findPerson } from "../access/access.ts";
+import { ACCESS, NOW } from "./client-repo.ts";
 import type { Context } from "../command.ts";
 
 const id = "app:sales";
@@ -49,6 +52,28 @@ async function setup() {
     );
   return { ...fixture, options, wording, generate, ledger, alert };
 }
+it("invalidates cached contact details when a direct data scope is revoked", async () => {
+  const { call, wording, repoDir, generate } = await setup();
+  const path = join(repoDir, "access.yaml");
+  const access = ACCESS.replace("sam@acme.com,", "sam@acme.com, scopes: [pii],");
+  const contact = "buyer@store.test";
+  const note = answer(
+    NoteDetail,
+    await call("li", "note.save", { ...decision(), body: `Check ${contact}` }),
+  );
+  await call("li", "note.verify", { id: note.id, version: 1, evidence: "Settlements", days: 1 });
+  await writeFile(path, access);
+  generate.mockResolvedValueOnce({ text: `Contact ${contact}`, usage });
+  const scoped = { person: findPerson(access, "sam@acme.com") };
+  expect((await wording("sam", scoped)).text).toContain(contact);
+  expect(generate.mock.calls[0]?.[1]).toContain(contact);
+  await writeFile(path, ACCESS);
+  const next = await wording("sam");
+  expect(next).toMatchObject({ cached: false, state: "Ready" });
+  expect(next.text).not.toContain(contact);
+  expect(generate.mock.calls[1]?.[1]).not.toContain(contact);
+});
+
 it("keeps the facts when disabled, unpriced, unavailable or capped, charging failed completions without fallback", async () => {
   const { call, wording, generate, ledger, options, alert } = await setup();
   expect(await wording("sam", { models: { primary: "faux/large" } })).toMatchObject({

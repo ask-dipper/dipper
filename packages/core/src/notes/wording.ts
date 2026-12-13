@@ -71,7 +71,7 @@ async function write(
   facts: ReturnType<typeof excerpts>["facts"],
 ): Promise<string> {
   const { ctx, writer, model } = enabled;
-  const contacts = seesContacts(ctx.person.groups);
+  const contacts = seesContacts(ctx.person.scopes);
   const data = JSON.stringify(contacts ? facts : maskContacts(facts));
   const answer = await writer.generate(model, data);
   await charge(enabled, answer.usage);

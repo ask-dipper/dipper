@@ -8,7 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { canEdit, canSee } from "../apps/permissions.ts";
-import { appAccess } from "./restrictions.ts";
+import { appAccess, meetsRequirements } from "./restrictions.ts";
 import { placedComponents } from "../apps/tree.ts";
 import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
@@ -34,9 +34,7 @@ export async function appRestrictions(ctx: Context, app: App): Promise<Restricti
   );
   return (home) => {
     const requires = components.get(home) ?? [];
-    const readers = people.filter(
-      (p) => canSee(app, p) && requires.every((name) => p.groups.includes(name)),
-    );
+    const readers = people.filter((p) => canSee(app, p) && meetsRequirements(p, requires));
     return {
       ...(requires.length > 0 ? { requires } : {}),
       readers: readers.map((p) => p.email.toLowerCase()),

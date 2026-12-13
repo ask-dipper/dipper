@@ -1,5 +1,6 @@
 // Cube metadata already enforces this caller's groups. A dataset naming a member is never
 // authority to resolve that member, read its source or see its notes.
+import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
 import { titleOf, wordingOf } from "../cube/wording.ts";
@@ -80,7 +81,7 @@ export async function memberHomes(
     return [];
   }
   try {
-    const meta = await loadMeta(ctx.cube, ctx.person.groups, ctx.signal);
+    const meta = await loadMeta(ctx.cube, policyNamesOf(ctx.person), ctx.signal);
     const metrics = meta.cubes.flatMap((c) => fromCube(ctx, c));
     const sources = new Set(
       meta.cubes.flatMap((c) => (c.measures.length > 0 ? (c.meta?.sources ?? []) : [])),

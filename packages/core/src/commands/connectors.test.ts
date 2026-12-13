@@ -21,6 +21,14 @@ async function model(repo: string, path: string, sql: string) {
 }
 
 describe("Discover connectors", () => {
+  it("does not mistake an unreadable configuration for a list of inactive sources", async () => {
+    const { context, repoDir } = await setUp();
+    await writeFile(join(repoDir, "client.yaml"), "sources: [broken");
+    expect(await runCommand("connector.get", shopify, context)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
   it("shows only key presence, counts, schedule, tables, real publisher and possible uses across surfaces", async () => {
     const { context, settingsDir, repoDir, clientYaml } = await setUp();
     await writeFile(join(settingsDir, "shopify.json"), "private-form-input");
