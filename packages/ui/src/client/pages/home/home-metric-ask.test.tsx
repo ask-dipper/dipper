@@ -1,14 +1,12 @@
 // The question a Home tile offers the chat about its number.
 import type { CalendarResult, HomeMetrics } from "@dipper/core/browser";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "bun:test";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, test, vi } from "bun:test";
 import type { HomeMetricAnswer } from "../../api.ts";
 import type { Load } from "../../data/load.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { HomeMetricsSection } from "./home-metrics.tsx";
-
-afterEach(cleanup);
 
 const NOW = new Date("2026-11-18T14:00:00.000Z");
 const CALENDAR: Load<CalendarResult> = {

@@ -1,12 +1,10 @@
 import type { HomeThing, HomeOffers } from "@dipper/core/browser";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "bun:test";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import type { PageChat } from "../../page-chat.ts";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { HomeOffersSection } from "./home-offers.tsx";
-
-afterEach(cleanup);
 
 const NOW = new Date("2026-12-10T15:00:00.000Z");
 

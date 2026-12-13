@@ -1,10 +1,8 @@
 import type { ShownAnswer } from "@dipper/agent/browser";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "bun:test";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, test, vi } from "bun:test";
 import { NextSteps, nextStepsOf } from "./next-steps.tsx";
 import type { Row } from "./rows.ts";
-
-afterEach(cleanup);
 
 const asked: Row = { kind: "progress", text: "" };
 const person = (rows: readonly Row[]): Row | undefined =>

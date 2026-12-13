@@ -1,10 +1,8 @@
 // The thinking picker: the ask box shows only the level's name, and the menu is a track of levels
 // that says what the level under the pointer costs.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "bun:test";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "bun:test";
 import { ThinkingPicker } from "./thinking-picker.tsx";
-
-afterEach(cleanup);
 
 const LEVELS = ["low", "medium", "max"] as const;
 
