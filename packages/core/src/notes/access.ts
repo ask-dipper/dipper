@@ -1,7 +1,7 @@
 // Access is derived for this command. A note's identifier is never a grant.
 import type { Context } from "../command.ts";
 import { included } from "../discover/audience.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import type { NoteRecord, NoteView, NoteDetail, Revision } from "./schema.ts";
 import { notes } from "./records.ts";
@@ -110,7 +110,7 @@ function statusOf(ctx: NoteContext, revision: Revision): NoteView["status"] {
     : "Stale";
 }
 
-export function view(ctx: NoteContext, note: NoteRecord): NoteView | undefined {
+function view(ctx: NoteContext, note: NoteRecord): NoteView | undefined {
   const { id, version, current, createdBy, createdAt } = note;
   if (id === ctx.withoutNote) {
     return undefined;

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { records, changeLibrary } from "../library/db.ts";
 import { listing, type Listing, type LibraryFilter } from "./schema.ts";

@@ -1,7 +1,7 @@
 import { bookmarks } from "./links.ts";
 import { requestListings } from "./requests.ts";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import type { Listing } from "./schema.ts";
 import { supplies } from "./supplies.ts";

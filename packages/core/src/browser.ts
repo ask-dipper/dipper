@@ -44,7 +44,6 @@ export {
   fieldClaim,
   fieldOf,
   FieldRefs,
-  type FieldRef,
   type HealthFilter,
   type Acknowledge,
 } from "./notes/health-schema.ts";
@@ -55,13 +54,7 @@ export {
   SuggestionId,
   type Approval as NoteApproval,
 } from "./notes/suggestion-schema.ts";
-export {
-  Sources,
-  Source,
-  MentionTargets,
-  citedAnswer,
-  Lookup as NoteLookup,
-} from "./notes/evidence-schema.ts";
+export { Sources, Source, MentionTargets, citedAnswer } from "./notes/evidence-schema.ts";
 export {
   NoteId,
   noteTypes,

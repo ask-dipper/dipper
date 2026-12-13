@@ -1,7 +1,7 @@
 import { parseDocument, stringify } from "yaml";
 import { withRepoChange } from "../change-repo.ts";
 import type { Context } from "../command.ts";
-import { checkPublication } from "../commands/skill-writes.ts";
+import { checkPublication } from "./publication.ts";
 import { CommandError } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { changeHomes } from "../notes/lifecycle.ts";

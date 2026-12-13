@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import type { NoteContext } from "./objects.ts";
 import { notes, pending } from "./records.ts";

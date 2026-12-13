@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { ownedBy, removeOwned } from "../notes/lifecycle.ts";

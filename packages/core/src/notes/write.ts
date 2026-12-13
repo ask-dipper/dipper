@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { NoteContext as Context } from "./objects.ts";
 import { notes } from "./records.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { contactsMaskedFor } from "../surface.ts";

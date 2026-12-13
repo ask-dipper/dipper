@@ -9,8 +9,7 @@ import {
   HealthFilter,
   needsReview,
 } from "../notes/health-schema.ts";
-import { checkField } from "../notes/connectors.ts";
-import { health, markReviewed } from "../notes/health.ts";
+import { checkField, health, markReviewed } from "../notes/health.ts";
 import { noteContext } from "../notes/objects.ts";
 import { writeContext } from "../notes/operation.ts";
 

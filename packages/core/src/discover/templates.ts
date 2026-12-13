@@ -5,7 +5,7 @@ import { checkApp } from "../apps/check.ts";
 import { createAppDraft } from "../apps/drafts/draft.ts";
 import { openApp } from "../apps/files.ts";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import { listing, type Listing } from "./schema.ts";

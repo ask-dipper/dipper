@@ -1,7 +1,7 @@
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
 import { NoteHome, NoteType } from "./schema.ts";
-export const SourceKey = Type.String({ pattern: "^[0-9a-f]{28}$" });
+const SourceKey = Type.String({ pattern: "^[0-9a-f]{28}$" });
 export const CitationKeys = Type.Object({ keys: Type.Array(SourceKey, { maxItems: 80 }) }, strict);
 export const Lookup = Type.Object(
   {

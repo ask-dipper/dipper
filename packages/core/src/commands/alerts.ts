@@ -18,7 +18,7 @@ import type { AlertStore, StoredAlert } from "../alerts/store.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
-import { personOf } from "./person.ts";
+import { personOf } from "../access/person.ts";
 
 export const alertsOf = (context: Context): AlertStore => kept(context.alerts, "Alerts are");
 

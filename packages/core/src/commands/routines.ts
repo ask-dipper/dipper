@@ -25,7 +25,7 @@ import {
 } from "../routines/schema.ts";
 import { viewOfRoutine } from "../routines/validate.ts";
 import { parseInstant } from "../schedule/cron.ts";
-import { personOf } from "./person.ts";
+import { personOf } from "../access/person.ts";
 
 const OneRoutine = Type.Object({ id: Type.String() }, { additionalProperties: false });
 const MAX_RUNS = 500;

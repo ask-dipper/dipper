@@ -20,7 +20,7 @@ const Text = Type.String({ pattern: "\\S", maxLength: 100000 });
 export const NoteId = Type.String({ pattern: "^note:[0-9a-f-]{36}$" });
 const Version = Type.Integer({ minimum: 1 });
 export const NoteTarget = { id: NoteId, version: Version };
-export const Days = Type.Integer({ minimum: 1, maximum: 180 });
+const Days = Type.Integer({ minimum: 1, maximum: 180 });
 export const NoteHome = Type.String({
   minLength: 1,
   maxLength: 320,

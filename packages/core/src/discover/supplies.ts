@@ -7,7 +7,7 @@ import { myCollections } from "./collection-store.ts";
 import { templateListings } from "./templates.ts";
 import type { AppSummary } from "@dipper/contracts";
 import type { Context } from "../command.ts";
-import { personOf } from "../commands/person.ts";
+import { personOf } from "../access/person.ts";
 import { skillListings } from "./skill-listings.ts";
 import { listSummaries } from "../apps/summary.ts";
 import { withDrafts } from "../apps/drafts/draft.ts";
