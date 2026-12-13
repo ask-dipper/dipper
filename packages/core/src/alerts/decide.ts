@@ -1,6 +1,5 @@
-// What an alert does with a run of its check (concept/alerts.md#sending, #failed-runs): whether a
-// message goes out, and whether the alert expires or pauses. It reads only the alert, its past
-// runs, and the clock, so the same run always ends the same way.
+// What a run of an alert's check calls for (concept/alerts.md#sending, #failed-runs).
+// The scheduler records whether a requested message actually went out.
 import type { Alert, AlertRun, CheckResult } from "./schema.ts";
 
 /** How many failed runs in a row the owner hears about, and when failing pauses an alert. */
@@ -23,8 +22,8 @@ export type Outcome =
   | { readonly kind: "failed"; readonly error: string };
 
 export interface Decision {
-  readonly run: AlertRun;
-  readonly message?: MessageKind | undefined;
+  readonly run: Omit<AlertRun, "sent">;
+  readonly message: MessageKind | undefined;
   /** The alert's new state, when the run changes it. */
   readonly state?: Pick<Alert, "state" | "pausedReason">;
 }
@@ -75,28 +74,25 @@ function reminderDue({ alert, history, now }: Situation): boolean {
 
 function checked(situation: Situation, { check, asOf }: Outcome & { kind: "checked" }): Decision {
   const { alert, history, now } = situation;
-  const before = wasTrue(history);
   const run = { at: now.toISOString(), row: check.row, asOf, error: null };
   if (!check.triggered) {
-    const message = before && alert.options.notifyWhenClear === true ? "cleared" : undefined;
     return {
-      run: { ...run, outcome: "false", sent: message !== undefined },
-      message,
+      run: { ...run, outcome: "false" },
+      message: alert.options.notifyWhenClear === true && wasTrue(history) ? "cleared" : undefined,
     };
   }
   if (!told(history)) {
     return {
-      run: { ...run, outcome: "true", sent: true },
+      run: { ...run, outcome: "true" },
       message: "triggered",
       ...(alert.options.expireAfterSending === true
         ? { state: { state: "expired", pausedReason: null } }
         : {}),
     };
   }
-  const remind = reminderDue(situation);
   return {
-    run: { ...run, outcome: "true", sent: remind },
-    ...(remind ? { message: "still_true" } : {}),
+    run: { ...run, outcome: "true" },
+    message: reminderDue(situation) ? "still_true" : undefined,
   };
 }
 
@@ -115,7 +111,7 @@ function failed(situation: Situation, error: string): Decision {
   const days = failures.pauseAfterDays;
   if (first !== undefined && now.getTime() - new Date(first.at).getTime() >= days * DAY_MS) {
     return {
-      run: { ...run, sent: true },
+      run,
       message: "paused",
       state: {
         state: "paused",
@@ -124,7 +120,7 @@ function failed(situation: Situation, error: string): Decision {
     };
   }
   const tell = before.length + 1 === (intraday ? failures.intraday : failures.daily);
-  return { run: { ...run, sent: tell }, ...(tell ? { message: "failing" } : {}) };
+  return { run, message: tell ? "failing" : undefined };
 }
 
 /** Decides what a run does. */
