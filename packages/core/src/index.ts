@@ -36,7 +36,7 @@ export {
 } from "./config.ts";
 export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
 export { ownerContext } from "./schedule/owner.ts";
-export { historyTrimBuildPass } from "./schedule/history-trim-builds.ts";
+export { historyTrimBuildPass } from "./history-trim-builds.ts";
 export {
   formatQuietRoutineDivider,
   formatRoutineDivider,
