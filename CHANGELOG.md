@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.7.1
+
+- The Python sandbox now uses Python 3.14.10 and builds from pinned images with only its runtime and dependency files. Upgrade step: none.
+
 ## 0.7.0
 
 - Breaking: Cube receives only Cube and warehouse settings from the client's file. Upgrade step: [check custom settings and recreate Cube](docs/new-client.md#check-the-settings-cube-reads).
