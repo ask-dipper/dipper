@@ -54,6 +54,7 @@ function parsed<S extends TSchema>(schema: S, body: unknown): Static<S> {
 interface Records<T> {
   get(db: DatabaseSync, id: string): T | undefined;
   all(db: DatabaseSync): T[];
+  entries(db: DatabaseSync): { id: string; value: T }[];
   find(context: Library, id: string): T | undefined;
   list(context: Library): T[];
   put(db: DatabaseSync, id: string, value: T): void;
@@ -62,12 +63,13 @@ interface Records<T> {
 
 /** A typed row per save, checklist, note, etc. Keys are always bound parameters. */
 export function records<S extends TSchema>(domain: string, schema: S): Records<Static<S>> {
-  function all(db: DatabaseSync) {
+  function entries(db: DatabaseSync) {
     return db
-      .prepare("SELECT body FROM records WHERE domain=?")
+      .prepare("SELECT id,body FROM records WHERE domain=?")
       .all(domain)
-      .map((row) => parsed(schema, row["body"]));
+      .map((row) => ({ id: String(row["id"]), value: parsed(schema, row["body"]) }));
   }
+  const all = (db: DatabaseSync) => entries(db).map((row) => row.value);
   function get(db: DatabaseSync, id: string) {
     const row = db.prepare("SELECT body FROM records WHERE domain=? AND id=?").get(domain, id);
     return row === undefined ? undefined : parsed(schema, row["body"]);
@@ -75,6 +77,7 @@ export function records<S extends TSchema>(domain: string, schema: S): Records<S
   return {
     get,
     all,
+    entries,
     list: (ctx: Library) => (ctx.libraryDir === undefined ? [] : connection(ctx, all)),
     find: (ctx: Library, id: string) =>
       ctx.libraryDir === undefined ? undefined : connection(ctx, (db) => get(db, id)),
