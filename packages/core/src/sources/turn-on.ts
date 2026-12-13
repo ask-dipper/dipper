@@ -1,7 +1,10 @@
 // Turning a preset on: its block goes into client.yaml, committed as the person, and Dagster loads
 // its code locations again until the source's load is there. If Dagster refuses the block, Dipper
 // takes it out and checks whether Dagster can reload (concept/connectors.md#the-standard-library).
+import { isDeepStrictEqual } from "node:util";
 import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { keyStatus } from "./keys.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { loadOnceReloaded, reloadUntilGone } from "../loads/reload.ts";
@@ -12,6 +15,18 @@ import { readClientYaml } from "../loads/current.ts";
 import { fullyLoaded, ownsLoad, unchanged } from "./load-owner.ts";
 import type { Placement } from "./placement.ts";
 import { sourcesOf } from "./setup.ts";
+
+/** Used before validating schedule settings and again when committing the change. */
+export async function requiredKey(context: Context, placement: Placement): Promise<KeyStatus> {
+  const key = await keyStatus(sourcesOf(context).settingsDir, placement.file);
+  if (!key.set) {
+    throw new CommandError(
+      "invalid_input",
+      `${placement.label}'s key isn't set: source.key.form shows the person its form. Dagster can't load a source without it.`,
+    );
+  }
+  return key;
+}
 
 /**
  * Adds the block to client.yaml and has Dagster load it. The key must be set first: Dagster refuses
@@ -31,16 +46,24 @@ export async function addSource(
   const complete = fullyLoaded(placement, added);
   const load = await changeLoadConfiguration(
     context,
-    (before) => ({
-      text: withSource(unchanged(before, checked), path, block),
-      message: `Turn on ${label}`,
-      result: {
-        undo: (now) => withoutSource(now, path),
-        message: `Take ${label} back out: Dagster couldn't load it`,
-        reload: async (runner) => reloadUntilGone(runner, find, context.signal),
-        restored: "Dipper removed the new block from client.yaml.",
-      },
-    }),
+    async (before) => {
+      if (!isDeepStrictEqual(key, await requiredKey(context, placement))) {
+        throw new CommandError(
+          "conflict",
+          `${label}'s key status changed. Check who set it and the destination before turning the source on again.`,
+        );
+      }
+      return {
+        text: withSource(unchanged(before, checked), path, block),
+        message: `Turn on ${label}`,
+        result: {
+          undo: (now) => withoutSource(now, path),
+          message: `Take ${label} back out: Dagster couldn't load it`,
+          reload: async (runner) => reloadUntilGone(runner, find, context.signal),
+          restored: "Dipper removed the new block from client.yaml.",
+        },
+      };
+    },
     async (runner) => loadOnceReloaded(runner, complete, context.signal),
     `Dagster couldn't load ${label}`,
   );

@@ -13,15 +13,17 @@ interface Recovery {
   readonly also?: Edited<undefined>["also"];
 }
 
-/** Commits a client.yaml edit and handles recovery if Dagster refuses it. */
+type ConfigurationEdit = Edited<Recovery | undefined>;
+
+/** Check prerequisites under the write lock, commit the edit and recover if Dagster refuses it. */
 export async function changeLoadConfiguration<T>(
   context: Context,
-  edit: (before: string | undefined) => Edited<Recovery | undefined>,
+  edit: (before: string | undefined) => ConfigurationEdit | Promise<ConfigurationEdit>,
   observe: (runner: LoadRunner) => Promise<{ result: T } | { reason: string }>,
   refused: string,
 ): Promise<T | undefined> {
-  const recovery = await changeRepoFile(context, CLIENT_YAML, (before) => {
-    const { text, message, result: planned, also } = edit(before);
+  const recovery = await changeRepoFile(context, CLIENT_YAML, async (before) => {
+    const { text, message, result: planned, also } = await edit(before);
     const others = also === undefined ? {} : { also };
     if (planned === undefined || text === before) {
       return { text, message, result: undefined, ...others };
