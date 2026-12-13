@@ -176,15 +176,26 @@ describe("Routines chat UI", () => {
   });
 
   it("lists the routine's grants and updates the popover after a revoke", async () => {
+    const pending = Promise.withResolvers<RoutineView>();
     const revokeRoutineGrant = vi
       .fn<ChatApi["revokeRoutineGrant"]>()
-      .mockResolvedValue(routine({ grants: [] }));
+      .mockReturnValue(pending.promise);
     drawRoutine({ revokeRoutineGrant });
 
     fireEvent.click(await screen.findByRole("button", { name: "Routine permissions (1)" }));
     expect(await screen.findByText("Publish app weekly-sales")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Revoke Publish app weekly-sales" }));
+    const revoke = screen.getByRole("button", { name: "Revoke Publish app weekly-sales" });
+    fireEvent.click(revoke);
+    expect(revoke.textContent).toBe("Revoking…");
+    expect(revoke.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Pause routine" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    pending.resolve(routine({ grants: [] }));
     expect(await screen.findByText(/No standing permissions yet/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Pause routine" }).hasAttribute("disabled")).toBe(
+      false,
+    );
     expect(revokeRoutineGrant).toHaveBeenCalledExactlyOnceWith("r-1", "g-1");
   });
 
