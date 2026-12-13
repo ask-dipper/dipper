@@ -7,7 +7,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Day, HistoryCanceled, HistoryStarted, LoadHistory } from "../loads/history.ts";
 import { historiesOf, trimJobSupport } from "../loads/guard.ts";
-import { historySetting } from "../loads/history-extend.ts";
+import { canExtend, historySetting, type HistorySetting } from "../loads/history-settings.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
 import { trimActivity } from "../loads/history-trim-report.ts";
 
@@ -23,9 +23,7 @@ async function configuredHistory(context: Context, history: LoadHistory): Promis
     }
     const trim = await trimAvailability(context, history, setting?.source.label);
     const extension =
-      setting === undefined
-        ? {}
-        : { canExtend: saved.trimPending !== true && setting.first > (setting.retainFrom ?? "") };
+      setting === undefined ? {} : { canExtend: saved.trimPending !== true && canExtend(setting) };
     return { ...history, ...saved, ...trim, ...extension };
   } catch (error) {
     // Dagster can still report history when the local source configuration isn't readable.
@@ -38,7 +36,7 @@ async function configuredHistory(context: Context, history: LoadHistory): Promis
 
 async function savedTrim(
   context: Context,
-  setting: Awaited<ReturnType<typeof historySetting>>,
+  setting: HistorySetting | undefined,
   developer: boolean,
 ): Promise<Pick<LoadHistory, "retainFrom" | "trimPending" | "trimRun">> {
   if (setting?.retainFrom === undefined) {

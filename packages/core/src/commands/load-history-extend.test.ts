@@ -86,11 +86,30 @@ it("allows an extension to the retained date but refuses any day before it", asy
   read.mockResolvedValueOnce(history(OLD)).mockResolvedValue(history(floor));
   expect(
     await runCommand("load.history.extend", { load: LOAD, from: floor }, context),
-  ).toMatchObject({ ok: true, result: { days: { first: floor }, retainFrom: floor } });
+  ).toMatchObject({
+    ok: true,
+    result: { days: { first: floor }, retainFrom: floor, canExtend: false },
+  });
   expect(await runCommand("load.history", { load: LOAD }, context)).toMatchObject({
     ok: true,
     result: { retainFrom: floor, canExtend: false },
   });
+});
+
+it("rechecks the saved cutoff if it moves while the load is being located", async () => {
+  const { context, clientYaml, loads, repoDir } = await setup();
+  const changed = `${BASE}    retain_from: "2026-07-01"\n`;
+  const available = await loads.list();
+  loads.list.mockImplementationOnce(async () => {
+    await writeFile(join(repoDir, "client.yaml"), changed);
+    return available;
+  });
+  expect(await runCommand("load.history.extend", ASK, context)).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input", message: "Choose a day on or after the cutoff, 2026-07-01." },
+  });
+  expect(await clientYaml()).toBe(changed);
+  expect(loads.reload).not.toHaveBeenCalled();
 });
 
 it("waits for an active backfill rather than changing its range", async () => {
