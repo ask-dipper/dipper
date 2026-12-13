@@ -258,16 +258,19 @@ export async function markUnread(store: Store, id: ConversationId, unread: boole
   if (!store.ids.has(String(id))) {
     return;
   }
-  await store.harness.commit(async (tx) => {
-    const info = await tx.doc(InfoDoc, id);
-    const index = await tx.doc(OwnerIndexDoc, info.owner, null);
-    const listed = index.conversations[String(id)];
-    if (info.owner === "" || listed === undefined) {
-      return;
-    }
-    info.unread = unread;
-    listed.unread = unread;
-  }, context);
+  await store.harness.commit(async (tx) => markUnreadIn(tx, id, unread), context);
+}
+
+/** Update the conversation and its listing in the same commit as a routine outcome. */
+export async function markUnreadIn(tx: Tx, id: ConversationId, unread: boolean): Promise<void> {
+  const info = await tx.doc(InfoDoc, id);
+  const index = await tx.doc(OwnerIndexDoc, info.owner, null);
+  const listed = index.conversations[String(id)];
+  if (info.owner === "" || listed === undefined) {
+    return;
+  }
+  info.unread = unread;
+  listed.unread = unread;
 }
 
 /** A title from a first message: its first line, tags as their words, up to 60 characters. */

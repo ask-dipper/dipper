@@ -12,23 +12,25 @@ import {
   type Skill,
 } from "@dipper/core";
 import type { EntryRecord } from "@earendil-works/pi-durable";
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { skillBlock } from "../conversations/skill-run.ts";
 import { ROUTINE_ENTRY, RoutineEntryData } from "./routine-entry-data.ts";
 
-/** Display-only outcome entry written after a quiet recurring run settles. */
+/** Display-only receipt for a settled run. Quiet runs also update the divider. */
 export const ROUTINE_OUTCOME_ENTRY = "dipper.routine.outcome";
 
 const RoutineOutcomeData = Type.Object({
   requestId: Type.String(),
   quiet: Type.Boolean(),
+  costUsd: Type.Optional(Type.Number()),
   line: Type.String(),
 });
 
 interface RoutineEntryInfo {
   readonly text: string;
   readonly ran: boolean;
+  readonly beforeCost: number | undefined;
   readonly at?: string | undefined;
   readonly requestId?: string | undefined;
 }
@@ -45,6 +47,7 @@ export function routineInfoOf(entry: EntryRecord | undefined): RoutineEntryInfo 
   return {
     text: data.line,
     ran: data.ran,
+    beforeCost: data.beforeCost,
     at: data.at,
     ...(data.requestId === undefined ? {} : { requestId: data.requestId }),
   };
@@ -55,10 +58,10 @@ export function routineOf(entry: EntryRecord | undefined): string | undefined {
   return routineInfoOf(entry)?.text;
 }
 
-/** Extracts quiet-run display updates written when a recurring run settles cleanly with no news. */
+/** Reads the saved cost and divider for a settled routine. */
 export function routineOutcomeOf(
   entry: EntryRecord | undefined,
-): { readonly requestId: string; readonly quiet: boolean; readonly line: string } | undefined {
+): Static<typeof RoutineOutcomeData> | undefined {
   if (entry?.kind !== ROUTINE_OUTCOME_ENTRY) {
     return undefined;
   }
