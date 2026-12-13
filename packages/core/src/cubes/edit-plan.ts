@@ -13,7 +13,7 @@ import { definitionsOf } from "../cube/definitions.ts";
 import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { phraseOf } from "../metrics/match-names.ts";
+import { phraseOf } from "../model/match-names.ts";
 import { dateOf } from "../metrics/preview.ts";
 import { joinsNaming, usesOf } from "../model-uses.ts";
 import { readModel, type Located, type ModelCube, type ModelMember } from "../model/model.ts";

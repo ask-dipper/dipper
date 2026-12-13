@@ -5,22 +5,20 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Context } from "../command.ts";
 import { ifMissing } from "../repo/files.ts";
-import { phraseOf } from "./match-names.ts";
+import { namesOf, phraseOf, type Named } from "../model/match-names.ts";
 import type { Term } from "../terms/term.ts";
 import { dropTerm } from "../terms/edit.ts";
 import { checkTerms, readTerms, TERMS_FILE } from "../terms/file.ts";
 
-/** A metric's names: its title and its aliases. */
-interface Named {
-  readonly title: string;
-  readonly aliases?: readonly string[] | undefined;
-}
+type Wording = Pick<Named, "title" | "aliases">;
 
-const phrasesOf = ({ title, aliases = [] }: Named): string[] =>
-  [title, ...aliases].map(phraseOf).filter((phrase) => phrase !== "");
+const phrasesOf = (entry: Wording): string[] =>
+  namesOf(entry)
+    .map(phraseOf)
+    .filter((phrase) => phrase !== "");
 
 /** The terms that go by one of the metric's names, in the file's order. */
-export async function termsReplacedBy(context: Context, metric: Named): Promise<Term[]> {
+export async function termsReplacedBy(context: Context, metric: Wording): Promise<Term[]> {
   const names = new Set(phrasesOf(metric));
   const terms = await readTerms(context.repoDir);
   return terms.filter((term) => phrasesOf(term).some((phrase) => names.has(phrase)));
@@ -32,12 +30,12 @@ export async function termsReplacedBy(context: Context, metric: Named): Promise<
  */
 export function retireNotes(
   retires: readonly Term[],
-  metric: Named,
+  metric: Wording,
   noun: "metric" | "segment" | "dimension" = "metric",
 ): string[] {
   const names = new Set(phrasesOf(metric));
   return retires.map((term) => {
-    const lost = [term.title, ...(term.aliases ?? [])].filter((word) => !names.has(phraseOf(word)));
+    const lost = namesOf(term).filter((word) => !names.has(phraseOf(word)));
     const keep =
       lost.length === 0
         ? ""

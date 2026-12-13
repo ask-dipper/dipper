@@ -6,7 +6,7 @@ import { loadMeta } from "../cube/client.ts";
 import { definitionsOf, type Definition } from "../cube/definitions.ts";
 import { modelGroups } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
-import { phraseOf } from "./match-names.ts";
+import { namesByPhrase, namesOf, phraseOf } from "../model/match-names.ts";
 import type { MetricDraft } from "./draft.ts";
 
 type Worded = Pick<MetricDraft, "title" | "aliases"> & { readonly name: string };
@@ -30,8 +30,7 @@ export async function wordingWarnings(
   if (same !== undefined) {
     throw titleTaken(same, kind);
   }
-  const shared = sharedNames(model, [metric.title, ...(metric.aliases ?? [])]);
-  return shared;
+  return sharedNames(model, namesOf(metric));
 }
 
 /** A metric that is in the model, with the title and aliases it is to have. */
@@ -87,13 +86,12 @@ function titleTaken(same: Definition, kind: Definition["kind"] = "measure"): Com
 
 /** One warning for each name that a title or an alias in the model already is. */
 function sharedNames(model: readonly Definition[], names: readonly string[]): string[] {
+  if (names.length === 0) {
+    return [];
+  }
+  const byPhrase = namesByPhrase(model);
   return names.flatMap((name) => {
-    const phrase = phraseOf(name);
-    const others = model
-      .filter(({ title: other, aliases = [] }) =>
-        [other, ...aliases].map(phraseOf).includes(phrase),
-      )
-      .map((other) => other.name);
+    const others = byPhrase.get(phraseOf(name)) ?? [];
     return others.length === 0
       ? []
       : [

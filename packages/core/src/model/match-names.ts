@@ -102,6 +102,24 @@ export function phraseOf(text: string): string {
   return keysOf(text).join(" ");
 }
 
+/** The names a member or term goes by, with its title first. */
+export function namesOf({ title, aliases = [] }: Pick<Named, "title" | "aliases">): string[] {
+  return [title, ...aliases];
+}
+
+/** Exact title and alias matches in catalog order. Repeating a name on one entry counts once. */
+export function namesByPhrase(entries: Iterable<Named>): ReadonlyMap<string, readonly string[]> {
+  const byPhrase = new Map<string, string[]>();
+  for (const entry of entries) {
+    for (const phrase of new Set(namesOf(entry).map(phraseOf))) {
+      const names = byPhrase.get(phrase) ?? [];
+      names.push(entry.name);
+      byPhrase.set(phrase, names);
+    }
+  }
+  return byPhrase;
+}
+
 interface Candidate {
   readonly run: readonly string[];
   readonly entry: Named;
@@ -117,7 +135,7 @@ export function indexNames(entries: Iterable<Named>): NameIndex {
   const keys = catalogKeys();
   const byFirst = new Map<string, Candidate[]>();
   for (const entry of entries) {
-    for (const name of [entry.title, ...(entry.aliases ?? [])]) {
+    for (const name of namesOf(entry)) {
       const run = keys(name);
       const first = run[0];
       if (first !== undefined) {

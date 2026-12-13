@@ -1,7 +1,7 @@
 // Business terms with no data yet, from the client repo's terms.yml (concept/metrics.md#terms).
 // Everyone sees every term, since a term holds no data.
 import Type from "typebox";
-import { phraseOf, type Named } from "../metrics/match-names.ts";
+import { namesByPhrase, namesOf, phraseOf, type Named } from "../model/match-names.ts";
 import { checkRepoFile, itemsOf } from "../repo/files.ts";
 import { checkYaml, type Checked } from "../parse.ts";
 import type { Term } from "./term.ts";
@@ -67,14 +67,17 @@ export function namedTerm({ id, title, aliases }: Term): Named {
  * question means, which is right only while the data is arriving.
  */
 export function clashesWithCubeModel(terms: readonly Term[], members: readonly Named[]): string[] {
+  if (terms.length === 0) {
+    return [];
+  }
+  const byPhrase = namesByPhrase(members);
   return terms.flatMap((term) =>
     namesOf(term).flatMap((name) => {
       const phrase = phraseOf(name);
       if (phrase === "") {
         return [];
       }
-      const clashing = members.filter((member) => namesOf(member).map(phraseOf).includes(phrase));
-      const list = [...new Set(clashing.map((member) => member.name))].toSorted();
+      const list = [...new Set(byPhrase.get(phrase))].toSorted();
       return list.length === 0
         ? []
         : [
@@ -86,24 +89,10 @@ export function clashesWithCubeModel(terms: readonly Term[], members: readonly N
 
 /** Problems for each name that more than one term has. */
 function sharedNames(terms: readonly Term[]): string[] {
-  const byPhrase = Map.groupBy(
-    terms.flatMap((term) => namesOf(term).map((name) => ({ phrase: phraseOf(name), term }))),
-    ({ phrase }) => phrase,
-  );
-  return [...byPhrase].flatMap(([phrase, group]) => {
-    if (phrase === "") {
-      return [];
-    }
-    const ids = [...new Set(group.map(({ term }) => term.id))];
-    return ids.length > 1
+  const byPhrase = namesByPhrase(terms.map(namedTerm));
+  return [...byPhrase].flatMap(([phrase, ids]) =>
+    phrase !== "" && ids.length > 1
       ? [`The terms ${ids.join(", ")} are all called "${phrase}". Give the word to one term.`]
-      : [];
-  });
-}
-
-function namesOf(entry: {
-  readonly title: string;
-  readonly aliases?: readonly string[] | undefined;
-}): string[] {
-  return [entry.title, ...(entry.aliases ?? [])];
+      : [],
+  );
 }
