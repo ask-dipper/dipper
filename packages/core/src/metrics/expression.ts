@@ -7,7 +7,7 @@
 import type { Static } from "typebox";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { parseSql } from "../derived/parse-sql.ts";
+import { parseSql } from "../db/parse-sql.ts";
 import { CommandError } from "../errors.ts";
 import type { Warehouse } from "../cube/client.ts";
 

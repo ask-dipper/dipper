@@ -4,7 +4,7 @@
 // query here first and refuses anything that would. Nothing runs here.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { parseSql, renderSql } from "../derived/parse-sql.ts";
+import { parseSql, renderSql } from "../db/parse-sql.ts";
 import { CommandError } from "../errors.ts";
 
 /** A name's part SQL takes with no quotes: no path, dot, or space, so never a file. */
