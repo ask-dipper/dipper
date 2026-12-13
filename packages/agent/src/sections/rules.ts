@@ -136,6 +136,7 @@ const SKILLS = `Skills: a skill is a written method for a repeated job, shipped 
 const SAVING: Rule = {
   set: "skills",
   lines: [
+    `- For an app template, use template.create from scratch or from a readable app. Review with template.get before template.share. Use template.use for a private sketch, then app.edit for changes to the new draft. Connect metrics with the person's access and publish only on request.`,
     `- For reusable work use catalogue.list, catalogue.get and catalogue.save. Tell the person what is ready and what is missing. Saving is private and never runs setup. Use view.open to show Discover.`,
     `Saving a skill: only admins and developers write skills, so tell anyone else to ask one.`,
     `- When the person asks to save what you did as a skill, write a SKILL.md from the steps you took that worked: the metrics, commands, and order, never the numbers they returned. Check it with skill.preview, show the person the whole file, and publish it with skill.publish in the same turn: Dipper always asks them first, and their Allow is their yes.`,

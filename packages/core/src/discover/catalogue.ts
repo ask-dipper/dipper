@@ -1,3 +1,4 @@
+import { templateListings } from "./templates.ts";
 import Type from "typebox";
 import type { AppSummary } from "@dipper/contracts";
 import type { Context } from "../command.ts";
@@ -9,7 +10,7 @@ import type { Skill } from "../skills/file.ts";
 import { listSummaries } from "../apps/summary.ts";
 import { withDrafts } from "../apps/drafts/draft.ts";
 import { pathOf } from "../web/view.ts";
-import type { Listing, LibraryFilter } from "./schema.ts";
+import { listing, type Listing, type LibraryFilter } from "./schema.ts";
 
 const bookmarks = records("bookmarks", Type.Array(Type.String()));
 
@@ -24,21 +25,6 @@ export function saveForLater(ctx: Context, id: string, saved: boolean): void {
     }
     bookmarks.put(db, person, [...ids]);
   });
-}
-
-export function listing(
-  item: Pick<Listing, "id" | "category" | "title" | "description" | "action"> & Partial<Listing>,
-): Listing {
-  return {
-    author: "Dipper",
-    audience: "Everyone in this workspace",
-    requirements: [],
-    status: "Ready",
-    ready: true,
-    saved: false,
-    library: [],
-    ...item,
-  };
 }
 
 function skillListing(skill: Skill): Listing {
@@ -132,6 +118,7 @@ export async function catalogue(ctx: Context): Promise<Listing[]> {
   const [skills, live] = await Promise.all([skillsFor(ctx), liveWork(ctx)]);
   const saved = new Set(bookmarks.find(ctx, personOf(ctx)));
   const items = [
+    ...templateListings(ctx),
     ...skills.filter((skill) => skill.name !== "shopify-sales").map(skillListing),
     ...live,
   ];

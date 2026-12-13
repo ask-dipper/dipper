@@ -33,7 +33,7 @@ export const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "apps",
-    groups: ["app", "hub", "input", "theme", "pin"],
+    groups: ["template", "app", "hub", "input", "theme", "pin"],
   },
   {
     name: "alerts",

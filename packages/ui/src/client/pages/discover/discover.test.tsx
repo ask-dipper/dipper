@@ -5,6 +5,41 @@ import { afterEach, expect, test, vi } from "vitest";
 import { DiscoverPage } from "./discover.tsx";
 import { catalogueApi } from "./catalogue-api.ts";
 
+test("an editor can inspect sample rows, change the period and use a template in one action", async () => {
+  const item: Listing = {
+    id: "template:trading",
+    title: "Trading",
+    description: "Revenue",
+    category: "App templates",
+    audience: "Workspace",
+    action: "Use template",
+    author: "Dipper",
+    ready: true,
+    library: [],
+    saved: false,
+    status: "Preview app",
+    requirements: ["Orders"],
+  };
+  vi.spyOn(catalogueApi, "list").mockResolvedValue([item]);
+  vi.spyOn(catalogueApi, "get").mockResolvedValue(item);
+  vi.spyOn(catalogueApi, "template").mockResolvedValue({
+    ...item,
+    shared: true,
+    version: 1,
+    canUse: true,
+    canShare: false,
+    layout: [{ id: "sales", title: "Net revenue", type: "kpi", placeholder: {} }],
+  });
+  const use = vi.spyOn(catalogueApi, "useTemplate").mockResolvedValue("/apps/new");
+  render(<DiscoverPage />);
+  fireEvent.click(await screen.findByText("Trading"));
+  expect(await screen.findByText(/Preview · sample data/)).toBeDefined();
+  const first = screen.getByText("Net revenue").parentElement?.textContent;
+  fireEvent.click(screen.getByText("7 days"));
+  expect(screen.getByText("Net revenue").parentElement?.textContent).not.toBe(first);
+  fireEvent.click(screen.getByRole("button", { name: "Use template" }));
+  expect(use).toHaveBeenCalledWith(item.id, 7);
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
