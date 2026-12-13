@@ -12,9 +12,9 @@ import {
   type Followed,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { ConversationId, Harness, Tx } from "@earendil-works/pi-durable";
+import type { Harness, Tx } from "@earendil-works/pi-durable";
 import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
-import { instructionIn } from "../hooks/judged-context.ts";
+import { instructionIdFor } from "../conversations/turn-instruction.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -36,21 +36,6 @@ export interface Ran {
 
 /** How a run is named among those a conversation follows, such as "run:abc". */
 const runKey = (run: Followed): string => `${run.kind}:${run.id}`;
-
-const isConversationId = (value: number): value is ConversationId =>
-  Number.isSafeInteger(value) && value > 0;
-
-/**
- * The ID of the entry holding the person's instruction for the conversation's turn now, which a
- * write after a run it starts ends is judged on, or undefined when it has none.
- */
-async function saidNow(harness: Harness, id: string): Promise<number | undefined> {
-  const number = Number(id);
-  const conversation = isConversationId(number)
-    ? await harness.conversation(number, context)
-    : undefined;
-  return conversation === undefined ? undefined : (await instructionIn(conversation))?.id;
-}
 
 /** The runs' instructions as kept, with these runs' added, left out when there are none. */
 function withSaid(
@@ -85,7 +70,7 @@ export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
   if (runs.length === 0) {
     return;
   }
-  const said = ran.answered === true ? undefined : await saidNow(harness, conversation);
+  const said = ran.answered === true ? undefined : await instructionIdFor(harness, conversation);
   await harness.commit(async (tx) => {
     const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
     const kept = doc.conversations[conversation];
