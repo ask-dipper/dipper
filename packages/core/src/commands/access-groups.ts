@@ -3,10 +3,9 @@
 // remove_people. The chat and the CLI run them, not the external MCP.
 import { listed } from "../listed.ts";
 import Type from "typebox";
-import { parseAccess, type Access } from "../access/access.ts";
+import { EVERYONE, parseAccess, type Access } from "../access/access.ts";
 import { addGroup, addPeople, describeGroup, removePeople } from "../access/edit.ts";
 import { readAccessFile } from "../access/file.ts";
-import type { GroupMembers } from "../access/result.ts";
 import { AccessList } from "../access/result.ts";
 import { checkGroupOpen, checkMayChangeGroupsOf, listedPerson } from "../access/rules.ts";
 import { defineCommand } from "../command.ts";
@@ -52,8 +51,8 @@ export const accessList = defineCommand({
         })),
         invites: context.invites !== undefined,
         groups: access.groups
-          .filter(({ name }) => name !== "everyone")
-          .map(({ name }) => groupInfo(access, name, false)),
+          .filter(({ name }) => name !== EVERYONE)
+          .map(({ name }) => groupInfo(access, name)),
         scopes: access.scopes.map(({ name }) => scopeInfo(access, name)),
       },
     };
@@ -68,8 +67,6 @@ function listedEmails(access: Access, people: readonly string[]): string[] {
     return person.email;
   });
 }
-
-const groupOf = (access: Access, name: string): GroupMembers => groupInfo(access, name, false);
 
 /** group.create, group.describe, group.add_people, and group.remove_people. */
 export const groupOps: readonly AccessOp[] = [
@@ -89,7 +86,7 @@ export const groupOps: readonly AccessOp[] = [
             also: emails.length === 0 ? "" : `, with ${listed(emails)}`,
           };
         },
-        (after) => groupOf(after, group),
+        (after) => groupInfo(after, group),
       ),
   }),
   editOp({
@@ -101,7 +98,7 @@ export const groupOps: readonly AccessOp[] = [
       (text) => ({
         text: describeGroup(text, group, description),
         message: `Describe group ${group}`,
-        result: (after) => groupOf(after, group),
+        result: (after) => groupInfo(after, group),
       }),
   }),
   editOp({
@@ -117,7 +114,7 @@ export const groupOps: readonly AccessOp[] = [
         return {
           text: addPeople(text, group, emails),
           message: `Add ${listed(emails)} to ${group}`,
-          result: (after) => groupOf(after, group),
+          result: (after) => groupInfo(after, group),
         };
       },
   }),
@@ -133,7 +130,7 @@ export const groupOps: readonly AccessOp[] = [
         return {
           text: removePeople(text, group, emails),
           message: `Remove ${listed(emails)} from ${group}`,
-          result: (after) => groupOf(after, group),
+          result: (after) => groupInfo(after, group),
         };
       },
   }),

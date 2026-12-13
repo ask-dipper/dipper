@@ -11,7 +11,8 @@ import Type, {
 } from "typebox";
 import { Value } from "typebox/value";
 import {
-  isBuiltInScope,
+  builtInKind,
+  EVERYONE,
   parseAccess,
   teamsOf,
   type Access,
@@ -83,7 +84,7 @@ export function personInfo(person: Person): PersonInfo {
     role: person.role,
     admin: person.admin,
     support: person.support,
-    groups: teamsOf(person).filter((group) => group !== "everyone"),
+    groups: teamsOf(person).filter((group) => group !== EVERYONE),
     scopes: [...own],
     groupScopes: (person.scopes ?? []).filter((scope) => !own.includes(scope)),
   };
@@ -102,7 +103,7 @@ export function scopeInfo(access: Access, name: string): ScopeMembers {
   }
   return {
     ...scope,
-    builtIn: isBuiltInScope(name),
+    builtIn: builtInKind(name) === "scope",
     people: access.people
       .filter((person) => (person.ownScopes ?? []).includes(name))
       .map(({ email }) => email),
@@ -111,7 +112,7 @@ export function scopeInfo(access: Access, name: string): ScopeMembers {
 }
 
 /** The group as access.list gives it. Throws not_found when access.yaml lacks it. */
-export function groupInfo(access: Access, name: string, builtIn: boolean): GroupMembers {
+export function groupInfo(access: Access, name: string): GroupMembers {
   const group = access.groups.find((each) => each.name === name);
   if (group === undefined) {
     throw new CommandError("not_found", `access.yaml has no group ${name}.`);
@@ -119,7 +120,7 @@ export function groupInfo(access: Access, name: string, builtIn: boolean): Group
   const { scopes, ...about } = group;
   return {
     ...about,
-    builtIn,
+    builtIn: builtInKind(name) === "group",
     people: peopleIn(access, name),
     scopes: [...scopes],
   };
