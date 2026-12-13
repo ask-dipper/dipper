@@ -13,6 +13,7 @@ import {
   testConfig,
 } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
+import type { SignIn } from "./sign-in.ts";
 
 const config = testConfig();
 
@@ -41,40 +42,41 @@ const ANSWER = {
 afterEach(closeServers);
 
 /** A server whose agent's conversations each hold one shown answer, made by call `a1`. */
-async function start(captures: Capture[]): Promise<{ origin: string; id: string }> {
+async function start(settings = config, signIn?: SignIn) {
+  const captures: Capture[] = [];
   const made = await scriptedAgent({ repoDir, apiUrl: NO_CUBE_URL, replies: [] });
   const agent: Agent = {
     ...made,
     get: async (email, id) => {
       const detail = await made.get(email, id);
-      return detail === undefined
-        ? undefined
-        : {
-            ...detail,
-            history: [{ type: "tool_result", callId: "a1", ok: true, answer: ANSWER }],
-          };
+      if (detail === undefined) {
+        return undefined;
+      }
+      return {
+        ...detail,
+        history: [{ type: "tool_result", callId: "a1", ok: true, answer: ANSWER }],
+      };
     },
   };
-  const { origin } = await startTestServer({
-    agent,
-    capture: async (capture) => {
-      captures.push(capture);
-      return Promise.resolve(Buffer.from("png"));
+  const { port } = await startTestServer(
+    {
+      agent,
+      signIn,
+      capture: async (capture) => {
+        captures.push(capture);
+        return Promise.resolve(Buffer.from("png"));
+      },
     },
-  });
-  const { id } = await made.create(SAM);
-  return { origin, id };
-}
-
-async function png(origin: string, path: string, as: string) {
-  const port = Number(new URL(origin).port);
-  return callJson(port, `/api/chat/conversations/${path}/png`, { as });
+    settings,
+  );
+  const { id } = await agent.create(SAM);
+  return { port, id, agent, captures };
 }
 
 it("draws an answer's PNG from its own page, as the conversation's owner", async () => {
-  const captures: Capture[] = [];
-  const { origin, id } = await start(captures);
-  expect(await png(origin, `${id}/answers/a1`, SAM)).toEqual({
+  const { port, id, captures } = await start();
+  const path = `/api/chat/conversations/${id}/answers/a1/png`;
+  expect(await callJson(port, path, { as: SAM })).toEqual({
     status: 200,
     body: {
       ok: true,
@@ -94,30 +96,22 @@ it("draws an answer's PNG from its own page, as the conversation's owner", async
   ]);
 });
 
-it("finds no answer for someone else, or for a call that showed none", async () => {
-  const captures: Capture[] = [];
-  const { origin, id } = await start(captures);
-  expect(await png(origin, `${id}/answers/a1`, MAYA)).toMatchObject({ status: 404 });
-  expect(await png(origin, `${id}/answers/a2`, SAM)).toMatchObject({ status: 404 });
+it("returns 404 for both the answer and its PNG if the owner or call doesn't match", async () => {
+  const { port, id, captures } = await start();
+  const answers = `/api/chat/conversations/${id}/answers`;
+  for (const suffix of ["", "/png"]) {
+    expect(await callJson(port, `${answers}/a1${suffix}`, { as: MAYA })).toMatchObject({
+      status: 404,
+    });
+    expect(await callJson(port, `${answers}/a2${suffix}`, { as: SAM })).toMatchObject({
+      status: 404,
+    });
+  }
   expect(captures).toEqual([]);
 });
 
 it("mints a scoped render token on hosted servers and restricts render cookies to that conversation", async () => {
   const secret = "a-secret-with-at-least-thirty-two-characters";
-  const captures: Capture[] = [];
-  const made = await scriptedAgent({ repoDir, apiUrl: NO_CUBE_URL, replies: [] });
-  const agent: Agent = {
-    ...made,
-    get: async (email, id) => {
-      const detail = await made.get(email, id);
-      return detail === undefined
-        ? undefined
-        : {
-            ...detail,
-            history: [{ type: "tool_result", callId: "a1", ok: true, answer: ANSWER }],
-          };
-    },
-  };
   const hosted = testConfig({
     publicUrl: "https://acme.dipper.example",
     auth: { secret, databaseUrl: "postgres://localhost/test" },
@@ -126,19 +120,8 @@ it("mints a scoped render token on hosted servers and restricts render cookies t
     methods: ["email"],
     emailOf: async (headers) => Promise.resolve(/session=([^;]+)/.exec(headers.cookie ?? "")?.[1]),
   });
-  const { port } = await startTestServer(
-    {
-      agent,
-      signIn,
-      capture: async (capture) => {
-        captures.push(capture);
-        return Promise.resolve(Buffer.from("png"));
-      },
-    },
-    hosted,
-  );
-  const { id } = await made.create(SAM);
-  const { id: otherId } = await made.create(SAM);
+  const { port, id, agent, captures } = await start(hosted, signIn);
+  const { id: otherId } = await agent.create(SAM);
 
   const reply = await callJson(port, `/api/chat/conversations/${id}/answers/a1/png`, {
     headers: { cookie: `session=${SAM}` },

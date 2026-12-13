@@ -120,7 +120,7 @@ export function chatRoutes(options: ChatOptions): Router {
   router.get("/api/chat/conversations/:id", asPerson(getConversation));
   router.get(
     "/api/chat/conversations/:id/answers/:callId",
-    route(options, shownAnswer, { allowRender: true }),
+    route(options, getShownAnswer, { allowRender: true }),
   );
   router.delete("/api/chat/conversations/:id", asPerson(deleteConversation));
 
@@ -317,19 +317,22 @@ function watchUntilClosed(
   });
 }
 
-/** One shown answer from a conversation, for the standalone PNG page. */
-const shownAnswer: Handler = async (agent, email, request, response) => {
+/** The answer page and its PNG must both belong to this caller and match the same tool call. */
+async function shownAnswer(agent: Agent, email: string, request: Request) {
   const id = idOf(request);
   const callId = String(request.params["callId"]);
-  const detail = await agent.get(email, id);
-  const answer = detail?.history.flatMap((item) =>
-    item.type === "tool_result" && item.callId === callId && item.answer !== undefined
-      ? [item.answer]
-      : [],
-  )[0];
-  if (answer === undefined) {
-    throw new ConversationNotFound(id);
+  const { history } = await ownedConversation(agent, email, id);
+  for (const item of history) {
+    if (item.type === "tool_result" && item.callId === callId && item.answer !== undefined) {
+      return { id, callId, answer: item.answer };
+    }
   }
+  throw new ConversationNotFound(id);
+}
+
+/** One shown answer from a conversation, for the standalone PNG page. */
+const getShownAnswer: Handler = async (agent, email, request, response) => {
+  const { answer } = await shownAnswer(agent, email, request);
   done(response, answer);
 };
 
@@ -339,15 +342,7 @@ const shownAnswer: Handler = async (agent, email, request, response) => {
  */
 function answerPng({ pagesUrl, renderToken, capture = capturePage }: ChatOptions): Handler {
   return async (agent, email, request, response) => {
-    const id = idOf(request);
-    const callId = String(request.params["callId"]);
-    const detail = await agent.get(email, id);
-    const shown = detail?.history.some(
-      (item) => item.type === "tool_result" && item.callId === callId && item.answer !== undefined,
-    );
-    if (shown !== true) {
-      throw new ConversationNotFound(id);
-    }
+    const { id, callId } = await shownAnswer(agent, email, request);
     if (pagesUrl === undefined) {
       throw new CommandError("upstream", NO_PNG);
     }
@@ -366,7 +361,7 @@ function answerPng({ pagesUrl, renderToken, capture = capturePage }: ChatOptions
 }
 
 /** The conversation, which the person must own. */
-async function ownedBy(agent: Agent, email: string, id: string) {
+async function ownedConversation(agent: Agent, email: string, id: string) {
   const detail = await agent.get(email, id);
   if (detail === undefined) {
     throw new ConversationNotFound(id);
@@ -375,7 +370,7 @@ async function ownedBy(agent: Agent, email: string, id: string) {
 }
 
 /** The place of an answer among the conversation's, from 0, or undefined when it holds no such. */
-function answerOf(text: string, answers: number): number | undefined {
+function feedbackAnswerIndex(text: string, answers: number): number | undefined {
   const answer = /^\d{1,6}$/.test(text) ? Number(text) : Number.NaN;
   return answer < answers ? answer : undefined;
 }
@@ -387,7 +382,7 @@ function answerOf(text: string, answers: number): number | undefined {
 function getFeedback(feedback: FeedbackStore): Handler {
   return async (agent, email, request, response) => {
     const id = idOf(request);
-    await ownedBy(agent, email, id);
+    await ownedConversation(agent, email, id);
     done(response, await feedback.rated(personKey(email), id));
   };
 }
@@ -395,9 +390,9 @@ function getFeedback(feedback: FeedbackStore): Handler {
 function rateAnswer(feedback: FeedbackStore): Handler {
   return async (agent, email, request, response) => {
     const id = idOf(request);
-    const { history } = await ownedBy(agent, email, id);
+    const { history } = await ownedConversation(agent, email, id);
     const answers = history.filter((item) => item.type === "agent").length;
-    const answer = answerOf(String(request.params["answer"]), answers);
+    const answer = feedbackAnswerIndex(String(request.params["answer"]), answers);
     if (answer === undefined) {
       response.status(400).json(failure("invalid_input", "The conversation has no such answer."));
       return;
@@ -448,7 +443,7 @@ const createConversation: Handler = async (agent, email, request, response) => {
 };
 
 const getConversation: Handler = async (agent, email, request, response) => {
-  done(response, await ownedBy(agent, email, idOf(request)));
+  done(response, await ownedConversation(agent, email, idOf(request)));
 };
 
 const deleteConversation: Handler = async (agent, email, request, response) => {
