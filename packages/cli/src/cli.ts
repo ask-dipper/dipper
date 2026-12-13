@@ -72,7 +72,7 @@ async function showHelp(
 function parseInput(
   text: string | undefined,
   json: boolean,
-): { ok: true; input: unknown } | Envelope {
+): { ok: true; input: unknown } | ReturnType<typeof failure> {
   if (text === undefined) {
     return { ok: true, input: {} };
   }
@@ -154,19 +154,16 @@ async function closeStores(stores: OpenStores | undefined, io: Output): Promise<
  * every one succeeded.
  */
 async function waitAndOutput(
-  call: { readonly input: unknown; readonly envelope: Envelope },
+  input: unknown,
+  envelope: Extract<Envelope, { ok: true }>,
   context: Context,
   io: Output,
 ): Promise<number> {
-  const { envelope } = call;
-  if (!envelope.ok) {
-    return outputEnvelope(io, envelope);
-  }
   const say = (text: string) => {
     io.err(`dipper: ${text}`);
   };
   try {
-    const runs = await waitOnRuns({ input: call.input, result: envelope.result }, context, {
+    const runs = await waitOnRuns({ input, result: envelope.result }, context, {
       pause: io.pause ?? pauseFor,
       say,
     });
@@ -186,7 +183,7 @@ async function waitAndOutput(
 
 async function run({ email, name, text, wait, out }: Call, io: Output): Promise<number> {
   const parsed = parseInput(text, io.json);
-  if (!("input" in parsed)) {
+  if (!parsed.ok) {
     return outputEnvelope(io, parsed);
   }
   let context;
@@ -208,19 +205,20 @@ async function run({ email, name, text, wait, out }: Call, io: Output): Promise<
   }
   try {
     const envelope = await runCommand(name, parsed.input, context);
-    if (out !== undefined) {
-      if (!envelope.ok) {
-        return outputEnvelope(io, envelope);
-      }
-      const saved = writeExportFile(out, envelope);
-      if (!saved.ok) {
-        return reportFailure(io, "invalid_input", saved.message);
-      }
-      return outputEnvelope(io, { ok: true, result: saved.written });
+    if (!envelope.ok) {
+      return outputEnvelope(io, envelope);
     }
-    return wait
-      ? await waitAndOutput({ input: parsed.input, envelope }, context, io)
-      : outputEnvelope(io, envelope);
+    if (out !== undefined) {
+      const saved = writeExportFile(out, envelope);
+      return saved.ok
+        ? outputEnvelope(io, { ok: true, result: saved.written })
+        : reportFailure(io, "invalid_input", saved.message);
+    }
+    if (wait) {
+      // Finish polling before the finally block closes the stores in this context.
+      return await waitAndOutput(parsed.input, envelope, context, io);
+    }
+    return outputEnvelope(io, envelope);
   } catch (error) {
     if (!io.json) {
       throw error;

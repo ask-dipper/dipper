@@ -135,6 +135,17 @@ describe("dipper", () => {
     expect((await dipper("validate", "--wait")).stderr).toContain("--wait is only for");
   });
 
+  test("--wait returns a failed command unchanged, without waiting for runs", async () => {
+    const args = ["--as", "dev@acme.com", "load.start", "{}"];
+    const failed = await dipper(...args);
+    expect(failed).toMatchObject({ status: 1, stderr: "" });
+    expect(JSON.parse(failed.stdout)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(await dipper(...args, "--wait")).toEqual(failed);
+  });
+
   test("suggests the command when exact help has a typo", async () => {
     const help = await cli({}, "help", "app.gte");
     expect(help.status).toBe(1);
