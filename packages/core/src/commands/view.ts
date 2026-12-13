@@ -7,7 +7,7 @@ import { InputValues, inputValues } from "../apps/inputs.ts";
 import { AppId } from "@dipper/contracts";
 import { inputsToSearch } from "../apps/url.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { loadMeta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { findHub } from "../hubs/files.ts";
@@ -111,7 +111,7 @@ async function metricsPage(metric: string | undefined, context: Context): Promis
     const page = topPage("metrics");
     return { title: page.title, path: page.path };
   }
-  const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+  const meta = await visibleMeta(context);
   const found = meta.cubes
     .flatMap((cube) => cube.measures)
     .find((measure) => measure.name === metric);

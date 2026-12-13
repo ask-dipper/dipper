@@ -8,7 +8,7 @@
 // mirror lacks it (concept/interface.md#home-mirror).
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { loadMeta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import type { HomeMetricStore } from "../home/metrics.ts";
 import { kept } from "../kept.ts";
@@ -89,7 +89,7 @@ export const homeSet = defineCommand({
 
 /** Refuses metrics that can't be on the person's Home, before anything changes. */
 async function refuseUnplaced(context: Context, metrics: readonly string[]): Promise<void> {
-  const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+  const meta = await visibleMeta(context);
   const dated = new Set(datedMetrics(meta, metrics).map(({ name }) => name));
   const refused = metrics.filter((name) => !dated.has(name));
   if (refused.length > 0) {
@@ -111,7 +111,7 @@ function choicesOf(context: Context): HomeMetricStore {
  */
 async function homeOf(context: Context): Promise<HomeMetrics> {
   const [meta, chosen, range] = await Promise.all([
-    loadMeta(context.cube, context.person.groups, context.signal),
+    visibleMeta(context),
     context.homeChoices?.get(personOf(context)),
     context.homeChoices?.getRange(personOf(context)),
   ]);
@@ -164,7 +164,7 @@ export const homeMetricRun = defineCommand({
  * the model stands now. Otherwise the mirror isn't theirs to read, or the metric's date changed.
  */
 async function canRead(context: Context, metric: string, date: string): Promise<boolean> {
-  const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+  const meta = await visibleMeta(context);
   return datedMetrics(meta, [metric]).some((each) => each.date === date);
 }
 

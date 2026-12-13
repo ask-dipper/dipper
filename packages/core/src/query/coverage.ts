@@ -7,7 +7,7 @@ import { Value } from "typebox/value";
 import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
-import { modelGroups } from "../cube/request.ts";
+import { modelGroups, visibleMeta } from "../cube/request.ts";
 import { ManagedView, viewCoverageMeta } from "./view-coverage.ts";
 
 const COVERAGE = "coverage";
@@ -118,7 +118,7 @@ async function sourcesOf(
   context: Context,
   members: readonly string[],
 ): Promise<Map<string, Set<string>> | null> {
-  const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+  const meta = await visibleMeta(context);
   const named = new Map(meta.cubes.map((cube) => [cube.name, cube]));
   const names = new Set(members.map((member) => member.split(".", 1)[0] ?? member));
   const cubes = [...names].map((name) => named.get(name));
@@ -155,7 +155,7 @@ export interface SourceCoverage {
  * nothing, so its sources stay unnamed. Each coverage cube is read once.
  */
 export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
-  const meta = await loadMeta(context.cube, context.person.groups, context.signal);
+  const meta = await visibleMeta(context);
   const readers = new Map<string, { coverage: string; cubes: string[] }>();
   for (const { name, meta: { sources = [], coverage = COVERAGE } = {} } of meta.cubes) {
     for (const source of sources) {

@@ -3,7 +3,7 @@ import { listApps } from "../apps/files.ts";
 import { FoundApp } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { loadMeta } from "../cube/client.ts";
+import { visibleMeta } from "../cube/request.ts";
 import { Definition, definitionsOf } from "../cube/definitions.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import { Term } from "../terms/term.ts";
@@ -87,7 +87,7 @@ export const discover = defineCommand({
     }
     const search = text ?? query ?? "";
     const [meta, apps, terms, reach] = await Promise.all([
-      loadMeta(context.cube, context.person.groups, context.signal),
+      visibleMeta(context),
       listApps(context),
       readTerms(context.repoDir),
       readModelReach(context.repoDir),
