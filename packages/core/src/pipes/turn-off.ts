@@ -17,7 +17,7 @@ import {
   turnOff,
   type Find,
 } from "../sources/turn-off.ts";
-import { sourceFile } from "./dbt-source.ts";
+import { sourceFile } from "../sources/dbt-source.ts";
 import { pipeCodeFile, pipeFile } from "./draft.ts";
 import { pipeLoad } from "./turn-on.ts";
 
