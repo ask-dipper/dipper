@@ -2,7 +2,8 @@
 // draft returns the draft, which says whether the file is valid but not whether its components
 // still draw. So Dipper runs app.check on the draft and adds what it found to the result: the AI
 // model sees a component it broke, and how its numbers are written, without having to ask.
-import { commands, runCommand, type Context, type Envelope } from "@dipper/core";
+import { runAs, type AgentContext } from "../support/context.ts";
+import { commands, type Envelope } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 
@@ -53,14 +54,14 @@ function checkInput(
 export async function checkAfter(
   name: string,
   envelope: Envelope,
-  as: Context,
+  as: AgentContext,
   edit: unknown,
 ): Promise<unknown> {
   const input = envelope.ok ? checkInput(name, envelope.result, edit) : undefined;
   if (input === undefined) {
     return undefined;
   }
-  const checked = await runCommand("app.check", input, as);
+  const checked = await runAs("app.check", input, as);
   if (!checked.ok) {
     return `The components couldn't be checked. ${checked.error.code}: ${checked.error.message}`;
   }

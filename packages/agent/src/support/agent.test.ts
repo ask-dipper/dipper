@@ -6,8 +6,29 @@ import {
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import { startSupportAgent } from "./agent.ts";
+import type { Workspace } from "./commands.ts";
 
 const email = "support@dipper.dev";
+
+function fixtureSite(post: Workspace["post"]): Workspace["post"] {
+  return async (name, input, options) => {
+    if (name === "__profile") {
+      return Promise.resolve({
+        email,
+        role: "developer",
+        admin: false,
+        support: true,
+        groups: ["everyone"],
+        timezone: "America/New_York",
+        web: true,
+      });
+    }
+    if (name === "__prompt") {
+      return Promise.resolve({ brand: "Acme context", skills: "Approved skills" });
+    }
+    return post(name, input, options);
+  };
+}
 
 async function open() {
   const faux = fauxProvider();
@@ -45,10 +66,10 @@ async function open() {
         return Promise.resolve();
       },
       approveDraft: async () => Promise.resolve(false),
-      post: async (name, input) => {
+      post: fixtureSite(async (name, input) => {
         calls.push(`${name} ${JSON.stringify(input)}`);
         return Promise.resolve({ ok: true, result: { value: 41200, buyer: "guest@example.org" } });
-      },
+      }),
     },
   });
   onTestFinished(async () => agent.close());
@@ -70,7 +91,7 @@ test("Pi Durable uses the remote query tool, native history and page context wit
   expect(JSON.stringify(detail?.history)).toContain("Revenue was 41,200.");
   expect(JSON.stringify(detail)).not.toContain("guest@example.org");
   expect(await agent.get("someone@acme.com", id)).toBeUndefined();
-  expect(agent.seesImages()).toBe(false);
+  expect(agent.seesImages()).toBe(true);
 });
 
 test("no provider call after the support session ends", async () => {
@@ -107,7 +128,7 @@ test("an account-specific provider failure stays out of the browser and never fa
     models,
     workspace: {
       check: async () => Promise.resolve(),
-      post: async () => Promise.reject(new Error("Unexpected command")),
+      post: fixtureSite(async () => Promise.reject(new Error("Unexpected command"))),
       approveDraft: async () => Promise.resolve(false),
     },
   });
@@ -153,14 +174,14 @@ test("local discovery sees only the opening words and preloads only allowed remo
         );
         return Promise.resolve({ ok: true, probabilities });
       },
-      post: async (name, input) => {
+      post: fixtureSite(async (name, input) => {
         calls.push(name);
         return Promise.resolve(
           JSON.stringify(input).includes("app.list")
             ? { ok: true, result: { description: "Preloaded sample", buyer: "guest@example.org" } }
             : { ok: false, error: { code: "forbidden", message: "Private restriction" } },
         );
-      },
+      }),
     },
   });
   onTestFinished(async () => agent.close());
@@ -172,7 +193,7 @@ test("local discovery sees only the opening words and preloads only allowed remo
   expect(decisions).toHaveLength(1);
   expect(decisions[0]).toMatchObject({ state: "Which apps?" });
   expect(JSON.stringify(decisions)).not.toMatch(
-    /Expanded text|Private page|Follow up|source\.add:|query\.run:|Preloaded sample/,
+    /Expanded text|Private page|Follow up|token\.create:|query\.run:|Preloaded sample/,
   );
   expect(calls).toEqual(["command.describe", "command.describe"]);
   expect((await agent.get(email, id))?.discovery).toEqual({

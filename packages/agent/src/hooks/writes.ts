@@ -19,7 +19,6 @@ import {
   mayRun,
   unreadVersion,
   type Command,
-  type Context,
   type Routine,
   type RoutineGrantTarget,
   type RunAsk,
@@ -40,6 +39,7 @@ import {
   recurringRoutineFor,
   routineGrantOption,
 } from "../routines/routine-grants.ts";
+import type { AgentContext } from "../support/context.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { RUN_COMMAND } from "../command-runtime/command-names.ts";
 import {
@@ -88,7 +88,7 @@ async function writeOf(
   api: HookApi,
   context: PiContext,
 ): Promise<
-  { readonly command: Command; readonly input: unknown; readonly as: Context } | undefined
+  { readonly command: Command; readonly input: unknown; readonly as: AgentContext } | undefined
 > {
   const command = chatWrite(call);
   if (command === undefined) {

@@ -2,6 +2,7 @@
 // person's bubbles, the agent's answers in Markdown, one line for the commands it runs, and a line
 // for what went wrong.
 import { counted } from "../data/format.ts";
+import { useChatImage } from "./images.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { MENTION_TAGS, listed, type AnalysisResult } from "@dipper/core/browser";
 import {
@@ -63,6 +64,17 @@ interface PersonBubbleProps {
   readonly onRemove?: (() => void) | undefined;
 }
 
+function SentImage({ src, index }: { readonly src: string; readonly index: number }): ReactNode {
+  const image = useChatImage(src);
+  return (
+    <img
+      src={image}
+      alt={`Image ${String(index + 1)}`}
+      className="max-h-48 max-w-full rounded-xl border object-contain"
+    />
+  );
+}
+
 /** A message's images, above its words. */
 function SentImages({ images }: { readonly images: readonly string[] }): ReactNode {
   return (
@@ -70,11 +82,7 @@ function SentImages({ images }: { readonly images: readonly string[] }): ReactNo
       {images.map((src, index) => (
         // The same image may be sent twice in one message, so its place tells them apart.
         <li key={`${String(index)} ${src.slice(-32)}`} className="max-w-full">
-          <img
-            src={src}
-            alt={`Image ${String(index + 1)}`}
-            className="max-h-48 max-w-full rounded-xl border object-contain"
-          />
+          <SentImage src={src} index={index} />
         </li>
       ))}
     </ul>
@@ -99,7 +107,8 @@ function SentFiles({ files }: { readonly files: readonly FileRef[] }): ReactNode
  * A screenshot the agent took of an app or a component (concept/chat.md#screenshots): the same
  * picture its AI model looked at. It opens full size in a new tab.
  */
-export function AgentScreenshot({ src }: { readonly src: string }): ReactNode {
+export function AgentScreenshot({ src: path }: { readonly src: string }): ReactNode {
+  const src = useChatImage(path);
   return (
     <figure className="flex min-w-0 flex-col gap-1">
       <a href={src} target="_blank" rel="noreferrer" className="block max-w-full">

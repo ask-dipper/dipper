@@ -1,7 +1,7 @@
 // One Chrome native port per developer tab. The extension's isolated world does all session
 // and command requests using normal, same-origin web credentials. Pi never receives a cookie.
 import { randomUUID } from "node:crypto";
-import type { SupportWindow } from "@dipper/agent";
+import type { SupportWindow, SupportWorkspace } from "@dipper/agent";
 import { type Decider, failure } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -14,6 +14,7 @@ export interface Dialogs {
   readonly approveDraft: (name: string, input: string) => Promise<boolean>;
 }
 
+const Review = Type.Object({ review: Type.String() }, { additionalProperties: false });
 const Paused = Type.Object({ type: Type.Literal("pause") });
 const Connected = Type.Object({ type: Type.Literal("connect") });
 const Request = Type.Object({
@@ -21,6 +22,7 @@ const Request = Type.Object({
   id: Type.String({ maxLength: 64 }),
   // Set only by the isolated content script, outside the page-supplied data.
   fromComposer: Type.Optional(Type.Boolean()),
+  choice: Type.Optional(Type.String()),
   data: Type.Union([
     Type.Object({
       method: Type.String(),
@@ -150,11 +152,35 @@ function respond(
     const value = await (
       "watch" in data
         ? events.read(data.watch)
-        : chat(data.method, data.path, data.body, message.fromComposer)
+        : chat(data.method, data.path, data.body, message.fromComposer, message.choice)
     ).catch(() => unavailable);
     if (!connection.closed() && page === connection.page()) {
       send({ type: "result", id, value });
     }
+  };
+}
+
+function workspace(
+  target: Target,
+  site: ReturnType<typeof workspaceRequests>,
+  check: () => Promise<void>,
+  dialogs: Dialogs,
+  discovery?: Decider,
+): SupportWorkspace {
+  return {
+    check,
+    approveDraft: dialogs.approveDraft,
+    post: async (name, input, options) => {
+      const { confirmed, ...details } = options ?? {};
+      const body = { expected: target.email, input, ...details };
+      const result = await site.read(name, body);
+      if (confirmed !== true || !Value.Check(Review, result)) {
+        return result;
+      }
+      await check();
+      return site.read(name, { ...body, ticket: result.review });
+    },
+    ...(discovery ? { discovery } : {}),
   };
 }
 
@@ -168,14 +194,11 @@ export async function supportSession(
   const site = workspaceRequests(send);
   const connection = access(target, site, send);
   const { check } = connection;
-  const agent = await open({
-    check,
-    approveDraft: dialogs.approveDraft,
-    post: site.read,
-    ...(discovery ? { discovery } : {}),
-  });
+  const remote = workspace(target, site, check, dialogs, discovery);
+  const agent = await open(remote);
   const chat = localChat({
     agent,
+    post: remote.post,
     email: target.email,
     check,
     approve: dialogs.approve,

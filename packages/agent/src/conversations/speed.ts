@@ -83,7 +83,7 @@ async function saveSpeed(conversation: Conversation, email: string, speed: Speed
   }, context);
 }
 
-type ContextOf = (email: string) => Promise<Context>;
+type ContextOf = (email: string) => Promise<Pick<Context, "person">>;
 
 async function isDeveloper(contextOf: ContextOf, email: string): Promise<boolean> {
   try {

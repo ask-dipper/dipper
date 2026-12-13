@@ -2,7 +2,9 @@
 import type { Context, Decider, FeedbackStore } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
-import { InfoDoc } from "./conversations/docs.ts";
+import { remoteContext, type AgentContext } from "./support/context.ts";
+import type { Workspace } from "./support/commands.ts";
+import { InfoDoc, QuestionsDoc } from "./conversations/docs.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
 
@@ -13,6 +15,7 @@ export interface GapReports {
 }
 
 export interface Runtime {
+  readonly workspace?: Workspace | undefined;
   readonly experimentInstructions?: string | undefined;
   /** Optional ranking for a person's first request, separate from the write judge. */
   readonly discovery?: Decider | undefined;
@@ -73,9 +76,17 @@ export async function callContext(
   runtime: Runtime,
   api: DocumentReader & { readonly conversationId: ConversationId },
   context: PiContext,
-): Promise<Context> {
+): Promise<AgentContext> {
   const owner = await ownerContext(runtime, api, api.conversationId, context);
   const as = { ...owner, origin: { conversation: String(api.conversationId) } };
+  if ("workspace" in as) {
+    const questions = await api.snapshot(QuestionsDoc, api.conversationId, context);
+    return {
+      ...as,
+      hosts: questions?.hosts ?? [],
+      ...(context.abortSignal === undefined ? {} : { signal: context.abortSignal }),
+    };
+  }
   const signal = context.abortSignal;
   return signal === undefined ? as : { ...as, signal };
 }
@@ -86,10 +97,16 @@ export async function ownerContext(
   read: DocumentReader,
   conversationId: ConversationId,
   context: PiContext,
-): Promise<Context> {
+): Promise<AgentContext> {
   const info = await read.snapshot(InfoDoc, conversationId, context);
   if (info === undefined || info.owner === "") {
     throw new Error("This conversation has no owner.");
   }
-  return runtime.contextOf(info.owner);
+  return chatContext(runtime, info.owner);
+}
+
+export async function chatContext(runtime: Runtime, email: string): Promise<AgentContext> {
+  return runtime.workspace === undefined
+    ? runtime.contextOf(email)
+    : remoteContext(runtime.workspace, email);
 }

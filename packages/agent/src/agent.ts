@@ -11,7 +11,7 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
-import { createRegistry, Harness, type Extension, type Storage } from "@earendil-works/pi-durable";
+import { createRegistry, Harness, type Storage } from "@earendil-works/pi-durable";
 import { droppedOnClose, markUnreadOnceIdle } from "./conversations/after-run.ts";
 import {
   deleteConversation,
@@ -46,6 +46,7 @@ import { refreshKeyForms } from "./chat/key-forms.ts";
 import { usageOf } from "./usage/conversation.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
+import { remoteFiles } from "./support/context.ts";
 import { checkFiles, keepFiles, type CheckedFile } from "./attachments/csv-files.ts";
 import { checkImages, imageOf, type StoredImage } from "./attachments/images.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
@@ -57,7 +58,7 @@ import { saveRoutineGrant } from "./routines/routine-grants.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
 import { MAX_TURNS } from "./hooks/run-limits.ts";
-import { runStopper, throwLater, type Runtime } from "./runtime.ts";
+import { chatContext, runStopper, throwLater, type Runtime } from "./runtime.ts";
 import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
@@ -130,7 +131,7 @@ export interface Agent {
 
 export interface AgentSetup {
   /** Local developer chat has no client repo. Only its remote tools may run. */
-  readonly remoteExtension?: (runtime: Runtime) => Extension;
+  readonly workspace?: Runtime["workspace"];
   readonly storage: Storage;
   readonly models: Models;
   /** The AI model new conversations run on, as provider/model. */
@@ -187,10 +188,14 @@ function modelRef(model: string): { provider: string; modelId: string } {
 
 async function openHarness(setup: AgentSetup, runtime: Runtime): Promise<Harness> {
   const registry = createRegistry();
-  registry.install((setup.remoteExtension ?? dipperExtension)(runtime));
+  registry.install(dipperExtension(runtime));
   const priority =
     setup.localCodex === true
-      ? speedRequests(setup.models, setup.contextOf, setup.ultrafast === true)
+      ? speedRequests(
+          setup.models,
+          async (email) => chatContext(runtime, email),
+          setup.ultrafast === true,
+        )
       : undefined;
   if (priority !== undefined) {
     registry.install(priority.extension);
@@ -211,6 +216,7 @@ function runtimeOf(
 ): Runtime {
   return {
     seesImages,
+    workspace: setup.workspace,
     contextOf: async (email) => ({
       ...(await setup.contextOf(email)),
       surface: { name: "chat" },
@@ -241,8 +247,7 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
   const requestedThinking = setup.thinking ?? DEFAULT_THINKING_LEVEL;
   // A model Pi's catalog doesn't know counts as reading none, so nothing is dropped unseen.
   const seesImages =
-    setup.remoteExtension === undefined &&
-    (setup.models.getModel(model.provider, model.modelId)?.input.includes("image") ?? false);
+    setup.models.getModel(model.provider, model.modelId)?.input.includes("image") ?? false;
   // A phrase that could write stops Dipper here, before any message is settled.
   checkPhrases();
   const late: { runner?: RoutineRunner } = {};
@@ -280,12 +285,12 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
     models: setup.models,
     seesImages,
     thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
-    speed: speedConversations(store, setup.models, setup.contextOf, {
+    speed: speedConversations(store, setup.models, async (email) => chatContext(runtime, email), {
       enabled: setup.localCodex === true,
       ultrafast: setup.ultrafast === true,
     }),
     beforeRun: before.take,
-    remote: setup.remoteExtension !== undefined,
+    remote: setup.workspace !== undefined,
     follow: setup.follow,
     routines: setup.routines,
     late,
@@ -420,12 +425,6 @@ async function sendChatMessage(
     readonly afterRun: (email: string, id: string) => Promise<void>;
   },
 ): Promise<void> {
-  if (accounts.remote) {
-    // No local phrases, skill files or other shortcuts around the remote command boundary.
-    await sendMessage(store, args.email, args.id, args.message);
-    await args.afterRun(args.email, args.id);
-    return;
-  }
   const files = checkAttachments(args.message, accounts.seesImages);
   await checkCeiling(accounts.spending, args.email);
   await accounts.beforeRun(args.id);
@@ -462,8 +461,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     setThinking: async (email, id, level) =>
       setConversationThinking(await own(email, id), models, level),
     list: async (email) => listConversations(store, email),
-    get: async (email, id) =>
-      detailOf(store, email, id, { setting, models, contextOf: runtime.contextOf }),
+    get: async (email, id) => detailOf(store, email, id, { setting, models, runtime }),
     remove: async (email, id) => {
       const removed = await deleteConversation(store, email, id);
       if (removed) {
@@ -529,8 +527,14 @@ async function outgoing(runtime: Runtime, store: Store, { email, id, message, fi
     return { ...message, prompt };
   }
   const conversation = String((await ownConversation(store, email, id)).id);
-  const { attachedFiles } = await runtime.contextOf(email);
-  const attached = await keepFiles(attachedFiles, { conversation, person: email }, files);
+  const attached =
+    runtime.workspace === undefined
+      ? await keepFiles(
+          (await runtime.contextOf(email)).attachedFiles,
+          { conversation, person: email },
+          files,
+        )
+      : await remoteFiles(runtime.workspace, conversation, message.files ?? []);
   const shownFiles = files.map(({ name, bytes }) => ({ name, bytes }));
   return { ...message, prompt, attached, shownFiles };
 }
@@ -551,11 +555,11 @@ async function detailOf(
   {
     setting,
     models,
-    contextOf,
+    runtime,
   }: {
     readonly setting: SpeedConversations["setting"];
     readonly models: Models;
-    readonly contextOf: Runtime["contextOf"];
+    readonly runtime: Runtime;
   },
 ): Promise<ConversationDetail | undefined> {
   const conversation = await findConversation(store, email, id);
@@ -575,7 +579,7 @@ async function detailOf(
     ...speed,
     ...thinking,
     ...(following.length === 0 ? {} : { following: [...following] }),
-    history: await refreshKeyForms(history, async () => contextOf(email)),
+    history: await refreshKeyForms(history, async () => chatContext(runtime, email)),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({
       id: setId,
       kind,

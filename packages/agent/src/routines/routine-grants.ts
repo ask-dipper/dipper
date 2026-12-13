@@ -1,11 +1,10 @@
 // Helpers for routine-scoped grants and test-run-to-teach creation (concept/routines.md).
+import { runAs, type AgentContext } from "../support/context.ts";
 import { randomUUID } from "node:crypto";
 import {
   addRoutineGrant,
   isGrantable,
   personKey,
-  runCommand,
-  type Context,
   type Routine,
   type RoutineGrant,
   type RoutineGrantTarget,
@@ -26,10 +25,10 @@ const CreatedRecurring = Type.Object({
 
 /** Finds the owner's recurring routine bound to this conversation, if any. */
 export async function recurringRoutineFor(
-  as: Context,
+  as: AgentContext,
   conversationId: ConversationId,
 ): Promise<Routine | undefined> {
-  if (as.routines === undefined) {
+  if ("workspace" in as || as.routines === undefined) {
     return undefined;
   }
   const matches = await as.routines.list({
@@ -115,13 +114,13 @@ export async function saveRoutineGrant(
 
 /** Opens the newly created recurring routine's conversation and starts an immediate test run. */
 export async function startCreatedTestRun(
-  as: Context,
+  as: AgentContext,
   createdValue: unknown,
 ): Promise<{ readonly conversation: string; readonly note: string } | undefined> {
   if (!Value.Check(CreatedRecurring, createdValue)) {
     return undefined;
   }
-  const started = await runCommand("routine.run", { id: createdValue.id }, as);
+  const started = await runAs("routine.run", { id: createdValue.id }, as, true);
   return {
     conversation: createdValue.conversation,
     note: started.ok

@@ -79,7 +79,11 @@ function FileList({ items, remove }: ListProps<CsvFile>): ReactNode {
     <ul aria-label="Files to send" className="flex flex-wrap gap-2">
       {items.map((file, index) => (
         // The same file may be attached twice, so its place tells them apart.
-        <li key={`${String(index)} ${file.name}`} className="relative max-w-full">
+        <li
+          data-dipper-file={file.name}
+          key={`${String(index)} ${file.name}`}
+          className="relative max-w-full"
+        >
           <FileChip name={file.name} bytes={bytesOf(file)} />
           <RemoveButton
             name={file.name}

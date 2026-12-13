@@ -1,16 +1,17 @@
 // Saved tool results describe the day a question was asked. A key form is
 // still actionable, so never offer it using an old destination or key status.
+import { runAs, type AgentContext } from "../support/context.ts";
 import { isDeepStrictEqual } from "node:util";
-import { KeyForm, runCommand, type Context } from "@dipper/core";
+import { KeyForm } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { HistoryItem } from "../browser.ts";
 
 async function currentForm(
   { source, connection }: KeyForm,
-  context: Context,
+  context: AgentContext,
 ): Promise<KeyForm | undefined> {
   const input = connection === undefined ? { source } : { source, connection };
-  const reply = await runCommand("source.key.form", input, context);
+  const reply = await runAs("source.key.form", input, context);
   return reply.ok && Value.Check(KeyForm, reply.result) ? reply.result : undefined;
 }
 
@@ -19,10 +20,10 @@ async function currentForm(
  * change needs a new request before anyone can enter a credential. */
 export async function refreshKeyForms(
   items: HistoryItem[],
-  contextOf: () => Promise<Context>,
+  contextOf: () => Promise<AgentContext>,
 ): Promise<HistoryItem[]> {
   const forms = new Map<string, KeyForm | undefined>();
-  let context: Context | undefined;
+  let context: AgentContext | undefined;
   const history: HistoryItem[] = [];
   for (const item of items) {
     if (item.type !== "tool_result" || item.keyForm === undefined) {

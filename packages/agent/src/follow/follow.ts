@@ -30,7 +30,7 @@ export const QUIET_TURNS = 5;
 export interface Ran {
   readonly name: string;
   readonly input: unknown;
-  readonly as: Context;
+  readonly as: Pick<Context, "person" | "origin">;
   readonly envelope: Envelope;
   /**
    * Whether the person allowed it on a card. Their last word is then that answer, not a message

@@ -10,13 +10,7 @@ import {
   type Agent,
 } from "@dipper/agent";
 import {
-  Attachment,
-  BarSelection,
-  CsvFile,
-  DriverNodeSelection,
-  MAX_FILES,
-  MAX_IMAGES,
-  PageContext,
+  NewMessage,
   Speed,
   ThinkingLevel,
   type ChatStatus,
@@ -46,18 +40,6 @@ const NO_RENDER = "A render token can only read the chat answer it was minted to
 const NOT_SET_UP =
   "Chat isn't set up. Name the agent's AI model in dipper.config.yaml as models.primary.";
 
-/** A message holds text, images, CSV files, or any of them together. */
-const NewMessage = Type.Object({
-  text: Type.String({ maxLength: 20_000 }),
-  typed: Type.Optional(Type.String({ maxLength: 20_000 })),
-  images: Type.Optional(Type.Array(Attachment, { maxItems: MAX_IMAGES })),
-  files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
-  bar: Type.Optional(BarSelection),
-  node: Type.Optional(DriverNodeSelection),
-  page: Type.Optional(PageContext),
-  requestId: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
-});
-
 const CreateConversation = Type.Object(
   {
     title: Type.Optional(Type.String({ maxLength: 200 })),
@@ -73,7 +55,7 @@ const UpdateConversation = Type.Union([
 
 const Answers = Type.Object({ questionsId: Type.String(), answers: Type.Unknown() });
 
-const NewRating = Type.Object({
+export const NewRating = Type.Object({
   rating: Rating,
   comment: Type.Optional(Type.String({ maxLength: 2000 })),
 });
@@ -148,9 +130,8 @@ function refusalOf(
   return attachments === undefined ? undefined : { status: 400, body: attachments };
 }
 
-function renderAllowed(person: RequestPerson, request: Request, allowRender: boolean): boolean {
+export function renderAllowed(person: RequestPerson, request: Request): boolean {
   return (
-    allowRender &&
     person.renderScope?.kind === "answer" &&
     person.renderScope.conversation === idOf(request) &&
     person.renderScope.callId === String(request.params["callId"])
@@ -165,7 +146,7 @@ function credentialRefusal(
   if (person.via === "token") {
     return NO_TOKENS;
   }
-  if (person.via === "render" && !renderAllowed(person, request, allowRender)) {
+  if (person.via === "render" && (!allowRender || !renderAllowed(person, request))) {
     return NO_RENDER;
   }
   return undefined;
@@ -303,7 +284,7 @@ const shownAnswer: Handler = async (agent, email, request, response) => {
  * A PNG of an answer the agent showed, drawn by the page that shows that answer alone
  * (packages/ui/src/client/chat/answer-page.tsx), which a headless browser opens as the person.
  */
-function answerPng({ pagesUrl, renderToken, capture = capturePage }: ChatOptions): Handler {
+function answerPng(options: ChatOptions): Handler {
   return async (agent, email, request, response) => {
     const id = idOf(request);
     const callId = String(request.params["callId"]);
@@ -314,21 +295,35 @@ function answerPng({ pagesUrl, renderToken, capture = capturePage }: ChatOptions
     if (shown !== true) {
       throw new ConversationNotFound(id);
     }
-    if (pagesUrl === undefined) {
-      throw new CommandError("upstream", NO_PNG);
-    }
-    const page = `/chat/${encodeURIComponent(id)}/answers/${encodeURIComponent(callId)}`;
-    const target =
-      renderToken === undefined
-        ? { url: `${pagesUrl}${page}?as=${encodeURIComponent(email)}` }
-        : { url: `${pagesUrl}${page}`, renderToken: renderToken(email, id, callId) };
-    const bytes = await capture({
-      ...target,
-      format: "png",
-      component: ANSWER,
-    });
-    done(response, { filename: "answer.png", type: "image/png", base64: bytes.toString("base64") });
+    done(response, await renderAnswer(options, email, id, callId));
   };
+}
+
+export type AnswerSite = Pick<
+  ChatOptions,
+  "whoIs" | "feedback" | "pagesUrl" | "renderToken" | "capture"
+>;
+
+export async function renderAnswer(
+  { pagesUrl, renderToken, capture = capturePage }: AnswerSite,
+  email: string,
+  id: string,
+  callId: string,
+): Promise<{ filename: string; type: string; base64: string }> {
+  if (pagesUrl === undefined) {
+    throw new CommandError("upstream", NO_PNG);
+  }
+  const page = `/chat/${encodeURIComponent(id)}/answers/${encodeURIComponent(callId)}`;
+  const target =
+    renderToken === undefined
+      ? { url: `${pagesUrl}${page}?as=${encodeURIComponent(email)}` }
+      : { url: `${pagesUrl}${page}`, renderToken: renderToken(email, id, callId) };
+  const bytes = await capture({
+    ...target,
+    format: "png",
+    component: ANSWER,
+  });
+  return { filename: "answer.png", type: "image/png", base64: bytes.toString("base64") };
 }
 
 /** The conversation, which the person must own. */
@@ -344,6 +339,24 @@ async function ownedBy(agent: Agent, email: string, id: string) {
 function answerOf(text: string, answers: number): number | undefined {
   const answer = /^\d{1,6}$/.test(text) ? Number(text) : Number.NaN;
   return answer < answers ? answer : undefined;
+}
+
+export async function saveRating(
+  feedback: FeedbackStore,
+  email: string,
+  conversation: string,
+  answer: number,
+  body: Static<typeof NewRating>,
+): Promise<void> {
+  const comment = body.comment?.trim() ?? "";
+  await feedback.rate({
+    at: new Date().toISOString(),
+    person: personKey(email),
+    conversation,
+    answer,
+    rating: body.rating,
+    comment: comment === "" ? null : comment,
+  });
 }
 
 /**
@@ -372,15 +385,7 @@ function feedbackRoutes(router: Router, as: As, feedback: FeedbackStore): void {
       if (body === undefined) {
         return;
       }
-      const comment = body.comment?.trim() ?? "";
-      await feedback.rate({
-        at: new Date().toISOString(),
-        person: personKey(email),
-        conversation: idOf(request),
-        answer,
-        rating: body.rating,
-        comment: comment === "" ? null : comment,
-      });
+      await saveRating(feedback, email, idOf(request), answer, body);
       done(response);
     }),
   );

@@ -16,6 +16,7 @@ import {
   type Context,
   type RunAsk,
 } from "@dipper/core";
+import { remoteShown, type AgentContext } from "../support/context.ts";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
@@ -335,10 +336,13 @@ async function appNames(as: Context, input: unknown): Promise<Pick<Shown, "title
  * that version has no summary: the publish is refused, so nothing of it goes live.
  */
 export async function publishSummary(
-  as: Context,
+  as: AgentContext,
   name: string,
   input: unknown,
 ): Promise<string | undefined> {
+  if ("workspace" in as) {
+    return (await remoteShown(as.workspace, name, input)).summary;
+  }
   const together = draftsIn(name, input);
   if (together !== undefined) {
     const lines = await Promise.all(together.map(async (one) => publishSummary(as, name, one)));
@@ -358,7 +362,10 @@ export async function publishSummary(
 }
 
 /** Resolves the app title and publish/remove summary shown in a write's permission card. */
-export async function shownOf(as: Context, name: string, input: unknown): Promise<Shown> {
+export async function shownOf(as: AgentContext, name: string, input: unknown): Promise<Shown> {
+  if ("workspace" in as) {
+    return remoteShown(as.workspace, name, input);
+  }
   return {
     ...(await appNames(as, input)),
     summary: await publishSummary(as, name, input),
@@ -468,7 +475,10 @@ function sentencesOf(question: Question): string[] {
  * what the change's own question would say, so the person sees all they allow, such as whether a
  * history load reloads days it has. What every line would repeat is said once, after the list.
  */
-export async function togetherQuestion(as: Context, asks: readonly RunAsk[]): Promise<Question> {
+export async function togetherQuestion(
+  as: AgentContext,
+  asks: readonly RunAsk[],
+): Promise<Question> {
   const own = await Promise.all(
     asks.map(async ({ command, input }) =>
       writeQuestion(command, input, await shownOf(as, command, input)),
@@ -489,11 +499,17 @@ export async function togetherQuestion(as: Context, asks: readonly RunAsk[]): Pr
 }
 
 /** The one question for a code run's changes, each named as its own question would name it. */
-export async function runQuestion(as: Context, asks: readonly RunAsk[]): Promise<Question> {
-  const shown = async ({ command, input }: RunAsk): Promise<Shown> => ({
-    ...(await appNames(as, input)),
-    summary: asks.length === 1 ? await publishSummary(as, command, input) : undefined,
-  });
+export async function runQuestion(as: AgentContext, asks: readonly RunAsk[]): Promise<Question> {
+  const shown = async ({ command, input }: RunAsk): Promise<Shown> => {
+    if (asks.length === 1) {
+      return shownOf(as, command, input);
+    }
+    const names =
+      "workspace" in as
+        ? await remoteShown(as.workspace, command, input)
+        : await appNames(as, input);
+    return { ...names, summary: undefined };
+  };
   const [only] = asks;
   if (only !== undefined && asks.length === 1) {
     return writeQuestion(only.command, only.input, await shown(only));

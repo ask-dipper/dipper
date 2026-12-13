@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Dipper Pi uses the same Ask commands and permission cards as workspace chat. Ask can switch your theme, open a tagged app, follow a skill, show a chart and work with attachments. Upgrade step: update the workspace, reinstall Dipper Pi from the same version on your Mac, then reload the extension.
+
 ## 0.7.5
 
 - Refresh a warehouse tab without moving existing references. Review affected formulas before rows or periods disappear, and see when a refresh failed. Upgrade step: none.

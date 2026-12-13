@@ -88,7 +88,10 @@ function whyAlone(command: Command, input: unknown): string | undefined {
 }
 
 /** Why the call can't be asked about with the others, if it can't. */
-function refusal(as: Context, { command: name, input = {} }: Call): string | undefined {
+function refusal(
+  as: Pick<Context, "person">,
+  { command: name, input = {} }: Call,
+): string | undefined {
   const command = commandsOn(CHAT).find((each) => each.name === name);
   if (command === undefined) {
     return `Dipper has no command ${name} in chat.`;

@@ -1,15 +1,10 @@
 // The prompt sections, in an order that keeps the AI model provider's prompt cache warm: what
 // changes least comes first. Pi Durable sends a section again only when its text changes, as a
 // new system entry where it changed, so the page context and the clock, which change most, go last.
-import {
-  escapeClosingTag,
-  listCommands,
-  readBrandContextForModel,
-  skillsFor,
-  type Context,
-} from "@dipper/core";
+import { escapeClosingTag, readBrandContextForModel, skillsFor, type Context } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
+import { catalog, remotePrompt, type AgentContext } from "../support/context.ts";
 import { suggest } from "./discovery.ts";
 import { openingCommands } from "./opening-activity.ts";
 import { clockText } from "../conversations/clock.ts";
@@ -28,7 +23,7 @@ const BRAND_WORDS = 1000;
  * The brand's context.md, cut at BRAND_WORDS, or undefined when the repo has none. A closing tag
  * inside the file can't end its section early.
  */
-async function brandContext({ repoDir, person }: Context): Promise<string | undefined> {
+export async function brandContext({ repoDir, person }: Context): Promise<string | undefined> {
   const file = await readBrandContextForModel(repoDir, person.groups);
   if (file === undefined) {
     return undefined;
@@ -43,10 +38,9 @@ async function brandContext({ repoDir, person }: Context): Promise<string | unde
 
 type Render = (input: PromptInput, context: PiContext) => Promise<string | undefined>;
 
-export function sections(runtime: Runtime): PromptSection[] {
-  // One render of the prompt reads the owner once, for every section that needs them.
-  const owners = new WeakMap<PromptInput, Promise<Context>>();
-  const asOwner = async (input: PromptInput, context: PiContext): Promise<Context> => {
+function promptOwner(runtime: Runtime) {
+  const owners = new WeakMap<PromptInput, Promise<AgentContext>>();
+  const asOwner = async (input: PromptInput, context: PiContext): Promise<AgentContext> => {
     const known = owners.get(input);
     if (known !== undefined) {
       return known;
@@ -55,15 +49,31 @@ export function sections(runtime: Runtime): PromptSection[] {
     owners.set(input, reading);
     return reading;
   };
+  return asOwner;
+}
+
+export function sections(runtime: Runtime): PromptSection[] {
+  // One render of the prompt reads the owner once, for every section that needs them.
+  const asOwner = promptOwner(runtime);
   // The commands run_command reaches for this person, by name; command.describe gives the rest.
   const commandLines = async (input: PromptInput, context: PiContext) =>
-    listCommands(await asOwner(input, context)).filter(
-      ({ name }) => !TYPED_COMMANDS.includes(name),
-    );
-  const brand: Render = async (input, context) => brandContext(await asOwner(input, context));
+    catalog(await asOwner(input, context)).filter(({ name }) => !TYPED_COMMANDS.includes(name));
+  const prompts = new WeakMap<PromptInput, ReturnType<typeof remotePrompt>>();
+  const fromServer = async (input: PromptInput, workspace: Parameters<typeof remotePrompt>[0]) => {
+    const pending = prompts.get(input) ?? remotePrompt(workspace);
+    prompts.set(input, pending);
+    return pending;
+  };
+  const brand: Render = async (input, context) => {
+    const as = await asOwner(input, context);
+    return "workspace" in as ? (await fromServer(input, as.workspace)).brand : brandContext(as);
+  };
   // One line per skill the person can run; skill.get loads one's steps when it fits.
   const skills: Render = async (input, context) => {
-    return skillsSection(await skillsFor(await asOwner(input, context)));
+    const as = await asOwner(input, context);
+    return "workspace" in as
+      ? (await fromServer(input, as.workspace)).skills
+      : skillsSection(await skillsFor(as));
   };
   // The person's role, so the agent offers what they may do without looking it up first.
   const who: Render = async (input, context) =>

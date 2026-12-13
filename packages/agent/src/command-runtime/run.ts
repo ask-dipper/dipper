@@ -1,5 +1,6 @@
 // Executes Dipper commands for both tool calls and approved calls.
-import { failure, runCommand, type Context, type Envelope } from "@dipper/core";
+import { runAs, type AgentContext } from "../support/context.ts";
+import { failure, type Envelope } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { keepStarted } from "../follow/follow.ts";
 import type { Runtime } from "../runtime.ts";
@@ -7,7 +8,7 @@ import { checkAfter } from "./checked.ts";
 import { NO_IMAGES, SCREENSHOT, screenshotOutput } from "./screenshot.ts";
 
 /** What the AI model gets back: the result as JSON, or the error's code and message. */
-export function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
+function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
   if (!envelope.ok) {
     const { code, message } = envelope.error;
     return { output: [{ type: "text", text: `${code}: ${message}` }], isError: true };
@@ -26,7 +27,7 @@ export function toolResult(envelope: Envelope, check?: unknown): ToolExecutionRe
 export interface Call {
   readonly name: string;
   readonly input: unknown;
-  readonly as: Context;
+  readonly as: AgentContext;
   /** Whether the person allowed it on a card, so their last word is that answer. */
   readonly answered?: boolean;
 }
@@ -43,7 +44,7 @@ export async function ranCommand(
     const envelope = failure("not_set_up", NO_IMAGES);
     return { envelope, result: toolResult(envelope) };
   }
-  const envelope = await runCommand(name, input, as);
+  const envelope = await runAs(name, input, as, answered);
   // Before the AI model reads the result, so a run it started is followed from the start.
   await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
   runtime.onCommand?.({ command: name, input, envelope });

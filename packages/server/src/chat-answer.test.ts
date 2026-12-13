@@ -235,3 +235,35 @@ it("mints a scoped render token on hosted servers and restricts render cookies t
   });
   expect(download.status).toBe(403);
 });
+
+it("renders one local answer under a scoped cookie and releases it immediately after capture", async () => {
+  const email = "support@dipper.dev";
+  const hosted = testConfig({
+    publicUrl: "https://acme.dipper.example",
+    auth: {
+      secret: "a-secret-with-at-least-thirty-two-characters",
+      databaseUrl: "postgres://localhost/test",
+    },
+  });
+  const signIn = fakeSignIn({ emailOf: async () => Promise.resolve(email) });
+  let again: (() => ReturnType<typeof callJson>) | undefined;
+  const drawing = async ({ url, renderToken }: Capture) => {
+    const page = new URL(url);
+    const path = `/api${page.pathname.replace("/chat/", "/chat/conversations/")}`;
+    const headers = { cookie: `${RENDER_COOKIE}=${String(renderToken)}` };
+    expect((await callJson(server.port, path)).body).not.toMatchObject({ ok: true });
+    again = async () => callJson(server.port, path, { headers });
+    expect((await again()).body).toMatchObject({ ok: true, result: ANSWER });
+    return Buffer.from("drawn");
+  };
+  const server = await startTestServer({ signIn, capture: drawing }, hosted);
+  const result = await callJson(server.port, "/api/support/__png", {
+    body: { expected: email, conversation: "local", input: { answer: ANSWER } },
+  });
+  expect(result.body).toMatchObject({
+    ok: true,
+    result: { filename: "answer.png", base64: Buffer.from("drawn").toString("base64") },
+  });
+  expect(again).toBeDefined();
+  expect((await again?.())?.body).not.toMatchObject({ ok: true });
+});
