@@ -33,6 +33,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.set": JUDGE,
   "app.workbook.create": JUDGE,
   "app.workbook.edit": JUDGE,
+  "app.workbook.refresh": NEVER,
   "theme.series.set": NEVER,
   "app.discard": JUDGE,
   "app.publish": JUDGE,

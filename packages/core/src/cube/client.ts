@@ -626,7 +626,7 @@ function failureFor(status: number, body: unknown): CommandError {
   if (status === 400) {
     return new CommandError("invalid_input", message);
   }
-  if (status === 403) {
+  if (status === 401 || status === 403) {
     return new CommandError(
       "upstream",
       "Cube refused Dipper's token. Check that DIPPER_CUBE_SECRET matches the stack's Cube secret and that this machine's clock is right.",

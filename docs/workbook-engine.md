@@ -21,6 +21,20 @@ The [verification script](../scripts/workbook/verify.ts) runs offline with four 
 | Open only the saved definition in a fresh Node process | The same source produces $345,664. The named range, cross-sheet formula, bold total, currency and percent formats and worksheet protection survive. |
 | Supply $200,000 instead, without editing the file | The reopened result is $691,328. Missing source data stops the calculation. |
 
+## Verify the operating plan in the app
+
+Run `pnpm test:stack scripts/workbook/operating-plan.stack.test.ts` with Docker and Playwright Chromium installed.
+The [browser test](../scripts/workbook/operating-plan.stack.test.ts) opens a disposable copy of Acme in two browser sessions.
+A scripted model calls the real commands and passes the warehouse preview ID into the approval request.
+This checks the app, permissions, Cube and calculation engine. It leaves model interpretation and live client data untested.
+
+1. As Priya, create a spreadsheet in Apps. Ask Dipper for November 2026 order value by sales channel in a monthly pivot, web first. Approve the preview as **Actuals**. The web value in `C2` is $82,452.05.
+2. Import a CSV named `Assumptions.csv` with a header `Channel,Growth` and one row `web,4%`. Share with Marketing.
+3. Enter `=ROUND(Actuals!C2*(1+Assumptions!B2),2)` in `Sheet1!B2`. Name it `web_revenue`, protect the range and publish. Sam sees 85750.13.
+4. Select `Assumptions!B2`, ask Dipper to change it to 5%, switch tabs and approve. Apply currency formatting to the forecast and reopen. Priya sees $86,574.65 in Review. Sam sees $85,750.13. Discard restores $85,750.13 for Priya and keeps the formatting.
+5. Repeat the edit and publish. The test reverses the sort on the disposable source and checks that Cube now returns point of sale ($6,702) first. Refresh Actuals. The web forecast remains $86,574.65 for both people without another publish.
+6. Remove Marketing from the audience. Verify Sam can no longer copy the forecast from the open page or reopen the workbook.
+
 ## Client file and edit boundary
 
 The YAML file holds an ordered pair of sheets with stable IDs, an authored cell map, a source definition with a target cell and a named output with its own ID. The [schema](../scripts/workbook/plan.ts) separates the file format version from the edit revision. This small proof supports one source scalar and one named range. The cell map allows A through Z and rows 1 through 99,999. Those are fixture constraints.

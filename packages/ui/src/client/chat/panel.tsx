@@ -13,6 +13,8 @@ import {
 } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "../../vendor/shadcn/utils.ts";
+import { MoveChat, SheetContext, SheetWelcome } from "./sheet-context.tsx";
+import type { OpenApp } from "../data/open-app.ts";
 import { Pond } from "../brand/pond.tsx";
 import { useChatChord } from "../navigation/go-hint.tsx";
 import { Kbd } from "../navigation/kbd.tsx";
@@ -503,6 +505,7 @@ function Composer({ chat, empty, about, expanded, fresh, now, onEscape }: Compos
 }
 
 interface ChatPanelProps {
+  readonly workbook?: OpenApp["workbook"];
   readonly copyId?: boolean;
   readonly api: CardApi;
   readonly chat: ChatController;
@@ -510,7 +513,7 @@ interface ChatPanelProps {
   /** A component or bar to put in the ask box, to ask about it. */
   readonly about?: About | undefined;
   /** What an empty chat offers to ask. None lists nothing. */
-  readonly starters?: Starters;
+  readonly starters?: Starters | undefined;
   /**
    * Escape in the docked panel, which leaves it open and hands the keyboard to the page. In the
    * expanded panel, which covers the page, Escape gives the keyboard to the panel itself.
@@ -581,6 +584,9 @@ const column = (expanded: boolean): string =>
     expanded && "mx-auto w-full max-w-[max(48rem,66.667%)]",
   );
 
+const FLOATING =
+  "fixed z-30 flex h-[min(var(--chat-height,32rem),calc(100dvh-var(--chrome)-4.5rem))] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width,400px)_-_10px))] bottom-[clamp(10px,var(--chat-bottom,52px),calc(100dvh_-_min(var(--chat-height,32rem),calc(100dvh_-_var(--chrome)_-_4.5rem))_-_10px))]";
+
 const panelClass = (expanded: boolean): string =>
   cn(
     "flex shrink-0 flex-col border-l bg-background outline-none",
@@ -598,12 +604,38 @@ function useTranscript(view: ChatController["view"]) {
   return { rows, queries, empty };
 }
 
+function Greeting({
+  workbook,
+  chat,
+  starters = NO_STARTERS,
+}: Pick<ChatPanelProps, "workbook" | "chat" | "starters">) {
+  if (workbook) {
+    return <SheetWelcome />;
+  }
+  return (
+    <Empty
+      starters={starters}
+      onPick={(text) => {
+        chat.send({ text });
+      }}
+    />
+  );
+}
+
+function floatingClass(chat: ChatController) {
+  const preview = chat.view.questions.some((set) =>
+    set.questions.some((q) => q.warehouse !== undefined),
+  );
+  return cn(FLOATING, preview && "[--chat-height:41rem]");
+}
+
 export function ChatPanel({
+  workbook,
   api,
   chat,
   onClose,
   about,
-  starters = NO_STARTERS,
+  starters,
   onLeave,
   fresh = 0,
   copyId = false,
@@ -612,11 +644,9 @@ export function ChatPanel({
   const panel = useRef<HTMLElement>(null);
   const { expanded, onExpand } = useSize(panel);
   const { width, handle } = useWidth(panel);
+  const floating = workbook !== undefined && !expanded;
   const { rows, empty, queries } = useTranscript(chat.view);
   const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);
-  const sendStarter = (text: string): void => {
-    chat.send({ text });
-  };
   return (
     <aside
       ref={panel}
@@ -626,9 +656,10 @@ export function ChatPanel({
       // Takes the keyboard out of the ask box, so letters are G keys again.
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={panelClass(expanded)}
+      className={floating ? floatingClass(chat) : panelClass(expanded)}
     >
       {expanded ? null : <WidthHandle {...handle} />}
+      {floating ? <MoveChat panel={panel} /> : null}
       <ChatHeader
         copyId={copyId}
         chat={chat}
@@ -639,12 +670,13 @@ export function ChatPanel({
       <ActiveRoutineHeader routines={chat.routines} running={chat.view.running} now={now} />
       <div className={column(expanded)}>
         {empty ? (
-          <Empty starters={starters} onPick={sendStarter} />
+          <Greeting workbook={workbook} chat={chat} starters={starters} />
         ) : (
           <QueriesProvider value={queries}>
             <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
           </QueriesProvider>
         )}
+        {workbook ? <SheetContext workbook={workbook} /> : null}
         <Composer
           chat={chat}
           empty={empty}

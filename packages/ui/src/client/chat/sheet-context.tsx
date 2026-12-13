@@ -1,0 +1,84 @@
+// The ordinary conversation stays open while the person works in the workbook below it.
+import { GripHorizontalIcon, Grid2x2Icon } from "lucide-react";
+import { useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
+import type { OpenApp } from "../data/open-app.ts";
+
+type Book = NonNullable<OpenApp["workbook"]>;
+
+export function SheetContext({ workbook }: { readonly workbook: Book }): ReactNode {
+  const { selection } = workbook;
+  return (
+    <div className="flex min-w-0 shrink-0 items-center gap-2 px-4 pt-2 text-xs text-fg-2">
+      <Grid2x2Icon aria-hidden="true" className="size-3.5 shrink-0 text-brand" />
+      {selection ? (
+        <>
+          <span className="truncate font-medium text-foreground">
+            {selection.name}!{selection.range}
+          </span>
+          <span className="ml-auto shrink-0">
+            {selection.pending === true ? "Unsaved changes" : "Selected cells"}
+          </span>
+        </>
+      ) : (
+        "Choose a single cell or range"
+      )}
+    </div>
+  );
+}
+
+export function SheetWelcome(): ReactNode {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 overflow-auto px-5 pb-5 text-sm">
+      <p className="font-semibold">What would you like to do?</p>
+      <p className="text-fg-2">
+        Select cells to change an assumption or trace a formula. To add a warehouse tab, describe a
+        metric and a breakdown, like “Monthly order value by channel for the last six complete
+        months.”
+      </p>
+    </div>
+  );
+}
+
+/** Keep the grab handle on screen even after resizing the window. */
+export function MoveChat({ panel }: { readonly panel: RefObject<HTMLElement | null> }): ReactNode {
+  const start = useRef<{ left: number; top: number } | undefined>(undefined);
+  function begin(event: PointerEvent<HTMLDivElement>) {
+    const box = panel.current?.getBoundingClientRect();
+    if (!box) {
+      return;
+    }
+    start.current = { left: event.clientX - box.left, top: event.clientY - box.top };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function drag(event: PointerEvent<HTMLDivElement>) {
+    const node = panel.current;
+    if (!start.current || !node) {
+      return;
+    }
+    const { width, height } = node.getBoundingClientRect();
+    const x = Math.max(
+      10,
+      Math.min(window.innerWidth - width - 10, event.clientX - start.current.left),
+    );
+    const y = Math.max(
+      10,
+      Math.min(window.innerHeight - height - 10, event.clientY - start.current.top),
+    );
+    node.style.setProperty("--chat-right", `${String(window.innerWidth - x - width)}px`);
+    node.style.setProperty("--chat-bottom", `${String(window.innerHeight - y - height)}px`);
+  }
+  return (
+    <div
+      aria-hidden="true"
+      className="absolute inset-x-12 top-0 flex h-5 cursor-grab touch-none select-none items-start justify-center text-fg-3 active:cursor-grabbing"
+      title="Drag to move Ask Dipper"
+      onPointerDown={begin}
+      onPointerMove={drag}
+      onLostPointerCapture={() => {
+        start.current = undefined;
+      }}
+    >
+      <GripHorizontalIcon className="size-4" />
+    </div>
+  );
+}

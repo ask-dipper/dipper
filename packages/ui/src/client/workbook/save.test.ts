@@ -154,3 +154,43 @@ test("a paste over the cell limit can be undone before retrying without sending 
   expect(writer.pending()).toBe(false);
   expect(send).not.toHaveBeenCalled();
 });
+
+test("keeps a later independent gesture separate from a mixed paste and retains range identity", async () => {
+  const deferred = Promise.withResolvers<WorkbookSaved>();
+  const send = vi
+    .fn(async (): Promise<WorkbookSaved> => Promise.resolve({ revision: 8, undo: [] }))
+    .mockReturnValueOnce(deferred.promise);
+  const range = { id: "total", name: "total", sheetId: first.id, range: "A1", protected: true };
+  const writer = workbookWriter({ ...start, ranges: [range] }, send, vi.fn());
+  const edit = (cells: WorkbookSheet["cells"]) => {
+    writer.change([{ ...first, cells: { ...first.cells, ...cells } }]);
+  };
+  const one = { C1: { value: 1 } };
+  const paste = { ...one, A1: { value: 3 }, B1: { text: "paste" } };
+  edit(one);
+  edit(paste);
+  edit({ ...paste, E7: { text: "scratch" } });
+  deferred.resolve({ revision: 6, undo: [] });
+  await writer.flush();
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(send).toHaveBeenLastCalledWith(8, [
+    { op: "setCells", sheetId: first.id, cells: { E7: { text: "scratch" } } },
+  ]);
+  expect(writer.snapshot().ranges).toEqual([range]);
+});
+
+test("source cells are never part of an editable grid delta even after the next keystroke", async () => {
+  const linked: WorkbookSheet = {
+    ...first,
+    kind: "output",
+    source: { app: "forecast", id: "total" },
+  };
+  const send = vi.fn(async () => Promise.resolve({ revision: 6, undo: [] }));
+  const writer = workbookWriter({ ...start, sheets: [linked, second] }, send, vi.fn());
+  writer.change([{ ...first, cells: { A1: { value: 999 } } }, second]);
+  await writer.flush();
+  writer.change([{ ...first, cells: { A1: { value: 1000 } } }, second]);
+  await writer.flush();
+  expect(send).not.toHaveBeenCalled();
+  expect(writer.snapshot().sheets[0]).toEqual(linked);
+});

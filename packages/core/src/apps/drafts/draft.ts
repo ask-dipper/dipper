@@ -142,6 +142,25 @@ async function unlessSent(
   return { version, draft: undefined };
 }
 
+/** As with dashboards, a committed workbook may have been interrupted before cleanup.
+ * Only acquire the repo lock on this exceptional path, then read both sides again. */
+export async function publishedDraft(
+  context: Context,
+  id: string,
+): Promise<StoredDraft | undefined> {
+  const store = context.drafts;
+  const stored = await store?.get(id);
+  if (!store || !stored?.draft?.sent) {
+    return stored;
+  }
+  return withWriteLock(
+    context.repoDir,
+    async () =>
+      unlessSent(store, id, await store.get(id), await publishedText(context.repoDir, id)),
+    { signal: context.signal },
+  );
+}
+
 /** The app a never-published draft makes, as its owner set it when they created it. */
 function newApp(draft: DraftBody | undefined, context: Context): App | undefined {
   if (draft?.base.hash !== null) {
@@ -511,7 +530,7 @@ export async function publishAppDraft(
 function infoOf(draft: Draft): DraftInfo {
   return {
     version: draft.version,
-    changes: draft.entries.length,
+    changes: draft.workbook?.changes.length ?? draft.entries.length,
     updatedAt: draft.updatedAt,
     published: draft.base.hash !== null,
   };
@@ -610,6 +629,14 @@ export async function draftSummary(
   version: number,
 ): Promise<string | undefined> {
   try {
+    const stored = await context.drafts?.get(id);
+    if (stored?.draft?.workbook) {
+      const app = await openApp(context, id);
+      mustEdit(app, context.person);
+      return stored.version === version
+        ? stored.draft.workbook.changes.map((line) => line.summary).join(", ")
+        : undefined;
+    }
     const opened = await openAppDraft(context, id, { change: false });
     const { draft } = opened.stored;
     if (draft === undefined || !isVersion(opened.stored, version)) {

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Problem } from "../states/problem.tsx";
+import { useWarehousePreview } from "./warehouse-preview.tsx";
 import { useAction } from "../data/action.ts";
 import type { Answer, OpenQuestions, Question } from "@dipper/agent/browser";
 
@@ -67,23 +68,33 @@ function sendsOnClick(
 }
 
 interface OptionProps {
+  readonly disabled?: boolean;
   readonly label: string;
-  readonly description?: string;
+  readonly description?: string | undefined;
   readonly chosen: boolean;
   readonly multi: boolean;
   readonly onClick: () => void;
 }
 
-function OptionButton({ label, description, chosen, multi, onClick }: OptionProps): ReactNode {
+function OptionButton({
+  disabled,
+  label,
+  description,
+  chosen,
+  multi,
+  onClick,
+}: OptionProps): ReactNode {
   return (
     <button
       type="button"
+      disabled={disabled}
       role={multi ? "checkbox" : "radio"}
       aria-checked={chosen}
       onClick={onClick}
       className={cn(
         "flex w-full min-w-0 items-start gap-2.5 rounded-control border bg-card px-3 py-2 text-left outline-none hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
         chosen && "border-brand bg-brand-tint hover:bg-brand-tint",
+        disabled === true && "cursor-not-allowed opacity-50",
       )}
     >
       <span
@@ -117,8 +128,18 @@ interface QuestionProps {
   readonly disabled: boolean;
 }
 
+function choicesClass(question: Question) {
+  return cn(
+    "flex min-w-0 gap-1.5",
+    question.warehouse
+      ? "[&>button]:w-auto [&>button]:flex-auto [&>button]:gap-1.5 [&>button]:px-2"
+      : "flex-col",
+  );
+}
+
 function QuestionFields(props: QuestionProps): ReactNode {
   const { question, choice, onChange, onNext, disabled } = props;
+  const preview = useWarehousePreview(question.warehouse);
   const multi = question.multiSelect === true;
   return (
     // A fieldset is never narrower than its longest line unless told it may be.
@@ -126,12 +147,17 @@ function QuestionFields(props: QuestionProps): ReactNode {
       <legend className="mb-2 max-w-full text-[14px] font-medium wrap-anywhere">
         {question.question}
       </legend>
-      <div role={multi ? "group" : "radiogroup"} className="flex min-w-0 flex-col gap-1.5">
+      {preview.card}
+      {question.warehouse ? (
+        <p className="text-xs whitespace-pre-line text-fg-2">{question.options[0]?.description}</p>
+      ) : null}
+      <div role={multi ? "group" : "radiogroup"} className={choicesClass(question)}>
         {question.options.map((option) => (
           <OptionButton
             key={option.label}
+            disabled={preview.blocked && option.label === "Allow"}
             label={option.label}
-            description={option.description}
+            description={question.warehouse ? undefined : option.description}
             chosen={choice.picked.includes(option.label)}
             multi={multi}
             onClick={() => {

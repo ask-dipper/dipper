@@ -4,6 +4,8 @@
 import { strict } from "../strict.ts";
 import Type from "typebox";
 import { stringify } from "yaml";
+import { readWorkbookDraft, discardWorkbook } from "../apps/workbook/review.ts";
+import { hasWorkbookDraft } from "../apps/workbook/state.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
 import {
   changeAppDraft,
@@ -154,7 +156,11 @@ export const appDraftGet = defineCommand({
   output: DraftView,
   effects: "read",
   role: "editor",
-  run: async ({ app }, context) => ({ result: await readDraftView(context, app) }),
+  run: async ({ app }, context) => ({
+    result: (await hasWorkbookDraft(context, app))
+      ? await readWorkbookDraft(context, app)
+      : await readDraftView(context, app),
+  }),
 });
 
 /** The id of the person's most recent change, which a plain undo takes out. */
@@ -206,6 +212,10 @@ export const appDiscard = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app, version }, context) => {
+    if (await hasWorkbookDraft(context, app)) {
+      await discardWorkbook(context, app, version);
+      return { result: { app } };
+    }
     await changeAppDraft(
       context,
       app,

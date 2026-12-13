@@ -27,7 +27,12 @@ import {
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Answer, Question } from "../browser.ts";
-import { QuestionsDoc, type CommandCall, type PendingGrant } from "../conversations/docs.ts";
+import {
+  PageDoc,
+  QuestionsDoc,
+  type CommandCall,
+  type PendingGrant,
+} from "../conversations/docs.ts";
 import { dipperNote } from "../conversations/notes.ts";
 import { CODE_RUN, isCode, resultIn, textBlocks } from "../conversations/shown.ts";
 import {
@@ -155,6 +160,33 @@ function writeOpenSpec(
   };
 }
 
+async function beforeWrite(
+  write: { command: Command; input: unknown },
+  api: HookApi,
+  context: PiContext,
+) {
+  const unread = unreadVersion(write.command.name, write.input);
+  if (unread !== undefined) {
+    return { block: unread };
+  }
+  if (write.command.name === "app.workbook.edit" || write.command.name === "app.workbook.refresh") {
+    const page = await api.snapshot(PageDoc, api.conversationId, context);
+    const selection = page?.workbook;
+    const input = fieldsOf(write.input);
+    if (
+      selection &&
+      input.get("app") === selection.app &&
+      (selection.pending || input.get("revision") !== selection.revision)
+    ) {
+      return {
+        block:
+          "Check the selection with the person before editing. It was unsaved or its revision differs from this edit. Have them finish saving or reload, then send the selection again.",
+      };
+    }
+  }
+  return undefined;
+}
+
 /**
  * Refuses a write or external command that takes effect straight away, and asks the person. Their
  * Allow runs the call kept here, so the AI model never runs one itself. A write to a draft runs
@@ -171,9 +203,9 @@ export async function checkWrite(
   if (write === undefined || !asksFirst(write.command, write.input)) {
     return undefined;
   }
-  const unread = unreadVersion(write.command.name, write.input);
-  if (unread !== undefined) {
-    return { block: unread };
+  const refusal = await beforeWrite(write, api, context);
+  if (refusal) {
+    return refusal;
   }
   const routine = await recurringRoutineFor(write.as, api.conversationId);
   const key = { command: write.command.name, input: canonical(write.input) };
@@ -185,9 +217,9 @@ export async function checkWrite(
   }
   const id = `write-${call.id}`;
   const shown = await shownOf(write.as, key.command, write.input);
-  const { question } = writeQuestion(key.command, write.input, shown);
+  const { question, warehouse } = writeQuestion(key.command, write.input, shown);
   const judged = { callId: call.id, command: write.command, input: write.input, question };
-  if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
+  if (routine === undefined && !warehouse && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
   const spec = writeOpenSpec(key, write.input, shown, routine);

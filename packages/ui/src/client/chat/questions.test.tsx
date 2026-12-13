@@ -1,6 +1,8 @@
 // The agent's questions as a form: with several, Next walks through them and the last one submits.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
+import type { Question } from "@dipper/agent/browser";
+import { api } from "../api.ts";
 import { QuestionsForm } from "./questions.tsx";
 import type { OpenQuestions } from "@dipper/agent/browser";
 
@@ -302,4 +304,67 @@ describe("the last question, with an earlier one blank", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Last month/ }));
     expect(onAnswer).not.toHaveBeenCalled();
   });
+});
+
+const proposal: NonNullable<Question["warehouse"]>[number] = {
+  app: "plan",
+  revision: 1,
+  preview: "a".repeat(64),
+  source: { layout: "flat", dataset: { measures: ["sales.net_revenue"] } },
+};
+const addTab: OpenQuestions = {
+  id: "write-tab",
+  kind: "write",
+  questions: [
+    {
+      header: "Permission",
+      question: "Add Actuals?",
+      options: [
+        { label: "Allow", description: "Add a read-only tab." },
+        { label: "Don't allow", description: "Leave it out." },
+      ],
+      warehouse: [proposal],
+    },
+  ],
+};
+const sample = {
+  ...proposal,
+  summary: "Flat table · 1 row",
+  columns: ["Net revenue"],
+  sample: [[41200]],
+  rowCount: 1,
+  truncated: false,
+};
+
+it("shows fresh warehouse data before allowing a tab, without embedding rows in the permission request", async () => {
+  const preview = vi.spyOn(api, "previewWorkbook").mockResolvedValue(sample);
+  try {
+    const onAnswer = vi.fn(async () => Promise.resolve());
+    render(<QuestionsForm open={addTab} onAnswer={onAnswer} />);
+    const allow = screen.getByRole("radio", { name: /^Allow/u });
+    expect(allow.hasAttribute("disabled")).toBe(true);
+    expect(await screen.findByText("41200")).toBeDefined();
+    expect(screen.getByText("Net revenue")).toBeDefined();
+    fireEvent.click(allow);
+    expect(onAnswer).toHaveBeenCalledWith([{ question: 0, picked: ["Allow"] }]);
+  } finally {
+    preview.mockRestore();
+  }
+});
+
+it("a changed preview keeps approval off and permits cancellation", async () => {
+  const preview = vi
+    .spyOn(api, "previewWorkbook")
+    .mockResolvedValue({ ...sample, preview: "b".repeat(64) });
+  try {
+    const onAnswer = vi.fn(async () => Promise.resolve());
+    render(<QuestionsForm open={addTab} onAnswer={onAnswer} />);
+    expect(await screen.findByText(/changed.*preview/iu)).toBeDefined();
+    expect(screen.getByRole("radio", { name: /^Allow/u }).hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByText("41200")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /^Don't allow/u }));
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+  } finally {
+    preview.mockRestore();
+  }
 });

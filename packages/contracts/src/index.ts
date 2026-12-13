@@ -184,19 +184,35 @@ export {
 } from "./apps/schema.ts";
 export type { DataComponent } from "./apps/schema.ts";
 export {
+  WarehouseSource,
+  WarehousePreview,
+  WarehouseRefresh,
+  type WarehousePlacement,
+} from "./apps/warehouse.ts";
+export {
   Workbook,
   WorkbookCell,
+  WorkbookReview,
+  OutputInfo,
+  type NamedRange,
   WorkbookOp,
   WorkbookOps,
   WorkbookCreated,
   WorkbookSaved,
+  WorkbookRange,
+  SheetId,
+  WorkbookSelection,
+  WorkbookReading,
+  type WorkbookImpact,
   SheetName,
   SHEET_COLUMNS,
   SHEET_ROWS,
   MAX_SHEETS,
   MAX_WORKBOOK_CELLS,
+  MAX_WORKBOOK_BYTES,
   type WorkbookSheet,
 } from "./apps/workbook.ts";
+export { position, addressOf, rectangle, addresses, definedReference } from "./apps/coordinates.ts";
 export { COMPONENT_TYPES, shrunkTooFar, smallestSize, usualSizeOf } from "./apps/sizes.ts";
 export type { Size } from "./apps/sizes.ts";
 export {

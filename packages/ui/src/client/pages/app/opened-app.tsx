@@ -20,7 +20,7 @@ import {
 } from "../../drafts/use-draft.ts";
 import { drawKey } from "../../layout/edit/draw-key.ts";
 import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
-import { WorkbookPage } from "../../workbook/page.tsx";
+import { WorkbookPage, workbookDisplay } from "../../workbook/page.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
 import { usePageTitle } from "../../states/title.ts";
@@ -36,7 +36,7 @@ export type PageApi = AppApi &
   MenuApi &
   PinsApi &
   DraftCalls &
-  Pick<Api, "getApp" | "listApps" | "theme" | "calendar" | "editWorkbook">;
+  Pick<Api, "getApp" | "listApps" | "theme" | "calendar" | "editWorkbook" | "refreshWorkbook">;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */
 export type Reopen = (said?: Said) => void;
@@ -192,13 +192,14 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
       <TabTitle title={settings.title} />
       {app.workbook ? (
         <WorkbookPage
+          timezone={page.timezone}
           app={app.id}
-          workbook={app.workbook}
+          title={settings.title}
+          api={api}
+          {...workbookDisplay(app.workbook, app.outputs, start)}
           latest={settings.workbookRevision ?? app.workbook.revision}
           editable={settings.can.edit}
-          heading={heading}
-          save={api.editWorkbook}
-          reopen={reopen}
+          {...{ heading, reopen }}
         />
       ) : (
         <Drafted

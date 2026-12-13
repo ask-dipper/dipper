@@ -131,8 +131,10 @@ function AppQuestion({
             <p>
               If you allow changes, the app can act within your Dipper role. It can draft, publish,
               lock, and archive apps and hubs, or change who owns and sees them. It can create
-              spreadsheets and save cell changes immediately. It can also manage events and terms,
-              edit the brand’s description, start data loads, and manage your alerts.
+              spreadsheets, refresh warehouse tabs and save independent edits immediately. Changes
+              that affect protected cells go into a draft the app can publish. It can also manage
+              events and terms, edit the brand’s description, start data loads, and manage your
+              alerts.
             </p>
             <p>
               With reading only, the app can still read this data, but it can’t change anything.

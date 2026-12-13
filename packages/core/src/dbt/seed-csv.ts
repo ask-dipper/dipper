@@ -37,6 +37,7 @@ export interface SeedTable extends Table {
 interface Cursor {
   at: number;
   row: number;
+  readonly strictQuotes: boolean;
 }
 
 /** A quoted value, from its opening quote to its closing one, with each "" read as one quote. */
@@ -66,6 +67,12 @@ function plainValue(text: string, cursor: Cursor): string {
   const plain = /[^,\r\n]*/uy;
   plain.lastIndex = cursor.at;
   const [value = ""] = plain.exec(text) ?? [];
+  if (cursor.strictQuotes && value.includes('"')) {
+    throw new CommandError(
+      "invalid_input",
+      `Unexpected quote in row ${String(cursor.row)}. Quote the whole value and double any quotes inside it.`,
+    );
+  }
   cursor.at += value.length;
   return value;
 }
@@ -99,10 +106,10 @@ const isBlank = (row: readonly string[]): boolean => row.length === 1 && row[0] 
  * double quotes may hold commas, line breaks, and quotes written twice. A byte order mark at the
  * start and blank lines at the end are skipped. Throws invalid_input for a quote that never closes.
  */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, { strictQuotes = false } = {}): string[][] {
   const source = text.startsWith("\uFEFF") ? text.slice(1) : text;
   const rows: string[][] = [];
-  const cursor: Cursor = { at: 0, row: 1 };
+  const cursor: Cursor = { at: 0, row: 1, strictQuotes };
   while (cursor.at < source.length) {
     rows.push(readRow(source, cursor));
     cursor.row += 1;

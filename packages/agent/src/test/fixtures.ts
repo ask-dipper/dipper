@@ -135,6 +135,8 @@ export interface TestAgentOptions extends Pick<
   readonly captureContext?: AgentSetup["contextOf"];
   readonly repoDir: string;
   readonly apiUrl: string;
+  /** A synthetic stack can use the same Cube connection as the web commands. */
+  readonly cube?: Context["cube"];
   /** The SQLite file to keep conversations in. Left out, memory. */
   readonly file?: string;
   readonly maxTurns?: number;
@@ -198,12 +200,17 @@ function outsideOf({
   };
 }
 
+function testConnection(apiUrl: string, cube: Context["cube"] | undefined) {
+  return cube ?? { apiUrl, secret: "test" };
+}
+
 /** The agent on the faux AI model, which answers with `responses` in order. */
 export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
   // What is left over goes to the agent as it is.
   const {
     repoDir,
     apiUrl,
+    cube,
     file,
     responses,
     tokensPerSecond,
@@ -224,7 +231,7 @@ export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
   models.setProvider(faux.provider);
   const config = {
     repoDir,
-    cube: { apiUrl, secret: "test" },
+    cube: testConnection(apiUrl, cube),
     ...(dataDir === undefined ? {} : { dataDir }),
     ...(sources === undefined ? {} : { sources }),
   };

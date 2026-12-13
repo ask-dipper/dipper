@@ -19,7 +19,12 @@ import {
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
-import { createWorkbookWording, editWorkbookWording } from "./workbook-wording.ts";
+import {
+  createWorkbookWording,
+  refreshWorkbookWording,
+  editWorkbookWording,
+  warehouseRequests,
+} from "./workbook-wording.ts";
 import {
   ALLOW,
   batchQuestion,
@@ -102,6 +107,7 @@ const WORDINGS = new Map<string, (input: unknown, shown?: Shown) => Wording | un
   ["home.set", homeWording],
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
+  ["app.workbook.refresh", refreshWorkbookWording],
   ["feedback.file", issueWording],
   ["dbt.cleanup", dbtCleanupWording],
   ["draft.publish", publishWording],
@@ -396,8 +402,10 @@ function writeWording(name: string, input: unknown, { title, summary }: Shown): 
 /** The question Dipper asks before a write or external command. */
 export function writeQuestion(name: string, input: unknown, shown: Shown): Question {
   const { question, allowing } = wordingOf(name, input, shown) ?? writeWording(name, input, shown);
+  const warehouse = name === "app.workbook.edit" ? warehouseRequests(input) : undefined;
   return {
     header: "Permission",
+    ...(warehouse ? { warehouse } : {}),
     question,
     options: [
       { label: ALLOW, description: allowing },

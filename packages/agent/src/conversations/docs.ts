@@ -76,6 +76,9 @@ export const UnrecordedDoc = defineDocFamily<Static<typeof Unrecorded>, null>({
 export const UNRECORDED = "all";
 
 const Page = Type.Object({
+  workbook: Type.Optional(
+    Type.Object({ app: Type.String(), revision: Type.Integer(), pending: Type.Boolean() }),
+  ),
   /** The page context as the AI model reads it. */
   text: Type.String(),
 });

@@ -29,7 +29,13 @@ import { answerChart } from "./commands/answer-chart.ts";
 import { answerFromApp, answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
 import { appSet } from "./commands/app-settings.ts";
-import { appWorkbookCreate, appWorkbookEdit } from "./commands/app-workbook.ts";
+import {
+  appWorkbookCreate,
+  appWorkbookEdit,
+  appWorkbookRead,
+  appWorkbookPreview,
+  appWorkbookRefresh,
+} from "./commands/app-workbook.ts";
 import {
   appCopy,
   appCreate,
@@ -209,6 +215,9 @@ export const commands: readonly Command[] = [
   appSet,
   appWorkbookCreate,
   appWorkbookEdit,
+  appWorkbookRead,
+  appWorkbookPreview,
+  appWorkbookRefresh,
   appCopy,
   appCreate,
   appEdit,

@@ -22,6 +22,9 @@ export interface Upstream {
   readonly unreachable: string;
 }
 
+/** A timeout or dropped connection, distinct from a cancellation or a refusal. */
+export class NoReply extends CommandError {}
+
 /** Why a request got no reply: its caller stopped waiting, it ran out of time, or it failed. */
 export function noReply(
   upstream: Upstream,
@@ -33,5 +36,5 @@ export function noReply(
     return new CommandError("upstream", message, { cause: error });
   }
   const message = isTimeout(error) ? upstream.timedOut : upstream.unreachable;
-  return new CommandError("upstream", message, { cause: error });
+  return new NoReply("upstream", message, { cause: error });
 }

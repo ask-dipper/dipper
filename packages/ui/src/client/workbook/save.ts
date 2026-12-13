@@ -78,10 +78,12 @@ export function changes(before: WorkbookSheet[], after: WorkbookSheet[]): Workbo
     if (next?.id !== sheet.id || next.name !== sheet.name) {
       break;
     }
-    ops.push(
-      ...cellChanges(sheet.id, sheet.cells, next.cells),
-      ...sizeChanges(sheet.id, sheet.sizes, next.sizes),
-    );
+    if (sheet.kind === "sheet") {
+      ops.push(
+        ...cellChanges(sheet.id, sheet.cells, next.cells),
+        ...sizeChanges(sheet.id, sheet.sizes, next.sizes),
+      );
+    }
     common += 1;
   }
   for (const sheet of before.slice(common).reverse()) {
@@ -101,9 +103,15 @@ export function changes(before: WorkbookSheet[], after: WorkbookSheet[]): Workbo
   return ops;
 }
 
+export function availableCells(sheets: WorkbookSheet[]): number {
+  const count = sheets
+    .filter((s) => s.kind === "sheet")
+    .reduce((sum, sheet) => sum + Object.keys(sheet.cells).length, 0);
+  return MAX_WORKBOOK_CELLS - count;
+}
+
 function checkSize(sheets: WorkbookSheet[]) {
-  const count = sheets.reduce((sum, sheet) => sum + Object.keys(sheet.cells).length, 0);
-  if (count > MAX_WORKBOOK_CELLS) {
+  if (availableCells(sheets) < 0) {
     throw new ApiError(
       "Up to 5,000 cells can have content or formatting. Undo the change or clear some cells, then retry.",
       { code: "invalid_input" },
@@ -111,7 +119,23 @@ function checkSize(sheets: WorkbookSheet[]) {
   }
 }
 
-/** Only one save at a time. Keep the latest desired state while awaiting the previous revision.
+function retainSources(book: Workbook, grids: WorkbookSheet[]) {
+  const sources = new Map(
+    book.sheets.filter((sheet) => sheet.kind !== "sheet").map((sheet) => [sheet.id, sheet]),
+  );
+  return grids.map((sheet) => sources.get(sheet.id) ?? sheet);
+}
+
+function failureOf(error: unknown): SaveState {
+  const known = error instanceof ApiError;
+  return {
+    status: "failed",
+    retry: !known || error.code === undefined || error.code === "invalid_input",
+    message: known ? error.message : "Couldn’t save your changes.",
+  };
+}
+
+/** Only one save at a time. Keep each gesture intact so a paste cannot absorb a later scratch edit.
  * A conflict or lost access must never advance the revision the person actually saw. */
 export function workbookWriter(
   book: Workbook,
@@ -120,6 +144,7 @@ export function workbookWriter(
 ): Writer {
   let { sheets: stored, revision } = book;
   let wanted = stored;
+  const waiting: WorkbookSheet[][] = [];
   let state: SaveState = { status: "saved" };
   let running = Promise.resolve();
   function show(next: SaveState) {
@@ -128,8 +153,7 @@ export function workbookWriter(
   }
   async function write() {
     show({ status: "saving" });
-    while (stored !== wanted) {
-      const target = wanted;
+    for (const target of waiting) {
       checkSize(target);
       const ops = changes(stored, target);
       if (ops.length > 0) {
@@ -138,33 +162,32 @@ export function workbookWriter(
       }
       stored = target;
     }
+    waiting.length = 0;
     show({ status: "saved" });
   }
   function start() {
     running = write().catch((error: unknown) => {
-      const known = error instanceof ApiError;
-      show({
-        status: "failed",
-        retry: !known || error.code === undefined || error.code === "invalid_input",
-        message: known ? error.message : "Couldn’t save your changes.",
-      });
+      show(failureOf(error));
     });
   }
   return {
-    change(sheets: WorkbookSheet[]) {
+    change(grids: WorkbookSheet[]) {
+      const sheets = retainSources(book, grids);
       if (Value.Equal(sheets, wanted)) {
         return;
       }
       wanted = sheets;
+      waiting.push(sheets);
       if (state.status === "saved") {
         start();
       }
     },
     pending: () => state.status !== "saved",
-    snapshot: () => ({ version: book.version, sheets: wanted, revision }),
+    snapshot: () => ({ ...book, sheets: wanted, revision }),
     flush: async () => running,
     retry() {
       if (state.status === "failed" && state.retry) {
+        waiting.splice(0, waiting.length, wanted);
         start();
       }
     },

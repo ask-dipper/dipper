@@ -25,6 +25,7 @@
 
   /* Surfaces */
   --theme-page: #f6f9fc;
+  --theme-workbook-source: var(--theme-page);
   --theme-card: #ffffff;
   --theme-popover: #ffffff;
   --theme-hover: #eff3f8;
@@ -156,6 +157,8 @@
   --theme-scrim: rgb(0 0 0 / 0.5);
 
   --theme-text: #eceef2;
+  /* Univer inverts cell fills in dark mode, so its input stays light. */
+  --theme-workbook-source: var(--theme-text);
   --theme-text-2: #b0b6c1;
   --theme-text-3: #959caa;
 

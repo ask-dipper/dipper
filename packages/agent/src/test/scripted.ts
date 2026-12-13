@@ -31,13 +31,14 @@ export type ScriptedReply =
 
 export interface ScriptedAgentOptions extends Pick<
   TestAgentOptions,
-  "tracer" | "thinking" | "experimentInstructions" | "captureContext"
+  "tracer" | "thinking" | "experimentInstructions" | "captureContext" | "dataDir" | "cube"
 > {
   /** The client repo, such as fixtures/client. */
   readonly repoDir: string;
   /** Cube's API, such as a test Cube's. */
   readonly apiUrl: string;
-  readonly replies: readonly ScriptedReply[];
+  /** Deferred calls let a test use an id or preview the preceding command just returned. */
+  readonly replies: readonly (ScriptedReply | (() => ScriptedReply))[];
   /** How fast answers stream. Left out, at once. */
   readonly tokensPerSecond?: number | undefined;
   /** What web.read reads pages with. Left out, web.read says it isn't set up. */
@@ -67,7 +68,10 @@ function stepOf(reply: ScriptedReply) {
 /** The agent, with its conversations in memory, answering with `replies` in order. */
 export async function scriptedAgent(options: ScriptedAgentOptions): Promise<Agent> {
   const { replies, ...rest } = options;
-  const { agent } = await testAgent({ ...rest, responses: replies.map(stepOf) });
+  const responses = replies.map((reply) =>
+    typeof reply === "function" ? () => stepOf(reply()) : stepOf(reply),
+  );
+  const { agent } = await testAgent({ ...rest, responses });
   return agent;
 }
 

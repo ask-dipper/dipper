@@ -2,6 +2,7 @@
 // with each message, and the agent's view changes set its inputs the way a person's own changes do,
 // so Copy link, exports, and Back treat both the same. The shell keeps one store, and the app's
 // page reports itself into it.
+import type { WorkbookSelection } from "@dipper/core/browser";
 import { createContext, useContext, useEffect } from "react";
 import type { Inputs } from "../api.ts";
 import { store, type Store } from "./store.ts";
@@ -9,6 +10,11 @@ import { store, type Store } from "./store.ts";
 export interface OpenApp {
   readonly app: { readonly id: string; readonly title: string };
   readonly inputs: Inputs;
+  /** The highlighted rectangle, if exactly one is selected. Only its location goes with a message. */
+  readonly workbook?: {
+    readonly selection: WorkbookSelection | undefined;
+    readonly refresh: () => void;
+  };
   /** The hub whose tab shows the app. `apply` then also takes the hub's filters, by name. */
   readonly hub?: { readonly id: string; readonly title: string } | undefined;
   /** The app's components in reading order, each with its title or, without one, its ID. */

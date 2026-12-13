@@ -244,7 +244,8 @@ function ChatDock({
 }: DockProps): ReactNode {
   const { chat, sendNew } = useChat(api, store, list);
   const { current, select, startNew, refresh } = chat;
-  const components = useOpenApp(store)?.components ?? NO_COMPONENTS;
+  const openedApp = useOpenApp(store);
+  const components = openedApp?.components ?? NO_COMPONENTS;
   useLayoutEffect(() => {
     onCurrent(current);
   }, [current, onCurrent]);
@@ -272,7 +273,10 @@ function ChatDock({
         <AnswerToolsProvider value={tools}>
           <FeedbackProvider value={feedback}>
             <MentionablesProvider value={components}>
-              <ChatPanel {...{ api, chat, copyId, onClose, onLeave, about, starters, fresh }} />
+              <ChatPanel
+                workbook={openedApp?.workbook}
+                {...{ api, chat, copyId, onClose, onLeave, about, starters, fresh }}
+              />
             </MentionablesProvider>
           </FeedbackProvider>
         </AnswerToolsProvider>

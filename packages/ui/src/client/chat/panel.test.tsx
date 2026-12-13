@@ -43,6 +43,39 @@ const ALLOW: StreamEvent = {
 beforeAll(loadMarkdown);
 
 describe("the chat panel", () => {
+  it("floats on a spreadsheet, sends its selection and refreshes after a successful agent edit", async () => {
+    const chat = fakeChat(true);
+    const selection = { name: "Plan", sheetId: "plan", range: "B2:D2", revision: 7 };
+    const refresh = vi.fn();
+    await ask(chat, "Set these to 5%", {
+      app: { id: "plan", title: "Plan" },
+      inputs: {},
+      apply,
+      workbook: { selection, refresh },
+    });
+    expect(screen.getByText("Plan!B2:D2")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Send a starter" })).toBeNull();
+    chat.open();
+    await waitFor(() => {
+      expect(chat.sent[0]?.page?.workbook).toEqual(selection);
+    });
+    chat.play({
+      type: "tool_end",
+      callId: "stale",
+      tool: "app.workbook.edit",
+      ok: false,
+      wrote: true,
+    });
+    expect(refresh).not.toHaveBeenCalled();
+    chat.play({
+      type: "tool_end",
+      callId: "saved",
+      tool: "app.workbook.edit",
+      ok: true,
+      wrote: true,
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
   it("clicks the bolt through the speeds and starts only the selected new conversation at one", async () => {
     const chat = fakeChat(true, {
       speeds: async () => Promise.resolve(["standard", "fast", "ultrafast"]),

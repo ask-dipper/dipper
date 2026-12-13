@@ -8,6 +8,12 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Refresh a warehouse tab without moving existing references. Review affected formulas before rows or periods disappear, and see when a refresh failed. Upgrade step: none.
+- Ask Dipper for a warehouse tab. Preview the metrics, filters and dates, then add a read-only table or monthly pivot. Make an editable copy when everyone in the workspace can read the data. Upgrade step: none.
+- Preview a CSV and import it as an editable spreadsheet tab. Leading zeros and formula-like text stay intact. Upgrade step: none.
+- Name a spreadsheet range, link its published values from another workbook and protect the inputs that feed it. Review shared drafts before publishing while formatting and independent edits save immediately. Upgrade step: none.
+- Select cells in a spreadsheet and ask Dipper to explain or change them. Review the exact edits before approving and ask which formulas changed. Upgrade step: none.
+
 ## 0.7.4
 
 - Expand View activity on the first reply to see which commands Dipper preloaded or why it continued without them. Upgrade step: none.
