@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: Cube receives only Cube and warehouse settings from the client's file. Upgrade step: [check custom settings and recreate Cube](docs/new-client.md#check-the-settings-cube-reads).
+
 ## 0.6.1
 
 - Dipper's sign-in database now uses PostgreSQL 18.7. Upgrade step: [back up the database and check the PostgreSQL migration notes](docs/new-client.md#upgrade-the-sign-in-database) before restarting.

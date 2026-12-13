@@ -70,8 +70,8 @@ platform() {
 cube() {
   "${clean[@]}" DIPPER_CLIENT_DIR="$client" DIPPER_DATA_DIR="$work" DIPPER_CUBE_PORT=0 \
     DIPPER_LAKE_VOLUME="${platform_project}_lake" DIPPER_LAKE_NETWORK="${platform_project}_network" \
-    docker compose --env-file /dev/null -p "$cube_project" \
-    -f "$root/compose.yaml" -f "$root/stack/lake.compose.yaml" "$@"
+    bash "$root/stack/cube-settings.sh" docker compose --env-file /dev/null -p "$cube_project" \
+    -f "$root/compose.yaml" -f - -f "$root/stack/lake.compose.yaml" "$@"
 }
 
 platform_started=false
