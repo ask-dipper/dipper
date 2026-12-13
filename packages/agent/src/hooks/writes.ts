@@ -42,7 +42,7 @@ import type { AgentContext } from "../support/context.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf, type Call } from "../command-runtime/command-names.ts";
 import { ALLOW_ONCE } from "../conversations/permission-choices.ts";
-import { fieldsOf } from "./approval.ts";
+import { fieldsOf } from "../conversations/write-input.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import {
   routineCreateQuestion,

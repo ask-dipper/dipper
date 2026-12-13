@@ -16,7 +16,7 @@ import {
   sourceOf,
   type Call,
 } from "../command-runtime/command-names.ts";
-import { fieldsOf, isPipeDraft } from "./approval.ts";
+import { fieldsOf, isPipeDraft } from "../conversations/write-input.ts";
 import { chatWrite } from "./writes.ts";
 
 const DESCRIBE = "command.describe";

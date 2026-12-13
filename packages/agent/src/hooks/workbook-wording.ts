@@ -3,7 +3,8 @@
 import { WorkbookOps, type WorkbookCell, type WorkbookOp } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
-import { fieldsOf, type Wording, type Worded } from "./approval.ts";
+import { fieldsOf } from "../conversations/write-input.ts";
+import type { Worded, Wording } from "./approval.ts";
 
 export const createWorkbookWording: Worded = (input) => ({
   question: `Create the spreadsheet ${String(fieldsOf(input).get("title"))}?`,

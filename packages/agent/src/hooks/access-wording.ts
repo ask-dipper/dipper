@@ -2,7 +2,8 @@
 // and what changes (concept/access.md#changing-people-and-groups). Each change commits as the
 // person and takes effect on the next request.
 import { listed } from "@dipper/core";
-import { fieldsOf, type Worded, type Wording } from "./approval.ts";
+import { fieldsOf } from "../conversations/write-input.ts";
+import type { Worded, Wording } from "./approval.ts";
 
 const COMMITS = "Dipper commits the change to access.yaml as you. Takes effect straight away.";
 

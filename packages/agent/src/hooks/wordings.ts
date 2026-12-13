@@ -5,7 +5,6 @@
 import {
   CommandError,
   commandDefinition,
-  commandGroup,
   DEFAULT_HOME_DAYS,
   DRAFT_KINDS,
   draftPublishApproval,
@@ -27,7 +26,8 @@ import {
   warehouseRequests,
 } from "./workbook-wording.ts";
 import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission-choices.ts";
-import { batchQuestion, fieldsOf, type Worded, type Wording } from "./approval.ts";
+import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
+import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 
 /** What the person sees of the thing a write is about: its title, and what it changes or deletes. */
@@ -204,43 +204,6 @@ function verbOf(name: string): string {
   const action = actionOf(name);
   const words = action.replaceAll(/[._]/g, " ");
   return VERBS[name] ?? VERBS[action] ?? words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/**
- * The thing a write changes and the input key that names it. A pin names an app or a hub by its own
- * key, which the input gives.
- */
-function writeTarget(
-  name: string,
-  input?: unknown,
-): { readonly label: string; readonly key: string } {
-  if (name === "routine.create") {
-    return { label: "routine", key: "name" };
-  }
-  if (name.startsWith("routine.")) {
-    return { label: "routine", key: "id" };
-  }
-  if (name.startsWith("pin.")) {
-    const noun = [...fieldsOf(input)].some(([key]) => key === "hub") ? "hub" : "app";
-    return { label: noun, key: noun };
-  }
-  if (name.startsWith("draft.")) {
-    return { label: "draft", key: "name" };
-  }
-  if (name === "model.rename") {
-    return { label: "model", key: "name" };
-  }
-  if (name.startsWith("dbt.snapshot.")) {
-    return { label: "dbt snapshot", key: "snapshot" };
-  }
-  if (name.startsWith("dbt.seed.")) {
-    return { label: "dbt seed", key: "seed" };
-  }
-  if (name.startsWith("cube.view.")) {
-    return { label: "Cube view", key: "view" };
-  }
-  const group = commandGroup(name);
-  return { label: group, key: group };
 }
 
 /**
