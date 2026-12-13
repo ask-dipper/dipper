@@ -141,6 +141,7 @@ function settingsFrom(
 
 /** Who writes a key, when, and the destination they saw in the form. */
 export interface Writer {
+  readonly target: "library" | "pipe";
   readonly email: string;
   readonly at: Date;
   readonly confirmed: Pick<KeyForm, "file" | "hosts">;
@@ -169,6 +170,13 @@ export async function writeKey(
     setAt: writer.at.toISOString(),
     hosts,
   };
-  await saveCredential(settingsDir, file, settings, `${JSON.stringify(note, null, 2)}\n`);
+  const pipeHosts = writer.target === "pipe" ? hosts : undefined;
+  await saveCredential(
+    settingsDir,
+    file,
+    settings,
+    `${JSON.stringify(note, null, 2)}\n`,
+    pipeHosts,
+  );
   return { set: true, ...note };
 }

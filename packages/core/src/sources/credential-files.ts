@@ -102,6 +102,7 @@ export async function saveCredential(
   file: string,
   settings: object,
   metadata: string,
+  pipeHosts?: readonly string[],
 ): Promise<void> {
   const { group, before, key, notes, note } = await locations(settingsDir, file);
   if (group === undefined && before !== undefined && (before.mode & 0o077) !== 0) {
@@ -110,7 +111,7 @@ export async function saveCredential(
       `Set up the folder for Dagster group access before replacing the shared key in ${file}.`,
     );
   }
-  const text = await encryptSettings(settingsDir, file, settings);
+  const text = await encryptSettings(settingsDir, file, settings, pipeHosts);
   await mkdir(notes, { recursive: true, mode: 0o700 });
   const staging = await mkdtemp(join(settingsDir, ".pending-key-"));
   try {
