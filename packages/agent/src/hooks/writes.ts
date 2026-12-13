@@ -2,7 +2,7 @@
 // command, and once after a code run that lists changes under asks (concept/commands.md,
 // concept/sandbox.md). The hook only refuses and asks: the call runs only through the person's
 // "Allow" answer, never through anything the AI model calls. Dipper then runs the exact call(s)
-// kept with the question as the person, once, and reports the result (hooks/allowed.ts, messages.ts).
+// kept with the question as the person, once, and reports the result (hooks/allowed.ts, conversations/write-answer.ts).
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type {
   ConversationId,
@@ -13,7 +13,6 @@ import type {
 import {
   asksFirst,
   commandsOn,
-  escapeClosingTag,
   grantMatches,
   grantTargetOf,
   mayRun,
@@ -25,14 +24,13 @@ import {
   type Surface,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import type { Answer, Question } from "../browser.ts";
+import type { Question } from "../browser.ts";
 import {
   PageDoc,
   QuestionsDoc,
   type CommandCall,
   type PendingGrant,
 } from "../conversations/docs.ts";
-import { dipperNote } from "../content/notes.ts";
 import { resultIn, textBlocks } from "../content/blocks.ts";
 import { isCode } from "../conversations/shown.ts";
 import {
@@ -280,87 +278,4 @@ export async function askBatch(
   );
   const note = `Dipper asked the person once whether to run the ${String(asks.length)} changes the script listed under asks. End your turn now. If they allow it, Dipper runs them itself, one by one, and their answer arrives as their next message with each result. Don't run them yourself.`;
   return { ...result, output: [...(result.output ?? []), { type: "text", text: note }] };
-}
-
-/**
- * The writes or external commands Dipper asked about in one question, and the question the person
- * saw. A code run's changes are asked about together (concept/sandbox.md).
- */
-export interface AskedWrite {
-  readonly calls: readonly CommandCall[];
-  /** The question, such as "Publish Weekly sales?". */
-  readonly question: string;
-}
-
-/** A call as the note names it. A closing tag inside the input is broken up, so the note ends where Dipper ends it. */
-const whatOf = (call: CommandCall): string =>
-  escapeClosingTag(`${call.command} with ${call.input}`, "dipper-note");
-
-/** The person's choice as the chat shows it, then what it means for the AI model, in a note. */
-function noted({ question }: AskedWrite, choice: string, note: string) {
-  const shown = `${choice}: ${question.replace(/\?$/, "")}`;
-  return (typed: readonly string[] = []): string =>
-    `${[shown, ...typed].join(". ")}${dipperNote(note)}`;
-}
-
-/**
- * The person's refusal of a write or external command: their choice as the chat shows it ("Not
- * allowed: Publish Weekly sales"), with anything they typed, then a note that it is final. A
- * refused batch runs none of its calls.
- */
-export function refusedAnswer(asked: AskedWrite, answers: readonly Answer[]): string {
-  const typed = answers.flatMap(({ other }) => (other === undefined ? [] : [other]));
-  const [only, ...more] = asked.calls;
-  const note =
-    only !== undefined && more.length === 0
-      ? `The person didn't allow ${whatOf(only)}. Don't run it or try another way.`
-      : `The person didn't allow these ${String(asked.calls.length)} calls, so none of them ran: ${asked.calls.map(whatOf).join("; ")}. Don't run them or try another way.`;
-  return noted(asked, "Not allowed", note)(typed);
-}
-
-/** How an allowed call went when Dipper ran it: whether it worked, and what the AI model reads. */
-export interface Ran {
-  readonly ok: boolean;
-  /** The command's result or error, labeled as a tool result is. */
-  readonly result: string;
-  readonly openedApp?: { readonly app: string; readonly path: string; readonly title: string };
-  readonly openedConversation?: string | undefined;
-  readonly testRunNote?: string | undefined;
-}
-
-function permissionScopeNote(grant: PendingGrant | undefined): string {
-  return grant === undefined
-    ? "Their permission covered that one call, never a later or changed one."
-    : `Dipper also saved standing permission for this routine (${escapeClosingTag(grant.label, "dipper-note")}).`;
-}
-
-/**
- * The person's Allow of a write or external command, after Dipper ran it: their choice as the
- * chat shows it ("Allowed: Publish Weekly sales"), then a note with how the call went, so the AI
- * model never runs it itself.
- */
-export function allowedAnswer(
-  asked: AskedWrite,
-  ran: readonly Ran[],
-  options?: { readonly grant?: PendingGrant | undefined },
-): string {
-  const went = ({ ok }: Ran) => (ok ? "it worked" : "it failed");
-  // The result is data, and a closing tag inside it is broken up as one inside the input is.
-  const data = ({ result }: Ran) => escapeClosingTag(result, "dipper-note");
-  const [only, ...more] = asked.calls;
-  const [first] = ran;
-  if (only !== undefined && first !== undefined && more.length === 0) {
-    const extra =
-      first.testRunNote === undefined
-        ? ""
-        : ` ${escapeClosingTag(first.testRunNote, "dipper-note")}`;
-    const note = `The person allowed ${whatOf(only)}. Dipper ran that exact call once, and ${went(first)}. Don't run it again: say how it went. ${permissionScopeNote(options?.grant)}${extra} Its result:\n${data(first)}`;
-    return noted(asked, "Allowed", note)();
-  }
-  const each = asked.calls.map((call, index) => {
-    const one = ran[index] ?? { ok: false, result: "Not run." };
-    return `${String(index + 1)}. ${whatOf(call)}: ${went(one)}. Its result:\n${data(one)}`;
-  });
-  const note = `The person allowed these ${String(asked.calls.length)} calls. Dipper ran each exact call once, one by one. Don't run them again: say how each went. Their permission covered these calls, never a later or changed one.\n${each.join("\n")}`;
-  return noted(asked, "Allowed", note)();
 }

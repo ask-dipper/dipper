@@ -11,8 +11,13 @@ import {
   type PendingGrant,
   type QuestionsState,
 } from "./docs.ts";
-import type { RunAllowed } from "../hooks/allowed.ts";
-import { allowedAnswer, refusedAnswer, type AskedWrite, type Ran } from "../hooks/writes.ts";
+import {
+  allowedAnswer,
+  refusedAnswer,
+  type AskedWrite,
+  type Ran,
+  type RunAllowed,
+} from "./write-answer.ts";
 import { permissionAnswer, type PermissionAnswer } from "./permission-choices.ts";
 import type { AnswerOutcome } from "../types.ts";
 import { grantChosen } from "../routines/routine-grants.ts";
@@ -28,7 +33,6 @@ type Refused = Extract<AnswerOutcome, { ok: false }>;
 interface Starting extends AskedWrite {
   readonly id: string;
   readonly testRun?: boolean | undefined;
-  readonly grant?: PendingGrant | undefined;
 }
 
 function recordOneShotHost(
@@ -192,7 +196,7 @@ async function finish(
       ranNow[id] = ranEntry(run.calls[index]?.command ?? "", ran[index]);
     }
     doc.ran = ranNow;
-    doc.pending.push(allowedAnswer(run, ran, { grant: run.grant }));
+    doc.pending.push(allowedAnswer(run, ran));
     return ready(doc);
   }, context);
 }
