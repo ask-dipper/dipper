@@ -1,6 +1,7 @@
 // The client owns the authored cells. Engine snapshots also contain calculation results,
 // permission resources and selection state, none of which belong in an app file.
 import Type, { type Static } from "typebox";
+import { AppId } from "./id.ts";
 import { strict } from "../strict.ts";
 
 export const SHEET_ROWS = 1000;
@@ -65,23 +66,53 @@ export const WorkbookCell = Type.Object(
 );
 export type WorkbookCell = Static<typeof WorkbookCell>;
 
-const Sheet = Type.Object(
-  {
-    id: SheetId,
-    name: SheetName,
-    kind: Type.Literal("sheet"),
-    sizes: Type.Optional(Sizes),
-    cells: Type.Record(Address, WorkbookCell, { ...strict, maxProperties: MAX_WORKBOOK_CELLS }),
-  },
+const OutputSource = Type.Object({ app: AppId, id: SheetId }, strict);
+const CommonSheet = {
+  id: SheetId,
+  name: SheetName,
+  sizes: Type.Optional(Sizes),
+  cells: Type.Record(Address, WorkbookCell, { ...strict, maxProperties: MAX_WORKBOOK_CELLS }),
+};
+const Sheet = Type.Union([
+  Type.Object({ ...CommonSheet, kind: Type.Literal("sheet") }, strict),
+  Type.Object(
+    {
+      ...CommonSheet,
+      kind: Type.Literal("output"),
+      source: OutputSource,
+      label: Type.Optional(Type.String()),
+    },
+    strict,
+  ),
+]);
+export type WorkbookSheet = Static<typeof Sheet>;
+
+const RangeFields = {
+  id: SheetId,
+  sheetId: SheetId,
+  name: Type.String({
+    pattern: "^[A-Za-z_][A-Za-z_0-9]{0,63}$",
+    description: "Workbook-wide formula name, for example quarter_total. Cannot be a cell address.",
+  }),
+  range: WorkbookRange,
+  protected: Type.Boolean({
+    description: "Review changes to this range and its inputs before publishing.",
+  }),
+};
+const NamedRange = Type.Object(RangeFields, strict);
+export type NamedRange = Static<typeof NamedRange>;
+export const OutputInfo = Type.Object(
+  { ...RangeFields, consumers: Type.Array(Type.String()) },
   strict,
 );
-export type WorkbookSheet = Static<typeof Sheet>;
+export type OutputInfo = Static<typeof OutputInfo>;
 
 const Revision = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 export const Workbook = Type.Object(
   {
     version: Type.Literal(1),
     revision: Revision,
+    ranges: Type.Optional(Type.Array(NamedRange, { maxItems: 100 })),
     sheets: Type.Array(Sheet, { minItems: 1, maxItems: MAX_SHEETS }),
   },
   strict,
@@ -89,6 +120,23 @@ export const Workbook = Type.Object(
 export type Workbook = Static<typeof Workbook>;
 
 export const WorkbookOp = Type.Union([
+  Type.Object(
+    { op: Type.Literal("defineRange"), ...RangeFields },
+    {
+      ...strict,
+      description:
+        "Name or move a range. Reuse the stable ID to change its position or protection.",
+    },
+  ),
+  Type.Object({ op: Type.Literal("removeRange"), sheetId: SheetId, id: SheetId }, strict),
+  Type.Object(
+    { op: Type.Literal("addOutput"), sheetId: SheetId, name: SheetName, source: OutputSource },
+    {
+      ...strict,
+      description:
+        "Read another spreadsheet's published named range in a new tab. Source access is required every time.",
+    },
+  ),
   Type.Object({ op: Type.Literal("addSheet"), sheetId: SheetId, name: SheetName }, strict),
   Type.Object(
     { op: Type.Literal("setSizes"), sheetId: SheetId, sizes: Type.Union([Sizes, Type.Null()]) },
@@ -158,18 +206,45 @@ export const WorkbookReading = Type.Object(
   },
   strict,
 );
+const Difference = Type.Object(
+  {
+    sheet: SheetName,
+    address: Address,
+    before: Result,
+    after: Result,
+    shownBefore: Type.Optional(Type.String()),
+    shownAfter: Type.Optional(Type.String()),
+    formula: Type.Optional(Type.String()),
+    previousFormula: Type.Optional(Type.String()),
+  },
+  strict,
+);
+export const WorkbookReview = Type.Object(
+  {
+    total: Type.Integer({ minimum: 0 }),
+    changes: Type.Array(Difference),
+    outputs: Type.Array(OutputInfo),
+  },
+  strict,
+);
+export type WorkbookReview = Static<typeof WorkbookReview>;
 const WorkbookImpact = Type.Object(
   {
     total: Type.Integer({ minimum: 0 }),
-    changes: Type.Array(
-      Type.Object({ sheet: SheetName, address: Address, before: Result, after: Result }, strict),
-    ),
+    changes: Type.Array(Difference),
   },
   strict,
 );
 export type WorkbookImpact = Static<typeof WorkbookImpact>;
 export const WorkbookSaved = Type.Object(
-  { revision: Revision, undo: WorkbookOps, impact: Type.Optional(WorkbookImpact) },
+  {
+    revision: Revision,
+    undo: WorkbookOps,
+    impact: Type.Optional(WorkbookImpact),
+    draft: Type.Optional(
+      Type.Object({ version: Type.Integer(), outputs: Type.Array(Type.String()) }, strict),
+    ),
+  },
   strict,
 );
 export type WorkbookSaved = Static<typeof WorkbookSaved>;

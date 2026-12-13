@@ -43,11 +43,22 @@ function replacements(name: string, cells: Record<string, WorkbookCell | null>) 
 }
 
 function operationWords(op: WorkbookOp, names: Map<string, string>): string[] {
+  if (op.op === "addOutput") {
+    names.set(op.sheetId, op.name);
+    return [`Add ${op.name} linked to ${op.source.app} / ${op.source.id}.`];
+  }
   if (op.op === "addSheet") {
     names.set(op.sheetId, op.name);
     return [`Add the sheet ${op.name}.`];
   }
   const name = names.get(op.sheetId) ?? op.sheetId;
+  if (op.op === "defineRange") {
+    const ending = op.protected ? " and protect it." : " without protection.";
+    return [`Name ${name}!${op.range} ${op.name}${ending}`];
+  }
+  if (op.op === "removeRange") {
+    return [`Remove the name ${op.id} on ${name}.`];
+  }
   if (op.op === "removeSheet") {
     names.delete(op.sheetId);
     return [`Remove the empty sheet ${name}.`];
@@ -72,6 +83,6 @@ export function editWorkbookWording(
   const lines = ops.flatMap((op) => operationWords(op, names)).map((line) => `- ${line}`);
   return {
     question: `Save changes to ${shown?.title ?? String(fields.get("app"))}?`,
-    allowing: `${lines.join("\n")}\n\nEveryone with access will see these changes immediately.`,
+    allowing: `${lines.join("\n")}\n\nProtected changes go to Review. Independent edits save immediately.`,
   };
 }

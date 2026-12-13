@@ -2,7 +2,17 @@
 // commands return. Browser code reads these, so nothing here reaches a Node built-in module.
 import Type, { type Static } from "typebox";
 import type { Store } from "../../drafts/store.ts";
-import { AppOp, App, AppCan, AppId, AppSummary, Name } from "@dipper/contracts";
+import {
+  Workbook,
+  WorkbookReview,
+  OutputInfo,
+  AppOp,
+  App,
+  AppCan,
+  AppId,
+  AppSummary,
+  Name,
+} from "@dipper/contracts";
 
 const strict = { additionalProperties: false } as const;
 
@@ -48,6 +58,19 @@ const Sent = Type.Object(
   },
 );
 
+// A sheet edit can replace thousands of cells. Keep a single working definition instead
+// of retaining a copy of each paste. The receipts still name every change and its author.
+const WorkingCopy = Type.Object({ hash: Type.String(), book: Workbook }, strict);
+const SheetDraft = Type.Object(
+  {
+    current: WorkingCopy,
+    // If a save commits to the repo, this copy includes the independent edits too.
+    saved: Type.Optional(WorkingCopy),
+    changes: Type.Array(Type.Object({ ...Made, summary: Type.String() }, strict)),
+  },
+  strict,
+);
+
 /** A draft without its version, which the store keeps. */
 export const DraftBody = Type.Object(
   {
@@ -62,6 +85,7 @@ export const DraftBody = Type.Object(
       strict,
     ),
     entries: Type.Array(DraftEntry),
+    workbook: Type.Optional(SheetDraft),
     resolutions: Type.Optional(
       Type.Array(Type.Unknown(), {
         description: "Left by drafts from before publish replaced a changed app file. Ignored.",
@@ -110,6 +134,8 @@ export const DraftView = Type.Object(
     createdBy: Email,
     updatedAt: Instant,
     changes: Type.Array(DraftChange),
+    review: Type.Optional(WorkbookReview),
+    outputs: Type.Optional(Type.Array(OutputInfo)),
     changed: Type.Array(Name, {
       description:
         "The components the draft changed, for highlighting: those defined differently from the published app, and those it moved or resized. One that only made room for another isn't listed.",

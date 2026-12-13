@@ -1,6 +1,7 @@
 // This is the only runtime import of the spreadsheet UI. Dashboard pages never load it.
 import {
   addressOf,
+  definedReference,
   type Workbook,
   type WorkbookSelection,
   type WorkbookSheet,
@@ -57,16 +58,33 @@ function authored(book: FWorkbook): WorkbookSheet[] {
 
 /** The permission service initializes its defaults after creation. Keep selection and copy usable,
  * and stop editor and clipboard entry even during that first frame. */
-function readOnly(api: ReturnType<typeof createUniver>["univerAPI"], book: FWorkbook) {
+function permissions(
+  api: ReturnType<typeof createUniver>["univerAPI"],
+  book: FWorkbook,
+  options: EditorOptions,
+) {
+  const locked = new Set(
+    options.workbook.sheets.filter((sheet) => sheet.kind !== "sheet").map((s) => s.id),
+  );
+  if (options.editable && locked.size === 0) {
+    return () => undefined;
+  }
   api.setPermissionDialogVisible(false);
-  book.setEditable(false);
-  const cancel = (event: { cancel?: boolean }) => {
-    event.cancel = true;
+  function editable() {
+    return options.editable && !locked.has(book.getActiveSheet().getSheetId());
+  }
+  const sync = () => {
+    book.setEditable(editable());
   };
+  const cancel = (event: { cancel?: boolean }) => {
+    if (!editable()) {
+      event.cancel = true;
+    }
+  };
+  sync();
   const guards = [
-    api.addEvent(api.Event.LifeCycleChanged, () => {
-      book.setEditable(false);
-    }),
+    api.addEvent(api.Event.LifeCycleChanged, sync),
+    api.addEvent(api.Event.ActiveSheetChanged, sync),
     api.addEvent(api.Event.BeforeSheetEditStart, cancel),
     api.addEvent(api.Event.BeforeClipboardPaste, cancel),
   ];
@@ -212,6 +230,65 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
   return { selected, schedule, flush, finish };
 }
 
+function addNames(
+  api: ReturnType<typeof createUniver>["univerAPI"],
+  book: FWorkbook,
+  workbook: Workbook,
+) {
+  const names = workbook.ranges ?? [];
+  for (const item of names) {
+    const sheet = book.getSheetBySheetId(item.sheetId);
+    if (sheet) {
+      book.insertDefinedName(item.name, definedReference(sheet.getSheetName(), item.range));
+    }
+  }
+  // Only the active tab has a canvas. Repaint a subtle boundary when that canvas changes.
+  const marks: { dispose: () => void }[] = [];
+  const clear = () => {
+    for (const mark of marks.splice(0)) {
+      mark.dispose();
+    }
+  };
+  function draw() {
+    clear();
+    const sheet = book.getActiveSheet();
+    for (const item of names) {
+      if (!item.protected || item.sheetId !== sheet.getSheetId()) {
+        continue;
+      }
+      marks.push(
+        sheet.getRange(item.range).highlight({
+          stroke: "#8872CE",
+          strokeWidth: 1.25,
+          fill: "rgba(137,115,215,0.04)",
+          widgetSize: 0,
+        }),
+      );
+    }
+  }
+  let frame = requestAnimationFrame(draw);
+  const changed = api.addEvent(api.Event.ActiveSheetChanged, () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    changed.dispose();
+    clear();
+  };
+}
+
+function select(book: FWorkbook, id: string, range?: string) {
+  book.setActiveSheet(id);
+  if (range !== undefined) {
+    const sheet = book.getActiveSheet();
+    const target = sheet.getRange(range);
+    sheet.setActiveRange(target);
+    const { startRow, startColumn } = target.getRange();
+    sheet.scrollToCell(startRow, startColumn);
+  }
+}
+
 export function mount(host: HTMLElement, options: EditorOptions): Editor {
   const container = document.createElement("div");
   container.className = "h-full w-full";
@@ -230,8 +307,9 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
     presets: [preset(container, options.editable, family)],
   });
   const book = api.createWorkbook(initial(options.app, options.workbook, family));
+  const releaseNames = addNames(api, book, options.workbook);
   const stopFitting = fitRows(api, book, options.workbook);
-  const release = options.editable ? undefined : readOnly(api, book);
+  const release = permissions(api, book, options);
   const watch = followEdits(book, options);
   const stopSelection = followSelection(book, options);
   const selected = api.addEvent(api.Event.ActiveSheetChanged, watch.selected);
@@ -244,8 +322,8 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
     focus: () => focusOf(book),
     editing: () => book.isCellEditing(),
     finish: watch.finish,
-    select: (id: string) => {
-      book.setActiveSheet(id);
+    select: (id, range) => {
+      select(book, id, range);
     },
     add: (name: string) => {
       const id = `sheet-${crypto.randomUUID()}`;
@@ -257,9 +335,10 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
       api.toggleDarkMode(on);
     },
     dispose: () => {
+      releaseNames();
       stopSelection();
       stopFitting();
-      release?.();
+      release();
       selected.dispose();
       mutations.dispose();
       watch.flush();
@@ -275,7 +354,7 @@ export interface Editor {
   readonly focus: () => Focus | undefined;
   readonly editing: () => boolean;
   readonly finish: () => Promise<boolean>;
-  readonly select: (id: string) => void;
+  readonly select: (id: string, range?: string) => void;
   readonly add: (name: string) => void;
   readonly dark: (on: boolean) => void;
   readonly dispose: () => void;

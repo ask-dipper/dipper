@@ -20,7 +20,7 @@ import {
 } from "../../drafts/use-draft.ts";
 import { drawKey } from "../../layout/edit/draw-key.ts";
 import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
-import { WorkbookPage } from "../../workbook/page.tsx";
+import { WorkbookPage, workbookDisplay } from "../../workbook/page.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
 import { usePageTitle } from "../../states/title.ts";
@@ -194,11 +194,10 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
         <WorkbookPage
           app={app.id}
           title={settings.title}
-          read={api.getApp}
-          workbook={app.workbook}
+          api={api}
+          {...workbookDisplay(app.workbook, app.outputs, start)}
           latest={settings.workbookRevision ?? app.workbook.revision}
           editable={settings.can.edit}
-          save={api.editWorkbook}
           {...{ heading, reopen }}
         />
       ) : (

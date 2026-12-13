@@ -1,5 +1,5 @@
-import type { Workbook } from "@dipper/core/browser";
-import { CheckIcon, EyeIcon } from "lucide-react";
+import type { DraftView, Workbook, WorkbookOp, OutputInfo } from "@dipper/core/browser";
+import { CheckIcon, EyeIcon, LockKeyholeIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import type { Api } from "../api.ts";
@@ -8,17 +8,21 @@ import { useDark } from "../theme/mode.ts";
 import type { Editor, Focus } from "./editor.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
 import { workbookWriter, type SaveState } from "./save.ts";
+import { openWithDraft } from "../drafts/open.ts";
+import { ReviewDraft } from "./review.tsx";
+import { Ranges } from "./ranges.tsx";
 import { SheetTabs, type SheetTab } from "./tabs.tsx";
 
 interface PageProps {
   readonly title: string;
-  readonly read: Api["getApp"];
+  readonly api: Pick<Api, "getApp" | "getDraft" | "publishDraft" | "discardDraft" | "editWorkbook">;
+  readonly outputs: OutputInfo[];
+  readonly version: number | undefined;
   readonly app: string;
   readonly workbook: Workbook;
   readonly latest: number;
   readonly editable: boolean;
   readonly heading: ReactNode;
-  readonly save: Api["editWorkbook"];
   readonly reopen: () => void;
 }
 
@@ -52,6 +56,8 @@ function SaveStatus({
 }
 
 interface Display {
+  readonly version: number | undefined;
+  readonly outputs: OutputInfo[];
   readonly workbook: Workbook;
   readonly focus: Focus | undefined;
 }
@@ -59,10 +65,19 @@ interface Display {
 type GridProps = PageProps & Display & { readonly show: (next: Display) => void };
 
 function useWorkbook(props: GridProps) {
-  const { app, workbook, editable, save, focus } = props;
+  const { app, workbook, editable, api, focus } = props;
+  const [version, showDraft] = useState(props.version);
   const [state, setState] = useState<SaveState>({ status: "saved" });
   const [writer] = useState(() =>
-    workbookWriter(workbook, async (revision, ops) => save(app, revision, ops), setState),
+    workbookWriter(
+      workbook,
+      async (revision, ops) => {
+        const response = await api.editWorkbook(app, revision, ops);
+        showDraft(response.draft?.version);
+        return response;
+      },
+      setState,
+    ),
   );
   const grid = useGrid(app, editable, writer, focus);
   useSelectedCells(props, grid, writer);
@@ -95,14 +110,51 @@ function useWorkbook(props: GridProps) {
       window.removeEventListener("beforeunload", leaving);
     };
   }, [editable, editor, writer]);
-  return { ...grid, state, retry: writer.retry, revision: writer.snapshot().revision };
+  return {
+    ...grid,
+    version,
+    state,
+    retry: writer.retry,
+    revision: writer.snapshot().revision,
+    writer,
+  };
+}
+
+export function workbookDisplay(
+  workbook: Workbook,
+  outputs: OutputInfo[] | undefined,
+  draft: DraftView | undefined,
+): Omit<Display, "focus"> {
+  return {
+    workbook: draft?.app?.workbook ?? workbook,
+    version: draft?.version,
+    outputs: draft?.outputs ?? outputs ?? [],
+  };
+}
+async function latestView(
+  api: PageProps["api"],
+  appId: string,
+  focus: Focus | undefined,
+): Promise<Display | undefined> {
+  const { app, draft } = await openWithDraft(api, appId);
+  if (!app || !("layout" in app) || !app.workbook) {
+    return undefined;
+  }
+  return { ...workbookDisplay(app.workbook, app.outputs, draft), focus };
 }
 
 function useSelectedCells(
-  { app, title, read, show }: GridProps,
+  { app, title, api, show, reopen }: GridProps,
   { highlighted, editor }: ReturnType<typeof useGrid>,
   writer: ReturnType<typeof workbookWriter>,
 ) {
+  const live = useRef(false);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, [editor]);
   const revision = writer.snapshot().revision;
   const pending = writer.pending();
   const open = useMemo<OpenApp>(
@@ -118,23 +170,29 @@ function useSelectedCells(
           if (!editor || writer.pending() || editor.editing()) {
             return;
           }
-          void read(app).then(
+          void latestView(api, app, editor.focus()).then(
             (next) => {
-              // Only adopt the command result over a clean, idle grid. Otherwise keep the
-              // local change and let the ordinary revision conflict explain how to recover.
-              if (!("workbook" in next) || next.workbook.revision <= writer.snapshot().revision) {
+              if (!live.current || writer.pending() || editor.editing()) {
                 return;
               }
-              if (!writer.pending() && !editor.editing()) {
-                show({ workbook: next.workbook, focus: editor.focus() });
+              if (!next) {
+                reopen();
+                return;
+              }
+              if (next.workbook.revision > writer.snapshot().revision) {
+                show({ ...next, focus: editor.focus() });
               }
             },
-            () => undefined,
+            () => {
+              if (live.current && !writer.pending()) {
+                reopen();
+              }
+            },
           );
         },
       },
     }),
-    [app, title, read, show, editor, writer, highlighted, pending, revision],
+    [app, title, api, show, reopen, editor, writer, highlighted, pending, revision],
   );
   useReportOpenApp(open);
 }
@@ -271,14 +329,86 @@ function OpeningGrid({
 }
 
 export function WorkbookPage(props: PageProps): ReactNode {
-  const [display, show] = useState<Display>({ workbook: props.workbook, focus: undefined });
+  const [display, show] = useState<Display>({
+    workbook: props.workbook,
+    focus: undefined,
+    version: props.version,
+    outputs: props.outputs,
+  });
   return <SheetSurface key={display.workbook.revision} {...props} {...display} show={show} />;
+}
+
+type Grid = ReturnType<typeof useWorkbook>;
+function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Grid }) {
+  const { api, app, show, editable, outputs, reopen } = page;
+  const { writer, editor, tabs, highlighted, state, version } = grid;
+  async function change(op: WorkbookOp) {
+    if (!editor || !(await editor.finish())) {
+      return;
+    }
+    await writer.flush();
+    if (writer.pending()) {
+      throw new Error("Finish saving the spreadsheet first.");
+    }
+    const focus = editor.focus();
+    await api.editWorkbook(app, writer.snapshot().revision, [op]);
+    const next = await latestView(api, app, focus);
+    if (next) {
+      show(next);
+    } else {
+      reopen();
+    }
+  }
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span
+        className="hidden shrink-0 items-center gap-1.5 text-sm text-fg-2 sm:flex"
+        role="status"
+      >
+        <SaveStatus editable={editable} state={state} />
+      </span>
+      <Ranges
+        editor={editor}
+        selection={highlighted}
+        tabs={tabs}
+        outputs={outputs}
+        change={editable ? change : undefined}
+      />
+      {editable && version !== undefined ? (
+        <ReviewDraft
+          app={app}
+          api={api}
+          disabled={state.status !== "saved"}
+          version={version}
+          reopen={reopen}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Source({ grid }: { readonly grid: Grid }) {
+  const sheet = grid.writer.snapshot().sheets.find((s) => s.id === grid.active);
+  if (!sheet || sheet.kind === "sheet") {
+    return null;
+  }
+  return (
+    <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs text-fg-2">
+      <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="font-medium">Read-only</span>
+      <span className="truncate">Linked to {sheet.label ?? sheet.name}</span>
+      <span className="ml-auto hidden sm:block">
+        Edit the source workbook to change these values.
+      </span>
+    </div>
+  );
 }
 
 function SheetSurface(props: GridProps): ReactNode {
   const gridId = useId();
   const { heading, editable, reopen } = props;
-  const { host, editor, failed, tabs, active, state, retry, revision } = useWorkbook(props);
+  const grid = useWorkbook(props);
+  const { host, editor, failed, tabs, active, state, retry, revision } = grid;
   return (
     <main
       data-app={props.app}
@@ -286,10 +416,9 @@ function SheetSurface(props: GridProps): ReactNode {
     >
       <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3 sm:px-6">
         {heading}
-        <span className="flex shrink-0 items-center gap-1.5 text-sm text-fg-2" role="status">
-          <SaveStatus editable={editable} state={state} />
-        </span>
+        <Controls page={props} grid={grid} />
       </div>
+      <Source grid={grid} />
       {state.status === "failed" ? (
         <SaveProblem state={state} retry={retry} reopen={reopen} />
       ) : null}

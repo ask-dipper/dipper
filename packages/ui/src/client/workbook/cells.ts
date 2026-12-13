@@ -155,7 +155,7 @@ export function sheetData(sheet: WorkbookSheet, family: string): SheetData {
   return {
     id: sheet.id,
     name: sheet.name,
-    defaultStyle: { ff: family },
+    defaultStyle: { ff: family, ...(sheet.kind === "sheet" ? {} : { bg: { rgb: "#F6F7F9" } }) },
     rowCount: SHEET_ROWS,
     columnCount: SHEET_COLUMNS,
     defaultColumnWidth: 120,

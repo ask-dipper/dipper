@@ -13,6 +13,8 @@ import {
   readDraftView,
   withEntries,
 } from "../apps/drafts/draft.ts";
+import { publishWorkbook } from "../apps/workbook/review.ts";
+import { hasWorkbookDraft } from "../apps/workbook/state.ts";
 import { hashOf } from "../apps/drafts/replay.ts";
 import { DraftView, Published, SeenVersion, type DraftEntry } from "../apps/drafts/schema.ts";
 import { appFile, findApp } from "../apps/files.ts";
@@ -47,7 +49,9 @@ export const appPublish = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app: id, version }, context) => {
-    const { app, ...published } = await publishAppDraft(context, id, version);
+    const { app, ...published } = (await hasWorkbookDraft(context, id))
+      ? await publishWorkbook(context, id, version)
+      : await publishAppDraft(context, id, version);
     const summary = await summarize(context, app);
     const note =
       summary.visibility === "restricted" && summary.groups.length === 0

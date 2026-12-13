@@ -26,6 +26,10 @@ export { boundOf } from "@dipper/contracts";
 export {
   Workbook,
   WorkbookCell,
+  type OutputInfo,
+  type NamedRange,
+  rectangle,
+  definedReference,
   WorkbookOp,
   WorkbookOps,
   WorkbookCreated,

@@ -14,8 +14,16 @@ export function addressOf(row: number, column: number): string {
   return (column >= 26 ? "A" : "") + String.fromCodePoint(65 + (column % 26)) + String(row + 1);
 }
 
+/** A sheet-qualified absolute reference for the formula engine. */
+export function definedReference(name: string, range: string): string {
+  const fixed = range.replaceAll(/([A-Z]+)([0-9]+)/g, "$$$1$$$2");
+  return `'${name.replaceAll("'", "''")}'!${fixed}`;
+}
+
 /** For a range already checked against WorkbookRange. Reject reversed endpoints. */
-function rectangle(range: string): { start: Position; end: Position; count: number } | undefined {
+export function rectangle(
+  range: string,
+): { start: Position; end: Position; count: number } | undefined {
   const [first = "", last = first] = range.split(":");
   const start = position(first);
   const end = position(last);

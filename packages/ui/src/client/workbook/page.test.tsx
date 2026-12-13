@@ -2,7 +2,7 @@ import type { LiveApp } from "@dipper/core/browser";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "bun:test";
 import { appPageApi } from "../../../test/client/pages/app-page-fixtures.ts";
-import { appSummary } from "../../../test/client/fake-api.ts";
+import { appSummary, draftView } from "../../../test/client/fake-api.ts";
 import { reportWrote } from "../data/change-signal.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
 import { SheetTabs } from "./tabs.tsx";
@@ -69,4 +69,62 @@ test("an editor can name and add a blank sheet, reserving existing names regardl
   fireEvent.change(name, { target: { value: "Forecast" } });
   fireEvent.click(submit);
   expect(add).toHaveBeenCalledWith("Forecast");
+});
+
+test("reviews the exact workbook draft and names its consumers before publishing", async () => {
+  const plan = {
+    ...app,
+    can: { ...app.can, edit: true },
+    draft: { version: 7, published: true, changes: 1, updatedAt: "2026-01-01" },
+  };
+  const output = {
+    id: "total",
+    name: "quarter_total",
+    range: "C2",
+    protected: true,
+    sheetId: tab.id,
+    consumers: ["Leadership"],
+  };
+  const view = draftView(plan, {
+    version: 7,
+    outputs: [output],
+    review: {
+      outputs: [output],
+      total: 1,
+      changes: [
+        { sheet: "Sheet1", address: "C2", before: 2100, after: 2520, formula: "=SUM(A2:B2)" },
+      ],
+    },
+  });
+  const publishDraft = vi.fn(async () =>
+    Promise.resolve({ app: appSummary(plan.id, plan.title), message: "Published." }),
+  );
+  const api = appPageApi(plan, { getDraft: async () => Promise.resolve(view), publishDraft });
+  render(<AppPage api={api} id={app.id} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Review draft" }));
+  expect(await screen.findByText("quarter_total")).toBeDefined();
+  expect(screen.getByText(/Leadership/)).toBeDefined();
+  expect(screen.getByText("=SUM(A2:B2)")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+  expect(publishDraft).toHaveBeenCalledWith(app.id, 7);
+});
+
+test("a linked tab identifies its source and read-only state beside the visible grid", async () => {
+  const workbook: NonNullable<LiveApp["workbook"]> = {
+    version: 1,
+    revision: 1,
+    sheets: [
+      {
+        id: "stable",
+        kind: "output",
+        name: "Revenue",
+        label: "Operating plan · quarter_revenue",
+        cells: {},
+        source: { app: "operating-plan", id: "quarter" },
+      },
+    ],
+  };
+  render(<AppPage id={app.id} api={appPageApi({ ...app, workbook })} />);
+  expect(await screen.findByText("Read-only")).toBeDefined();
+  expect(screen.getByText(/Operating plan · quarter_revenue/)).toBeDefined();
 });

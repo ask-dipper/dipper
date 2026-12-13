@@ -1,5 +1,6 @@
 import Type from "typebox";
 import type { Person } from "../access/access.ts";
+import { publishedView } from "../apps/workbook/state.ts";
 import { findApp } from "../apps/files.ts";
 import { appCan } from "../apps/permissions.ts";
 import { AppId, AppSummary, OpenedApp, type App, type DraftInfo } from "@dipper/contracts";
@@ -56,6 +57,8 @@ export const appGet = defineCommand({
     const app = await findApp(context, id).catch(async (error: unknown) => {
       throw (await onlyADraft(context, id)) ?? error;
     });
-    return { result: opened(app, context.person, await draftInfo(context, app)) };
+    const view = await publishedView(context, app);
+    const result = opened(view.app, context.person, await draftInfo(context, app));
+    return { result: view.outputs ? { ...result, outputs: view.outputs } : result };
   },
 });

@@ -8,17 +8,14 @@ import { DateRangeValue } from "../dates/expression.ts";
 import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
 import { Color, Icon } from "./look.ts";
-import { Workbook } from "./workbook.ts";
+import { AppId } from "./id.ts";
+import { Workbook, OutputInfo } from "./workbook.ts";
 
 // Components (concept/apps.md#components) are in kinds/, a file for each kind.
 export { Component, type DataComponent } from "./kinds/index.ts";
 export { At, Name } from "./kinds/parts.ts";
 
-export const AppId = Type.String({
-  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$",
-  maxLength: 64,
-  description: "The app's folder name under apps/, such as weekly-sales.",
-});
+export { AppId } from "./id.ts";
 
 /** `$range` names an input. `$range.start` and `$range.end` name a date range's bounds. */
 const INPUT_REF = /^\$([a-z][a-z0-9_]*)(?:\.(start|end))?$/;
@@ -381,7 +378,12 @@ const { archived: _archived, ...liveProperties } = App.properties;
 
 /** An app as app.get returns it: its definition, and what the person may do with it. */
 export const LiveApp = Type.Object(
-  { ...liveProperties, can: AppCan, draft: Type.Optional(DraftInfo) },
+  {
+    ...liveProperties,
+    can: AppCan,
+    draft: Type.Optional(DraftInfo),
+    outputs: Type.Optional(Type.Array(OutputInfo)),
+  },
   strict,
 );
 export type LiveApp = Static<typeof LiveApp>;

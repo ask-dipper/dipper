@@ -3,6 +3,8 @@
 import { parentPort, workerData } from "node:worker_threads";
 import {
   Workbook,
+  addressOf,
+  definedReference,
   SHEET_ROWS,
   SHEET_COLUMNS,
   position,
@@ -58,6 +60,21 @@ async function recalculate(api: FUniver) {
   }
 }
 
+async function dependencies(api: FUniver) {
+  const trees = await api.getFormula().getAllDependencyTrees(4000);
+  return trees.map(({ row, column, subUnitId, rangeList }) => ({
+    sheetId: subUnitId,
+    address: addressOf(row, column),
+    sources: rangeList.map(({ sheetId, range }) => ({
+      sheetId,
+      firstRow: range.startRow,
+      lastRow: range.endRow,
+      firstColumn: range.startColumn,
+      lastColumn: range.endColumn,
+    })),
+  }));
+}
+
 async function evaluate(workbook: Workbook) {
   const engine = new Univer({ locale: LocaleType.EN_US, locales: { [LocaleType.EN_US]: {} } });
   try {
@@ -72,6 +89,12 @@ async function evaluate(workbook: Workbook) {
       sheetOrder: workbook.sheets.map(({ id }) => id),
       sheets: Object.fromEntries(workbook.sheets.map((sheet) => [sheet.id, sheetInput(sheet)])),
     });
+    for (const named of workbook.ranges ?? []) {
+      const sheet = workbook.sheets.find((item) => item.id === named.sheetId);
+      if (sheet) {
+        book.insertDefinedName(named.name, definedReference(sheet.name, named.range));
+      }
+    }
     await recalculate(api);
     if (book.getCircularReferences().length > 0) {
       return { problem: "Circular reference. Check the formulas before calculating again." };
@@ -87,7 +110,13 @@ async function evaluate(workbook: Workbook) {
         Object.fromEntries(formulas.map(([at]) => [at, sheet.getRange(at).getValue() ?? null])),
       ];
     });
-    return { values: Object.fromEntries(values), errors: book.getAllFormulaError().length };
+    return {
+      values: Object.fromEntries(values),
+      errors: book
+        .getAllFormulaError()
+        .map((e) => `${e.sheetName}!${addressOf(e.row, e.column)} ${e.errorType}`),
+      dependencies: await dependencies(api),
+    };
   } finally {
     engine.dispose();
   }

@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Name a spreadsheet range, link its published values from another workbook and protect the inputs that feed it. Review shared drafts before publishing while formatting and independent edits save immediately. Upgrade step: none.
 - Select cells in a spreadsheet and ask Dipper to explain or change them. Review the exact edits before approving and ask which formulas changed. Upgrade step: none.
 
 ## 0.7.2

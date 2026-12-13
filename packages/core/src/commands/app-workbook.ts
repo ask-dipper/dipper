@@ -11,11 +11,11 @@ import {
   WorkbookSaved,
   type App,
 } from "@dipper/contracts";
-import { editYaml } from "../apps/edit.ts";
+import { saveWorkbook } from "../apps/workbook/save.ts";
 import { appFile, openApp } from "../apps/files.ts";
-import { mustEdit } from "../apps/permissions.ts";
-import { calculate, impactOf, valueAt } from "../apps/workbook/calculate.ts";
-import { editWorkbook } from "../apps/workbook.ts";
+import { stateOf } from "../apps/workbook/state.ts";
+import { materialize } from "../apps/workbook/links.ts";
+import { calculate, valueAt } from "../apps/workbook/calculate.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -73,9 +73,10 @@ export const appWorkbookRead = defineCommand({
   role: "viewer",
   example: { app: "revenue-plan", sheetId: "sheet-1", range: "B2:D2", revision: 1 },
   run: async ({ app, sheetId, range, revision }, context) => {
-    const { workbook } = await openApp(context, app);
-    const sheet = workbook?.sheets.find((item) => item.id === sheetId);
-    if (!workbook || !sheet) {
+    const state = await stateOf(context, await openApp(context, app));
+    const workbook = await materialize(context, app, state.working);
+    const sheet = workbook.sheets.find((item) => item.id === sheetId);
+    if (!sheet) {
       throw new CommandError("invalid_input", "Choose a sheet from this workbook.");
     }
     if (workbook.revision !== revision) {
@@ -104,9 +105,9 @@ export const appWorkbookRead = defineCommand({
 export const appWorkbookEdit = defineCommand({
   name: "app.workbook.edit",
   description:
-    "Saves spreadsheet edits together, immediately. Read app.get for the workbook revision and sheet IDs. Add blank sheets, set row heights and column widths, replace cells including their formatting, or clear cells with null. Formulas start with = and reference tabs by name. To undo, send the returned undo as ops with the returned revision. A conflict requires reading again.",
+    "Edits a spreadsheet atomically. Protected changes go into the shared draft, including changes to inputs feeding those outputs. Use app.get or, when there is a draft, app.draft.get for the current revision and sheet IDs. Add blank sheets, set row heights and column widths, replace cells including their formatting, or clear cells with null. Formulas start with = and reference tabs by name. To undo, send the returned undo as ops with the returned revision. A conflict requires reading again.",
   guidance:
-    "Use for spreadsheet apps only. Preserve the rest of a cell when changing the formula, value or formatting. Never send a formula's calculated value.",
+    "Use for spreadsheet apps only. Preserve the rest of a cell when changing the formula, value or formatting. Never send a formula's calculated value. Use defineRange for a named output and addOutput to link to a published range in another workbook. If a draft is returned, explain its impact and offer Review.",
   input: Type.Object(
     {
       app: AppId,
@@ -136,24 +137,5 @@ export const appWorkbookEdit = defineCommand({
       },
     ],
   },
-  run: async ({ app: id, revision, ops, report }, context) => {
-    const result = await changeRepoFile(context, appFile(id), async (before) => {
-      const app = await openApp(context, id);
-      mustEdit(app, context.person);
-      if (before === undefined || app.workbook === undefined) {
-        throw new CommandError("invalid_input", "Choose a spreadsheet app.");
-      }
-      const { workbook, undo } = editWorkbook(app.workbook, revision, ops);
-      const impact =
-        report === true || context.surface.name === "chat"
-          ? await impactOf(app.workbook, workbook)
-          : undefined;
-      return {
-        text: editYaml(before, [{ key: "workbook", value: workbook }]),
-        message: `Edit spreadsheet "${app.title}"`,
-        result: { revision: workbook.revision, undo, ...(impact === undefined ? {} : { impact }) },
-      };
-    });
-    return { result };
-  },
+  run: async (input, context) => ({ result: await saveWorkbook(context, input) }),
 });
