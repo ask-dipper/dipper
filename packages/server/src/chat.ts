@@ -25,12 +25,13 @@ import {
   Rating,
   type Capture,
   type FeedbackStore,
+  type RenderScope,
 } from "@dipper/core";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { attachmentRefusal, sendImage } from "./chat-images.ts";
-import { refuseNobody, type RequestPerson } from "./person.ts";
+import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
 import { sseWriter } from "./sse-writer.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
@@ -168,11 +169,11 @@ function refusalOf(
   return attachments === undefined ? undefined : { status: 400, body: attachments };
 }
 
-export function renderAllowed(person: RequestPerson, request: Request): boolean {
+export function renderAllowed(scope: RenderScope, request: Request): boolean {
   return (
-    person.renderScope?.kind === "answer" &&
-    person.renderScope.conversation === idOf(request) &&
-    person.renderScope.callId === String(request.params["callId"])
+    scope.kind === "answer" &&
+    scope.conversation === idOf(request) &&
+    scope.callId === String(request.params["callId"])
   );
 }
 
@@ -184,7 +185,7 @@ function credentialRefusal(
   if (person.via === "token") {
     return NO_TOKENS;
   }
-  if (person.via === "render" && (!allowRender || !renderAllowed(person, request))) {
+  if (person.via === "render" && (!allowRender || !renderAllowed(person.scope, request))) {
     return NO_RENDER;
   }
   return undefined;
@@ -418,9 +419,6 @@ function rateAnswer(feedback: FeedbackStore): Handler {
     done(response);
   };
 }
-
-const isInteractive = (person: RequestPerson | undefined): person is RequestPerson =>
-  person !== undefined && (person.via === "picker" || person.via === "session");
 
 async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
   const { agent, whoIs } = options;

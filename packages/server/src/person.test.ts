@@ -65,6 +65,14 @@ describe("identify", () => {
     expect(await identify(hosted, signIn)(token("Bearer maya@acme.com"))).toBeUndefined();
   });
 
+  it("keeps the signed answer and conversation together on a render request", async () => {
+    const scope = { kind: "answer" as const, conversation: "weekly-review", callId: "a1" };
+    const claims = { email: "sam@acme.com", scope };
+    const cookie = `${RENDER_COOKIE}=${signRenderToken(SECRET, claims)}`;
+    const person = await identify(hosted, signIn)({ query: {}, headers: { cookie } });
+    expect(person).toEqual({ via: "render", ...claims });
+  });
+
   it("accepts a valid render cookie authoritatively over ?as and session, and rejects unlisted or bad ones", async () => {
     const scope = { kind: "app" as const, app: "weekly-sales" };
     const valid = signRenderToken(SECRET, { email: "sam@acme.com", scope });
@@ -80,7 +88,7 @@ describe("identify", () => {
         hosted,
         signIn,
       )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${valid}` } }),
-    ).toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
+    ).toEqual({ email: "sam@acme.com", via: "render", scope });
 
     // A valid render cookie takes precedence over ?as= (e.g. an app input named `as`) and session.
     expect(
@@ -91,7 +99,7 @@ describe("identify", () => {
         query: { as: "maya@acme.com" },
         headers: { cookie: `session=maya@acme.com; ${RENDER_COOKIE}=${valid}` },
       }),
-    ).toEqual({ email: "sam@acme.com", via: "render", renderScope: scope });
+    ).toEqual({ email: "sam@acme.com", via: "render", scope });
 
     expect(
       await identify(

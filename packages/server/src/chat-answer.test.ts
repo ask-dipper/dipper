@@ -152,12 +152,15 @@ it("mints a scoped render token on hosted servers and restricts render cookies t
   });
   expect(ownAnswer).toEqual({ status: 200, body: { ok: true, result: ANSWER } });
 
-  const theme = await callJson(port, "/api/commands/theme.get", {
-    method: "POST",
-    body: {},
-    headers: { cookie: `${RENDER_COOKIE}=${token}` },
-  });
-  expect(theme.status).toBe(200);
+  const read = async (name: string, credential: string) =>
+    callJson(port, `/api/commands/${name}`, {
+      method: "POST",
+      body: {},
+      headers: { cookie: `${RENDER_COOKIE}=${credential}` },
+    });
+  expect((await read("theme.get", token)).status).toBe(200);
+  expect((await read("calendar.get", token)).status).toBe(200);
+  expect((await read("event.list", token)).status).toBe(403);
 
   // Full conversation history, another callId, another conversation, app commands, and downloads are refused.
   const fullHistory = await callJson(port, `/api/chat/conversations/${id}`, {
@@ -197,6 +200,9 @@ it("mints a scoped render token on hosted servers and restricts render cookies t
   expect(withAppToken.status).toBe(403);
 
   // An app render token allows reads for its own app, but refuses other apps and CSV downloads.
+  expect((await read("theme.get", appToken)).status).toBe(200);
+  expect((await read("calendar.get", appToken)).status).toBe(200);
+  expect((await read("event.list", appToken)).status).toBe(200);
   const ownApp = await callJson(port, "/api/commands/app.get", {
     method: "POST",
     body: { app: "weekly-sales" },
