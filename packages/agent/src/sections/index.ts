@@ -1,10 +1,11 @@
 // The prompt sections, in an order that keeps the AI model provider's prompt cache warm: what
 // changes least comes first. Pi Durable sends a section again only when its text changes, as a
 // new system entry where it changed, so the page context and the clock, which change most, go last.
-import { escapeClosingTag, readBrandContextForModel, skillsFor, type Context } from "@dipper/core";
+import { skillsFor } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
 import { catalog, remotePrompt, type AgentContext } from "../support/context.ts";
+import { brandContext } from "./brand.ts";
 import { suggest } from "./discovery.ts";
 import { openingCommands } from "./opening-activity.ts";
 import { clockText } from "../conversations/clock.ts";
@@ -15,26 +16,6 @@ import { personSection } from "./person.ts";
 import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
 import { toolGuidance } from "../tools/commands.ts";
 import { setSections, sharedRules } from "./sets.ts";
-
-/** How much of context.md the agent reads (concept/business-context.md#brand-context). */
-const BRAND_WORDS = 1000;
-
-/**
- * The brand's context.md, cut at BRAND_WORDS, or undefined when the repo has none. A closing tag
- * inside the file can't end its section early.
- */
-export async function brandContext({ repoDir, person }: Context): Promise<string | undefined> {
-  const file = await readBrandContextForModel(repoDir, person.groups);
-  if (file === undefined) {
-    return undefined;
-  }
-  const text = escapeClosingTag(file, "brand-context");
-  const words = text.trim().split(/\s+/);
-  if (words.length <= BRAND_WORDS) {
-    return text.trim();
-  }
-  return `${words.slice(0, BRAND_WORDS).join(" ")}\n(context.md is cut here, at ${String(BRAND_WORDS)} words.)`;
-}
 
 type Render = (input: PromptInput, context: PiContext) => Promise<string | undefined>;
 
