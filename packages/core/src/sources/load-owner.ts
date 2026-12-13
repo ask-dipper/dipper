@@ -9,10 +9,11 @@ import { hasPerTableLoads, type Placement } from "./placement.ts";
 function configuredJobs(preset: Preset, text: string | undefined) {
   const path = ["sources", preset.source];
   const jobs = new Map<string, string[]>();
+  const templates = preset.loads.filter((job) => job.includes(TABLE));
   for (const connection of namesUnder(text, path)) {
     const tables = namesUnder(text, [...path, connection, "tables"]);
     for (const table of tables) {
-      for (const template of preset.loads.filter((job) => job.includes(TABLE))) {
+      for (const template of templates) {
         const job = template.replaceAll(CONNECTION, connection).replaceAll(TABLE, table);
         jobs.set(job, [...(jobs.get(job) ?? []), connection]);
       }
@@ -31,20 +32,24 @@ function unique(job: string, owners: readonly string[]): string | undefined {
   return owners[0];
 }
 
-export function connectionOfLoad(
-  preset: Preset,
-  job: string,
-  text: string | undefined,
-): string | undefined {
-  const template = preset.loads.find((pattern) => isJob(pattern, job));
-  if (template?.includes(CONNECTION) !== true) {
-    return undefined;
-  }
-  if (template.includes(TABLE)) {
-    return unique(job, configuredJobs(preset, text).get(job) ?? []);
-  }
-  const [before = "", after = ""] = template.split(CONNECTION);
-  return job.slice(before.length, job.length - after.length);
+export type ConnectionOfLoad = (preset: Preset, job: string) => string | undefined;
+
+/** Resolve any number of jobs against one reading of client.yaml. Only a requested job can conflict. */
+export function connectionsIn(text: string | undefined): ConnectionOfLoad {
+  const byPreset = new Map<Preset, Map<string, string[]>>();
+  return (preset, job) => {
+    const template = preset.loads.find((pattern) => isJob(pattern, job));
+    if (template?.includes(CONNECTION) !== true) {
+      return undefined;
+    }
+    if (template.includes(TABLE)) {
+      const jobs = byPreset.get(preset) ?? configuredJobs(preset, text);
+      byPreset.set(preset, jobs);
+      return unique(job, jobs.get(job) ?? []);
+    }
+    const [before = "", after = ""] = template.split(CONNECTION);
+    return job.slice(before.length, job.length - after.length);
+  };
 }
 
 function ownedNames(placement: Placement, text: string | undefined): Set<string> {

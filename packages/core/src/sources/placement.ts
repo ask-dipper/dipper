@@ -60,6 +60,6 @@ export function loadNameForTable(placement: Placement, table: string): string | 
   return template?.replaceAll(TABLE, table);
 }
 
-/** Whether this placement registers one Dagster load per listed table. */
-export const hasPerTableLoads = (placement: Placement): boolean =>
-  placement.loads.some((template) => template.includes(TABLE));
+/** Whether a preset or its placement registers one Dagster load per listed table. */
+export const hasPerTableLoads = ({ loads }: Pick<Placement, "loads">): boolean =>
+  loads.some((template) => template.includes(TABLE));
