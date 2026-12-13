@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -26,7 +27,7 @@ export interface Inspector {
 
 const Selection = createContext<Inspector | undefined>(undefined);
 export const InspectionProvider = Selection.Provider;
-export function useInspector(): Inspector | undefined {
+function useInspector(): Inspector | undefined {
   return useContext(Selection);
 }
 
@@ -45,6 +46,18 @@ function useTrail(store: OpenAppStore) {
     store.inspected.set(id);
   }, [id, store]);
   return { trail, setTrail, reading, read, id };
+}
+
+// Opening the dock is the middle of shortcuts such as G, J, N. Keep the
+// listener stable across the open so it can still handle the final key.
+function useChatToggle(visible: boolean, setOpen: (show: boolean) => void) {
+  const shown = useRef(visible);
+  useLayoutEffect(() => {
+    shown.current = visible;
+  }, [visible]);
+  return useCallback(() => {
+    setOpen(!shown.current);
+  }, [setOpen]);
 }
 
 export function useDockSelection(
@@ -73,9 +86,7 @@ export function useDockSelection(
   const close = useCallback(() => {
     setOpen(false);
   }, [setOpen]);
-  const toggle = useCallback(() => {
-    setOpen(open !== true || reading);
-  }, [open, reading, setOpen]);
+  const toggle = useChatToggle(open === true && !reading, setOpen);
   const inspector: Inspector = {
     id,
     reading: reading && id !== undefined,
@@ -150,7 +161,7 @@ export function InspectionTabs(): ReactNode {
     );
   }
   const tab =
-    "h-7 rounded-chip px-2 text-xs font-medium whitespace-nowrap text-fg-2 hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm";
+    "h-7 rounded-chip px-2 text-xs font-medium whitespace-nowrap text-fg-2 hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card";
   return (
     <div role="group" aria-label="Panel" className="flex gap-0.5 rounded-control bg-sunken p-0.5">
       <button className={tab} type="button" aria-pressed={viewer.reading} onClick={viewer.read}>
