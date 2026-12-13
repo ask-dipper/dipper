@@ -4,9 +4,9 @@ The repo's [ARCHITECTURE.md](../../ARCHITECTURE.md) draws the chat agent as one 
 opens it. [AGENTS.md](AGENTS.md) says where things are; this page shows how a message moves through
 the agent, and how its folders lean on each other.
 
-The agent is about 11,000 lines, not counting tests. It is the only package that imports Pi
+The agent is about 12,400 lines, not counting tests. It is the only package that imports Pi
 Durable, and nothing it exports names a Pi type, so Pi could be swapped without touching the rest.
-The numbers below were measured on 2026-12-05 by counting the relative imports between folders of
+The numbers below were measured on 2026-12-13 by counting the relative imports between folders of
 `src/`, leaving out tests. They will drift, and the shape matters more than the exact counts.
 
 ## The pieces
@@ -57,20 +57,23 @@ flowchart TB
   class server,pi,core,model out
 ```
 
-| Folder           | Lines | What it holds                                                          |
-| ---------------- | ----- | ---------------------------------------------------------------------- |
-| `conversations/` | 2,200 | Conversation documents, messages, questions, and the speed   |
-| `chat/`          | 800   | History and streamed events assembled for the browser                  |
-| `hooks/`         | 2,100 | Asking before a write, the judge, run limits, labeling results         |
-| `routines/`      | 900   | Turns a routine starts on a schedule, and what each may do unasked     |
-| `tools/`         | 800   | The tools the AI model calls                                           |
-| `sections/`      | 700   | The prompt: Dipper's rules, command sets, the brand's context          |
-| `usage/`         | 600   | AI model spend against the month's caps, and traces                    |
-| `attachments/`   | 500   | Pasted images, CSV files, and a chart's bar                            |
-| `follow/`        | 400   | Runs the agent started, kept with their conversation                   |
-| `phrases/`       | 200   | The few exact phrases Dipper settles itself                            |
-| `plans/`         | 100   | Checking a plan's steps against the runs they stand for                |
-| Top files        | 1,400 | `agent.ts`, `index.ts`, `browser.ts`, `runtime.ts`, `extension.ts`, ... |
+| Folder             | Lines | What it holds                                                          |
+| ------------------ | ----- | ---------------------------------------------------------------------- |
+| `conversations/`   | 2,500 | Conversation documents, messages, questions, and the speed             |
+| `hooks/`           | 2,000 | Asking before a write, the judge, run limits, labeling results         |
+| `routines/`        | 900   | Turns a routine starts on a schedule, and what each may do unasked     |
+| `sections/`        | 900   | The prompt: Dipper's rules, command sets, the brand's context          |
+| `chat/`            | 800   | History and streamed events assembled for the browser                  |
+| `tools/`           | 700   | The tools the AI model calls                                           |
+| `support/`         | 700   | Dipper Pi on the Mac, and the workspace reads both agents share        |
+| `usage/`           | 600   | AI model spend against the month's caps, and traces                    |
+| `attachments/`     | 500   | Pasted images, CSV files, and a chart's bar                            |
+| `follow/`          | 500   | Runs the agent started, kept with their conversation                   |
+| `command-runtime/` | 300   | Tool names, and running a call through the registry                    |
+| `phrases/`         | 200   | The few exact phrases Dipper settles itself                            |
+| `content/`         | 100   | Reading Pi text blocks and tool results, and Dipper's notes            |
+| `plans/`           | 100   | Checking a plan's steps against the runs they stand for                |
+| Top files          | 1,600 | `agent.ts`, `index.ts`, `browser.ts`, `runtime.ts`, `extension.ts`, ... |
 
 ## One message, start to finish
 
@@ -133,8 +136,12 @@ flowchart LR
 
 ## How the folders actually lean
 
-The original audit found a large folder-level loop around `conversations/`. Counts below are
-from that audit. `chat/history.ts` and `chat/events.ts` now sit in `chat/` and combine records from conversations, attachments, routines, followed runs, and settled phrases.
+The original audit found one loop through 9 of the 10 folders, around `conversations/`. On
+2026-12-13 it has split in two: `phrases/` and `tools/` no longer sit in a loop with
+`conversations/`, and nothing in `conversations/` imports them. What is left is a storage loop
+(conversations, routines, follow, usage, the command runtime and `support/`) and a small prompt
+loop (hooks, tools and sections). The numbers count relative imports, leaving out tests; the
+dashed arrows are the ones that close a loop.
 
 ```mermaid
 flowchart LR
@@ -147,30 +154,44 @@ flowchart LR
   phrases["phrases"]
   usage["usage"]
   sections["sections"]
+  chat["chat"]
+  commandRuntime["command-runtime/"]
+  support["support/"]
 
-  hooks --> conv
-  hooks --> routines
-  conv --> attach
+  hooks -- 19 --> conv
+  hooks -- 4 --> routines
+  conv -- 8 --> attach
   attach --> content["content/"]
-  conv --> content
-  routines -- 8 --> conv
-  conv -- 4 --> routines
-  follow -- 3 --> conv
-  conv -- 3 --> follow
-  phrases -- 4 --> conv
-  conv -- 2 --> phrases
+  conv -- 7 --> content
+  routines -- 6 --> conv
+  conv -. 2 .-> routines
+  follow -- 4 --> conv
+  conv -. 2 .-> follow
+  phrases -- 2 --> conv
   tools -- 4 --> conv
-  conv -- 1 --> tools
   usage --> conv
-  hooks --> commandRuntime["command-runtime/"]
-  tools --> commandRuntime
-  tools -- 6 --> hooks
-  sections -- 3 --> conv
+  routines -- 2 --> usage
+  conv -- 4 --> commandRuntime
+  commandRuntime -. 1 .-> follow
+  follow -- 2 --> commandRuntime
+  commandRuntime -- 2 --> support
+  support -. 3 .-> conv
+  hooks -- 6 --> commandRuntime
+  tools -- 5 --> commandRuntime
+  tools -- 4 --> hooks
+  hooks -. 1 .-> sections
+  sections -- 1 --> tools
+  sections -- 4 --> conv
+  chat -- 8 --> conv
+  chat -- 5 --> attach
+  chat -- 4 --> routines
+  chat --> follow
+  chat --> phrases
 
   classDef hub fill:#1f2a44,stroke:#1f2a44,color:#ffffff
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   class conv hub
-  class hooks,tools,attach,routines,follow,phrases,usage,sections,content work
+  class hooks,tools,attach,routines,follow,phrases,usage,sections,content,chat,commandRuntime,support work
 ```
 
 What this says:
@@ -190,8 +211,8 @@ What this says:
   the same preview. `hooks/wordings.ts` turns it into the question the person sees.
 - **Hooks and tools share a command runtime.** `command-runtime/` owns tool names and executes
   registry calls for both. The batch tools use the write hook's approval logic.
-- **The top files are clean.** `extension.ts` imports only hooks, sections, and tools, and
-  `index.ts` and `browser.ts` are the only ways in. The loop is all inside.
+- **The top files are clean.** `extension.ts` imports only hooks, sections, tools, and the
+  command runtime, and `index.ts` and `browser.ts` are the only ways in. The loops are all inside.
 
 ## Where to start reading the agent
 
