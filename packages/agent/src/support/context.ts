@@ -75,11 +75,17 @@ async function runRemote(
     name === "answer.chart" && Value.Check(ChartRef, input)
       ? await as.chartResult?.(input.source.ref)
       : undefined;
-  return supportCommand(workspace, name, input, {
-    conversation: as.origin?.conversation,
-    confirmed: name === "web.read" ? allowedHost(hosts, input) : answered,
-    chart,
-  });
+  return supportCommand(
+    workspace,
+    name,
+    input,
+    {
+      conversation: as.origin?.conversation,
+      confirmed: name === "web.read" ? allowedHost(hosts, input) : answered,
+      chart,
+    },
+    as.onCodeAsks,
+  );
 }
 
 const FileNotes = Type.Array(Type.Object({ type: Type.Literal("text"), text: Type.String() }));

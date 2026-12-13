@@ -12,52 +12,38 @@ import type {
 } from "@earendil-works/pi-durable";
 import {
   asksFirst,
-  commandsOn,
   grantMatches,
   grantTargetOf,
   mayRun,
-  unreadVersion,
   type Command,
   type Routine,
   type RoutineGrantTarget,
   type RunAsk,
-  type Surface,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
-import { PageDoc, type CommandCall, type PendingGrant } from "../conversations/docs.ts";
 import { openQuestions } from "../conversations/questions-state.ts";
-import { resultIn, textBlocks } from "../content/blocks.ts";
-import { isCode } from "../conversations/shown.ts";
+import type { CommandCall, PendingGrant } from "../conversations/docs.ts";
+import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
+import { checkSetRules } from "./set-rules.ts";
+import {
+  batchProblem,
+  canonical,
+  chatWrite,
+  selectionProblem,
+  writeRefusal,
+} from "./write-checks.ts";
 import {
   pendingGrantOf,
   recurringRoutineFor,
   routineGrantOption,
 } from "../routines/routine-grants.ts";
 import { ownerContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
-import { CODE_RUN, inputOf, sourceOf, type Call } from "../command-runtime/command-names.ts";
+import { CODE_RUN, inputOf, sourceOf } from "../command-runtime/command-names.ts";
 import { ALLOW_ONCE } from "../conversations/permission-choices.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
-
-const CHAT: Surface = { name: "chat" };
-
-/** JSON with object keys sorted, so the same input always gives the same text. */
-export function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, each: unknown) =>
-    typeof each === "object" && each !== null && !Array.isArray(each)
-      ? Object.fromEntries(Object.entries(each).toSorted(([a], [b]) => a.localeCompare(b)))
-      : each,
-  );
-}
-
-/** The chat's write or external command a call runs, if it runs one. */
-export function chatWrite(call: Call): Command | undefined {
-  const name = sourceOf(call);
-  const command = commandsOn(CHAT).find((each) => each.name === name);
-  return command === undefined || command.effects === "read" ? undefined : command;
-}
 
 /**
  * The command a call runs, with its input, when the call is a write or external command the
@@ -131,37 +117,6 @@ function writeOpenSpec(
   };
 }
 
-function writeRefusal(as: AgentContext, name: string, input: unknown): string | undefined {
-  return as.writeRefusal?.(name, input) ?? unreadVersion(name, input);
-}
-
-async function beforeWrite(
-  write: { command: Command; input: unknown; as: AgentContext },
-  api: HookApi,
-  context: PiContext,
-) {
-  const reason = writeRefusal(write.as, write.command.name, write.input);
-  if (reason !== undefined) {
-    return { block: reason };
-  }
-  if (write.command.name === "app.workbook.edit" || write.command.name === "app.workbook.refresh") {
-    const page = await api.snapshot(PageDoc, api.conversationId, context);
-    const selection = page?.workbook;
-    const input = fieldsOf(write.input);
-    if (
-      selection &&
-      input.get("app") === selection.app &&
-      (selection.pending || input.get("revision") !== selection.revision)
-    ) {
-      return {
-        block:
-          "Check the selection with the person before editing. It was unsaved or its revision differs from this edit. Have them finish saving or reload, then send the selection again.",
-      };
-    }
-  }
-  return undefined;
-}
-
 /**
  * Refuses a write or external command that takes effect straight away, and asks the person. Their
  * Allow runs the call kept here, so the AI model never runs one itself. A write to a draft runs
@@ -178,9 +133,11 @@ export async function checkWrite(
   if (write === undefined || !asksFirst(write.command, write.input)) {
     return undefined;
   }
-  const refusal = await beforeWrite(write, api, context);
-  if (refusal) {
-    return refusal;
+  const ask = { command: write.command.name, input: write.input };
+  const problem =
+    writeRefusal(write.as, ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
+  if (problem !== undefined) {
+    return { block: problem };
   }
   const routine = await recurringRoutineFor(write.as, api.conversationId);
   const key = { command: write.command.name, input: canonical(write.input) };
@@ -192,12 +149,24 @@ export async function checkWrite(
   }
   const id = `write-${call.id}`;
   const shown = await write.as.preview(key.command, write.input);
-  const { question, warehouse } = writeQuestion(key.command, write.input, shown);
+  const spec = writeOpenSpec(key, write.input, shown, routine);
+  const { question } = spec.question;
   const judged = { callId: call.id, command: write.command, input: write.input, question };
-  if (routine === undefined && !warehouse && (await runsUnasked(runtime, judged, api, context))) {
+  if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
-  const spec = writeOpenSpec(key, write.input, shown, routine);
+  await openWrite(runtime, { id, key, spec }, api, context);
+  return {
+    block: `Dipper asked the person whether to run ${key.command} with ${key.input}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
+  };
+}
+
+async function openWrite(
+  runtime: Runtime,
+  { id, key, spec }: { id: string; key: CommandCall; spec: WriteOpenSpec },
+  api: HookApi,
+  context: PiContext,
+): Promise<void> {
   await runtime.harness().commit(async (tx) => {
     await openQuestions(tx, api.conversationId, {
       id,
@@ -208,9 +177,6 @@ export async function checkWrite(
       ...(spec.testRun === undefined ? {} : { testRun: true }),
     });
   }, context);
-  return {
-    block: `Dipper asked the person whether to run ${key.command} with ${key.input}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
-  };
 }
 
 /** Keeps the exact calls the person can allow, whether from a code run, ask_together, or a cube draft batch. */
@@ -227,36 +193,58 @@ export async function keepBatch(
   }, context);
 }
 
-/** The changes a code run's result lists for the person's answer, if any. */
-function asksOf(call: ToolHookCall, result: ToolExecutionResult): readonly RunAsk[] {
-  if (sourceOf(call) !== CODE_RUN || result.isError === true) {
-    return [];
+/** Scripted writes always wait for an answer, even when a routine has a grant. */
+async function askScript(
+  runtime: Runtime,
+  call: ToolHookCall,
+  asks: readonly RunAsk[],
+  api: HookApi,
+  context: PiContext,
+): Promise<string> {
+  const rules = await checkSetRules(runtime, call, api, context, asks);
+  if (rules !== undefined) {
+    return `No changes listed under asks were queued for approval. ${rules.block}`;
   }
-  return resultIn(textBlocks(result.output ?? []), isCode)?.result.asks ?? [];
+  const as = await ownerContext(runtime, api, api.conversationId, context);
+  const problem = batchProblem(as, asks) ?? (await selectionProblem(asks, api, context));
+  if (problem !== undefined) {
+    return `No changes listed under asks were queued for approval. ${problem}`;
+  }
+  const [only] = asks;
+  if (only !== undefined && asks.length === 1) {
+    const { command, input } = only;
+    const key = { command, input: canonical(input) };
+    const shown = await as.preview(command, input);
+    // A script can neither use nor create a standing grant.
+    const spec = writeOpenSpec(key, input, shown, undefined);
+    await openWrite(runtime, { id: `write-${call.id}`, key, spec }, api, context);
+  } else {
+    const question = await runQuestion(as, asks);
+    await keepBatch(
+      runtime,
+      { conversationId: api.conversationId, callId: call.id },
+      { asks, question },
+      context,
+    );
+  }
+  return "Dipper asked the person about the changes the script listed under asks. End your turn now. If they allow them, Dipper runs them itself and their answer arrives as their next message with each result. Don't run them yourself.";
 }
 
-/**
- * After a code run, asks the person once about the changes it listed, and tells the AI model to
- * end its turn. Any other result passes as it is.
- */
 export async function askBatch(
   runtime: Runtime,
   call: ToolHookCall,
-  result: ToolExecutionResult,
+  result: CommandResult,
   { api, context }: { readonly api: HookApi; readonly context: PiContext },
 ): Promise<ToolExecutionResult> {
-  const asks = asksOf(call, result);
-  if (asks.length === 0) {
-    return result;
+  const { [CODE_ASKS]: asks, ...shown } = result;
+  if (
+    sourceOf(call) !== CODE_RUN ||
+    shown.isError === true ||
+    asks === undefined ||
+    asks.length === 0
+  ) {
+    return shown;
   }
-  const as = await ownerContext(runtime, api, api.conversationId, context);
-  const question = await runQuestion(as, asks);
-  await keepBatch(
-    runtime,
-    { conversationId: api.conversationId, callId: call.id },
-    { asks, question },
-    context,
-  );
-  const note = `Dipper asked the person once whether to run the ${String(asks.length)} changes the script listed under asks. End your turn now. If they allow it, Dipper runs them itself, one by one, and their answer arrives as their next message with each result. Don't run them yourself.`;
-  return { ...result, output: [...(result.output ?? []), { type: "text", text: note }] };
+  const note = await askScript(runtime, call, asks, api, context);
+  return { ...shown, output: [...(shown.output ?? []), { type: "text", text: note }] };
 }

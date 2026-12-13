@@ -63,6 +63,13 @@ describe("AUTO_ALLOW_POLICY", () => {
 });
 
 describe("mayAutoAllow", () => {
+  it("requires a separate question with the sample for any warehouse addition", () => {
+    const edit = named("app.workbook.edit");
+    const cells = { op: "setCells" };
+    expect(mayAutoAllow(edit, { ops: [cells] })).toBe(true);
+    expect(mayAutoAllow(edit, { ops: [cells, { op: "addWarehouse" }] })).toBe(false);
+  });
+
   it("lets a model removal and a publish be judged", () => {
     expect(mayAutoAllow(named("cube.remove"), { cube: "coverage" })).toBe(true);
     expect(mayAutoAllow(named("app.publish"), { app: "weekly-sales", version: 3 })).toBe(true);

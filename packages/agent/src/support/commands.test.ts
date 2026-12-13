@@ -156,3 +156,26 @@ test("refuses unrecognised workspace replies and network errors without leaking 
     expect(JSON.stringify(answer)).not.toContain("private");
   }
 });
+
+test("keeps the workspace's exact script inputs separate from the masked reply", async () => {
+  const { workspace, control } = fixture();
+  const command = "access.person.invite";
+  const codeAsks = [{ command, input: { email: "new@example.org" } }];
+  const result = {
+    label: "Analysis",
+    printed: "",
+    ms: 1,
+    calls: [{ command, ok: true }],
+    asks: [{ command, input: { email: "[email]" } }],
+  };
+  const reply = { ok: true, result, codeAsks };
+  control.result = reply;
+  const kept: unknown[] = [];
+  const answer = await supportCommand(workspace, "code.run", { code: "..." }, {}, (asks) => {
+    kept.push(...asks);
+  });
+  expect(kept).toEqual(codeAsks);
+  expect(answer).toEqual({ ok: true, result });
+  control.result = { ok: true, result };
+  expect((await supportCommand(workspace, "code.run", { code: "..." })).ok).toBe(false);
+});

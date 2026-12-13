@@ -67,6 +67,28 @@ describe("code.run", () => {
     expect(printed).toContain("A code run has no command named token.list.");
   });
 
+  it("refuses web reads before reaching the reader", async () => {
+    let reads = 0;
+    const web = {
+      read: async (url: string) => {
+        reads += 1;
+        return Promise.resolve({ url, text: "page" });
+      },
+    };
+    const sandbox = fakeSandbox(async (run) => {
+      await run.read();
+      run.write(callLine("web.read", { url: "https://example.com/" }));
+      run.write(doneLine({ printed: await run.read() }));
+    });
+    const result = await codeRun?.execute({ code: "..." }, chat({ sandbox, web }));
+    expect(reads).toBe(0);
+    expect(result).toMatchObject({
+      ok: true,
+      result: { calls: [{ command: "web.read", ok: false }] },
+    });
+    expect(JSON.stringify(result)).toContain("A code run has no command named web.read");
+  });
+
   it("hands back the script's error with what it printed", async () => {
     const sandbox = fakeSandbox(async (run) => {
       await run.read();

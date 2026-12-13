@@ -37,6 +37,11 @@ function onProfile(profile: McpProfile, command: Command): boolean {
   return command.mcp === undefined || (command.mcp === "developer" && profile === "developer");
 }
 
+/** Scripts cannot start another run or bypass the question before opening a new host. */
+function inSandbox(command: Command): boolean {
+  return command.agent !== false && command.chatOnly !== true && command.name !== "web.read";
+}
+
 /**
  * Whether the surface offers the command. The external MCP offers the read and write commands
  * with an MCP adapter for the connection's profile (concept/external-mcp.md), and the in-app agent
@@ -53,8 +58,7 @@ export function offers(surface: Surface, command: Command): boolean {
     case "chat":
       return command.agent !== false;
     case "sandbox":
-      // A run calls what the agent may, and never starts another run.
-      return command.agent !== false && command.chatOnly !== true;
+      return inSandbox(command);
     case "cli":
     case "web":
       return command.chatOnly !== true;

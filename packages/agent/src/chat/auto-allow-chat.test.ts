@@ -344,7 +344,14 @@ describe("what never runs without asking", () => {
       await run.read();
       run.write(doneLine({ printed: "done\n" }));
     });
-    const t = await started(MAYA, [runs("code.run", { code: "..." }, "call-1")], { sandbox });
+    const t = await started(
+      MAYA,
+      [
+        runs("command.describe", { name: "app.set" }, "describe-app"),
+        runs("code.run", { code: "..." }, "call-1"),
+      ],
+      { sandbox },
+    );
     await t.say("Rename weekly sales to Weekly revenue.");
     await t.asked(["write-call-1"]);
     expect(t.judge).not.toHaveBeenCalled();

@@ -1,7 +1,7 @@
 // A code run edits drafts, and the changes it lists that would ask the person first are asked
 // about once, after the run: a yes runs exactly those calls, one by one, and a no runs none
 // (concept/sandbox.md).
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { callLine, doneLine, fakeSandbox } from "@dipper/core";
@@ -9,7 +9,7 @@ import type { JsonObject, Message } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import { rulesFirst } from "../test/rules-first.ts";
-import { answerAfter, calls, testAgent, testRepo } from "../test/fixtures.ts";
+import { answerAfter, calls, questionsIn, runs, testAgent, testRepo } from "../test/fixtures.ts";
 import { sharedCube } from "../test/fixture-hooks.ts";
 import type { AgentEvent } from "../types.ts";
 
@@ -29,24 +29,29 @@ const script = (made: readonly [string, JsonObject][]) =>
   });
 
 const rename: [string, JsonObject] = ["app.set", { app: "weekly-sales", title: "Weekly revenue" }];
-const launch: [string, JsonObject] = [
-  "event.publish",
-  {
-    id: "spring-launch",
-    type: "launch",
-    title: "Launch",
-    dates: { start: "2026-03-05", end: "2026-03-07" },
-  },
+const describeApp: [string, JsonObject] = [
+  "app.set",
+  { app: "products", description: "Revenue by week" },
+];
+const email = "new@example.com";
+const access: [string, JsonObject] = [
+  "access.edit",
+  { ops: [{ op: "person.add", email, role: "viewer" }] },
 ];
 
-async function started(made: readonly [string, JsonObject][], seen: Message[][]) {
+async function started(made: readonly [string, JsonObject][], seen: Message[][], readRules = true) {
   const repoDir = await testRepo();
+  const file = join(repoDir, "access.yaml");
+  await writeFile(file, (await readFile(file, "utf8")).replace(", scopes: [pii]", ""));
+  const descriptions = readRules
+    ? made.map(([name], i) => runs("command.describe", { name }, `describe-${String(i)}`))
+    : [];
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-agent-data-"));
   const run = calls("run_command", { command: "code.run", input: { code: "..." } }, "call-1");
   const { agent } = await testAgent({
     repoDir,
     apiUrl: cube.apiUrl,
-    responses: rulesFirst([run, answerAfter(seen)]),
+    responses: rulesFirst([...descriptions, run, answerAfter(seen)]),
     dataDir,
     sandbox: script(made),
   });
@@ -55,22 +60,53 @@ async function started(made: readonly [string, JsonObject][], seen: Message[][])
   const stop = await agent.watch(MAYA, id, (event) => events.push(event));
   const appFile = join(repoDir, "apps", "weekly-sales", "app.yaml");
   const title = async () => /title: (.*)/.exec(await readFile(appFile, "utf8"))?.[1];
-  await agent.send(MAYA, id, { text: "Rename weekly sales and add the launch." });
+  await agent.send(MAYA, id, { text: "Rename weekly sales and describe Product performance." });
   await agent.idle(MAYA, id);
   const close = async () => {
     await stop();
     await agent.close();
   };
-  return { agent, id, events, title, close };
+  return { agent, id, events, title, close, file };
 }
 
 const lastAnswer = (seen: Message[][]) =>
   JSON.stringify((seen.at(-1) ?? []).findLast((message) => message.role === "user"));
 
 describe("a code run's changes that would ask", () => {
+  it("refuses a combined access change and app publish", async () => {
+    const seen: Message[][] = [];
+    const t = await started([access, ["app.publish", { app: "weekly-sales", version: 1 }]], seen);
+    expect(questionsIn(t.events)).toHaveLength(0);
+    expect(JSON.stringify(seen)).toContain("access.edit deletes data, changes who gets in");
+    await t.close();
+  });
+
+  it("delivers missing rules before asking about the listed writes", async () => {
+    const seen: Message[][] = [];
+    const t = await started([rename, access], seen, false);
+    expect(questionsIn(t.events)).toHaveLength(0);
+    expect(JSON.stringify(seen)).toContain("apps, access");
+    await t.close();
+  });
+
+  it("keeps a new address on the card and runs the exact input for an admin without pii", async () => {
+    const seen: Message[][] = [];
+    const t = await started([access], seen);
+    await eventually(() => {
+      expect(JSON.stringify(questionsIn(t.events))).toContain(email);
+    });
+    await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
+    await t.agent.idle(MAYA, t.id);
+    expect(await readFile(t.file, "utf8")).toContain(email);
+    const results = seen.flat().filter((m) => m.role === "toolResult");
+    expect(JSON.stringify(results)).toContain("[email]");
+    expect(JSON.stringify(results)).not.toContain(email);
+    await t.close();
+  });
+
   it("are asked about once after the run, each named, and run one by one on Allow", async () => {
     const seen: Message[][] = [];
-    const t = await started([rename, launch], seen);
+    const t = await started([rename, describeApp], seen);
     await eventually(() => {
       expect(t.events).toContainEqual<unknown>(
         expect.objectContaining({
@@ -80,12 +116,12 @@ describe("a code run's changes that would ask", () => {
           questions: [
             {
               header: "Permission",
-              question: "Make these 2 changes?",
+              question: "Set these 2 apps?",
               options: [
                 {
                   label: "Allow",
                   description:
-                    "- Rename Weekly sales\n- Publish: event.publish\n\nEach takes effect straight away, one by one.",
+                    "- Rename Weekly sales\n- Change the description of Product performance\n\nEach takes effect straight away, one by one.",
                 },
                 { label: "Don't allow", description: "Run none of them." },
               ],
@@ -103,7 +139,7 @@ describe("a code run's changes that would ask", () => {
     const answer = lastAnswer(seen);
     expect(answer).toContain("The person allowed these 2 calls.");
     expect(answer).toContain("1. app.set with");
-    expect(answer).toContain("2. event.publish with");
+    expect(answer).toContain("2. app.set with");
     for (const callId of ["write-call-1.1", "write-call-1.2"]) {
       expect(t.events).toContainEqual<unknown>(
         expect.objectContaining({ type: "tool_end", callId, ok: true }),
@@ -114,7 +150,7 @@ describe("a code run's changes that would ask", () => {
 
   it("run none of them when the person doesn't allow it", async () => {
     const seen: Message[][] = [];
-    const t = await started([rename, launch], seen);
+    const t = await started([rename, describeApp], seen);
     await eventually(() => {
       expect(t.events).toContainEqual<unknown>(expect.objectContaining({ id: "write-call-1" }));
     });

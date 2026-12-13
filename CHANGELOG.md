@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Ask Dipper keeps web reads outside scripts so each new site still needs your permission. Scripted changes now follow the same approval rules as other requests, including separate questions for access changes and warehouse tabs, and keep the exact email address you approve. Upgrade step: for Dipper Pi, update the workspace and Pi together.
 - Retrying a chat message keeps new questions open and avoids saving attachments twice. You can retry a failed answer without repeating a completed change. Dipper can keep checking a finished job while an earlier question waits for you. Upgrade step: none.
 - Routines that wait for approval or a load to finish now save the final summary and the full AI cost in one run. Upgrade step: none.
 

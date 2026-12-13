@@ -2,6 +2,8 @@
 // each command again on its chat surface, with its own current permissions.
 import {
   asksFirst,
+  CodeResult,
+  type Context,
   commandsOn,
   failure,
   maskContacts,
@@ -11,6 +13,7 @@ import {
 } from "@dipper/core";
 import { fieldsOf } from "../conversations/write-input.ts";
 import { CommandEnvelope } from "@dipper/core/browser";
+import Type from "typebox";
 import { Value } from "typebox/value";
 
 export interface CommandOptions {
@@ -48,8 +51,28 @@ function refused(code: string, message: string): Envelope {
   }
 }
 
+const Approval = Type.Object({ codeAsks: Type.Array(CodeResult.properties.asks.items) });
+
+/** Older workspaces only return the masked copy. Never turn it into an approval. */
+function collectAsks(reply: unknown, result: unknown, keep: Context["onCodeAsks"]): boolean {
+  if (!Value.Check(CodeResult, result)) {
+    return false;
+  }
+  if (result.asks === undefined || result.asks.length === 0) {
+    return true;
+  }
+  if (!Value.Check(Approval, reply) || reply.codeAsks.length !== result.asks.length) {
+    return false;
+  }
+  if (result.asks.some(({ command }, index) => reply.codeAsks[index]?.command !== command)) {
+    return false;
+  }
+  keep?.(reply.codeAsks);
+  return true;
+}
+
 /** Keep the Mac’s extra contact masking, even for a developer with access to contact details. */
-function answer(value: unknown): Envelope {
+function answer(name: string, value: unknown, keep: Context["onCodeAsks"]): Envelope {
   if (!Value.Check(CommandEnvelope, value)) {
     return failure("upstream", "The workspace returned an unreadable answer.");
   }
@@ -61,6 +84,12 @@ function answer(value: unknown): Envelope {
     return failure(
       "invalid_input",
       "The result is too large. Ask for fewer rows or a narrower range.",
+    );
+  }
+  if (name === "code.run" && !collectAsks(value, result, keep)) {
+    return failure(
+      "upstream",
+      "The workspace didn't return the exact changes for approval. Check the script's work before retrying.",
     );
   }
   return { ok: true, result: maskContacts(result), ...(asOf === undefined ? {} : { asOf }) };
@@ -88,6 +117,7 @@ export async function supportCommand(
   name: string,
   input: unknown,
   options: CommandOptions = {},
+  keep?: Context["onCodeAsks"],
 ): Promise<Envelope> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return failure("invalid_input", "Expected a JSON object.");
@@ -101,7 +131,7 @@ export async function supportCommand(
   }
   const refusal = workspaceRefusal(name, input);
   return refusal === undefined
-    ? sendCommand(workspace, command, input, options)
+    ? sendCommand(workspace, command, input, options, keep)
     : failure("invalid_input", refusal);
 }
 
@@ -110,6 +140,7 @@ async function sendCommand(
   command: Command,
   input: object,
   options: CommandOptions,
+  keep: Context["onCodeAsks"],
 ): Promise<Envelope> {
   const { name } = command;
   const asks = asksFirst(command, input) || name === "web.read";
@@ -128,7 +159,7 @@ async function sendCommand(
     const approved = command.draft === true || asks;
     const result = await workspace.post(name, copy, { ...options, confirmed: approved });
     await workspace.check();
-    return answer(result);
+    return answer(name, result, keep);
   } catch {
     return failure(
       "upstream",

@@ -381,11 +381,6 @@ export async function togetherQuestion(
 
 /** The one question for a code run's changes, each named as its own question would name it. */
 export async function runQuestion(as: AgentContext, asks: readonly RunAsk[]): Promise<Question> {
-  const [only] = asks;
-  if (only !== undefined && asks.length === 1) {
-    const shown = await as.preview(only.command, only.input);
-    return writeQuestion(only.command, only.input, shown);
-  }
   const named = await Promise.all(
     asks.map(async ({ command, input }) => {
       const names = await as.preview(command, input, "names");
