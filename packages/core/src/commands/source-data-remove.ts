@@ -13,7 +13,7 @@ import { startDrop } from "../loads/drops.ts";
 import { pipeFile, PipeName } from "../pipes/draft.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { fileLog } from "../repo/git.ts";
-import { hasSource } from "../sources/client-yaml.ts";
+import { clientBlocks } from "../sources/client-yaml.ts";
 import { presetNamed, readLibrary } from "../sources/library.ts";
 import { placementOf } from "../sources/placement.ts";
 import { Connection } from "../sources/schemas.ts";
@@ -61,7 +61,7 @@ async function droppingOf(
 /** Refuses while client.yaml turns the source on, or a run of its jobs is queued or running. */
 async function mustBeOff(context: Context, { name, path, owns, off }: Dropping): Promise<void> {
   const reasons: string[] = [];
-  if (hasSource(await readClientYaml(context), path)) {
+  if (clientBlocks(await readClientYaml(context)).has(path)) {
     reasons.push(`client.yaml turns it on: ${off} turns it off first.`);
   }
   const runs = await runsOf(context, owns);

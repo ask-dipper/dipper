@@ -8,7 +8,7 @@ import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { loadOnceReloaded, reloadUntilGone } from "../loads/reload.ts";
-import { hasSource, withoutSource, withSource } from "../sources/client-yaml.ts";
+import { clientBlocks, withoutSource, withSource } from "../sources/client-yaml.ts";
 import { FIRST_CADENCE } from "./checks.ts";
 import type { PipeDraft } from "./draft.ts";
 import { mustHaveKeyFor } from "./keys.ts";
@@ -43,7 +43,7 @@ export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<Tu
     context,
     async (before) => {
       await mustHaveKeyFor(context, draft);
-      if (hasSource(before, path)) {
+      if (clientBlocks(before).has(path)) {
         return { text: before, message: "", result: undefined };
       }
       const block = { schedule: { refresh: FIRST_CADENCE } };

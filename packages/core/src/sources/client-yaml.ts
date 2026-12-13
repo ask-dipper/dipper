@@ -110,20 +110,24 @@ function hasBlock(doc: Document, path: readonly string[]): boolean {
   return isMap(parent) && parent.has(path.at(-1));
 }
 
-/** Whether client.yaml has a block at the path, such as ["sources", "klaviyo"]. */
-export function hasSource(text: string | undefined, path: readonly string[]): boolean {
-  return text !== undefined && hasBlock(parseDocument(text), path);
+/** Read-only lookups for the sources, connections, tables and pipes in one client.yaml. */
+export interface ClientBlocks {
+  readonly has: (path: readonly string[]) => boolean;
+  readonly namesUnder: (path: readonly string[]) => string[];
 }
 
-/** The names client.yaml lists under the path, such as a source's connections. */
-export function namesUnder(text: string | undefined, path: readonly string[]): string[] {
-  if (text === undefined) {
-    return [];
-  }
-  const node: unknown = parseDocument(text).getIn(path, true);
-  return isMap(node)
-    ? node.items.map((pair) => String(isScalar(pair.key) ? pair.key.value : pair.key))
-    : [];
+/** A missing file has no blocks. Edits still require a valid document from parseClientYaml. */
+export function clientBlocks(text: string | undefined): ClientBlocks {
+  const doc = text === undefined ? undefined : parseDocument(text);
+  return {
+    has: (path) => doc !== undefined && hasBlock(doc, path),
+    namesUnder: (path) => {
+      const node: unknown = doc?.getIn(path, true);
+      return isMap(node)
+        ? node.items.map((pair) => String(isScalar(pair.key) ? pair.key.value : pair.key))
+        : [];
+    },
+  };
 }
 
 /** client.yaml with the source's block added at its path. */

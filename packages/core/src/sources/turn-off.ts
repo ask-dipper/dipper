@@ -21,7 +21,7 @@ import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { readsOf, withoutComments } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
-import { blockText, hasSource, namesUnder, withoutSource, withSource } from "./client-yaml.ts";
+import { blockText, clientBlocks, withoutSource, withSource } from "./client-yaml.ts";
 import { connectionsIn, fullyLoaded, ownsLoad, unchanged } from "./load-owner.ts";
 import { isJob, readStaging, type Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
@@ -113,7 +113,9 @@ async function stagingReaders(
   // read every connection, such as VeraCore's: they stop building only with the last connection.
   const shared =
     connection === undefined ||
-    namesUnder(clientYaml, ["sources", preset.source]).every((each) => each === connection);
+    clientBlocks(clientYaml)
+      .namesUnder(["sources", preset.source])
+      .every((each) => each === connection);
   const own = connection === undefined ? undefined : bySource[connection];
   const tables = Object.keys(own ?? (shared ? bySource[preset.source] : undefined) ?? {});
   return tables.length === 0 ? [] : failing(tables, models);
@@ -158,16 +160,17 @@ export function jobOf(
   presets: readonly Preset[],
   clientYaml: string | undefined,
 ): (job: string) => boolean {
+  const blocks = clientBlocks(clientYaml);
   const prefix = (...parts: string[]) => `${parts.join("_")}_`;
   const { preset, connection } = placement;
   const own = connection === undefined ? prefix(preset.source) : prefix(preset.source, connection);
   const others = presets.flatMap(({ source, connections }) =>
     connections
-      ? namesUnder(clientYaml, ["sources", source]).map((each) => prefix(source, each))
+      ? blocks.namesUnder(["sources", source]).map((each) => prefix(source, each))
       : [prefix(source)],
   );
   const owns = ownsLoad(placement, clientYaml);
-  const on = hasSource(clientYaml, placement.path);
+  const on = blocks.has(placement.path);
   const connectionOf = connectionsIn(clientYaml);
   const attributed = (job: string) =>
     preset.loads.some((template) => isJob(template, job)) &&
@@ -286,7 +289,7 @@ export async function turnOff(
   return changeLoadConfiguration(
     context,
     (before) => ({
-      text: hasSource(unchanged(before, checked ?? before), path)
+      text: clientBlocks(unchanged(before, checked ?? before)).has(path)
         ? withoutSource(before, path)
         : before,
       message,
@@ -333,7 +336,7 @@ export async function removeSource(
 ): Promise<RemovedSource> {
   const { path, label } = placement;
   const clientYaml = await readClientYaml(context);
-  if (!hasSource(clientYaml, path)) {
+  if (!clientBlocks(clientYaml).has(path)) {
     throw new CommandError("not_found", `${label} isn't on: client.yaml has no ${path.join(".")}.`);
   }
   const listed = context.loads === undefined ? [] : await context.loads.list(context.signal);

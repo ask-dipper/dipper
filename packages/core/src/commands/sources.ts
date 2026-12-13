@@ -10,8 +10,8 @@ import { readClientYaml } from "../loads/current.ts";
 import {
   blockOf,
   checkBlock,
-  hasSource,
-  namesUnder,
+  clientBlocks,
+  type ClientBlocks,
   neededSettings,
   settingsForSourceAdd,
 } from "../sources/client-yaml.ts";
@@ -49,8 +49,8 @@ function takenSettings(preset: Preset): Record<string, string> {
 }
 
 /** A named source's connections in client.yaml, each with its key. */
-async function connectionsOf(preset: Preset, settingsDir: string, clientYaml: string | undefined) {
-  const names = namesUnder(clientYaml, ["sources", preset.source]);
+async function connectionsOf(preset: Preset, settingsDir: string, blocks: ClientBlocks) {
+  const names = blocks.namesUnder(["sources", preset.source]);
   return Promise.all(
     names.map(async (connection) => ({
       connection,
@@ -60,7 +60,7 @@ async function connectionsOf(preset: Preset, settingsDir: string, clientYaml: st
 }
 
 /** The preset with the facts source.list shows. */
-async function entryOf(preset: Preset, settingsDir: string, clientYaml: string | undefined) {
+async function entryOf(preset: Preset, settingsDir: string, blocks: ClientBlocks) {
   const common = {
     source: preset.source,
     file: preset.file,
@@ -70,12 +70,12 @@ async function entryOf(preset: Preset, settingsDir: string, clientYaml: string |
     takes: takenSettings(preset),
   };
   if (preset.connections) {
-    const connections = await connectionsOf(preset, settingsDir, clientYaml);
+    const connections = await connectionsOf(preset, settingsDir, blocks);
     return { ...common, added: connections.length > 0, key: { set: false }, connections };
   }
   return {
     ...common,
-    added: hasSource(clientYaml, ["sources", preset.source]),
+    added: blocks.has(["sources", preset.source]),
     key: await keyStatus(settingsDir, preset.file),
   };
 }
@@ -94,7 +94,8 @@ export const sourceList = defineCommand({
   run: async (_input, context) => {
     const setup = sourcesOf(context);
     const [presets, clientYaml] = await Promise.all([readLibrary(setup), readClientYaml(context)]);
-    const entries = presets.map(async (each) => entryOf(each, setup.settingsDir, clientYaml));
+    const blocks = clientBlocks(clientYaml);
+    const entries = presets.map(async (each) => entryOf(each, setup.settingsDir, blocks));
     return { result: { sources: await Promise.all(entries) } };
   },
 });

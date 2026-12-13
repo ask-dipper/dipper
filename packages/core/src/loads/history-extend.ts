@@ -9,7 +9,7 @@ import type { LoadRunner } from "./runner.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { readClientYaml } from "./current.ts";
 import { historiesOf, loadsOf } from "./guard.ts";
-import { checkBlock, namesUnder, parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
+import { checkBlock, clientBlocks, parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
 import { readLibrary } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 
@@ -48,13 +48,14 @@ export async function historySetting(
     return undefined;
   }
   const presets = await readLibrary(context.sources);
+  const blocks = clientBlocks(text);
   const candidates = presets
     .filter(({ settings }) => settings.includes(START))
     .flatMap((preset) =>
       preset.connections
-        ? namesUnder(text, ["sources", preset.source]).map((connection) =>
-            placementOf(preset, connection),
-          )
+        ? blocks
+            .namesUnder(["sources", preset.source])
+            .map((connection) => placementOf(preset, connection))
         : [placementOf(preset, undefined)],
     );
   for (const source of candidates) {

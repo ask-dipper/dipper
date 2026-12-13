@@ -7,7 +7,7 @@ import { defineCommand } from "../command.ts";
 import { dbtRef } from "../dbt/reference.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { hasSource } from "../sources/client-yaml.ts";
+import { clientBlocks } from "../sources/client-yaml.ts";
 import { readStaging, type Staging } from "../sources/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import type { SourceTable } from "../sources/tables-result.ts";
@@ -85,10 +85,11 @@ export const sourceTables = defineCommand({
       );
     }
     const asked = { source, word: search?.trim().toLowerCase() ?? "" };
+    const blocks = clientBlocks(clientYaml);
     const sources = sourcesAsked(staging, source)
       .map((name) => ({
         source: name,
-        added: hasSource(clientYaml, ["sources", name]),
+        added: blocks.has(["sources", name]),
         tables: Object.entries(staging.by_source[name] ?? {})
           .toSorted(([a], [b]) => a.localeCompare(b))
           .flatMap(([table, columns]) => tableOf(table, columns, asked) ?? []),
