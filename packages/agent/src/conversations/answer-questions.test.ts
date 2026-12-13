@@ -3,7 +3,7 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
 import { expect, it, onTestFinished, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import type { RunAllowed } from "../hooks/allowed.ts";
+import type { RunAllowed } from "./write-answer.ts";
 import { ALLOW_ALWAYS_ROUTINE } from "./permission-choices.ts";
 import { answerQuestions } from "./answer-questions.ts";
 import { createConversation, ownConversation, type Store } from "./conversations.ts";

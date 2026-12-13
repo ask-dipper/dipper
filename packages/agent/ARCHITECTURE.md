@@ -148,8 +148,8 @@ flowchart LR
   usage["usage"]
   sections["sections"]
 
-  hooks -- 12 --> conv
-  conv -- 5 --> hooks
+  hooks --> conv
+  hooks --> routines
   conv --> attach
   attach --> content["content/"]
   conv --> content
@@ -179,6 +179,9 @@ What this says:
   through `conversations/`. The chat history and event modules assemble that state for the browser.
   `conversations/usage-marks.ts` keeps track of runs that still need a ledger record.
   `usage/` writes the record and routines read model usage through it.
+- **Hooks ask and conversations settle answers.** `conversations/permission-choices.ts` keeps the
+  labels with the choices they represent. `conversations/write-answer.ts` defines the call runner
+  the conversation needs and formats the result. `hooks/allowed.ts` provides that runner.
 - **Hooks and tools share a command runtime.** `command-runtime/` owns tool names and executes
   registry calls for both. The batch tools use the write hook's approval logic.
 - **The top files are clean.** `extension.ts` imports only hooks, sections, and tools, and

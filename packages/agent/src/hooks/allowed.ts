@@ -12,14 +12,7 @@ import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
 import { ranCommand } from "../command-runtime/run.ts";
 import { labeledText } from "../command-runtime/result-label.ts";
-import type { Ran } from "./writes.ts";
-
-/** Runs an allowed call of a conversation once, and says how it went. It never throws. */
-export type RunAllowed = (
-  conversationId: ConversationId,
-  call: CommandCall,
-  options?: { readonly testRun?: boolean | undefined },
-) => Promise<Ran>;
+import type { Ran, RunAllowed } from "../conversations/write-answer.ts";
 
 /**
  * Runs the call as the conversation's owner, from that conversation, through the registry, so role
