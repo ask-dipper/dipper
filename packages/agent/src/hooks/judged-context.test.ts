@@ -9,6 +9,7 @@ import type {
   JsonObject,
 } from "@earendil-works/pi-durable";
 import { describe, expect, it } from "bun:test";
+import { instructionIn } from "../conversations/turn-instruction.ts";
 import { saidIn } from "./judged-context.ts";
 
 const isEntryId = (value: number): value is EntryId => Number.isSafeInteger(value) && value > 0;
@@ -103,6 +104,21 @@ describe("what the judge reads", () => {
     expect(await said([run, typed("Unrelated."), followed({ said: 1 })])).toEqual({
       person: "Load, then publish.",
       agentBefore: "",
+    });
+  });
+
+  it("carries the original instruction ID into the next run even across a later reply", async () => {
+    const entries = [
+      agent("Should I refresh it?"),
+      typed("  Load it.  "),
+      typed("A later request."),
+      followed({ said: 2 }),
+    ];
+    const original: number | undefined = (await instructionIn(conversationOf(entries)))?.id;
+    expect(original).toBe(2);
+    expect(await said([...entries, followed({ said: original ?? 0 })])).toEqual({
+      person: "Load it.",
+      agentBefore: "Should I refresh it?",
     });
   });
 

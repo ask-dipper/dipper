@@ -1,29 +1,16 @@
-// What the decision model reads of a conversation before a write runs unasked
-// (concept/commands.md): the person's own instruction for the turn, and the agent's message they
-// were answering. In a turn the person started, that is the last message they typed. In a turn
-// Dipper started, it is the prompt they wrote for the one-off routine that started it, or, after a
-// followed run ended, the instruction of the turn that started the run. Nothing after it counts,
-// so the AI model can't write its own permission, and neither do tool results. When the person's
-// last word was something other than typed text, such as "Don't allow" on a card, or the turn has
-// no instruction of theirs, nothing is read and the write asks.
+// The context the decision model reads before a write can run unasked (concept/commands.md).
+// Only the person's own instruction and what the agent showed before it count. Later messages
+// and tool results cannot give the agent permission.
 import type { EntryId, EntryRecord } from "@earendil-works/pi-durable";
-import { entryById, newestFirst, type Transcript } from "../content/transcript.ts";
-import { followedSaidOf } from "../follow/followed-entry-data.ts";
-import { routineTurnOf } from "../routines/routine-entry-data.ts";
+import { newestFirst, type Transcript } from "../content/transcript.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
-import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
+import { instructionIn } from "../conversations/turn-instruction.ts";
 import { messageText } from "../content/blocks.ts";
 
 /** The person's instruction, and the agent's last words before it, "" when it had none. */
 export interface Said {
   readonly person: string;
   readonly agentBefore: string;
-}
-
-/** What the person typed in their entry, or undefined when they typed nothing, as in an answer. */
-function typedIn(data: MessageData): string | undefined {
-  const text = data.answered === undefined ? (data.text ?? "").trim() : "";
-  return text === "" ? undefined : text;
 }
 
 /** The words the agent showed the person in the entry, or undefined when it showed none. */
@@ -33,53 +20,6 @@ function shownIn(entry: EntryRecord): string | undefined {
   );
   const text = texts.filter((each) => each !== "").join("\n");
   return text === "" ? undefined : text;
-}
-
-/**
- * What an entry says of the turn it starts: "skip" when it starts none, the entry itself when it
- * holds the person's instruction, a message they typed or a one-off routine's run, and "none" when
- * the turn has no instruction of theirs, as after an answer on a card or in a recurring routine.
- */
-function ownInstruction(entry: EntryRecord): EntryRecord | "none" | "skip" {
-  const data = messageDataOf(entry);
-  if (data !== undefined) {
-    return typedIn(data) === undefined ? "none" : entry;
-  }
-  const prompt = routineTurnOf(entry);
-  if (prompt === undefined) {
-    return "skip";
-  }
-  return prompt === null ? "none" : entry;
-}
-
-/** As ownInstruction, but a followed run's note stands for the instruction it names, if any. */
-async function instructionOf(
-  conversation: Transcript,
-  entry: EntryRecord,
-): Promise<EntryRecord | "none" | "skip"> {
-  const said = followedSaidOf(entry);
-  if (said === undefined) {
-    return ownInstruction(entry);
-  }
-  const named = said === null ? undefined : await entryById(conversation, said);
-  const found = named === undefined ? "none" : ownInstruction(named);
-  return found === "skip" ? "none" : found;
-}
-
-/**
- * The entry holding the person's instruction for the conversation's newest turn: their last typed
- * message, a one-off routine's run, or what a followed run's note names. Undefined when the turn
- * has none: an older message never stands in for it, so a write the person just refused, or one a
- * routine or a run's end leads to, can't run on what they said before.
- */
-export async function instructionIn(conversation: Transcript): Promise<EntryRecord | undefined> {
-  for await (const entry of newestFirst(conversation)) {
-    const found = await instructionOf(conversation, entry);
-    if (found !== "skip") {
-      return found === "none" ? undefined : found;
-    }
-  }
-  return undefined;
 }
 
 /** The agent's last words before the entry, "" when it had none. */
@@ -98,17 +38,13 @@ async function agentBefore(conversation: Transcript, id: EntryId): Promise<strin
  * A one-off routine's prompt was written on its own, so no agent words go with it.
  */
 export async function saidIn(conversation: Transcript): Promise<Said | undefined> {
-  const entry = await instructionIn(conversation);
-  if (entry === undefined) {
+  const instruction = await instructionIn(conversation);
+  if (instruction === undefined) {
     return undefined;
   }
-  const prompt = routineTurnOf(entry);
-  if (typeof prompt === "string") {
-    return { person: prompt, agentBefore: "" };
-  }
-  const data = messageDataOf(entry);
-  const person = data === undefined ? undefined : typedIn(data);
-  return person === undefined
-    ? undefined
-    : { person, agentBefore: await agentBefore(conversation, entry.id) };
+  return {
+    person: instruction.text,
+    agentBefore:
+      instruction.kind === "routine" ? "" : await agentBefore(conversation, instruction.id),
+  };
 }
