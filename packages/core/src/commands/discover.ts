@@ -8,7 +8,7 @@ import { Definition, definitionsOf } from "../cube/definitions.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import { Term } from "../terms/term.ts";
 import { namedTerm, readTerms } from "../terms/file.ts";
-import { catalogKeys, keysOf, namedIn } from "../metrics/match-names.ts";
+import { catalogKeys, keysOf, namedIn } from "../model/match-names.ts";
 
 const FoundTerm = Type.Object({
   ...Term.properties,

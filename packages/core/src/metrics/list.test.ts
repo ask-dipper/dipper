@@ -6,7 +6,7 @@ import { wordingOf } from "../cube/wording.ts";
 import { cubesIn, readModel, type ModelCube } from "../model/model.ts";
 import { buildModelReach } from "../model/view-reach.ts";
 import { metricsOf, withSharedTitles } from "./list.ts";
-import { phraseOf } from "./match-names.ts";
+import { phraseOf } from "../model/match-names.ts";
 import type { Metric } from "./result.ts";
 
 const metric = (name: string, title: string, more: Partial<Metric> = {}): Metric => ({

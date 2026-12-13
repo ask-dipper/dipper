@@ -106,6 +106,26 @@ describe("clashesWithCubeModel", () => {
     ]);
   });
 
+  it("lists each matching member once and in name order, even across repeated aliases", () => {
+    expect(
+      clashesWithCubeModel(
+        [{ ...wholesale, aliases: ["retailers", "---"] }],
+        [
+          {
+            name: "visits.store",
+            kind: "dimension",
+            title: "Retailer",
+            aliases: ["RETAILERS", "retailer!", "..."],
+          },
+          { name: "orders.store", kind: "dimension", title: "Store", aliases: ["retailer"] },
+          { name: "visits.store", kind: "dimension", title: "Retailer" },
+        ],
+      ),
+    ).toEqual([
+      'The term wholesale_account shares the name "retailers" with orders.store, visits.store, so discover asks which one a question means. Once the data has arrived, move the word to the metric or dimension and remove the term.',
+    ]);
+  });
+
   it("doesn't warn about a member whose name only holds a term name", () => {
     expect(
       clashesWithCubeModel(
