@@ -1,4 +1,4 @@
-import type { NoteDetail, NoteView } from "@dipper/core/browser";
+import { mentionTag, type NoteDetail, type NoteView } from "@dipper/core/browser";
 import { Download, MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -38,7 +38,9 @@ function History({ note, timezone }: Props) {
             <p key={i}>
               {check.kind} by {check.by} on {dateLabel(check.at, timezone)} · {check.evidence}
               {check.expiresAt !== undefined &&
-                ` · Expires ${dateLabel(check.expiresAt, timezone)}`}
+                ` · Review deadline ${dateLabel(check.expiresAt, timezone)}`}
+              {check.invalidatedAt !== undefined &&
+                ` · Item changed ${dateLabel(check.invalidatedAt, timezone)}`}
             </p>
           ))}
         </div>
@@ -138,7 +140,8 @@ function Evidence({ note, timezone }: Props) {
         <p className="text-xs leading-5 text-fg-2">
           {check.kind} by {check.by} · {dateLabel(check.at, timezone)}
           {check.expiresAt !== undefined &&
-            ` · Expires ${dateLabel(check.expiresAt, timezone)}`} · {check.evidence}
+            ` · ${note.status === "Verified" ? "Expires" : "Review deadline"} ${dateLabel(check.expiresAt, timezone)}`}{" "}
+          · {check.evidence}
         </p>
       )}
       {mode !== undefined && (
@@ -196,7 +199,8 @@ export function Reader({
             size="sm"
             variant="secondary"
             onClick={() => {
-              chat.ask({ text: `Explain @${note.id} and its evidence.` });
+              const link = mentionTag({ kind: "note", id: note.id.slice(5), words: note.title });
+              chat.ask({ text: `Explain ${link} and its evidence.` });
             }}
           >
             <MessageCircle />

@@ -1,0 +1,73 @@
+import { afterEach, expect, it, vi } from "bun:test";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { NoteDetail } from "@dipper/core/browser";
+import { PageChatProvider } from "../../page-chat.ts";
+import { blankNote } from "./editor.tsx";
+import { Reader } from "./reader.tsx";
+import { noteApi } from "./notes-api.ts";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+const title = "Friday refunds";
+const at = "2026-11-13T13:00:00.000Z";
+const id = "note:23e25e5e-8007-42e6-9016-aa086aacb81f";
+const note: NoteDetail = {
+  ...blankNote(),
+  id,
+  title,
+  at,
+  body: "Use the date of payment.",
+  version: 2,
+  revision: 1,
+  approvedBy: "sam",
+  createdAt: at,
+  createdBy: "sam",
+  homeTitle: "Personal",
+  audience: "Only you",
+  canEdit: true,
+  status: "Stale",
+  history: [],
+  checks: [
+    {
+      kind: "Verified",
+      by: "sam",
+      at,
+      evidence: "Compared the batches.",
+      expiresAt: "2026-11-20T13:00:00.000Z",
+    },
+  ],
+};
+function open() {
+  const chat = { ask: vi.fn(), open: vi.fn(), conversations: [] };
+  vi.spyOn(noteApi, "references").mockResolvedValue({
+    object: { id, title, kind: "Note", canEdit: true, audience: "Only you" },
+    owned: [],
+    children: [],
+    links: [],
+    mentionedIn: [],
+    usedBy: [],
+    dependsOn: [],
+  });
+  render(
+    <PageChatProvider value={chat}>
+      <Reader note={note} timezone="America/New_York" edit={vi.fn()} removed={vi.fn()} />
+    </PageChatProvider>,
+  );
+  return chat;
+}
+it("asks about a note with its readable mention and exact ID", () => {
+  const chat = open();
+  fireEvent.click(screen.getByRole("button", { name: "Ask Dipper" }));
+  expect(chat.ask).toHaveBeenCalledWith({
+    text: `Explain [Friday refunds](${id}) and its evidence.`,
+  });
+});
+it("identifies the old deadline on stale evidence without promising future verification", () => {
+  open();
+  expect(screen.getAllByText(/Compared the batches/u)[0]?.textContent).toContain(
+    "Review deadline Nov 20, 2026",
+  );
+  expect(screen.queryAllByText(/Expires Nov 20/u)).toHaveLength(0);
+});
