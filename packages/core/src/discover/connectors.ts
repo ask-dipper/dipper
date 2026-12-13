@@ -1,8 +1,7 @@
-import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { credentialExists, credentialFiles } from "../sources/credential-files.ts";
+import { credentialDirectory } from "../sources/setup.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { ifMissing } from "../repo/files.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { connectorTitle } from "../loads/titles.ts";
 import { namesUnder, parseClientYaml } from "../sources/client-yaml.ts";
@@ -27,9 +26,7 @@ interface Workspace {
 
 async function present(folder: string, file: string): Promise<ConnectorSource["key"]> {
   try {
-    return (await stat(join(folder, file)).then((s) => s.isFile(), ifMissing(false)))
-      ? "Set"
-      : "Missing";
+    return (await credentialExists(folder, file)) ? "Set" : "Missing";
   } catch (error) {
     if (error instanceof Error && "code" in error) {
       return "Unknown";
@@ -45,7 +42,7 @@ async function connectionNames(ws: Workspace, preset: Preset): Promise<(string |
   }
   const names = new Set(namesUnder(ws.text, ["sources", preset.source]));
   const [before = "", after = ""] = preset.file.split(CONNECTION);
-  const files = await readdir(ws.folder).catch(ifMissing<string[]>([]));
+  const files = await credentialFiles(ws.folder);
   for (const file of files) {
     if (file.startsWith(before) && file.endsWith(after)) {
       const name = file.slice(before.length, file.length - after.length);
@@ -129,7 +126,7 @@ async function tools(ctx: Context, models: Subject[]): Promise<ConnectorView[]> 
     text,
     staging,
     yaml: parseClientYaml(text ?? "{}"),
-    folder: ctx.sources.settingsDir,
+    folder: await credentialDirectory(ctx),
     developer,
     canInspect: developer || ctx.person.support,
   };

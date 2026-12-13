@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it, expect } from "bun:test";
 import { answer } from "../test/result.ts";
@@ -67,6 +67,13 @@ describe("Discover connectors", () => {
     expect(JSON.stringify([list, result])).not.toMatch(
       /private-|shopify\.json|schedule:|refresh_workers|settingsDir|2026-01-01T00/u,
     );
+  });
+  it("treats an unsafe key location as unknown, never as ready for setup", async () => {
+    const { context, settingsDir, repoDir } = await setUp();
+    await symlink(join(repoDir, "client.yaml"), join(settingsDir, "shopify.json"));
+    const view = answer(ConnectorView, await runCommand("connector.get", shopify, context));
+    expect(view.sources[0]?.key).toBe("Unknown");
+    expect(JSON.stringify(view)).not.toContain(repoDir);
   });
   it("counts actual reporting readers, not a staging table’s own same-name adapter", async () => {
     const { context, repoDir } = await setUp();

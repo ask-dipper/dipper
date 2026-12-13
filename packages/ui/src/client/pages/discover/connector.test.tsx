@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { it, expect, afterEach, vi } from "bun:test";
-import { ApiError } from "../../api.ts";
+import { sampleSession } from "../../../../stories/sample.ts";
+import { api, ApiError } from "../../api.ts";
 import type { ConnectorView } from "@dipper/core/browser";
+import { AddKey } from "./source-key.tsx";
 import { ConnectorPage } from "./connector.tsx";
 import { connectorApi } from "./connector-api.ts";
 
@@ -57,4 +59,16 @@ it("shows an unused source to viewers without key or source controls", async () 
   show(false);
   expect(await screen.findByText("Nothing reads it")).toBeDefined();
   expect(screen.queryByRole("button", { name: /Turn off|Add key/u })).toBeNull();
+});
+it("requires the developer's own session before displaying any key fields", async () => {
+  vi.spyOn(api, "session").mockResolvedValue(sampleSession({ picked: true, signedIn: true }));
+  const form = vi.spyOn(connectorApi, "form").mockRejectedValue(new Error("unexpected form"));
+  show(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
+  expect(await screen.findByText(/Sign in as yourself/u)).toBeDefined();
+  expect(form).not.toHaveBeenCalled();
+});
+it("keeps an unavailable key separate from a missing key", () => {
+  render(<AddKey row={{ source: "shopify_orders", form: true, key: "Unknown", named: false }} />);
+  expect(screen.queryByRole("button", { name: "Add key" })).toBeNull();
 });
