@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { contextFor, runCommand } from "@dipper/core";
 import { SkillDetail, onlyMe } from "@dipper/core/browser";
 import { Value } from "typebox/value";

@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { answer } from "../test/result.ts";
 import { Catalogue } from "../discover/schema.ts";
 import { ConnectorView } from "../discover/connector-schema.ts";
@@ -23,7 +23,6 @@ async function model(repo: string, path: string, sql: string) {
 describe("Discover connectors", () => {
   it("shows only key presence, counts, schedule, tables, real publisher and possible uses across surfaces", async () => {
     const { context, settingsDir, repoDir, clientYaml } = await setUp();
-    await mkdir(settingsDir);
     await writeFile(join(settingsDir, "shopify.json"), "private-form-input");
     await writeFile(join(repoDir, "client.yaml"), (await clientYaml()).replace("hourly", "daily"));
     await git(repoDir, [

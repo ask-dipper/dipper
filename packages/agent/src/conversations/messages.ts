@@ -75,7 +75,6 @@ function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
     lines.push("The grid has unsaved changes. These cells may differ from the saved workbook.");
   }
   return { app: app.id, revision, pending };
-
 }
 
 function scopeIds(page: PageContext): string[] {

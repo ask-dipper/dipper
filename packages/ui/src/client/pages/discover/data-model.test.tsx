@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { it, expect, vi, afterEach } from "vitest";
+import { it, expect, vi, afterEach } from "bun:test";
 import type { ModelView } from "@dipper/core/browser";
 import { ModelPage } from "./data-model.tsx";
 import { modelApi } from "./model-api.ts";

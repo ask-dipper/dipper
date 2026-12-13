@@ -40,10 +40,7 @@ function pageOf(store: OpenAppStore, text: string): PageContext {
   if (open === undefined) {
     return place;
   }
-  const named =
-    selectedIn(text) ??
-    open.components?.find(({ id }) => `component:${open.app.id}:${id}` === inspected)?.id;
-  const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
+  const selected = selectedComponent(open, text, inspected);
   return {
     ...place,
     app: open.app,
@@ -211,4 +208,12 @@ export function useChat(
     ],
   );
   return { chat, sendNew };
+}
+
+function selectedComponent(open: OpenApp, text: string, inspected: string | undefined) {
+  const named =
+    selectedIn(text) ??
+    open.components?.find(({ id }) => `component:${open.app.id}:${id}` === inspected)?.id;
+  const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
+  return selected;
 }

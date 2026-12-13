@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { Listing } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
 import { DiscoverPage } from "./discover.tsx";
 import { skillApi } from "./skill-api.ts";
 import { catalogueApi } from "./catalogue-api.ts";

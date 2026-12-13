@@ -1,6 +1,7 @@
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxProvider, fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { overviewWriter } from "./overview-writer.ts";
 
 function setup() {
@@ -25,7 +26,7 @@ it("requires a known model that is cheaper on input and output, with no fallback
   const { provider, writer } = setup();
   for (const model of ["faux/main", "faux/unknown", "faux/steep", "other/cheap", "invalid"]) {
     expect(writer.available(model)).toBe(false);
-    await expect(writer.generate(model, "{}")).rejects.toThrow();
+    expect(await rejectionOf(writer.generate(model, "{}"))).toBeInstanceOf(Error);
   }
   expect(provider.state.callCount).toBe(0);
 });

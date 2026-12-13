@@ -10,7 +10,7 @@ const viewer = findPerson("people:\n  - { email: sam@acme.com, role: viewer }\n"
 
 describe("the guide's pages", () => {
   it("includes the Discover and Context guides", async () => {
-    const names = (await guidePages()).map(({name}) => name);
+    const names = (await guidePages()).map(({ name }) => name);
     expect(names).toContain("discover");
     expect(names).toContain("context");
   });

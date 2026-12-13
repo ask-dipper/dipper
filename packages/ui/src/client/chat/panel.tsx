@@ -716,11 +716,7 @@ export function ChatPanel({
           <Greeting workbook={workbook} chat={chat} starters={starters} />
         ) : (
           <QueriesProvider value={queries}>
-            <SourceProvider keys={rows.flatMap(keysOf)}>
-              <ReviewProvider active={rows.some((r) => r.kind === "proposal")}>
-                <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
-              </ReviewProvider>
-            </SourceProvider>
+            <ContextTranscript api={api} chat={chat} rows={rows} />
           </QueriesProvider>
         )}
         {workbook ? <SheetContext workbook={workbook} /> : null}
@@ -735,5 +731,15 @@ export function ChatPanel({
         />
       </div>
     </aside>
+  );
+}
+
+function ContextTranscript({ api, chat, rows }: TranscriptProps) {
+  return (
+    <SourceProvider keys={rows.flatMap(keysOf)}>
+      <ReviewProvider active={rows.some((r) => r.kind === "proposal")}>
+        <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
+      </ReviewProvider>
+    </SourceProvider>
   );
 }

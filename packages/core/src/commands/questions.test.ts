@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import Type from "typebox";
 import { libraryFixture } from "../test/library.ts";
 import { answer } from "../test/result.ts";

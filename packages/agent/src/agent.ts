@@ -254,13 +254,7 @@ function runtimeOf(
 
 /** Opens the Harness, installs the dipper extension, and resumes work a last process left. */
 export async function startAgent(setup: Setup): Promise<Agent> {
-  const opened: { harness?: Harness } = {};
-  const harnessOf = (): Harness => {
-    if (opened.harness === undefined) {
-      throw new Error("The agent isn't open yet.");
-    }
-    return opened.harness;
-  };
+  const { opened, harnessOf } = openingHarness();
   const now = setup.now ?? (() => new Date());
   const model = modelRef(setup.model);
   const requestedThinking = setup.thinking ?? DEFAULT_THINKING_LEVEL;
@@ -533,14 +527,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       setConversationThinking(await own(email, id), models, level),
     list: async (email) => listConversations(store, email),
     get: async (email, id) => detailOf(store, email, id, { setting, models, runtime }),
-    remove: async (email, id) => {
-      const removed = await deleteConversation(store, email, id);
-      if (removed) {
-        clearConversation(await runtime.contextOf(email), id);
-        await pauseConversationRoutines(accounts.routines, email, id, store.now());
-      }
-      return removed;
-    },
+    remove: removeFor(store, runtime, accounts),
     send: chatSender(store, runtime, accounts, afterRun),
     seesImages: () => seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),
@@ -661,5 +648,29 @@ async function detailOf(
       kind,
       questions: asked,
     })),
+  };
+}
+
+function openingHarness() {
+  const opened: { harness?: Harness } = {};
+  const harnessOf = (): Harness => {
+    if (opened.harness === undefined) {
+      throw new Error("The agent isn't open yet.");
+    }
+    return opened.harness;
+  };
+  return { opened, harnessOf };
+}
+
+function removeFor(store: Store, runtime: Runtime, accounts: Accounts) {
+  return async (email: string, id: string) => {
+    const removed = await deleteConversation(store, email, id);
+    if (removed) {
+      if (runtime.workspace === undefined) {
+        clearConversation(await runtime.contextOf(email), id);
+      }
+      await pauseConversationRoutines(accounts.routines, email, id, store.now());
+    }
+    return removed;
   };
 }

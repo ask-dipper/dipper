@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { appendFile, mkdir, writeFile, readFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
 import { fixtureRepo } from "./client-repo.ts";

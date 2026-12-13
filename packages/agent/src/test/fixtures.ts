@@ -227,12 +227,13 @@ export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
     responses,
     tokensPerSecond,
     caps,
+    alerts,
     dataDir,
     sources,
     now,
     ...rest
   } = options;
-  const { web, issues, sandbox, textOnly, clock, capture, loads, alerts, captureContext, ...setup } = rest;
+  const { web, issues, sandbox, textOnly, clock, capture, loads, captureContext, ...setup } = rest;
   const outside = outsideOf({ web, issues, sandbox, capture, loads });
   const faux = fauxProvider({
     ...(tokensPerSecond === undefined ? {} : { tokensPerSecond }),

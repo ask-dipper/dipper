@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import Type from "typebox";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { libraryFixture } from "../test/library.ts";
 import { answer } from "../test/result.ts";
 import { salesCube } from "../test/drafts-repo.ts";

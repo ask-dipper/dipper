@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { ExampleDetail } from "./example.tsx";
 import { exampleApi } from "./example-api.ts";
 afterEach(() => {

@@ -1,7 +1,8 @@
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import type { Message } from "@earendil-works/pi-ai";
 import { contextFor, runCommand, WorkingKey } from "@dipper/core";
 import { NoteDetail, WorkingNotes } from "@dipper/core/browser";
@@ -82,9 +83,9 @@ it("asks to leave a seven-day lead, resumes it in a different chat, and never ap
     await agent.idle(me, fresh.id);
     expect(JSON.stringify(seen.at(-1))).not.toContain(next);
     const another = await agent.create(other);
-    await expect(agent.send(other, another.id, { text: "Resume.", working })).rejects.toThrow(
-      /no longer available/u,
-    );
+    expect(
+      (await rejectionOf(agent.send(other, another.id, { text: "Resume.", working }))).message,
+    ).toMatch(/no longer available/u);
   } finally {
     await agent.close();
   }
@@ -109,9 +110,9 @@ it("allows a topic request only while its lead and evidence still exist and does
     await agent.send(me, fresh.id, { text: "Show my orders." });
     await agent.idle(me, fresh.id);
     expect(JSON.stringify(seen.at(-1))).not.toContain(next);
-    await expect(agent.send(me, fresh.id, { text: "Resume.", working })).rejects.toThrow(
-      /no longer available/u,
-    );
+    expect(
+      (await rejectionOf(agent.send(me, fresh.id, { text: "Resume.", working }))).message,
+    ).toMatch(/no longer available/u);
   } finally {
     await agent.close();
   }
@@ -149,9 +150,9 @@ it("clears a removed conversation’s leads and private notes except independent
     expect(await agent.remove(me, id)).toBe(true);
     expect(await list()).toEqual([]);
     const fresh = await agent.create(me);
-    await expect(agent.send(me, fresh.id, { text: "Resume.", working })).rejects.toThrow(
-      /no longer available/u,
-    );
+    expect(
+      (await rejectionOf(agent.send(me, fresh.id, { text: "Resume.", working }))).message,
+    ).toMatch(/no longer available/u);
     expect(await runCommand("note.get", { id: deleted }, ctx)).toMatchObject({ ok: false });
     expect(await runCommand("note.get", { id: kept }, ctx)).toMatchObject({
       result: {

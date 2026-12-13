@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { onlyMe, type SkillDetail } from "@dipper/core/browser";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { SkillPanel } from "./skill.tsx";
 import { skillApi } from "./skill-api.ts";
 const method: SkillDetail = {

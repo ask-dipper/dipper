@@ -1,5 +1,5 @@
 import Type from "typebox";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { libraryFixture } from "../test/library.ts";
 import { decision } from "../test/context-notes.ts";
 import { answer } from "../test/result.ts";

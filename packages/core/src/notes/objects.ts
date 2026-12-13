@@ -209,7 +209,7 @@ async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
 async function sharedEntries(ctx: Context): Promise<ObjectEntry[]> {
   const [hubs, skills] = await Promise.all([visibleHubs(ctx), skillDetails(ctx)]);
   return [
-    ...hubs.map(({hub,apps}) =>
+    ...hubs.map(({ hub, apps }) =>
       objectEntry(
         {
           id: `hub:${hub.id}`,

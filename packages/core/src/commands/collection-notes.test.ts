@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect } from "bun:test";
 import { libraryFixture } from "../test/library.ts";
 import { decision } from "../test/context-notes.ts";
 import { answer } from "../test/result.ts";
@@ -13,7 +13,7 @@ it("offers only the eight blank note types without copying an example's text or 
     Catalogue,
     await call("sam", "catalogue.list", { category: "Context templates" }),
   );
-  expect(templates.map((t) => t.title)).toEqual(noteTypes);
+  expect(templates.map((t) => t.title)).toEqual([...noteTypes]);
   for (const template of templates) {
     expect(template.path).toBe(`/context?note=new&type=${template.title}`);
     expect(JSON.stringify(await call("sam", "catalogue.get", { id: template.id }))).not.toMatch(

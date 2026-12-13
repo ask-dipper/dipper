@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { Suggestion } from "@dipper/core/browser";
 import { ReviewSuggestion, proposalApi } from "./suggestions.tsx";

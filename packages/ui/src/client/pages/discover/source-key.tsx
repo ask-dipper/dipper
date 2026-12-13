@@ -27,8 +27,8 @@ function OpenForm({ source, connection }: SourceKey) {
   return (
     <KeyFormCard
       form={load.value}
-      setKey={async (name, values, account) => {
-        const result = await api.setSourceKey(name, values, account);
+      setKey={async (name, values, confirmed, account) => {
+        const result = await api.setSourceKey(name, values, confirmed, account);
         reportWrote();
         return result;
       }}

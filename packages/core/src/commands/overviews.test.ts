@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import Type from "typebox";
 import { libraryFixture } from "../test/library.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -47,7 +47,7 @@ it("traces an authorised card to its dataset, metric, governed definition and up
   const first = await inspect("sam", id);
   expect(first.definition).toContain("Order count");
   expect(first.dependencies.map((o) => o.id)).toContain("dataset:sales:totals");
-  expect(first.dependencies).toContainEqual(
+  expect(first.dependencies).toContainEqual<unknown>(
     expect.objectContaining({ id: metric, definition: "Paid orders only." }),
   );
   expect(first.dependencies.map((o) => o.id)).toContain("source:shopify_orders");
