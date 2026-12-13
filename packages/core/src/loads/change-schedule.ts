@@ -3,7 +3,7 @@
 import type { Context } from "../command.ts";
 import { hasSetting, withoutScheduleBlock } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
-import { loadsOf } from "./guard.ts";
+import { findLoad, loadsOf } from "./guard.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
 
 interface Plan {
@@ -68,9 +68,5 @@ export async function changeSchedule(context: Context, plan: Plan, edit: Edit): 
     },
     `Dagster couldn't load ${name} at ${change.to}`,
   );
-  return (
-    verified ??
-    (await loadsOf(context).list(context.signal, name)).find((each) => each.name === name) ??
-    found
-  );
+  return verified ?? (await findLoad(loadsOf(context), name, context.signal)) ?? found;
 }

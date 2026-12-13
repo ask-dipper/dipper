@@ -2,9 +2,9 @@
 // from the warehouse through Cube with Cube's own read-only login, at once. Dipper holds no
 // warehouse login. For developers only, since raw rows are a source's own, personal data included.
 import Type from "typebox";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { loadsOf } from "../loads/guard.ts";
+import { datasetOf } from "../loads/guard.ts";
 import { RawTables } from "../sources/raw-result.ts";
 import { charactersAsked, FEW_ROWS, MOST_ROWS, MOST_TEXT } from "../warehouse/sample-rows.ts";
 import { readRawRows, readRawTables, type FoundTable } from "../warehouse/tables.ts";
@@ -37,25 +37,6 @@ const Asked = Type.Object(
   },
   { additionalProperties: false },
 );
-
-/** The dataset the load writes, as Dagster names it. */
-export async function datasetOf(context: Context, load: string): Promise<string> {
-  const loads = await loadsOf(context).list(context.signal);
-  const found = loads.find((each) => each.name === load);
-  if (found === undefined) {
-    throw new CommandError(
-      "not_found",
-      `There is no load named ${load}. load.list gives the loads' names.`,
-    );
-  }
-  if (found.dataset === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      `Dagster doesn't say which dataset ${load} writes, so there is nothing to look at. Upgrade Pipelines to a version that names it.`,
-    );
-  }
-  return found.dataset;
-}
 
 /** The one table asked for, whatever case the warehouse keeps its name in. */
 function tableNamed(tables: readonly FoundTable[], name: string, load: string): FoundTable {

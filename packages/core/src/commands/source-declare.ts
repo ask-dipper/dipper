@@ -24,7 +24,7 @@ import { placementOf } from "../sources/placement.ts";
 import { listingOf, listedTables } from "../sources/tables.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { FOR_AUTHORS } from "./roles.ts";
-import { datasetOf } from "./source-raw.ts";
+import { datasetOf } from "../loads/guard.ts";
 
 /**
  * The type a source declares for a type Snowflake names its own way. Pipelines builds an empty
