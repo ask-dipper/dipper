@@ -1,12 +1,12 @@
 // Unpublished work stays in the client's private data directory, beside drafts. Each operation
 // closes its connection. A transaction never awaits a network request or a read of the repo.
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { preparePrivateSqliteSync } from "../private-files.ts";
 
 export type Library = Pick<Context, "libraryDir">;
 
@@ -15,8 +15,9 @@ function connection<T>(context: Library, work: (db: DatabaseSync) => T): T {
   if (dir === undefined) {
     throw new CommandError("not_set_up", "Set Dipper’s data directory to keep this work.");
   }
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const db = new DatabaseSync(join(dir, "library.sqlite"), { timeout: 5000 });
+  const path = join(dir, "library.sqlite");
+  preparePrivateSqliteSync(path);
+  const db = new DatabaseSync(path, { timeout: 5000 });
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS records (
     domain TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL,
