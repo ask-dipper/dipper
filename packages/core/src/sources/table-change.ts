@@ -16,7 +16,7 @@ import { reloadAll } from "../loads/reload.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { readsOf } from "../marts/feeds.ts";
-import { declaredNameOf, sourceFile } from "../pipes/dbt-source.ts";
+import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { ifMissing } from "../repo/files.ts";
 import { checkBlock, hasSource } from "./client-yaml.ts";
 import { presetNamed, readLibrary } from "./library.ts";

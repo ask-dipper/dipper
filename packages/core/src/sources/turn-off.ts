@@ -20,7 +20,7 @@ import { declaredRelations } from "../dbt/watched.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { readsOf, withoutComments } from "../marts/feeds.ts";
-import { declaredNameOf, sourceFile } from "../pipes/dbt-source.ts";
+import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { blockText, hasSource, namesUnder, withoutSource, withSource } from "./client-yaml.ts";
 import { connectionOfLoad, fullyLoaded, ownsLoad, unchanged } from "./load-owner.ts";
 import { isJob, readStaging, type Preset } from "./library.ts";

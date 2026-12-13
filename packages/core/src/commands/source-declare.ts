@@ -2,18 +2,21 @@
 // of a load Pipelines cleans no table of, such as a Google Sheets tab or a BigQuery table. dbt
 // reads a raw table only where a source declares it, and Pipelines ships no declaration for
 // tables a person names, so Dipper writes one from what the load wrote and the person's decisions
-// on personal data, as publishing a pipe does for the pipe's tables (pipes/dbt-source.ts).
+// on personal data, as publishing a pipe does for the pipe's tables (sources/dbt-source.ts).
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import {
   declaredNameOf,
+  piiInput,
   selectDeclaredTables,
   sourceFile,
+  sourceRead,
+  stagingFor,
   upsertDeclaredText,
   type DeclaredSource,
   type DeclaredTable,
-} from "../pipes/dbt-source.ts";
+} from "../sources/dbt-source.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { connectionOfLoad, unchanged } from "../sources/load-owner.ts";
 import { presetOfLoad, readLibrary, readStaging } from "../sources/library.ts";
@@ -42,16 +45,6 @@ const TYPES: Readonly<Record<string, string>> = {
 
 /** dlt's own bookkeeping tables, which no model reads. */
 const isBookkeeping = (table: string): boolean => table.toLowerCase().startsWith("_dlt_");
-
-/** How a dbt model reads one table of the source. */
-const readOf = (source: string, table: string): string => `{{ source('${source}', '${table}') }}`;
-
-/**
- * The staging model's name for a table, as Pipelines' layer check asks: stg_<source>__<table>,
- * with two underscores only between the source and the table.
- */
-const stagingName = (source: string, table: string): string =>
-  `stg_${source}__${table.toLowerCase().replace(/_{2,}/gu, "_")}`;
 
 /** Refuses a load whose source Pipelines builds cleaned tables for, which a model reads with ref(). */
 async function mustNeedDeclaring(context: Context, load: string): Promise<void> {
@@ -121,10 +114,9 @@ async function writtenBy(
   return { schema: first.schema, tables, keep: written };
 }
 
-const DeclarePii = Type.Record(Type.String(), Type.Array(Type.String()), {
-  description:
-    "The tables to declare or refresh now, mapped to the columns that hold personal data, such as { daily_targets: [], item_master: ['vendor_email'] }. Give an empty list where no column does; every column left out of a listed table is decided not to be personal data. Name only the tables you want to add or update — already-declared tables left out stay as they are. Ask the person: never decide for them.",
-});
+const DeclarePii = piiInput(
+  "The tables to declare or refresh now, mapped to the columns that hold personal data, such as { daily_targets: [], item_master: ['vendor_email'] }. Give an empty list where no column does; every column left out of a listed table is decided not to be personal data. Name only the tables you want to add or update — already-declared tables left out stay as they are. Ask the person: never decide for them.",
+);
 
 export const sourceDeclare = defineCommand({
   name: "source.declare",
@@ -199,8 +191,8 @@ export const sourceDeclare = defineCommand({
       file,
       tables: selected.map((table) => ({
         name: table.name,
-        read: readOf(name, table.name),
-        staging: { model: stagingName(name, table.name), folder: `staging/${name}` },
+        read: sourceRead(name, table.name),
+        staging: stagingFor(name, table.name),
       })),
     };
     const [only] = selected;

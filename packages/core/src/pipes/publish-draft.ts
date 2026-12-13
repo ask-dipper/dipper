@@ -10,7 +10,8 @@ import { CommandError } from "../errors.ts";
 import { Load } from "../loads/runner.ts";
 import { PIPE_CHECKING, pipeChecksOf, readyDraft } from "./check-draft.ts";
 import type { PipeCheck as Checked } from "./checks.ts";
-import { PII_DECISIONS, sourceFile, sourceText, type PipePii } from "./dbt-source.ts";
+import { piiInput, sourceFile, type PiiDecisions } from "../sources/dbt-source.ts";
+import { sourceText } from "./declaration.ts";
 import { pipeCodeFile, pipeFile, pipeText, type PipeDraft } from "./draft.ts";
 import { PIPE_DRAFTS } from "./stored.ts";
 import { turnOnPipe } from "./turn-on.ts";
@@ -41,7 +42,7 @@ async function passedCheck(context: Context, kept: Kept<PipeDraft>): Promise<Che
 async function dbtSourceOf(
   context: Context,
   kept: Kept<PipeDraft>,
-  pii: PipePii,
+  pii: PiiDecisions,
   check: Checked,
 ): Promise<{ file: string; text: string } | undefined> {
   const text = sourceText(kept.definition, check.tables, pii);
@@ -49,12 +50,12 @@ async function dbtSourceOf(
   return file === undefined ? undefined : { file, text };
 }
 
-const PublishPii = Type.Record(Type.String(), Type.Array(Type.String()), {
-  description: `A pipe's only, which needs it. ${PII_DECISIONS}`,
-});
+const PublishPii = piiInput(
+  "A pipe's only, which needs it. The columns that hold personal data, such as a name, an email, or an address, by table: { tickets: ['requester_email'], users: [] }. Name every table the check loaded, with an empty list where no column does. Every column left out is decided not to be personal data. Ask the person: never decide for them.",
+);
 
 /** The pii decisions a pipe's publish needs. */
-function piiOf({ name, extra }: DraftCall): PipePii {
+function piiOf({ name, extra }: DraftCall): PiiDecisions {
   const raw = extra?.["pii"];
   if (!Value.Check(PublishPii, raw)) {
     throw new CommandError(

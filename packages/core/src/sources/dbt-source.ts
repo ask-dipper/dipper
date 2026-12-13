@@ -1,48 +1,18 @@
-// The dbt source a published pipe's tables get (concept/connectors.md#preview-and-publish). dbt
-// reads a raw table only where a source declares it, and Pipelines' checks need each of a client's
-// own sources to declare its columns, each with a type and a decision on personal data. Publishing
-// writes that file from what the pipe's check loaded and the decisions its publisher made, so a
-// staging model can read the tables with source('<pipe>', '<table>').
+// Raw table declarations shared by source.declare and published pipes. Both write the same
+// dbt source format, with a type and a personal-data decision for every declared column.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import Type, { type Static } from "typebox";
+import Type, { type Static, type TArray, type TRecord, type TString } from "typebox";
 import { Document, isMap, isSeq, parseDocument, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "../repo/files.ts";
 import { projectFiles } from "../marts/dbt.ts";
-import type { CheckedTable } from "./checks.ts";
-import type { PipeDraft } from "./draft.ts";
 
-/** How an input asks for the publisher's decision on every column. */
-export const PII_DECISIONS =
-  "The columns that hold personal data, such as a name, an email, or an address, by table: { tickets: ['requester_email'], users: [] }. Name every table the check loaded, with an empty list where no column does. Every column left out is decided not to be personal data. Ask the person: never decide for them.";
-
-/** The columns that hold personal data, by table: the publisher's decision on every column. */
-export const PipePii = Type.Record(Type.String(), Type.Array(Type.String()), {
-  description: PII_DECISIONS,
-});
-export type PipePii = Static<typeof PipePii>;
-
-/**
- * The type a source column declares, for the type dlt found. Pipelines builds an empty copy of the
- * table from it when it checks the client's dbt project offline, so each is a type DuckDB takes.
- */
-const TYPES: Readonly<Record<string, string>> = {
-  text: "varchar",
-  bigint: "bigint",
-  double: "double",
-  bool: "boolean",
-  timestamp: "timestamp with time zone",
-  date: "date",
-  time: "time",
-  decimal: "decimal(38, 9)",
-  wei: "decimal(38, 0)",
-  binary: "blob",
-  json: "json",
-};
-
-/** The schema the pipe's load writes, as Pipelines names it. */
-const datasetOf = (pipe: string): string => `raw_${pipe}`;
+/** Each declared table names the columns its publisher marked as personal data. */
+export function piiInput(description: string): TRecord<string, TArray<TString>> {
+  return Type.Record(Type.String(), Type.Array(Type.String()), { description });
+}
+export type PiiDecisions = Static<ReturnType<typeof piiInput>>;
 
 const commaJoined = (names: readonly string[]): string => names.join(", ");
 
@@ -70,7 +40,7 @@ export interface DeclaredSource {
 }
 
 /** Refuses pii decisions that name a column a table doesn't have. */
-function mustHaveColumns(tables: readonly DeclaredTable[], pii: PipePii): void {
+function mustHaveColumns(tables: readonly DeclaredTable[], pii: PiiDecisions): void {
   for (const { name, columns } of tables) {
     const unknown = (pii[name] ?? []).filter((column) => columns[column] === undefined);
     if (unknown.length > 0) {
@@ -86,7 +56,7 @@ function mustHaveColumns(tables: readonly DeclaredTable[], pii: PipePii): void {
 function mustDecideAll(
   { subject, verb }: DeclaredSource["by"],
   tables: readonly DeclaredTable[],
-  pii: PipePii,
+  pii: PiiDecisions,
 ): void {
   const found = tables.map(({ name }) => name);
   const missing = found.filter((name) => pii[name] === undefined);
@@ -110,7 +80,7 @@ function mustDecideAll(
 export function selectDeclaredTables(
   { subject, verb }: DeclaredSource["by"],
   available: readonly DeclaredTable[],
-  pii: PipePii,
+  pii: PiiDecisions,
 ): DeclaredTable[] {
   const names = Object.keys(pii);
   const found = available.map(({ name }) => name);
@@ -146,10 +116,10 @@ function tableOf({ name, columns }: DeclaredTable, loads: string, flagged: reado
 }
 
 /** A sources file for these tables. Throws invalid_input for decisions that don't fit them. */
-function declaredText(
+export function declaredText(
   source: DeclaredSource,
   tables: readonly DeclaredTable[],
-  pii: PipePii,
+  pii: PiiDecisions,
 ): string {
   mustDecideAll(source.by, tables, pii);
   const declared = {
@@ -242,7 +212,7 @@ export function upsertDeclaredText(
   source: DeclaredSource,
   selected: readonly DeclaredTable[],
   options: {
-    readonly pii: PipePii;
+    readonly pii: PiiDecisions;
     readonly keep: (table: string) => boolean;
     readonly file: string;
   },
@@ -292,38 +262,29 @@ export function upsertDeclaredText(
   return doc.toString({ lineWidth: 100 });
 }
 
-/** The pipe's sources file, as publishing writes it. Throws invalid_input for decisions that don't fit. */
-export function sourceText(
-  draft: Pick<PipeDraft, "pipe" | "description">,
-  tables: readonly CheckedTable[],
-  pii: PipePii,
-): string {
-  const source = {
-    name: draft.pipe,
-    description: draft.description,
-    schema: datasetOf(draft.pipe),
-    by: { subject: "check", verb: "loaded" },
-    loads: "pipe loads",
-    comment: ` The raw tables of the pipe ${draft.pipe}, written by Dipper when the pipe is published.\n A staging model reads one with source('${draft.pipe}', '<table>').`,
-  } as const;
-  const typed = tables.map(({ name, columns }) => ({
-    name,
-    columns: Object.fromEntries(
-      Object.entries(columns).map(([column, type]) => [column, TYPES[type] ?? "varchar"]),
-    ),
-  }));
-  return declaredText(source, typed, pii);
-}
-
 /** The dbt source's name source.declare gives a load's dataset: the dataset's without raw_. */
 export const declaredNameOf = (dataset: string): string =>
   dataset.toLowerCase().replace(/^raw_/u, "");
+
+/** The expression a staging model reads a declared table with. */
+export const sourceRead = (source: string, table: string): string =>
+  `{{ source('${source}', '${table}') }}`;
+
+const stagingFolder = (source: string): string => `staging/${source}`;
+
+/** Pipelines reserves the double underscore for the break between source and table. */
+export function stagingFor(source: string, table: string): { model: string; folder: string } {
+  return {
+    model: `stg_${source}__${table.toLowerCase().replace(/_{2,}/gu, "_")}`,
+    folder: stagingFolder(source),
+  };
+}
 
 /**
  * Where a source's file goes in the client repo's dbt project, by the source's name, which a
  * pipe's is its own. Undefined for a client repo with no dbt project, which nothing can model yet.
  */
-export async function sourceFile(repoDir: string, pipe: string): Promise<string | undefined> {
+export async function sourceFile(repoDir: string, source: string): Promise<string | undefined> {
   const project = await readFile(join(repoDir, "transform/dbt_project.yml"), "utf8").catch(
     ifMissing(undefined),
   );
@@ -331,5 +292,5 @@ export async function sourceFile(repoDir: string, pipe: string): Promise<string 
     return undefined;
   }
   const { folders } = await projectFiles(repoDir);
-  return `${folders[0] ?? "transform/models"}/staging/${pipe}/_${pipe}__sources.yml`;
+  return `${folders[0] ?? "transform/models"}/${stagingFolder(source)}/_${source}__sources.yml`;
 }
