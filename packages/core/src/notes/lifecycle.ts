@@ -1,0 +1,143 @@
+// Called only after the owning domain accepts the write. A note link is never a reason
+// to block removal, nor a grant to the surviving object's audience.
+import type { DatabaseSync } from "node:sqlite";
+import { parseAccess } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
+import { canEdit, canSee } from "../apps/permissions.ts";
+import { placedComponents } from "../apps/tree.ts";
+import type { App } from "@dipper/contracts";
+import type { Context } from "../command.ts";
+import { changeLibrary } from "../library/db.ts";
+import { notes, edges, edgeKey } from "./records.ts";
+import type { Retained, NoteRecord } from "./schema.ts";
+
+type Restrictions = Omit<Retained, "home">;
+export function ownedBy(owner: string): Restrictions {
+  return { readers: [owner], editors: [owner], audience: "Original owner only" };
+}
+export async function appRestrictions(ctx: Context, app: App): Promise<Restrictions> {
+  const { people } = parseAccess(await readAccessFile(ctx.repoDir));
+  return {
+    readers: people.filter((p) => canSee(app, p)).map((p) => p.email.toLowerCase()),
+    editors: people.filter((p) => canEdit(app, p)).map((p) => p.email.toLowerCase()),
+    audience: `Former readers of ${app.title}`,
+    app: {
+      workspace: app.access?.visibility === "workspace",
+      groups: app.access?.groups ?? [],
+      locked: app.locked ?? false,
+      ...(app.owner === undefined ? {} : { owner: app.owner }),
+    },
+  };
+}
+export function appHomes(app: App): string[] {
+  return [
+    `app:${app.id}`,
+    ...placedComponents(app).map(({ component }) => `component:${app.id}:${component.id}`),
+    ...Object.keys(app.datasets ?? {}).map((name) => `dataset:${app.id}:${name}`),
+  ];
+}
+export function unlinkTargets(db: DatabaseSync, ids: ReadonlySet<string>): void {
+  for (const edge of edges.all(db)) {
+    if (ids.has(edge.from) || ids.has(edge.to)) {
+      edges.remove(db, edgeKey(edge));
+    }
+  }
+}
+function keep(note: NoteRecord, rights: Restrictions): NoteRecord {
+  return {
+    ...note,
+    version: note.version + 1,
+    retained: { home: note.current.home, ...rights },
+    current: { ...note.current, home: "standalone", onChange: false },
+    reviewReason: "The original item was deleted. Check this surviving reference and its audience.",
+  };
+}
+function retainedIds(
+  db: DatabaseSync,
+  removed: ReadonlySet<string>,
+  owned: NoteRecord[],
+): Set<string> {
+  // Follow surviving inbound references, including note chains. A cycle entirely inside
+  // the deletion set is not a surviving reference.
+  const candidates = new Set(owned.map((n) => n.id));
+  const links = edges.all(db);
+  const keepIds = new Set<string>();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const { from, to } of links) {
+      if (removed.has(from) || keepIds.has(to) || !candidates.has(to)) {
+        continue;
+      }
+      if (!candidates.has(from) || keepIds.has(from)) {
+        keepIds.add(to);
+        changed = true;
+      }
+    }
+  }
+  return keepIds;
+}
+export function removeHomes(ctx: Context, ids: string[], rights: Restrictions): void {
+  if (ctx.libraryDir === undefined || ids.length === 0) {
+    return;
+  }
+  changeLibrary(ctx, (db) => {
+    const removed = new Set(ids);
+    const owned = notes.all(db).filter((note) => removed.has(note.current.home));
+    const preserved = retainedIds(db, removed, owned);
+    for (const note of owned) {
+      if (preserved.has(note.id)) {
+        notes.put(db, note.id, keep(note, rights));
+      } else {
+        notes.remove(db, note.id);
+        removed.add(note.id);
+      }
+    }
+    unlinkTargets(db, removed);
+  });
+}
+
+function invalidate(note: NoteRecord, at: string): NoteRecord | undefined {
+  const { current } = note;
+  const check = current.checks.at(-1);
+  if (!current.onChange || check?.kind !== "Verified" || check.invalidatedAt !== undefined) {
+    return undefined;
+  }
+  return {
+    ...note,
+    version: note.version + 1,
+    current: {
+      ...current,
+      checks: [...current.checks.slice(0, -1), { ...check, invalidatedAt: at }],
+    },
+  };
+}
+/** Invalidation is durable even when a subsequent edit restores the old text. */
+export function changeHomes(ctx: Context, ids: string[]): void {
+  if (ctx.libraryDir === undefined) {
+    return;
+  }
+  changeLibrary(ctx, (db) => {
+    const at = ctx.now().toISOString();
+    for (const note of notes.all(db)) {
+      if (ids.includes(note.current.home)) {
+        const next = invalidate(note, at);
+        if (next) {
+          notes.put(db, next.id, next);
+        }
+      }
+    }
+  });
+}
+
+export async function updatePublishedHomes(ctx: Context, before: App, after: App): Promise<void> {
+  if (ctx.libraryDir === undefined) {
+    return;
+  }
+  const active = appHomes(after);
+  const removed = appHomes(before).filter((id) => !active.includes(id));
+  if (removed.length > 0) {
+    removeHomes(ctx, removed, await appRestrictions(ctx, before));
+  }
+  changeHomes(ctx, active);
+}

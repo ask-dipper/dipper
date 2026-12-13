@@ -1,5 +1,9 @@
 import {
   NoteList,
+  NoteObjects,
+  References,
+  type NoteObject,
+  type LinkNote,
   NoteDetail,
   NoteDownload,
   RemovedNote,
@@ -13,6 +17,14 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { download } from "../../download.ts";
 
 export const noteApi = {
+  homes: async (signal: AbortSignal): Promise<NoteObject[]> =>
+    run("note.homes", {}, NoteObjects, signal),
+  references: async (id: string, signal?: AbortSignal): Promise<References> =>
+    run("note.references", { id }, References, signal),
+  link: async (input: LinkNote): Promise<void> => {
+    await run("note.link", input, References);
+    reportWrote();
+  },
   list: async (signal: AbortSignal): Promise<{ notes: NoteView[]; canShare: boolean }> =>
     run("note.list", {}, NoteList, signal),
   get: async (id: string, signal?: AbortSignal): Promise<NoteDetail> =>
@@ -30,7 +42,17 @@ export const noteApi = {
   },
 };
 
-export function contextPath(id?: string): string {
+export function objectPath(id: string, tab?: string): string {
+  const query = new URLSearchParams({ object: id });
+  if (tab !== undefined) {
+    query.set("tab", tab);
+  }
+  return `${pathOf({ page: "context" })}?${query.toString()}`;
+}
+export function contextPath(id?: string, home?: string): string {
+  if (home !== undefined) {
+    return objectPath(home) + (id === undefined ? "" : `&note=${encodeURIComponent(id)}`);
+  }
   const root = pathOf({ page: "context" });
   return id === undefined ? root : `${root}?${new URLSearchParams({ note: id }).toString()}`;
 }

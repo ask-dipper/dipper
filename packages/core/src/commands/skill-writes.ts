@@ -2,6 +2,8 @@
 // everyone's answers, so only admins and developers write them, from the chat or the CLI, and they
 // publish with no approval. They manage every skill, even one whose access leaves them out. Each
 // change commits like a publish.
+import { removingSkill, type AfterRemoval } from "../notes/removal.ts";
+import { changeHomes } from "../notes/lifecycle.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
@@ -68,12 +70,25 @@ export const skillPublish = defineCommand({
   run: async ({ skill, text }, context) => {
     const file = skillFile(skill);
     const saved = withEnding(text);
+    let changed = false;
     return {
-      result: await changeRepoFile(context, file, async (before) => ({
-        text: saved,
-        message: `${before === undefined ? "Add" : "Change"} skill ${skill}`,
-        result: { file, warnings: await checked(context, skill, saved, before === undefined) },
-      })),
+      result: await changeRepoFile(
+        context,
+        file,
+        async (before) => {
+          changed = saved !== before;
+          return {
+            text: saved,
+            message: `${before === undefined ? "Add" : "Change"} skill ${skill}`,
+            result: { file, warnings: await checked(context, skill, saved, before === undefined) },
+          };
+        },
+        () => {
+          if (changed) {
+            changeHomes(context, [`skill:${skill}`]);
+          }
+        },
+      ),
     };
   },
 });
@@ -89,18 +104,27 @@ export const skillRemove = defineCommand({
   mcp: "developer",
   run: async ({ skill }, context) => {
     const file = skillFile(skill);
+    let cleanup: AfterRemoval | undefined;
     return {
-      result: await changeRepoFile(context, file, (before) => {
-        if (before === undefined) {
-          throw BUILT_IN_NAMES.includes(skill)
-            ? new CommandError(
-                "invalid_input",
-                `${skill} is built into Dipper, so it can't be removed. To stop offering it, add it to skills.off in dipper.config.yaml.`,
-              )
-            : new CommandError("not_found", `There is no skill named ${skill}.`);
-        }
-        return { text: undefined, message: `Remove skill ${skill}`, result: { file } };
-      }),
+      result: await changeRepoFile(
+        context,
+        file,
+        async (before) => {
+          if (before === undefined) {
+            throw BUILT_IN_NAMES.includes(skill)
+              ? new CommandError(
+                  "invalid_input",
+                  `${skill} is built into Dipper, so it can't be removed. To stop offering it, add it to skills.off in dipper.config.yaml.`,
+                )
+              : new CommandError("not_found", `There is no skill named ${skill}.`);
+          }
+          cleanup = await removingSkill(context, skill, before);
+          return { text: undefined, message: `Remove skill ${skill}`, result: { file } };
+        },
+        () => {
+          cleanup?.();
+        },
+      ),
     };
   },
 });

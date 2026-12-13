@@ -116,6 +116,14 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
         "The workspace developers in the preview will see your identity and this dependency in Library. No email is sent.",
     }),
   ],
+  [
+    "app.remove",
+    (input) => ({
+      question: `Delete the app ${String(fieldsOf(input).get("app"))}?`,
+      allowing:
+        "This removes the app and its exclusive Context notes. Referenced notes keep their previous audience and move to standalone Context for review. The app file stays in Git history.",
+    }),
+  ],
   ["feedback.file", issueWording],
   ["dbt.cleanup", dbtCleanupWording],
   ["draft.publish", publishWording],

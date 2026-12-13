@@ -1,7 +1,7 @@
 ---
 title: Keep and verify notes in Context
 for: everyone
-commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove]
+commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.references, note.link, app.remove]
 ---
 
 # Keep and verify notes in Context
@@ -31,6 +31,21 @@ developers can write and review standalone workspace notes.
    only when you no longer need any of its history.
 
 You can also ask Dipper in chat. Review the proposed wording and audience before approving it.
+
+## How to follow an object
+
+Open Context on an app or choose an item in Open object context. Context lists the notes it
+owns. Readers can see these notes and editors can change them. References separates the
+things it uses from the things that use it. Link to an item to add a reference. At the other
+end, look under Mentioned in. Each reader sees only the items they can open.
+
+Sharing an app includes the notes on it and its components. Personal notes stay private.
+Copies start without notes. Archiving hides the notes until you restore the app. Their
+deadlines keep running. Select Invalidate on change to require a fresh check after an edit.
+
+Delete app removes its notes too. If another item links to a note, the note survives in
+standalone Context for review with its previous access restrictions. A link alone never
+gives someone permission to read it.
 
 ## What changes and where
 

@@ -4,6 +4,28 @@ import { afterEach, expect, test, vi } from "vitest";
 import { blankNote, NoteEditor } from "./editor.tsx";
 
 afterEach(cleanup);
+test("offers editable object homes and shows the actual audience before attaching a note", () => {
+  const home = {
+    id: "app:orders",
+    kind: "App",
+    title: "Trading",
+    audience: "Finance",
+    canEdit: true,
+  };
+  render(
+    <NoteEditor
+      homes={[home, { ...home, id: "app:other", title: "Read only", canEdit: false }]}
+      canShare={false}
+      onSave={vi.fn()}
+      cancel={vi.fn()}
+    />,
+  );
+  expect(screen.queryByRole("option", { name: /Read only/ })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Home"), { target: { value: "app:orders" } });
+  expect(screen.getByText(/Finance/)).toBeDefined();
+  expect(screen.getByLabelText("Invalidate on change")).toBeDefined();
+});
+
 test("submits the version opened even if the note refreshes under the editor", () => {
   const save = vi.fn(async () => Promise.resolve());
   const note = {

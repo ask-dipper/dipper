@@ -3,6 +3,8 @@
 Each Dipper version is one commit, tagged `v<version>` and published as a GitHub release by the
 `check` workflow once a push with entries under "## Unreleased
 
+- Keep notes on apps, components, datasets and other items. Review shared context and follow references. Deleting an app preserves referenced notes with their original access. Upgrade step: none.
+
 - Ask workspace developers for missing data in Discover. See who receives the request and track it through Library. Upgrade step: none.
 
 - Preview app templates with sample data. Save a layout privately, review before sharing, or turn one into an editable draft in Apps. Upgrade step: none." passes

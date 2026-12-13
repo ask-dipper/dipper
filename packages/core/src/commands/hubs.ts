@@ -1,6 +1,8 @@
 // The hub commands (concept/apps.md#hubs): the list the Apps page's rail shows, one hub with the
 // tabs the person can open, and saving or removing a whole hub file. A hub has no draft: a save
 // checks it as dipper validate does and commits it as the person.
+import { removingHub, type AfterRemoval } from "../notes/removal.ts";
+import { changeHomes } from "../notes/lifecycle.ts";
 import { strict } from "../strict.ts";
 import Type from "typebox";
 import { Document, isMap, isNode, parseDocument } from "yaml";
@@ -168,17 +170,29 @@ export const hubSave = defineCommand({
   effects: "write",
   role: "editor",
   run: async (hub, context) => {
-    await changeRepoFile(context, hubFile(hub.id), async (before) => {
-      // Inside the write lock, so the hub and its apps' sharing are read as the save finds them.
-      const kept = await keepStored(context, hub, before);
-      refuseAny(await ownProblems(context, hub));
-      refuseAny(await savedProblems(context, hub, kept));
-      return {
-        text: textOf(before, kept.hub),
-        message: `${before === undefined ? "Create" : "Update"} hub "${hub.title}"`,
-        result: undefined,
-      };
-    });
+    let changed = false;
+    await changeRepoFile(
+      context,
+      hubFile(hub.id),
+      async (before) => {
+        // Inside the write lock, so the hub and its apps' sharing are read as the save finds them.
+        const kept = await keepStored(context, hub, before);
+        refuseAny(await ownProblems(context, hub));
+        refuseAny(await savedProblems(context, hub, kept));
+        const text = textOf(before, kept.hub);
+        changed = text !== before;
+        return {
+          text,
+          message: `${before === undefined ? "Create" : "Update"} hub "${hub.title}"`,
+          result: undefined,
+        };
+      },
+      () => {
+        if (changed) {
+          changeHomes(context, [`hub:${hub.id}`]);
+        }
+      },
+    );
     const [summary] = (await listSummaries(context)).filter(({ id }) => id === hub.id);
     if (summary === undefined) {
       throw new CommandError("not_found", `There is no hub ${hub.id}.`);
@@ -196,10 +210,19 @@ export const hubRemove = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ hub: id }, context) => {
-    await changeRepoFile(context, hubFile(id), async () => {
-      const { hub } = await findHub(context, id);
-      return { text: undefined, message: `Remove hub "${hub.title}"`, result: undefined };
-    });
+    let cleanup: AfterRemoval | undefined;
+    await changeRepoFile(
+      context,
+      hubFile(id),
+      async () => {
+        const {hub} = await findHub(context, id);
+        cleanup = await removingHub(context, hub);
+        return { text: undefined, message: `Remove hub "${hub.title}"`, result: undefined };
+      },
+      () => {
+        cleanup?.();
+      },
+    );
     return { result: { hub: id } };
   },
 });

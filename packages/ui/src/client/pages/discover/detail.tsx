@@ -15,6 +15,7 @@ import { usePageChat } from "../../page-chat.ts";
 import { Link, navigate } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { catalogueApi } from "./catalogue-api.ts";
+import { objectPath } from "../context/notes-api.ts";
 import { RequestDetail } from "./request.tsx";
 import { TemplatePanel } from "./template.tsx";
 import { ItemIcon, ListingStatus } from "./rows.tsx";
@@ -119,7 +120,12 @@ function Details({ item, close }: DetailProps) {
         )}
       </div>
       <Primary item={item} close={close} />
-      <div className="border-t border-border pt-3">
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+        {/^(?:app|routine|alert|skill):/.test(item.id) && (
+          <Button size="sm" variant="ghost" asChild>
+            <Link href={objectPath(item.id)}>Context and references</Link>
+          </Button>
+        )}
         <SaveButton item={item} />
       </div>
     </>

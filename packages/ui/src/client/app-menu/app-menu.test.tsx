@@ -102,6 +102,7 @@ describe("the items each person sees", () => {
       "Visibility…",
       "History…",
       "Archive…",
+      "Delete app…",
     ]);
   });
 
@@ -118,6 +119,7 @@ describe("the items each person sees", () => {
       "Lock…",
       "History…",
       "Archive…",
+      "Delete app…",
     ]);
   });
 

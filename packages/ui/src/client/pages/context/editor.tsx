@@ -1,4 +1,10 @@
-import { noteTypes, type NoteInput, type NoteView, type SaveNote } from "@dipper/core/browser";
+import {
+  noteTypes,
+  type NoteObject,
+  type NoteInput,
+  type NoteView,
+  type SaveNote,
+} from "@dipper/core/browser";
 import { Paperclip } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -8,6 +14,7 @@ import { Problem } from "../../states/problem.tsx";
 import { field, select, ReviewDays } from "./controls.tsx";
 
 interface EditorProps {
+  homes?: NoteObject[];
   canShare: boolean;
   note?: NoteView;
   initial?: NoteInput;
@@ -98,36 +105,76 @@ function MarkdownField({ draft, patch }: { draft: NoteInput; patch: Patch }) {
   );
 }
 
-function Settings({
-  draft,
-  patch,
-  canShare,
-}: {
+interface SettingsProps {
   draft: NoteInput;
   patch: Patch;
   canShare: boolean;
-}) {
+  homes: NoteObject[];
+  note: NoteView | undefined;
+}
+function HomePicker({ draft, patch, canShare, homes, note }: SettingsProps) {
+  const chosen = homes.find((h) => h.id === draft.home);
+  const preserved = note?.preserved === true;
+  const global = canShare && draft.type !== "Preference";
+  const items = homes.filter((h) => h.canEdit && draft.type !== "Preference");
+  const names = new Map(homes.map((h) => [h.id, h.title]));
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <TypePicker draft={draft} patch={patch} />
-        <label>
-          Home{" "}
+        <label className="flex min-w-0 items-center gap-2">
+          Home
           <select
             aria-label="Home"
-            className={select}
+            disabled={preserved}
+            className={`${select} min-w-0 max-w-80`}
             value={draft.home}
             onChange={(e) => {
-              patch({ home: e.target.value });
+              patch({ home: e.target.value, onChange: false });
             }}
           >
             <option value="personal">Personal · Only you</option>
-            {canShare && draft.type !== "Preference" && (
-              <option value="standalone">Standalone · Workspace</option>
+            {preserved ? (
+              <option value="standalone">Standalone · {note.audience}</option>
+            ) : (
+              global && <option value="standalone">Standalone · Workspace</option>
             )}
+            {items.map((home) => (
+              <option key={home.id} value={home.id}>
+                {home.kind} ·{" "}
+                {home.parent === undefined ? "" : `${names.get(home.parent) ?? ""} / `}
+                {home.title}
+              </option>
+            ))}
           </select>
         </label>
       </div>
+      {chosen && (
+        <div className="grid gap-2">
+          <p>Visible to {chosen.audience}</p>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={draft.onChange}
+              onChange={(e) => {
+                patch({ onChange: e.target.checked });
+              }}
+            />{" "}
+            Invalidate on change
+          </label>
+          <p className="text-xs text-fg-2">
+            Even a cosmetic edit to this item will end its verification early.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+function Settings(props: SettingsProps) {
+  const { draft, patch } = props;
+  return (
+    <>
+      <HomePicker {...props} />
       <label className="flex flex-wrap items-center justify-between gap-2">
         When Dipper reads it
         <select
@@ -152,7 +199,7 @@ function Settings({
 }
 
 export function NoteEditor(props: EditorProps): ReactNode {
-  const { canShare, note: loaded, initial, onSave, cancel } = props;
+  const { canShare, note: loaded, initial, onSave, cancel, homes = [] } = props;
   const [note] = useState(loaded);
   const [draft, update] = useState(() => noteFields(note ?? initial ?? blankNote()));
   const patch: Patch = (fields) => {
@@ -191,14 +238,11 @@ export function NoteEditor(props: EditorProps): ReactNode {
       </div>
       <Title draft={draft} patch={patch} />
       <MarkdownField draft={draft} patch={patch} />
-      <Settings draft={draft} patch={patch} canShare={canShare} />
+      <Settings {...{ draft, patch, canShare, homes, note }} />
       {moving && (
         <label className="flex items-center gap-2">
           <input key={draft.home} type="checkbox" required />
-          Move to{" "}
-          {personal
-            ? "Personal, visible only to me"
-            : "standalone Context, visible to the workspace"}
+          Move this note to the selected home and audience
         </label>
       )}
       <p className="text-xs text-fg-2">

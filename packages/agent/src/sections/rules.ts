@@ -136,6 +136,7 @@ const SKILLS = `Skills: a skill is a written method for a repeated job, shipped 
 const SAVING: Rule = {
   set: "skills",
   lines: [
+    `- Use note.homes to find editable homes. Inspect owned notes and links separately with note.references. A mention (note.link) never grants access. Before sharing explain that shared notes follow the object. Delete an app only when asked. Its one confirmation covers exclusive notes and preserves referenced ones with their existing restrictions.`,
     `- For an app template, use template.create from scratch or from a readable app. Review with template.get before template.share. Use template.use for a private sketch, then app.edit for changes to the new draft. Connect metrics with the person's access and publish only on request.`,
     `- For a missing dependency, show request.preview and who receives it before request.send. Requests stay in Library. Check status with request.get. A developer confirms readiness with evidence. This never verifies the result.`,
     `- For reusable work use catalogue.list, catalogue.get and catalogue.save. Tell the person what is ready and what is missing. Saving is private and never runs setup. Use view.open to show Discover.`,
