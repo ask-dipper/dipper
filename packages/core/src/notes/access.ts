@@ -110,6 +110,9 @@ function statusOf(ctx: NoteContext, revision: Revision): NoteView["status"] {
 
 export function view(ctx: NoteContext, note: NoteRecord): NoteView | undefined {
   const { id, version, current, createdBy, createdAt } = note;
+  if (id === ctx.withoutNote) {
+    return undefined;
+  }
   const rights = noteAccess(ctx, current.home, createdBy, note.retained);
   if (!rights) {
     return undefined;

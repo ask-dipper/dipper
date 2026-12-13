@@ -3,6 +3,14 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { CommandEnvelope } from "./command-envelope.ts";
 export {
+  Sources,
+  Source,
+  MentionTargets,
+  citedAnswer,
+  Lookup as NoteLookup,
+} from "./notes/evidence-schema.ts";
+export {
+  NoteId,
   noteTypes,
   noteStates,
   NoteDetail,

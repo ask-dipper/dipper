@@ -12,6 +12,8 @@ export interface Named {
 export interface Places {
   readonly apps: readonly Named[];
   readonly hubs: readonly Named[];
+  readonly notes?: readonly Named[];
+  readonly objects?: readonly Named[];
 }
 
 export const NO_PLACES: Places = { apps: [], hubs: [] };

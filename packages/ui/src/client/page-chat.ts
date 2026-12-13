@@ -16,6 +16,7 @@ export interface Message {
   readonly text: string;
   /** Words from the ask box before tagging, absent for app-generated requests. */
   readonly typed?: string;
+  readonly withoutNote?: string;
   /** The images sent with the text. Left out when there are none. */
   readonly images?: readonly Attachment[];
   /** The CSV files sent with the text. Left out when there are none. */

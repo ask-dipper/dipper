@@ -29,7 +29,8 @@ interface PaneProps {
   done: (id?: string) => void;
 }
 export function OpenNote({ id, canShare, done, homes }: PaneProps & { id: string }): ReactNode {
-  const [editing, edit] = useState(false);
+  const query = useSearch();
+  const [editing, edit] = useState(() => new URLSearchParams(query).get("edit") === "true");
   const clock = useClock(api);
   const detail = useCurrent(
     useCallback(async (signal: AbortSignal) => noteApi.get(id, signal), [id]),
@@ -41,7 +42,7 @@ export function OpenNote({ id, canShare, done, homes }: PaneProps & { id: string
     return <p role="status">Opening note…</p>;
   }
   const note = detail.value;
-  if (editing) {
+  if (editing && note.canEdit) {
     return (
       <NoteEditor
         note={note}

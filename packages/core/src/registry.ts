@@ -64,6 +64,7 @@ import {
   openDatasetDownload,
   type DatasetDownload,
 } from "./commands/datasets.ts";
+import { evidenceCommands } from "./commands/note-evidence.ts";
 import { noteCommands } from "./commands/notes.ts";
 import { templatesCommands } from "./commands/templates.ts";
 import { requestsCommands } from "./commands/requests.ts";
@@ -167,6 +168,7 @@ export const commands: readonly Command[] = [
   ...requestsCommands,
   ...templatesCommands,
   ...noteCommands,
+  ...evidenceCommands,
   queryRun,
   answerShow,
   answerChart,

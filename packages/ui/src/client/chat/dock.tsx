@@ -2,6 +2,7 @@
 // page's right as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask dipper:" row opens it on a new conversation
 // with the question sent, and so does Home's ask box. Home's recent conversations open here too.
 // Without chat set up, there is no button and no panel.
+import { useCurrent } from "../pages/context/live.ts";
 import { useChatCatalog, ChatCatalogProvider, NO_PLACES } from "./chat-catalog.ts";
 import { pathOf, type SkillSummary } from "@dipper/core/browser";
 import {
@@ -175,7 +176,7 @@ function ChatLists({ api, home, opened, children }: ChatListsProps) {
   const skills = useSkillList(box);
   const images = useLoad(box?.images);
   // Home provides its own lists to its ask box. Only the panel needs a separate read.
-  const places = useLoad(opened ? api?.places : undefined);
+  const places = useCurrent(opened ? api?.places : undefined);
   const catalog = useMemo(
     () => ({
       skills,
@@ -491,16 +492,16 @@ export function WithChat({
 }): ReactNode {
   const { setPage } = dock;
   return (
-    <ChatLists api={dock.api} home={home} opened={dock.panel?.opened === true}>
-      <div className="flex flex-1">
-        {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}
-        <div ref={setPage} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-          <OpenAppProvider value={dock.store}>
-            <PageChatProvider value={dock.page}>{children}</PageChatProvider>
-          </OpenAppProvider>
+    <PageChatProvider value={dock.page}>
+      <ChatLists api={dock.api} home={home} opened={dock.panel?.opened === true}>
+        <div className="flex flex-1">
+          {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}
+          <div ref={setPage} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+            <OpenAppProvider value={dock.store}>{children}</OpenAppProvider>
+          </div>
+          {dock.panel === undefined ? null : <ChatDock {...dock.panel} />}
         </div>
-        {dock.panel === undefined ? null : <ChatDock {...dock.panel} />}
-      </div>
-    </ChatLists>
+      </ChatLists>
+    </PageChatProvider>
   );
 }

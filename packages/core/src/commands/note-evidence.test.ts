@@ -1,0 +1,100 @@
+import { expect, it } from "vitest";
+import { libraryFixture } from "../test/library.ts";
+import { decision } from "../test/context-notes.ts";
+import { answer } from "../test/result.ts";
+import { NoteDetail, type NoteInput } from "../notes/schema.ts";
+import { Sources } from "../notes/evidence-schema.ts";
+import { NOW } from "./client-repo.ts";
+
+it("retrieves scoped guidance, relevant references and explicit mentions, never following a mention as a link", async () => {
+  const { call } = await libraryFixture();
+  const save = async (input: NoteInput) => answer(NoteDetail, await call("li", "note.save", input));
+  const shared = await save(decision());
+  const privateNote = await save({
+    ...decision("personal", "Display format"),
+    type: "Preference",
+    body: "Show totals first.",
+  });
+  const ref = await save({ ...decision("personal", "Friday refunds"), inclusion: "Reference" });
+  const other = await save({
+    ...decision("personal", "Saturday plan"),
+    body: "Count units.",
+    inclusion: "Reference",
+  });
+  await call("li", "note.link", { from: shared.id, to: other.id });
+  const get = async (text: string, scope: string[] = []) =>
+    answer(Sources, await call("li", "note.resolve", { text, scope })).map((x) => x.id);
+  expect(await get("Tell me the time.")).toEqual([privateNote.id]);
+  const found = await get("Could refunds explain Friday?", ["app:sales"]);
+  expect(found).toContain(ref.id);
+  expect(found).toContain(shared.id);
+  expect(found).not.toContain(other.id);
+  expect(await get(`Inspect @${other.id}`)).toContain(other.id);
+  expect(await get(`[ID](${other.id})`)).toContain(other.id);
+  const tagged = await get("Explain [Weekly sales](app:sales)");
+  expect(tagged).toContain(shared.id);
+  expect(tagged).toContain("app:sales");
+  expect(await get("Here", ["component:sales:orders"])).toContain(shared.id);
+  expect(await call("sam", "note.resolve", { text: `@${other.id}` })).toMatchObject({ result: [] });
+  expect(
+    await call("ana", "note.resolve", { text: `@${shared.id}`, scope: ["app:sales"] }),
+  ).toMatchObject({ result: [] });
+});
+it("keeps stale or disputed claims out of evidence and rechecks old citations after a change, removal, expiry or revocation", async () => {
+  const { call } = await libraryFixture();
+  const note = answer(NoteDetail, await call("li", "note.save", decision()));
+  const target = {
+    id: note.id,
+    version: note.version,
+    days: 7,
+    evidence: "Checked the payout ledger.",
+  };
+  await call("li", "note.verify", target);
+  const input = { text: "Friday refunds", scope: ["app:sales"] };
+  const resolve = async () => answer(Sources, await call("sam", "note.resolve", input));
+  const results = await resolve();
+  const entry = results.find((e) => e.id === note.id);
+  expect(entry).toMatchObject({ status: "Verified", body: note.body, evidence: target.evidence });
+  const keys = results.map((e) => e.key);
+  const aged = answer(
+    Sources,
+    await call("sam", "note.resolve", input, {
+      now: () => new Date(Date.parse(NOW) + 7 * 86400000),
+    }),
+  );
+  expect(aged.find((e) => e.id === note.id)).toMatchObject({ status: "Stale" });
+  expect(JSON.stringify(aged)).not.toContain(note.body);
+  await call("li", "note.dispute", {
+    id: note.id,
+    version: 2,
+    evidence: "Check the refund day again.",
+  });
+  expect(JSON.stringify(await resolve())).not.toContain(note.body);
+  const after = answer(Sources, await call("sam", "note.citations", { keys }));
+  expect(after.find((e) => e.id === note.id)?.status).toBe("Disputed");
+  expect(
+    (await call("li", "app.set", { app: "sales", visibility: "restricted", groups: [] })).ok,
+  ).toBe(true);
+  expect(await call("sam", "note.citations", { keys })).toMatchObject({ result: [] });
+  expect(await call("sam", "note.mentions")).toMatchObject({ ok: true });
+  expect(JSON.stringify(await call("sam", "note.mentions"))).not.toContain(note.title);
+  expect(await resolve()).toEqual([]);
+  await call("li", "note.remove", { id: note.id, version: 3 });
+  expect(JSON.stringify(await call("li", "note.citations", { keys }))).not.toContain(note.id);
+});
+it("excludes a single note throughout a retry, without changing it or hiding related policy and object context", async () => {
+  const { call } = await libraryFixture();
+  const { id } = answer(NoteDetail, await call("li", "note.save", decision()));
+  const text = `Explain @${id}`,
+    scope = ["app:sales"];
+  const initial = answer(Sources, await call("li", "note.resolve", { text, scope }));
+  const retry = { withoutNote: id, surface: { name: "chat" as const } };
+  expect(JSON.stringify(await call("li", "note.resolve", { text, scope }, retry))).not.toContain(
+    id,
+  );
+  expect(await call("li", "note.get", { id }, retry)).toMatchObject({ ok: false });
+  expect(await call("li", "note.references", { id: "app:sales" }, retry)).toMatchObject({
+    result: { owned: [] },
+  });
+  expect(answer(Sources, await call("li", "note.resolve", { text, scope }))).toEqual(initial);
+});

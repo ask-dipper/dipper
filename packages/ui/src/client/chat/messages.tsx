@@ -288,6 +288,7 @@ const { View: Markdown, preload } = onDemand(async () => {
 export const loadMarkdown = preload;
 
 interface AnswerProps {
+  readonly children?: ReactNode;
   readonly text: string;
   /** The newest answer speaks from the bird's beak. */
   readonly newest?: boolean;
@@ -307,6 +308,7 @@ export function AgentAnswer(props: AnswerProps): ReactNode {
         <AnswerPlaceProvider value={place}>
           <Markdown text={text} streaming={streaming} />
         </AnswerPlaceProvider>
+        {props.children}
         {newest ? <Tail /> : null}
       </article>
       {/* The bird's beak tip meets the tail's tip. */}

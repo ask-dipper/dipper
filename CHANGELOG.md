@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- See what a chat answer relied on. Mention a note with @, inspect its evidence or retry the question without that note for one answer. Upgrade step: none.
+
 - Start blank notes of each type from Discover. Keep a private decision with a started collection without changing its checklist or verification. Upgrade step: none.
 
 - Start or create a collection in Discover. Reuse apps, follow requests and return to your private checklist in Library or chat. Download the same progress as Markdown. Upgrade step: none.

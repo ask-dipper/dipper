@@ -1,5 +1,6 @@
 // A conversation as the rows the chat draws: the person's messages, the agent's answers, the
 // commands it ran folded into one line per reply, and one progress line while it works.
+import { citedAnswer } from "@dipper/core/browser";
 import type {
   AnalysisResult,
   CubePreviewResult,
@@ -63,7 +64,13 @@ export type Row =
       readonly waiting?: string;
       readonly requestId?: string;
     }
-  | { readonly kind: "answer"; readonly text: string; readonly streaming: boolean }
+  | {
+      readonly kind: "answer";
+      readonly text: string;
+      readonly streaming: boolean;
+      readonly keys?: string[];
+      readonly question?: string;
+    }
   | {
       readonly kind: "steps";
       readonly steps: readonly Step[];
@@ -464,7 +471,7 @@ export function rowsOf(
     waiting: requestId,
   }));
   const last = lastLine(view, live);
-  return [...settled, ...(last === undefined ? [] : [last]), ...waiting];
+  return [...withSources(settled), ...(last === undefined ? [] : [last]), ...waiting];
 }
 
 /**
@@ -573,4 +580,25 @@ export function replyPlaces(rows: readonly Row[]): Map<number, number> {
     }
   });
   return places;
+}
+
+function retryQuestion(row: PersonRow): string | undefined {
+  return row.images || row.files || row.node || row.bar ? undefined : row.text;
+}
+// Resolve the latest actual question once, after combining the streamed and saved rows.
+function withSources(rows: Row[]): Row[] {
+  let question: string | undefined;
+  return rows.map((row) => {
+    if (row.kind === "person") {
+      question = retryQuestion(row);
+    }
+    if (row.kind !== "answer" || !row.text.includes("[[")) {
+      return row;
+    }
+    const { text, keys } = citedAnswer(row.text);
+    if (keys.length === 0 || row.streaming) {
+      return { ...row, text };
+    }
+    return { ...row, text, keys, ...(question === undefined ? {} : { question }) };
+  });
 }
