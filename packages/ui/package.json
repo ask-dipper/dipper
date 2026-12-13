@@ -30,7 +30,6 @@
     "@univerjs/preset-sheets-core": "1.6.3",
     "@univerjs/presets": "1.6.3",
     "@visx/curve": "4.0.0",
-    "@visx/event": "4.0.0",
     "@visx/scale": "4.0.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

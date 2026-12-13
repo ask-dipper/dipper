@@ -4,14 +4,18 @@ import { reduceMotion } from "../components/reduced-motion.ts";
 import { sizeCharts } from "../components/sized-observer.ts";
 import { BarActions, BarChart, Bar, BarXAxis, useChart } from "@dipper/charts";
 
-// happy-dom has no SVG coordinates. Hover inside the second band of a 400 px chart.
-import * as event from "@visx/event";
-await vi.mock("@visx/event", () => ({
-  ...event,
-  localPoint: vi.fn().mockReturnValue({ x: 310, y: 10 }),
-}));
 beforeEach(reduceMotion);
 beforeEach(sizeCharts);
+
+/** happy-dom lacks SVG point transforms. Give Visx a borderless box at the origin. */
+function hoverBar(bar: Element, clientX: number) {
+  const svg = bar.closest("svg");
+  if (svg) {
+    svg.getScreenCTM = () => null;
+  }
+  Object.defineProperties(bar, { clientLeft: { value: 0 }, clientTop: { value: 0 } });
+  fireEvent.mouseMove(bar, { clientX, clientY: 10 });
+}
 
 function HoverPoint() {
   const { tooltipData } = useChart();
@@ -81,9 +85,12 @@ it("highlights a group across gaps without rebuilding the actions on every bar",
       </BarChart>
     </BarActions.Provider>,
   );
-  const bar = await screen.findByLabelText("a-1");
+  const first = await screen.findByLabelText("a-0");
+  const bar = screen.getByLabelText("a-1");
   actionFor.mockClear();
-  fireEvent.mouseMove(bar);
+  hoverBar(first, 110);
+  await screen.findByLabelText("First");
+  hoverBar(bar, 310);
   await screen.findByLabelText("Second");
   expect(actionFor).not.toHaveBeenCalled();
   const highlighted = () => [...container.querySelectorAll('rect[fill-opacity="1"]')];
@@ -114,11 +121,8 @@ it("places the hover point at the top center of the selected grouped bar", async
     expect(last).toBeTruthy();
     return last;
   });
-  await waitFor(() => {
-    fireEvent.mouseMove(bar);
-    expect(screen.getByLabelText("Second")).toBeTruthy();
-  });
-  const point = screen.getByLabelText("Second");
+  hoverBar(bar, 310);
+  const point = await screen.findByLabelText("Second");
   expect(Number(point.getAttribute("cx"))).toBeCloseTo(
     Number(bar.getAttribute("x")) + Number(bar.getAttribute("width")) / 2,
   );
