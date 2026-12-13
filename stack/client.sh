@@ -71,8 +71,8 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
       exit 2
     fi
     reader=${DIPPER_LAKE_READER_SETTINGS_HOST_PATH:-}
-    if [[ $reader != /* || ! -f $reader ]]; then
-      echo "Set DIPPER_LAKE_READER_SETTINGS_HOST_PATH to an absolute path to a file." >&2
+    if ! check_bucket_reader "$reader" "$DIPPER_CLIENT_DIR"; then
+      echo "Set DIPPER_LAKE_READER_SETTINGS_HOST_PATH to an absolute path outside the client repo. Use a regular file with one link, writable only by its owner and readable only by its owner and the Cube group." >&2
       exit 2
     fi
     export CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres,httpfs

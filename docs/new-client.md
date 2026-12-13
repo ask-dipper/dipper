@@ -155,8 +155,13 @@ in Parquet that the readiness token's `everyone` group may read through a public
 placeholders. A metadata-only count can succeed even when data files are inaccessible.
 
 Provision a bucket identity with list access to the prefix and read access to its objects.
-Keep its private JSON file outside the client repo. Give the Docker service user access
-and restrict host permissions. Use the Pipelines settings fields `endpoint_url`, `region`,
+Keep its private JSON file on encrypted storage outside the client repo. Check the owner
+and parent directories before starting or switching readers. Use a regular file without
+symbolic or hard links. Give only the Cube service account read access (mode `0400` or
+`0600`) or use a dedicated Cube group (`0440` or `0640`). Dipper checks the file metadata
+without opening it. Rotate the bucket key if others could have read it.
+
+Use the Pipelines settings fields `endpoint_url`, `region`,
 `access_key_id` and `secret_access_key`, each a string. Use an HTTPS endpoint without a
 path. Cube mounts the file read-only and uses path-style S3 requests. Recreate Cube after
 rotating the file so the new binding and credentials take effect.

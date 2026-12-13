@@ -38,3 +38,14 @@ prepare_web_files() {
     chmod 0600 "$file" || return 1
   done
 }
+
+# Docker can mount a bucket key that the host CLI cannot open. Inspect only
+# metadata and allow read access for the dedicated Cube group.
+check_bucket_reader() {
+  local path=$1 checkout=$2 folder
+  [[ $path == /* && -f $path ]] || return 1
+  folder=$(cd -P "$(dirname "$path")" && pwd -P) || return 1
+  checkout=$(cd -P "$checkout" && pwd -P) || return 1
+  [[ $folder != "$checkout" && $folder != "$checkout/"* ]] || return 1
+  [[ $(find "$path" -maxdepth 0 -type f -links 1 ! -perm -020 ! -perm -004 ! -perm -002 -print) == "$path" ]]
+}
