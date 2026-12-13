@@ -9,7 +9,7 @@ async function fixture(jev = false) {
   const agent = await scriptedAgent({
     repoDir: "fixtures/client",
     apiUrl: "http://127.0.0.1:1",
-    replies: ["From this Mac."],
+    replies: ["From this Mac.", "A follow-up.", "Another answer."],
   });
   onTestFinished(async () => agent.close());
   const control = { approved: false, active: true };
@@ -35,7 +35,7 @@ async function fixture(jev = false) {
   return { chat, path, agent, id, control, prompts };
 }
 
-test("local developer chat confirms each text, deduplicates replays and keeps answers in memory", async () => {
+test("local developer chat confirms the opening message, deduplicates replays and keeps answers in memory", async () => {
   const { chat, path, agent, id, control, prompts } = await fixture();
   expect(await chat("GET", "/api/chat")).toMatchObject({
     ok: true,
@@ -62,6 +62,42 @@ test("local developer chat confirms each text, deduplicates replays and keeps an
   expect(
     (await agent.get(email, id))?.history.filter((item) => item.type === "person"),
   ).toHaveLength(1);
+});
+
+test("only an approved chat accepts a follow-up from the composer without asking again", async () => {
+  const { chat, path, agent, id, control, prompts } = await fixture();
+  const send = async (text: string, fromComposer = true) =>
+    chat("POST", `${path}/messages`, { text, requestId: text }, fromComposer);
+  expect((await send("Cancelled")).ok).toBe(false);
+  control.approved = true;
+  expect((await send("First")).ok).toBe(true);
+  await agent.idle(email, id);
+  control.approved = false;
+  expect((await send("Unattended", false)).ok).toBe(false);
+  expect((await send("Follow up")).ok).toBe(true);
+  await agent.idle(email, id);
+  expect((await send("Follow up", false)).ok).toBe(true);
+  expect(prompts).toHaveLength(2);
+  const other = await agent.create(email);
+  expect(
+    (
+      await chat(
+        "POST",
+        `${base}/${other.id}/messages`,
+        {
+          text: "First in another chat",
+          requestId: "First",
+        },
+        true,
+      )
+    ).ok,
+  ).toBe(false);
+  expect(prompts).toHaveLength(3);
+  control.active = false;
+  expect((await send("After sign-out")).ok).toBe(false);
+  expect(
+    (await agent.get(email, id))?.history.filter((item) => item.type === "person"),
+  ).toHaveLength(2);
 });
 
 test("other routes, attachments, unapproved messages, and an ended session cannot start a turn", async () => {
@@ -99,6 +135,9 @@ test("only explicitly enabled, original opening words go in the Mac Jev preview"
   expect(prompts[2]).toContain('"typeSafeOpeningText": "What changed?"');
   expect((await send({ ...ask, typed: "Replacement" })).ok).toBe(false);
   control.approved = false;
-  await send({ ...ask, requestId: "follow-up" });
-  expect(prompts[3]).not.toContain("typeSafeOpeningText");
+  expect(
+    (await chat("POST", `${path}/messages`, { ...ask, requestId: "follow-up" }, true)).ok,
+  ).toBe(true);
+  await agent.idle(email, id);
+  expect(prompts).toHaveLength(3);
 });
