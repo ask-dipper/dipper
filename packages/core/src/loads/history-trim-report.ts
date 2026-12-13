@@ -10,10 +10,10 @@ import {
   TRIM_CHECK_JOB,
   TRIM_CHECK_REPORT_STEP,
   trimApplyKey,
-  type Drops,
   type FinishedTrimApply,
   type TrimRevisions,
 } from "./drop-runner.ts";
+import { trimJobsOf } from "./guard.ts";
 import { Day, type LoadHistory } from "./history.ts";
 import type { TrimStatus } from "./history-trim.ts";
 import type { OneRun } from "./run-reader.ts";
@@ -32,19 +32,6 @@ export function warningsDigest(warnings: readonly string[]): string {
 
 export function actor(context: Context): Record<string, string> {
   return { "dipper/started-by": context.person.email, "dipper/surface": context.surface.name };
-}
-
-type TrimJobs = Required<Pick<Drops, "startTrim" | "trimBuild" | "trimRevisions">>;
-
-export function jobs(context: Context): TrimJobs {
-  const { startTrim, trimBuild, trimRevisions } = context.drops ?? {};
-  if (startTrim === undefined || trimBuild === undefined || trimRevisions === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Connect to a Pipelines stack that supports history trimming.",
-    );
-  }
-  return { startTrim, trimBuild, trimRevisions };
 }
 
 async function checkedRun(context: Context, id: string, job: string): Promise<OneRun> {
@@ -96,7 +83,7 @@ export function ready(run: OneRun): Static<typeof TrimReady> {
 }
 
 export async function reviewedRevisions(context: Context, id: string): Promise<TrimRevisions> {
-  const reviewed = await jobs(context).trimRevisions(id, context.signal);
+  const reviewed = await trimJobsOf(context).trimRevisions(id, context.signal);
   if (reviewed === undefined) {
     throw new CommandError("conflict", "The review did not identify the checked client revision.");
   }
@@ -153,7 +140,7 @@ async function trimAudit(context: Context, run: OneRun, receipt: string | undefi
   }
   const original = receipt === run.id ? run : await context.runs?.get(receipt, context.signal);
   const { startedBy, endedAt } = original ?? {};
-  const build = await jobs(context).trimBuild(receipt, context.signal);
+  const build = await trimJobsOf(context).trimBuild(receipt, context.signal);
   return {
     receipt,
     ...(startedBy === undefined ? {} : { appliedBy: startedBy }),
