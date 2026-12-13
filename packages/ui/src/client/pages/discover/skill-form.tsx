@@ -1,3 +1,4 @@
+import { field } from "../../inputs/fields.tsx";
 import type { CreateSkill, SkillDetail } from "@dipper/core/browser";
 import { MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -7,8 +8,7 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field } from "../context/controls.tsx";
-import { discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 import { skillApi, selection } from "./skill-api.ts";
 
 interface Props {

@@ -8,7 +8,7 @@ import { usePageChat } from "../../page-chat.ts";
 import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { Problem } from "../../states/problem.tsx";
-import { useCurrent } from "./live.ts";
+import { useCurrent } from "../../data/current.ts";
 
 const skill = "review-context";
 async function digests(): Promise<RoutineView[]> {

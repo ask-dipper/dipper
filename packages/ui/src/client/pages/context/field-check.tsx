@@ -13,8 +13,8 @@ import { run } from "../../api.ts";
 import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { Problem } from "../../states/problem.tsx";
-import { noteApi } from "./notes-api.ts";
-import { useCurrent } from "./live.ts";
+import { noteApi } from "../../context/notes-api.ts";
+import { useCurrent } from "../../data/current.ts";
 
 function FieldPreview({ claim }: { claim: NoteInput }) {
   return (

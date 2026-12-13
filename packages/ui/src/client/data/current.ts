@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useLoad, type Load } from "../../data/load.ts";
-import { useRefreshes } from "../../data/refresh.ts";
+import { useLoad, type Load } from "./load.ts";
+import { useRefreshes } from "./refresh.ts";
 
 /** A long-lived tab may be displaying an object changed by another person. */
 export function useCurrent<T>(read: ((signal: AbortSignal) => Promise<T>) | undefined): Load<T> {

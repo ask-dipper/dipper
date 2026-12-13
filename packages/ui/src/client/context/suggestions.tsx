@@ -7,12 +7,12 @@ import {
   type NoteInput,
 } from "@dipper/core/browser";
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { run } from "../../api.ts";
-import { reportWrote } from "../../data/change-signal.ts";
-import { useAction } from "../../data/action.ts";
-import { Problem } from "../../states/problem.tsx";
-import { useCurrent } from "./live.ts";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { run } from "../api.ts";
+import { reportWrote } from "../data/change-signal.ts";
+import { useAction } from "../data/action.ts";
+import { Problem } from "../states/problem.tsx";
+import { useCurrent } from "../data/current.ts";
 import { NoteEditor } from "./editor.tsx";
 import { NoteIcon } from "./controls.tsx";
 

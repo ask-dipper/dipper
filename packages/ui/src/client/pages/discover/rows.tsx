@@ -19,9 +19,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { SourceIcon } from "../data-health/source-icon.tsx";
+import { SourceIcon } from "../../components/source-icon.tsx";
 import { Link } from "../../navigation/router.tsx";
-import { discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 
 const icons: Record<Category, LucideIcon> = {
   Collections: Layers,

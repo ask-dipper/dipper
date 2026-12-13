@@ -1,3 +1,4 @@
+import { field } from "../../inputs/fields.tsx";
 import { mentionTag, type NoteDetail, type NoteView } from "@dipper/core/browser";
 import { Download, MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -8,11 +9,11 @@ import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { dateLabel, field, Freshness, NoteIcon, ReviewDays } from "./controls.tsx";
+import { dateLabel, Freshness, NoteIcon, ReviewDays } from "../../context/controls.tsx";
 import { Link } from "../../navigation/router.tsx";
 import { CheckField } from "./field-check.tsx";
 import { NoteLinks } from "./references.tsx";
-import { noteApi, objectPath } from "./notes-api.ts";
+import { noteApi, objectPath } from "../../context/notes-api.ts";
 
 interface Props {
   note: NoteDetail;
@@ -49,7 +50,7 @@ function History({ note, timezone }: Props) {
   );
 }
 
-export function CheckForm({
+function CheckForm({
   note,
   dispute,
   cancel,

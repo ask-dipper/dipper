@@ -7,14 +7,14 @@ import { useAction } from "../../data/action.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
 
-import { homeOptions } from "./controls.tsx";
-import { useCurrent } from "./live.ts";
-import { noteApi, contextPath, objectPath } from "./notes-api.ts";
+import { homeOptions } from "../../context/controls.tsx";
+import { useCurrent } from "../../data/current.ts";
+import { noteApi, contextPath, objectPath } from "../../context/notes-api.ts";
 
 function destination(item: NoteObject): string {
   return item.kind === "Note" ? contextPath(item.id) : objectPath(item.id);
 }
-export function RelationList({
+function RelationList({
   heading,
   items,
   source,

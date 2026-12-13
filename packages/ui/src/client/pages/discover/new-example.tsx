@@ -1,4 +1,4 @@
-import { Choice } from "../../inputs/fields.tsx";
+import { field, Choice } from "../../inputs/fields.tsx";
 import type { DraftExample, ExampleCondition } from "@dipper/core/browser";
 import { MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -9,8 +9,7 @@ import { useLoad } from "../../data/load.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field } from "../context/controls.tsx";
-import { discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 import { exampleApi } from "./example-api.ts";
 import { catalogueFields } from "./question-api.ts";
 import { RequiredData } from "./required-data.tsx";

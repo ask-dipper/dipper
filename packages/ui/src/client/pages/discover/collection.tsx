@@ -7,11 +7,11 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { Link, navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { useCurrent } from "../context/live.ts";
-import { discoverPath } from "./catalogue-api.ts";
+import { useCurrent } from "../../data/current.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 import { collectionApi } from "./collection-api.ts";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
-import { objectPath, contextPath, noteApi } from "../context/notes-api.ts";
+import { objectPath, contextPath, noteApi } from "../../context/notes-api.ts";
 import { Result } from "./result.tsx";
 
 function resume(list: Checklist) {

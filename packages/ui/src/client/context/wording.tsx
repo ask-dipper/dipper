@@ -1,10 +1,10 @@
 import type { ContextOverview, ContextWording } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { useAction } from "../../data/action.ts";
-import { reportWrote } from "../../data/change-signal.ts";
-import { Link } from "../../navigation/router.tsx";
-import { Problem } from "../../states/problem.tsx";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { useAction } from "../data/action.ts";
+import { reportWrote } from "../data/change-signal.ts";
+import { Link } from "../navigation/router.tsx";
+import { Problem } from "../states/problem.tsx";
 import { noteApi, objectPath, contextPath } from "./notes-api.ts";
 
 const fallback = {

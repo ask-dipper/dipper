@@ -52,7 +52,7 @@ import {
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { QuestionsForm } from "./questions.tsx";
-import { InlineSuggestion, ReviewProvider } from "../pages/context/suggestions.tsx";
+import { InlineSuggestion, ReviewProvider } from "../context/suggestions.tsx";
 import { SourceProvider, AnswerSources } from "./context-sources.tsx";
 import {
   historyRows,

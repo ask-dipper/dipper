@@ -3,11 +3,11 @@
 import { ChevronDownIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useDayPicker, type DropdownProps, type Matcher } from "react-day-picker";
-import { Calendar } from "../../../vendor/shadcn/calendar.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
-import { cn } from "../../../vendor/shadcn/utils.ts";
-import { dayOf, localDateOf } from "../../inputs/date-range.ts";
-import { Choice, PILL } from "../../inputs/fields.tsx";
+import { Calendar } from "../../vendor/shadcn/calendar.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
+import { cn } from "../../vendor/shadcn/utils.ts";
+import { dayOf, localDateOf } from "./date-range.ts";
+import { Choice, PILL } from "./fields.tsx";
 
 /** DayPicker supplies the allowed months and years. Its default controls use browser selects. */
 function CalendarChoice(props: DropdownProps & { readonly part: "month" | "year" }): ReactNode {

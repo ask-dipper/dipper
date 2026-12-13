@@ -7,10 +7,10 @@ import { Segmented } from "../../components/segmented.tsx";
 import { Link, navigate, useSearch } from "../../navigation/router.tsx";
 import { CardError } from "../../states/tile-states.tsx";
 
-import { useCurrent } from "./live.ts";
-import { noteApi, objectPath, contextPath } from "./notes-api.ts";
-import { FactualOverview } from "./overview.tsx";
-import { homeOptions } from "./controls.tsx";
+import { useCurrent } from "../../data/current.ts";
+import { noteApi, objectPath, contextPath } from "../../context/notes-api.ts";
+import { FactualOverview } from "../../context/overview.tsx";
+import { homeOptions } from "../../context/controls.tsx";
 import { Relations } from "./references.tsx";
 
 export function PickObject({ homes }: { homes: NoteObject[] }): ReactNode {

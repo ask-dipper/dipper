@@ -1,4 +1,4 @@
-import { Choice } from "../../inputs/fields.tsx";
+import { field, Choice } from "../../inputs/fields.tsx";
 import { RequestPreview, RequestView } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -9,8 +9,7 @@ import { useLoad } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field } from "../context/controls.tsx";
-import { discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 
 function Send({ plan }: { plan: RequestPreview }) {
   const { developers, instruction, dependency, audience, request } = plan;

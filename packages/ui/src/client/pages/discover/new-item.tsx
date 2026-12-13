@@ -1,4 +1,4 @@
-import { Choice } from "../../inputs/fields.tsx";
+import { field, Choice } from "../../inputs/fields.tsx";
 import type { Category, Listing, CreateTemplate } from "@dipper/core/browser";
 import {
   DropdownMenu,
@@ -27,16 +27,10 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field } from "../context/controls.tsx";
-import { catalogueApi, discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
+import { catalogueApi } from "./catalogue-api.ts";
 
-export function ChooseApp({
-  from,
-  set,
-}: {
-  from: string;
-  set: (value: string) => void;
-}): ReactNode {
+function ChooseApp({ from, set }: { from: string; set: (value: string) => void }): ReactNode {
   const load = useLoad(api.listApps);
   if (load.state === "failed") {
     return <Problem text={load.message} />;

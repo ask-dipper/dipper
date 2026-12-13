@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { NoteDetail } from "@dipper/core/browser";
 import { PageChatProvider } from "../../page-chat.ts";
-import { blankNote } from "./editor.tsx";
+import { blankNote } from "../../context/editor.tsx";
 import { Reader } from "./reader.tsx";
-import { noteApi } from "./notes-api.ts";
+import { noteApi } from "../../context/notes-api.ts";
 
 afterEach(() => {
   cleanup();

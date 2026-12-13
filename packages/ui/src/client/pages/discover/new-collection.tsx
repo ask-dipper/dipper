@@ -1,4 +1,4 @@
-import { Choice } from "../../inputs/fields.tsx";
+import { field, Choice } from "../../inputs/fields.tsx";
 import type { CreateCollection, Listing } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -7,8 +7,7 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Problem } from "../../states/problem.tsx";
-import { field } from "../context/controls.tsx";
-import { discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
 import { collectionApi } from "./collection-api.ts";
 
 type Step = CreateCollection["steps"][number];

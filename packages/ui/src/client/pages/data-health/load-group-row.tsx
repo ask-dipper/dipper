@@ -9,7 +9,7 @@ import { CELL, type Column, type ColumnName } from "./load-columns.ts";
 import { summaryOf, titleInGroup, type LoadGroup } from "./load-groups.ts";
 import type { Clock } from "../../data/clock.ts";
 import { When } from "./parts.tsx";
-import { SourceIcon } from "./source-icon.tsx";
+import { SourceIcon } from "../../components/source-icon.tsx";
 
 const LIBRARY = "From Dipper’s library: tested, and updated with each toolkit version.";
 

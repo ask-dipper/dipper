@@ -9,14 +9,15 @@ import {
 import { useState, type ReactNode } from "react";
 import { SearchBox } from "../../components/search-box.tsx";
 import { Segmented } from "../../components/segmented.tsx";
-import { useCurrent } from "../context/live.ts";
+import { useCurrent } from "../../data/current.ts";
 import { BookOpen } from "lucide-react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
-import { contextPath } from "../context/notes-api.ts";
+import { contextPath } from "../../context/notes-api.ts";
 import { Link, navigate, useSearch } from "../../navigation/router.tsx";
 import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import { catalogueApi, discoverPath } from "./catalogue-api.ts";
+import { discoverPath } from "../../navigation/discover.ts";
+import { catalogueApi } from "./catalogue-api.ts";
 import { NewItem } from "./new-item.tsx";
 import { ItemDetail } from "./detail.tsx";
 import { ConnectorTiles, Rows, Library, noMatches, filterButton } from "./rows.tsx";
