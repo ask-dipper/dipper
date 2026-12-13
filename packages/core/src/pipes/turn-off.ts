@@ -8,9 +8,10 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { readClientYaml } from "../loads/current.ts";
+import type { FindLoad } from "../loads/reload.ts";
 import { blockText } from "../sources/client-yaml.ts";
 import { activeRunReasons } from "../sources/active-runs.ts";
-import { blockIn, modelReasons, readModels, turnOff, type Find } from "../sources/turn-off.ts";
+import { blockIn, modelReasons, readModels, turnOff } from "../sources/turn-off.ts";
 import { sourceFile } from "../sources/dbt-source.ts";
 import { pipeCodeFile, pipeFile } from "./draft.ts";
 import { pipeLoad } from "./turn-on.ts";
@@ -71,7 +72,7 @@ export async function removePipe(context: Context, pipe: string): Promise<Remove
   await mustBeUnused(context, pipe);
   const path = ["pipes", pipe];
   const block = blockIn(await readClientYaml(context), path);
-  const find: Find = (loads) => loads.find((each) => each.name === pipeLoad(pipe));
+  const find: FindLoad = (loads) => loads.find((each) => each.name === pipeLoad(pipe));
   const reloaded = await turnOff(
     context,
     {

@@ -1,6 +1,6 @@
 // Dagster separates connection and table names with an underscore, which is also legal inside
 // either name. Only a configured pair identifies a per-table job; a prefix is not an owner.
-import type { Load } from "../loads/runner.ts";
+import type { FindLoad } from "../loads/reload.ts";
 import { CommandError } from "../errors.ts";
 import { clientBlocks } from "./client-yaml.ts";
 import { CONNECTION, isJob, TABLE, type Preset } from "./library.ts";
@@ -53,10 +53,7 @@ export function connectionsIn(text: string | undefined): ConnectionOfLoad {
   };
 }
 
-function ownedNames(placement: Placement, text: string | undefined): Set<string> {
-  if (!hasPerTableLoads(placement)) {
-    return new Set(placement.loads);
-  }
+function tabNames(placement: Placement, text: string | undefined): Set<string> {
   const names = new Set<string>();
   for (const [job, owners] of configuredJobs(placement.preset, text)) {
     if (placement.connection !== undefined && owners.includes(placement.connection)) {
@@ -67,25 +64,30 @@ function ownedNames(placement: Placement, text: string | undefined): Set<string>
   return names;
 }
 
-/** Captures ownership before an edit or from the intended new block for a reload or undo. */
-export function ownsLoad(placement: Placement, text: string | undefined): (job: string) => boolean {
-  const names = ownedNames(placement, text);
-  return (job) => names.has(job);
+interface SourceLoads {
+  readonly owns: (job: string) => boolean;
+  readonly find: FindLoad;
+  readonly complete: FindLoad;
+  /** Include related jobs such as history when checking for active runs. */
+  readonly jobs: (presets: readonly Preset[]) => (job: string) => boolean;
 }
 
-/** A connection is loaded only when every configured tab's job is available. */
-export function fullyLoaded(
-  placement: Placement,
-  text: string | undefined,
-): (loads: readonly Load[]) => Load | undefined {
-  const names = ownedNames(placement, text);
+/** Capture one set of configured loads for the change, its reload and any rollback. */
+export function sourceLoads(placement: Placement, text: string | undefined): SourceLoads {
   const perTab = hasPerTableLoads(placement);
-  return (listed) => {
-    const owned = listed.filter((job) => names.has(job.name));
-    return perTab && new Set(owned.map((job) => job.name)).size !== names.size
-      ? undefined
-      : owned[0];
+  const names = perTab ? tabNames(placement, text) : new Set(placement.loads);
+  const owns = (job: string) => names.has(job);
+  const find: FindLoad = (listed) => listed.find((load) => owns(load.name));
+  // Any matching load keeps a removal pending. Restoration needs every configured tab.
+  const complete: FindLoad = (listed) => {
+    if (!perTab) {
+      return find(listed);
+    }
+    const owned = listed.filter((load) => owns(load.name));
+    return new Set(owned.map((load) => load.name)).size === names.size ? owned[0] : undefined;
   };
+  const jobs = (presets: readonly Preset[]) => jobOf(placement, presets, text, owns);
+  return { owns, find, complete, jobs };
 }
 
 /**
@@ -93,10 +95,11 @@ export function fullyLoaded(
  * after no source with a longer name, such as shopify_orders_history, and not
  * shopify_inventory_history_load for shopify_inventory.
  */
-export function jobOf(
+function jobOf(
   placement: Placement,
   presets: readonly Preset[],
   clientYaml: string | undefined,
+  owns: (job: string) => boolean,
 ): (job: string) => boolean {
   const blocks = clientBlocks(clientYaml);
   const prefix = (...parts: string[]) => `${parts.join("_")}_`;
@@ -107,7 +110,6 @@ export function jobOf(
       ? blocks.namesUnder(["sources", source]).map((each) => prefix(source, each))
       : [prefix(source)],
   );
-  const owns = ownsLoad(placement, clientYaml);
   const on = blocks.has(placement.path);
   const connectionOf = connectionsIn(clientYaml);
   const attributed = (job: string) =>

@@ -21,7 +21,7 @@ import { ifMissing } from "../repo/files.ts";
 import { checkBlock, clientBlocks } from "./client-yaml.ts";
 import { presetNamed, readLibrary } from "./library.ts";
 import { hasPerTableLoads, loadNameForTable, placementOf, type Placement } from "./placement.ts";
-import { ownsLoad, unchanged } from "./load-owner.ts";
+import { sourceLoads, unchanged } from "./load-owner.ts";
 import { readRawTables } from "../warehouse/tables.ts";
 import { sourcesOf } from "./setup.ts";
 import { mustBeAnOption } from "./look-up.ts";
@@ -108,9 +108,12 @@ async function reloaded(
  * The dataset the connection's loads write. Prefer metadata from any owned load, and refuse
  * conflicting metadata before a table guard can read the wrong dataset.
  */
-async function datasetOf(context: Context, { load, placement, text }: OnSource): Promise<string> {
+async function datasetOf(
+  context: Context,
+  { load, placement }: OnSource,
+  owns: (job: string) => boolean,
+): Promise<string> {
   const loads = context.loads === undefined ? [] : await context.loads.list(context.signal);
-  const owns = ownsLoad(placement, text);
   const datasets = [
     ...new Set(
       loads.flatMap(({ name, dataset }) => (owns(name) && dataset !== undefined ? [dataset] : [])),
@@ -144,7 +147,7 @@ async function mustBeNewTable(context: Context, on: OnSource, table: string): Pr
       `client.yaml lists ${table} under ${placement.label} already.`,
     );
   }
-  const dataset = await datasetOf(context, on);
+  const dataset = await datasetOf(context, on, sourceLoads(placement, text).owns);
   if (context.cubeDrafts === undefined) {
     throw new CommandError(
       "not_set_up",
@@ -195,7 +198,8 @@ export async function addTable(
   const perTable = hasPerTableLoads(placement);
   const targetLoad = loadNameForTable(placement, table) ?? on.load;
   const added = withTable(on.text, placement, { table, settings });
-  ownsLoad(placement, added);
+  // Refuse a job name collision before checking the warehouse or starting a lookup.
+  sourceLoads(placement, added);
   await mustBeNewTable(context, on, table);
   checkBlock(placement, blockIn(added, placement.path));
   await mustBeAnOption(context, LOOKUPS[placement.preset.source], {
@@ -344,9 +348,9 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
   const { placement } = on;
   const perTable = hasPerTableLoads(placement);
   const targetLoad = loadNameForTable(placement, table) ?? on.load;
-  const owns = ownsLoad(placement, on.text);
+  const loads = sourceLoads(placement, on.text);
   const { settings } = leaving(on, table);
-  const source = declaredNameOf(await datasetOf(context, on));
+  const source = declaredNameOf(await datasetOf(context, on, loads.owns));
   const raw = rawTablesOf(table, listedTables(on.text, placement) ?? []);
   const reasons = await needs(context, targetLoad, { source, raw });
   if (reasons.length > 0) {
@@ -377,7 +381,7 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
       const outcome = await reloadAll(runner, settledAfter, context.signal);
       return outcome.ok
         ? {
-            result: (await runner.list(context.signal)).find((each) => owns(each.name)),
+            result: loads.find(await runner.list(context.signal)),
           }
         : { reason: outcome.reason };
     },

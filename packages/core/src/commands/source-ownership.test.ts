@@ -243,6 +243,7 @@ describe("overlapping per-tab job names", () => {
     });
     const restored = loads.reload.mock.calls[1]?.[0].settled;
     expect(restored?.([sibling, second])).toBe(false);
+    expect(restored?.([sibling, second, second])).toBe(false);
     expect(restored?.([sibling, first, second])).toBe(true);
     expect(await readFile(path, "utf8")).toBe(yaml);
   });
@@ -273,6 +274,7 @@ describe("overlapping per-tab job names", () => {
       ]),
     ).toBe(true);
     expect(loads.reload.mock.calls[0]?.[0].settled(sibling)).toBe(false);
+    expect(loads.reload.mock.calls[1]?.[0].settled([...sibling, partial])).toBe(false);
     expect(loads.reload.mock.calls[1]?.[0].settled(sibling)).toBe(true);
   });
   it("rejects a proposed collision before warehouse or lookup work", async () => {

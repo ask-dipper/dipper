@@ -15,7 +15,7 @@ import { ifMissing } from "../repo/files.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { reloadEach, reloadUntilGone } from "../loads/reload.ts";
+import { reloadEach, reloadUntilGone, type FindLoad } from "../loads/reload.ts";
 import { declaredRelations } from "../dbt/watched.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { mapModelSql } from "../marts/dbt.ts";
@@ -23,7 +23,7 @@ import { readsOf, withoutComments } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { blockText, clientBlocks, withoutSource, withSource } from "./client-yaml.ts";
 import { activeRunReasons } from "./active-runs.ts";
-import { fullyLoaded, jobOf, ownsLoad, unchanged } from "./load-owner.ts";
+import { sourceLoads, unchanged } from "./load-owner.ts";
 import { readStaging, type Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
 import type { RemovedSource } from "./schemas.ts";
@@ -146,7 +146,7 @@ async function declaredFor(repoDir: string, loads: readonly Load[]): Promise<Dec
 
 /** What still needs the source: what reads its tables, and what is in flight. */
 interface Needs {
-  readonly presets: readonly Preset[];
+  readonly jobs: (job: string) => boolean;
   readonly clientYaml: string | undefined;
   readonly declared: readonly Declared[];
 }
@@ -178,12 +178,12 @@ export function modelReasons(
 async function mustBeUnused(
   context: Context,
   placement: Placement,
-  { presets, clientYaml, declared }: Needs,
+  { jobs, clientYaml, declared }: Needs,
 ): Promise<void> {
   const { label } = placement;
   const [models, runs, snapshots] = await Promise.all([
     readModels(context.repoDir, label),
-    activeRunReasons(context, { jobs: jobOf(placement, presets, clientYaml) }),
+    activeRunReasons(context, { jobs }),
     snapshotReasons(context.repoDir, declared.flatMap(declaredRelations)),
   ]);
   const reasons = modelReasons(
@@ -202,9 +202,6 @@ export function blockIn(text: string | undefined, path: readonly string[]): unkn
   const node: unknown = parseDocument(text ?? "").getIn(path, true);
   return isNode(node) ? node.toJSON() : node;
 }
-
-/** How to tell the source's load among Dagster's loads. */
-export type Find = (loads: readonly Load[]) => Load | undefined;
 
 /** What leaves the client repo in one commit: a block of client.yaml, and files beside it. */
 export interface Leaving {
@@ -229,8 +226,8 @@ export interface Leaving {
 export async function turnOff(
   context: Context,
   { path, label, message, block, files, restored, checked }: Leaving,
-  find: Find,
-  restoredLoads: Find = find,
+  find: FindLoad,
+  restoredLoads: FindLoad = find,
 ): Promise<true | undefined> {
   return changeLoadConfiguration(
     context,
@@ -286,11 +283,10 @@ export async function removeSource(
     throw new CommandError("not_found", `${label} isn't on: client.yaml has no ${path.join(".")}.`);
   }
   const listed = context.loads === undefined ? [] : await context.loads.list(context.signal);
-  const owns = ownsLoad(placement, clientYaml);
-  const own = listed.filter((each) => owns(each.name));
+  const loads = sourceLoads(placement, clientYaml);
+  const own = listed.filter((each) => loads.owns(each.name));
   const declared = await declaredFor(context.repoDir, own);
-  await mustBeUnused(context, placement, { presets, clientYaml, declared });
-  const find: Find = (loads) => loads.find((each) => owns(each.name));
+  await mustBeUnused(context, placement, { jobs: loads.jobs(presets), clientYaml, declared });
   const block = blockIn(clientYaml, path);
   const restored =
     declared.length === 0
@@ -305,7 +301,7 @@ export async function removeSource(
     files: declared,
     restored,
   };
-  const reloaded = await turnOff(context, change, find, fullyLoaded(placement, clientYaml));
+  const reloaded = await turnOff(context, change, loads.find, loads.complete);
   const base = {
     source: placement.preset.source,
     ...(placement.connection === undefined ? {} : { connection: placement.connection }),
@@ -319,7 +315,7 @@ export async function removeSource(
       next: `Dagster isn't set up here, so it drops the load when it next starts. ${stays}`,
     };
   }
-  const leaving = find(listed);
+  const [leaving] = own;
   const next = `Its load and schedule are gone from Dagster, and dbt stops building its cleaned tables. ${stays}`;
   return { ...base, ...(leaving === undefined ? {} : { load: leaving }), next };
 }
