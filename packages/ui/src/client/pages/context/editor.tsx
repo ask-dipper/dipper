@@ -14,6 +14,7 @@ import { Problem } from "../../states/problem.tsx";
 import { field, select, ReviewDays } from "./controls.tsx";
 
 interface EditorProps {
+  review?: boolean;
   homes?: NoteObject[];
   canShare: boolean;
   note?: NoteView;
@@ -106,6 +107,7 @@ function MarkdownField({ draft, patch }: { draft: NoteInput; patch: Patch }) {
 }
 
 interface SettingsProps {
+  review?: boolean;
   draft: NoteInput;
   patch: Patch;
   canShare: boolean;
@@ -174,7 +176,23 @@ function Settings(props: SettingsProps) {
   const { draft, patch } = props;
   return (
     <>
-      <HomePicker {...props} />
+      {props.review === true ? (
+        draft.home !== "personal" &&
+        draft.home !== "standalone" && (
+          <label>
+            <input
+              type="checkbox"
+              checked={draft.onChange}
+              onChange={(e) => {
+                patch({ onChange: e.target.checked });
+              }}
+            />{" "}
+            Invalidate on change
+          </label>
+        )
+      ) : (
+        <HomePicker {...props} />
+      )}
       <label className="flex flex-wrap items-center justify-between gap-2">
         When Dipper reads it
         <select
@@ -205,6 +223,9 @@ function privateHome(home: string, homes: NoteObject[], note?: NoteView): boolea
     (note?.preserved === true && note.private === true)
   );
 }
+function titleFor(note: NoteView | undefined): string {
+  return note === undefined ? "New note" : "Edit note";
+}
 export function NoteEditor(props: EditorProps): ReactNode {
   const { canShare, note: loaded, initial, onSave, cancel, homes = [] } = props;
   const [note] = useState(loaded);
@@ -231,7 +252,7 @@ export function NoteEditor(props: EditorProps): ReactNode {
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-semibold">
-          {note === undefined ? "New note" : "Edit note"}
+          {props.review === true ? "Edit suggestion" : titleFor(note)}
         </h2>
         <Button type="button" variant="ghost" disabled={action.busy} onClick={cancel}>
           Cancel
@@ -240,12 +261,16 @@ export function NoteEditor(props: EditorProps): ReactNode {
           type="submit"
           disabled={action.busy || draft.title.trim() === "" || draft.body.trim() === ""}
         >
-          {personal ? "Save privately" : "Save shared note"}
+          {props.review === true
+            ? "Approve edits"
+            : personal
+              ? "Save privately"
+              : "Save shared note"}
         </Button>
       </div>
       <Title draft={draft} patch={patch} />
       <MarkdownField draft={draft} patch={patch} />
-      <Settings {...{ draft, patch, canShare, homes, note }} />
+      <Settings {...{ draft, patch, canShare, homes, note, review: props.review === true }} />
       {moving && (
         <label className="flex items-center gap-2">
           <input key={draft.home} type="checkbox" required />

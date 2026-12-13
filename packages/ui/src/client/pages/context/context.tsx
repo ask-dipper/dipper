@@ -21,6 +21,7 @@ import { discoverPath } from "../discover/catalogue-api.ts";
 import { noteApi, contextPath } from "./notes-api.ts";
 import { NoteEditor, blankNote } from "./editor.tsx";
 import { Reader, DownloadNote } from "./reader.tsx";
+import { PendingReviews } from "./suggestions.tsx";
 import { Filters, NoteRows } from "./filters.tsx";
 
 interface PaneProps {
@@ -117,6 +118,7 @@ function Library({ notes, canShare, homes, object }: LibraryProps) {
   return (
     <>
       <LibraryHeader {...{ object, homes, notes, open }} />
+      <PendingReviews home={object?.id} />
       <Filters
         filter={filter}
         notes={notes}

@@ -52,6 +52,7 @@ import {
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { QuestionsForm } from "./questions.tsx";
+import { InlineSuggestion, ReviewProvider } from "../pages/context/suggestions.tsx";
 import { SourceProvider, AnswerSources } from "./context-sources.tsx";
 import {
   historyRows,
@@ -153,10 +154,14 @@ function DraftPreviewCard({ preview }: { readonly preview: DraftPreview }): Reac
 }
 
 /** A card a command's result drew: a draft's preview, or a source's key form. */
-type CardRow = Extract<Row, { kind: "preview" | "cube" | "keyForm" | "plan" }>;
+type CardRow = Extract<Row, { kind: "preview" | "cube" | "keyForm" | "plan" | "proposal" }>;
 
 const isCard = (row: Row): row is CardRow =>
-  row.kind === "preview" || row.kind === "cube" || row.kind === "keyForm" || row.kind === "plan";
+  row.kind === "preview" ||
+  row.kind === "cube" ||
+  row.kind === "keyForm" ||
+  row.kind === "proposal" ||
+  row.kind === "plan";
 
 function CardView({ row, api }: { readonly row: CardRow; readonly api: CardApi }): ReactNode {
   switch (row.kind) {
@@ -164,6 +169,8 @@ function CardView({ row, api }: { readonly row: CardRow; readonly api: CardApi }
       return <DraftPreviewCard preview={row.preview} />;
     case "cube":
       return <CubePreviewCard preview={row.preview} />;
+    case "proposal":
+      return <InlineSuggestion id={row.id} />;
     case "keyForm":
       return <KeyFormCard form={row.form} setKey={api.setSourceKey} />;
     case "plan":
@@ -710,7 +717,9 @@ export function ChatPanel({
         ) : (
           <QueriesProvider value={queries}>
             <SourceProvider keys={rows.flatMap(keysOf)}>
-              <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
+              <ReviewProvider active={rows.some((r) => r.kind === "proposal")}>
+                <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
+              </ReviewProvider>
             </SourceProvider>
           </QueriesProvider>
         )}

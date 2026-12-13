@@ -62,6 +62,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
       "Make, change, pause, run, and remove the person's routines, scheduled prompts or skills that run in chat.",
   }),
   ...cliTask("model", {
+    suggestion: "Review and decide on proposed Context notes.",
     metric: "List the metrics people can query, with their definitions.",
     segment: "Draft and remove Cube segments, reusable filters on a cube's rows.",
     cube: "List cubes, change cube settings, draft cubes and views, join cubes, and manage cube access.",

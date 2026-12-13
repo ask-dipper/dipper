@@ -99,6 +99,17 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
     }),
   ],
   [
+    "suggestion.approve",
+    (input) => {
+      const arg = fieldsOf(input);
+      const fields = fieldsOf(arg.get("wording"));
+      return {
+        question: `Remember “${String(fields.get("title"))}” in Context?`,
+        allowing: `${String(fields.get("body"))}\n\n${String(fields.get("type"))} · ${String(fields.get("home"))} · ${String(arg.get("audience"))} · ${String(fields.get("inclusion"))} · Unverified · Review every ${String(fields.get("days"))} days${fields.get("onChange") === true ? " and on change" : ""}`,
+      };
+    },
+  ],
+  [
     "note.save",
     (input) => {
       const fields = fieldsOf(input);

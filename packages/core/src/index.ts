@@ -1,4 +1,11 @@
 export { preparePrivateSqlite } from "./private-files.ts";
+export {
+  Suggestion,
+  Suggestions,
+  SuggestionKey,
+  SuggestionId,
+  type Approval as NoteApproval,
+} from "./notes/suggestion-schema.ts";
 export { Sources, Source, Lookup as NoteLookup } from "./notes/evidence-schema.ts";
 export { version } from "./version.ts";
 export { maskContacts } from "./privacy/mask.ts";
