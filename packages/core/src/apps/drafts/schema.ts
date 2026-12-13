@@ -5,6 +5,9 @@ import type { Store } from "../../drafts/store.ts";
 import {
   Workbook,
   WorkbookReview,
+  SheetId,
+  SHEET_ROWS,
+  SHEET_COLUMNS,
   OutputInfo,
   AppOp,
   App,
@@ -60,7 +63,25 @@ const Sent = Type.Object(
 
 // A sheet edit can replace thousands of cells. Keep a single working definition instead
 // of retaining a copy of each paste. The receipts still name every change and its author.
-const WorkingCopy = Type.Object({ hash: Type.String(), book: Workbook }, strict);
+// Each draft row or column maps to a published index. Newly inserted lines have no counterpart.
+const positions = (count: number) =>
+  Type.Array(Type.Integer({ minimum: -1, maximum: count - 1 }), {
+    minItems: count,
+    maxItems: count,
+  });
+const SheetPositions = Type.Object(
+  { row: Type.Optional(positions(SHEET_ROWS)), column: Type.Optional(positions(SHEET_COLUMNS)) },
+  strict,
+);
+export type SheetPositions = Static<typeof SheetPositions>;
+const WorkingCopy = Type.Object(
+  {
+    hash: Type.String(),
+    book: Workbook,
+    positions: Type.Optional(Type.Record(SheetId, SheetPositions)),
+  },
+  strict,
+);
 const SheetDraft = Type.Object(
   {
     current: WorkingCopy,

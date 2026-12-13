@@ -324,3 +324,99 @@ test("rechecks an open linked spreadsheet when the reader returns and removes th
   expect(screen.queryByRole("tabpanel")).toBeNull();
   expect(screen.queryByText(/Linked to Plan/)).toBeNull();
 });
+
+function managedTabs() {
+  const manage = vi.fn(async () => Promise.resolve());
+  const select = vi.fn();
+  render(
+    <SheetTabs
+      gridId="grid"
+      tabs={[
+        tab,
+        { id: "plan", name: "Plan", locked: true },
+        { id: "data", name: "Orders", kind: "warehouse" },
+      ]}
+      active={tab.id}
+      select={select}
+      manage={manage}
+    />,
+  );
+  return { manage, select };
+}
+test("only the active sheet has a menu button and right-click addresses the inactive tab", async () => {
+  const { manage, select } = managedTabs();
+  expect(screen.getAllByRole("button", { name: /Sheet menu for/ })).toHaveLength(1);
+  fireEvent.contextMenu(screen.getByRole("tab", { name: "Plan" }));
+  const unlock = await screen.findByRole("menuitem", { name: "Unlock sheet" });
+  expect(screen.getByRole("menuitem", { name: /Delete sheet/ }).hasAttribute("data-disabled")).toBe(
+    true,
+  );
+  fireEvent.click(unlock);
+  expect(manage).toHaveBeenCalledWith({ op: "lockSheet", sheetId: "plan", locked: false });
+  expect(select).not.toHaveBeenCalled();
+});
+test("the active tab menu moves one place and the extra button never breaks tab navigation", async () => {
+  const { select, manage } = managedTabs();
+  fireEvent.keyDown(screen.getByRole("tab", { name: "Sheet1" }), { key: "ArrowRight" });
+  expect(select).toHaveBeenCalledWith("plan");
+  expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Plan" }));
+  fireEvent.keyDown(screen.getByRole("button", { name: "Sheet menu for Sheet1" }), {
+    key: "Enter",
+  });
+  expect(
+    (await screen.findByRole("menuitem", { name: "Move left" })).hasAttribute("data-disabled"),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Move right" }));
+  expect(manage).toHaveBeenCalledWith({ op: "moveSheet", sheetId: tab.id, position: 2 });
+});
+test("rename checks names case insensitively and a source never offers to unlock or duplicate its cells", async () => {
+  const { manage } = managedTabs();
+  fireEvent.contextMenu(screen.getByRole("tab", { name: "Orders" }));
+  const rename = await screen.findByRole("menuitem", { name: /Rename/ });
+  expect(screen.queryByRole("menuitem", { name: /Unlock|Lock sheet|Duplicate/ })).toBeNull();
+  fireEvent.click(rename);
+  const field = await screen.findByRole("textbox", { name: "Sheet name" });
+  const submit = screen.getByRole("button", { name: "Rename sheet" });
+  fireEvent.change(field, { target: { value: "plan" } });
+  expect(submit.hasAttribute("disabled")).toBe(true);
+  fireEvent.change(field, { target: { value: "Daily orders" } });
+  fireEvent.click(submit);
+  expect(manage).toHaveBeenCalledWith({ op: "renameSheet", sheetId: "data", name: "Daily orders" });
+});
+test("the sheet deletion prompt cancels without editing and sends the exact confirmed name", async () => {
+  const { manage } = managedTabs();
+  const open = async () => {
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Sheet1" }), { shiftKey: true, key: "F10" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Delete sheet/ }));
+    await screen.findByRole("dialog", { name: /Delete Sheet1/ });
+  };
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(manage).not.toHaveBeenCalled();
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Delete sheet" }));
+  expect(manage).toHaveBeenCalledWith({ op: "deleteSheet", sheetId: tab.id, name: "Sheet1" });
+});
+test("viewers have no sheet menu even on right-click", () => {
+  render(<SheetTabs gridId="grid" tabs={[tab]} active={tab.id} select={vi.fn()} />);
+  fireEvent.contextMenu(screen.getByRole("tab"));
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Sheet menu/ })).toBeNull();
+});
+
+test("dragging a tab can jump over several tabs without changing the selection or accepting external drops", () => {
+  const { manage, select } = managedTabs();
+  const first = screen.getByRole("tab", { name: "Sheet1" });
+  const last = screen.getByRole("tab", { name: "Orders" });
+  const dataTransfer = new DataTransfer();
+  fireEvent.drop(last, { dataTransfer });
+  expect(manage).not.toHaveBeenCalled();
+  fireEvent.dragStart(first, { dataTransfer });
+  fireEvent.dragOver(last, { dataTransfer, clientX: 80 });
+  fireEvent.drop(last, { dataTransfer, clientX: 80 });
+  expect(manage).toHaveBeenCalledWith({ op: "moveSheet", sheetId: tab.id, position: 3 });
+  expect(select).not.toHaveBeenCalled();
+  fireEvent.dragEnd(first);
+  fireEvent.drop(last, { dataTransfer });
+  expect(manage).toHaveBeenCalledTimes(1);
+});

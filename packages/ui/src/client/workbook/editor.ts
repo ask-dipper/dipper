@@ -3,13 +3,14 @@ import {
   addressOf,
   definedReference,
   type Workbook,
-  type WorkbookSelection,
   type WorkbookSheet,
 } from "@dipper/core/browser";
 import {
   AddWorksheetMergeCommand,
   CopyCommand,
   CutCommand,
+  MoveRowsCommand,
+  MoveColsCommand,
   SetBorderBasicCommand,
   SetRangeFontFamilyCommand,
   SetTextRotationCommand,
@@ -19,19 +20,36 @@ import {
   type ISetWorksheetRowAutoHeightMutationParams,
 } from "@univerjs/preset-sheets-core";
 import enUS from "@univerjs/preset-sheets-core/locales/en-US";
-import { CommandType, LocaleType, createUniver, type IWorkbookData } from "@univerjs/presets";
+import {
+  CommandType,
+  LocaleType,
+  IUndoRedoService,
+  createUniver,
+  type IWorkbookData,
+} from "@univerjs/presets";
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { autoRows, readSheet, sheetData } from "./cells.ts";
-import type { SheetTab } from "./tabs.tsx";
+import { focusLines, repaint } from "./repaint.ts";
+import { repaintTabs } from "./repaint-tabs.ts";
+import { headerMenus } from "./line-events.ts";
+import {
+  dragLines,
+  readOnly,
+  type Move,
+  type Focus,
+  type LineTarget,
+  type SheetTab,
+} from "./structure.ts";
 
-export type Focus = Pick<WorkbookSelection, "name" | "sheetId" | "range">;
+export type { Focus } from "./structure.ts";
 
 interface EditorOptions {
-  readonly focus: Focus | undefined;
+  readonly move: (op: Move) => void;
+  readonly menu: (target: LineTarget) => void;
   readonly highlight: (focus: Focus | undefined) => void;
   readonly app: string;
   readonly workbook: Workbook;
-  readonly recheck: (() => Promise<boolean>) | undefined;
+  readonly recheck: () => Promise<boolean> | undefined;
   readonly editable: boolean;
   readonly changed: (sheets: WorkbookSheet[]) => void;
   readonly selected: (id: string, tabs: SheetTab[]) => void;
@@ -70,13 +88,8 @@ function permissions(
   api: ReturnType<typeof createUniver>["univerAPI"],
   book: FWorkbook,
   options: EditorOptions,
+  locked: ReadonlySet<string>,
 ) {
-  const locked = new Set(
-    options.workbook.sheets.filter((sheet) => sheet.kind !== "sheet").map((s) => s.id),
-  );
-  if (options.editable && locked.size === 0) {
-    return () => undefined;
-  }
   api.setPermissionDialogVisible(false);
   function editable() {
     return options.editable && !locked.has(book.getActiveSheet().getSheetId());
@@ -96,10 +109,13 @@ function permissions(
     api.addEvent(api.Event.BeforeSheetEditStart, cancel),
     api.addEvent(api.Event.BeforeClipboardPaste, cancel),
   ];
-  return () => {
-    for (const guard of guards) {
-      guard.dispose();
-    }
+  return {
+    sync,
+    dispose() {
+      for (const guard of guards) {
+        guard.dispose();
+      }
+    },
   };
 }
 
@@ -111,9 +127,7 @@ function guardClipboard(
   options: EditorOptions,
 ) {
   const { recheck } = options;
-  if (!recheck) {
-    return () => undefined;
-  }
+
   let live = true;
   let allowed = false;
   const before = api.addEvent(api.Event.BeforeCommandExecute, (event) => {
@@ -121,9 +135,13 @@ function guardClipboard(
     if (allowed || !(id === CopyCommand.id || id === CutCommand.id)) {
       return;
     }
+    const permission = recheck();
+    if (!permission) {
+      return;
+    }
     event.cancel = true;
     const selection = focusOf(book);
-    void recheck().then(async (ok) => {
+    void permission.then(async (ok) => {
       const current = live ? focusOf(book) : undefined;
       if (
         !ok ||
@@ -146,6 +164,32 @@ function guardClipboard(
     live = false;
     before.dispose();
   };
+}
+
+// A header drag must go through the same structural edit as the row menu.
+// Letting the grid mutate first would save the result as plain cell edits and
+// leave workbook ranges, draft coordinates and references behind.
+function guardMoves(
+  api: ReturnType<typeof createUniver>["univerAPI"],
+  book: FWorkbook,
+  options: EditorOptions,
+  locked: ReadonlySet<string>,
+) {
+  return api.addEvent(api.Event.BeforeCommandExecute, (event) => {
+    if (event.id !== MoveRowsCommand.id && event.id !== MoveColsCommand.id) {
+      return;
+    }
+    event.cancel = true;
+    const sheet = book.getActiveSheet().getSheetId();
+    if (!options.editable || locked.has(sheet)) {
+      return;
+    }
+    const axis = event.id === MoveRowsCommand.id ? "row" : "column";
+    const op = dragLines(sheet, axis, event.params);
+    if (op) {
+      options.move(op);
+    }
+  });
 }
 
 function preset(container: HTMLElement, editable: boolean, family: string) {
@@ -207,10 +251,19 @@ function fitRows(
   const active = api.addEvent(api.Event.ActiveSheetChanged, schedule);
   const ready = api.addEvent(api.Event.LifeCycleChanged, schedule);
   schedule();
-  return () => {
-    active.dispose();
-    ready.dispose();
-    cancelAnimationFrame(frame);
+  return {
+    update(next: Workbook) {
+      remaining.clear();
+      for (const sheet of next.sheets) {
+        remaining.set(sheet.id, sheet);
+      }
+      schedule();
+    },
+    dispose() {
+      active.dispose();
+      ready.dispose();
+      cancelAnimationFrame(frame);
+    },
   };
 }
 
@@ -230,22 +283,43 @@ function focusOf(book: FWorkbook): Focus | undefined {
   };
 }
 
-function followSelection(book: FWorkbook, options: EditorOptions) {
+function rememberFocus(book: FWorkbook): Focus | undefined {
+  const focus = focusOf(book);
+  const visible = book.getActiveSheet().getVisibleRange();
+  if (!focus || !visible) {
+    return focus;
+  }
+  const { startRow, endRow, startColumn, endColumn } = visible;
+  return { ...focus, view: { startRow, endRow, startColumn, endColumn } };
+}
+
+function followSelection(
+  api: ReturnType<typeof createUniver>["univerAPI"],
+  book: FWorkbook,
+  options: EditorOptions,
+) {
   const highlight = () => {
     options.highlight(focusOf(book));
   };
   const selection = book.onSelectionChange(highlight);
-  const frame = requestAnimationFrame(() => {
-    const { focus } = options;
-    if (focus && book.getSheetBySheetId(focus.sheetId)) {
-      book.setActiveSheet(focus.sheetId);
-      const sheet = book.getActiveSheet();
-      sheet.setActiveRange(sheet.getRange(focus.range));
+  // The scroll controller is registered when Univer renders the first canvas.
+  // One frame from mount can be too early on a large workbook.
+  let frame: number | undefined;
+  function schedule() {
+    if (
+      frame === undefined &&
+      api.getCurrentLifecycleStage() >= api.Enum.LifecycleStages.Rendered
+    ) {
+      frame = requestAnimationFrame(highlight);
     }
-    highlight();
-  });
+  }
+  const ready = api.addEvent(api.Event.LifeCycleChanged, schedule);
+  schedule();
   return () => {
-    cancelAnimationFrame(frame);
+    if (frame !== undefined) {
+      cancelAnimationFrame(frame);
+    }
+    ready.dispose();
     selection.dispose();
   };
 }
@@ -266,13 +340,18 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
     pending = true;
     queueMicrotask(flush);
   }
-  const kinds = new Map(options.workbook.sheets.map((s) => [s.id, s.kind]));
+  let tabsById = new Map(options.workbook.sheets.map((s) => [s.id, s]));
   function selected() {
-    const tabs = book.getSheets().map((sheet) => ({
-      id: sheet.getSheetId(),
-      name: sheet.getSheetName(),
-      kind: kinds.get(sheet.getSheetId()) ?? "sheet",
-    }));
+    const tabs = book.getSheets().map((sheet) => {
+      const id = sheet.getSheetId();
+      const tab = tabsById.get(id);
+      return {
+        id,
+        name: sheet.getSheetName(),
+        kind: tab?.kind ?? "sheet",
+        locked: tab?.kind === "sheet" && tab.locked === true,
+      };
+    });
     options.selected(book.getActiveSheet().getSheetId(), tabs);
     options.highlight(focusOf(book));
   }
@@ -283,7 +362,16 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
     flush();
     return true;
   }
-  return { selected, schedule, flush, finish };
+  return {
+    selected,
+    schedule,
+    flush,
+    finish,
+    update(next: Workbook) {
+      tabsById = new Map(next.sheets.map((s) => [s.id, s]));
+      selected();
+    },
+  };
 }
 
 function addNames(
@@ -291,7 +379,7 @@ function addNames(
   book: FWorkbook,
   workbook: Workbook,
 ) {
-  const names = workbook.ranges ?? [];
+  let names = workbook.ranges ?? [];
   for (const item of names) {
     const sheet = book.getSheetBySheetId(item.sheetId);
     if (sheet) {
@@ -328,10 +416,16 @@ function addNames(
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(draw);
   });
-  return () => {
-    cancelAnimationFrame(frame);
-    changed.dispose();
-    clear();
+  return {
+    update(next: Workbook) {
+      names = next.ranges ?? [];
+      draw();
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      changed.dispose();
+      clear();
+    },
   };
 }
 
@@ -353,7 +447,7 @@ function brandFamily() {
   );
 }
 
-export function mount(host: HTMLElement, options: EditorOptions): Editor {
+function createGrid(host: HTMLElement, options: EditorOptions) {
   const container = document.createElement("div");
   container.className = "h-full w-full";
   host.append(container);
@@ -366,20 +460,102 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
     presets: [preset(container, options.editable, family)],
   });
   const book = api.createWorkbook(initial(options.app, options.workbook, family));
-  const releaseNames = addNames(api, book, options.workbook);
-  const stopFitting = fitRows(api, book, options.workbook);
-  const release = permissions(api, book, options);
-  const releaseClipboard = guardClipboard(api, book, options);
-  const watch = followEdits(book, options);
-  const stopSelection = followSelection(book, options);
-  const selected = api.addEvent(api.Event.ActiveSheetChanged, watch.selected);
+  return { container, family, univer, api, book };
+}
+
+// Native mutations are synchronous, including updates to formulas on other
+// tabs. Ignore just this paint, then resume watching the very next keystroke.
+function layoutChanges(
+  grid: ReturnType<typeof createGrid>,
+  options: EditorOptions,
+  schedule: () => void,
+  syncTabs: (next: Workbook) => void,
+) {
+  const { api, book, univer } = grid;
+  const names = addNames(api, book, options.workbook);
+  const fit = fitRows(api, book, options.workbook);
+  let repainting = false;
+  let live = true;
   const mutations = api.addEvent(api.Event.CommandExecuted, (event) => {
-    if (event.type === CommandType.MUTATION && event.id.startsWith("sheet.mutation.")) {
-      watch.schedule();
+    if (
+      !repainting &&
+      event.type === CommandType.MUTATION &&
+      event.id.startsWith("sheet.mutation.")
+    ) {
+      schedule();
     }
   });
+  function apply(before: Workbook, after: Workbook, target: Focus | undefined) {
+    if (!live) {
+      return;
+    }
+    repainting = true;
+    try {
+      repaintTabs({ ...grid, fill: themeValue("--theme-workbook-source") }, before, after);
+      repaint(api, book, before, after);
+      focusLines(book, target);
+      syncTabs(after);
+      names.update(after);
+      fit.update(after);
+      // Native history still points at the old coordinates. Dipper keeps
+      // the inverse of the entire move, including dependent references.
+      univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId());
+    } finally {
+      repainting = false;
+    }
+  }
   return {
-    focus: () => focusOf(book),
+    preview(before: Workbook, after: Workbook, target: Focus | undefined) {
+      const origin = rememberFocus(book);
+      const restore = () => {
+        apply(after, before, origin);
+      };
+      try {
+        apply(before, after, target);
+      } catch (error) {
+        restore();
+        throw error;
+      }
+      return restore;
+    },
+    dispose() {
+      live = false;
+      names.dispose();
+      fit.dispose();
+      mutations.dispose();
+    },
+  };
+}
+
+export function mount(host: HTMLElement, options: EditorOptions): Editor {
+  const grid = createGrid(host, options);
+  const { container, family, univer, api, book } = grid;
+  const locked = new Set(options.workbook.sheets.filter(readOnly).map((s) => s.id));
+  const releaseHeaders = options.editable
+    ? headerMenus({
+        ...grid,
+        locked,
+        focus: () => focusOf(book),
+        open: options.menu,
+      })
+    : undefined;
+  const access = permissions(api, book, options, locked);
+  const moves = guardMoves(api, book, options, locked);
+  const releaseClipboard = guardClipboard(api, book, options);
+  const watch = followEdits(book, options);
+  const stopSelection = followSelection(api, book, options);
+  const selected = api.addEvent(api.Event.ActiveSheetChanged, watch.selected);
+  const layout = layoutChanges(grid, options, watch.schedule, (next) => {
+    locked.clear();
+    for (const sheet of next.sheets.filter(readOnly)) {
+      locked.add(sheet.id);
+    }
+    access.sync();
+    watch.update(next);
+  });
+  return {
+    focus: () => rememberFocus(book),
+    preview: (before, after, target) => layout.preview(before, after, target),
     editing: () => book.isCellEditing(),
     finish: watch.finish,
     select: (id, range) => {
@@ -395,13 +571,13 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
       api.toggleDarkMode(on);
     },
     dispose: () => {
-      releaseNames();
+      releaseHeaders?.();
+      layout.dispose();
+      moves.dispose();
       releaseClipboard();
       stopSelection();
-      stopFitting();
-      release();
+      access.dispose();
       selected.dispose();
-      mutations.dispose();
       watch.flush();
       container.remove();
       // Univer owns a second React root. Let the outer commit finish before unmounting it.
@@ -412,6 +588,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
   };
 }
 export interface Editor {
+  readonly preview: (before: Workbook, after: Workbook, target: Focus | undefined) => () => void;
   readonly focus: () => Focus | undefined;
   readonly editing: () => boolean;
   readonly finish: () => Promise<boolean>;

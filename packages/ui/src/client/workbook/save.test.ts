@@ -194,3 +194,100 @@ test("source cells are never part of an editable grid delta even after the next 
   expect(send).not.toHaveBeenCalled();
   expect(writer.snapshot().sheets[0]).toEqual(linked);
 });
+
+test("a grid snapshot cannot overwrite a locked tab or strip its lock when another tab saves", async () => {
+  const locked: WorkbookSheet = {
+    id: first.id,
+    name: first.name,
+    kind: "sheet",
+    locked: true,
+    cells: first.cells,
+  };
+  const send = vi.fn(async () => Promise.resolve({ revision: 6, undo: [] }));
+  const writer = workbookWriter({ ...start, sheets: [locked, second] }, send, vi.fn());
+  writer.change([
+    { ...first, cells: {} },
+    { ...second, cells: { A1: { value: 55 } } },
+  ]);
+  await writer.flush();
+  expect(send).toHaveBeenCalledWith(5, [
+    { op: "setCells", sheetId: "plan", cells: { A1: { value: 55 } } },
+  ]);
+  expect(writer.snapshot().sheets[0]).toEqual(locked);
+});
+
+const shifted = { ...first, cells: { A2: { value: 10 }, B3: { text: "a" } } };
+const arranged: Workbook = {
+  ...start,
+  sheets: [shifted],
+  ranges: [{ id: "income", sheetId: first.id, range: "A2", name: "income", protected: true }],
+};
+const insert: WorkbookOp = {
+  op: "insertLines",
+  sheetId: first.id,
+  start: 1,
+  count: 1,
+  axis: "row",
+};
+const note = { ...shifted, cells: { ...shifted.cells, C5: { text: "Notes" } } };
+
+test("a line edit is visible before it saves and a keystroke waits to send only the new cell", async () => {
+  const pending = Promise.withResolvers<WorkbookSaved>();
+  const send = vi
+    .fn(async (): Promise<WorkbookSaved> => Promise.resolve({ revision: 8, undo: [] }))
+    .mockReturnValueOnce(pending.promise);
+  const saved = vi.fn();
+  const writer = workbookWriter(start, send, vi.fn());
+  writer.structure(arranged, { ops: [insert], saved, restore: vi.fn() });
+  expect(writer.snapshot()).toEqual(arranged);
+  expect(writer.pending()).toBe(true);
+  writer.change([shifted]);
+  writer.change([note]);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(5, [insert]);
+  pending.resolve({ revision: 7, undo: [] });
+  await writer.flush();
+  expect(saved).toHaveBeenCalledWith({ revision: 7, undo: [] });
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenLastCalledWith(7, [
+    { op: "setCells", sheetId: first.id, cells: { C5: { text: "Notes" } } },
+  ]);
+  expect(writer.snapshot()).toEqual({ ...arranged, sheets: [note], revision: 8 });
+});
+
+test("a refusal restores the previous layout and revision before the next keystroke", async () => {
+  const problem = new ApiError("This move splits an output.", { code: "invalid_input" });
+  const send = vi
+    .fn(async () => Promise.resolve({ revision: 6, undo: [] }))
+    .mockRejectedValueOnce(problem);
+  const restore = vi.fn(() => true);
+  const writer = workbookWriter(start, send, vi.fn());
+  writer.structure(arranged, { ops: [insert], saved: vi.fn(), restore });
+  await writer.flush();
+  expect(restore).toHaveBeenCalledWith(problem);
+  expect(writer.snapshot()).toEqual(start);
+  expect(writer.pending()).toBe(false);
+  writer.change([first, second]);
+  await writer.flush();
+  expect(send).toHaveBeenLastCalledWith(5, [added, filled]);
+});
+
+test("never drop subsequent typing or replay a failed move as raw cells", async () => {
+  const send = vi
+    .fn(async () => Promise.resolve({ revision: 6, undo: [] }))
+    .mockRejectedValueOnce(new ApiError("Offline"));
+  const restore = vi.fn(() => true);
+  const writer = workbookWriter(start, send, vi.fn());
+  writer.structure(arranged, { ops: [insert], saved: vi.fn(), restore });
+  writer.change([note]);
+  await writer.flush();
+  expect(writer.pending()).toBe(true);
+  expect(restore).not.toHaveBeenCalled();
+  expect(writer.snapshot().sheets).toEqual([note]);
+  writer.retry();
+  await writer.flush();
+  expect(send).toHaveBeenNthCalledWith(2, 5, [insert]);
+  expect(send).toHaveBeenNthCalledWith(3, 6, [
+    { op: "setCells", sheetId: first.id, cells: { C5: { text: "Notes" } } },
+  ]);
+});

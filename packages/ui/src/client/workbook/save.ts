@@ -7,6 +7,7 @@ import type {
 } from "@dipper/core/browser";
 import { MAX_WORKBOOK_CELLS } from "@dipper/core/browser";
 import { Value } from "typebox/value";
+import { readOnly } from "./structure.ts";
 import { ApiError } from "../response.ts";
 
 export type SaveState =
@@ -14,6 +15,8 @@ export type SaveState =
   | { readonly status: "failed"; readonly retry: boolean; readonly message: string };
 interface Writer {
   readonly change: (sheets: WorkbookSheet[]) => void;
+  readonly structure: (next: Workbook, edit: StructureEdit) => void;
+  readonly accept: (book: Workbook) => void;
   readonly snapshot: () => Workbook;
   readonly pending: () => boolean;
   readonly flush: () => Promise<void>;
@@ -120,9 +123,7 @@ function checkSize(sheets: WorkbookSheet[]) {
 }
 
 function retainSources(book: Workbook, grids: WorkbookSheet[]) {
-  const sources = new Map(
-    book.sheets.filter((sheet) => sheet.kind !== "sheet").map((sheet) => [sheet.id, sheet]),
-  );
+  const sources = new Map(book.sheets.filter(readOnly).map((sheet) => [sheet.id, sheet]));
   return grids.map((sheet) => sources.get(sheet.id) ?? sheet);
 }
 
@@ -135,6 +136,41 @@ function failureOf(error: unknown): SaveState {
   };
 }
 
+interface StructureEdit {
+  readonly ops: WorkbookOp[];
+  readonly saved: (response: WorkbookSaved) => void;
+  readonly restore: (error: unknown) => boolean;
+}
+interface Gesture {
+  readonly target: Workbook;
+  readonly structure?: StructureEdit;
+}
+
+// Keep structural commands in the same queue as cell and size edits.
+// Once a move succeeds the next delta must start at the moved addresses.
+async function persist(send: Send, stored: Workbook, { target, structure }: Gesture) {
+  checkSize(target.sheets);
+  const ops = structure?.ops ?? changes(stored.sheets, target.sheets);
+  if (ops.length === 0) {
+    return stored;
+  }
+  const saved = await send(stored.revision, ops);
+  structure?.saved(saved);
+  return { ...target, revision: saved.revision };
+}
+
+// A rejected paste can be undone before a retry. A structural command
+// always keeps its own place in the queue and can never become a cell diff.
+function retrySave(state: SaveState, waiting: Gesture[], wanted: Workbook, start: () => void) {
+  if (state.status !== "failed" || !state.retry) {
+    return;
+  }
+  if (!waiting.some((gesture) => gesture.structure)) {
+    waiting.splice(0, waiting.length, { target: wanted });
+  }
+  start();
+}
+
 /** Only one save at a time. Keep each gesture intact so a paste cannot absorb a later scratch edit.
  * A conflict or lost access must never advance the revision the person actually saw. */
 export function workbookWriter(
@@ -142,9 +178,9 @@ export function workbookWriter(
   send: Send,
   notify: (state: SaveState) => void,
 ): Writer {
-  let { sheets: stored, revision } = book;
-  let wanted = stored;
-  const waiting: WorkbookSheet[][] = [];
+  let stored = book;
+  let wanted = book;
+  const waiting: Gesture[] = [];
   let state: SaveState = { status: "saved" };
   let running = Promise.resolve();
   function show(next: SaveState) {
@@ -153,43 +189,49 @@ export function workbookWriter(
   }
   async function write() {
     show({ status: "saving" });
-    for (const target of waiting) {
-      checkSize(target);
-      const ops = changes(stored, target);
-      if (ops.length > 0) {
-        const saved = await send(revision, ops);
-        revision = saved.revision;
-      }
-      stored = target;
+    while (waiting[0]) {
+      stored = await persist(send, stored, waiting[0]);
+      waiting.shift();
     }
-    waiting.length = 0;
     show({ status: "saved" });
   }
   function start() {
     running = write().catch((error: unknown) => {
-      show(failureOf(error));
+      // Only roll back an untouched preview. Keep later user input visible on
+      // failure and stop before sending anything against the wrong addresses.
+      if (waiting.length === 1 && waiting[0]?.structure?.restore(error) === true) {
+        waiting.shift();
+        wanted = stored;
+        show({ status: "saved" });
+      } else {
+        show(failureOf(error));
+      }
     });
   }
+  function enqueue(target: Workbook, structure?: StructureEdit) {
+    wanted = target;
+    waiting.push(structure ? { target, structure } : { target });
+    if (state.status === "saved") {
+      start();
+    }
+  }
   return {
-    change(grids: WorkbookSheet[]) {
-      const sheets = retainSources(book, grids);
-      if (Value.Equal(sheets, wanted)) {
-        return;
-      }
-      wanted = sheets;
-      waiting.push(sheets);
-      if (state.status === "saved") {
-        start();
+    structure: enqueue,
+    accept(next) {
+      stored = next;
+      wanted = next;
+    },
+    change(grids) {
+      const sheets = retainSources(wanted, grids);
+      if (!Value.Equal(sheets, wanted.sheets)) {
+        enqueue({ ...wanted, sheets });
       }
     },
     pending: () => state.status !== "saved",
-    snapshot: () => ({ ...book, sheets: wanted, revision }),
+    snapshot: () => ({ ...wanted, revision: stored.revision }),
     flush: async () => running,
-    retry() {
-      if (state.status === "failed" && state.retry) {
-        waiting.splice(0, waiting.length, wanted);
-        start();
-      }
+    retry: () => {
+      retrySave(state, waiting, wanted, start);
     },
   };
 }

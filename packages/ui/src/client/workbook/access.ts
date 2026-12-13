@@ -8,7 +8,7 @@ import { ApiError } from "../response.ts";
 interface SourceAccess {
   readonly app: string;
   readonly api: Pick<Api, "getApp" | "getDraft">;
-  readonly workbook: Workbook;
+
   readonly unavailable: (problem: { message: string; affected: string[] }) => void;
 }
 
@@ -47,17 +47,15 @@ async function check(api: SourceAccess["api"], app: string, workbook: Workbook) 
   return book !== undefined && sameSources(workbook, book);
 }
 
-export function useSourceAccess({
-  workbook,
-  app,
-  api,
-  unavailable,
-}: SourceAccess): (() => Promise<boolean>) | undefined {
+export function useSourceAccess(
+  { app, api, unavailable }: SourceAccess,
+  snapshot: () => Workbook,
+): () => Promise<boolean> | undefined {
   const active = useRef(false);
-  const linked = workbook.sheets.some((sheet) => sheet.kind !== "sheet");
+  const linked = snapshot().sheets.some((sheet) => sheet.kind !== "sheet");
   const verify = useCallback(async () => {
     try {
-      if (await check(api, app, workbook)) {
+      if (await check(api, app, snapshot())) {
         return active.current;
       }
       if (active.current) {
@@ -83,7 +81,7 @@ export function useSourceAccess({
       }
     }
     return false;
-  }, [api, workbook, app, unavailable]);
+  }, [api, snapshot, app, unavailable]);
   const recheck = useCallback(() => {
     void verify();
   }, [verify]);
@@ -99,5 +97,9 @@ export function useSourceAccess({
       window.removeEventListener("focus", recheck);
     };
   }, [linked, recheck]);
-  return linked ? verify : undefined;
+  return useCallback(
+    (): Promise<boolean> | undefined =>
+      snapshot().sheets.some((s) => s.kind !== "sheet") ? verify() : undefined,
+    [snapshot, verify],
+  );
 }

@@ -18,6 +18,7 @@ import {
   type Facts,
   type LoadRequest,
 } from "../../../cube/client.ts";
+import { withFixedOrder } from "../../../cube/fixed-order.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";
 import { loadRequest } from "../../run.ts";
 import { renameWeekColumn } from "../../weeks.ts";
@@ -157,7 +158,9 @@ export async function workspaceAccess(
 
 export async function rowsFor(context: Context, { request, facts }: Access): Promise<QueryResult> {
   const limit = Math.min(request.query.limit ?? MAX_WORKBOOK_CELLS, MAX_WORKBOOK_CELLS);
-  const result = await load(context.cube, request, facts, { limit: limit + 1 });
+  // The preview signs rows in display order. Resolve ties before Cube applies the limit.
+  const fixed = { ...request, query: withFixedOrder(request.query) };
+  const result = await load(context.cube, fixed, facts, { limit: limit + 1 });
   const truncated = result.rows.length > limit;
   const rows = { ...result, rows: result.rows.slice(0, limit), truncated };
   const time = request.query.timeDimensions?.[0];

@@ -1,10 +1,22 @@
 import { MAX_SHEETS, SheetName, type WorkbookSheet } from "@dipper/core/browser";
-import { DatabaseIcon, Link2Icon, PlusIcon, FileSpreadsheetIcon, FileUpIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  DatabaseIcon,
+  Link2Icon,
+  LockKeyholeIcon,
+  PlusIcon,
+  FileSpreadsheetIcon,
+  FileUpIcon,
+} from "lucide-react";
+import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Value } from "typebox/value";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
+import { cn } from "../../vendor/shadcn/utils.ts";
+import { useToast } from "../components/toast.tsx";
+import { errorMessage } from "../data/load.ts";
+import { TabMenu } from "./tab-menu.tsx";
+import type { SheetTab, Manage } from "./structure.ts";
 import { usePageChat } from "../page-chat.ts";
 import { ActionDialog } from "../components/action-dialog.tsx";
 
@@ -23,14 +35,13 @@ interface SheetActions {
   readonly upload: (name: string, cells: WorkbookSheet["cells"]) => Promise<void>;
 }
 
-export type SheetTab = Pick<WorkbookSheet, "id" | "name"> & {
-  readonly kind?: WorkbookSheet["kind"];
-};
+export type { SheetTab } from "./structure.ts";
 interface TabsProps {
   readonly gridId: string;
   readonly tabs: readonly SheetTab[];
   readonly active: string;
   readonly select: (id: string) => void;
+  readonly manage?: Manage | undefined;
   readonly actions?: SheetActions | undefined;
 }
 
@@ -206,49 +217,267 @@ function SheetDialog({
   );
 }
 
-export function SheetTabs({ gridId, tabs, active, select, actions }: TabsProps): ReactNode {
+interface TabDialogProps {
+  readonly tab: SheetTab;
+  readonly tabs: readonly SheetTab[];
+  readonly action: "rename" | "delete";
+  readonly manage: Manage;
+  readonly close: () => void;
+}
+function TabDialog({ tab, tabs, action, manage, close }: TabDialogProps) {
+  const [text, change] = useState(tab.name);
+  const sheetId = tab.id;
+  if (action === "delete") {
+    const info =
+      tab.kind === "warehouse" || tab.kind === "output"
+        ? "Only this tab will be removed. The source stays in place."
+        : "This removes every cell on this sheet, including formulas and formatting.";
+    return (
+      <ActionDialog
+        title={`Delete ${tab.name}?`}
+        description={info}
+        destructive
+        submit={{ label: "Delete sheet", busy: "Deleting…" }}
+        onClose={close}
+        onSubmit={async () => manage({ op: "deleteSheet", sheetId, name: tab.name })}
+      />
+    );
+  }
+  const name = text.trim();
+  const duplicate = tabs.some(
+    (t) => t.id !== sheetId && t.name.toLowerCase() === name.toLowerCase(),
+  );
+  const problem = tabProblem(duplicate, name !== "" && !Value.Check(SheetName, name));
+  return (
+    <ActionDialog
+      title="Rename sheet"
+      description="Formulas that reference this tab will follow the new name."
+      submit={{ label: "Rename sheet", busy: "Renaming…" }}
+      disabled={name === "" || name === tab.name || Boolean(problem)}
+      onSubmit={async () => manage({ op: "renameSheet", sheetId, name })}
+      onClose={close}
+    >
+      <NameField name={text} setName={change} problem={problem} />
+    </ActionDialog>
+  );
+}
+
+interface TabButtonProps {
+  readonly tab: SheetTab;
+  readonly active: boolean;
+  readonly gridId: string;
+  readonly select: (id: string) => void;
+  readonly navigate: (offset: number) => void;
+  readonly open: (() => void) | undefined;
+}
+function TabButton({ tab, active, gridId, select, navigate, open }: TabButtonProps) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      draggable={Boolean(open)}
+      aria-description={tab.locked === true ? "Locked" : undefined}
+      aria-selected={active}
+      aria-controls={gridId}
+      tabIndex={active ? 0 : -1}
+      aria-haspopup={open ? "menu" : undefined}
+      className={cn(
+        "flex h-10 shrink-0 items-center gap-1.5 px-4 text-sm font-medium text-fg-2 hover:bg-hover focus-visible:outline-offset-[-3px] aria-selected:text-foreground",
+        active && open && "pr-0.5",
+      )}
+      onContextMenu={(event) => {
+        if (open) {
+          event.preventDefault();
+          open();
+        }
+      }}
+      onKeyDown={(event) => {
+        if (open && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+          event.preventDefault();
+          open();
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          navigate(event.key === "ArrowRight" ? 1 : -1);
+        }
+      }}
+      onClick={() => {
+        select(tab.id);
+      }}
+    >
+      {tab.kind === "warehouse" ? <DatabaseIcon className="size-3.5" aria-hidden="true" /> : null}
+      {tab.kind === "output" ? <Link2Icon className="size-3.5" aria-hidden="true" /> : null}
+      {tab.locked === true ? <LockKeyholeIcon className="size-3.5" aria-hidden="true" /> : null}
+      {tab.name}
+    </button>
+  );
+}
+
+function dropBoundary(event: DragEvent<HTMLDivElement>, index: number) {
+  const box = event.currentTarget.getBoundingClientRect();
+  return event.clientX < box.left + box.width / 2 ? index : index + 1;
+}
+
+// Only accept drags that started in this tab strip. An external drop must
+// never supply a sheet ID. Keep the ordinary buttons for keyboard and touch.
+function useTabDrag(
+  tabs: readonly SheetTab[],
+  manage: Manage | undefined,
+  warn: (message: string) => void,
+) {
+  const source = useRef<string | undefined>(undefined);
+  const [boundary, mark] = useState<number>();
+  function clear() {
+    source.current = undefined;
+    mark(undefined);
+  }
+  return (index: number) => {
+    if (!manage || tabs.length < 2) {
+      return {};
+    }
+    return {
+      "data-drop":
+        boundary === index
+          ? "left"
+          : boundary === tabs.length && index === tabs.length - 1
+            ? "right"
+            : undefined,
+      onDragStart(event: DragEvent<HTMLDivElement>) {
+        source.current = tabs[index]?.id;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("application/x-dipper-sheet", "move");
+      },
+      onDragEnd: clear,
+      onDragLeave: () => {
+        mark(undefined);
+      },
+      onDragOver(event: DragEvent<HTMLDivElement>) {
+        if (source.current !== undefined) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          mark(dropBoundary(event, index));
+        }
+      },
+      onDrop(event: DragEvent<HTMLDivElement>) {
+        const from = tabs.findIndex((tab) => tab.id === source.current);
+        const tab = tabs[from];
+        clear();
+        if (!tab) {
+          return;
+        }
+        event.preventDefault();
+        const to = dropBoundary(event, index);
+        const position = to > from ? to : to + 1;
+        if (position !== from + 1) {
+          void manage({ op: "moveSheet", sheetId: tab.id, position }).catch((error: unknown) => {
+            warn(errorMessage(error));
+          });
+        }
+      },
+    };
+  };
+}
+
+interface TabProps extends TabsProps {
+  readonly drag: ReturnType<typeof useTabDrag>;
+  readonly tab: SheetTab;
+  readonly navigate: (offset: number) => void;
+  readonly warn: (message: string) => void;
+}
+function Tab({ gridId, tab, tabs, active, select, manage, navigate, warn, drag }: TabProps) {
+  const [open, toggle] = useState(false);
+  const [dialog, setDialog] = useState<TabDialogProps["action"]>();
+  const selected = tab.id === active;
+  const openMenu = () => {
+    toggle(true);
+  };
+  const rename = () => {
+    setDialog("rename");
+  };
+  const remove = () => {
+    setDialog("delete");
+  };
+  const close = () => {
+    setDialog(undefined);
+  };
+  return (
+    <div
+      {...drag(tabs.indexOf(tab))}
+      className={cn(
+        "relative flex shrink-0 items-center border-r",
+        "data-[drop]:before:pointer-events-none data-[drop]:before:absolute data-[drop]:before:inset-y-0 data-[drop]:before:w-0.5 data-[drop]:before:bg-info data-[drop=left]:before:left-0 data-[drop=right]:before:right-0",
+        selected && "bg-selected shadow-[inset_0_-2px_0_var(--theme-info)]",
+      )}
+    >
+      <TabButton
+        tab={tab}
+        gridId={gridId}
+        active={selected}
+        select={select}
+        navigate={navigate}
+        open={manage ? openMenu : undefined}
+      />
+      {manage ? (
+        <TabMenu
+          tab={tab}
+          tabs={tabs}
+          active={selected}
+          open={open}
+          toggle={toggle}
+          rename={rename}
+          remove={remove}
+          run={(op) => {
+            void manage(op).catch((error: unknown) => {
+              warn(errorMessage(error));
+            });
+          }}
+        />
+      ) : null}
+      {manage && dialog ? (
+        <TabDialog tab={tab} action={dialog} tabs={tabs} manage={manage} close={close} />
+      ) : null}
+    </div>
+  );
+}
+
+export function SheetTabs(props: TabsProps): ReactNode {
+  const { tabs, active, select, actions } = props;
   const list = useRef<HTMLDivElement>(null);
+  const [toast, show] = useToast();
+  function warn(message: string) {
+    show(message, { success: false });
+  }
+  const drag = useTabDrag(tabs, props.manage, warn);
   useEffect(() => {
     list.current
       ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+      ?.parentElement?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }, [active]);
+  function navigate(index: number) {
+    const at = (index + tabs.length) % tabs.length;
+    const next = tabs[at];
+    if (next) {
+      list.current?.querySelectorAll<HTMLButtonElement>('button[role="tab"]')[at]?.focus();
+      select(next.id);
+    }
+  }
   return (
     <div className="flex shrink-0 items-center border-t bg-card">
-      {actions === undefined ? null : <AddSheet tabs={tabs} actions={actions} />}
+      {actions ? <AddSheet tabs={tabs} actions={actions} /> : null}
       <div role="tablist" aria-label="Sheets" ref={list} className="flex overflow-x-auto">
-        {tabs.map(({ id, name, kind }, i) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={active === id}
-            aria-controls={gridId}
-            tabIndex={active === id ? 0 : -1}
-            className="flex h-10 shrink-0 items-center gap-1.5 border-r px-4 text-sm font-medium text-fg-2 hover:bg-hover focus-visible:outline-offset-[-3px] aria-selected:bg-selected aria-selected:text-foreground aria-selected:shadow-[inset_0_-2px_0_var(--theme-info)]"
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
-                return;
-              }
-              event.preventDefault();
-              const target =
-                (i + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-              const next = tabs[target];
-              if (next !== undefined) {
-                list.current?.querySelectorAll("button")[target]?.focus();
-                select(next.id);
-              }
+        {tabs.map((tab, index) => (
+          <Tab
+            key={tab.id}
+            {...props}
+            tab={tab}
+            navigate={(offset) => {
+              navigate(index + offset);
             }}
-            onClick={() => {
-              select(id);
-            }}
-          >
-            {kind === "warehouse" ? <DatabaseIcon className="size-3.5" aria-hidden="true" /> : null}
-            {kind === "output" ? <Link2Icon className="size-3.5" aria-hidden="true" /> : null}
-            {name}
-          </button>
+            warn={warn}
+            drag={drag}
+          />
         ))}
       </div>
+      {toast}
     </div>
   );
 }

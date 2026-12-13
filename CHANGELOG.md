@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Warehouse tab approvals no longer report changed data when tied rows come back in a different order. Upgrade step: none.
+
+- Spreadsheet approvals summarize the purpose and affected tabs. They flag existing cells that will be replaced or cleared. The optional `purpose` field on `app.workbook.edit` supplies the action in the question. Upgrade step: none.
+
 - Home no longer shows a sun or moon beside the greeting. Upgrade step: none.
 
 - Routines that finish after a restart now show the correct cost and mark reports unread. Quiet runs show “Nothing new” without an unread dot. Upgrade step: none.
@@ -15,6 +19,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - In spreadsheets, Ask Dipper opens at 520 × 660 pixels when space allows and keeps the active range in a chip above the message text. Previously saved panel sizes still apply. Upgrade step: none.
 
 - Keep a private working note for seven days and resume an unfinished investigation in a new chat while you still have access to the evidence. Upgrade step: none.
+
+- Right-click a spreadsheet tab or use its menu to rename, duplicate, move, lock or delete it. Any editor can unlock an ordinary sheet. Right-click row numbers and column letters to insert, move or delete rows and columns. Drag a tab, selected rows or selected columns to reorder them. Sheet, row and column changes keep the grid open. Keep your place through imports, data refreshes and draft review. Undo the last sheet change from the header. Ask Dipper can make the same changes. Upgrade step: none.
 
 - See how Shopify sales is defined, what it needs and which files differ before setting it up or reviewing updates in chat. Upgrade step: none.
 

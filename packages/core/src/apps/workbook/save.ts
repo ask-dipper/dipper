@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { changeHomes } from "../../notes/lifecycle.ts";
-import type { Workbook, WorkbookCell, WorkbookOp, WorkbookSaved } from "@dipper/contracts";
+import type { Workbook, WorkbookOp, WorkbookSaved } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import type { Context } from "../../command.ts";
 import { changeRepoFile } from "../../change-repo.ts";
@@ -11,54 +11,12 @@ import { editYaml } from "../edit.ts";
 import { appFile } from "../files.ts";
 import { attach, snapshot } from "./warehouse/results.ts";
 import { editWorkbook, type PreparedOp } from "../workbook.ts";
-import {
-  assess,
-  checkTabRemoval,
-  evaluate,
-  sameContent,
-  type Evaluated,
-  type Links,
-} from "./dependencies.ts";
+import { assess, checkTabRemoval, evaluate, type Evaluated, type Links } from "./dependencies.ts";
+import { projection, draftPositions } from "./projection.ts";
 import { consumers, materialize } from "./links.ts";
 import { editState, stamp, update, type State } from "./state.ts";
 
-/** Apply a style over the published content, even when the editor saw a draft formula. */
-function restyle(original: WorkbookCell | undefined, cell: WorkbookCell | null) {
-  const { value: _value, formula: _formula, text: _text, ...style } = cell ?? {};
-  const result = {
-    ...style,
-    ...(original?.value === undefined ? {} : { value: original.value }),
-    ...(original?.text === undefined ? {} : { text: original.text }),
-    ...(original?.formula === undefined ? {} : { formula: original.formula }),
-  };
-  return Object.keys(result).length === 0 ? null : result;
-}
-
-function projection(state: State, op: PreparedOp): PreparedOp | undefined {
-  const before = state.published.sheets.find((s) => s.id === op.sheetId);
-  const working = state.working.sheets.find((s) => s.id === op.sheetId);
-  if (!before && working) {
-    return undefined;
-  }
-  if (op.op !== "setCells") {
-    return op;
-  }
-  const cells: Record<string, WorkbookCell | null> = {};
-  for (const [address, cell] of Object.entries(op.cells)) {
-    const saved = before?.cells[address];
-    const draft = working?.cells[address];
-    if (sameContent(draft, cell ?? undefined)) {
-      cells[address] = restyle(saved, cell);
-    } else if (sameContent(saved, draft)) {
-      cells[address] = cell;
-    } else {
-      return undefined;
-    }
-  }
-  return { ...op, cells };
-}
-
-function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
+async function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
   if (!state.pending) {
     return { ...next, revision: state.published.revision + 1 };
   }
@@ -70,7 +28,7 @@ function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
     }
     safe.push(change);
   }
-  return editWorkbook(state.published, state.published.revision, safe).workbook;
+  return (await editWorkbook(state.published, state.published.revision, safe)).workbook;
 }
 
 function previousChanges(draft: DraftBody | undefined) {
@@ -82,6 +40,7 @@ function keepChange(
   text: string,
   next: Workbook,
   names: string[],
+  ops: PreparedOp[],
 ): DraftBody {
   const now = context.now().toISOString();
   const by = context.person.email;
@@ -96,7 +55,7 @@ function keepChange(
     createdBy: draft?.createdBy ?? by,
     updatedAt: now,
     workbook: {
-      current: { book: next, hash: stamp(published) },
+      current: { book: next, hash: stamp(published), ...draftPositions(state, ops) },
       changes: [...previousChanges(draft), receipt],
     },
   };
@@ -114,7 +73,7 @@ export async function independentSave(
   }
   // Save the two possible working copies first. The hash of the committed definition
   // selects the right one, even on a failed repo write or interruption between stores.
-  const saved = { book: next, hash: stamp(book) };
+  const saved = { ...pending, book: next, hash: stamp(book) };
   return update(context, app.id, version, {
     ...draft,
     workbook: { ...draft.workbook, current: pending, saved },
@@ -147,19 +106,21 @@ async function examine(
   report: boolean,
 ) {
   const { published, working, app } = state;
-  const removed = new Set(ops.filter((op) => op.op === "removeSheet").map((op) => op.sheetId));
+  const removed = new Set(
+    ops.filter((op) => op.op === "removeSheet" || op.op === "deleteSheet").map((op) => op.sheetId),
+  );
   await checkTabRemoval(working, next, removed);
   const named = [published, working, next].some(hasNames);
   const links: Links = named ? await consumers(context, app.id) : new Map();
   const calc = calculations(context, app.id);
   if (!named && !report && !state.pending) {
     await materialize(context, app.id, next);
-    return { file: proposedFile(state, ops, next), names: [], impact: undefined };
+    return { file: await proposedFile(state, ops, next), names: [], impact: undefined };
   }
   const current = await calc(working);
   const changed = await calc(next);
   const { outputs, ...impact } = assess(current, changed, links);
-  let file = outputs.length ? undefined : proposedFile(state, ops, next);
+  let file = outputs.length ? undefined : await proposedFile(state, ops, next);
   // An edit that looks independent in the draft can still feed the published formula.
   if (state.pending && file) {
     await checkTabRemoval(published, file, removed);
@@ -219,7 +180,7 @@ export async function saveWorkbook(
         throw new CommandError("invalid_input", "Choose a spreadsheet app.");
       }
       const ops = await prepare(context, state, requested);
-      const { workbook: next, undo } = editWorkbook(state.working, revision, ops);
+      const { workbook: next, undo } = await editWorkbook(state.working, revision, ops);
       const analysis = await examine(
         context,
         state,
@@ -245,7 +206,7 @@ export async function saveWorkbook(
         { ...next, revision: state.published.revision },
         state.published,
       );
-      const pending = reverted ? null : keepChange(context, state, text, next, names);
+      const pending = reverted ? null : keepChange(context, state, text, next, names, ops);
       const version = await update(context, id, state.version, pending);
       const draft = pending ? { draft: { version, outputs: names } } : {};
       return {

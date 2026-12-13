@@ -70,6 +70,14 @@ describe("mayAutoAllow", () => {
     expect(mayAutoAllow(edit, { ops: [cells, { op: "addWarehouse" }] })).toBe(false);
   });
 
+  it("shows the person a question before deleting a sheet or entire rows or columns", () => {
+    const command = named("app.workbook.edit");
+    for (const op of ["deleteSheet", "deleteLines"]) {
+      expect(mayAutoAllow(command, { ops: [{ op: "moveSheet" }, { op }] })).toBe(false);
+    }
+    expect(mayAutoAllow(command, { ops: [{ op: "moveLines" }] })).toBe(true);
+  });
+
   it("lets a model removal and a publish be judged", () => {
     expect(mayAutoAllow(named("cube.remove"), { cube: "coverage" })).toBe(true);
     expect(mayAutoAllow(named("app.publish"), { app: "weekly-sales", version: 3 })).toBe(true);

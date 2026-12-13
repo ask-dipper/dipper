@@ -121,6 +121,11 @@ it("previews complete months, the filters and all metric rows before saving only
   expect(proposed.summary).toContain("2026-10-31");
   expect(proposed.summary).toContain("US");
   expect(fake.queries[0]).toMatchObject({
+    order: [
+      ["orders.channel", "asc"],
+      ["orders.country", "asc"],
+      ["orders.sold_at", "asc"],
+    ],
     timeDimensions: [
       {
         dimension: "orders.sold_at",
@@ -181,6 +186,28 @@ it("uses an undated flat result, preserves formula-like labels and copies only u
   expect(await read(sheetId, "B2", 4)).toEqual([31]);
 });
 
+it("breaks metric ties consistently before limiting, reviewing and adding a warehouse tab", async () => {
+  const ranked: WarehouseSource = {
+    ...flat,
+    dataset: { ...flat.dataset, order: [["orders.count", "desc"]], limit: 1 },
+  };
+  const tied = channels(["Email", 7], ["Store", 7]);
+  fake.replies.push(tied, tied, tied);
+  const proposed = await previewOf(ranked);
+  expect((await previewOf(ranked)).preview).toBe(proposed.preview);
+  expect(await attach(ranked, proposed.preview)).toMatchObject({ ok: true });
+  expect(fake.queries).toHaveLength(3);
+  for (const query of fake.queries) {
+    expect(query).toMatchObject({
+      order: [
+        ["orders.count", "desc"],
+        ["orders.channel", "asc"],
+      ],
+      limit: 2,
+    });
+  }
+});
+
 it("limits rows before import and refuses stale previews or spoofed results atomically", async () => {
   const small = { ...flat, dataset: { ...flat.dataset, limit: 1 } };
   const first = counts();
@@ -236,7 +263,15 @@ it("refuses edits, snapshots and viewer writes, including one paste spanning oth
   fake.replies.push(monthly, monthly);
   expect(await attach(source, (await previewOf(source)).preview)).toMatchObject({ ok: true });
   const change = { op: "setCells", sheetId, cells: { D2: { value: 3 } } };
-  for (const op of [change, { op: "setSizes", sheetId, sizes: null }]) {
+  for (const op of [
+    change,
+    { op: "lockSheet", sheetId, locked: false },
+    { op: "duplicateSheet", sheetId, id: "copy", name: "Copy" },
+    { op: "insertLines", sheetId, axis: "column", start: 1, count: 1 },
+    { op: "deleteLines", sheetId, axis: "row", start: 1, count: 1 },
+    { op: "moveLines", sheetId, axis: "row", start: 2, count: 1, to: 3 },
+    { op: "setSizes", sheetId, sizes: null },
+  ]) {
     const result = await repo.run(owner, edit, {
       app,
       revision: 2,

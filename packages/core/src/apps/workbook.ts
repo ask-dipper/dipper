@@ -9,6 +9,9 @@ import {
   MAX_SHEETS,
 } from "@dipper/contracts";
 import type { WarehouseSheet } from "./workbook/warehouse/positions.ts";
+import { editTab, requireEditable } from "./workbook/tabs.ts";
+import { LineChange, moveCells } from "./workbook/lines.ts";
+import { rewriteReferences } from "./workbook/references.ts";
 import { applyName, rangesProblem } from "./workbook/names.ts";
 import { CommandError } from "../errors.ts";
 
@@ -149,7 +152,7 @@ function addSheet(
   return { op: "removeSheet", sheetId: id };
 }
 
-function apply(book: Workbook, op: PreparedOp): WorkbookOp {
+async function apply(book: Workbook, op: PreparedOp): Promise<WorkbookOp | WorkbookOp[]> {
   const { sheets } = book;
   const id = op.sheetId;
   if (op.op === "addSheet" || op.op === "addOutput" || op.op === "addWarehouse") {
@@ -162,14 +165,37 @@ function apply(book: Workbook, op: PreparedOp): WorkbookOp {
   if (sheet === undefined) {
     throw new CommandError("invalid_input", "Choose an existing sheet ID from app.get.");
   }
-  if (op.op === "removeSheet") {
-    return removeSheet(sheets, sheet);
+  return changeSheet(book, sheet, op);
+}
+// Check names at each step, before an ambiguous intermediate name can redirect a formula.
+function checkTabIdentity(book: Workbook, op: PreparedOp) {
+  if (op.op !== "duplicateSheet" && op.op !== "renameSheet") {
+    return;
   }
-  if (sheet.kind !== "sheet") {
-    throw new CommandError(
-      "invalid_input",
-      "This tab is read-only. Change the source or make an editable snapshot.",
-    );
+  const others =
+    op.op === "renameSheet" ? book.sheets.filter((item) => item.id !== op.sheetId) : book.sheets;
+  const problem = sheetProblem(others, op.op === "duplicateSheet" ? op.id : op.sheetId, op.name);
+  if (problem !== undefined) {
+    throw new CommandError("invalid_input", problem);
+  }
+}
+async function changeSheet(
+  book: Workbook,
+  sheet: WorkbookSheet,
+  op: Exclude<
+    PreparedOp,
+    { op: "addSheet" | "addWarehouse" | "addOutput" | "defineRange" | "removeRange" }
+  >,
+): Promise<WorkbookOp | WorkbookOp[]> {
+  if (!("axis" in op) && op.op !== "setCells" && op.op !== "setSizes") {
+    checkTabIdentity(book, op);
+    return editTab(book, sheet, op, rewriteReferences);
+  }
+  requireEditable(sheet);
+  if ("axis" in op) {
+    const inverse = moveCells(book, sheet, new LineChange(op));
+    await rewriteReferences(book, op);
+    return inverse;
   }
   if (op.op === "setCells") {
     return replaceCells(sheet, op.cells);
@@ -189,40 +215,12 @@ function resize(
   return { op: "setSizes", sheetId: sheet.id, sizes: previous };
 }
 
-function removeSheet(sheets: WorkbookSheet[], sheet: WorkbookSheet): WorkbookOp {
-  if (
-    sheets.length <= 1 ||
-    sheets.at(-1) !== sheet ||
-    sheet.sizes !== undefined ||
-    Object.keys(sheet.cells).length !== 0
-  ) {
-    throw new CommandError(
-      "invalid_input",
-      "Only an empty last sheet with default sizes can be removed. Keep at least one sheet.",
-    );
-  }
-  sheets.pop();
-  if (sheet.kind === "warehouse") {
-    return {
-      op: "addWarehouse",
-      sheetId: sheet.id,
-      name: sheet.name,
-      source: sheet.source,
-      preview: sheet.placement.preview,
-    };
-  }
-  if (sheet.kind === "output") {
-    return { op: "addOutput", sheetId: sheet.id, name: sheet.name, source: sheet.source };
-  }
-  return { op: "addSheet", sheetId: sheet.id, name: sheet.name };
-}
-
 /** Apply the whole change to a private copy. Its inverse is itself an ordinary revision-checked edit. */
-export function editWorkbook(
+export async function editWorkbook(
   current: Workbook,
   revision: number,
   ops: PreparedOp[],
-): { workbook: Workbook; undo: WorkbookOp[] } {
+): Promise<{ workbook: Workbook; undo: WorkbookOp[] }> {
   if (current.revision !== revision) {
     throw new CommandError(
       "conflict",
@@ -233,7 +231,17 @@ export function editWorkbook(
     throw new CommandError("invalid_input", "This spreadsheet has reached its revision limit.");
   }
   const workbook = structuredClone(current);
-  const undo = ops.map((op) => apply(workbook, op)).reverse();
+  const inverses: (WorkbookOp | WorkbookOp[])[] = [];
+  for (const op of ops) {
+    inverses.push(await apply(workbook, op));
+  }
+  const undo = inverses.reverse().flat();
+  if (undo.length > 100) {
+    throw new CommandError(
+      "invalid_input",
+      "Split these edits into smaller batches so each change can be undone.",
+    );
+  }
   workbook.revision += 1;
   const problem = definitionProblem(workbook);
   if (problem !== undefined) {

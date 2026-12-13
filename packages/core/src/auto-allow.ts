@@ -133,8 +133,7 @@ export function changesWhoSees(name: string, input: unknown): boolean {
   return name === "app.set" && fields.some(([key]) => APP_ACCESS_FIELDS.includes(key));
 }
 
-/** A warehouse tab needs its own question with a sample of the data. */
-function needsSample(name: string, input: unknown): boolean {
+function hasWorkbookOp(name: string, input: unknown, kinds: readonly string[]): boolean {
   if (name !== "app.workbook.edit") {
     return false;
   }
@@ -142,7 +141,7 @@ function needsSample(name: string, input: unknown): boolean {
   return (
     Array.isArray(ops) &&
     ops.some((op: unknown) =>
-      entriesOf(op).some(([key, value]) => key === "op" && value === "addWarehouse"),
+      entriesOf(op).some(([key, value]) => key === "op" && kinds.includes(String(value))),
     )
   );
 }
@@ -155,7 +154,7 @@ export function mayAutoAllow(command: Pick<Command, "name" | "effects">, input: 
   return (
     command.effects !== "external" &&
     AUTO_ALLOW_POLICY[command.name] === JUDGE &&
-    !needsSample(command.name, input) &&
+    !hasWorkbookOp(command.name, input, ["addWarehouse", "deleteSheet", "deleteLines"]) &&
     !changesWhoSees(command.name, input)
   );
 }
@@ -172,7 +171,7 @@ export function batchRefusal(command: Command, input: unknown): string | undefin
   if (changesWhoSees(name, input)) {
     return `${name} can change who sees it, so the person is asked about it on its own. Run it by itself.`;
   }
-  if (needsSample(name, input)) {
+  if (hasWorkbookOp(name, input, ["addWarehouse"])) {
     return "Ask about adding a warehouse tab on its own so the person can see a sample first.";
   }
   if (!mayAutoAllow(command, input)) {

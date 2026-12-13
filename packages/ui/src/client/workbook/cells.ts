@@ -1,5 +1,7 @@
 // Project only authored content into the client file. Never send Univer snapshots or formula
 // results to the server. A recalculation alone produces no edit.
+import { Value } from "typebox/value";
+import { readOnly } from "./structure.ts";
 import {
   SHEET_COLUMNS,
   SHEET_ROWS,
@@ -146,9 +148,7 @@ function sheetSizes(sizes: WorkbookSheet["sizes"]) {
 export function sheetData(sheet: WorkbookSheet, family: string, readOnlyFill?: string): SheetData {
   const cellData: Grid = {};
   for (const [address, cell] of Object.entries(sheet.cells)) {
-    const split = address.search(/[0-9]/);
-    const row = Number(address.slice(split)) - 1;
-    const col = ABCToNumber(address.slice(0, split));
+    const { row, col } = coordinates(address);
     const line = (cellData[row] ??= {});
     line[col] = toCell(cell);
   }
@@ -157,9 +157,7 @@ export function sheetData(sheet: WorkbookSheet, family: string, readOnlyFill?: s
     name: sheet.name,
     defaultStyle: {
       ff: family,
-      ...(sheet.kind === "sheet" || readOnlyFill === undefined
-        ? {}
-        : { bg: { rgb: readOnlyFill } }),
+      ...(!readOnly(sheet) || readOnlyFill === undefined ? {} : { bg: { rgb: readOnlyFill } }),
     },
     rowCount: SHEET_ROWS,
     columnCount: SHEET_COLUMNS,
@@ -311,4 +309,52 @@ export function readSheet(
     }
   }
   return { id: sheet.id, name: sheet.name, kind: "sheet", cells, ...readSizes(sheet) };
+}
+
+function coordinates(address: string) {
+  const split = address.search(/[0-9]/);
+  return { row: Number(address.slice(split)) - 1, col: ABCToNumber(address.slice(0, split)) };
+}
+
+function dimensionPatch<T>(before: Record<number, T>, after: Record<number, T>) {
+  const patch: Record<number, T | null> = {};
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const index = Number(key);
+    if (!Value.Equal(before[index], after[index])) {
+      patch[index] = after[index] ?? null;
+    }
+  }
+  return patch;
+}
+
+/** Univer merges a mutation with the old cell. Explicit nulls remove an old
+ * formula, shared formula ID, rich text and cached value at the destination. */
+export function sheetPatch(
+  before: WorkbookSheet,
+  after: WorkbookSheet,
+): {
+  cellValue: Record<number, Record<number, ICellData | null>>;
+  rowData: Record<number, IWorksheetData["rowData"][number] | null>;
+  columnData: Record<number, IWorksheetData["columnData"][number] | null>;
+} {
+  const cellValue: Record<number, Record<number, ICellData | null>> = {};
+  for (const key of new Set([...Object.keys(before.cells), ...Object.keys(after.cells)])) {
+    const cell = after.cells[key];
+    if (Value.Equal(before.cells[key], cell)) {
+      continue;
+    }
+    const { row, col } = coordinates(key);
+    const line = (cellValue[row] ??= {});
+    line[col] = cell ? { f: null, si: null, p: null, v: null, ...toCell(cell) } : null;
+  }
+  const from = sheetSizes(before.sizes);
+  const to = sheetSizes(after.sizes);
+  const rowData = dimensionPatch(from.rowData, to.rowData);
+  const columnData = dimensionPatch(from.columnData, to.columnData);
+  for (const { startRow } of autoRows(before)) {
+    if (cellValue[startRow] && !to.rowData[startRow]) {
+      rowData[startRow] = null;
+    }
+  }
+  return { cellValue, rowData, columnData };
 }

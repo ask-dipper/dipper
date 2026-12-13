@@ -32,10 +32,11 @@ const source = {
     timeDimension: { dimension: "orders.ordered_at", granularity: "month" },
     order: [["orders.sales_channel", "desc"]],
   },
-  dates: { operator: "between", start: "2026-11-01", end: "2026-11-30" },
+  // Acme can refund an order up to 30 days later. Use a settled month for exact values.
+  dates: { operator: "between", start: "2026-09-01", end: "2026-09-30" },
 };
-const original = "$85,750.13",
-  revised = "$86,574.65";
+const original = "$59,745.09",
+  revised = "$60,319.56";
 interface Plan {
   app: string;
   revision: number;
@@ -59,6 +60,7 @@ function growth(plan: Plan) {
       command("app.workbook.edit", {
         app: plan.app,
         revision: plan.revision,
+        purpose: "Set growth to 5%",
         ops: [
           { op: "setCells", sheetId: plan.sheetId, cells: { B2: { value: 0.05, format: "0%" } } },
         ],
@@ -205,7 +207,7 @@ async function actuals(page: Page) {
   await add(page, "Warehouse data");
   const approve = await ask(
     page,
-    "Add November 2026 order value by sales channel as a monthly pivot with web first.",
+    "Add September 2026 order value by sales channel as a monthly pivot with web first.",
   );
   const sample = chat(page).getByRole("table", { name: "Warehouse preview" });
   await sample.waitFor();
@@ -217,6 +219,37 @@ async function actuals(page: Page) {
   await choose(page, "Actuals");
   await page.getByText("Read-only", { exact: true }).waitFor();
 }
+async function snapshotTabs(page: Page) {
+  await button(page, "Make editable copy").click();
+  await execute(page, "app.workbook.edit", async () => button(page, "Create copy").click());
+  await grid(page, "Actuals copy");
+  const copyTab = page.getByRole("tab", { name: "Actuals copy", exact: true });
+  const sourceTab = page.getByRole("tab", { name: "Actuals", exact: true });
+  await sourceTab.click({ button: "right" });
+  await execute(page, "app.workbook.edit", async () =>
+    page.getByRole("menuitem", { name: "Move left" }).click(),
+  );
+  await button(page, "Undo sheet change").waitFor();
+  expect(await page.getByRole("tab").allTextContents()).toEqual([
+    "Actuals",
+    "Sheet1",
+    "Actuals copy",
+  ]);
+  await grid(page, "Actuals copy");
+  await execute(page, "app.workbook.edit", async () => button(page, "Undo sheet change").click());
+  await page.locator('main[aria-busy="false"]').waitFor();
+  expect(await page.getByRole("tab").allTextContents()).toEqual([
+    "Sheet1",
+    "Actuals",
+    "Actuals copy",
+  ]);
+  await copyTab.click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Delete sheet/ }).click();
+  await execute(page, "app.workbook.edit", async () => button(page, "Delete sheet").click());
+  await copyTab.waitFor({ state: "detached" });
+  await grid(page, "Actuals");
+}
+
 async function assumptions(page: Page) {
   await add(page, "Upload CSV");
   await page.getByLabel("CSV file").setInputFiles({
@@ -283,7 +316,7 @@ async function forecast(page: Page) {
     await page.keyboard.type(formula, { delay: 15 });
     await page.keyboard.press("Enter");
   });
-  await expectCell(page, "85750.13");
+  await expectCell(page, "59745.09");
   await button(page, "Named ranges").click();
   await button(page, "Name selected cells").click();
   await page.getByLabel("Range name").fill("web_revenue");
@@ -310,6 +343,110 @@ async function published(settings: Config, app: string): Promise<Workbook> {
   return result.result.workbook;
 }
 
+async function lockSheet(page: Page) {
+  const tab = page.getByRole("tab", { name: "Sheet1", exact: true });
+  await tab.click({ button: "right" });
+  await execute(page, "app.workbook.edit", async () =>
+    page.getByRole("menuitem", { name: "Lock sheet", exact: true }).click(),
+  );
+  const locked = page.getByText("Sheet locked", { exact: true });
+  await locked.waitFor();
+  await button(page, "Sheet menu for Sheet1").click();
+  await execute(page, "app.workbook.edit", async () =>
+    page.getByRole("menuitem", { name: "Unlock sheet", exact: true }).click(),
+  );
+  await locked.waitFor({ state: "hidden" });
+  await grid(page, "Sheet1");
+}
+
+// A resized C ends past x=432. After moving it right, the same point must
+// select D. A stale canvas can show the right cells with the old hit targets.
+async function moveSizedColumn(page: Page) {
+  await selectB2(page);
+  const panel = page.getByRole("tabpanel");
+  const canvas = panel.locator("canvas").last();
+  const originalCanvas = await canvas.elementHandle();
+  const address = panel.locator("input:not([aria-label])").first();
+  const box = await canvas.boundingBox();
+  if (!box) {
+    throw new Error("Missing spreadsheet canvas");
+  }
+  const { x } = box;
+  const y = box.y + 10;
+  async function hit(column: "C" | "D") {
+    await page.mouse.click(x + 432, y);
+    await eventually(
+      async () => {
+        expect(await address.inputValue()).toBe(`${column}:${column}`);
+      },
+      { timeout: 5000 },
+    );
+    expect(await originalCanvas.evaluate((node) => node.isConnected)).toBe(true);
+  }
+  // Moving from the header onto its edge gives Univer a chance to
+  // display the resize handle before the drag starts.
+  await eventually(
+    async () => {
+      await page.mouse.move(x + 380, y);
+      await page.mouse.move(x + 406, y, { steps: 5 });
+      expect(await canvas.evaluate((element) => element.style.cursor)).toBe("col-resize");
+    },
+    { timeout: 5000 },
+  );
+  await execute(page, "app.workbook.edit", async () => {
+    await page.mouse.down();
+    await page.mouse.move(x + 468, y, { steps: 18 });
+    await page.mouse.up();
+  });
+  await hit("C");
+  await page.mouse.click(x + 317, y, { button: "right" });
+  await execute(page, "app.workbook.edit", async () =>
+    page.getByRole("menuitem", { name: "Move right", exact: true }).click(),
+  );
+  await button(page, "Undo sheet change").waitFor();
+  await hit("D");
+  await execute(page, "app.workbook.edit", async () => button(page, "Undo sheet change").click());
+  await hit("C");
+}
+
+async function moveForecast(page: Page, settings: Config, app: string) {
+  await selectB2(page);
+  // Drag row 2 below row 3. The canvas has a 20px header and 28px rows.
+  const canvas = page.getByRole("tabpanel").locator("canvas").last();
+  const originalCanvas = await canvas.elementHandle();
+  const box = await canvas.boundingBox();
+  if (!box) {
+    throw new Error("Missing spreadsheet canvas");
+  }
+  const x = box.x + 22;
+  const y = box.y + 62;
+  await page.mouse.click(x, y);
+  await button(page, "Rows").waitFor();
+  const edit = await execute(page, "app.workbook.edit", async () => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, box.y + 100, { steps: 18 });
+    await page.mouse.up();
+  });
+  expect(edit).toMatchObject({
+    undo: [{ op: "moveLines", axis: "row", start: 3, count: 1, to: 2 }],
+    draft: { outputs: ["web_revenue"] },
+  });
+  const context = await contextFor(settings, owner, { name: "cli" });
+  const pending = await runCommand("app.draft.get", { app }, context);
+  expect(pending).toMatchObject({
+    result: { app: { workbook: { ranges: [{ name: "web_revenue", range: "B3" }] } } },
+  });
+  expect((await published(settings, app)).ranges?.[0]?.range).toBe("B2");
+  await button(page, "Undo sheet change").waitFor();
+  expect(await originalCanvas.evaluate((node) => node.isConnected)).toBe(true);
+  await execute(page, "app.workbook.edit", async () => button(page, "Undo sheet change").click());
+  await button(page, "Review draft").waitFor({ state: "hidden" });
+  await grid(page, "Sheet1");
+  expect(await originalCanvas.evaluate((node) => node.isConnected)).toBe(true);
+  await expectCell(page, "59745.09");
+}
+
 async function draft(page: Page, settings: Config, plan: Plan) {
   const book = await published(settings, plan.app);
   const tab = book.sheets.find((s) => s.name === "Assumptions");
@@ -322,6 +459,8 @@ async function draft(page: Page, settings: Config, plan: Plan) {
   await selectB2(page);
   await button(page, "Ask").click();
   const approve = await ask(page, "Set this input to 5%. Which forecast changes?");
+  await chat(page).getByText(`Set growth to 5% in ${title}?`, { exact: true }).first().waitFor();
+  await chat(page).getByText("Replace 1 cell on Assumptions.", { exact: true }).first().waitFor();
   await choose(page, "Sheet1");
   await approve.click();
   await button(page, "Review draft").waitFor();
@@ -330,10 +469,11 @@ async function draft(page: Page, settings: Config, plan: Plan) {
 }
 
 async function verifyDraft(page: Page, viewer: Page) {
-  await expectCell(page, "86574.65");
+  await expectCell(page, "60319.56");
   await execute(page, "app.workbook.edit", async () => button(page, "Currency").click());
   await page.reload();
   await grid(page);
+  const restored = await page.getByRole("tabpanel").locator("canvas").last().elementHandle();
   await expectCell(page, revised);
   await viewer.reload();
   await grid(viewer);
@@ -348,13 +488,14 @@ async function verifyDraft(page: Page, viewer: Page) {
   }
   await resolveDraft(page, "Discard draft");
   await expectCell(page, original);
+  expect(await restored.evaluate((node) => node.isConnected)).toBe(true);
 }
 
 /** Only the sort on the disposable test source changes. Keep every saved position intact. */
 async function reversed(settings: Config, app: string) {
   const file = join(settings.repoDir, "apps", app, "app.yaml");
   const yaml = await readFile(file, "utf8");
-  expect(yaml).not.toContain("82452.05");
+  expect(yaml).not.toContain("57447.2");
   const saved = parseDocument(yaml);
   const path = ["workbook", "sheets", 1, "source", "dataset", "order", 0, 1];
   expect(saved.getIn(path)).toBe("desc");
@@ -375,8 +516,8 @@ async function reversed(settings: Config, app: string) {
     ok: true,
     result: {
       sample: [
-        ["pos", "Order value", 6702],
-        ["web", "Order value", 82452.05],
+        ["pos", "Order value", 4002],
+        ["web", "Order value", 57447.2],
       ],
     },
   });
@@ -385,6 +526,7 @@ async function refresh(page: Page, viewer: Page) {
   await page.reload();
   await grid(page);
   await choose(page, "Actuals");
+  const canvas = await page.getByRole("tabpanel").locator("canvas").last().elementHandle();
   const answer = await execute(page, "app.workbook.refresh", async () =>
     button(page, "Refresh warehouse data").click(),
   );
@@ -392,6 +534,7 @@ async function refresh(page: Page, viewer: Page) {
   expect(answer).toMatchObject({ status: "refreshed", affected: [] });
   await page.locator('main[aria-busy="false"]').waitFor();
   await grid(page, "Actuals");
+  expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
   await choose(page, "Sheet1");
   await expectCell(page, revised);
   await viewer.reload();
@@ -408,7 +551,7 @@ async function revoke(page: Page, viewer: Page) {
   await viewer.reload();
   await viewer.getByText("This page isn’t available").waitFor();
   expect(await viewer.locator("body").innerText()).not.toMatch(
-    /web_revenue|86,?574|85,?750|82,?452/,
+    /web_revenue|60,?319|59,?745|57,?447/,
   );
 }
 
@@ -417,18 +560,34 @@ test("Acme operating plan from Ask Dipper through publication, a reordered refre
   const { settings, open } = await acme(plan);
   const editor = await open(owner, "");
   plan.app = await create(editor);
+  const canvas = await editor.getByRole("tabpanel").locator("canvas").last().elementHandle();
+  const expectSameGrid = async () => {
+    expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
+  };
   await actuals(editor);
+  await expectSameGrid();
+  await snapshotTabs(editor);
+  await expectSameGrid();
   await assumptions(editor);
+  await expectSameGrid();
   await share(editor);
   await forecast(editor);
+  await expectSameGrid();
+  await lockSheet(editor);
+  await expectSameGrid();
+  await moveSizedColumn(editor);
+  await moveForecast(editor, settings, plan.app);
   const viewer = await open(reader, `/${plan.app}`);
   await grid(viewer);
-  await expectCell(viewer, "85750.13", true);
+  await expectCell(viewer, "59745.09", true);
   await draft(editor, settings, plan);
+  await expectSameGrid();
   await verifyDraft(editor, viewer);
+  const restored = await editor.getByRole("tabpanel").locator("canvas").last().elementHandle();
   await draft(editor, settings, plan);
   await review(editor);
   await resolveDraft(editor, "Publish");
+  expect(await restored.evaluate((node) => node.isConnected)).toBe(true);
   await viewer.reload();
   await grid(viewer);
   await expectCell(viewer, revised, true);
