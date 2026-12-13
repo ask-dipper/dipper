@@ -5,7 +5,8 @@ import { ItemKey } from "../discover/share-schema.ts";
 import { invalidInput } from "../errors.ts";
 import { defineCommand } from "../command.ts";
 import { strict } from "../strict.ts";
-import { catalogue, detail, saveForLater } from "../discover/catalogue.ts";
+import { saveForLater } from "../discover/links.ts";
+import { catalogue, detail } from "../discover/catalogue.ts";
 import { Browse, Catalogue, Listing, ListingId, matches } from "../discover/schema.ts";
 
 export const catalogueCommands = [

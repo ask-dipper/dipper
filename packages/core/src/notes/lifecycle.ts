@@ -1,5 +1,8 @@
 // Called only after the owning domain accepts the write. A note link is never a reason
 // to block removal, nor a grant to the surviving object's audience.
+import { unlinkItems } from "../discover/links.ts";
+import { personOf } from "../commands/person.ts";
+import { working, discardWorking } from "./working-store.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { parseAccess } from "../access/access.ts";
@@ -117,6 +120,11 @@ export function removeHomes(ctx: Context, ids: string[], rights: Restrictions): 
 
 export function removeOwned(db: DatabaseSync, ids: string[], rights: Restrictions): void {
   const removed = new Set(ids);
+  unlinkItems(db, removed);
+  discardWorking(
+    db,
+    working.all(db).filter((row) => row.evidence.some((id) => removed.has(id))),
+  );
   const owned = notes.all(db).filter((note) => removed.has(note.current.home));
   const preserved = retainedIds(db, removed, owned);
   for (const note of owned) {
@@ -176,4 +184,20 @@ export async function updatePublishedHomes(ctx: Context, before: App, after: App
     removeHomes(ctx, removed, await appRestrictions(ctx, before));
   }
   changeHomes(ctx, active);
+}
+
+/** A deleted conversation loses all of its temporary leads. Only approved notes may
+ * be preserved by inbound references, with the original private audience. */
+export function clearConversation(ctx: Context, conversation: string): void {
+  if (ctx.libraryDir === undefined) {
+    return;
+  }
+  const owner = personOf(ctx);
+  changeLibrary(ctx, (db) => {
+    discardWorking(
+      db,
+      working.all(db).filter((row) => row.owner === owner && row.conversation === conversation),
+    );
+    removeOwned(db, [`conversation:${conversation}`], ownedBy(owner));
+  });
 }
