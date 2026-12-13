@@ -1,6 +1,7 @@
 // Executes Dipper commands for both tool calls and approved calls.
 import { runAs } from "./run-as.ts";
-import { failure, type Envelope, type RunAsk } from "@dipper/core";
+import { Value } from "typebox/value";
+import { WorkingNote, failure, type Envelope, type RunAsk } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { keepStarted } from "../follow/follow.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
@@ -59,6 +60,11 @@ export async function ranCommand(
     await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
   }
   runtime.onCommand?.({ command: name, input, envelope });
+  if (name === "working.resume" && envelope.ok && Value.Check(WorkingNote, envelope.result)) {
+    const { id, version } = envelope.result;
+    const selection = { ...envelope, result: { id, version } };
+    return { envelope: selection, result: toolResult(selection) };
+  }
   const result = toolResult(envelope, await checkAfter(name, envelope, as, input));
   return { envelope, result: asks === undefined ? result : { ...result, [CODE_ASKS]: asks } };
 }

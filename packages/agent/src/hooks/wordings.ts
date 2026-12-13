@@ -29,6 +29,10 @@ import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 
 
+function dateOf(input: unknown) {
+  const date = fieldsOf(input).get("date");
+  return typeof date === "string" ? date : "";
+}
 function timing(input: unknown) {
   const schedule = fieldsOf(input).get("schedule");
   return typeof schedule === "string" ? `${scheduleInWords(schedule)} · workspace time` : "";
@@ -167,6 +171,30 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
+  [
+    "working.save",
+    (input) => {
+      const f = fieldsOf(input);
+      return {
+        question: "Keep a private working note for seven days?",
+        allowing: `${String(f.get("topic"))} · ${String(f.get("next"))} ${dateOf(input)}\n\nFrom this chat and ${String(f.get("evidence"))}. Only you can resume it. Removing this chat clears the note.`,
+      };
+    },
+  ],
+  [
+    "working.edit",
+    (input) => ({
+      question: "Update your next check?",
+      allowing: `${String(fieldsOf(input).get("next"))} ${dateOf(input)} · Expiry stays the same.`,
+    }),
+  ],
+  [
+    "working.remove",
+    () => ({
+      question: "Delete this private working note?",
+      allowing: "You won’t be able to resume the investigation from it. Your chat stays in Recent.",
+    }),
+  ],
   [
     "collection.verify",
     (input) => ({

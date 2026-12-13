@@ -19,6 +19,7 @@ export interface Message {
   readonly typed?: string;
   readonly withoutNote?: string;
   readonly preview?: Versioned;
+  readonly working?: Versioned;
   /** The images sent with the text. Left out when there are none. */
   readonly images?: readonly Attachment[];
   /** The CSV files sent with the text. Left out when there are none. */

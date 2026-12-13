@@ -317,6 +317,22 @@ export async function noteContext(ctx: Context, withModel = false): Promise<Note
   }
   const members = await memberHomes(ctx, withModel, connectorOf);
   const metrics = new Map(members.map((m) => [m.object.id, m.object.title]));
+  for (const { id, createdAt } of (await ctx.conversations?.()) ?? []) {
+    const title = `Chat · ${new Intl.DateTimeFormat("en-US", { timeZone: ctx.timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(createdAt))}`;
+    entries.push(
+      objectEntry(
+        {
+          id: `conversation:${id}`,
+          title,
+          kind: "Conversation",
+          audience: "Only you",
+          canEdit: true,
+          private: true,
+        },
+        id,
+      ),
+    );
+  }
   entries.unshift(...apps.flatMap((app) => dashboard(ctx, app, metrics)));
   entries.push(
     ...members.map((m) => objectEntry(m.object, m.version, m.dependencies, m.definition)),

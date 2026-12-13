@@ -2,6 +2,9 @@
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
   DEFAULT_THINKING_LEVEL,
+  clearConversation,
+  CommandError,
+  runCommand,
   type Context,
   type FeedbackStore,
   type OverviewWriter,
@@ -20,6 +23,7 @@ import {
   unrecordedConversations,
   knownIds,
   listConversations,
+  conversationHomes,
   markUnread,
   ownConversation,
   personKey,
@@ -235,6 +239,7 @@ function runtimeOf(
         : hostedBackend(async (email) => ({
             ...(await setup.contextOf(email)),
             writer: deps.writer,
+            conversations: async () => conversationHomes(harnessOf(), email),
           }), deps.late),
     harness: harnessOf,
     maxTurns: setup.maxTurns ?? MAX_TURNS,
@@ -463,6 +468,7 @@ async function sendChatMessage(
   await checkCeiling(accounts.spending, args.email);
   await accounts.beforeRun(args.id);
   if (
+    args.message.working !== undefined ||
     args.message.preview !== undefined ||
     args.message.bar !== undefined ||
     args.message.node !== undefined ||
@@ -530,6 +536,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     remove: async (email, id) => {
       const removed = await deleteConversation(store, email, id);
       if (removed) {
+        clearConversation(await runtime.contextOf(email), id);
         await pauseConversationRoutines(accounts.routines, email, id, store.now());
       }
       return removed;
@@ -586,6 +593,16 @@ interface Sending {
  * CSV files, which are kept for the person in their conversation first.
  */
 async function outgoing(runtime: Runtime, store: Store, { email, id, message, files }: Sending) {
+  if (message.working !== undefined) {
+    const checked = await runCommand(
+      "working.resume",
+      message.working,
+      await runtime.contextOf(email),
+    );
+    if (!checked.ok) {
+      throw new CommandError(checked.error.code, checked.error.message);
+    }
+  }
   if (message.preview !== undefined) {
     return previewMessage(runtime, email, message.preview, message);
   }
