@@ -7,21 +7,22 @@ type Book = NonNullable<OpenApp["workbook"]>;
 
 export function SheetContext({ workbook }: { readonly workbook: Book }): ReactNode {
   const { selection } = workbook;
+  const address = selection
+    ? `${selection.name}!${selection.range}`
+    : "Choose a single cell or range";
+  const pending = selection?.pending === true;
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-2 px-4 py-2 text-xs text-fg-2">
-      <Grid2x2Icon aria-hidden="true" className="size-3.5 shrink-0 text-brand" />
-      {selection ? (
-        <>
-          <span className="truncate font-medium text-foreground">
-            {selection.name}!{selection.range}
-          </span>
-          <span className="ml-auto shrink-0">
-            {selection.pending === true ? "Unsaved changes" : "Selected cells"}
-          </span>
-        </>
-      ) : (
-        "Choose a single cell or range"
-      )}
+    <div className="flex min-w-0 pt-1.5 pr-2.5 pb-1">
+      <span
+        role="group"
+        aria-label={selection ? "Selected cells" : "Spreadsheet context"}
+        title={address}
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-sunken px-2 py-1 text-xs font-medium text-fg-2"
+      >
+        <Grid2x2Icon aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="truncate">{address}</span>
+        {pending ? <span className="shrink-0 text-warning">Unsaved changes</span> : null}
+      </span>
     </div>
   );
 }

@@ -12,6 +12,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Routines that finish after a restart now show the correct cost and mark reports unread. Quiet runs show “Nothing new” without an unread dot. Upgrade step: none.
 
+- In spreadsheets, Ask Dipper opens at 520 × 660 pixels when space allows and keeps the active range in a chip above the message text. Previously saved panel sizes still apply. Upgrade step: none.
+
 - Keep a private working note for seven days and resume an unfinished investigation in a new chat while you still have access to the evidence. Upgrade step: none.
 
 - See how Shopify sales is defined, what it needs and which files differ before setting it up or reviewing updates in chat. Upgrade step: none.
