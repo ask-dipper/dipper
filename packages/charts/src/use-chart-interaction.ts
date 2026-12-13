@@ -3,7 +3,7 @@
 import { localPoint } from "@visx/event";
 import type { scaleLinear } from "@visx/scale";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import type { LineConfig, Margin, TooltipData } from "./chart-context.tsx";
+import type { LineConfig, Margin, TooltipData, TooltipState } from "./chart-context.tsx";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
 import { normalizeYAxisId } from "./y-axis-scales.ts";
 import { nearestIndex, type XModel } from "./x-model.ts";
@@ -12,9 +12,7 @@ type ScaleLinear = ReturnType<typeof scaleLinear<number>>;
 type Row = Record<string, unknown>;
 type PlotEvent = React.MouseEvent<SVGGElement> | React.TouchEvent<SVGGElement>;
 
-export interface ChartInteractionResult {
-  readonly tooltipData: TooltipData | null;
-  readonly setTooltipData: React.Dispatch<React.SetStateAction<TooltipData | null>>;
+export interface ChartInteractionResult extends TooltipState {
   readonly interactionHandlers: {
     readonly onMouseMove: (event: React.MouseEvent<SVGGElement>) => void;
     readonly onMouseLeave: () => void;
@@ -133,8 +131,7 @@ export function useChartInteraction(params: UseChartInteractionParams): ChartInt
   const nearestPoint = mode === "scatter";
   const pointerY = useRef(0);
   const lastX = useRef<number | null>(null);
-  const { tooltipData, setTooltipData, scheduleTooltip, clearTooltip } =
-    useScheduledTooltip<TooltipData>();
+  const { tooltipData, setTooltipData, scheduleTooltip, clearTooltip } = useScheduledTooltip();
   const resolveTooltip = useTooltipResolver(params, pointerY);
 
   const handlePointer = useCallback(

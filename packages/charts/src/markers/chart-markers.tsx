@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
-import { chartCssVars, useChartHover } from "../chart-context.tsx";
+import { chartCssVars, useTooltipData } from "../chart-context.tsx";
 import type { ChartMarker } from "./marker-group.tsx";
 
 export interface MarkerTooltipContentProps {
@@ -80,7 +80,7 @@ export function MarkerTooltipContent({ markers }: MarkerTooltipContentProps): Re
 
 /** Hook to get active markers for tooltip. */
 export function useActiveMarkers(items: readonly ChartMarker[]): ChartMarker[] {
-  const { tooltipData } = useChartHover();
+  const tooltipData = useTooltipData();
   return useMemo(() => {
     if (tooltipData === null) {
       return [];
