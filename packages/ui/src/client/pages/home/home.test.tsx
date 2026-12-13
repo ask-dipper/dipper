@@ -330,7 +330,10 @@ test("the ask box sends the question to the chat", () => {
   const box = screen.getByRole("textbox", { name: /^Ask about sales/ });
   typeIn(box, "  Which products drive returns? ");
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(chat.ask).toHaveBeenCalledWith({ text: "Which products drive returns?" });
+  expect(chat.ask).toHaveBeenCalledWith({
+    text: "Which products drive returns?",
+    typed: "Which products drive returns?",
+  });
 });
 
 test("Home's @ menu uses the apps and hubs already read for its cards", async () => {
