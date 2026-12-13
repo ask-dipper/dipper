@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "bun:test";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, test, vi } from "bun:test";
 import { HowOften } from "./how-often.tsx";
 
 const SCHEDULE = {
@@ -16,8 +16,6 @@ const SCHEDULE = {
   },
 };
 const LABEL = "How often Klaviyo runs";
-
-afterEach(cleanup);
 
 /** Opens the choices and returns them in order: Off, Daily, Weekly. */
 function open(change = vi.fn(async () => Promise.resolve())) {

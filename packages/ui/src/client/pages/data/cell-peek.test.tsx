@@ -1,16 +1,12 @@
 // A cut-off cell's full value on the Data page (concept/interface.md#data-page): on hover, or on a
 // tap on a touch screen, only when the text doesn't fit, wrapped, JSON indented, with a copy button.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { CellPeek, fullValueOf } from "./cell-peek.tsx";
 import { Rows } from "./rows-view.tsx";
 import { overflowPast36, touchScreen } from "../../../../test/client/overflow.ts";
 
 beforeEach(overflowPast36);
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 const LONG = "a".repeat(60);
 const FITS = "b".repeat(30);

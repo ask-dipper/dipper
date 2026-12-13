@@ -1,11 +1,7 @@
 // The copy button under an answer: what it puts on the clipboard, and what it says after.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "bun:test";
+import { describe, expect, it, vi } from "bun:test";
 import { copiedText, CopyAnswer } from "./copy-answer.tsx";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 function clipboard(fails = false) {
   return vi

@@ -1,9 +1,7 @@
-import { cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, expect, test } from "bun:test";
+import { fireEvent, render } from "@testing-library/react";
+import { expect, test } from "bun:test";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { Bird } from "./bird.tsx";
-
-afterEach(cleanup);
 
 function trackingBird() {
   const { getByRole } = render(<Bird title="Dipper" followsPointer />);
