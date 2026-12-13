@@ -10,6 +10,8 @@ import { Problem } from "../../states/problem.tsx";
 import { useCurrent } from "../context/live.ts";
 import { discoverPath } from "./catalogue-api.ts";
 import { collectionApi } from "./collection-api.ts";
+import { ConfirmRemove } from "../../components/confirm-remove.tsx";
+import { objectPath, contextPath, noteApi } from "../context/notes-api.ts";
 import { Result } from "./result.tsx";
 
 function ListLinks({ list }: { list: Checklist }) {
@@ -87,6 +89,7 @@ export function CollectionPage({ id, children }: { id: string; children: ReactNo
   return (
     <>
       <ListLinks list={list} />
+      {list.started && <DecisionLinks id={list.id} />}
       <div className="grid min-w-0 gap-4 rounded-card bg-card p-5 shadow-card">
         <h2 className="font-semibold">Definition of done</h2>
         <Completion list={list} />{" "}
@@ -97,6 +100,17 @@ export function CollectionPage({ id, children }: { id: string; children: ReactNo
         </ul>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
           {children}
+          {list.started && (
+            <ConfirmRemove
+              name="checklist and its exclusive notes"
+              variant="ghost"
+              onConfirm={async () => {
+                await collectionApi.remove(list);
+                reportWrote();
+                navigate(discoverPath(undefined, true));
+              }}
+            />
+          )}
           <Button
             size="sm"
             variant="ghost"
@@ -140,5 +154,26 @@ function Completion({ list }: { list: Checklist }) {
         </p>
       )}
     </>
+  );
+}
+
+function DecisionLinks({ id }: { id: string }) {
+  const data = useCurrent(
+    useCallback(async (signal: AbortSignal) => noteApi.references(id, signal), [id]),
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button asChild size="sm" variant="ghost">
+        <Link href={objectPath(id)}>
+          Context{data.state === "loaded" && ` · ${String(data.value.owned.length)}`}
+        </Link>
+      </Button>
+      <Button asChild size="sm" variant="ghost">
+        <Link href={objectPath(id, "References")}>References</Link>
+      </Button>
+      <Button asChild size="sm" variant="secondary">
+        <Link href={`${contextPath("new", id)}&type=Decision`}>Add decision</Link>
+      </Button>
+    </div>
   );
 }

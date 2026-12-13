@@ -13,7 +13,7 @@ import type { Retained, NoteRecord } from "./schema.ts";
 
 type Restrictions = Omit<Retained, "home">;
 export function ownedBy(owner: string): Restrictions {
-  return { readers: [owner], editors: [owner], audience: "Original owner only" };
+  return { private: true, readers: [owner], editors: [owner], audience: "Original owner only" };
 }
 export async function appRestrictions(ctx: Context, app: App): Promise<Restrictions> {
   const { people } = parseAccess(await readAccessFile(ctx.repoDir));
@@ -82,19 +82,23 @@ export function removeHomes(ctx: Context, ids: string[], rights: Restrictions): 
     return;
   }
   changeLibrary(ctx, (db) => {
-    const removed = new Set(ids);
-    const owned = notes.all(db).filter((note) => removed.has(note.current.home));
-    const preserved = retainedIds(db, removed, owned);
-    for (const note of owned) {
-      if (preserved.has(note.id)) {
-        notes.put(db, note.id, keep(note, rights));
-      } else {
-        notes.remove(db, note.id);
-        removed.add(note.id);
-      }
-    }
-    unlinkTargets(db, removed);
+    removeOwned(db, ids, rights);
   });
+}
+
+export function removeOwned(db: DatabaseSync, ids: string[], rights: Restrictions): void {
+  const removed = new Set(ids);
+  const owned = notes.all(db).filter((note) => removed.has(note.current.home));
+  const preserved = retainedIds(db, removed, owned);
+  for (const note of owned) {
+    if (preserved.has(note.id)) {
+      notes.put(db, note.id, keep(note, rights));
+    } else {
+      notes.remove(db, note.id);
+      removed.add(note.id);
+    }
+  }
+  unlinkTargets(db, removed);
 }
 
 function invalidate(note: NoteRecord, at: string): NoteRecord | undefined {

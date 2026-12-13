@@ -1,8 +1,9 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { strict } from "../strict.ts";
-import { ListingId, Listing } from "../discover/schema.ts";
+import { Listing } from "../discover/schema.ts";
 import {
+  CollectionKey as Key,
   ChangeStep,
   VerifyStep,
   CreateCollection,
@@ -13,10 +14,23 @@ import {
   createCollection,
   startCollection,
   updateChecklist,
+  removeChecklist,
 } from "../discover/collections.ts";
 
-const Key = Type.Object({ id: ListingId }, strict);
+import { RequestTarget } from "../discover/request-schema.ts";
+
 export const collectionsCommands = [
+  defineCommand({
+    name: "collection.remove",
+    description:
+      "Removes a private started checklist and its exclusive notes. Keeps the template, apps, other copies and notes referenced elsewhere. Ask once before removing.",
+    input: Type.Object(RequestTarget, strict),
+    output: Key,
+    role: "viewer",
+    mcp: false,
+    effects: "write",
+    run: async (input, ctx) => ({ result: await removeChecklist(ctx, input) }),
+  }),
   defineCommand({
     name: "collection.get",
     description:

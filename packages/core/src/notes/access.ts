@@ -12,6 +12,7 @@ export interface NoteAccess {
   homeTitle: string;
   audience: string;
   canEdit: boolean;
+  private?: boolean;
 }
 
 export function mayShare(ctx: Context): boolean {
@@ -38,6 +39,7 @@ function formerAccess(ctx: Context, rule: Retained): NoteAccess | undefined {
   return {
     homeTitle: "Standalone",
     audience: rule.audience,
+    ...(rule.private === true ? { private: true } : {}),
     canEdit: rule.editors.includes(me) && (!shared || canEdit(shared, ctx.person)),
   };
 }
@@ -53,7 +55,7 @@ export function noteAccess(
   }
   if (home === "personal") {
     return personOf(ctx) === creator
-      ? { homeTitle: "Personal", audience: "Only you", canEdit: true }
+      ? { homeTitle: "Personal", audience: "Only you", canEdit: true, private: true }
       : undefined;
   }
   if (home === "standalone") {
@@ -62,7 +64,12 @@ export function noteAccess(
   const object = ctx.objects.get(home)?.object;
   return object === undefined
     ? undefined
-    : { homeTitle: object.title, canEdit: object.canEdit, audience: object.audience };
+    : {
+        homeTitle: object.title,
+        canEdit: object.canEdit,
+        audience: object.audience,
+        ...(object.private === true ? { private: true } : {}),
+      };
 }
 
 export function unavailable(): CommandError {

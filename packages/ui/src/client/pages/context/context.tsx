@@ -1,5 +1,6 @@
 import {
   matchesNote,
+  noteTypes,
   type NoteFilter,
   type NoteView,
   type NoteInput,
@@ -99,7 +100,9 @@ interface LibraryProps {
 }
 function Library({ notes, canShare, homes, object }: LibraryProps) {
   const [filter, change] = useState<NoteFilter>({});
-  const requested = new URLSearchParams(useSearch()).get("note");
+  const query = new URLSearchParams(useSearch());
+  const requested = query.get("note");
+  const template = noteTypes.find((t) => t === query.get("type")) ?? "Note";
   const matches = notes.filter((note) => matchesNote(note, filter));
   const active = requested ?? matches[0]?.id;
   const open = (id?: string) => {
@@ -129,7 +132,12 @@ function Library({ notes, canShare, homes, object }: LibraryProps) {
           {active === "new" ? (
             <CreateNote
               homes={homes}
-              initial={{ ...blankNote(), home: object?.id ?? "personal" }}
+              key={template}
+              initial={{
+                ...blankNote(),
+                type: template,
+                home: template === "Preference" ? "personal" : (object?.id ?? "personal"),
+              }}
               canShare={canShare}
               done={done}
               cancel={() => {

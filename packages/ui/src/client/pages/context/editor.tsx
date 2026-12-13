@@ -198,6 +198,13 @@ function Settings(props: SettingsProps) {
   );
 }
 
+function privateHome(home: string, homes: NoteObject[], note?: NoteView): boolean {
+  return (
+    home === "personal" ||
+    homes.some((h) => h.id === home && h.private === true) ||
+    (note?.preserved === true && note.private === true)
+  );
+}
 export function NoteEditor(props: EditorProps): ReactNode {
   const { canShare, note: loaded, initial, onSave, cancel, homes = [] } = props;
   const [note] = useState(loaded);
@@ -207,7 +214,7 @@ export function NoteEditor(props: EditorProps): ReactNode {
   };
   const action = useAction();
   const moving = note !== undefined && note.home !== draft.home;
-  const personal = draft.home === "personal";
+  const personal = privateHome(draft.home, homes, note);
   return (
     <form
       className="grid min-w-0 gap-5 text-sm"

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Start blank notes of each type from Discover. Keep a private decision with a started collection without changing its checklist or verification. Upgrade step: none.
+
 - Start or create a collection in Discover. Reuse apps, follow requests and return to your private checklist in Library or chat. Download the same progress as Markdown. Upgrade step: none.
 
 - Keep notes on apps, components, datasets and other items. Review shared context and follow references. Deleting an app preserves referenced notes with their original access. Upgrade step: none.

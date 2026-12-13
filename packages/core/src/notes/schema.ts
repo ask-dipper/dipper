@@ -92,6 +92,7 @@ export const Retained = Type.Object(
   {
     home: NoteHome,
     audience: Type.String(),
+    private: Type.Optional(Type.Boolean()),
     readers: Type.Array(Type.String()),
     editors: Type.Array(Type.String()),
     app: Type.Optional(
@@ -131,6 +132,7 @@ export const NoteView = Type.Object(
     createdAt: Type.String(),
     status: Status,
     audience: Type.String(),
+    private: Type.Optional(Type.Boolean()),
     canEdit: Type.Boolean(),
     homeTitle: Type.String(),
     reviewReason: Type.Optional(Type.String()),
@@ -168,7 +170,7 @@ export function matchesNote(note: NoteView, filter: NoteFilter): boolean {
       return false;
     }
   }
-  const visibility = note.home === "personal" ? "Personal" : "Shared";
+  const visibility = note.private === true || note.home === "personal" ? "Personal" : "Shared";
   if (filter.visibility !== undefined && filter.visibility !== visibility) {
     return false;
   }

@@ -8,6 +8,7 @@ import { appIn, replay } from "../apps/drafts/replay.ts";
 import type { Context } from "../command.ts";
 import { personOf } from "../commands/person.ts";
 import { visibleHubs } from "../hubs/files.ts";
+import { myCollections } from "../discover/collection-store.ts";
 import { skillsFor } from "../skills/repo.ts";
 import { pathOf } from "../web/view.ts";
 import type { NoteObject } from "./object-schema.ts";
@@ -112,8 +113,24 @@ async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
     ctx.alerts?.list(owner) ?? [],
     ctx.routines?.list({ owner }) ?? [],
   ]);
-  const mine = { audience: "Only you", canEdit: true };
+  const mine = { audience: "Only you", canEdit: true, private: true };
   return [
+    ...myCollections(ctx).map((row) =>
+      objectEntry(
+        {
+          ...mine,
+          id: row.id,
+          title: row.template.title,
+          kind: "Collection",
+          path: `${pathOf({ page: "discover" })}?${new URLSearchParams({
+            view: "library",
+            item: row.id,
+          }).toString()}`,
+        },
+        row.version,
+        row.choices.flatMap((c) => (c.app === undefined ? [] : [`app:${c.app}`])),
+      ),
+    ),
     ...alerts.map((alert) =>
       objectEntry(
         {
