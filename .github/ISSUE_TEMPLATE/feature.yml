@@ -1,0 +1,29 @@
+name: Roadmap feature
+description: Describe a user goal and how we'll know it works.
+labels: ["epic"]
+projects: ["ask-dipper/1"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://github.com/orgs/ask-dipper/projects/1) for existing work.
+        Use made-up examples. Keep client details, data and secrets private.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: User goal
+      description: Who needs this, what are they trying to do in Dipper, and what gets in their way?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How to verify the feature
+      description: What should a person be able to do in the app or chat when this ships?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Design and open questions
+      description: Link the relevant spec or discussion. List any decisions still needed.
