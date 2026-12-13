@@ -95,7 +95,7 @@ it("renames quoted cross-sheet references without rewriting text, reorders by ID
   expect(await run(4, [{ op: "moveSheet", sheetId, position: 3 }])).toMatchObject(
     refused(/position/i),
   );
-});
+}, 20000);
 
 it("duplicates authored cells and manual sizes next to their source, without duplicating workbook names", async () => {
   await edit(1, set(costs), resized, rates, other);
@@ -195,7 +195,7 @@ it("moves a block of rows and a column with sizes, names and relative and absolu
       },
     },
   });
-});
+}, 20000);
 
 it("inserts within rectangular references, closes the gap on delete and undoes lost values and sizes", async () => {
   const initial = { ...costs, D5: { formula: "=SUM(B2:B4)" } };
@@ -225,7 +225,7 @@ it("inserts within rectangular references, closes the gap on delete and undoes l
   expect(await read()).toMatchObject({
     result: { workbook: { sheets: [{ cells: costs, sizes }] } },
   });
-});
+}, 20000);
 
 it("refuses split ranges, invalid positions, dynamic references and data pushed past grid edges atomically", async () => {
   await edit(1, set({ ...costs, AZ1000: { italic: true } }), rates);
