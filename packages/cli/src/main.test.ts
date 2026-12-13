@@ -146,6 +146,15 @@ describe("dipper", () => {
     expect(await dipper(...args, "--wait")).toEqual(failed);
   });
 
+  test("--wait leaves an unknown command for the registry to report", async () => {
+    const result = await dipper("--as", "dev@acme.com", "--wait", "load.typo");
+    expect(result).toMatchObject({ status: 1, stderr: "" });
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: false,
+      error: { code: "unknown_command" },
+    });
+  });
+
   test("suggests the command when exact help has a typo", async () => {
     const help = await cli({}, "help", "app.gte");
     expect(help.status).toBe(1);

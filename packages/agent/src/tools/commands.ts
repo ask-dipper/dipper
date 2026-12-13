@@ -2,7 +2,7 @@
 // runner for everything else, which works like the CLI. The tool list never changes, so the AI
 // model provider's prompt cache stays warm. Every call runs as the conversation's owner, through the
 // registry, so role checks, groups, masking, and usage events apply as on any surface.
-import { commands } from "@dipper/core";
+import { commandDefinition } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { Type } from "@earendil-works/pi-ai";
 import {
@@ -15,16 +15,13 @@ import { callContext, type Runtime } from "../runtime.ts";
 import { ranCommand, type Call } from "../command-runtime/run.ts";
 import { RUN_COMMAND, TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
 
-/** Every command by name, built once for the lookups below that run once per typed tool. */
-const COMMAND_BY_NAME = new Map(commands.map((command) => [command.name, command]));
-
 /**
  * One line for each typed tool whose command says when to reach for it, such as "query_run: Use
  * it for…". The commands hold the text, so it changes only when Dipper is upgraded.
  */
 export function toolGuidance(): string {
   return TYPED_COMMANDS.flatMap((name) => {
-    const guidance = COMMAND_BY_NAME.get(name)?.guidance;
+    const guidance = commandDefinition(name)?.guidance;
     return guidance === undefined ? [] : [`${toolName(name)}: ${guidance}`];
   }).join("\n");
 }
@@ -38,7 +35,7 @@ async function traced(
   call: Call,
   context: PiContext,
 ): Promise<ToolExecutionResult> {
-  const known = commands.some((command) => command.name === call.name);
+  const known = commandDefinition(call.name) !== undefined;
   context.telemetry.setAttributes({ "dipper.command": known ? call.name : "unknown command" });
   const { envelope, result } = await ranCommand(runtime, call);
   context.telemetry.setAttributes({
@@ -51,7 +48,7 @@ async function traced(
 /** The typed tools. Each is a read command, so it is safe to run again after a crash. */
 export function typedTools(runtime: Runtime): ToolRegistration[] {
   return TYPED_COMMANDS.map((name) => {
-    const command = COMMAND_BY_NAME.get(name);
+    const command = commandDefinition(name);
     if (command?.effects !== "read") {
       throw new Error(`${name} isn't a read command, so it can't be a typed tool.`);
     }

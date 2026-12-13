@@ -2,7 +2,7 @@
 // a message that is exactly one of a phrase's words runs its command as the person and gets its
 // fixed reply. Only exact phrases match, after trimming, lowercasing, and dropping punctuation at
 // the end, so anything said another way goes to the AI model as usual.
-import { commands } from "@dipper/core";
+import { commandDefinition } from "@dipper/core";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -60,7 +60,7 @@ export function matchPhrase(text: string, table: readonly Phrase[] = PHRASES): P
  */
 export function checkPhrases(table: readonly Phrase[] = PHRASES): void {
   for (const { phrases, command } of table) {
-    if (commands.find(({ name }) => name === command)?.effects !== "read") {
+    if (commandDefinition(command)?.effects !== "read") {
       throw new Error(`The phrase "${phrases.join('", "')}" runs ${command}, which isn't a read.`);
     }
   }

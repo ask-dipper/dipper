@@ -4,7 +4,7 @@
 // questions, and batch questions for code runs and ask_together.
 import {
   CommandError,
-  commands,
+  commandDefinition,
   commandGroup,
   DEFAULT_HOME_DAYS,
   DRAFT_KINDS,
@@ -114,12 +114,10 @@ const WORDINGS = new Map<string, (input: unknown, shown?: Shown) => Wording | un
   ["draft.publish", publishWording],
 ]);
 
-const INPUTS = new Map(commands.map((command) => [command.name, command.input]));
-
 /** The command's own wording for this input, or undefined for the plain write question. */
 export function wordingOf(name: string, input: unknown, shown?: Shown): Wording | undefined {
   const worded = WORDINGS.get(name);
-  const schema = INPUTS.get(name);
+  const schema = commandDefinition(name)?.input;
   return worded === undefined || schema === undefined || !Value.Check(schema, input)
     ? undefined
     : worded(input, shown);

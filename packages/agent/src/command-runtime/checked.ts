@@ -3,7 +3,7 @@
 // still draw. So Dipper runs app.check on the draft and adds what it found to the result: the AI
 // model sees a component it broke, and how its numbers are written, without having to ask.
 import { runAs, type AgentContext } from "../support/context.ts";
-import { commands, type Envelope } from "@dipper/core";
+import { commandDefinition, type Envelope } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 
@@ -28,7 +28,7 @@ function checksOne(name: string, input: unknown): boolean {
 }
 
 const isAppWrite = (name: string): boolean =>
-  name.startsWith("app.") && commands.some((c) => c.name === name && c.effects === "write");
+  name.startsWith("app.") && commandDefinition(name)?.effects === "write";
 
 /** app.check's input for the draft a write returned, or nothing when there is nothing to check. */
 function checkInput(
