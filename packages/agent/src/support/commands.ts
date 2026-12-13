@@ -1,10 +1,19 @@
 // A local Pi tool reaches only a subset of the developer MCP profile that also works in
 // chat. The remote workspace runs runCommand with its own session, repo and current permissions.
-import { commandsOn, failure, maskContacts, type Command, type Envelope } from "@dipper/core";
+import {
+  commandsOn,
+  failure,
+  maskContacts,
+  type Command,
+  type Decider,
+  type Envelope,
+} from "@dipper/core";
 import { CommandEnvelope } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 
 export interface Workspace {
+  /** Only the Mac can opt in to opening command discovery. Never used to approve writes. */
+  readonly discovery?: Decider;
   /** Verify the signed-in browser is still on the expected support account. */
   readonly check: () => Promise<void>;
   readonly post: (name: string, input: object) => Promise<unknown>;

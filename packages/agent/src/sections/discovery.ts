@@ -1,5 +1,5 @@
 // Jev scores local candidates. Never use provider text as a command or a prompt.
-import { listCommands, runCommand, type Context, type Decider } from "@dipper/core";
+import { listCommands, runCommand, type Context, type Decider, type Envelope } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { MOST_CHARACTERS } from "../hooks/judge.ts";
 import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
@@ -29,8 +29,13 @@ export const Discovery = Type.Object(
 );
 export type Discovery = Static<typeof Discovery>;
 
-function candidates(context: Context) {
-  return listCommands(context)
+interface Catalog {
+  readonly lines: readonly { name: string; about: string }[];
+  readonly describe: (name: string) => Promise<Envelope>;
+}
+
+function candidates({ lines }: Catalog) {
+  return lines
     .filter((c) => !excluded.has(c.name))
     .map(({ name, about }, index) => ({
       name,
@@ -43,11 +48,14 @@ function candidates(context: Context) {
     }));
 }
 
-async function preload(context: Context, picks: Discovery["picks"], limit: number) {
+async function preload({ describe }: Catalog, picks: Discovery["picks"], limit: number) {
   const schemas: string[] = [];
   for (const item of picks.slice(0, limit)) {
-    const response = await runCommand("command.describe", { name: item.name }, context);
-    if (response.ok) {
+    const response = await describe(item.name);
+    if (!response.ok) {
+      // A workspace may withdraw access or lack a command in this version.
+      picks.splice(picks.indexOf(item), 1);
+    } else {
       const schema = JSON.stringify(response.result);
       const section = guidance(picks, [...schemas, schema]);
       if (section.length <= MAX_DISCOVERY_CHARACTERS) {
@@ -80,11 +88,28 @@ export async function suggest(
   context: Context,
   decide: Decider,
 ): Promise<{ instructions: string; report: Discovery }> {
+  return suggestFrom(
+    mode,
+    ask,
+    {
+      lines: listCommands(context),
+      describe: async (name) => runCommand("command.describe", { name }, context),
+    },
+    decide,
+  );
+}
+
+export async function suggestFrom(
+  mode: Mode,
+  ask: string,
+  catalog: Catalog,
+  decide: Decider,
+): Promise<{ instructions: string; report: Discovery }> {
   if (ask.length > MOST_CHARACTERS || ask.trim() === "") {
     return { instructions: "", report: { status: "skipped", ms: 0, picks: [] } };
   }
   const start = performance.now();
-  const choices = candidates(context);
+  const choices = candidates(catalog);
   const result = await decide({
     state: ask.trim(),
     questions: Object.fromEntries(choices.map((c) => [c.key, c.question])),
@@ -100,7 +125,7 @@ export async function suggest(
     .filter((item) => item.score >= 0.6)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
-  const schemas = await preload(context, picks, limits[mode]);
+  const schemas = await preload(catalog, picks, limits[mode]);
   return {
     instructions: guidance(picks, schemas),
     report: {

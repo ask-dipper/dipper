@@ -5,7 +5,7 @@ import { localChat } from "./chat.ts";
 const email = "support@dipper.dev";
 const base = "/api/chat/conversations";
 
-async function fixture() {
+async function fixture(jev = false) {
   const agent = await scriptedAgent({
     repoDir: "fixtures/client",
     apiUrl: "http://127.0.0.1:1",
@@ -24,6 +24,7 @@ async function fixture() {
     agent,
     email,
     check,
+    jev,
     approve: async (text) => {
       prompts.push(text);
       return Promise.resolve(control.approved);
@@ -80,4 +81,24 @@ test("other routes, attachments, unapproved messages, and an ended session canno
   expect((await chat("POST", `${path}/messages`, { text: "Hi", requestId: "e" })).ok).toBe(false);
   expect((await agent.get(email, id))?.history).toHaveLength(0);
   expect(prompts).toEqual([]);
+});
+
+test("only explicitly enabled, original opening words go in the Mac Jev preview", async () => {
+  const ask = { text: "Expanded", requestId: "review", typed: "What changed?" };
+  const off = await fixture();
+  await off.chat("POST", `${off.path}/messages`, ask);
+  expect(off.prompts[0]).not.toContain(ask.typed);
+  const { chat, path, control, agent, id, prompts } = await fixture(true);
+  const send = async (input: object) => chat("POST", `${path}/messages`, input);
+  await send({ text: "Generated", requestId: "generated" });
+  await send({ ...ask, typed: "x".repeat(4001) });
+  expect(prompts.join(" ")).not.toContain("typeSafeOpeningText");
+  control.approved = true;
+  expect((await send(ask)).ok).toBe(true);
+  await agent.idle(email, id);
+  expect(prompts[2]).toContain('"typeSafeOpeningText": "What changed?"');
+  expect((await send({ ...ask, typed: "Replacement" })).ok).toBe(false);
+  control.approved = false;
+  await send({ ...ask, requestId: "follow-up" });
+  expect(prompts[3]).not.toContain("typeSafeOpeningText");
 });

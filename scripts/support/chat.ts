@@ -29,7 +29,8 @@ interface Chat {
   readonly agent: Agent;
   readonly email: string;
   readonly check: () => Promise<void>;
-  readonly approve: (message: string) => Promise<boolean>;
+  readonly jev?: boolean;
+  readonly approve: (message: string, jev?: boolean) => Promise<boolean>;
 }
 
 function pageOf(page: PageContext = {}): PageContext {
@@ -46,7 +47,13 @@ function pageOf(page: PageContext = {}): PageContext {
   };
 }
 
-function sender({ agent, email, check, approve }: Chat) {
+function opening(jev?: boolean, typed?: string) {
+  return jev === true && typed !== undefined && typed.length <= 4000 && typed.trim() !== ""
+    ? typed.trim()
+    : undefined;
+}
+
+function sender({ agent, email, check, approve, jev }: Chat) {
   const accepted = new Map<string, string>();
   let pending = false;
   return async (id: string, body: unknown): Promise<Envelope> => {
@@ -55,27 +62,35 @@ function sender({ agent, email, check, approve }: Chat) {
     }
     const { requestId, text } = body;
     const page = pageOf(body.page);
-    const message = { text, requestId, page };
+    const original = opening(jev, body.typed);
     const key = JSON.stringify([id, requestId]);
-    const preview = JSON.stringify({ text, page }, null, 2);
+    const fingerprint = JSON.stringify([text, page, original]);
     const previous = accepted.get(key);
     if (previous !== undefined) {
-      return previous === preview ? done() : unsupported;
+      return previous === fingerprint ? done() : unsupported;
     }
     if (pending) {
       return failure("conflict", "Finish the open Mac confirmation first.");
     }
     pending = true;
     try {
-      if (!(await agent.get(email, id))) {
+      const detail = await agent.get(email, id);
+      if (!detail) {
         return failure("not_found", "Start a new conversation on this Mac.");
       }
-      if (!(await approve(preview))) {
+      const typed = detail.history.length === 0 ? original : undefined;
+      const preview = JSON.stringify({ typeSafeOpeningText: typed, text, page }, null, 2);
+      if (!(await approve(preview, typed !== undefined))) {
         return failure("forbidden", "You cancelled this message on your Mac.");
       }
       await check();
-      await agent.send(email, id, message);
-      accepted.set(key, preview);
+      await agent.send(email, id, {
+        text,
+        requestId,
+        page,
+        ...(typed !== undefined ? { typed } : {}),
+      });
+      accepted.set(key, fingerprint);
       return done();
     } finally {
       pending = false;

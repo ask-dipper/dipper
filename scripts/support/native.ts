@@ -2,6 +2,7 @@
 // and stdout. There is no localhost port or reusable browser token.
 import { createReadStream, createWriteStream } from "node:fs";
 import type { Readable } from "node:stream";
+import type { Decider } from "@dipper/core";
 import { runSupportPi } from "@dipper/agent";
 import type { Target } from "./site.ts";
 import { macDialogs } from "./dialogs.ts";
@@ -53,7 +54,7 @@ export async function messages(pipe: Readable, accept: (record: unknown) => void
   }
 }
 
-export async function runNative(target: Target, model: string): Promise<void> {
+export async function runNative(target: Target, model: string, discovery?: Decider): Promise<void> {
   const fromChrome = createReadStream("", { fd: 3 });
   const toChrome = createWriteStream("", { fd: 4 });
   const disconnected = (): void => {
@@ -61,9 +62,15 @@ export async function runNative(target: Target, model: string): Promise<void> {
   };
   toChrome.once("error", disconnected);
   await runSupportPi(model, async (open) => {
-    const session = await supportSession(target, open, macDialogs(target, model), (response) => {
-      toChrome.write(packet(response));
-    });
+    const session = await supportSession(
+      target,
+      open,
+      macDialogs(target, model),
+      (response) => {
+        toChrome.write(packet(response));
+      },
+      discovery,
+    );
     try {
       await messages(fromChrome, session.receive);
     } finally {

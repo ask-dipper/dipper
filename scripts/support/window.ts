@@ -2,7 +2,7 @@
 // and command requests using normal, same-origin web credentials. Pi never receives a cookie.
 import { randomUUID } from "node:crypto";
 import type { SupportWindow } from "@dipper/agent";
-import { failure } from "@dipper/core";
+import { type Decider, failure } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { localChat } from "./chat.ts";
@@ -10,7 +10,7 @@ import { subscriptions } from "./events.ts";
 import { sessionGuard, type Target } from "./site.ts";
 
 export interface Dialogs {
-  readonly approve: (message: string) => Promise<boolean>;
+  readonly approve: (message: string, jev?: boolean) => Promise<boolean>;
   readonly approveDraft: (name: string, input: string) => Promise<boolean>;
 }
 
@@ -159,12 +159,24 @@ export async function supportSession(
   open: Parameters<SupportWindow>[0],
   dialogs: Dialogs,
   send: Send,
+  discovery?: Decider,
 ): Promise<Session> {
   const site = workspaceRequests(send);
   const connection = access(target, site, send);
   const { check } = connection;
-  const agent = await open({ check, approveDraft: dialogs.approveDraft, post: site.read });
-  const chat = localChat({ agent, email: target.email, check, approve: dialogs.approve });
+  const agent = await open({
+    check,
+    approveDraft: dialogs.approveDraft,
+    post: site.read,
+    ...(discovery ? { discovery } : {}),
+  });
+  const chat = localChat({
+    agent,
+    email: target.email,
+    check,
+    approve: dialogs.approve,
+    jev: discovery !== undefined,
+  });
   const events = subscriptions(agent, target.email, check);
   const reply = respond(chat, events, connection, send);
   const dispatch = async (message: unknown): Promise<void> => {

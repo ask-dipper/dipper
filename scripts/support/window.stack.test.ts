@@ -59,15 +59,22 @@ async function attachChat(
   target: Parameters<typeof supportSession>[0],
   open: Parameters<typeof supportSession>[1],
   dialogs: Parameters<typeof supportSession>[2],
+  discovery?: Parameters<typeof supportSession>[4],
 ) {
   const { origin } = target;
-  const session = await supportSession(target, open, dialogs, (message) => {
-    if ("type" in message && message.type === "end") {
-      void page.close();
-    } else if (!page.isClosed()) {
-      void deliver(page, message);
-    }
-  });
+  const session = await supportSession(
+    target,
+    open,
+    dialogs,
+    (message) => {
+      if ("type" in message && message.type === "end") {
+        void page.close();
+      } else if (!page.isClosed()) {
+        void deliver(page, message);
+      }
+    },
+    discovery,
+  );
   page.on("framenavigated", (frame) => {
     if (frame === page.mainFrame()) {
       session.receive({ type: "pause" });
@@ -112,6 +119,7 @@ async function ask(page: Page) {
 test("Ask stays in the original tab, uses a workspace command with the session, and ends on sign-out", async () => {
   const { page, origin, paths, context } = await acme();
   const approved: string[] = [];
+  const ranked: unknown[] = [];
   const close = await attachChat(
     page,
     { email, origin },
@@ -121,11 +129,23 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
       "From this Mac.",
     ]),
     {
-      approve: async (text) => {
-        approved.push(text);
+      approve: async (text, jev) => {
+        if (jev === true) {
+          approved.push(text);
+        }
         return Promise.resolve(true);
       },
       approveDraft: async () => Promise.resolve(false),
+    },
+    async ({ state, questions }) => {
+      ranked.push(state);
+      const probabilities = Object.fromEntries(
+        Object.entries(questions).map(([key, item]) => [
+          key,
+          item.instructions.includes(" app.list:") ? 0.98 : 0,
+        ]),
+      );
+      return Promise.resolve({ ok: true, probabilities });
     },
   );
   onTestFinished(close);
@@ -133,7 +153,8 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
   await ask(page);
   expect(approved).toHaveLength(1);
   expect(approved[0]).toContain("What commands can I use?");
-  expect(paths).toContain("/api/commands/command.describe");
+  expect(ranked).toEqual(["What commands can I use?"]);
+  expect(paths.filter((path) => path === "/api/commands/command.describe")).toHaveLength(2);
   expect(paths).not.toContain("/api/commands/token.create");
   await page.reload();
   await page.getByText("What commands can I use?", { exact: false }).first().waitFor();

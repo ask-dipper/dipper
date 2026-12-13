@@ -8,7 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Developers on macOS can use `pnpm support` to set up a [Chrome tab for Ask](README.md#developer-chat-on-a-mac) with their existing Pi Codex login. The hosted workspace still runs its commands. Upgrade step: none.
+- Developers on macOS can use `pnpm support` to set up a [Chrome tab for Ask](README.md#developer-chat-on-a-mac) with their existing Pi Codex login. The hosted workspace still runs its commands. Add `--jev` to opt into command suggestions with a separate Mac TypeSafe setting. Upgrade step: none.
 - Chat can now look up up to three relevant commands before answering your first message. To opt in, set `DIPPER_JEV_DISCOVERY=1` alongside the TypeSafe key and restart the chat server. This shares opening text and permitted command summaries with TypeSafe. Upgrade step: none.
 
 ## 0.7.2

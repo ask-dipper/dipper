@@ -45,7 +45,11 @@ type Render = (input: PromptInput, context: PiContext) => Promise<string | undef
 
 // After a compaction the base sections can be new again. Only a lone first message
 // qualifies, and only its stored typed text, never the expanded prompt or attachments.
-async function openingText(runtime: Runtime, input: PromptInput, context: PiContext) {
+export async function openingText(
+  runtime: Runtime,
+  input: PromptInput,
+  context: PiContext,
+): Promise<string> {
   const conversation = await runtime.harness().conversation(input.conversationId, context);
   const page = await conversation?.entries({ order: "ascending" }, 2, undefined, context);
   const first = page?.items[0];

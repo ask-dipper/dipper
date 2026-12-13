@@ -58,6 +58,8 @@ async function confirm(prompt: Prompt): Promise<boolean> {
 
 export function macDialogs(target: Target, model: string, show = confirm): Dialogs {
   const who = `${target.email}\n${target.origin}`;
+  const notice =
+    "Jev will rank commands using your TypeSafe account. TypeSafe receives the opening text shown below and standard command summaries.";
   let busy = false;
   async function ask(prompt: Prompt): Promise<boolean> {
     if (busy) {
@@ -74,14 +76,14 @@ export function macDialogs(target: Target, model: string, show = confirm): Dialo
     }
   }
   return {
-    approve: async (preview) =>
+    approve: async (preview, jev) =>
       ask({
         title: "Send with Pi on this Mac?",
         info: `${
           who
         }\n\nOpenAI receives this question, the conversation and workspace results under your personal subscription (${
           model
-        }). Only continue if this workspace permits that.`,
+        }).${jev === true ? `\n\n${notice}` : ""}\n\nOnly continue if this workspace permits that.`,
         button: "Send",
         preview,
       }),

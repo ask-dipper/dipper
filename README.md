@@ -160,7 +160,16 @@ OpenAI receives your approved text, page and app names, conversation and workspa
 under your personal plan. The local agent masks contact details in command results. The
 hosted workspace authorizes and runs each command and records it as web activity. Developer
 chat supports text, a limited set of reads and separately confirmed draft edits. Review and
-publish drafts in Dipper. Files, images, routines and Jev are unavailable in this mode.
+publish drafts in Dipper. Files, images and routines are unavailable in this mode.
+
+Jev is off by default. With the workspace owner's permission, put only your
+`DIPPER_TYPESAFE_API_KEY` and `DIPPER_JEV_DISCOVERY=1` in
+`~/.config/dipper/support-jev.env` on your Mac with mode `0600`. Add `--jev` to the
+install command, then close and reopen the developer tab. The Mac prompt shows the exact
+opening text before it and standard command summaries go directly to TypeSafe on your
+account. Jev can suggest up to three commands. It cannot approve drafts. A timeout leaves
+normal command discovery available. Older workspaces that omit the original typed text
+skip Jev. To turn it off, reinstall without `--jev` and reopen the tab.
 
 To uninstall, close the tab, remove Dipper Pi from Chrome, and remove the native host
 registration printed by the command and the corresponding local support directory.

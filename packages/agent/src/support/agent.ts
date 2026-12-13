@@ -1,5 +1,6 @@
 // Same Pi Durable conversations and chat events as Dipper. Only the signed-in workspace
 // has a client repo, command context or warehouse. Nothing here resumes after the Mac exits.
+import { commandSummary } from "@dipper/core";
 import { lazyStream, type AssistantMessageEvent, type Models } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import {
@@ -18,6 +19,8 @@ import { PageDoc } from "../conversations/docs.ts";
 import { labeled } from "../hooks/results.ts";
 import { afterRound } from "../hooks/run-limits.ts";
 import type { Runtime } from "../runtime.ts";
+import { suggestFrom } from "../sections/discovery.ts";
+import { openingText } from "../sections/index.ts";
 import { sharedRules } from "../sections/sets.ts";
 import { RunInput, toolGuidance } from "../tools/commands.ts";
 import { supportCommand, supportCommands, type Workspace } from "./commands.ts";
@@ -55,6 +58,34 @@ function remoteTools(workspace: Workspace) {
   ];
 }
 
+function discoverySections(runtime: Runtime, workspace: Workspace) {
+  const { discovery } = workspace;
+  if (!discovery) {
+    return [];
+  }
+  const catalog = {
+    lines: supportCommands.map((command) => ({
+      name: command.name,
+      about: commandSummary(command),
+    })),
+    describe: async (name: string) => supportCommand(workspace, "command.describe", { name }),
+  };
+  return [
+    section("opening-commands", async (input, context) => {
+      if (input.shown["rules"] !== undefined) {
+        return undefined;
+      }
+      const typed = await openingText(runtime, input, context);
+      if (typed === "") {
+        return undefined;
+      }
+      await workspace.check();
+      const { instructions: hints } = await suggestFrom("preload-three", typed, catalog, discovery);
+      return hints || undefined;
+    }),
+  ];
+}
+
 function remoteExtension(runtime: Runtime, workspace: Workspace) {
   return defineExtension({
     name: "dipper.support",
@@ -63,6 +94,7 @@ function remoteExtension(runtime: Runtime, workspace: Workspace) {
       section("rules", sharedRules, { tag: false }),
       section("tool-guidance", toolGuidance),
       section("developer", () => instructions),
+      ...discoverySections(runtime, workspace),
       section(
         "page",
         async (input, context) =>
