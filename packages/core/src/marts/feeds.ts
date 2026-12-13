@@ -56,13 +56,21 @@ export async function readFeeds(repoDir: string): Promise<Map<string, Feeds>> {
         ...readsOf(await readFile(join(repoDir, file), "utf8")),
       })),
   );
+  const readers = new Map<string, string[]>();
+  for (const { name, models } of reads) {
+    for (const model of models) {
+      const names = readers.get(model) ?? [];
+      names.push(name);
+      readers.set(model, names);
+    }
+  }
   return new Map(
     reads.map(({ name, models, sources }) => [
       name,
       {
         models,
         sources,
-        readBy: sorted(reads.filter((other) => other.models.includes(name)).map((o) => o.name)),
+        readBy: sorted(readers.get(name) ?? []),
       },
     ]),
   );
